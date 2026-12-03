@@ -187,8 +187,8 @@ pub fn slh_verify<const N: usize>(p: &Params, m: &[u8], sig: &[u8], ctx: &[u8], 
             return shake_verify_ctx::<N>(p, m, ctx, sig, pk);
         }
     }
-    let mp = with_context(m, ctx);
-    slh_verify_internal::<N>(p, &mp, sig, pk)
+    // The message is hashed where it lies, after 0 || |ctx| || ctx: no copy of it.
+    slh_verify_parts::<N>(p, &[m], sig, ctx, pk)
 }
 
 shake_only! {

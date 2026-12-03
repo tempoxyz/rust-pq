@@ -192,8 +192,9 @@ pub fn slh_sign<const N: usize>(p: &Params, m: &[u8], ctx: &[u8], sk: &[u8], add
             return Some(shake_sign_ctx::<N>(p, m, ctx, sk, addrnd));
         }
     }
-    let mp = with_context(m, ctx);
-    Some(slh_sign_internal::<N>(p, &mp, sk, addrnd))
+    // `M'` is hashed where its parts lie, never copied into one buffer: the heap
+    // used does not grow with the message.
+    slh_sign_parts::<N>(p, &[m], ctx, sk, addrnd)
 }
 
 /// Algorithm 24, `slh_verify` (pure verification).

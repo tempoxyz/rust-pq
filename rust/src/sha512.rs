@@ -415,8 +415,24 @@ pub fn compress(state: &[u64; 8], data: &[u8], off: usize) -> [u64; 8] {
     #[cfg(target_arch = "x86_64")]
     stream::remainder(&mut out, core::slice::from_ref(block));
     #[cfg(not(target_arch = "x86_64"))]
-    sha2_platform::block_api::compress512(&mut out, core::slice::from_ref(block));
+    compress512_checked(&mut out, core::slice::from_ref(block));
     out
+}
+
+/// RustCrypto's AArch64 dispatcher accepts an AT_HWCAP mask with SHA3 but
+/// without SHA512 and then runs SHA512H. Use it only when this crate's own
+/// check (Rust's `sha3` feature, which covers FEAT_SHA512) passes; otherwise
+/// compress portably.
+#[cfg(all(feature = "platform-sha2", target_arch = "aarch64", target_endian = "little"))]
+#[inline]
+fn compress512_checked(state: &mut [u64; 8], blocks: &[[u8; 128]]) {
+    if hw::arm::available() {
+        sha2_platform::block_api::compress512(state, blocks);
+    } else {
+        for b in blocks {
+            *state = compress_portable(state, b, 0);
+        }
+    }
 }
 
 /// Continue a SHA-512 hash from a block boundary, submitting all complete
@@ -431,14 +447,14 @@ pub fn sha512_from(state: &[u64; 8], pre: usize, msg: &[u8]) -> [u8; 64] {
     #[cfg(target_arch = "x86_64")]
     stream::remainder(&mut st, blocks);
     #[cfg(not(target_arch = "x86_64"))]
-    sha2_platform::block_api::compress512(&mut st, blocks);
+    compress512_checked(&mut st, blocks);
     let padding = pad(tail, padded_prefix);
     let (final_blocks, remainder) = padding.as_chunks::<128>();
     debug_assert!(remainder.is_empty());
     #[cfg(target_arch = "x86_64")]
     stream::remainder(&mut st, final_blocks);
     #[cfg(not(target_arch = "x86_64"))]
-    sha2_platform::block_api::compress512(&mut st, final_blocks);
+    compress512_checked(&mut st, final_blocks);
     digest(&st)
 }
 

@@ -128,15 +128,16 @@ pub fn compress_portable(state: &[u64; 8], data: &[u8], off: usize) -> [u64; 8] 
 /// Append the SHA-512 padding to `msg`, for a message whose first `pre`
 /// bytes (a multiple of 128) have already been compressed: 0x80, zeros up to
 /// 112 mod 128, then the bit length of the whole message, `pre + msg.len()`,
-/// as a 128-bit big-endian integer.
-fn pad(msg: &[u8], pre: usize) -> Vec<u8> {
+/// as a 128-bit big-endian integer (computed in `u128`, so it never
+/// overflows).
+fn pad(msg: &[u8], pre: u128) -> Vec<u8> {
     let mut p: Vec<u8> = Vec::new();
     p.extend_from_slice(msg);
     p.push(0x80);
     while p.len() % 128 != 112 {
         p.push(0);
     }
-    let bitlen = ((pre + msg.len()) as u128) * 8;
+    let bitlen = (pre + msg.len() as u128) * 8;
     let mut i: u32 = 0;
     while i < 16 {
         p.push((bitlen >> (120 - 8 * i)) as u8);
@@ -176,7 +177,7 @@ pub fn sha512_from(state: &[u64; 8], pre: usize, msg: &[u8]) -> [u8; 64] {
         st = compress(&st, msg, off);
         off += 128;
     }
-    let p = pad(&msg[off..msg.len()], pre + off);
+    let p = pad(&msg[off..msg.len()], pre as u128 + off as u128);
     let mut o = 0;
     while o < p.len() {
         st = compress(&st, &p, o);
@@ -424,7 +425,7 @@ pub fn compress(state: &[u64; 8], data: &[u8], off: usize) -> [u64; 8] {
 pub fn sha512_from(state: &[u64; 8], pre: usize, msg: &[u8]) -> [u8; 64] {
     let mut st = *state;
     let (blocks, tail) = msg.as_chunks::<128>();
-    let padded_prefix = pre + blocks.len() * 128;
+    let padded_prefix = pre as u128 + (blocks.len() * 128) as u128;
     #[cfg(target_arch = "x86_64")]
     let blocks = stream::prefix(&mut st, blocks);
     #[cfg(target_arch = "x86_64")]

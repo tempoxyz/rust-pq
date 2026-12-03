@@ -105,15 +105,17 @@ pub fn compress_portable(state: &[u32; 8], data: &[u8], off: usize) -> [u32; 8] 
 
 /// Append the SHA-256 padding to `msg`, for a message whose first `pre`
 /// bytes (a multiple of 64) have already been compressed: the bit length
-/// written at the end is that of the whole message, `pre + msg.len()`.
-fn pad(msg: &[u8], pre: usize) -> Vec<u8> {
+/// written at the end is that of the whole message, `pre + msg.len()`, taken
+/// modulo 2^64 as SHA-256 specifies (computed in `u64`, so it is the same on
+/// every target and never overflows).
+fn pad(msg: &[u8], pre: u64) -> Vec<u8> {
     let mut p: Vec<u8> = Vec::new();
     p.extend_from_slice(msg);
     p.push(0x80);
     while p.len() % 64 != 56 {
         p.push(0);
     }
-    let bitlen = ((pre + msg.len()) as u64) * 8;
+    let bitlen = pre.wrapping_add(msg.len() as u64).wrapping_mul(8);
     p.push((bitlen >> 56) as u8);
     p.push((bitlen >> 48) as u8);
     p.push((bitlen >> 40) as u8);
@@ -152,7 +154,7 @@ pub fn sha256_from(state: &[u32; 8], pre: usize, msg: &[u8]) -> [u8; 32] {
         st = compress(&st, msg, off);
         off += 64;
     }
-    let p = pad(&msg[off..msg.len()], pre + off);
+    let p = pad(&msg[off..msg.len()], (pre as u64).wrapping_add(off as u64));
     let mut o = 0;
     while o < p.len() {
         st = compress(&st, &p, o);
@@ -1035,7 +1037,7 @@ pub fn compress(state: &[u32; 8], data: &[u8], off: usize) -> [u32; 8] {
 pub fn sha256_from(state: &[u32; 8], pre: usize, msg: &[u8]) -> [u8; 32] {
     let mut st = *state;
     let (blocks, tail) = msg.as_chunks::<64>();
-    let padded_prefix = pre + blocks.len() * 64;
+    let padded_prefix = (pre as u64).wrapping_add((blocks.len() * 64) as u64);
     #[cfg(target_arch = "x86_64")]
     let blocks = stream::prefix(&mut st, blocks);
     #[cfg(target_arch = "x86_64")]

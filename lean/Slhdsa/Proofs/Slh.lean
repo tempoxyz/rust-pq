@@ -396,11 +396,19 @@ theorem slh_verify_spec {N : Usize} (p : params.Params) (hp : PN p N) (m sig ctx
   · have hc' : ctx.length ≤ 255 := by scalar_tac
     have hc'' : ¬ ctx.val.length > 255 := by scalar_tac
     simp only [hc, ite_false]
-    have hR := hm
-    simp only [Room] at hR
-    let* ⟨ mp, mp_post, mp_len ⟩ ← with_context_spec
-    let* ⟨ b, b_post ⟩ ← slh_verify_internal_spec p hp (alloc.vec.Vec.deref mp) sig pk hpk
-      (room_ctx m N.val _ hm (by simp [mp_len]; omega))
-    simp [Spec.slhVerify, hc'', b_post, mp_post]
+    have hv := hp.valid
+    let* ⟨ sig_bytes, sig_bytes_post, sig_bytes_post1 ⟩ ← sig_bytes_spec
+    split
+    · rename_i hlen
+      have : sig.val.length ≠ (paramsS p).sigBytes := by
+        simp only [bne_iff_ne, ne_eq] at hlen
+        intro h; apply hlen; scalar_tac
+      simp [Spec.slhVerify, Spec.slhVerifyInternal, hc'', this]
+    · have hR := hm
+      simp only [Room] at hR
+      let* ⟨ mp, mp_post, mp_len ⟩ ← with_context_spec
+      let* ⟨ b, b_post ⟩ ← slh_verify_internal_spec p hp (alloc.vec.Vec.deref mp) sig pk hpk
+        (room_ctx m N.val _ hm (by simp [mp_len]; omega))
+      simp [Spec.slhVerify, hc'', b_post, mp_post]
 
 end slhdsa

@@ -391,17 +391,27 @@ theorem slh_verify_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p
   · have hc' : ctx.length ≤ 255 := by scalar_tac
     have hc'' : ¬ ctx.val.length > 255 := by scalar_tac
     simp only [hc, ite_false]
-    step as ⟨ empty, hempty ⟩
-    cases empty
-    · simp only [Bool.false_eq_true, ↓reduceIte]
-      let* ⟨ b, b_post ⟩ ← shake_verify_ctx_spec p hp m ctx sig pk hpk hc'
-      simp [Spec.slhVerify, hc'', b_post]
-    · simp only [↓reduceIte]
-      have hm0 : m.length = 0 := by
-        simpa [Slice.length] using hempty
-      have hmroom : m.length + 257 ≤ Usize.max := by rw [hm0]; scalar_tac
-      let* ⟨ mp, mp_post, _ ⟩ ← Shake.with_context_spec m ctx hc' hmroom
-      let* ⟨ b, b_post ⟩ ← Shake.slh_verify_internal_all_lengths p hp (alloc.vec.Vec.deref mp) sig pk hpk
-      simp [Spec.slhVerify, hc'', b_post, mp_post]
+    have hv := hp.valid
+    rw [seg_sig_bytes_eq]
+    let* ⟨ sig_bytes, sig_bytes_post, sig_bytes_post1 ⟩ ← sig_bytes_spec
+    split
+    · rename_i hlen
+      have : sig.val.length ≠ (paramsS p).sigBytes := by
+        simp only [bne_iff_ne, ne_eq] at hlen
+        intro h; apply hlen; scalar_tac
+      have shape : (Shake.params p).sigBytes = (paramsS p).sigBytes := rfl
+      simp [Spec.slhVerify, Spec.slhVerifyInternal, hc'', this, shape]
+    · step as ⟨ empty, hempty ⟩
+      cases empty
+      · simp only [Bool.false_eq_true, ↓reduceIte]
+        let* ⟨ b, b_post ⟩ ← shake_verify_ctx_spec p hp m ctx sig pk hpk hc'
+        simp [Spec.slhVerify, hc'', b_post]
+      · simp only [↓reduceIte]
+        have hm0 : m.length = 0 := by
+          simpa [Slice.length] using hempty
+        have hmroom : m.length + 257 ≤ Usize.max := by rw [hm0]; scalar_tac
+        let* ⟨ mp, mp_post, _ ⟩ ← Shake.with_context_spec m ctx hc' hmroom
+        let* ⟨ b, b_post ⟩ ← Shake.slh_verify_internal_all_lengths p hp (alloc.vec.Vec.deref mp) sig pk hpk
+        simp [Spec.slhVerify, hc'', b_post, mp_post]
 
 end Shakeopt.Segmented

@@ -1,0 +1,48 @@
+name: translations
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: committed translations match the Rust sources
+    # The hw-sha2 translation is committed as extracted on aarch64.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Secure runner
+        uses: tempoxyz/gh-actions/actions/secure-runner@0bc385d1bd6112f7373c419b234dd1ff862948a1 # main
+
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # main
+        with:
+          persist-credentials: false
+
+      - name: Install opam
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes opam
+
+      - name: Cache Aeneas and Charon
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.opam
+            .tools/aeneas
+          key: aeneas-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/setup-aeneas.sh') }}
+
+      - name: Build Aeneas and Charon
+        run: ./scripts/setup-aeneas.sh
+
+      - name: Check translations
+        run: ./scripts/check-translations.sh

@@ -81,8 +81,8 @@ impl<P: Core> VerifyingKey<P> {
         if ctx.len() > 255 {
             return Err(Error::new());
         }
-        let m = join(msg);
-        P::verify(&m, sig.bytes.as_slice(), ctx, self.bytes.as_slice())
+        // The parts are hashed where they lie: no copy of the message.
+        P::verify_parts(msg, sig.bytes.as_slice(), ctx, self.bytes.as_slice())
             .then_some(())
             .ok_or(Error::new())
     }

@@ -49,8 +49,9 @@ pub(crate) trait Core: SigningKeyStorage + VerifyingKeyStorage + SignatureStorag
     fn sign_internal(m: &[u8], sk: &[u8], addrnd: Option<&[u8]>, sig: &mut [u8]);
     /// `slh_verify_internal`.
     fn verify_internal(m: &[u8], sig: &[u8], pk: &[u8]) -> bool;
-    /// `slh_verify` with a context string.
-    fn verify(m: &[u8], sig: &[u8], ctx: &[u8], pk: &[u8]) -> bool;
+    /// `slh_verify` with a context string, of the concatenation of the parts, without
+    /// concatenating them (`slhdsa::slh::slh_verify_parts`).
+    fn verify_parts(m: &[&[u8]], sig: &[u8], ctx: &[u8], pk: &[u8]) -> bool;
     /// A private key and its public key from bytes (`slhdsa::adapter::signing_key_from`).
     fn sk_from(bytes: &[u8], sk: &mut [u8], pk: &mut [u8]) -> bool;
     /// A public key from bytes (`slhdsa::encoding::public_key_from`).
@@ -184,8 +185,8 @@ macro_rules! parameter_set {
                 slhdsa::$($family::)?slh::slh_verify_internal::<{ slhdsa::$m::params::N }>(&slhdsa::$m::params::PARAMS, m, sig, pk)
             }
 
-            fn verify(m: &[u8], sig: &[u8], ctx: &[u8], pk: &[u8]) -> bool {
-                slhdsa::$($family::)?api::verify::<{ slhdsa::$m::params::N }>(&slhdsa::$m::params::PARAMS, m, sig, ctx, pk)
+            fn verify_parts(m: &[&[u8]], sig: &[u8], ctx: &[u8], pk: &[u8]) -> bool {
+                slhdsa::$($family::)?slh::slh_verify_parts::<{ slhdsa::$m::params::N }>(&slhdsa::$m::params::PARAMS, m, sig, ctx, pk)
             }
 
             fn sk_from(bytes: &[u8], sk: &mut [u8], pk: &mut [u8]) -> bool {

@@ -116,6 +116,25 @@ pub fn slh_verify_internal<const N: usize>(p: &Params, m: &[u8], sig: &[u8], pk:
     verify_digest!(N, p, pk_seed, pk_root, sig, sig_bytes, fors_end, digest)
 }
 
+/// Algorithm 24, `slh_verify`, for the message M = parts[0] || parts[1] || ..., hashed where
+/// its parts lie (no allocation depends on the message length). Same result as
+/// [`slh_verify`] on the concatenation.
+pub fn slh_verify_parts<const N: usize>(p: &Params, parts: &[&[u8]], sig: &[u8], ctx: &[u8], pk: &[u8]) -> bool {
+    if ctx.len() > 255 {
+        return false;
+    }
+    let sig_bytes = p.sig_bytes();
+    if sig.len() != sig_bytes {
+        return false;
+    }
+    let fors_end = N + p.fors_sig_bytes();
+    let pk_seed = block::<N>(pk, 0);
+    let pk_root = block::<N>(pk, 1);
+    let r = block::<N>(sig, 0);
+    let digest = super::hash::h_msg_parts::<N>(p, &r, &pk_seed, &pk_root, &[0, ctx.len() as u8], ctx, parts);
+    verify_digest!(N, p, pk_seed, pk_root, sig, sig_bytes, fors_end, digest)
+}
+
 /// `M' = toByte(0, 1) ‖ toByte(|ctx|, 1) ‖ ctx ‖ M` (Algorithms 22 and 24).
 pub(crate) fn with_context(m: &[u8], ctx: &[u8]) -> Vec<u8> {
     let mut mp: Vec<u8> = Vec::new();

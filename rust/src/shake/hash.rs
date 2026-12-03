@@ -66,6 +66,31 @@ pub(super) fn h_msg<const N: usize>(
     out
 }
 
+/// H_msg(R, PK.seed, PK.root, M') for M' = domain || ctx || parts[0] || parts[1] || ...,
+/// absorbed where the parts lie.
+pub(super) fn h_msg_parts<const N: usize>(
+    p: &Params,
+    r: &[u8; N],
+    pk_seed: &[u8; N],
+    pk_root: &[u8; N],
+    domain: &[u8],
+    ctx: &[u8],
+    parts: &[&[u8]],
+) -> Vec<u8> {
+    let mut sponge = Sponge::new();
+    sponge.absorb(r);
+    sponge.absorb(pk_seed);
+    sponge.absorb(pk_root);
+    sponge.absorb(domain);
+    sponge.absorb(ctx);
+    for part in parts {
+        sponge.absorb(part);
+    }
+    let mut out = alloc::vec![0; p.m];
+    sponge.finish(&mut out);
+    out
+}
+
 /// Zero-copy segmented `PRF_msg` with domain separator `0x00 || |ctx| || ctx || msg`.
 #[cfg(feature = "platform-sha2")]
 pub(super) fn prf_msg_ctx<const N: usize>(

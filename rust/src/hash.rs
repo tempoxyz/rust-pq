@@ -403,6 +403,70 @@ pub fn h_msg<const N: usize>(p: &Params, r: &[u8; N], pk_seed: &[u8; N], pk_root
     }
 }
 
+/// SHA-256 / SHA-512 of the concatenation of head and then parts, without concatenating them:
+/// whole blocks are compressed where they lie, and only a partial block is buffered, on the
+/// stack.
+macro_rules! parts_hash {
+    ($name:ident, $sha:ident, $from:ident, $b:literal, $d:literal) => {
+        fn $name(head: &[&[u8]], parts: &[&[u8]]) -> [u8; $d] {
+            let mut state = crate::$sha::H0;
+            let mut buf = [0u8; $b];
+            let mut fill = 0;
+            let mut done = 0;
+            for part in head.iter().chain(parts.iter()) {
+                let mut at = 0;
+                if fill > 0 {
+                    let n = ($b - fill).min(part.len());
+                    buf[fill..fill + n].copy_from_slice(&part[..n]);
+                    fill += n;
+                    at = n;
+                    if fill < $b {
+                        continue;
+                    }
+                    state = crate::$sha::compress(&state, &buf, 0);
+                    done += $b;
+                }
+                while part.len() - at >= $b {
+                    state = crate::$sha::compress(&state, part, at);
+                    done += $b;
+                    at += $b;
+                }
+                let rest = &part[at..];
+                buf[..rest.len()].copy_from_slice(rest);
+                fill = rest.len();
+            }
+            crate::$sha::$from(&state, done, &buf[..fill])
+        }
+    };
+}
+parts_hash!(sha256_parts, sha256, sha256_from, 64, 32);
+parts_hash!(sha512_parts, sha512, sha512_from, 128, 64);
+
+/// H_msg(R, PK.seed, PK.root, M') for M' = domain || ctx || parts[0] || parts[1] || ..., hashed
+/// where the parts lie: the allocations (the MGF1 seed and output) do not depend on the message
+/// length.
+pub fn h_msg_parts<const N: usize>(
+    p: &Params,
+    r: &[u8; N],
+    pk_seed: &[u8; N],
+    pk_root: &[u8; N],
+    domain: &[u8],
+    ctx: &[u8],
+    parts: &[&[u8]],
+) -> Vec<u8> {
+    let head: [&[u8]; 5] = [r, pk_seed, pk_root, domain, ctx];
+    let mut seed: Vec<u8> = Vec::with_capacity(2 * N + 64);
+    seed.extend_from_slice(r);
+    seed.extend_from_slice(pk_seed);
+    if N == 16 {
+        seed.extend_from_slice(&sha256_parts(&head, parts));
+        mgf1_sha256(&seed, p.m)
+    } else {
+        seed.extend_from_slice(&sha512_parts(&head, parts));
+        mgf1_sha512(&seed, p.m)
+    }
+}
+
 /// Iterated single-block hashing using the x86-64 platform backend.
 #[cfg(all(feature = "platform-sha2", target_arch = "x86_64", target_feature = "sse2"))]
 pub use crate::sha256::x86::chain_blocks;

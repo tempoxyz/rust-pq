@@ -3,22 +3,27 @@
 //!
 //! This test binary's allocator looks through every block as it is freed
 //! (and so also every block that is moved by a reallocation) for the two
-//! secret seeds, HMAC's two key blocks, and the inner HMAC digest of
-//! `PRF_msg` for each message signed (it depends on `SK.prf`). Key
-//! generation, signing, cloning and dropping keys must free nothing that
-//! contains them.
+//! secret seeds, HMAC's two key blocks, the inner HMAC digest of `PRF_msg`
+//! for each message signed (it depends on `SK.prf`), and the hedged
+//! randomizer `opt_rand`, and then zeroes the block. Key generation, signing
+//! (deterministic, hedged with a given randomizer at several message lengths,
+//! and hedged with a random source), cloning and dropping keys must free
+//! nothing that contains them.
 //!
 //! Controls: copying the private key into a `Vec` and dropping it, and an
 //! HMAC that builds its key block and inner digest in `Vec`s, must both be
-//! caught, the second for the inner digest in particular.
+//! caught, the second for the inner digest and `opt_rand` in particular.
 
+use core::convert::Infallible;
+use slh_dsa::signature::rand_core::{TryCryptoRng, TryRng};
+use slh_dsa::signature::RandomizedSigner;
 use slh_dsa::{ParameterSet, SigningKey};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering};
 use std::sync::Mutex;
 
-/// `SK.seed`, `SK.prf`, the two key blocks, and two inner digests.
-const PATTERNS: usize = 6;
+/// `SK.seed`, `SK.prf`, the two key blocks, two inner digests, and `opt_rand`.
+const PATTERNS: usize = 7;
 const NAMES: [&str; PATTERNS] = [
     "SK.seed",
     "SK.prf",
@@ -26,6 +31,7 @@ const NAMES: [&str; PATTERNS] = [
     "HMAC outer key block",
     "PRF_msg inner digest (hedged, with context)",
     "PRF_msg inner digest (deterministic)",
+    "opt_rand (the hedged randomizer)",
 ];
 const LEN: usize = 16;
 
@@ -43,8 +49,8 @@ static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 
 struct Watching;
 
-// SAFETY: every call is passed on to the system allocator unchanged; the
-// block being freed is only read, while it is still allocated.
+// SAFETY: every call is passed on to the system allocator; the block being
+// freed is read and then zeroed, while it is still allocated and owned here.
 unsafe impl GlobalAlloc for Watching {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         unsafe { System.alloc(layout) }
@@ -62,6 +68,15 @@ unsafe impl GlobalAlloc for Watching {
                     count.fetch_add(1, Ordering::Relaxed);
                 }
             }
+        }
+        // Zero every block as it is freed, watched or not: a later allocation
+        // that reuses the memory and does not overwrite all of it must not
+        // show the test's own copies of the secrets (freed before watching
+        // starts) as if the code under test had left them there. Volatile,
+        // because the compiler may drop plain stores to memory about to be
+        // freed (and did: std's own buffers then turned up with old secrets).
+        for i in 0..layout.size() {
+            unsafe { ptr.add(i).write_volatile(0) };
         }
         unsafe { System.dealloc(ptr, layout) }
     }
@@ -126,6 +141,29 @@ fn prf_text(opt_rand: &[u8], ctx: &[u8], msg: &[u8]) -> Vec<u8> {
     t
 }
 
+/// A random source that yields a fixed randomizer: `opt_rand` as
+/// `try_sign_with_rng` draws it, known to the test.
+struct FixedRng(Vec<u8>);
+
+impl TryRng for FixedRng {
+    type Error = Infallible;
+
+    fn try_next_u32(&mut self) -> Result<u32, Infallible> {
+        unreachable!()
+    }
+
+    fn try_next_u64(&mut self) -> Result<u64, Infallible> {
+        unreachable!()
+    }
+
+    fn try_fill_bytes(&mut self, dst: &mut [u8]) -> Result<(), Infallible> {
+        dst.copy_from_slice(&self.0[..dst.len()]);
+        Ok(())
+    }
+}
+
+impl TryCryptoRng for FixedRng {}
+
 fn first(bytes: &[u8]) -> [u8; LEN] {
     bytes[..LEN].try_into().unwrap()
 }
@@ -140,12 +178,18 @@ fn check<P: ParameterSet>(name: &str, n: usize) {
     let inner: [u8; LEN] = core::array::from_fn(|i| sk_prf[i] ^ 0x36);
     let outer: [u8; LEN] = core::array::from_fn(|i| sk_prf[i] ^ 0x5c);
     let message = vec![0x5au8; 3000];
-    let rand = vec![9u8; n];
+    let rand: Vec<u8> = (0..n).map(|i| (i as u8).wrapping_mul(0x3b) ^ 0xc7).collect();
     let hedged_text = prf_text(&rand, b"context", &message);
     let det_text = prf_text(pk_seed, b"", &message);
     let (hedged_inner, hedged_r) = hmac(n, sk_prf, &hedged_text);
     let (det_inner, det_r) = hmac(n, sk_prf, &det_text);
-    let patterns = [first(sk_seed), first(sk_prf), inner, outer, first(&hedged_inner), first(&det_inner)];
+    let (_, rng_r) = hmac(n, sk_prf, &prf_text(&rand, b"", &message));
+    let patterns = [first(sk_seed), first(sk_prf), inner, outer, first(&hedged_inner), first(&det_inner), first(&rand)];
+    // Every way `opt_rand` and the start of the message can share
+    // `PRF_msg`'s first block, and a message spanning several blocks.
+    let lengths = [0usize, 1, 40, 100, 111, 112, 3000];
+    let mut rng = FixedRng(rand.clone());
+    let length_r: Vec<Vec<u8>> = lengths.iter().map(|len| hmac(n, sk_prf, &prf_text(&rand, b"context", &message[..*len])).1).collect();
 
     let leaked = freed_with(&patterns, || {
         let key = SigningKey::<P>::slh_keygen_internal(sk_seed, sk_prf, pk_seed);
@@ -154,6 +198,14 @@ fn check<P: ParameterSet>(name: &str, n: usize) {
         std::hint::black_box(&sig);
         let sig = key.try_sign_with_context(&message, b"", None).unwrap();
         assert_eq!(&sig.to_bytes()[..n], &det_r[..n], "{name}: R is not the HMAC computed here");
+        std::hint::black_box(&sig);
+        for (len, r) in lengths.iter().copied().zip(&length_r) {
+            let sig = key.try_sign_with_context(&message[..len], b"context", Some(&rand)).unwrap();
+            assert_eq!(&sig.to_bytes()[..n], &r[..n], "{name}: R is not the HMAC computed here ({len}-byte message)");
+            std::hint::black_box(&sig);
+        }
+        let sig = key.try_sign_with_rng(&mut rng, &message).unwrap();
+        assert_eq!(&sig.to_bytes()[..n], &rng_r[..n], "{name}: R is not the HMAC computed here (random source)");
         std::hint::black_box(&sig);
         let copy = key.clone();
         let parsed = SigningKey::<P>::try_from(&key.to_bytes()[..]).unwrap();
@@ -180,6 +232,7 @@ fn check<P: ParameterSet>(name: &str, n: usize) {
     });
     assert!(leaked[2] > 0 && leaked[3] > 0, "{name}: the allocator did not notice HMAC's key blocks: {:?}", report(&leaked));
     assert!(leaked[4] > 0, "{name}: the allocator did not notice HMAC's inner digest: {:?}", report(&leaked));
+    assert!(leaked[6] > 0, "{name}: the allocator did not notice opt_rand in HMAC's text: {:?}", report(&leaked));
     println!("{name}: nothing secret freed unwiped; controls caught: {:?}", report(&leaked));
 }
 

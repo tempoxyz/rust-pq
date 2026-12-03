@@ -250,11 +250,10 @@ pub fn thash<const N: usize>(seed: &Seed<N>, adrs: &Adrs, m: &[u8]) -> [u8; N] {
 /// two key blocks are built here on the stack and compressed first, so
 /// `SK.prf` itself is never written to the heap; nor is the inner digest
 /// (which depends on `SK.prf`): the outer hash's final block is built on the
-/// stack and compressed directly.
+/// stack and compressed directly. Nor is `opt_rand` (the hedged randomizer): it
+/// shares the first text block with the start of `M`, built on the stack, and the
+/// rest of `M` is hashed where it lies.
 pub fn prf_msg<const N: usize>(sk_prf: &[u8; N], opt_rand: &[u8; N], m: &[u8]) -> [u8; N] {
-    let mut buf: Vec<u8> = Vec::new();
-    buf.extend_from_slice(opt_rand);
-    buf.extend_from_slice(m);
     let mut out = [0u8; N];
     if N == 16 {
         let mut ipad = [0x36u8; 64];
@@ -266,7 +265,17 @@ pub fn prf_msg<const N: usize>(sk_prf: &[u8; N], opt_rand: &[u8; N], m: &[u8]) -
             i += 1;
         }
         let inner_state = compress(&H0, &ipad, 0);
-        let inner = sha256_from(&inner_state, 64, &buf);
+        // `opt_rand ‖ M[0..64 − n]`, or all of `opt_rand ‖ M` if shorter.
+        let mut blk = [0u8; 64];
+        blk[0..N].copy_from_slice(opt_rand);
+        let head = 64 - N;
+        let inner = if m.len() >= head {
+            blk[N..64].copy_from_slice(&m[0..head]);
+            sha256_from(&compress(&inner_state, &blk, 0), 128, &m[head..m.len()])
+        } else {
+            blk[N..N + m.len()].copy_from_slice(m);
+            sha256_from(&inner_state, 64, &blk[0..N + m.len()])
+        };
         let outer_state = compress(&H0, &opad, 0);
         // The outer hash's only block after the key block, on the stack:
         // `inner ‖ 0x80 ‖ 0… ‖ bit length (64 + 32)·8 = 0x0300`.
@@ -286,7 +295,17 @@ pub fn prf_msg<const N: usize>(sk_prf: &[u8; N], opt_rand: &[u8; N], m: &[u8]) -
             i += 1;
         }
         let inner_state = sha512::compress(&sha512::H0, &ipad, 0);
-        let inner = sha512::sha512_from(&inner_state, 128, &buf);
+        // Likewise `opt_rand ‖ M[0..128 − n]`, or all of `opt_rand ‖ M`.
+        let mut blk = [0u8; 128];
+        blk[0..N].copy_from_slice(opt_rand);
+        let head = 128 - N;
+        let inner = if m.len() >= head {
+            blk[N..128].copy_from_slice(&m[0..head]);
+            sha512::sha512_from(&sha512::compress(&inner_state, &blk, 0), 256, &m[head..m.len()])
+        } else {
+            blk[N..N + m.len()].copy_from_slice(m);
+            sha512::sha512_from(&inner_state, 128, &blk[0..N + m.len()])
+        };
         let outer_state = sha512::compress(&sha512::H0, &opad, 0);
         // Likewise: `inner ‖ 0x80 ‖ 0… ‖ bit length (128 + 64)·8 = 0x0600`
         // as a 128-bit integer.

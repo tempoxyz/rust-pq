@@ -125,24 +125,24 @@ pub fn compress_portable(state: &[u64; 8], data: &[u8], off: usize) -> [u64; 8] 
     ]
 }
 
-/// Append the SHA-512 padding to `msg`, for a message whose first `pre`
-/// bytes (a multiple of 128) have already been compressed: 0x80, zeros up to
-/// 112 mod 128, then the bit length of the whole message, `pre + msg.len()`,
-/// as a 128-bit big-endian integer.
-fn pad(msg: &[u8], pre: usize) -> Vec<u8> {
-    let mut p: Vec<u8> = Vec::new();
-    p.extend_from_slice(msg);
-    p.push(0x80);
-    while p.len() % 128 != 112 {
-        p.push(0);
-    }
+/// The SHA-512 padding of `msg` (under 128 bytes: what is left of a message after
+/// its whole blocks), for a message whose first `pre` bytes (a multiple of 128) have
+/// already been compressed: 0x80, zeros up to 112 mod 128, then the bit length of the
+/// whole message, `pre + msg.len()`, as a 128-bit big-endian integer. One or two
+/// blocks, built on the stack and returned with their length, so the message tail is
+/// never copied to the heap.
+fn pad(msg: &[u8], pre: usize) -> ([u8; 256], usize) {
+    let mut p = [0u8; 256];
+    p[0..msg.len()].copy_from_slice(msg);
+    p[msg.len()] = 0x80;
+    let len = if msg.len() < 112 { 128 } else { 256 };
     let bitlen = ((pre + msg.len()) as u128) * 8;
-    let mut i: u32 = 0;
+    let mut i = 0;
     while i < 16 {
-        p.push((bitlen >> (120 - 8 * i)) as u8);
+        p[len - 1 - i] = (bitlen >> (8 * i)) as u8;
         i += 1;
     }
-    p
+    (p, len)
 }
 
 /// The big-endian serialisation of a hash state.
@@ -176,9 +176,9 @@ pub fn sha512_from(state: &[u64; 8], pre: usize, msg: &[u8]) -> [u8; 64] {
         st = compress(&st, msg, off);
         off += 128;
     }
-    let p = pad(&msg[off..msg.len()], pre + off);
+    let (p, len) = pad(&msg[off..msg.len()], pre + off);
     let mut o = 0;
-    while o < p.len() {
+    while o < len {
         st = compress(&st, &p, o);
         o += 128;
     }
@@ -431,8 +431,8 @@ pub fn sha512_from(state: &[u64; 8], pre: usize, msg: &[u8]) -> [u8; 64] {
     stream::remainder(&mut st, blocks);
     #[cfg(not(target_arch = "x86_64"))]
     sha2_platform::block_api::compress512(&mut st, blocks);
-    let padding = pad(tail, padded_prefix);
-    let (final_blocks, remainder) = padding.as_chunks::<128>();
+    let (padding, len) = pad(tail, padded_prefix);
+    let (final_blocks, remainder) = padding[..len].as_chunks::<128>();
     debug_assert!(remainder.is_empty());
     #[cfg(target_arch = "x86_64")]
     stream::remainder(&mut st, final_blocks);

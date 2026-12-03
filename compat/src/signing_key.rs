@@ -11,7 +11,7 @@ use pkcs8::{
     der::AnyRef,
     spki::{AlgorithmIdentifier, AssociatedAlgorithmIdentifier, SignatureAlgorithmIdentifier},
 };
-use zeroize::{Zeroize, ZeroizeOnDrop};
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 #[cfg(feature = "alloc")]
 use pkcs8::{der, EncodePrivateKey};
@@ -225,10 +225,10 @@ impl<P: Core> SigningKey<P> {
         msg: &[&[u8]],
         ctx: &[u8],
     ) -> Result<Signature<P>, Error> {
-        let mut randomizer = [0u8; 32];
-        let result = self.sign_with_rng_buffer(rng, msg, ctx, &mut randomizer[..P::N]);
-        randomizer.zeroize();
-        result
+        // Wiped when dropped, so on every way out: a result, or a panic in the
+        // random source (or in signing) unwinding through here.
+        let mut randomizer = Zeroizing::new([0u8; 32]);
+        self.sign_with_rng_buffer(rng, msg, ctx, &mut randomizer[..P::N])
     }
 
     fn sign_with_rng_buffer<R: TryCryptoRng + ?Sized>(

@@ -183,6 +183,12 @@ mod sha2_ops {
         (r, digest)
     }
 
+    /// The WOTS+ public key (XMSS leaf) at `(layer, tree 0, keypair 0)`.
+    pub(super) fn first_leaf<const N: usize>(layer: u32, sk_seed: &[u8; N], pk_seed: &[u8; N]) -> [u8; N] {
+        let adrs = Adrs::new().with_layer(layer).with_tree(0);
+        wots_pk_gen::<N>(sk_seed, &seed_ctx::<N>(pk_seed), adrs.with_type(WOTS_HASH).with_keypair(0))
+    }
+
     /// Computes all `2^(hp + 1) - 1` nodes of one XMSS tree at `(layer, tree_index)`.
     pub(super) fn build_xmss_tree<const N: usize>(
         hp: u32,
@@ -1372,6 +1378,13 @@ mod shake_ops {
         }
     }
 
+    /// The WOTS+ public key (XMSS leaf) at `(layer, tree 0, keypair 0)`.
+    pub(super) fn first_leaf<const N: usize>(layer: u32, sk_seed: &[u8; N], pk_seed: &[u8; N]) -> [u8; N] {
+        let mut out = [[0u8; N]; 1];
+        fill_leaves_chunk(sk_seed, pk_seed, Adrs::new().with_layer(layer).with_tree(0), 0, &mut out);
+        out[0]
+    }
+
     /// Computes all `2^(hp + 1) - 1` nodes of one SHAKE XMSS tree at `(layer, tree_index)`.
     pub(super) fn build_xmss_tree<const N: usize>(
         hp: u32,
@@ -1908,11 +1921,24 @@ impl<const N: usize> TopTreeCache<N> {
         &self.top_tree[self.top_tree.len() - 1]
     }
 
-    /// Returns `true` if `sk` has length `4 * N` and matches this cache's `PK.seed` and `PK.root`.
+    /// Returns `true` if `sk` has length `4 * N`, matches this cache's `PK.seed` and
+    /// `PK.root`, and its `SK.seed` generates the cached first leaf of the top tree.
+    /// The last check binds `SK.seed`: a key that shares only the public half with
+    /// the key the cache was built from is rejected (a different `SK.seed` with the
+    /// same leaf would be a collision of the leaf computation).
     pub fn matches_key(&self, sk: &[u8]) -> bool {
-        sk.len() == 4 * N
-            && sk[2 * N..3 * N] == self.pk_seed[..]
-            && sk[3 * N..4 * N] == self.pk_root()[..]
+        if sk.len() != 4 * N
+            || sk[2 * N..3 * N] != self.pk_seed[..]
+            || sk[3 * N..4 * N] != self.pk_root()[..]
+        {
+            return false;
+        }
+        let sk_seed = block::<N>(sk, 0);
+        let leaf = match self.family {
+            HashFamily::Sha2 => sha2_ops::first_leaf(self.d - 1, &sk_seed, &self.pk_seed),
+            HashFamily::Shake => shake_ops::first_leaf(self.d - 1, &sk_seed, &self.pk_seed),
+        };
+        leaf == self.top_tree[0]
     }
 
     /// Number of Merkle nodes stored for the top XMSS tree (`2^(hp + 1) - 1`).

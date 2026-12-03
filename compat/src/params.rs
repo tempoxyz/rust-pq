@@ -43,8 +43,9 @@ pub(crate) trait Core: SigningKeyStorage + VerifyingKeyStorage + SignatureStorag
     fn keygen(seeds: &[u8], sk: &mut [u8], pk: &mut [u8]);
     /// `slh_keygen_internal` on three separate seeds (`slhdsa::adapter::keygen_seeds`).
     fn keygen_seeds(sk_seed: &[u8], sk_prf: &[u8], pk_seed: &[u8], sk: &mut [u8], pk: &mut [u8]);
-    /// `slh_sign` on `m` (`slhdsa::adapter::sign_into`).
-    fn sign(m: &[u8], ctx: &[u8], sk: &[u8], addrnd: Option<&[u8]>, sig: &mut [u8]) -> bool;
+    /// `slh_sign` on the concatenation of the parts, without concatenating them
+    /// (`slhdsa::adapter::sign_parts_into`).
+    fn sign_parts(m: &[&[u8]], ctx: &[u8], sk: &[u8], addrnd: Option<&[u8]>, sig: &mut [u8]) -> bool;
     /// `slh_sign_internal` on `m` (`slhdsa::adapter::sign_internal_into`).
     fn sign_internal(m: &[u8], sk: &[u8], addrnd: Option<&[u8]>, sig: &mut [u8]);
     /// `slh_verify_internal`.
@@ -164,9 +165,9 @@ macro_rules! parameter_set {
                 scrub_stack();
             }
 
-            fn sign(m: &[u8], ctx: &[u8], sk: &[u8], addrnd: Option<&[u8]>, sig: &mut [u8]) -> bool {
+            fn sign_parts(m: &[&[u8]], ctx: &[u8], sk: &[u8], addrnd: Option<&[u8]>, sig: &mut [u8]) -> bool {
                 let (has, r) = split(addrnd);
-                let ok = slhdsa::$($family::)?adapter::sign_into::<{ slhdsa::$m::params::N }>(
+                let ok = slhdsa::$($family::)?adapter::sign_parts_into::<{ slhdsa::$m::params::N }>(
                     &slhdsa::$m::params::PARAMS, m, ctx, sk, has, r, sig,
                 );
                 scrub_stack();

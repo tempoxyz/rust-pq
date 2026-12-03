@@ -210,9 +210,9 @@ impl<P: Core> SigningKey<P> {
         if ctx.len() > 255 {
             return Err(Error::new());
         }
-        let m = join(msg);
+        // The parts are hashed where they lie: no copy of the message.
         let mut sig = P::Sig::zeroed();
-        if P::sign(&m, ctx, self.bytes.as_slice(), opt_rand, sig.as_mut_slice()) {
+        if P::sign_parts(msg, ctx, self.bytes.as_slice(), opt_rand, sig.as_mut_slice()) {
             Ok(Signature { bytes: sig })
         } else {
             Err(Error::new())

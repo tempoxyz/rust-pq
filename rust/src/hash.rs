@@ -407,12 +407,17 @@ pub fn h_msg<const N: usize>(p: &Params, r: &[u8; N], pk_seed: &[u8; N], pk_root
 /// whole blocks are compressed where they lie, and only a partial block is buffered, on the
 /// stack.
 macro_rules! parts_hash {
-    ($name:ident, $sha:ident, $from:ident, $b:literal, $d:literal) => {
+    ($name:ident, $at:ident, $sha:ident, $from:ident, $w:ty, $b:literal, $d:literal) => {
         fn $name(head: &[&[u8]], parts: &[&[u8]]) -> [u8; $d] {
-            let mut state = crate::$sha::H0;
+            $at(crate::$sha::H0, 0, head, parts)
+        }
+
+        /// The same, resumed from a state that has already absorbed done bytes (whole blocks).
+        fn $at(state: [$w; 8], done: usize, head: &[&[u8]], parts: &[&[u8]]) -> [u8; $d] {
+            let mut state = state;
             let mut buf = [0u8; $b];
             let mut fill = 0;
-            let mut done = 0;
+            let mut done = done;
             for part in head.iter().chain(parts.iter()) {
                 let mut at = 0;
                 if fill > 0 {
@@ -439,8 +444,57 @@ macro_rules! parts_hash {
         }
     };
 }
-parts_hash!(sha256_parts, sha256, sha256_from, 64, 32);
-parts_hash!(sha512_parts, sha512, sha512_from, 128, 64);
+parts_hash!(sha256_parts, sha256_parts_at, sha256, sha256_from, u32, 64, 32);
+parts_hash!(sha512_parts, sha512_parts_at, sha512, sha512_from, u64, 128, 64);
+
+/// PRF_msg(SK.prf, opt_rand, M') for M' = domain || ctx || parts[0] || parts[1] || ..., hashed
+/// where the parts lie: the same value as [`prf_msg`] on the concatenation, with no allocation.
+pub fn prf_msg_parts<const N: usize>(
+    sk_prf: &[u8; N],
+    opt_rand: &[u8; N],
+    domain: &[u8],
+    ctx: &[u8],
+    parts: &[&[u8]],
+) -> [u8; N] {
+    let head: [&[u8]; 3] = [opt_rand, domain, ctx];
+    let mut out = [0u8; N];
+    if N == 16 {
+        let mut ipad = [0x36u8; 64];
+        let mut opad = [0x5cu8; 64];
+        let mut i = 0;
+        while i < N {
+            ipad[i] = sk_prf[i] ^ 0x36;
+            opad[i] = sk_prf[i] ^ 0x5c;
+            i += 1;
+        }
+        let inner = sha256_parts_at(compress(&H0, &ipad, 0), 64, &head, parts);
+        let outer_state = compress(&H0, &opad, 0);
+        let mut fin = [0u8; 64];
+        fin[0..32].copy_from_slice(&inner);
+        fin[32] = 0x80;
+        fin[62] = 0x03;
+        let d = digest(&compress(&outer_state, &fin, 0));
+        out.copy_from_slice(&d[0..N]);
+    } else {
+        let mut ipad = [0x36u8; 128];
+        let mut opad = [0x5cu8; 128];
+        let mut i = 0;
+        while i < N {
+            ipad[i] = sk_prf[i] ^ 0x36;
+            opad[i] = sk_prf[i] ^ 0x5c;
+            i += 1;
+        }
+        let inner = sha512_parts_at(sha512::compress(&sha512::H0, &ipad, 0), 128, &head, parts);
+        let outer_state = sha512::compress(&sha512::H0, &opad, 0);
+        let mut fin = [0u8; 128];
+        fin[0..64].copy_from_slice(&inner);
+        fin[64] = 0x80;
+        fin[126] = 0x06;
+        let d = sha512::digest(&sha512::compress(&outer_state, &fin, 0));
+        out.copy_from_slice(&d[0..N]);
+    }
+    out
+}
 
 /// H_msg(R, PK.seed, PK.root, M') for M' = domain || ctx || parts[0] || parts[1] || ..., hashed
 /// where the parts lie: the allocations (the MGF1 seed and output) do not depend on the message

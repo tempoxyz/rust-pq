@@ -20,7 +20,7 @@ use alloc::vec::Vec;
 use super::api::public_key;
 use crate::encoding::{secret_key_from, secret_keys_equal, signature_len_ok};
 use crate::params::Params;
-use super::slh::{slh_keygen_internal, slh_sign_internal, with_context};
+use super::slh::{slh_keygen_internal, slh_sign_internal, slh_sign_parts};
 use crate::util::block;
 
 /// One part of a multi-part message appended to the parts before it: the
@@ -69,8 +69,31 @@ pub fn sign_into<const N: usize>(
             return true;
         }
     }
-    let mp = with_context(m, ctx);
-    let s = slh_sign_internal::<N>(p, &mp, sk, &rand);
+    // The message is hashed where it lies, after 0 || |ctx| || ctx: no copy of it.
+    let s = slh_sign_parts::<N>(p, &[m], ctx, sk, &rand).unwrap();
+    sig.copy_from_slice(&s);
+    true
+}
+
+/// [`sign_into`] on the message M = parts[0] || parts[1] || ..., hashed where its parts lie: no
+/// allocation depends on the message length. Same result as [`sign_into`] on the concatenation.
+pub fn sign_parts_into<const N: usize>(
+    p: &Params,
+    parts: &[&[u8]],
+    ctx: &[u8],
+    sk: &[u8],
+    has_addrnd: bool,
+    addrnd: &[u8],
+    sig: &mut [u8],
+) -> bool {
+    if let [m] = parts {
+        return sign_into::<N>(p, m, ctx, sk, has_addrnd, addrnd, sig);
+    }
+    if ctx.len() > 255 {
+        return false;
+    }
+    let rand = randomizer::<N>(sk, has_addrnd, addrnd);
+    let s = slh_sign_parts::<N>(p, parts, ctx, sk, &rand).unwrap();
     sig.copy_from_slice(&s);
     true
 }

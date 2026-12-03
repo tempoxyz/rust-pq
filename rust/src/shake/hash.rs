@@ -91,6 +91,26 @@ pub(super) fn h_msg_parts<const N: usize>(
     out
 }
 
+/// PRF_msg(SK.prf, opt_rand, M') for M' = domain || ctx || parts[0] || parts[1] || ...,
+/// absorbed where the parts lie.
+pub(super) fn prf_msg_parts<const N: usize>(
+    sk_prf: &[u8; N],
+    opt_rand: &[u8; N],
+    domain: &[u8],
+    ctx: &[u8],
+    parts: &[&[u8]],
+) -> [u8; N] {
+    let mut sponge = Sponge::new();
+    sponge.absorb(sk_prf);
+    sponge.absorb(opt_rand);
+    sponge.absorb(domain);
+    sponge.absorb(ctx);
+    for part in parts {
+        sponge.absorb(part);
+    }
+    digest(sponge)
+}
+
 /// Zero-copy segmented `PRF_msg` with domain separator `0x00 || |ctx| || ctx || msg`.
 #[cfg(feature = "platform-sha2")]
 pub(super) fn prf_msg_ctx<const N: usize>(

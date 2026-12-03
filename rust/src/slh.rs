@@ -116,6 +116,35 @@ pub fn slh_verify_internal<const N: usize>(p: &Params, m: &[u8], sig: &[u8], pk:
     verify_digest!(N, p, pk_seed, pk_root, sig, sig_bytes, fors_end, digest)
 }
 
+/// Algorithm 22, `slh_sign`, for the message M = parts[0] || parts[1] || ..., hashed where its
+/// parts lie (no allocation depends on the message length). Same signature as [`slh_sign`] on
+/// the concatenation. `None` if the context string is longer than 255 bytes.
+pub fn slh_sign_parts<const N: usize>(
+    p: &Params,
+    parts: &[&[u8]],
+    ctx: &[u8],
+    sk: &[u8],
+    addrnd: &[u8; N],
+) -> Option<Vec<u8>> {
+    if ctx.len() > 255 {
+        return None;
+    }
+    Some(sign_parts_checked::<N>(p, parts, ctx, sk, addrnd))
+}
+
+/// [`slh_sign_parts`] once the context length is checked. Its own function because
+/// `sign_digest!` returns the signature early from the function it expands in (parallel build).
+fn sign_parts_checked<const N: usize>(p: &Params, parts: &[&[u8]], ctx: &[u8], sk: &[u8], addrnd: &[u8; N]) -> Vec<u8> {
+    let sk_seed = block::<N>(sk, 0);
+    let sk_prf = block::<N>(sk, 1);
+    let pk_seed = block::<N>(sk, 2);
+    let pk_root = block::<N>(sk, 3);
+    let domain = [0, ctx.len() as u8];
+    let r = super::hash::prf_msg_parts::<N>(&sk_prf, addrnd, &domain, ctx, parts);
+    let digest = super::hash::h_msg_parts::<N>(p, &r, &pk_seed, &pk_root, &domain, ctx, parts);
+    sign_digest!(N, p, sk_seed, pk_seed, r, digest)
+}
+
 /// Algorithm 24, `slh_verify`, for the message M = parts[0] || parts[1] || ..., hashed where
 /// its parts lie (no allocation depends on the message length). Same result as
 /// [`slh_verify`] on the concatenation.

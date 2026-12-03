@@ -4356,9 +4356,14 @@ def slh.slh_verify
   if i > 255#usize
   then ok false
   else
-    let mp ← slh.with_context m ctx
-    let s := alloc.vec.Vec.deref mp
-    slh.slh_verify_internal N p s sig pk
+    let i1 := Slice.len sig
+    let i2 ← params.Params.sig_bytes p
+    if i1 != i2
+    then ok false
+    else
+      let mp ← slh.with_context m ctx
+      let s := alloc.vec.Vec.deref mp
+      slh.slh_verify_internal N p s sig pk
 
 /-- [slhdsa::api::verify]:
     Source: 'src/api.rs', lines 52:0-54:1
@@ -8002,9 +8007,14 @@ def shake.slh.slh_verify
   if i > 255#usize
   then ok false
   else
-    let mp ← shake.slh.with_context m ctx
-    let s := alloc.vec.Vec.deref mp
-    shake.slh.slh_verify_internal N p s sig pk
+    let i1 := Slice.len sig
+    let i2 ← params.Params.sig_bytes p
+    if i1 != i2
+    then ok false
+    else
+      let mp ← shake.slh.with_context m ctx
+      let s := alloc.vec.Vec.deref mp
+      shake.slh.slh_verify_internal N p s sig pk
 
 /-- [slhdsa::sets::shake_128s::slh_verify]:
     Source: 'src/sets.rs', lines 70:12-72:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 216:0-218:119

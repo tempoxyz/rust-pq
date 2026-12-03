@@ -54,9 +54,18 @@ theorem verify_full {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N) 
   · have small : ctx.length ≤ 255 := by scalar_tac
     have allowed : ¬ ctx.val.length > 255 := by scalar_tac
     simp only [large,ite_false]
-    let* ⟨msg,hm,_⟩ ← with_context_exact m ctx small (fits small)
-    let* ⟨out,verified⟩ ← slh_verify_internal_all_lengths p hp msg.deref sig pk hpk
-    simp [Spec.slhVerify,allowed,verified,hm]
+    have hv := hp.valid
+    let* ⟨ sig_bytes, sig_bytes_post, sig_bytes_post1 ⟩ ← sig_bytes_spec
+    split
+    · rename_i hlen
+      have : sig.val.length ≠ (paramsS p).sigBytes := by
+        simp only [bne_iff_ne, ne_eq] at hlen
+        intro h; apply hlen; scalar_tac
+      have shape : (params p).sigBytes = (paramsS p).sigBytes := rfl
+      simp [Spec.slhVerify, Spec.slhVerifyInternal, allowed, this, shape]
+    · let* ⟨msg,hm,_⟩ ← with_context_exact m ctx small (fits small)
+      let* ⟨out,verified⟩ ← slh_verify_internal_all_lengths p hp msg.deref sig pk hpk
+      simp [Spec.slhVerify,allowed,verified,hm]
 
 theorem deterministic_full {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N) (m ctx sk : Slice U8)
     (hsk : sk.length=4*N.val) (fits : ContextFits m ctx) :

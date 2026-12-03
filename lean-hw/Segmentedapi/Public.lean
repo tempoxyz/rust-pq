@@ -118,13 +118,18 @@ def slh.slh_verify
   if i > 255#usize
   then ok false
   else
-    let i1 := Slice.len m
-    if i1 >= 1024#usize
-    then slh.message.verify N p m ctx sig pk
+    let i1 := Slice.len sig
+    let i2 ← params.Params.sig_bytes p
+    if i1 != i2
+    then ok false
     else
-      let mp ← slh.with_context m ctx
-      let s := alloc.vec.Vec.deref mp
-      slh.slh_verify_internal N p s sig pk
+      let i3 := Slice.len m
+      if i3 >= 1024#usize
+      then slh.message.verify N p m ctx sig pk
+      else
+        let mp ← slh.with_context m ctx
+        let s := alloc.vec.Vec.deref mp
+        slh.slh_verify_internal N p s sig pk
 
 end slhdsa.SegmentedApi.Program
 

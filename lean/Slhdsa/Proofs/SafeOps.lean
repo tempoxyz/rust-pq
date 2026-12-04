@@ -207,6 +207,20 @@ theorem slice_set_opt_some_val {α : Type} (s : Slice α) (i : Usize) (x : α) :
   | nil => simp
   | cons hd tl ih => cases n <;> simp_all [List.set_opt]
 
+/-- Writing back a slice that `copy_at` filled. -/
+theorem from_slice_setSlice {α : Type} {n : Usize} (a : Array α n) (s' : Slice α) (l src : List α)
+    (lo : Nat) (hl : l = a.val) (h : s'.val = l.setSlice! lo src) :
+    (a.from_slice s').val = a.val.setSlice! lo src := by
+  subst hl
+  rw [Array.from_slice_val _ _ (by rw [h]; simp), h]
+
+/-- Writing back a slice that `set_byte` changed. -/
+theorem from_slice_set {α : Type} {n : Usize} (a : Array α n) (s' : Slice α) (l : List α)
+    (i : Nat) (x : α) (hl : l = a.val) (h : s'.val = l.set i x) :
+    (a.from_slice s').val = a.val.set i x := by
+  subst hl
+  rw [Array.from_slice_val _ _ (by rw [h]; simp), h]
+
 /-- A conversion that fits succeeds. -/
 theorem tryFromUScalar_ok {src : UScalarTy} (tgt : UScalarTy) (i : UScalar src)
     (h : i.val ≤ UScalar.max tgt) :
@@ -529,5 +543,47 @@ theorem array_at_spec (N : Usize) (s : Slice U8) (lo : Usize) (h : lo.val + N.va
   subst_vars
   rw [Array.from_slice_val _ _ (by simpa using hlen.symm)]
   simp [hv]
+
+
+/-- `a.get_mut(j)` in bounds, through `to_slice_mut`. -/
+theorem array_get_mut_usize {α : Type} {n : Usize} (a : Array α n) (j : Usize) (h : j.val < n.val) :
+    core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice α) a.to_slice j =
+      ok (some (a.val[j.val]'(by scalar_tac)), a.to_slice.set_opt j) :=
+  by rw [slice_get_mut_usize_some a.to_slice j (by simp [Slice.length, Array.to_slice]; scalar_tac)]
+     simp [Array.to_slice]
+
+/-- Writing back one element through `to_slice_mut`. -/
+@[simp]
+theorem array_from_slice_set_opt {α : Type} {n : Usize} (a : Array α n) (j : Usize) (x : α) :
+    a.from_slice (a.to_slice.set_opt j (some x)) = a.set j x := by
+  apply Std.Array.ext
+  rw [Array.from_slice_val _ _ (by simp [Array.to_slice]), slice_set_opt_some_val]
+  simp [Array.to_slice]
+
+/-- `a.get_mut(0..n)` in bounds, through `to_slice_mut`. -/
+theorem array_get_mut_range0 {α : Type} {m : Usize} (a : Array α m) (n : Usize) (h : n.val ≤ m.val) :
+    core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice α) a.to_slice ⟨0#usize, n⟩ =
+      ok (some (Slice.from (a.val.take n.val) (by scalar_tac)), fun o =>
+        match o with
+        | none => a.to_slice
+        | some s' => if s'.length = n.val then Slice.from (a.val.setSlice! 0 s'.val) (by simp; scalar_tac)
+          else a.to_slice) := by
+  rw [slice_get_mut_range_some _ _ _ (by scalar_tac) (by simp [Slice.length, Array.to_slice]; omega)]
+  simp [Array.to_slice, List.slice]
+
+/-- Writing back a prefix of the right length through `to_slice_mut`. -/
+theorem array_from_slice_prefix {α : Type} {m : Usize} (a : Array α m) (s' : Slice α) (n : Nat)
+    (h : s'.length = n) :
+    (a.from_slice (if s'.length = n then Slice.from (a.val.setSlice! 0 s'.val) (by simp; scalar_tac)
+      else a.to_slice)).val = a.val.setSlice! 0 s'.val := by
+  rw [if_pos h, Array.from_slice_val _ _ (by simp)]
+  exact Slice.from_val _ _
+
+/-- Writing back one element of a slice that holds the array's elements. -/
+theorem array_from_slice_set_opt' {α : Type} {n : Usize} (a : Array α n) (s : Slice α) (hs : s.val = a.val)
+    (j : Usize) (x : α) : a.from_slice (s.set_opt j (some x)) = a.set j x := by
+  apply Std.Array.ext
+  rw [Array.from_slice_val _ _ (by simp [hs]), slice_set_opt_some_val, hs]
+  simp
 
 end slhdsa

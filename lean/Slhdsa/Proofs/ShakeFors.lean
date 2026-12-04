@@ -51,13 +51,18 @@ theorem fors_node_spec_aux {N : Usize} (p : _root_.slhdsa.params.Params) (hp : P
       omega
     have h2 : (2 * i.val + 1) * 2 ^ n < 2 ^ 32 := by nlinarith
     have h3 : 2 * i.val + 2 ≤ 2 ^ 32 := by nlinarith
-    step
-    step
-    step with ih i1 i2 (by scalar_tac) (by simp [*]; omega)
-    step
-    step with ih i3 i2 (by scalar_tac) (by simp [*]; omega)
+    step as ⟨i1, i1_post⟩
+    step as ⟨i2, i2_post⟩
+    step with ih i1 i2 (by scalar_tac) (by rw [i1_post]; ring_nf; ring_nf at h2; omega)
+    step as ⟨i3, i3_post⟩
+    step as ⟨i4, i4_post⟩
+    step as ⟨i5, i5_post⟩
+    step with ih i4 i5 (by scalar_tac) (by rw [i4_post, i3_post]; ring_nf; ring_nf at h1; omega)
     step with pair_spec as ⟨r, hr⟩
-    simpa only [Spec.forsNode, Spec.H, params, hp.n_eq, paramsS_n, adrsS, ha1, ha, hz, *] using hr
+    rw [i4_post, i3_post] at right_post
+    rw [i1_post] at left_post
+    simpa only [Spec.forsNode, Spec.H, params, hp.n_eq, paramsS_n, adrsS, ha1, ha, hz, left_post, right_post,
+      Nat.mul_comm i.val 2] using hr
 
 @[step]
 theorem fors_node_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N) (sk : Array U8 N) (i z : U32)
@@ -158,7 +163,7 @@ theorem fors_sign_loop_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : 
       step as ⟨i1, i1_post⟩
       have hi1 : i1.val = i.val := by rw [i1_post]; simp
       step as ⟨idx, idx_post⟩
-      have hidx : idx.val < 2 ^ p.a.val := by rw [idx_post]; exact hbd _ (List.getElem_mem _)
+      have hidx : idx.val < 2 ^ p.a.val := by rw [idx_post]; exact hbd _ (by simp [alloc.vec.Vec.deref])
       have hind : (nats indices.val)[i.val]! = idx.val := by
         rw [fors_nats_getElem! _ _ (by scalar_tac)]; simp [idx_post, hi1]
       step as ⟨i2, i2_post⟩
@@ -249,18 +254,18 @@ theorem fors_sign_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p 
         obtain ⟨hshift, hbound⟩ := fors_shl_arith p.a.val i.val ha14 (by omega)
         step as ⟨width, hw⟩
         step as ⟨stride, hstride⟩
-        have hsval : stride.val = 1+p.a.val := by simp [hstride, hw]
+        have hsval : stride.val = 1+p.a.val := by simp [hstride, hw]; omega
         have hmul := Nat.mul_le_mul (show i.val ≤ 35 by omega) (show stride.val ≤ 15 by omega)
         step as ⟨off, hoff⟩
-        have hOff : off.val = i.val*(1+p.a.val) := by simp [hoff, hstride, hw]
-        step as ⟨u, hu⟩
+        have hOff : off.val = i.val*(1+p.a.val) := by rw [hoff, hsval]
+        simp only [try_from_u32_usize_ok i (by scalar_tac), result_expect_Ok, bind_ok]
         step as ⟨base, hbase⟩
         have hBase : base.val = i.val*2^p.a.val := by
-          rw [hbase, hu, hcast]; simpa [U32.size, U32.numBits] using hshift
-        let* ⟨digit, hidx⟩ ← alloc.vec.Vec.index_usize_spec
-        have hDigit : digit.val < 2^p.a.val := by rw [hidx]; exact hbd _ (List.getElem_mem _)
+          rw [hbase, hcast]; simpa [U32.size, U32.numBits] using hshift
+        step as ⟨digit, hidx⟩
+        have hDigit : digit.val < 2^p.a.val := by rw [hidx]; exact hbd _ (by simp [alloc.vec.Vec.deref])
         have hNat : (nats indices.val)[i.val]! = digit.val := by
-          rw [fors_nats_getElem! _ _ hlt, hidx]
+          rw [fors_nats_getElem! _ _ hlt, hidx]; simp [alloc.vec.Vec.deref]
         step as ⟨idx, hleaf⟩
         step as ⟨ad, had⟩
         step as ⟨ad1, had1⟩
@@ -271,8 +276,9 @@ theorem fors_sign_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p 
           (by simpa [hfirst, hOff] using hspan) (by omega) (by rw [hleaf, hBase]) hDigit
         simp only [lift, bind_ok]
         let* ⟨s', hs'⟩ ← append_spec s _ inv
-        step as ⟨next, hnext⟩
-        refine ⟨by scalar_tac, ?_, by scalar_tac⟩
+        have hnext : (core.num.Usize.saturating_add i 1#usize).val = i.val + 1 := by
+          rw [usize_saturating_add_val _ _ (by scalar_tac)]; simp
+        refine ⟨by rw [hnext]; omega, ?_, by rw [hnext]; omega⟩
         rw [hnext, List.range_succ, List.flatMap_append]
         simpa only [x, f, forsRoot, List.flatMap_cons, List.flatMap_nil, List.append_nil, List.append_assoc,
           Array.val_to_slice, hroot, hval, hv, hfirst, hOff, hleaf, hBase, hNat, had1, had, adrsS,

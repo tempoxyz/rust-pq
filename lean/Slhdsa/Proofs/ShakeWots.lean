@@ -41,7 +41,8 @@ set_option maxHeartbeats 2000000
   have hle : i.val ≤ U32.max := by simp [U32.max, U32.numBits]; omega
   step*
   obtain ⟨y, hy, hyv⟩ := r_post hle
-  simp only [hy, result_expect_Ok] at i1_post
+  simp only [hy, result_expect_Ok, bind_ok]
+  step*
   simp only [Spec.PRF, params, hp.n_eq, paramsS_n, Spec.wotsSkAdrs, *]
   congr 3
   simp [adrsS, Spec.Adrs.setTypeAndClear, _root_.slhdsa.address.WOTS_PRF, Spec.WOTS_PRF, *]

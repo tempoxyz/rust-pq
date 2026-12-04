@@ -154,12 +154,10 @@ theorem ht_verify_loop_spec {N : Usize} (p : params.Params) (hp : PN p N) (sig :
       rw [core.convert.num.TryFromU32U64.try_from.eq_def,
         tryFromUScalar_ok .U32 i4 (by simpa using ht_leaf_bound tree i3 i4 p.hp.val hhp (by omega) i4_post)]
       simp only [bind_ok, result_expect_Ok]
-      step as ⟨leaf1, leaf1_post⟩
       let* ⟨ tree1, tree1_post ⟩ ← lift_u64_wrapping_shr_spec
       let* ⟨ j1, j1_post ⟩ ← lift_u32_saturating_add_spec
-      have h5 : leaf1.val = tree.val % 2 ^ p.hp.val := by
-        rw [leaf1_post]
-        exact ht_leaf_val tree i3 i4 p.hp hhp (by omega) i4_post
+      have h5 : (UScalar.cast UScalarTy.U32 i4).val = tree.val % 2 ^ p.hp.val :=
+        ht_leaf_val tree i3 i4 p.hp hhp (by omega) i4_post
       refine ⟨by scalar_tac, ?_, ?_, by scalar_tac⟩
       · rw [h5]; exact Nat.mod_lt _ (by positivity)
       · rw [j1_post, List.range_succ, List.foldl_append, ← hinv]
@@ -301,12 +299,10 @@ theorem ht_sign_loop_spec {N : Usize} (p : params.Params) (hp : PN p N) (sk : Ar
       rw [core.convert.num.TryFromU32U64.try_from.eq_def,
         tryFromUScalar_ok .U32 i2 (by simpa using ht_leaf_bound tree i1 i2 p.hp.val hhp (by omega) i2_post)]
       simp only [bind_ok, result_expect_Ok]
-      step as ⟨leaf1, leaf1_post⟩
       let* ⟨ tree1, tree1_post ⟩ ← lift_u64_wrapping_shr_spec
       let* ⟨ j1, j1_post ⟩ ← lift_u32_saturating_add_spec
-      have h5 : leaf1.val = tree.val % 2 ^ p.hp.val := by
-        rw [leaf1_post]
-        exact ht_leaf_val tree i1 i2 p.hp hhp (by omega) i2_post
+      have h5 : (UScalar.cast UScalarTy.U32 i2).val = tree.val % 2 ^ p.hp.val :=
+        ht_leaf_val tree i1 i2 p.hp hhp (by omega) i2_post
       have ha : adrsS adrs = { Spec.Adrs.zero with layer := j.val, tree := tree.val } := by
         simp [adrsS, adrs_post, a1_post, a_post, Spec.Adrs.zero]
       refine ⟨by scalar_tac, ?_, ?_, ?_, by scalar_tac⟩

@@ -1,6 +1,7 @@
 //! The typed interface over all twelve parameter sets: lengths are checked
 //! once, when bytes are parsed, and a value of a key or signature type always
-//! has its set's length. Known answers for these types are in `acvp.rs`.
+//! has its set's length. Known answers for these types are in `acvp.rs`; the
+//! byte entry points of the per-set modules are in `byte_entry_points.rs`.
 
 use proptest::prelude::*;
 use slhdsa::{LengthError, ParameterSet, Signature, SigningKey, VerifyingKey};
@@ -151,32 +152,6 @@ test_parameter_sets!(sign_verify, sign_and_verify);
 test_parameter_sets!(round_trip, encodings_round_trip);
 test_parameter_sets!(wrong_lengths_rejected, parse_rejects_wrong_lengths);
 test_parameter_sets!(table_2, sizes_are_table_2);
-
-/// The byte-taking verification functions of the per-set modules return false,
-/// without panicking, for a signature of any wrong length.
-macro_rules! byte_verify_rejects_wrong_lengths {
-    ($($m:ident),*) => {$(
-        #[test]
-        fn $m() {
-            use slhdsa::$m as s;
-            let (sk, pk) = s::slh_keygen_internal(&[1; s::params::N], &[2; s::params::N], &[3; s::params::N]);
-            let sig = s::sign_deterministic(b"m", b"", &sk).unwrap();
-            assert!(s::verify(b"m", &sig, b"", &pk));
-            for len in super::wrong_lengths(s::params::SIG_BYTES, s::params::N) {
-                let mut bad = sig.clone();
-                bad.resize(len, 0);
-                assert!(!s::verify(b"m", &bad, b"", &pk));
-                assert!(!s::slh_verify(b"m", &bad, b"", &pk));
-                assert!(!s::slh_verify_internal(b"\0\0m", &bad, &pk));
-                assert!(!s::signature_len_ok(&bad));
-            }
-        }
-    )*};
-}
-
-mod byte_verify {
-    byte_verify_rejects_wrong_lengths!(sha2_128f, sha2_192f, sha2_256f, shake_128f, shake_192f, shake_256f);
-}
 
 fn parses_exactly<P: ParameterSet>(len: usize) {
     let bytes = vec![0x5a; len];

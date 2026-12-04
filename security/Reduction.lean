@@ -114,3 +114,4 @@ import Reduction.MultiUserPrfHop
 import Reduction.MultiUserPrfMsgHop
 import Reduction.MessageBinding
 import Reduction.ExclusiveOwnership
+import Reduction.MessageBindingBytes

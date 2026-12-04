@@ -23,19 +23,30 @@ theorem digest_eq {N : Usize} (p : params.Params) (hp : PN p N) (m ctx mp : Slic
   exact (bytes_inj _ _).mp (fx.trans (mb ▸ fy).symm)
 
 theorem verify_eq {N : Usize} (p : params.Params) (hp : PN p N) (m sig ctx pk : Slice U8)
-    (room : Room m.length (msgSlack N.val+257)) :
+    (hpk : pk.length=2*N.val) (room : Room m.length (msgSlack N.val+257)) :
     Program.slh.slh_verify N p m sig ctx pk=slh.slh_verify N p m sig ctx pk := by
   by_cases bad : ctx.len>255#usize
   · simp [Program.slh.slh_verify,slh.slh_verify,bad]
   · have hc : ctx.length≤255 := by scalar_tac
     obtain ⟨mp,ok,encoded,len⟩ := spec_imp_exists (with_context_spec m ctx hc ((Nat.add_le_add_left (Nat.le_add_left 257 (msgSlack N.val)) _).trans room.1))
-    have same := message_verify_eq p m ctx (alloc.vec.Vec.deref mp) sig pk
-      (digest_eq p hp m ctx _ hc (room_context m ctx hc room)
-        (by simpa [vec_deref_length] using len) (by simpa [vec_deref_val] using encoded))
-    simp [Program.slh.slh_verify,slh.slh_verify,bad,ok,bind_ok,same]
+    let buf := alloc.vec.Vec.deref mp
+    have size : buf.length=2+ctx.length+m.length := by simpa [buf,vec_deref_length] using len
+    have content : bytes buf.val=Spec.withContext (bytes m.val) (bytes ctx.val) := by simpa [buf,vec_deref_val] using encoded
+    have space := room_context m ctx hc room
+    have same := message_verify_eq p m ctx buf sig pk (digest_eq p hp m ctx buf hc space size content)
+    obtain ⟨b,hb,fb⟩ := spec_imp_exists
+      (slh_verify_internal_spec p hp (alloc.vec.Vec.deref mp) sig pk hpk (size ▸ space))
+    have hv := hp.valid
+    obtain ⟨sb,hsb,hsb1,-⟩ := spec_imp_exists (sig_bytes_spec p hv)
+    simp only [Program.slh.slh_verify,slh.slh_verify,if_neg bad,ok,bind_ok,same,ite_self,hsb,buf]
+    split_ifs with hl
+    · rfl
+    · have hs : sig.length = (paramsS p).sigBytes := by simp at hl; scalar_tac
+      obtain ⟨a,ha,fa⟩ := spec_imp_exists (verify_message_spec p hp m sig ctx pk hpk hc hs room)
+      rw [ha,hb,fa,fb,show bytes (alloc.vec.Vec.deref mp).val = _ from content]
 
 theorem sign_eq_from_prf {N : Usize} (p : params.Params) (hp : PN p N) (m ctx sk : Slice U8) (rnd : Array U8 N)
-    (room : Room m.length (msgSlack N.val+257))
+    (hsk : sk.length=4*N.val) (room : Room m.length (msgSlack N.val+257))
     (randomizer : ∀ (key : Array U8 N), ctx.length≤255 →
       SegmentedApiRust.slh.message.randomizer key rnd ctx m ⦃ out => bytes out.val =
         Spec.PRFmsg (paramsS p) (bytes key.val) (bytes rnd.val) (Spec.withContext (bytes m.val) (bytes ctx.val)) ⦄) :
@@ -56,13 +67,21 @@ theorem sign_eq_from_prf {N : Usize} (p : params.Params) (hp : PN p N) (m ctx sk
       exact Aeneas.Std.Array.ext _ _ ((bytes_inj _ _).mp (fa.trans (content ▸ fb).symm))
     have same := message_sign_eq p m ctx buf sk rnd rndEq (digest_eq p hp m ctx buf hc space size content)
     dsimp only [buf] at same
-    simp only [Program.slh.slh_sign,slh.slh_sign,if_neg bad,ok,bind_ok,same,ite_self]
+    have core : slh.sign_message p m ctx sk rnd = slh.slh_sign_internal p buf sk rnd := by
+      obtain ⟨a,ha,fa,-⟩ := spec_imp_exists (sign_message_spec p hp m ctx sk rnd hsk hc room)
+      obtain ⟨b,hb,fb,-⟩ := spec_imp_exists (slh_sign_internal_spec p hp buf sk rnd hsk (size ▸ space))
+      rw [ha,hb]
+      congr 1
+      apply alloc.vec.Vec.ext
+      exact (bytes_inj _ _).mp (fa.trans (content ▸ fb).symm)
+    dsimp only [buf] at core
+    simp only [Program.slh.slh_sign,slh.slh_sign,if_neg bad,ok,bind_ok,same,ite_self,core]
 
 theorem verify_spec {N : Usize} (p : params.Params) (hp : PN p N) (m sig ctx pk : Slice U8)
     (hpk : pk.length=2*N.val) (hm : Room m.length (msgSlack N.val+257)) :
     Program.slh.slh_verify N p m sig ctx pk ⦃ b =>
       b=Spec.slhVerify (paramsS p) (bytes m.val) (bytes sig.val) (bytes ctx.val) (bytes pk.val) ⦄ := by
-  rw [verify_eq p hp m sig ctx pk hm]
+  rw [verify_eq p hp m sig ctx pk hpk hm]
   exact slh_verify_spec p hp m sig ctx pk hpk hm
 
 end slhdsa.SegmentedApi

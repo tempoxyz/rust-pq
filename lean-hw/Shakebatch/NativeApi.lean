@@ -36,7 +36,10 @@ def shakeApiRoots : Array Name := Id.run do
       roots := roots.push (`slhdsa ++ setName ++ op)
   return roots
 
+/-- The message-hash records hold a sponge, so they are rebuilt over the target's sponge. -/
+def shakeContracts : List Name := [`slhdsa.shake.hash.PrfMsg, `slhdsa.shake.hash.HMsg]
+
 def shakeApi (destination backend sponge : Name) : CoreM Unit :=
-  replay destination (shakeBindings backend sponge) shakeApiRoots
+  replayWithContracts destination (shakeBindings backend sponge) shakeContracts shakeApiRoots []
 
 end PlatformProof

@@ -39,9 +39,8 @@ theorem sign_full {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N) (m
   · have small : ctx.length ≤ 255 := by scalar_tac
     have allowed : ¬ ctx.val.length > 255 := by scalar_tac
     simp only [large,ite_false]
-    let* ⟨msg,hm,_⟩ ← with_context_exact m ctx small (fits small)
-    let* ⟨out,signed,_⟩ ← slh_sign_internal_all_lengths p hp msg.deref sk addrnd hsk
-    simp [Spec.slhSign,allowed,signed,hm]
+    let* ⟨out,signed,_⟩ ← sign_message_spec p hp m ctx sk addrnd hsk small
+    simp [Spec.slhSign,allowed,signed]
 
 theorem verify_full {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N) (m sig ctx pk : Slice U8)
     (hpk : pk.length=2*N.val) (fits : ContextFits m ctx) :
@@ -63,9 +62,11 @@ theorem verify_full {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N) 
         intro h; apply hlen; scalar_tac
       have shape : (params p).sigBytes = (paramsS p).sigBytes := rfl
       simp [Spec.slhVerify, Spec.slhVerifyInternal, allowed, this, shape]
-    · let* ⟨msg,hm,_⟩ ← with_context_exact m ctx small (fits small)
-      let* ⟨out,verified⟩ ← slh_verify_internal_all_lengths p hp msg.deref sig pk hpk
-      simp [Spec.slhVerify,allowed,verified,hm]
+    · rename_i hlen
+      have hlen' : sig.length = (paramsS p).sigBytes := by
+        simp at hlen; scalar_tac
+      let* ⟨out,verified⟩ ← verify_message_spec p hp m sig ctx pk hpk small hlen'
+      simp [Spec.slhVerify,allowed,verified]
 
 theorem deterministic_full {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N) (m ctx sk : Slice U8)
     (hsk : sk.length=4*N.val) (fits : ContextFits m ctx) :

@@ -25,7 +25,7 @@ end slhdsa.PlatformShake
 open Lean Elab Command in
 set_option maxHeartbeats 0 in
 run_cmd liftCoreM do
-  PlatformProof.replay `PortableShake [
+  PlatformProof.replayWithContracts `PortableShake [
   (`slhdsa.shake256.Sponge, `ShakeAbsRust.shake256.Sponge),
   (`slhdsa.shake256.Sponge.pos, `ShakeAbsRust.shake256.Sponge.pos),
   (`slhdsa.shake256.Sponge.lanes, `ShakeAbsRust.shake256.Sponge.lanes),
@@ -36,7 +36,7 @@ run_cmd liftCoreM do
   (`slhdsa.Keccak.new_spec, `slhdsa.PlatformShake.new_spec),
   (`slhdsa.Keccak.absorb_spec, `slhdsa.PlatformShake.absorb_spec),
   (`slhdsa.Keccak.finish_spec, `slhdsa.PlatformShake.finish_spec)
-    ]
+    ] [`slhdsa.shake.hash.PrfMsg, `slhdsa.shake.hash.HMsg]
     #[`slhdsa.Shake.api_keygen_spec,`slhdsa.Shake.api_sign_spec,`slhdsa.Shake.api_sign_deterministic_spec,
     `slhdsa.Shake.api_verify_spec,`slhdsa.Shake.slh_keygen_internal_spec,`slhdsa.Shake.slh_sign_internal_spec,
-    `slhdsa.Shake.slh_verify_internal_spec]
+    `slhdsa.Shake.slh_verify_internal_spec] []

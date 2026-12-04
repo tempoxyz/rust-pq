@@ -7,7 +7,7 @@ open Lean Elab Command
 namespace PlatformFacadeProof
 
 def roots : Array Name := Id.run do
-  let mut rs := #[`slh_dsa.multipart_sign_eq, `slh_dsa.multipart_verify_eq, `slh_dsa.multipart_randomized_eq]
+  let mut rs : Array Name := #[]
   for set in ["128s","128f","192s","192f","256s","256f"] do
     for op in ["sign","sign_with_context","verify","verify_with_context","randomized_sign","new","parsers","der"] do
       rs := rs.push (`slh_dsa ++ Name.mkSimple ("sha2_" ++ set ++ "_" ++ op))

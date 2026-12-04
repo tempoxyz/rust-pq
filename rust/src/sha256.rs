@@ -103,26 +103,24 @@ pub fn compress_portable(state: &[u32; 8], data: &[u8], off: usize) -> [u32; 8] 
     ]
 }
 
-/// Append the SHA-256 padding to `msg`, for a message whose first `pre`
-/// bytes (a multiple of 64) have already been compressed: the bit length
-/// written at the end is that of the whole message, `pre + msg.len()`.
-fn pad(msg: &[u8], pre: usize) -> Vec<u8> {
-    let mut p: Vec<u8> = Vec::new();
-    p.extend_from_slice(msg);
-    p.push(0x80);
-    while p.len() % 64 != 56 {
-        p.push(0);
-    }
+/// The SHA-256 padding of `msg` (under 64 bytes: what is left of a message after
+/// its whole blocks), for a message whose first `pre` bytes (a multiple of 64) have
+/// already been compressed: `msg ‖ 0x80 ‖ 0… ‖ bit length`, where the bit length is
+/// that of the whole message, `pre + msg.len()`. One or two blocks, built on the
+/// stack and returned with their length, so the message tail (which may hold a
+/// secret, such as `PRF_msg`'s `opt_rand`) is never copied to the heap.
+fn pad(msg: &[u8], pre: usize) -> ([u8; 128], usize) {
+    let mut p = [0u8; 128];
+    p[0..msg.len()].copy_from_slice(msg);
+    p[msg.len()] = 0x80;
+    let len = if msg.len() < 56 { 64 } else { 128 };
     let bitlen = ((pre + msg.len()) as u64) * 8;
-    p.push((bitlen >> 56) as u8);
-    p.push((bitlen >> 48) as u8);
-    p.push((bitlen >> 40) as u8);
-    p.push((bitlen >> 32) as u8);
-    p.push((bitlen >> 24) as u8);
-    p.push((bitlen >> 16) as u8);
-    p.push((bitlen >> 8) as u8);
-    p.push(bitlen as u8);
-    p
+    let mut i = 0;
+    while i < 8 {
+        p[len - 1 - i] = (bitlen >> (8 * i)) as u8;
+        i += 1;
+    }
+    (p, len)
 }
 
 /// The big-endian serialisation of a hash state.
@@ -152,9 +150,9 @@ pub fn sha256_from(state: &[u32; 8], pre: usize, msg: &[u8]) -> [u8; 32] {
         st = compress(&st, msg, off);
         off += 64;
     }
-    let p = pad(&msg[off..msg.len()], pre + off);
+    let (p, len) = pad(&msg[off..msg.len()], pre + off);
     let mut o = 0;
-    while o < p.len() {
+    while o < len {
         st = compress(&st, &p, o);
         o += 64;
     }
@@ -1042,8 +1040,8 @@ pub fn sha256_from(state: &[u32; 8], pre: usize, msg: &[u8]) -> [u8; 32] {
     stream::remainder(&mut st, blocks);
     #[cfg(not(target_arch = "x86_64"))]
     sha2_platform::block_api::compress256(&mut st, blocks);
-    let padding = pad(tail, padded_prefix);
-    let (final_blocks, remainder) = padding.as_chunks::<64>();
+    let (padding, len) = pad(tail, padded_prefix);
+    let (final_blocks, remainder) = padding[..len].as_chunks::<64>();
     debug_assert!(remainder.is_empty());
     #[cfg(target_arch = "x86_64")]
     stream::remainder(&mut st, final_blocks);

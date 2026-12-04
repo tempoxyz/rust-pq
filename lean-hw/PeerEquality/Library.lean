@@ -38,7 +38,7 @@ structure SameFacade (c : Children) : Prop where
     bytes ours.bytes.val = k.bytes → ∀ (parts : Slice (Slice U8)) (m ctx : Slice U8),
     parts.val.flatMap (·.val) = m.val → ∀ (rnd : Option (Slice U8)),
     (∀ r ∈ rnd, r.length=p.n) → Room m.length slack →
-    signing_key.SigningKey.raw_try_sign_with_context C ours parts ctx rnd ⦃ ret =>
+    signing_key.SigningKey.raw_try_sign_with_context C ours m ctx rnd ⦃ ret =>
       signatureBytes ret = (signCtx c p k (byteParts parts) (bytes ctx.val)
         (rnd.map fun x => bytes x.val)).map Signature.bytes ⦄
   verifyParts : ∀ (k : PublicKey) (_ : k.Shape p)
@@ -47,7 +47,7 @@ structure SameFacade (c : Children) : Prop where
     parts.val.flatMap (·.val) = m.val → ∀ (s : Signature) (_ : s.Shape p)
     (parsed : signature_encoding.Signature P (Array U8 sk) (Array U8 vk) (Array U8 sig)),
     bytes parsed.bytes.val = s.bytes → Room m.length slack →
-    verifying_key.VerifyingKey.raw_try_verify_with_context C ours parts ctx parsed ⦃ ret =>
+    verifying_key.VerifyingKey.raw_try_verify_with_context C ours m ctx parsed ⦃ ret =>
       ret = if verifyCtx c p k (byteParts parts) (bytes ctx.val) s then .Ok () else .Err () ⦄
 
 private theorem specialize {c : Children} (api : Facades C p slack) (laws : ChildLaws c p) :

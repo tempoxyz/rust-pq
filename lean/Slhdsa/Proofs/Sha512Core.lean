@@ -217,61 +217,41 @@ theorem compress_portable_spec (state : Array U64 8#usize) (data : Slice U8) (of
   rw [← hr]
   simp [wv, *]
 
-theorem pad_loop0_spec (p0 : alloc.vec.Vec U8) (hlen : p0.length + 128 ≤ Usize.max) :
-    sha512.pad_loop0 p0 ⦃ r =>
-      r.val = p0.val ++ List.replicate ((240 - p0.length % 128) % 128) 0#u8 ⦄ := by
-  unfold sha512.pad_loop0
+/-- The loop of `pad` writes the big-endian bit length `bitlen` just before `len`. -/
+theorem pad_loop_spec (p0 p : Array U8 256#usize) (len : Usize) (bitlen : U128) (i : Usize)
+    (hlen : 16 ≤ len.val) (hl256 : len.val ≤ 256) (hi : i.val ≤ 16)
+    (hinv : bytes p.val = bytes (p0.val.take (len.val - i.val)) ++
+      ((List.range i.val).reverse.map fun j => BitVec.ofNat 8 (bitlen.val >>> (8 * j))) ++
+      bytes (p0.val.drop len.val)) :
+    sha512.pad_loop p len bitlen i ⦃ r =>
+      bytes r.val = bytes (p0.val.take (len.val - 16)) ++ Spec.toByte bitlen.val 16 ++
+        bytes (p0.val.drop len.val) ⦄ := by
+  unfold sha512.pad_loop
   apply loop.spec_decr_nat
-    (measure := fun (p : alloc.vec.Vec U8) =>
-      p0.length + (240 - p0.length % 128) % 128 - p.length)
-    (inv := fun p => ∃ j, j ≤ (240 - p0.length % 128) % 128 ∧
-      p.val = p0.val ++ List.replicate j 0#u8)
-  · rintro p ⟨j, hj, hp⟩
-    simp only [sha512.pad_loop0.body]
-    have hl : p.length = p0.length + j := by
-      simp only [alloc.vec.Vec.length, hp, List.length_append, List.length_replicate]
-    step*
-    · rename_i hne
-      have hne' : (p0.length + j) % 128 ≠ 112 := by
-        rw [← hl]; simp at hne; scalar_tac
-      have hlt : j < (240 - p0.length % 128) % 128 := by omega
-      refine ⟨⟨j + 1, by omega, ?_⟩, ?_⟩
-      · rw [p1_post, hp, List.replicate_succ']; simp
-      · have : p1.length = p.length + 1 := by simp [alloc.vec.Vec.length, p1_post]
-        omega
-  · exact ⟨0, by omega, by simp⟩
-
-theorem pad_loop1_spec (p0 p : alloc.vec.Vec U8) (bitlen : U128) (i : U32)
-    (hlen : p0.length + 16 ≤ Usize.max) (hi : i.val ≤ 16)
-    (hinv : bytes p.val = bytes p0.val ++
-      (List.range i.val).map fun j => BitVec.ofNat 8 (bitlen.val >>> (8 * (16 - 1 - j)))) :
-    sha512.pad_loop1 p bitlen i ⦃ r =>
-      bytes r.val = bytes p0.val ++ Spec.toByte bitlen.val 16 ⦄ := by
-  unfold sha512.pad_loop1
-  apply loop.spec_decr_nat
-    (measure := fun (q : alloc.vec.Vec U8 × U32) => 16 - q.2.val)
-    (inv := fun q => q.2.val ≤ 16 ∧ bytes q.1.val = bytes p0.val ++
-      (List.range q.2.val).map fun j => BitVec.ofNat 8 (bitlen.val >>> (8 * (16 - 1 - j))))
+    (measure := fun (q : Array U8 256#usize × Usize) => 16 - q.2.val)
+    (inv := fun q => q.2.val ≤ 16 ∧ bytes q.1.val = bytes (p0.val.take (len.val - q.2.val)) ++
+      ((List.range q.2.val).reverse.map fun j => BitVec.ofNat 8 (bitlen.val >>> (8 * j))) ++
+      bytes (p0.val.drop len.val))
   · rintro ⟨p, i⟩ ⟨hi, hinv⟩
-    simp only [sha512.pad_loop1.body]
+    simp only [sha512.pad_loop.body]
     simp only at hi hinv
-    have hl : p.val.length = p0.val.length + i.val := by
-      have := congrArg List.length hinv
-      simpa using this
+    have hp0 : p0.val.length = 256 := by simp
     step*
-    refine ⟨by scalar_tac, ?_, by scalar_tac⟩
-    rw [i5_post, List.range_succ, List.map_append, ← List.append_assoc, ← hinv, p1_post]
-    simp only [bytes_append, bytes_cons, bytes_nil, List.map_cons, List.map_nil]
-    · congr 2
-      have e : i3.val = bitlen.val >>> (8 * (16 - 1 - i.val)) := by
-        rw [i3_post]; congr 1; scalar_tac
-      rw [← e, i4_post, ← U128.bv_toNat, ofNat_toNat8]
-      simp
+    · refine ⟨by scalar_tac, ?_, by scalar_tac⟩
+      have hA : len.val - i.val = i4.val + 1 := by scalar_tac
+      have hB : len.val - i6.val = i4.val := by scalar_tac
+      have e : i5.bv = BitVec.ofNat 8 (bitlen.val >>> (8 * i.val)) := by
+        rw [i5_post, ← i1_post, ← i2_post, ← U128.bv_toNat, ofNat_toNat8]; simp
+      rw [a_post, Array.set_val_eq, pad_bytes_set, hinv, hA, hB, i6_post, List.append_assoc,
+        List.set_append_left _ _ (by simp; omega), bytes_take,
+        take_succ_set_last _ _ _ (by simp; omega), ← bytes_take, e]
+      simp [List.range_succ]
     · have h16 : i.val = 16 := by scalar_tac
       rw [h16] at hinv
-      exact hinv
+      rw [hinv]
+      simp [Spec.toByte,
+        show List.range 16 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] from rfl]
   · exact ⟨hi, hinv⟩
-
 
 end S512
 

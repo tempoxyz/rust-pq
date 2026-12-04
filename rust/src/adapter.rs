@@ -20,7 +20,7 @@ use alloc::vec::Vec;
 use super::api::public_key;
 use crate::encoding::{secret_key_from, secret_keys_equal, signature_len_ok};
 use crate::params::Params;
-use super::slh::{slh_keygen_internal, slh_sign_internal, with_context};
+use super::slh::{sign_message, slh_keygen_internal, slh_sign_internal};
 use crate::util::block;
 
 /// One part of a multi-part message appended to the parts before it: the
@@ -34,7 +34,7 @@ pub fn append(m: &mut Vec<u8>, part: &[u8]) {
 /// The randomizer: `addrnd` if `has_addrnd` (it must then be `n` bytes;
 /// panics otherwise), else `PK.seed`, the third block of the private key.
 /// (The adapter's `Option<&[u8]>` is passed as the pair `has_addrnd, addrnd`.)
-fn randomizer<const N: usize>(sk: &[u8], has_addrnd: bool, addrnd: &[u8]) -> [u8; N] {
+pub fn randomizer<const N: usize>(sk: &[u8], has_addrnd: bool, addrnd: &[u8]) -> [u8; N] {
     if has_addrnd {
         assert!(addrnd.len() == N);
         block::<N>(addrnd, 0)
@@ -69,8 +69,8 @@ pub fn sign_into<const N: usize>(
             return true;
         }
     }
-    let mp = with_context(m, ctx);
-    let s = slh_sign_internal::<N>(p, &mp, sk, &rand);
+    // The message is hashed where it lies, after 0 || |ctx| || ctx: no copy of it.
+    let s = sign_message::<N>(p, m, ctx, sk, &rand);
     sig.copy_from_slice(&s);
     true
 }

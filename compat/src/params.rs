@@ -7,6 +7,7 @@
 //! `slhdsa::adapter`, at the set's `PARAMS` and `N`) on the caller's slices,
 //! and the ones that touch the secret then overwrite the stack.
 
+use crate::multipart::absorb_message;
 use crate::scrub::scrub_stack;
 use crate::{SignatureLen, SigningKeyLen, VerifyingKeyLen};
 
@@ -66,6 +67,19 @@ pub(crate) trait Core: SigningKeyStorage + VerifyingKeyStorage + SignatureStorag
     fn with_spki<T>(pk: &[u8], f: impl FnOnce(&[u8]) -> T) -> T;
 }
 
+/// Signing and verifying a message given in parts, `M = parts[0] ‖ parts[1] ‖ …`, without
+/// joining them: the verified crate's `PRF_msg` and `H_msg` streams are fed
+/// `toByte(0, 1) ‖ toByte(|ctx|, 1) ‖ ctx` and then each part where it lies
+/// ([`crate::multipart::absorb_message`]), and the signature or verdict comes from the digest
+/// (`slhdsa::slh::slh_sign_digest`, `slh_verify_digest`). The result is that of [`Core::sign`] or
+/// [`Core::verify`] on the concatenation. Signing overwrites the stack it used.
+pub(crate) trait Parts: Core {
+    /// [`Core::sign`] on the concatenation of the parts.
+    fn sign_parts(m: &[&[u8]], ctx: &[u8], sk: &[u8], addrnd: Option<&[u8]>, sig: &mut [u8]) -> bool;
+    /// [`Core::verify`] on the concatenation of the parts.
+    fn verify_parts(m: &[&[u8]], sig: &[u8], ctx: &[u8], pk: &[u8]) -> bool;
+}
+
 /// Algorithm identity needed to decode a parsed PKCS#8 or SPKI key.
 pub(crate) trait DerAlgorithm {
     const DER_OID: pkcs8::ObjectIdentifier;
@@ -74,7 +88,7 @@ pub(crate) trait DerAlgorithm {
 /// A parameter set of FIPS 205. Implemented by the six SHA-2 and six SHAKE sets.
 #[allow(private_bounds)] // Intentionally not implementable elsewhere
 pub trait ParameterSet:
-    DerAlgorithm + Core + Clone + core::fmt::Debug
+    DerAlgorithm + Core + Parts + Clone + core::fmt::Debug
     + SigningKeyLen<SkLen: hybrid_array::ArraySize<ArrayType<u8> = Self::Sk>>
     + VerifyingKeyLen<VkLen: hybrid_array::ArraySize<ArrayType<u8> = Self::Vk>>
     + SignatureLen<SigLen: hybrid_array::ArraySize<ArrayType<u8> = Self::Sig>>
@@ -214,6 +228,49 @@ macro_rules! parameter_set {
                 let mut der = [0u8; slhdsa::$m::params::SPKI_BYTES];
                 slhdsa::encoding::der_encode(&slhdsa::$m::SPKI_PREFIX, pk, &mut der);
                 f(&der)
+            }
+        }
+
+        impl Parts for $ty {
+            fn sign_parts(m: &[&[u8]], ctx: &[u8], sk: &[u8], addrnd: Option<&[u8]>, sig: &mut [u8]) -> bool {
+                use slhdsa::$($family::)?{adapter::randomizer, hash::{HMsg, PrfMsg}, slh::slh_sign_digest};
+                use slhdsa::util::block;
+                const N: usize = slhdsa::$m::params::N;
+                // Not inlined: the streams, which hold values derived from the secret, lie in
+                // its frame, below this one, and are overwritten with the rest of the stack.
+                #[inline(never)]
+                fn run(m: &[&[u8]], ctx: &[u8], sk: &[u8], has: bool, addrnd: &[u8], sig: &mut [u8]) -> bool {
+                    if ctx.len() > 255 {
+                        return false;
+                    }
+                    let p = &slhdsa::$m::params::PARAMS;
+                    let rand = randomizer::<N>(sk, has, addrnd);
+                    let mut prf = PrfMsg::<N>::begin(&block::<N>(sk, 1), &rand);
+                    absorb_message(&mut prf, ctx, m);
+                    let r = prf.finish();
+                    let mut digest = HMsg::<N>::begin(&r, &block::<N>(sk, 2), &block::<N>(sk, 3));
+                    absorb_message(&mut digest, ctx, m);
+                    let s = slh_sign_digest::<N>(p, sk, &r, &digest.finish(p));
+                    sig.copy_from_slice(&s);
+                    true
+                }
+                let (has, r) = split(addrnd);
+                let ok = run(m, ctx, sk, has, r, sig);
+                scrub_stack();
+                ok
+            }
+
+            fn verify_parts(m: &[&[u8]], sig: &[u8], ctx: &[u8], pk: &[u8]) -> bool {
+                use slhdsa::$($family::)?{hash::HMsg, slh::slh_verify_digest};
+                use slhdsa::util::block;
+                const N: usize = slhdsa::$m::params::N;
+                if ctx.len() > 255 || sig.len() != slhdsa::$m::params::SIG_BYTES {
+                    return false;
+                }
+                let p = &slhdsa::$m::params::PARAMS;
+                let mut digest = HMsg::<N>::begin(&block::<N>(sig, 0), &block::<N>(pk, 0), &block::<N>(pk, 1));
+                absorb_message(&mut digest, ctx, m);
+                slh_verify_digest::<N>(p, sig, pk, &digest.finish(p))
             }
         }
     };

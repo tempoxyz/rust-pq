@@ -358,7 +358,8 @@ pub fn hash_slh_verify_prehashed<const N: usize>(
 
 /// Algorithm 25 (`hash_slh_verify`): hashes `m` with `ph` and verifies `sig`.
 ///
-/// Returns `false` if `ctx.len() > 255` or the signature is invalid.
+/// Returns `false` if `ctx.len() > 255` or the signature is invalid. Both lengths are
+/// checked before `m` is hashed.
 pub fn hash_slh_verify<const N: usize>(
     family: HashFamily,
     p: &Params,

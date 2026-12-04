@@ -45,10 +45,13 @@ theorem arm256_from (st : Array U32 8#usize) (pre : Usize) (msg : Slice U8)
   have digestEq : ArmStreamRust.sha256.digest = slhdsa.sha256.digest := rfl
   rw [padEq,digestEq]
   step with bulk256 st _ as ⟨inter,hinter⟩
-  step with pad as ⟨padding,hpad⟩
-  let padded := alloc.vec.Vec.deref padding
+  step with pad as ⟨padding,len,hlen,hpad⟩
+  step as ⟨padded,hpadded⟩
+  · have hr : (remainder 64#usize msg).val.length < 64 :=
+      show (remainder 64#usize msg).length < 64 by omega
+    simp [hlen, slhdsa.padFrom, Spec.toByte]; omega
   have data : bytes padded.val = slhdsa.padFrom (pre.val+msg.length/64*64) (bytes (remainder 64#usize msg).val) := by
-    rw [← offsetEq,← hPos]; simpa only [padded,vec_deref_val] using hpad
+    rw [← offsetEq,← hPos,← hpad,hpadded]; simp [List.slice]
   have multiple := slhdsa.padFrom_length (pre.val+msg.length/64*64) (bytes (remainder 64#usize msg).val)
   rw [← data] at multiple
   have empty : core.slice.Slice.is_empty (remainder 64#usize padded) = ok true := by
@@ -97,15 +100,18 @@ theorem arm512_from (st : Array U64 8#usize) (pre : Usize) (msg : Slice U8)
   have offsetEq : offset.val = msg.length/128*128 := by rw [hOff]; change (fullChunks 128#usize msg).length * 128 = _; rw [count]
   step as ⟨pos,hPos⟩
   all_goals try omega
-  have pad := slhdsa.S512.pad_spec (remainder 128#usize msg) pos (by omega)
+  have pad := slhdsa.S512.pad_spec (remainder 128#usize msg) pos (by omega) (by omega)
   have padEq : ArmStreamRust.sha512.pad = slhdsa.sha512.pad := rfl
   have digestEq : ArmStreamRust.sha512.digest = slhdsa.sha512.digest := rfl
   rw [padEq,digestEq]
   step with bulk512 st _ as ⟨inter,hinter⟩
-  step with pad as ⟨padding,hpad⟩
-  let padded := alloc.vec.Vec.deref padding
+  step with pad as ⟨padding,len,hlen,hpad⟩
+  step as ⟨padded,hpadded⟩
+  · have hr : (remainder 128#usize msg).val.length < 128 :=
+      show (remainder 128#usize msg).length < 128 by omega
+    simp [hlen, slhdsa.S512.padFrom, Spec.toByte]; omega
   have data : bytes padded.val = slhdsa.S512.padFrom (pre.val+msg.length/128*128) (bytes (remainder 128#usize msg).val) := by
-    rw [← offsetEq,← hPos]; simpa only [padded,vec_deref_val] using hpad
+    rw [← offsetEq,← hPos,← hpad,hpadded]; simp [List.slice]
   have multiple := slhdsa.S512.padFrom_length (pre.val+msg.length/128*128) (bytes (remainder 128#usize msg).val)
   rw [← data] at multiple
   have empty : core.slice.Slice.is_empty (remainder 128#usize padded) = ok true := by

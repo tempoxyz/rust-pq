@@ -25,16 +25,12 @@ theorem context_errors {P N Sk Vk Sig}
       _root_.slhdsa.adapter.sign_into N p m ctx sk r.isSome (r.getD (Std.Array.empty U8).to_slice) dest) :
     ContextErrors C N.val := by
   intro key m ctx
-  let parts := (Array.make 1#usize [m]).to_slice
-  have fit : (parts.val.flatMap (·.val)).length≤Usize.max := by simpa [parts,Array.make] using m.property
-  obtain ⟨joined,join,_⟩ := _root_.slhdsa.spec_imp_exists (multipart.join_spec parts fit)
   constructor
   all_goals intro r hc
   all_goals unfold signing_key.SigningKey.try_sign_with_context signing_key.SigningKey.raw_try_sign_with_context
   all_goals simp only [lift,bind_ok,skBuf,sigBuf,ArrayU8N.Insts.Slh_dsaParamsBuffer.zeroed,
     ArrayU8N.Insts.Slh_dsaParamsBuffer.as_slice,ArrayU8N.Insts.Slh_dsaParamsBuffer.as_mut_slice,
     Array.to_slice_mut,uncurry]
-  all_goals rw [join]
   all_goals simp only [bind_ok,dispatch]
   · rw [_root_.slhdsa.adapter_sign_into_long_ctx _ _ _ _ _ _ _ _ hc]
     simp [signature.error.Error.new]

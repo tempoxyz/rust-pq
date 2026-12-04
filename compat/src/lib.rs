@@ -62,8 +62,10 @@
 //!   with its `zeroize` feature), its `Debug` output does not print the
 //!   secret, and comparing two signing keys takes time independent of where
 //!   they differ.
-//! * Multi-part messages are copied into one buffer before signing or
-//!   verifying.
+//! * Multi-part messages are hashed part by part, where the parts lie: nothing
+//!   is copied. (This path, [`signature::MultipartSigner`] and the like, calls the
+//!   verified crate's hash streams on each part; the Lean proofs cover the
+//!   single-message paths above.)
 //! * Additions, behind the default `getrandom` feature:
 //!   [`SigningKey::generate`] and [`SigningKey::try_sign_hedged`].
 //!

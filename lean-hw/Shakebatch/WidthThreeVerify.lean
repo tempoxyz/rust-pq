@@ -23,9 +23,9 @@ run_cmd liftCoreM do
       roots := roots.push (if (← getEnv).contains (`SegmentedPublic ++ base) then `SegmentedPublic ++ base else base)
     for op in ["_verify","_verify_with_context"] do
       roots := roots.push (`slh_dsa ++ Name.mkSimple (setName.toString ++ op))
-  PlatformProof.replay `WidthThreeVerifySDK (pairs ++ [
+  PlatformProof.replayWithContracts `WidthThreeVerifySDK (pairs ++ [
     (`slhdsa.shake.fors.fors_pk_from_sig,`slhdsa.WidthThree.verifiedFors),
     (`slhdsa.Shake.fors_verify_spec,`slhdsa.WidthThree.verifiedForsSpec),
     (`slhdsa.shake.xmss.xmss_pk_from_sig,`slhdsa.WidthThree.verifiedXmss),
     (`slhdsa.Shake.xmss_pk_from_sig_spec,`slhdsa.WidthThree.verifiedXmssSpec)])
-    roots [`Cachepath,`Shakeopt]
+    PlatformProof.shakeContracts roots [`Cachepath,`Shakeopt]

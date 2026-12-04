@@ -18,7 +18,12 @@ run_cmd liftTermElabM do
     (`AppleContext.slhdsa.fors.fors_sign,`slhdsa.NativeArmSignature.fors.fors_sign),
     (`AppleContext.slhdsa.fors.fors_pk_from_sig,`slhdsa.NativeArmSignature.fors.fors_pk_from_sig),
     (`slhdsa.ht.ht_sign,`slhdsa.NativeArmSignature.ht.ht_sign),
-    (`slhdsa.ht.ht_verify,`slhdsa.NativeArmSignature.ht.ht_verify)]
+    (`slhdsa.ht.ht_verify,`slhdsa.NativeArmSignature.ht.ht_verify),
+    (`AppleContext.slhdsa.slh.slh_sign_digest,`slhdsa.NativeArmSignature.slh.slh_sign_digest),
+    (`AppleContext.slhdsa.slh_sign_digest_spec,`slhdsa.NativeArmSignature.slh_sign_digest_spec),
+    (`AppleContext.slhdsa.fors_pk_from_sig_spec,`slhdsa.NativeArmSignature.fors_pk_from_sig_spec),
+    (`slhdsa.ht_sign_spec,`slhdsa.Armwide.Hypertree.ht_sign_spec),
+    (`slhdsa.ht_verify_spec,`slhdsa.Armwide.Hypertree.ht_verify_spec)]
     (ArmPlatformProof.contextRoots.map (`AppleContext.SegmentedSdk ++ ·))
     [`Armplatform,`Slhdsa,`Segmentedapi,`Segmented]
 

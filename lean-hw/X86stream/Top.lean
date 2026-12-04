@@ -13,9 +13,9 @@ abbrev BlockCompress (Word : Type) (block : Usize) :=
 
 /-- Both extracted continuations split, compress and pad in this order.
 The two supplied operations capture the selected compression route. -/
-def continueWith {Word : Type} {block size : Usize}
+def continueWith {Word : Type} {block size padSize : Usize}
     (runPrefix : BlockPrefix Word block) (compress : BlockCompress Word block)
-    (pad : Slice U8 → Usize → Result (alloc.vec.Vec U8))
+    (pad : Slice U8 → Usize → Result (Array U8 padSize × Usize))
     (digest : Array Word 8#usize → Result (Array U8 size))
     (state : Array Word 8#usize) (pre : Usize) (msg : Slice U8) : Result (Array U8 size) := do
   let (blocks, tail) ← ArmStreamRust.core.slice.Slice.as_chunks block msg
@@ -23,8 +23,10 @@ def continueWith {Word : Type} {block size : Usize}
   let paddedPrefix ← pre + alignedBytes
   let (rest, afterPrefix) ← runPrefix state blocks
   let afterMessage ← compress afterPrefix rest
-  let padding ← pad tail paddedPrefix
-  let (finalBlocks, residue) ← ArmStreamRust.core.slice.Slice.as_chunks block padding.deref
+  let (padding, len) ← pad tail paddedPrefix
+  let padded ← core.array.Array.index (core.ops.index.IndexSlice
+    (core.slice.index.SliceIndexRangeToUsizeSlice U8)) padding { «end» := len }
+  let (finalBlocks, residue) ← ArmStreamRust.core.slice.Slice.as_chunks block padded
   let empty ← core.slice.Slice.is_empty residue
   massert empty
   let final ← compress afterMessage finalBlocks
@@ -53,10 +55,13 @@ theorem continued256With (runPrefix : BlockPrefix U32 64#usize) (compress : Bloc
   have pad := slhdsa.pad_spec (remainder 64#usize msg) pos (by omega) (by obtain ⟨h₁,h₂⟩ := space; constructor <;> omega)
   step with prefixSpec as ⟨tailBlocks,prefixState,hprefix⟩
   step with compressSpec prefixState tailBlocks as ⟨inter,hinter⟩
-  step with pad as ⟨padding,hpad⟩
-  let padded := alloc.vec.Vec.deref padding
+  step with pad as ⟨padding,len,hlen,hpad⟩
+  step as ⟨padded,hpadded⟩
+  · have hr : (remainder 64#usize msg).val.length < 64 :=
+      show (remainder 64#usize msg).length < 64 by omega
+    simp [hlen, slhdsa.padFrom, Spec.toByte]; omega
   have data : bytes padded.val = slhdsa.padFrom (pre.val+msg.length/64*64) (bytes (remainder 64#usize msg).val) := by
-    rw [← offsetEq,← hPos]; simpa only [padded,vec_deref_val] using hpad
+    rw [← offsetEq,← hPos,← hpad,hpadded]; simp [List.slice]
   have multiple := slhdsa.padFrom_length (pre.val+msg.length/64*64) (bytes (remainder 64#usize msg).val)
   rw [← data] at multiple
   have empty : core.slice.Slice.is_empty (remainder 64#usize padded) = ok true := by
@@ -91,13 +96,16 @@ theorem continued512With (runPrefix : BlockPrefix U64 128#usize) (compress : Blo
   have offsetEq : offset.val = msg.length/128*128 := by rw [hOff]; change (fullChunks 128#usize msg).length * 128 = _; rw [count]
   step as ⟨pos,hPos⟩
   all_goals try omega
-  have pad := slhdsa.S512.pad_spec (remainder 128#usize msg) pos (by omega)
+  have pad := slhdsa.S512.pad_spec (remainder 128#usize msg) pos (by omega) (by omega)
   step with prefixSpec as ⟨tailBlocks,prefixState,hprefix⟩
   step with compressSpec prefixState tailBlocks as ⟨inter,hinter⟩
-  step with pad as ⟨padding,hpad⟩
-  let padded := alloc.vec.Vec.deref padding
+  step with pad as ⟨padding,len,hlen,hpad⟩
+  step as ⟨padded,hpadded⟩
+  · have hr : (remainder 128#usize msg).val.length < 128 :=
+      show (remainder 128#usize msg).length < 128 by omega
+    simp [hlen, slhdsa.S512.padFrom, Spec.toByte]; omega
   have data : bytes padded.val = slhdsa.S512.padFrom (pre.val+msg.length/128*128) (bytes (remainder 128#usize msg).val) := by
-    rw [← offsetEq,← hPos]; simpa only [padded,vec_deref_val] using hpad
+    rw [← offsetEq,← hPos,← hpad,hpadded]; simp [List.slice]
   have multiple := slhdsa.S512.padFrom_length (pre.val+msg.length/128*128) (bytes (remainder 128#usize msg).val)
   rw [← data] at multiple
   have empty : core.slice.Slice.is_empty (remainder 128#usize padded) = ok true := by

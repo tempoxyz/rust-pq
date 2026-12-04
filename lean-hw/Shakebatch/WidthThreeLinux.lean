@@ -20,16 +20,16 @@ run_cmd liftCoreM do
       let goal := if (← getEnv).contains (`SegmentedPublic ++ base) then `SegmentedPublic ++ base else base
       roots := roots.push (`WidthThreeSDK ++ goal)
   let pairs := Cachepath.NativeHashReplay.bindings `KspongeLRust `slhdsa.ShakeBatch.Linux
-  PlatformProof.replay `WidthThreeLinuxSDK (pairs ++ [
+  PlatformProof.replayWithContracts `WidthThreeLinuxSDK (pairs ++ [
     (`slhdsa.NativeVerify.linuxRecovery,`LinuxNativeRecovery.slhdsa.NativeVerify.linuxRecovery)])
-    roots [`Cachepath,`Shakeopt]
+    PlatformProof.shakeContracts roots [`Cachepath,`Shakeopt]
   let mut compat := #[]
   for root in PlatformProof.shakeFacadeRoots do
     let param := `WidthThreeCompat ++ root
     if (← getEnv).contains param then compat := compat.push param
-  PlatformProof.replay `WidthThreeLinuxCompat (pairs ++ [
+  PlatformProof.replayWithContracts `WidthThreeLinuxCompat (pairs ++ [
     (`slhdsa.NativeVerify.linuxRecovery,`LinuxNativeRecovery.slhdsa.NativeVerify.linuxRecovery)])
-    compat [`Cachepath,`Shakeopt]
+    PlatformProof.shakeContracts compat [`Cachepath,`Shakeopt]
   for entry in [`WidthThreeLinux.slhdsa.ParallelCaller.Sh.shake.slh.slh_sign_internal,
       `WidthThreeLinux.slhdsa.ParallelCaller.Sh.shake.slh.shake_sign_ctx,
       `WidthThreeLinuxSDK.WidthThreeSDK.SegmentedPublic.slhdsa.sets.shake_128s.sign,

@@ -5,6 +5,8 @@ import Harness.Sponge.Code
 import Harness.Sponge.Finish
 import Harness.Shake.Start16
 import Harness.Shake.Start16Ok
+import Harness.Shake.Start32Ok
+import Harness.Shake.Start24Ok
 #print axioms KeccakBin.Code.permuteCode_eq_elf
 #print axioms KeccakBin.Code.permute_fetch_0x22e624
 #print axioms KeccakBin.Rot.rotl_rotl
@@ -38,3 +40,7 @@ import Harness.Shake.Start16Ok
 #print axioms Harness.Shake.Start16.epi
 #print axioms Harness.Shake.Start16.frame_close
 #print axioms Harness.Shake.Start16.start16_ok
+#print axioms Harness.Shake.Start24.start24_hasCode
+#print axioms Harness.Shake.Start24.start24_ok
+#print axioms Harness.Shake.Start32.start32_hasCode
+#print axioms Harness.Shake.Start32.start32_ok

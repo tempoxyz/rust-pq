@@ -8,13 +8,14 @@ rustc inlines `Sponge::absorb` at every call site as the same five-block loop:
   full  add x0, sp, #32; bl permute; mov x8, xzr; str xzr, [sp+232]; b inc
   inc   add CTR, CTR, #1; cmp CTR, #N; b.eq exit   (falls into head)
 
-The lanes are at `LANES = sp + 32` and the rate position at `sp + 232`. Only the addresses and
+The lanes are at `sp + lo` (32 in `start`) and the rate position at `sp + lo + 200`. Only the addresses and
 the three registers differ between sites, so the Lean text is one template
 (`absorb.lean.tmpl`) filled per site. The resulting `<pfx>_loop` absorbs `N` bytes starting
 from any `(A, k)`, as `Sponge.absorbL`.
 
 usage: absorb_lean.py OUT NAMESPACE IMPORT HASCODE SITE...
-  SITE = pfx:title:head:full:inc:exit:src:ctr:lanes:n   (addresses in hex)
+  SITE = pfx:title:head:full:inc:exit:src:ctr:lanes:n[:lo]   (addresses in hex; the lanes
+  at sp + lo, default 32, and the rate position at sp + lo + 200)
 """
 import os
 import sys
@@ -23,13 +24,14 @@ CALLEE_SAVED = list(range(19, 29))
 
 
 def site(spec):
-    pfx, title, head, full, inc, exit_, src, ctr, lanes, n = spec.split(':')
+    pfx, title, head, full, inc, exit_, src, ctr, lanes, n, *rest = spec.split(':')
+    lo = int(rest[0]) if rest else 32
     head, full, inc, exit_ = (int(x, 16) for x in (head, full, inc, exit_))
     src, ctr, lanes, n = int(src), int(ctr), int(lanes), int(n)
     keep = [r for r in CALLEE_SAVED if r not in (src, ctr, lanes)]
     return dict(
         pfx=pfx, title=title, head=hex(head), full=hex(full), inc=hex(inc), exit=hex(exit_),
-        ret=hex(full + 8), src=src, ctr=ctr, lanes=lanes, n=n,
+        ret=hex(full + 8), lo=lo, po=lo + 200, src=src, ctr=ctr, lanes=lanes, n=n,
         K='K_' + pfx, Inv='Inv_' + pfx, kstep='k_stepped_' + pfx,
         klist='[' + ', '.join(f'{r}#5' for r in keep) + ']',
         kpat=' | '.join(['h'] * len(keep)), kpatrfl=' | '.join(['rfl'] * len(keep)))

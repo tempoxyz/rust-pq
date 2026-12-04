@@ -17,3 +17,19 @@ python3 gen/permute_lean.py gen/permute.json bin/slhdsa-harness.elf Harness/Perm
 - `permute_lean.py` emits `Code`, `Round`, `Loop`, `Prologue`, `Epilogue` and `Proof` from those
   facts. It asserts the shape it supports (a register counter, every callee-saved register spilled,
   no SIMD) and fails otherwise.
+
+## `hash::start::<N>` and inlined absorb loops
+
+```sh
+E=elf-harness/target/aarch64-unknown-none/release/slhdsa-harness
+python3 gen/start_lean.py $E 24     # and 32
+```
+
+- `absorb_lean.py` fills `absorb.lean.tmpl` once per inlined `Sponge::absorb` loop: the loop's
+  addresses, its three registers, the byte count and where the lanes sit (`sp + lo`, with the rate
+  position at `sp + lo + 200`).
+- `start_lean.py` derives `start::<24>` and `start::<32>` from the hand-written `start::<16>`
+  proof. The three instances are the same 133 instructions at different addresses, apart from the
+  seed length. The script regenerates each instance's `Code` and `Loops` modules, then copies
+  `Start16{,Mid,Top,Ok}.lean` with every address in the function moved and the seed length set
+  to N.

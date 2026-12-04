@@ -32,9 +32,9 @@ theorem {pfx}_body (s : State) (b src : BitVec 64) (A : Sponge.Lanes) (hA : A.le
       s'.readReg64 (.gpr {src}#5) = src → s'.readReg64 (.gpr {lanes}#5) = b → {K} s s' →
       SepWP Harness.Text.textProg target s'
         ((b ↦₆₄* Sponge.xorLane A (k / 8) (bytes[i].zeroExtend 64 <<< (8 * (k % 8)))) ∗
-         ((s.sp + 232#64) ↦₆₄ BitVec.ofNat 64 (k + 1)) ∗ (src ↦ₛ bytes) ∗ F) post) :
+         ((s.sp + {po}#64) ↦₆₄ BitVec.ofNat 64 (k + 1)) ∗ (src ↦ₛ bytes) ∗ F) post) :
     SepWP Harness.Text.textProg target s
-      ((b ↦₆₄* A) ∗ ((s.sp + 232#64) ↦₆₄ BitVec.ofNat 64 k) ∗ (src ↦ₛ bytes) ∗ F) post := by
+      ((b ↦₆₄* A) ∗ ((s.sp + {po}#64) ↦₆₄ BitVec.ofNat 64 k) ∗ (src ↦ₛ bytes) ∗ F) post := by
   have hcode := {hascode}
   wp_sym_steps 3
   have hc : (199#64).ult (BitVec.ofNat 64 k) = false := by
@@ -81,7 +81,7 @@ theorem {pfx}_body (s : State) (b src : BitVec 64) (A : Sponge.Lanes) (hA : A.le
 
 set_option maxHeartbeats 8000000 in
 theorem {pfx}_full (s : State) (b v : BitVec 64) (A : Sponge.Lanes) (hA : A.length = 25)
-    (hb : b = s.sp + 32#64)
+    (hb : b = s.sp + {lo}#64)
     (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop)
     (hpc : s.pc = {full}#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
     (hnext : ∀ s' : State, s'.pc = {inc}#64 → s'.status = .Running → s'.spAligned = true →
@@ -90,17 +90,17 @@ theorem {pfx}_full (s : State) (b v : BitVec 64) (A : Sponge.Lanes) (hA : A.leng
       s'.readReg64 (.gpr {lanes}#5) = s.readReg64 (.gpr {lanes}#5) →
       s'.readReg64 (.gpr {ctr}#5) = s.readReg64 (.gpr {ctr}#5) → {K} s s' →
       SepWP Harness.Text.textProg target s'
-        ((b ↦₆₄* Ref.keccakF A) ∗ ((s.sp + 232#64) ↦₆₄ BitVec.ofNat 64 0) ∗ rc ∗
+        ((b ↦₆₄* Ref.keccakF A) ∗ ((s.sp + {po}#64) ↦₆₄ BitVec.ofNat 64 0) ∗ rc ∗
           stackFrameAt s.sp 176 ∗ F) post) :
     SepWP Harness.Text.textProg target s
-      ((b ↦₆₄* A) ∗ ((s.sp + 232#64) ↦₆₄ v) ∗ rc ∗ stackFrameAt s.sp 176 ∗ F) post := by
+      ((b ↦₆₄* A) ∗ ((s.sp + {po}#64) ↦₆₄ v) ∗ rc ∗ stackFrameAt s.sp 176 ∗ F) post := by
   have hcode := {hascode}
   subst hb
   wp_sym_steps 1
   wp_sym_step
-  refine sepWP_of_pre_eq (P' := ((s.sp + 32#64) ↦₆₄* A) ∗ rc ∗ stackFrameAt s.sp 176 ∗
-    (((s.sp + 232#64) ↦₆₄ v) ∗ F)) (by ac_rfl) ?_
-  refine sepWP_of_pre_eq ?_ (call_permute _ (s.sp + 32#64) A hA (((s.sp + 232#64) ↦₆₄ v) ∗ F)
+  refine sepWP_of_pre_eq (P' := ((s.sp + {lo}#64) ↦₆₄* A) ∗ rc ∗ stackFrameAt s.sp 176 ∗
+    (((s.sp + {po}#64) ↦₆₄ v) ∗ F)) (by ac_rfl) ?_
+  refine sepWP_of_pre_eq ?_ (call_permute _ (s.sp + {lo}#64) A hA (((s.sp + {po}#64) ↦₆₄ v) ∗ F)
     {ret}#64 target post ?_ ?_ ?_ ?_ ?_ ?_)
   · simp [wp_norm]
   · simp [wp_norm]
@@ -159,16 +159,16 @@ theorem {pfx}_inc (s : State) (i : Nat) (hi : i + 1 < 2 ^ 64)
 
 /-! ## The {title}: one iteration -/
 
-/-- The absorb state in memory: lanes at `b = sp + 32`, the rate position at `sp + 232`. -/
+/-- The absorb state in memory: lanes at `b = sp + {lo}`, the rate position at `sp + {po}`. -/
 abbrev {Inv} (sp b src : BitVec 64) (bytes : List (BitVec 8)) (A : Sponge.Lanes) (k : Nat)
     (F : SepProp) : SepProp :=
-  (b ↦₆₄* A) ∗ ((sp + 232#64) ↦₆₄ BitVec.ofNat 64 k) ∗ (src ↦ₛ bytes) ∗ rc ∗
+  (b ↦₆₄* A) ∗ ((sp + {po}#64) ↦₆₄ BitVec.ofNat 64 k) ∗ (src ↦ₛ bytes) ∗ rc ∗
     stackFrameAt sp 176 ∗ F
 
 set_option maxHeartbeats 8000000 in
 theorem {pfx}_step (s : State) (b src : BitVec 64) (A : Sponge.Lanes) (hA : A.length = 25)
     (bytes : List (BitVec 8)) (hlen : bytes.length = {n}) (k i : Nat) (hk : k < 136)
-    (hi : i < {n}) (hb : b = s.sp + 32#64)
+    (hi : i < {n}) (hb : b = s.sp + {lo}#64)
     (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop)
     (hpc : s.pc = {head}#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
     (hx8 : s.readReg64 (.gpr 8#5) = BitVec.ofNat 64 k)
@@ -196,7 +196,7 @@ theorem {pfx}_step (s : State) (b src : BitVec 64) (A : Sponge.Lanes) (hA : A.le
       simp [Sponge.feedL, h136]
     simp only [h136, ite_true] at hpc1
     refine sepWP_of_pre_eq (P' := (b ↦₆₄* Sponge.xorLane A (k / 8)
-        (bytes[i].zeroExtend 64 <<< (8 * (k % 8)))) ∗ ((s1.sp + 232#64) ↦₆₄ BitVec.ofNat 64 (k + 1)) ∗
+        (bytes[i].zeroExtend 64 <<< (8 * (k % 8)))) ∗ ((s1.sp + {po}#64) ↦₆₄ BitVec.ofNat 64 (k + 1)) ∗
         rc ∗ stackFrameAt s1.sp 176 ∗ ((src ↦ₛ bytes) ∗ F)) (by rw [hsp1]; ac_rfl) ?_
     refine {pfx}_full s1 b _ _ hA1 (by rw [hsp1, hb]) _ target post hpc1 hrun1 hal1 ?_
     intro s2 hpc2 hrun2 hal2 hsp2 hx8b hxsb hxlb hxcb hk2
@@ -224,7 +224,7 @@ set_option maxHeartbeats 8000000 in
 theorem {pfx}_loop (bytes : List (BitVec 8)) (hlen : bytes.length = {n}) (n : Nat) :
     ∀ (s : State) (b src : BitVec 64) (A : Sponge.Lanes) (k i : Nat)
     (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop),
-    A.length = 25 → k < 136 → i + n + 1 = {n} → b = s.sp + 32#64 →
+    A.length = 25 → k < 136 → i + n + 1 = {n} → b = s.sp + {lo}#64 →
     s.pc = {head}#64 → s.status = .Running → s.spAligned = true →
     s.readReg64 (.gpr 8#5) = BitVec.ofNat 64 k →
     s.readReg64 (.gpr {ctr}#5) = BitVec.ofNat 64 i →

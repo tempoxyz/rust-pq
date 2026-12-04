@@ -12,3 +12,5 @@ import Harness.MemOps
 import Harness.Shake.Start16Mid
 import Harness.Shake.Start16Top
 import Harness.Shake.Start16Ok
+import Harness.Shake.Start24Ok
+import Harness.Shake.Start32Ok

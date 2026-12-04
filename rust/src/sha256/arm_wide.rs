@@ -1484,7 +1484,9 @@ fn wots_sign_fused_active<const N: usize>(
 
     let (sk_x, sk_xb) = unsafe { load_n::<N>(sk_seed) };
     let prf_head = unsafe { make_head(state, adrs.with_type(WOTS_PRF).with_keypair(adrs.keypair)) };
-    let hash_head = unsafe { make_head(state, adrs.with_type(WOTS_HASH).with_keypair(adrs.keypair)) };
+    // Algorithm 7 chains under the caller's address (its type included); only the chain
+    // address is replaced, so clear word2 and keep the rest, as the portable path does.
+    let hash_head = unsafe { make_head(state, adrs.with_word2(0)) };
     let z = vdupq_n_u32(0);
 
     let mut x = [z; 4];

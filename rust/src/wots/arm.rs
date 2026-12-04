@@ -193,4 +193,51 @@ mod tests {
         check_recover_word2::<24>();
         check_recover_word2::<32>();
     }
+
+    /// Portable Algorithm 7 (`sk_blocks` and the chains of `wots_sign`, on the portable kernel).
+    fn portable_sign<const N: usize>(m: &[u8; N], sk_seed: &[u8; N], seed: &Seed<N>, adrs: Adrs) -> Vec<u8> {
+        let len = 2 * N + LEN2;
+        let msg = wots_digits::<N>(m);
+        let sk_adrs = adrs.with_type(WOTS_PRF).with_keypair(adrs.keypair);
+        let mut blocks = [[0u8; 64]; LEN_MAX];
+        for i in 0..len {
+            blocks[i] = short_block(&sk_adrs.with_word2(i as u32), sk_seed);
+        }
+        chain_blocks_portable::<N>(&seed.state, &mut blocks[..len], &[0u32; LEN_MAX], &[1u32; LEN_MAX]);
+        for i in 0..len {
+            blocks[i][9] = adrs.typ as u8;
+        }
+        chain_blocks_portable::<N>(&seed.state, &mut blocks[..len], &[0u32; LEN_MAX], &msg);
+        let mut sig = alloc::vec::Vec::new();
+        for i in 0..len {
+            sig.extend_from_slice(&blocks[i][22..22 + N]);
+        }
+        sig
+    }
+
+    fn check_sign_type<const N: usize>() {
+        let seed = seed_ctx(&[0x27; N]);
+        let sk_seed: [u8; N] = core::array::from_fn(|i| (i * 31 + 5) as u8);
+        let m: [u8; N] = core::array::from_fn(|i| (i * 71 + 3) as u8);
+        for typ in [WOTS_PK, crate::address::TREE, crate::address::FORS_TREE, 7, 0xff] {
+            let adrs = Adrs::new().with_tree(0x0a0b0c0d).with_type(typ).with_keypair(0x1234);
+            assert_eq!(
+                wots_sign::<N>(&m, &sk_seed, &seed, adrs),
+                portable_sign::<N>(&m, &sk_seed, &seed, adrs),
+                "N = {N}, type = {typ}"
+            );
+        }
+    }
+
+    /// The signer must chain under the caller's address type, like the portable
+    /// signer and Algorithm 7, so that recovery under the same address agrees.
+    #[test]
+    fn arm_sign_keeps_caller_type() {
+        if !arm_wide::available() {
+            return;
+        }
+        check_sign_type::<16>();
+        check_sign_type::<24>();
+        check_sign_type::<32>();
+    }
 }

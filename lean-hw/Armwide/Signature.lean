@@ -235,5 +235,112 @@ theorem slh_verify_internal_spec {N : Usize} (p : params.Params) (hp : PN p N) (
       ← idx_leaf_post, ← hadrs, ← h5, ← pk_fors_post, ← h9, ← b_post]
 
 
+/-- The signing core after the message hashes, over the native FORS and hypertree calls. -/
+def slh.slh_sign_digest
+  {N : Std.Usize} (p : params.Params) (sk : Slice Std.U8) (r : Array Std.U8 N)
+  (digest : Slice Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let sk_seed ← util.block N sk 0#usize
+  let pk_seed ← util.block N sk 2#usize
+  let idx_tree ← slh.digest_tree p digest
+  let idx_leaf ← slh.digest_leaf p digest
+  let a ← address.Adrs.new
+  let a1 ← address.Adrs.with_tree a idx_tree
+  let a2 ← address.Adrs.with_type a1 address.FORS_TREE
+  let adrs ← address.Adrs.with_keypair a2 idx_leaf
+  let seed ← hash.seed_ctx pk_seed
+  let i ← params.Params.md_bytes p
+  let md ←
+    core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
+      Std.U8) digest { start := 0#usize, «end» := i }
+  let sig_fors ← fors.fors_sign p md sk_seed seed adrs
+  let s := alloc.vec.Vec.deref sig_fors
+  let pk_fors ← fors.fors_pk_from_sig p s md seed adrs
+  let sig_ht ← ht.ht_sign p pk_fors sk_seed seed idx_tree idx_leaf
+  let s1 ← lift (Array.to_slice r)
+  let sig ←
+    alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
+      Std.U8) s1
+  let s2 := alloc.vec.Vec.deref sig_fors
+  let sig1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig s2
+  let s3 := alloc.vec.Vec.deref sig_ht
+  alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig1 s3
+
+set_option maxHeartbeats 2000000 in
+/-- The statement of `slhdsa.slh_sign_digest_spec` for the native signing core. -/
+theorem slh_sign_digest_spec {N : Usize} (p : params.Params) (hp : PN p N) (sk : Slice U8)
+    (r : Array U8 N) (digest : Slice U8) (M addrnd : Spec.Bytes) (hsk : sk.length = 4 * N.val)
+    (hr : bytes r.val = Spec.PRFmsg (paramsS p) (Spec.block (paramsS p) (bytes sk.val) 1) addrnd M)
+    (hd : bytes digest.val = Spec.Hmsg (paramsS p) (bytes r.val) (Spec.block (paramsS p) (bytes sk.val) 2)
+      (Spec.block (paramsS p) (bytes sk.val) 3) M)
+    (hdl : digest.length = p.m.val) :
+    slh.slh_sign_digest p sk r digest ⦃ sig =>
+      bytes sig.val = Spec.slhSignInternal (paramsS p) M (bytes sk.val) addrnd ∧
+      sig.length = (paramsS p).sigBytes ⦄ := by
+  have hv := hp.valid
+  have hn := hp.le32
+  have hmq := hv.m_eq
+  simp only [paramsS_m] at hmq
+  have hfl := fors_len_le p hp
+  have hhl := ht_len_le p hp
+  unfold slh.slh_sign_digest
+  let* ⟨ sk_seed, sk_seed_post ⟩ ← block_spec
+  let* ⟨ pk_seed, pk_seed_post ⟩ ← block_spec
+  let* ⟨ idx_tree, idx_tree_post, idx_tree_lt ⟩ ← digest_tree_spec
+  let* ⟨ idx_leaf, idx_leaf_post, idx_leaf_lt ⟩ ← digest_leaf_spec
+  let* ⟨ a, a_post ⟩ ← adrs_new_spec
+  let* ⟨ a1, a1_post ⟩ ← with_tree_spec
+  let* ⟨ a2, a2_post, a2_post1 ⟩ ← slhdsa.with_type_spec
+  let* ⟨ adrs, adrs_post ⟩ ← slhdsa.with_keypair_spec
+  let* ⟨ seed, seed_pk, seed_ok ⟩ ← seed_ctx_spec hp.nok
+  let* ⟨ i, i_post, i_post1 ⟩ ← md_bytes_spec
+  let* ⟨ md, md_post, md_len ⟩ ← core.slice.index.SliceIndexRangeUsizeSlice.index.step_spec
+  let* ⟨ sig_fors, sig_fors_post, sig_fors_len ⟩ ← ArmForsTree.Entry.fors_sign_spec p hp md sk_seed seed seed_ok adrs
+    (by simp [adrsS, adrs_post, a2_post1, Spec.FORS_TREE, global_simps])
+  let* ⟨ pk_fors, pk_fors_post ⟩ ← WideFors.dispatch_fips cpu.wide features.sha512 features.sha512 p hp
+    (alloc.vec.Vec.deref sig_fors) md seed seed_ok adrs
+  let* ⟨ sig_ht, sig_ht_post, sig_ht_len ⟩ ← Armwide.Hypertree.ht_sign_spec p hp pk_fors sk_seed seed seed_ok idx_tree
+    idx_leaf idx_leaf_lt
+  let* ⟨ s3, s3_post ⟩ ← Array.to_slice.step_spec
+  let* ⟨ sg0, sg0_post ⟩ ← extend_spec
+  have hl0 : sg0.length = N.val := by
+    simp only [alloc.vec.Vec.length]; rw [sg0_post, s3_post]; simp
+  let* ⟨ sg1, sg1_post ⟩ ← extend_spec
+  have hl1 : sg1.length = N.val + p.k.val * (1 + p.a.val) * N.val := by
+    have : sg1.val.length = sg0.val.length + sig_fors.val.length := by rw [sg1_post]; simp
+    simp only [alloc.vec.Vec.length] at hl0 sig_fors_len ⊢; omega
+  let* ⟨ sg2, sg2_post ⟩ ← extend_spec
+  have hb0 := bytes_block_N p hp sk sk_seed 0 sk_seed_post
+  have hb2 := bytes_block_N p hp sk pk_seed 2 pk_seed_post
+  have hadrs : adrsS adrs = { { Spec.Adrs.zero with tree := idx_tree.val }.setTypeAndClear
+      Spec.FORS_TREE with keypair := idx_leaf.val } := by
+    simp [adrsS, adrs_post, a2_post1, a1_post, a_post, Spec.Adrs.setTypeAndClear,
+      Spec.Adrs.zero, Spec.FORS_TREE, global_simps]
+  have hmd : bytes md.val = (bytes digest.val).take (paramsS p).mdBytes := by
+    simp [md_post, List.slice, i_post1]
+  have hsig : bytes sg2.val = bytes r.val ++ bytes sig_fors.val ++ bytes sig_ht.val := by
+    simp [sg2_post, sg1_post, sg0_post, s3_post]
+  simp only [vec_deref_val] at *
+  rw [seed_pk] at sig_fors_post pk_fors_post sig_ht_post
+  constructor
+  · simp only [Spec.slhSignInternal]
+    rw [← hr, ← hd, ← hb0, ← hb2, ← hmd, ← idx_tree_post,
+      ← idx_leaf_post, ← hadrs, ← sig_fors_post, ← pk_fors_post, ← sig_ht_post, hsig]
+  · rw [sigBytes_eq p hv, forsSigBytes_eq p hp, xmssSigBytes_eq p hp]
+    have : sg2.val.length = sg1.val.length + sig_ht.val.length := by rw [sg2_post]; simp
+    simp only [alloc.vec.Vec.length] at hl1 sig_ht_len ⊢
+    simp only [paramsS_n, paramsS_d, hp.n_eq]
+    omega
+
+/-- The statement of `slhdsa.fors_pk_from_sig_spec` for the native FORS recovery. -/
+theorem fors_pk_from_sig_spec {N : Usize} (p : params.Params) (hp : PN p N) (sig md : Slice U8)
+    (seed : hash.Seed N) (hs : SeedOk seed) (a : address.Adrs)
+    (hsig : sig.length = p.k.val * (1 + p.a.val) * N.val) (hmd : md.length = (p.k.val * p.a.val + 7) / 8) :
+    fors.fors_pk_from_sig p sig md seed a ⦃ r =>
+      bytes r.val = Spec.forsPkFromSig (paramsS p) (bytes sig.val) (bytes md.val) (bytes seed.pk_seed.val)
+        (adrsS a) ⦄ :=
+  WideFors.dispatch_fips cpu.wide features.sha512 features.sha512 p hp sig md seed hs a hsig hmd
+
 end
 end slhdsa.NativeArmSignature

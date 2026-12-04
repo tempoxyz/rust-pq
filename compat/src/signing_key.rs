@@ -261,6 +261,10 @@ impl<P: Core> TryFrom<&[u8]> for SigningKey<P> {
     type Error = Error;
 
     fn try_from(bytes: &[u8]) -> Result<Self, Self::Error> {
+        // Refuse a wrong length before allocating the key or overwriting the stack.
+        if bytes.len() != <P::Sk as Buffer>::LEN {
+            return Err(Error::new());
+        }
         let mut sk = Box::new(P::Sk::zeroed());
         let mut pk = P::Vk::zeroed();
         if !P::sk_from(bytes, sk.as_mut_slice(), pk.as_mut_slice()) {

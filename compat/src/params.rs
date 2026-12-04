@@ -13,12 +13,15 @@ use crate::{SignatureLen, SigningKeyLen, VerifyingKeyLen};
 /// Fixed-size storage used by the scheme. Public serialization uses the
 /// RustCrypto array types, while the signing path needs only ordinary arrays.
 pub(crate) trait Buffer: Sized {
+    /// Length in bytes.
+    const LEN: usize;
     fn zeroed() -> Self;
     fn as_slice(&self) -> &[u8];
     fn as_mut_slice(&mut self) -> &mut [u8];
 }
 
 impl<const N: usize> Buffer for [u8; N] {
+    const LEN: usize = N;
     fn zeroed() -> Self { [0; N] }
     fn as_slice(&self) -> &[u8] { self }
     fn as_mut_slice(&mut self) -> &mut [u8] { self }

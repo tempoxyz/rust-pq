@@ -153,7 +153,7 @@ pub fn slh_sign<const N: usize>(p: &Params, m: &[u8], ctx: &[u8], sk: &[u8], add
 /// Algorithm 24, `slh_verify` (pure verification).
 #[must_use]
 pub fn slh_verify<const N: usize>(p: &Params, m: &[u8], sig: &[u8], ctx: &[u8], pk: &[u8]) -> bool {
-    if ctx.len() > 255 {
+    if ctx.len() > 255 || sig.len() != p.sig_bytes() {
         return false;
     }
     sha2_only! {

@@ -82,6 +82,9 @@ impl<P: Core> VerifyingKey<P> {
         ctx: &[u8],
         sig: &Signature<P>,
     ) -> Result<(), Error> {
+        if ctx.len() > 255 {
+            return Err(Error::new());
+        }
         let m = join(msg);
         P::verify(&m, sig.bytes.as_slice(), ctx, self.bytes.as_slice())
             .then_some(())

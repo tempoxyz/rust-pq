@@ -459,8 +459,8 @@ pub(super) fn recover<const N: usize>(
 
         for lane in 0..active {
             let mut root = [0u8; N];
-            for (chunk, row) in root.chunks_exact_mut(8).zip(&state[..n]) {
-                chunk.copy_from_slice(&row[lane].to_le_bytes());
+            for (chunk, row) in root.as_chunks_mut::<8>().0.iter_mut().zip(&state[..n]) {
+                *chunk = row[lane].to_le_bytes();
             }
             pk.absorb(&root);
         }

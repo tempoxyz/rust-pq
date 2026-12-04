@@ -436,7 +436,7 @@ mod sha3 {
     #[target_feature(enable = "neon,sha3")]
     pub(super) unsafe fn blocks(state: &mut [u64; 25], input: &[u8]) {
         let mut a = state.map(|word| vdupq_n_u64(word));
-        for block in input.chunks_exact(super::super::RATE) {
+        for block in input.as_chunks::<{ super::super::RATE }>().0 {
             macro_rules! absorb_word {
                 ($i:literal) => {{
                     let word = u64::from_le_bytes(block[8 * $i..8 * ($i + 1)].try_into().unwrap());

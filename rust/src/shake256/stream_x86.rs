@@ -124,7 +124,7 @@ unsafe fn absorb(s: &mut [u64; 25], blocks: &[u8]) {
     let mut a: Grid = core::array::from_fn(|y| unsafe {
         _mm512_maskz_loadu_epi64(31, s.as_ptr().add(5 * y).cast())
     });
-    for block in blocks.chunks_exact(RATE) {
+    for block in blocks.as_chunks::<RATE>().0 {
         unsafe {
             for (y, row) in a.iter_mut().enumerate().take(3) {
                 *row = _mm512_xor_si512(

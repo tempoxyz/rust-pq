@@ -25,6 +25,49 @@ noncomputable section
 
 namespace PrehashDigestRust
 
+/-- [slhdsa::params::LEN2]
+    Source: 'src/params.rs', lines 11:0-11:26
+    Visibility: public -/
+@[global_simps, irreducible] def params.LEN2 : Std.Usize := 3#usize
+
+/-- [slhdsa::params::{slhdsa::params::Params}::len]:
+    Source: 'src/params.rs', lines 55:4-57:5
+    Visibility: public -/
+def params.Params.len (self : params.Params) : Result Std.Usize := do
+  let i ← 2#usize * self.n
+  i + params.LEN2
+
+/-- [slhdsa::params::{slhdsa::params::Params}::xmss_sig_bytes]:
+    Source: 'src/params.rs', lines 80:4-82:5
+    Visibility: public -/
+def params.Params.xmss_sig_bytes
+  (self : params.Params) : Result Std.Usize := do
+  let i ← params.Params.len self
+  let i1 ← lift (UScalar.cast .Usize self.hp)
+  let i2 ← i + i1
+  i2 * self.n
+
+/-- [slhdsa::params::{slhdsa::params::Params}::fors_sig_bytes]:
+    Source: 'src/params.rs', lines 85:4-87:5
+    Visibility: public -/
+def params.Params.fors_sig_bytes
+  (self : params.Params) : Result Std.Usize := do
+  let i ← 1#u32 + self.a
+  let i1 ← self.k * i
+  let i2 ← lift (UScalar.cast .Usize i1)
+  i2 * self.n
+
+/-- [slhdsa::params::{slhdsa::params::Params}::sig_bytes]:
+    Source: 'src/params.rs', lines 90:4-92:5
+    Visibility: public -/
+def params.Params.sig_bytes (self : params.Params) : Result Std.Usize := do
+  let i ← params.Params.fors_sig_bytes self
+  let i1 ← self.n + i
+  let i2 ← lift (UScalar.cast .Usize self.d)
+  let i3 ← params.Params.xmss_sig_bytes self
+  let i4 ← i2 * i3
+  i1 + i4
+
 /-- [slhdsa::prehash::OID_SHA256]
     Source: 'src/prehash.rs', lines 26:0-26:100
     Visibility: public -/
@@ -830,11 +873,16 @@ def prehash.hash_slh_verify
   if i > 255#usize
   then ok false
   else
-    let (digest, dlen) ← prehash.PreHash.hash_stack ph m
-    let s ←
-      core.array.Array.index (core.ops.index.IndexSlice
-        (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) digest
-        { «end» := dlen }
-    prehash.hash_slh_verify_prehashed N family p s sig ctx ph pk
+    let i1 := Slice.len sig
+    let i2 ← params.Params.sig_bytes p
+    if i1 != i2
+    then ok false
+    else
+      let (digest, dlen) ← prehash.PreHash.hash_stack ph m
+      let s ←
+        core.array.Array.index (core.ops.index.IndexSlice
+          (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) digest
+          { «end» := dlen }
+      prehash.hash_slh_verify_prehashed N family p s sig ctx ph pk
 
 end PrehashDigestRust

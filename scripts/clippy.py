@@ -6,8 +6,11 @@ script only chooses where to apply them.
     scripts/clippy.py              the full matrix
     scripts/clippy.py --host       the host target only (fast)
 
-The cross targets need their standard library:
-`rustup target add <target>`. A missing one is reported, not skipped.
+Clippy runs from the pinned toolchain TOOLCHAIN, so a new Rust release cannot
+add lints behind our back: moving to a newer one is a deliberate change here
+(and in .github/workflows/lint.yml). The cross targets need their standard
+library: `rustup target add --toolchain <TOOLCHAIN> <target>`. A missing one is
+reported, not skipped.
 """
 import argparse
 import itertools
@@ -16,6 +19,8 @@ import sys
 from pathlib import Path
 
 CRATE = Path(__file__).resolve().parent.parent / 'rust'
+# Keep in step with .github/workflows/lint.yml.
+TOOLCHAIN = '1.100.1'
 
 # Each opt-in feature on its own, and the combinations that change which code
 # is compiled (`platform-sha2` replaces kernels; `parallel` adds the workers).
@@ -44,7 +49,7 @@ TARGETS = (
 
 
 def installed_targets():
-    out = subprocess.run(['rustup', 'target', 'list', '--installed'],
+    out = subprocess.run(['rustup', 'target', 'list', '--installed', '--toolchain', TOOLCHAIN],
                          capture_output=True, text=True, check=True, cwd=CRATE)
     return set(out.stdout.split())
 
@@ -57,12 +62,13 @@ def main():
     targets = (None,) if args.host else TARGETS
     missing = sorted(t for t in targets if t and t not in installed_targets())
     if missing:
-        print('missing standard libraries; run: rustup target add ' + ' '.join(missing), file=sys.stderr)
+        print(f'missing standard libraries; run: rustup target add --toolchain {TOOLCHAIN} ' + ' '.join(missing),
+              file=sys.stderr)
         return 2
 
     failed = []
     for target, features in itertools.product(targets, FEATURES):
-        cmd = ['cargo', 'clippy', '--all-targets', '--quiet']
+        cmd = ['cargo', f'+{TOOLCHAIN}', 'clippy', '--all-targets', '--quiet']
         if features:
             cmd += ['--features', features]
         if target:

@@ -389,6 +389,14 @@ macro_rules! test_all_twelve {
                 let bad_ctx = vec![0u8; 256];
                 assert!(ph::hash_slh_sign(&msg, &bad_ctx, PreHash::Sha256, &sk, &rand).is_none());
                 assert!(!ph::hash_slh_verify(&msg, &pure_sig, &bad_ctx, PreHash::Sha256, &pk));
+                let hashed_sig = ph::hash_slh_sign(&msg, &ctx, PreHash::Sha256, &sk, &rand).unwrap();
+                let mut long = pure_sig.clone();
+                long.push(0);
+                for len in [0, 1, SIG_BYTES - 1] {
+                    assert!(!ph::hash_slh_verify(&msg, &hashed_sig[..len], &ctx, PreHash::Sha256, &pk));
+                    assert!(!base::api::verify(&msg, &pure_sig[..len], &ctx, &pk));
+                }
+                assert!(!base::api::verify(&msg, &long, &ctx, &pk));
                 let bad_digest = vec![0u8; 31];
                 assert!(
                     ph::hash_slh_sign_prehashed(&bad_digest, &ctx, PreHash::Sha256, &sk, &rand)

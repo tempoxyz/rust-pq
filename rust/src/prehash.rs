@@ -493,7 +493,7 @@ mod generic {
         ph: PreHash,
         pk: &[u8],
     ) -> bool {
-        if ctx.len() > 255 {
+        if ctx.len() > 255 || sig.len() != p.sig_bytes() {
             return false;
         }
         let (digest, dlen) = ph.hash_stack(m);

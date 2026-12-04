@@ -21,14 +21,15 @@ with these additions. The base is upstream Aeneas
 
 ## Applying
 
+`scripts/setup-aeneas.sh` clones Aeneas at that commit into `.tools/aeneas`,
+applies the patch and builds Aeneas and Charon (CI runs the same script).
+
+The patch also contains `src/extract/ExtractBuiltinLean.ml`, which is
+generated from the patched Lean library, so building Aeneas needs no Lean.
+After changing the Lean library, regenerate it and refresh the patch:
+
 ```bash
-git clone https://github.com/AeneasVerif/aeneas .tools/aeneas
 cd .tools/aeneas
-git checkout 2e3d4488280bb8a95411db81019a7854a784861f
-git apply ../../aeneas-patches/rust-pq-fixes.patch
-# Regenerate the builtin table from the patched Lean library
-# (src/extract/ExtractBuiltinLean.ml is generated; do not edit it by hand).
 (cd backends/lean && lake build && lake exe extract)
-gmake  # GNU make (on macOS: brew install make), in the opam switch of the Aeneas README;
-       # then build Charon as that README describes
+git diff > ../../aeneas-patches/rust-pq-fixes.patch
 ```

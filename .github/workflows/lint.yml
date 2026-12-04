@@ -1,0 +1,40 @@
+name: lint
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  clippy:
+    name: clippy on every feature set and target
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Secure runner
+        uses: tempoxyz/gh-actions/actions/secure-runner@0bc385d1bd6112f7373c419b234dd1ff862948a1 # main
+
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # main
+        with:
+          persist-credentials: false
+
+      # The toolchain and targets of scripts/clippy.py (TOOLCHAIN, TARGETS): keep them in step.
+      # The cross targets need only their standard libraries (checking, no linker).
+      - name: Install the pinned toolchain, clippy and targets
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --component clippy
+          rustup target add --toolchain 1.100.1 aarch64-apple-darwin aarch64-unknown-linux-gnu \
+            x86_64-apple-darwin x86_64-unknown-linux-gnu x86_64-pc-windows-msvc \
+            i686-unknown-linux-gnu powerpc64-unknown-linux-gnu
+
+      - name: Clippy
+        run: ./scripts/clippy.py

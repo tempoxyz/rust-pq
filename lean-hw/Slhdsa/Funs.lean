@@ -1099,7 +1099,7 @@ def hash.bit_len (bytes : Std.Usize) : Result (Array Std.U8 2#usize) := do
   ok (core.num.U16.to_be_bytes i1)
 
 /-- [slhdsa::address::{slhdsa::address::Adrs}::compress]:
-    Source: 'src/address.rs', lines 105:4-120:5
+    Source: 'src/address.rs', lines 104:4-119:5
     Visibility: public -/
 def address.Adrs.compress
   (self : address.Adrs) : Result (Array Std.U8 22#usize) := do
@@ -2453,21 +2453,21 @@ def hash.short_block
   Array.update blk4 63#usize i3
 
 /-- [slhdsa::address::{slhdsa::address::Adrs}::with_word2]:
-    Source: 'src/address.rs', lines 69:4-71:5
+    Source: 'src/address.rs', lines 68:4-70:5
     Visibility: public -/
 def address.Adrs.with_word2
   (self : address.Adrs) (word2 : Std.U32) : Result address.Adrs := do
   ok { self with word2 }
 
 /-- [slhdsa::address::{slhdsa::address::Adrs}::with_keypair]:
-    Source: 'src/address.rs', lines 62:4-64:5
+    Source: 'src/address.rs', lines 61:4-63:5
     Visibility: public -/
 def address.Adrs.with_keypair
   (self : address.Adrs) (keypair : Std.U32) : Result address.Adrs := do
   ok { self with keypair }
 
 /-- [slhdsa::address::{slhdsa::address::Adrs}::with_type]:
-    Source: 'src/address.rs', lines 44:4-46:5
+    Source: 'src/address.rs', lines 43:4-45:5
     Visibility: public -/
 def address.Adrs.with_type
   (self : address.Adrs) (typ : Std.U32) : Result address.Adrs := do
@@ -2875,7 +2875,7 @@ def wots.wots_pk_gen
   | some bs => hash.thash_values seed1 pk_adrs bs
 
 /-- [slhdsa::address::{slhdsa::address::Adrs}::with_word3]:
-    Source: 'src/address.rs', lines 76:4-78:5
+    Source: 'src/address.rs', lines 75:4-77:5
     Visibility: public -/
 def address.Adrs.with_word3
   (self : address.Adrs) (word3 : Std.U32) : Result address.Adrs := do
@@ -3373,21 +3373,21 @@ def ht.next_message
   else ok message
 
 /-- [slhdsa::address::{slhdsa::address::Adrs}::with_tree]:
-    Source: 'src/address.rs', lines 56:4-58:5
+    Source: 'src/address.rs', lines 55:4-57:5
     Visibility: public -/
 def address.Adrs.with_tree
   (self : address.Adrs) (tree : Std.U64) : Result address.Adrs := do
   ok { self with tree }
 
 /-- [slhdsa::address::{slhdsa::address::Adrs}::with_layer]:
-    Source: 'src/address.rs', lines 50:4-52:5
+    Source: 'src/address.rs', lines 49:4-51:5
     Visibility: public -/
 def address.Adrs.with_layer
   (self : address.Adrs) (layer : Std.U32) : Result address.Adrs := do
   ok { self with layer }
 
 /-- [slhdsa::address::{slhdsa::address::Adrs}::new]:
-    Source: 'src/address.rs', lines 37:4-39:5
+    Source: 'src/address.rs', lines 36:4-38:5
     Visibility: public -/
 def address.Adrs.new : Result address.Adrs := do
   ok
@@ -5590,9 +5590,14 @@ def slh.slh_verify
   if i > 255#usize
   then ok false
   else
-    let mp ← slh.with_context m ctx
-    let s := alloc.vec.Vec.deref mp
-    slh.slh_verify_internal N p s sig pk
+    let i1 := Slice.len sig
+    let i2 ← params.Params.sig_bytes p
+    if i1 != i2
+    then ok false
+    else
+      let mp ← slh.with_context m ctx
+      let s := alloc.vec.Vec.deref mp
+      slh.slh_verify_internal N p s sig pk
 
 /-- [slhdsa::adapter::verify]:
     Source: 'src/adapter.rs', lines 179:0-181:1
@@ -5956,22 +5961,8 @@ def address.Adrs.Insts.CoreMarkerCopy : core.marker.Copy address.Adrs := {
   cloneInst := address.Adrs.Insts.CoreCloneClone
 }
 
-/-- [slhdsa::address::{impl core::default::Default for slhdsa::address::Adrs}::default]:
-    Source: 'src/address.rs', lines 30:4-32:5
-    Visibility: public -/
-def address.Adrs.Insts.CoreDefaultDefault.default : Result address.Adrs := do
-  address.Adrs.new
-
-/-- Trait implementation: [slhdsa::address::{impl core::default::Default for slhdsa::address::Adrs}]
-    Source: 'src/address.rs', lines 29:0-33:1 -/
-@[reducible]
-def address.Adrs.Insts.CoreDefaultDefault : core.default.Default address.Adrs
-  := {
-  default := address.Adrs.Insts.CoreDefaultDefault.default
-}
-
 /-- [slhdsa::address::{slhdsa::address::Adrs}::full]:
-    Source: 'src/address.rs', lines 83:4-99:5
+    Source: 'src/address.rs', lines 82:4-98:5
     Visibility: public -/
 def address.Adrs.full
   (self : address.Adrs) : Result (Array Std.U8 32#usize) := do
@@ -10303,9 +10294,14 @@ def shake.slh.slh_verify
   if i > 255#usize
   then ok false
   else
-    let mp ← shake.slh.with_context m ctx
-    let s := alloc.vec.Vec.deref mp
-    shake.slh.slh_verify_internal N p s sig pk
+    let i1 := Slice.len sig
+    let i2 ← params.Params.sig_bytes p
+    if i1 != i2
+    then ok false
+    else
+      let mp ← shake.slh.with_context m ctx
+      let s := alloc.vec.Vec.deref mp
+      shake.slh.slh_verify_internal N p s sig pk
 
 /-- [slhdsa::sets::shake_128s::slh_verify]:
     Source: 'src/sets.rs', lines 84:12-86:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 341:0-343:119

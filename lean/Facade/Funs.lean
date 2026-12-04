@@ -3324,7 +3324,7 @@ def signing_key.SigningKey.new
   ok (key, rng3)
 
 /-- [slh_dsa::signing_key::{slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::raw_try_sign_with_context]:
-    Source: 'src/signing_key.rs', lines 214:4-227:5 -/
+    Source: 'src/signing_key.rs', lines 214:4-230:5 -/
 def signing_key.SigningKey.raw_try_sign_with_context
   {P : Type _} {Clause0_Clause0_Sk : Type _} {Clause0_Clause1_Vk : Type _}
   {Clause0_Clause2_Sig : Type _} {Clause0_Clause3_Rand : Type _}
@@ -3337,20 +3337,25 @@ def signing_key.SigningKey.raw_try_sign_with_context
     Clause0_Clause1_Vk Clause0_Clause2_Sig Clause0_Clause3_Rand)
     signature.error.Error)
   := do
-  let m ← multipart.join msg
-  let sig ← paramsCoreInst.SignatureStorageInst.BufferInst.zeroed
-  let s := alloc.vec.Vec.deref m
-  let s1 ←
-    paramsCoreInst.SigningKeyStorageInst.BufferInst.as_slice self.bytes
-  let (s2, as_mut_slice_back) ←
-    paramsCoreInst.SignatureStorageInst.BufferInst.as_mut_slice sig
-  let (b, s3) ← paramsCoreInst.sign s ctx s1 opt_rand s2
-  if b
-  then
-    let sig1 := as_mut_slice_back s3
-    ok (core.result.Result.Ok { bytes := sig1 })
-  else let e ← signature.error.Error.new
+  let i := Slice.len ctx
+  if i > 255#usize
+  then let e ← signature.error.Error.new
        ok (core.result.Result.Err e)
+  else
+    let m ← multipart.join msg
+    let sig ← paramsCoreInst.SignatureStorageInst.BufferInst.zeroed
+    let s := alloc.vec.Vec.deref m
+    let s1 ←
+      paramsCoreInst.SigningKeyStorageInst.BufferInst.as_slice self.bytes
+    let (s2, as_mut_slice_back) ←
+      paramsCoreInst.SignatureStorageInst.BufferInst.as_mut_slice sig
+    let (b, s3) ← paramsCoreInst.sign s ctx s1 opt_rand s2
+    if b
+    then
+      let sig1 := as_mut_slice_back s3
+      ok (core.result.Result.Ok { bytes := sig1 })
+    else let e ← signature.error.Error.new
+         ok (core.result.Result.Err e)
 
 /-- [slh_dsa::signing_key::{slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_sign_with_context]:
     Source: 'src/signing_key.rs', lines 193:4-200:5
@@ -3372,7 +3377,7 @@ def signing_key.SigningKey.try_sign_with_context
     opt_rand
 
 /-- [slh_dsa::signing_key::{slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::sign_with_rng_buffer]:
-    Source: 'src/signing_key.rs', lines 241:4-248:5 -/
+    Source: 'src/signing_key.rs', lines 244:4-251:5 -/
 def signing_key.SigningKey.sign_with_rng_buffer
   {P : Type _} {R : Type _} {Clause0_Clause0_Sk : Type _} {Clause0_Clause1_Vk :
   Type _} {Clause0_Clause2_Sig : Type _} {Clause0_Clause3_Rand : Type _}
@@ -3401,7 +3406,7 @@ def signing_key.SigningKey.sign_with_rng_buffer
     ok (core.result.Result.Err e, rng1, randomizer1)
 
 /-- [slh_dsa::signing_key::{slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::raw_try_sign_with_rng]:
-    Source: 'src/signing_key.rs', lines 229:4-239:5 -/
+    Source: 'src/signing_key.rs', lines 232:4-242:5 -/
 def signing_key.SigningKey.raw_try_sign_with_rng
   {P : Type _} {R : Type _} {Clause0_Clause0_Sk : Type _} {Clause0_Clause1_Vk :
   Type _} {Clause0_Clause2_Sig : Type _} {Clause0_Clause3_Rand : Type _}
@@ -3430,7 +3435,7 @@ def signing_key.SigningKey.raw_try_sign_with_rng
   ok (result, rng1)
 
 /-- [slh_dsa::signing_key::{impl core::convert::TryFrom<&'_0 [u8], signature::error::Error> for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_from]:
-    Source: 'src/signing_key.rs', lines 277:4-287:5
+    Source: 'src/signing_key.rs', lines 280:4-290:5
     Visibility: public -/
 def signing_key.SigningKey.Insts.CoreConvertTryFromShared0SliceU8Error.try_from
   {P : Type _} {Clause0_Clause0_Sk : Type _} {Clause0_Clause1_Vk : Type _}
@@ -3458,7 +3463,7 @@ def signing_key.SigningKey.Insts.CoreConvertTryFromShared0SliceU8Error.try_from
        ok (core.result.Result.Err e)
 
 /-- [slh_dsa::signing_key::{impl signature::signer::MultipartSigner<slh_dsa::signature_encoding::Signature<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>> for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_multipart_sign]:
-    Source: 'src/signing_key.rs', lines 300:4-302:5
+    Source: 'src/signing_key.rs', lines 303:4-305:5
     Visibility: public -/
 def
   signing_key.SigningKey.Insts.SignatureSignerMultipartSignerSignature.try_multipart_sign
@@ -3477,7 +3482,7 @@ def
     none
 
 /-- [slh_dsa::signing_key::{impl signature::signer::Signer<slh_dsa::signature_encoding::Signature<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>> for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_sign]:
-    Source: 'src/signing_key.rs', lines 294:4-296:5
+    Source: 'src/signing_key.rs', lines 297:4-299:5
     Visibility: public -/
 def signing_key.SigningKey.Insts.SignatureSignerSignerSignature.try_sign
   {P : Type _} {Clause0_Clause0_Sk : Type _} {Clause0_Clause1_Vk : Type _}
@@ -3495,7 +3500,7 @@ def signing_key.SigningKey.Insts.SignatureSignerSignerSignature.try_sign
     paramsCoreInst self s
 
 /-- [slh_dsa::signing_key::{impl signature::signer::RandomizedMultipartSigner<slh_dsa::signature_encoding::Signature<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>> for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_multipart_sign_with_rng]:
-    Source: 'src/signing_key.rs', lines 316:4-322:5
+    Source: 'src/signing_key.rs', lines 319:4-325:5
     Visibility: public -/
 def
   signing_key.SigningKey.Insts.SignatureSignerRandomizedMultipartSignerSignature.try_multipart_sign_with_rng
@@ -3517,7 +3522,7 @@ def
     rand_coreTryCryptoRngInst self rng msg s
 
 /-- [slh_dsa::signing_key::{impl signature::signer::RandomizedSigner<slh_dsa::signature_encoding::Signature<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>> for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_sign_with_rng]:
-    Source: 'src/signing_key.rs', lines 306:4-312:5
+    Source: 'src/signing_key.rs', lines 309:4-315:5
     Visibility: public -/
 def
   signing_key.SigningKey.Insts.SignatureSignerRandomizedSignerSignature.try_sign_with_rng
@@ -3538,7 +3543,7 @@ def
     paramsCoreInst rand_coreTryCryptoRngInst self rng s
 
 /-- [slh_dsa::signing_key::{impl core::convert::TryFrom<pkcs8::private_key_info::PrivateKeyInfo<der::asn1::any::AnyRef<'_0>, &'_0 der::asn1::octet_string::OctetStringRef, der::asn1::bit_string::BitStringRef<'_0>>, pkcs8::error::Error> for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_from::{impl core::ops::function::FnOnce<(signature::error::Error,), pkcs8::error::Error> for slh_dsa::signing_key::{impl core::convert::TryFrom<pkcs8::private_key_info::PrivateKeyInfo<der::asn1::any::AnyRef<'_0>, &'_0 der::asn1::octet_string::OctetStringRef, der::asn1::bit_string::BitStringRef<'_0>>, pkcs8::error::Error> for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_from::{closure}<'_0, P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::call_once]:
-    Source: 'src/signing_key.rs', lines 349:21-349:56 -/
+    Source: 'src/signing_key.rs', lines 352:21-352:56 -/
 def
   signing_key.TryFromSigningKeyPrivateKeyInfoAnyRefShared0OctetStringRefBitStringRefError.try_from.closure.Insts.CoreOpsFunctionFnOnceTupleErrorError.call_once
   {P : Type _} {Clause0_Clause0_Sk : Type _} {Clause0_Clause1_Vk : Type _}
@@ -3556,7 +3561,7 @@ def
     pkcs8.error.KeyError.Invalid
 
 /-- Trait implementation: [slh_dsa::signing_key::{impl core::convert::TryFrom<pkcs8::private_key_info::PrivateKeyInfo<der::asn1::any::AnyRef<'_0>, &'_0 der::asn1::octet_string::OctetStringRef, der::asn1::bit_string::BitStringRef<'_0>>, pkcs8::error::Error> for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_from::{impl core::ops::function::FnOnce<(signature::error::Error,), pkcs8::error::Error> for slh_dsa::signing_key::{impl core::convert::TryFrom<pkcs8::private_key_info::PrivateKeyInfo<der::asn1::any::AnyRef<'_0>, &'_0 der::asn1::octet_string::OctetStringRef, der::asn1::bit_string::BitStringRef<'_0>>, pkcs8::error::Error> for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_from::{closure}<'_0, P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}]
-    Source: 'src/signing_key.rs', lines 349:21-349:56 -/
+    Source: 'src/signing_key.rs', lines 352:21-352:56 -/
 @[reducible]
 def
   signing_key.TryFromSigningKeyPrivateKeyInfoAnyRefShared0OctetStringRefBitStringRefError.try_from.closure.Insts.CoreOpsFunctionFnOnceTupleErrorError
@@ -3574,7 +3579,7 @@ def
 }
 
 /-- [slh_dsa::signing_key::{impl core::convert::TryFrom<pkcs8::private_key_info::PrivateKeyInfo<der::asn1::any::AnyRef<'_0>, &'_0 der::asn1::octet_string::OctetStringRef, der::asn1::bit_string::BitStringRef<'_0>>, pkcs8::error::Error> for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_from]:
-    Source: 'src/signing_key.rs', lines 341:4-350:5
+    Source: 'src/signing_key.rs', lines 344:4-353:5
     Visibility: public -/
 def
   signing_key.SigningKey.Insts.CoreConvertTryFromPrivateKeyInfoAnyRefShared0OctetStringRefBitStringRefError.try_from
@@ -3611,7 +3616,7 @@ def
     ok (core.result.Result.Err e)
 
 /-- [slh_dsa::verifying_key::{slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::raw_try_verify_with_context]:
-    Source: 'src/verifying_key.rs', lines 79:4-89:5 -/
+    Source: 'src/verifying_key.rs', lines 79:4-92:5 -/
 def verifying_key.VerifyingKey.raw_try_verify_with_context
   {P : Type _} {Clause0_Clause0_Sk : Type _} {Clause0_Clause1_Vk : Type _}
   {Clause0_Clause2_Sig : Type _} {Clause0_Clause3_Rand : Type _}
@@ -3624,15 +3629,21 @@ def verifying_key.VerifyingKey.raw_try_verify_with_context
   Clause0_Clause2_Sig Clause0_Clause3_Rand) :
   Result (core.result.Result Unit signature.error.Error)
   := do
-  let m ← multipart.join msg
-  let s := alloc.vec.Vec.deref m
-  let s1 ← paramsCoreInst.SignatureStorageInst.BufferInst.as_slice sig.bytes
-  let s2 ←
-    paramsCoreInst.VerifyingKeyStorageInst.BufferInst.as_slice self.bytes
-  let b ← paramsCoreInst.verify s s1 ctx s2
-  let o ← core.bool.Bool.then_some b ()
-  let e ← signature.error.Error.new
-  core.option.Option.ok_or o e
+  let i := Slice.len ctx
+  if i > 255#usize
+  then let e ← signature.error.Error.new
+       ok (core.result.Result.Err e)
+  else
+    let m ← multipart.join msg
+    let s := alloc.vec.Vec.deref m
+    let s1 ←
+      paramsCoreInst.SignatureStorageInst.BufferInst.as_slice sig.bytes
+    let s2 ←
+      paramsCoreInst.VerifyingKeyStorageInst.BufferInst.as_slice self.bytes
+    let b ← paramsCoreInst.verify s s1 ctx s2
+    let o ← core.bool.Bool.then_some b ()
+    let e ← signature.error.Error.new
+    core.option.Option.ok_or o e
 
 /-- [slh_dsa::verifying_key::{slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_verify_with_context]:
     Source: 'src/verifying_key.rs', lines 70:4-77:5
@@ -3654,7 +3665,7 @@ def verifying_key.VerifyingKey.try_verify_with_context
     ctx sig
 
 /-- [slh_dsa::verifying_key::{impl core::convert::TryFrom<&'_0 [u8], signature::error::Error> for slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_from]:
-    Source: 'src/verifying_key.rs', lines 129:4-136:5
+    Source: 'src/verifying_key.rs', lines 132:4-139:5
     Visibility: public -/
 def
   verifying_key.VerifyingKey.Insts.CoreConvertTryFromShared0SliceU8Error.try_from
@@ -3678,7 +3689,7 @@ def
        ok (core.result.Result.Err e)
 
 /-- [slh_dsa::verifying_key::{impl signature::verifier::MultipartVerifier<slh_dsa::signature_encoding::Signature<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>> for slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::multipart_verify]:
-    Source: 'src/verifying_key.rs', lines 146:4-148:5
+    Source: 'src/verifying_key.rs', lines 149:4-151:5
     Visibility: public -/
 def
   verifying_key.VerifyingKey.Insts.SignatureVerifierMultipartVerifierSignature.multipart_verify
@@ -3697,7 +3708,7 @@ def
     msg s sig
 
 /-- [slh_dsa::verifying_key::{impl signature::verifier::Verifier<slh_dsa::signature_encoding::Signature<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>> for slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::verify]:
-    Source: 'src/verifying_key.rs', lines 140:4-142:5
+    Source: 'src/verifying_key.rs', lines 143:4-145:5
     Visibility: public -/
 def verifying_key.VerifyingKey.Insts.SignatureVerifierVerifierSignature.verify
   {P : Type _} {Clause0_Clause0_Sk : Type _} {Clause0_Clause1_Vk : Type _}
@@ -3715,7 +3726,7 @@ def verifying_key.VerifyingKey.Insts.SignatureVerifierVerifierSignature.verify
     paramsCoreInst self s sig
 
 /-- [slh_dsa::verifying_key::{impl core::convert::TryFrom<spki::spki::SubjectPublicKeyInfo<der::asn1::any::AnyRef<'_0>, der::asn1::bit_string::BitStringRef<'_0>>, spki::error::Error> for slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_from::{impl core::ops::function::FnOnce<(signature::error::Error,), spki::error::Error> for slh_dsa::verifying_key::{impl core::convert::TryFrom<spki::spki::SubjectPublicKeyInfo<der::asn1::any::AnyRef<'_0>, der::asn1::bit_string::BitStringRef<'_0>>, spki::error::Error> for slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_from::{closure#1}<'_0, P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::call_once]:
-    Source: 'src/verifying_key.rs', lines 176:17-176:46 -/
+    Source: 'src/verifying_key.rs', lines 179:17-179:46 -/
 def
   verifying_key.TryFromVerifyingKeySubjectPublicKeyInfoAnyRefBitStringRefError.try_from.closure_1.Insts.CoreOpsFunctionFnOnceTupleErrorError.call_once
   {P : Type _} {Clause0_Clause0_Sk : Type _} {Clause0_Clause1_Vk : Type _}
@@ -3732,7 +3743,7 @@ def
   ok spki.error.Error.KeyMalformed
 
 /-- Trait implementation: [slh_dsa::verifying_key::{impl core::convert::TryFrom<spki::spki::SubjectPublicKeyInfo<der::asn1::any::AnyRef<'_0>, der::asn1::bit_string::BitStringRef<'_0>>, spki::error::Error> for slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_from::{impl core::ops::function::FnOnce<(signature::error::Error,), spki::error::Error> for slh_dsa::verifying_key::{impl core::convert::TryFrom<spki::spki::SubjectPublicKeyInfo<der::asn1::any::AnyRef<'_0>, der::asn1::bit_string::BitStringRef<'_0>>, spki::error::Error> for slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_from::{closure#1}<'_0, P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}]
-    Source: 'src/verifying_key.rs', lines 176:17-176:46 -/
+    Source: 'src/verifying_key.rs', lines 179:17-179:46 -/
 @[reducible]
 def
   verifying_key.TryFromVerifyingKeySubjectPublicKeyInfoAnyRefBitStringRefError.try_from.closure_1.Insts.CoreOpsFunctionFnOnceTupleErrorError
@@ -3750,7 +3761,7 @@ def
 }
 
 /-- [slh_dsa::verifying_key::{impl core::convert::TryFrom<spki::spki::SubjectPublicKeyInfo<der::asn1::any::AnyRef<'_0>, der::asn1::bit_string::BitStringRef<'_0>>, spki::error::Error> for slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_from::{impl core::ops::function::FnOnce<(), der::error::Error> for slh_dsa::verifying_key::{impl core::convert::TryFrom<spki::spki::SubjectPublicKeyInfo<der::asn1::any::AnyRef<'_0>, der::asn1::bit_string::BitStringRef<'_0>>, spki::error::Error> for slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_from::{closure}<'_0, P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::call_once]:
-    Source: 'src/verifying_key.rs', lines 174:28-174:75 -/
+    Source: 'src/verifying_key.rs', lines 177:28-177:75 -/
 def
   verifying_key.TryFromVerifyingKeySubjectPublicKeyInfoAnyRefBitStringRefError.try_from.closure.Insts.CoreOpsFunctionFnOnceTupleError.call_once
   {P : Type _} {Clause0_Clause0_Sk : Type _} {Clause0_Clause1_Vk : Type _}
@@ -3768,7 +3779,7 @@ def
   der.error.ErrorKind.to_error ek
 
 /-- Trait implementation: [slh_dsa::verifying_key::{impl core::convert::TryFrom<spki::spki::SubjectPublicKeyInfo<der::asn1::any::AnyRef<'_0>, der::asn1::bit_string::BitStringRef<'_0>>, spki::error::Error> for slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_from::{impl core::ops::function::FnOnce<(), der::error::Error> for slh_dsa::verifying_key::{impl core::convert::TryFrom<spki::spki::SubjectPublicKeyInfo<der::asn1::any::AnyRef<'_0>, der::asn1::bit_string::BitStringRef<'_0>>, spki::error::Error> for slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_from::{closure}<'_0, P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}]
-    Source: 'src/verifying_key.rs', lines 174:28-174:75 -/
+    Source: 'src/verifying_key.rs', lines 177:28-177:75 -/
 @[reducible]
 def
   verifying_key.TryFromVerifyingKeySubjectPublicKeyInfoAnyRefBitStringRefError.try_from.closure.Insts.CoreOpsFunctionFnOnceTupleError
@@ -3786,7 +3797,7 @@ def
 }
 
 /-- [slh_dsa::verifying_key::{impl core::convert::TryFrom<spki::spki::SubjectPublicKeyInfo<der::asn1::any::AnyRef<'_0>, der::asn1::bit_string::BitStringRef<'_0>>, spki::error::Error> for slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_from]:
-    Source: 'src/verifying_key.rs', lines 164:4-177:5
+    Source: 'src/verifying_key.rs', lines 167:4-180:5
     Visibility: public -/
 def
   verifying_key.VerifyingKey.Insts.CoreConvertTryFromSubjectPublicKeyInfoAnyRefBitStringRefError.try_from

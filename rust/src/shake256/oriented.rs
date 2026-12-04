@@ -128,7 +128,7 @@ pub(super) fn permute(state: &mut [u64; 25]) {
 
 pub(super) fn blocks(state: &mut [u64; 25], blocks: &[u8]) {
     let mut a = rotate_in(state);
-    for block in blocks.chunks_exact(RATE) {
+    for block in blocks.as_chunks::<RATE>().0 {
         // The rate is 17 words; `zip` stops at the shorter side.
         let (words, _) = block.as_chunks::<8>();
         for ((v, word), &off) in a.iter_mut().zip(words).zip(&OFF) {

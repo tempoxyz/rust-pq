@@ -26,14 +26,13 @@ pub struct Adrs {
     pub word3: u32,
 }
 
-impl Default for Adrs {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl Adrs {
     #[must_use]
+    #[allow(
+        clippy::new_without_default,
+        reason = "a Default instance would not survive scripts/ct-gen.sh, which copies the \
+                  translation where `Result` is the leakage-instrumented monad"
+    )]
     pub fn new() -> Adrs {
         Adrs { layer: 0, tree: 0, typ: 0, keypair: 0, word2: 0, word3: 0 }
     }

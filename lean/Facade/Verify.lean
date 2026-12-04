@@ -6,6 +6,17 @@ open slhdsa (bytes paramsS PN Room msgSlack)
 
 namespace slh_dsa
 
+/-- A context over 255 bytes is rejected before the message parts are joined: the result is the
+same for every message, of any length, and the core is never called. -/
+theorem raw_verify_rejects_long_context {P Sk Vk Sig : Type} (C : params.Core P Sk Vk Sig)
+    (vk : verifying_key.VerifyingKey P Sk Vk Sig) (parts : Slice (Slice U8)) (ctx : Slice U8)
+    (sig : signature_encoding.Signature P Sk Vk Sig) (hc : ctx.length > 255) :
+    verifying_key.VerifyingKey.raw_try_verify_with_context C vk parts ctx sig = ok (.Err ()) := by
+  unfold verifying_key.VerifyingKey.raw_try_verify_with_context
+  have : ctx.len > 255#usize := by scalar_tac
+  simp [this, signature.error.Error.new]
+#print axioms raw_verify_rejects_long_context
+
 private theorem raw_verify_spec (family : Spec.HashFamily) {P Sk : Type} {Vk Sig N : Usize}
     (C : params.Core P Sk (Array U8 Vk) (Array U8 Sig))
     (p : _root_.slhdsa.params.Params) (hp : PN p N) (hvk : Vk.val = 2 * N.val)
@@ -21,21 +32,25 @@ private theorem raw_verify_spec (family : Spec.HashFamily) {P Sk : Type} {Vk Sig
             (bytes sig.bytes.val) (bytes ctx.val) (bytes vk.bytes.val)
           then .Ok () else .Err () ⦄ := by
   unfold verifying_key.VerifyingKey.raw_try_verify_with_context
-  have fits : (parts.val.flatMap (fun part => part.val)).length ≤ Usize.max := by
-    unfold Room at hm; omega
-  obtain ⟨m, hjoin, hm'⟩ := _root_.slhdsa.spec_imp_exists (multipart.join_spec parts fits)
-  rw [hjoin]
-  simp only [bind_ok]
-  rw [getSig, getKey]
-  simp only [bind_ok]
-  rw [dispatch]
-  obtain ⟨b, hverify, hb⟩ := _root_.slhdsa.spec_imp_exists (_root_.slhdsa.Suite.api_verify_spec family p hp (alloc.vec.Vec.deref m) (Array.to_slice sig.bytes) ctx (Array.to_slice vk.bytes)
-    (by simpa [Slice.length] using hvk)
-    (by simpa only [Slice.length, _root_.slhdsa.vec_deref_val, hm'] using hm))
-  rw [hverify]
-  simp only [_root_.slhdsa.vec_deref_val, Array.val_to_slice, hm'] at hb
-  rw [← hb]
-  cases b <;> simp [core.bool.Bool.then_some, signature.error.Error.new, Std.core.option.Option.ok_or]
+  by_cases hc : ctx.len > 255#usize
+  · have : ctx.val.length > 255 := by scalar_tac
+    simp [hc, Spec.slhVerify, this, signature.error.Error.new]
+  · simp only [hc, ite_false]
+    have fits : (parts.val.flatMap (fun part => part.val)).length ≤ Usize.max := by
+      unfold Room at hm; omega
+    obtain ⟨m, hjoin, hm'⟩ := _root_.slhdsa.spec_imp_exists (multipart.join_spec parts fits)
+    rw [hjoin]
+    simp only [bind_ok]
+    rw [getSig, getKey]
+    simp only [bind_ok]
+    rw [dispatch]
+    obtain ⟨b, hverify, hb⟩ := _root_.slhdsa.spec_imp_exists (_root_.slhdsa.Suite.api_verify_spec family p hp (alloc.vec.Vec.deref m) (Array.to_slice sig.bytes) ctx (Array.to_slice vk.bytes)
+      (by simpa [Slice.length] using hvk)
+      (by simpa only [Slice.length, _root_.slhdsa.vec_deref_val, hm'] using hm))
+    rw [hverify]
+    simp only [_root_.slhdsa.vec_deref_val, Array.val_to_slice, hm'] at hb
+    rw [← hb]
+    cases b <;> simp [core.bool.Bool.then_some, signature.error.Error.new, Std.core.option.Option.ok_or]
 
 -- Per-set specializations of the RustCrypto Verifier implementation.
 

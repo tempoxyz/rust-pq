@@ -292,12 +292,17 @@ def shake.slh.slh_verify
   if i > 255#usize
   then ok false
   else
-    let b ← core.slice.Slice.is_empty m
-    if b
-    then
-      let mp ← shake.slh.with_context m ctx
-      let s := alloc.vec.Vec.deref mp
-      shake.slh.slh_verify_internal N p s sig pk
-    else shake.slh.shake_verify_ctx N p m ctx sig pk
+    let i1 := Slice.len sig
+    let i2 ← params.Params.sig_bytes p
+    if i1 != i2
+    then ok false
+    else
+      let b ← core.slice.Slice.is_empty m
+      if b
+      then
+        let mp ← shake.slh.with_context m ctx
+        let s := alloc.vec.Vec.deref mp
+        shake.slh.slh_verify_internal N p s sig pk
+      else shake.slh.shake_verify_ctx N p m ctx sig pk
 
 end ShakeoptSeg

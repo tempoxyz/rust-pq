@@ -355,7 +355,7 @@ structure signing_key.SigningKey (P : Type _) (Clause0_Clause0_Sk : Type _)
     Clause0_Clause1_Vk Clause0_Clause2_Sig
 
 /-- [slh_dsa::signing_key::{impl core::convert::TryFrom<pkcs8::private_key_info::PrivateKeyInfo<der::asn1::any::AnyRef<'_0>, &'_0 der::asn1::octet_string::OctetStringRef, der::asn1::bit_string::BitStringRef<'_0>>, pkcs8::error::Error> for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::try_from::{closure}]
-    Source: 'src/signing_key.rs', lines 329:21-329:56 -/
+    Source: 'src/signing_key.rs', lines 332:21-332:56 -/
 @[reducible]
 def signing_key.TryFromSigningKeyPrivateKeyInfoAnyRefShared0OctetStringRefBitStringRefError.try_from.closure
   (P : Type _) (Clause0_Clause0_Sk : Type _) (Clause0_Clause1_Vk : Type _)
@@ -363,7 +363,7 @@ def signing_key.TryFromSigningKeyPrivateKeyInfoAnyRefShared0OctetStringRefBitStr
 Unit
 
 /-- [slh_dsa::verifying_key::{impl core::convert::TryFrom<spki::spki::SubjectPublicKeyInfo<der::asn1::any::AnyRef<'_0>, der::asn1::bit_string::BitStringRef<'_0>>, spki::error::Error> for slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::try_from::{closure#1}]
-    Source: 'src/verifying_key.rs', lines 171:17-171:46 -/
+    Source: 'src/verifying_key.rs', lines 174:17-174:46 -/
 @[reducible]
 def verifying_key.TryFromVerifyingKeySubjectPublicKeyInfoAnyRefBitStringRefError.try_from.closure_1
   (P : Type _) (Clause0_Clause0_Sk : Type _) (Clause0_Clause1_Vk : Type _)
@@ -371,7 +371,7 @@ def verifying_key.TryFromVerifyingKeySubjectPublicKeyInfoAnyRefBitStringRefError
 Unit
 
 /-- [slh_dsa::verifying_key::{impl core::convert::TryFrom<spki::spki::SubjectPublicKeyInfo<der::asn1::any::AnyRef<'_0>, der::asn1::bit_string::BitStringRef<'_0>>, spki::error::Error> for slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::try_from::{closure}]
-    Source: 'src/verifying_key.rs', lines 169:28-169:75 -/
+    Source: 'src/verifying_key.rs', lines 172:28-172:75 -/
 @[reducible]
 def verifying_key.TryFromVerifyingKeySubjectPublicKeyInfoAnyRefBitStringRefError.try_from.closure
   (P : Type _) (Clause0_Clause0_Sk : Type _) (Clause0_Clause1_Vk : Type _)

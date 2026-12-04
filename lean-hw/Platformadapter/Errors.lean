@@ -39,5 +39,6 @@ theorem context_errors {P N Sk Vk Sig}
   · rw [_root_.slhdsa.adapter_sign_into_long_ctx _ _ _ _ _ _ _ _ hc]
     simp [signature.error.Error.new]
   · intro bad
-    simp [original_bad_rand N p _ _ _ r _ hc bad]
+    have short : ¬ ctx.len > 255#usize := by scalar_tac
+    simp [short, original_bad_rand N p _ _ _ r _ hc bad]
 end slh_dsa.Kat

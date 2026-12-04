@@ -207,6 +207,9 @@ impl<P: Core> SigningKey<P> {
         ctx: &[u8],
         opt_rand: Option<&[u8]>,
     ) -> Result<Signature<P>, Error> {
+        if ctx.len() > 255 {
+            return Err(Error::new());
+        }
         let m = join(msg);
         let mut sig = P::Sig::zeroed();
         if P::sign(&m, ctx, self.bytes.as_slice(), opt_rand, sig.as_mut_slice()) {

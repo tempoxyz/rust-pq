@@ -23,6 +23,17 @@ def signatureBytes {P Sk Vk : Type} {Sig : Usize}
   | .Ok sig => some (bytes sig.bytes.val)
   | .Err _ => none
 
+/-- A context over 255 bytes is rejected before the message parts are joined: the result is the
+same for every message, of any length, and the core is never called. -/
+theorem raw_sign_rejects_long_context {P Sk Vk Sig : Type} (C : params.Core P Sk Vk Sig)
+    (sk : signing_key.SigningKey P Sk Vk Sig) (parts : Slice (Slice U8)) (ctx : Slice U8)
+    (rnd : Option (Slice U8)) (hc : ctx.length > 255) :
+    signing_key.SigningKey.raw_try_sign_with_context C sk parts ctx rnd = ok (.Err ()) := by
+  unfold signing_key.SigningKey.raw_try_sign_with_context
+  have : ctx.len > 255#usize := by scalar_tac
+  simp [this, signature.error.Error.new]
+#print axioms raw_sign_rejects_long_context
+
 private theorem raw_sign_spec (family : Spec.HashFamily) {P Vk : Type} {Sk Sig N : Usize}
     (C : params.Core P (Array U8 Sk) Vk (Array U8 Sig))
     (p : _root_.slhdsa.params.Params) (hp : PN p N)
@@ -42,35 +53,39 @@ private theorem raw_sign_spec (family : Spec.HashFamily) {P Vk : Type} {Sk Sig N
       Spec.slhSign (_root_.slhdsa.Suite.view family p) (bytes (parts.val.flatMap (fun part => part.val)))
         (bytes ctx.val) (bytes sk.bytes.val) (_root_.slhdsa.randS (paramsS p) (bytes sk.bytes.val) has rand) ⦄ := by
   unfold signing_key.SigningKey.raw_try_sign_with_context
-  have fits : (parts.val.flatMap (fun part => part.val)).length ≤ Usize.max := by
-    unfold Room at hm; omega
-  obtain ⟨m, hjoin, hm'⟩ := _root_.slhdsa.spec_imp_exists (multipart.join_spec parts fits)
-  rw [hjoin]
-  simp only [bind_ok, fresh, getKey, getSig, Array.to_slice_mut, dispatch]
-  let dest := Array.repeat Sig 0#u8
-  obtain ⟨⟨b, buf⟩, hs, okIff, success, _⟩ := _root_.slhdsa.spec_imp_exists
-    (_root_.slhdsa.Suite.adapter_sign_into_spec family p hp (alloc.vec.Vec.deref m) ctx sk.bytes.to_slice has rand dest.to_slice
-      (by simpa [Slice.length] using hsk) (by simpa [Slice.length] using hsig) goodRand
-      (by simpa only [Slice.length, _root_.slhdsa.vec_deref_val, hm'] using hm))
-  simp only [uncurry]
-  rw [hs]
-  simp only [_root_.slhdsa.vec_deref_val, hm', Array.val_to_slice] at success
-  cases b with
-  | false =>
-    have long : (bytes ctx.val).length > 255 := by simp at okIff; simpa [Slice.length] using okIff
-    simp only [bind_ok, uncurry, Bool.false_eq_true, ↓reduceIte, signature.error.Error.new, WP.spec_ok, signatureBytes, Spec.slhSign, long]
-  | true =>
-    have eqn := success rfl
-    have short : ¬ (bytes ctx.val).length > 255 := by
-      have h := okIff.mp rfl
-      simpa [Slice.length] using h
-    have sized : buf.val.length = Sig.val := by
-      simp only [Spec.slhSign, short, ↓reduceIte, Option.some.injEq] at eqn
-      have h := congrArg List.length eqn
-      simpa [_root_.slhdsa.bytes_length, Spec.slhSignInternal_length _ (_root_.slhdsa.Suite.valid family hp), _root_.slhdsa.Suite.sigBytes_view, hsig] using h.symm
-    simp only [bind_ok, uncurry, ↓reduceIte, WP.spec_ok, signatureBytes]
-    rw [Array.from_slice_val _ _ sized]
-    exact eqn.symm
+  by_cases hc : ctx.len > 255#usize
+  · have : ctx.val.length > 255 := by scalar_tac
+    simp [hc, Spec.slhSign, this, signature.error.Error.new, signatureBytes, _root_.slhdsa.bytes_length]
+  · simp only [hc, ite_false]
+    have fits : (parts.val.flatMap (fun part => part.val)).length ≤ Usize.max := by
+      unfold Room at hm; omega
+    obtain ⟨m, hjoin, hm'⟩ := _root_.slhdsa.spec_imp_exists (multipart.join_spec parts fits)
+    rw [hjoin]
+    simp only [bind_ok, fresh, getKey, getSig, Array.to_slice_mut, dispatch]
+    let dest := Array.repeat Sig 0#u8
+    obtain ⟨⟨b, buf⟩, hs, okIff, success, _⟩ := _root_.slhdsa.spec_imp_exists
+      (_root_.slhdsa.Suite.adapter_sign_into_spec family p hp (alloc.vec.Vec.deref m) ctx sk.bytes.to_slice has rand dest.to_slice
+        (by simpa [Slice.length] using hsk) (by simpa [Slice.length] using hsig) goodRand
+        (by simpa only [Slice.length, _root_.slhdsa.vec_deref_val, hm'] using hm))
+    simp only [uncurry]
+    rw [hs]
+    simp only [_root_.slhdsa.vec_deref_val, hm', Array.val_to_slice] at success
+    cases b with
+    | false =>
+      have long : (bytes ctx.val).length > 255 := by simp at okIff; simpa [Slice.length] using okIff
+      simp only [bind_ok, uncurry, Bool.false_eq_true, ↓reduceIte, signature.error.Error.new, WP.spec_ok, signatureBytes, Spec.slhSign, long]
+    | true =>
+      have eqn := success rfl
+      have short : ¬ (bytes ctx.val).length > 255 := by
+        have h := okIff.mp rfl
+        simpa [Slice.length] using h
+      have sized : buf.val.length = Sig.val := by
+        simp only [Spec.slhSign, short, ↓reduceIte, Option.some.injEq] at eqn
+        have h := congrArg List.length eqn
+        simpa [_root_.slhdsa.bytes_length, Spec.slhSignInternal_length _ (_root_.slhdsa.Suite.valid family hp), _root_.slhdsa.Suite.sigBytes_view, hsig] using h.symm
+      simp only [bind_ok, uncurry, ↓reduceIte, WP.spec_ok, signatureBytes]
+      rw [Array.from_slice_val _ _ sized]
+      exact eqn.symm
 
 -- Per-set specializations of the deterministic RustCrypto Signer implementation.
 

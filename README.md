@@ -409,7 +409,8 @@ wiping have separate trust assumptions. [Adapter proof scope](compat/README.md#p
 - `vectors/` — the NIST vectors for the twelve sets, and the record of the intrinsic wrappers on a
   processor.
 - `scripts/` — `extract.sh`, `extract-hw.sh` (regenerate the translations), `check-translations.sh`
-  (fails if a committed translation is stale; run in CI), `ct-gen.sh` (the
+  (fails if a committed translation is stale; run in CI), `build-all-lean.sh` (builds every module of a Lean
+  workspace, not only its default targets; run in CI), `ct-gen.sh` (the
   instrumented copy for the constant-time proofs), `gen/` (generators of the per-set Lean files),
   `extract_vectors.py`, `check.sh` (run everything), `check-arm.sh` (another processor).
 - `reports/`, `research_notes/` — reports and notes.

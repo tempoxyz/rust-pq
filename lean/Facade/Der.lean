@@ -12,7 +12,8 @@ private def resultBytes {K B E : Type} (readKey : K → B) : Std.core.result.Res
   | .Ok k => .ok (readKey k)
   | .Err e => .error e
 
-/-- The external parser supplies the decoded fields. A bit string with unused bits has no byte view. -/
+/-- The external parser supplies the decoded fields. A bit string with unused bits has no byte view.
+An algorithm identifier with parameters is refused (RFC 9909). -/
 def DerCorrect {P : Type} {Sk Vk Sig : Usize}
     (C : params.Core P (Array U8 Sk) (Array U8 Vk) (Array U8 Sig))
     (D : params.DerAlgorithm P) (p : Spec.Params) (oid : Slice U8) : Prop :=
@@ -20,12 +21,14 @@ def DerCorrect {P : Type} {Sk Vk Sig : Usize}
     signing_key.SigningKey.Insts.CoreConvertTryFromPrivateKeyInfoAnyRefShared0OctetStringRefBitStringRefError.try_from C D k ⦃ r =>
       resultBytes keyBytes r =
         if k.algorithm.oid.val ≠ oid.val then .error (.PublicKey (.OidUnknown k.algorithm.oid))
+        else if k.algorithm.parameters.isSome then .error .ParametersMalformed
         else if k.private_key.length = 4*p.n then .ok (bytes k.private_key.val, Spec.skPk p (bytes k.private_key.val))
         else .error (.KeyMalformed .Invalid) ⦄) ∧
   (∀ k : PublicInfo,
     verifying_key.VerifyingKey.Insts.CoreConvertTryFromSubjectPublicKeyInfoAnyRefBitStringRefError.try_from C D k ⦃ r =>
       resultBytes (fun key => bytes key.bytes.val) r =
         if k.algorithm.oid.val ≠ oid.val then .error (.OidUnknown k.algorithm.oid)
+        else if k.algorithm.parameters.isSome then .error (.Asn1 ())
         else match k.subject_public_key with
           | none => .error (.Asn1 ())
           | some data => if data.length = 2*p.n then .ok (bytes data.val) else .error .KeyMalformed ⦄)
@@ -53,6 +56,9 @@ private theorem der_spec {P : Type} {Sk Vk Sig : Usize}
     let* ⟨equal, he⟩ ← _root_.slhdsa.adapter_bytes_equal_spec
     by_cases matchOid : k.algorithm.oid.val = oid.val
     · simp only [he, matchOid, decide_true, ↓reduceIte, der.asn1.octet_string.OctetStringRef.as_bytes, bind_ok]
+      by_cases hpar : k.algorithm.parameters.isSome = true
+      · simp [hpar, resultBytes]
+      simp only [hpar, Bool.false_eq_true, ↓reduceIte]
       obtain ⟨r, hr, hbytes⟩ := _root_.slhdsa.spec_imp_exists (raw k.private_key).1
       rw [hr]
       cases r <;> by_cases valid : k.private_key.length = 4*p.n <;>
@@ -64,6 +70,9 @@ private theorem der_spec {P : Type} {Sk Vk Sig : Usize}
     let* ⟨equal, he⟩ ← _root_.slhdsa.adapter_bytes_equal_spec
     by_cases matchOid : k.algorithm.oid.val = oid.val
     · simp only [he, matchOid, decide_true, ↓reduceIte, der.asn1.bit_string.BitStringRef.as_bytes, bind_ok]
+      by_cases hpar : k.algorithm.parameters.isSome = true
+      · simp [hpar]; der_errors
+      simp only [hpar, Bool.false_eq_true, ↓reduceIte]
       cases hkey : k.subject_public_key with
       | none => der_errors
       | some data =>

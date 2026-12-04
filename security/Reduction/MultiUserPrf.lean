@@ -24,8 +24,7 @@ This file has the scheme-independent pieces:
   by row, so that the ideal multi-user PRF table splits into one independent table per user;
 * `mu_suf_one_le` — the sanity check that one user is no harder than the single-user game.
 
-The SLH-DSA-specific hop (real and ideal worlds of the multi-user PRF distinguisher against the
-`n`-user experiment) is not formalized yet.
+The SLH-DSA hop that uses them is `Reduction/MultiUserPrfHop.lean` (`stepPRF_mu`).
 -/
 
 open OracleComp OracleSpec ENNReal ProbabilityTheory

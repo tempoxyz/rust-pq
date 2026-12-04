@@ -13,9 +13,27 @@ fn env_or(name: &str, default: &str) -> String {
     }
 }
 
+/// Rebuild when any C source or header under `dir` changes, subdirectories included: the cc
+/// crate does not track the headers a translation unit includes (slh_dsa.c includes
+/// test/my_dbg.h, for example).
+fn rerun_if_c_changed(dir: &std::path::Path) {
+    let mut entries: Vec<std::path::PathBuf> = std::fs::read_dir(dir)
+        .unwrap_or_else(|e| panic!("{}: {e}", dir.display()))
+        .map(|e| e.unwrap().path())
+        .collect();
+    entries.sort();
+    for p in entries {
+        if p.is_dir() {
+            rerun_if_c_changed(&p);
+        } else if matches!(p.extension().and_then(|e| e.to_str()), Some("c" | "h")) {
+            println!("cargo:rerun-if-changed={}", p.display());
+        }
+    }
+}
+
 fn main() {
     let ossl = env_or("OPENSSL_DIR", "/opt/homebrew/opt/openssl@4");
-    println!("cargo:rerun-if-changed=c/ossl_harness.c");
+    rerun_if_c_changed("c".as_ref());
     cc::Build::new()
         .file("c/ossl_harness.c")
         .include(format!("{ossl}/include"))
@@ -24,10 +42,10 @@ fn main() {
     println!("cargo:rustc-link-lib=dylib=crypto");
 
     let d = "vendor/slhdsa-c";
+    rerun_if_c_changed(d.as_ref());
     let mut b = cc::Build::new();
     for f in ["sha2_256.c", "sha2_512.c", "sha3_api.c", "sha3_f1600.c", "slh_dsa.c", "slh_prehash.c", "slh_sha2.c", "slh_shake.c"] {
         b.file(format!("{d}/{f}"));
-        println!("cargo:rerun-if-changed={d}/{f}");
     }
     b.include(d).flag("-O3").flag("-fomit-frame-pointer").flag("-std=c99").warnings(false).compile("slhdsac_ref");
 }

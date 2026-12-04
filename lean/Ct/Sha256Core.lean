@@ -28,48 +28,59 @@ open slhdsa_leak
   unfold sha256.load_be32
   ct_steps
 
-theorem schedule_loop0_body (data data' : Slice U8) (off : Usize) (w w' : Array U32 64#usize)
-    (i : Usize) (h : data.length = data'.length) :
-    Rel (sha256.schedule_loop0.body data off w i) (sha256.schedule_loop0.body data' off w' i)
-      (CFRel (fun p q => p.2 = q.2) (fun p q => p.2 = q.2)) := by
-  unfold sha256.schedule_loop0.body
-  ct_steps
-  all_goals simp_all
-
-@[ct_rel] theorem schedule_loop0 (data data' : Slice U8) (off : Usize)
-    (w w' : Array U32 64#usize) (i : Usize) (h : data.length = data'.length) :
-    Rel (sha256.schedule_loop0 data off w i) (sha256.schedule_loop0 data' off w' i)
-      (fun p q => p.2 = q.2) := by
-  unfold sha256.schedule_loop0
-  refine Rel.loop (fun p q => p.2 = q.2) ?_ rfl
-  rintro ⟨w1, i1⟩ ⟨w1', i1'⟩ (rfl : i1 = i1')
-  exact schedule_loop0_body data data' off w1 w1' i1 h
-
-theorem schedule_loop1_body (w w' : Array U32 64#usize) (i : Usize) :
-    Rel (sha256.schedule_loop1.body w i) (sha256.schedule_loop1.body w' i)
+theorem load_block_loop_body (block block' : Slice U8) (w w' : Array U32 64#usize)
+    (i : Usize) (h : block.length = block'.length) :
+    Rel (sha256.load_block_loop.body block w i) (sha256.load_block_loop.body block' w' i)
       (CFRel (fun p q => p.2 = q.2) (fun _ _ => True)) := by
-  unfold sha256.schedule_loop1.body
+  unfold sha256.load_block_loop.body
   ct_steps
   all_goals simp_all
 
-@[ct_rel] theorem schedule_loop1 (w w' : Array U32 64#usize) (i : Usize) :
-    Rel (sha256.schedule_loop1 w i) (sha256.schedule_loop1 w' i) (fun _ _ => True) := by
-  unfold sha256.schedule_loop1
+@[ct_rel] theorem load_block_loop (block block' : Slice U8)
+    (w w' : Array U32 64#usize) (i : Usize) (h : block.length = block'.length) :
+    Rel (sha256.load_block_loop block w i) (sha256.load_block_loop block' w' i)
+      (fun _ _ => True) := by
+  unfold sha256.load_block_loop
   refine Rel.loop (fun p q => p.2 = q.2) ?_ rfl
   rintro ⟨w1, i1⟩ ⟨w1', i1'⟩ (rfl : i1 = i1')
-  exact schedule_loop1_body w1 w1' i1
+  exact load_block_loop_body block block' w1 w1' i1 h
 
-@[ct_rel] theorem schedule (data data' : Slice U8) (off : Usize)
+@[ct_rel] theorem load_block (data data' : Slice U8) (off : Usize)
     (h : data.length = data'.length) :
-    Rel (sha256.schedule data off) (sha256.schedule data' off) (fun _ _ => True) := by
-  unfold sha256.schedule
+    Rel (sha256.load_block data off) (sha256.load_block data' off) (fun _ _ => True) := by
+  unfold sha256.load_block
+  ct_steps
+
+theorem expand_loop_body (t : Usize) (w w' : Array U32 64#usize) (i : Usize) :
+    Rel (sha256.expand_loop.body t w i) (sha256.expand_loop.body t w' i)
+      (CFRel (fun p q => p.2 = q.2) (fun _ _ => True)) := by
+  unfold sha256.expand_loop.body
+  ct_steps
+  all_goals simp_all
+
+@[ct_rel] theorem expand_loop (w w' : Array U32 64#usize) (t i : Usize) :
+    Rel (sha256.expand_loop w t i) (sha256.expand_loop w' t i) (fun _ _ => True) := by
+  unfold sha256.expand_loop
+  refine Rel.loop (fun p q => p.2 = q.2) ?_ rfl
+  rintro ⟨w1, i1⟩ ⟨w1', i1'⟩ (rfl : i1 = i1')
+  exact expand_loop_body t w1 w1' i1
+
+@[ct_rel] theorem expand (w w' : Array U32 64#usize) (fr t : Usize) :
+    Rel (sha256.expand w fr t) (sha256.expand w' fr t) (fun _ _ => True) := by
+  unfold sha256.expand
+  ct_steps
+
+@[ct_rel] theorem round (a b c d e f g h k w a' b' c' d' e' f' g' h' k' w' : U32) :
+    Rel (sha256.round a b c d e f g h k w) (sha256.round a' b' c' d' e' f' g' h' k' w')
+      (fun _ _ => True) := by
+  unfold sha256.round
   ct_steps
 
 theorem compress_portable_loop_body (w w' : Array U32 64#usize)
     (a b c d e f g h a' b' c' d' e' f' g' h' : U32) (i : Usize) :
     Rel (sha256.compress_portable_loop.body w a b c d e f g h i)
       (sha256.compress_portable_loop.body w' a' b' c' d' e' f' g' h' i)
-      (CFRel (fun p q => p.2.2.2.2.2.2.2.2 = q.2.2.2.2.2.2.2.2) (fun _ _ => True)) := by
+      (CFRel (fun p q => p.2.2.2.2.2.2.2.2.2 = q.2.2.2.2.2.2.2.2.2) (fun _ _ => True)) := by
   unfold sha256.compress_portable_loop.body
   ct_steps
   all_goals simp_all
@@ -79,8 +90,8 @@ theorem compress_portable_loop_body (w w' : Array U32 64#usize)
     Rel (sha256.compress_portable_loop w a b c d e f g h i)
       (sha256.compress_portable_loop w' a' b' c' d' e' f' g' h' i) (fun _ _ => True) := by
   unfold sha256.compress_portable_loop
-  refine Rel.loop (fun p q => p.2.2.2.2.2.2.2.2 = q.2.2.2.2.2.2.2.2) ?_ rfl
-  rintro ⟨a, b, c, d, e, f, g, h, i⟩ ⟨a', b', c', d', e', f', g', h', i'⟩ (rfl : i = i')
+  refine Rel.loop (fun p q => p.2.2.2.2.2.2.2.2.2 = q.2.2.2.2.2.2.2.2.2) ?_ rfl
+  rintro ⟨w, a, b, c, d, e, f, g, h, i⟩ ⟨w', a', b', c', d', e', f', g', h', i'⟩ (rfl : i = i')
   exact compress_portable_loop_body w w' a b c d e f g h a' b' c' d' e' f' g' h' i
 
 @[ct_rel] theorem compress_portable (state state' : Array U32 8#usize) (data data' : Slice U8)

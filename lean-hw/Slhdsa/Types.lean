@@ -53,7 +53,7 @@ structure hash.Seed (N : Std.Usize) where
   state512 : Array Std.U64 8#usize
 
 /-- [slhdsa::sha256::hw::Slot]
-    Source: 'src/sha256.rs', lines 441:4-467:5 -/
+    Source: 'src/sha256.rs', lines 476:4-502:5 -/
 structure sha256.hw.Slot where
   m0 : core.core_arch.arm_shared.neon.uint32x4_t
   c1 : core.core_arch.arm_shared.neon.uint32x4_t
@@ -69,7 +69,7 @@ structure sha256.hw.Slot where
   lane : Std.Usize
 
 /-- [slhdsa::sha256::hw::Lanes]
-    Source: 'src/sha256.rs', lines 479:4-488:5 -/
+    Source: 'src/sha256.rs', lines 514:4-523:5 -/
 structure sha256.hw.Lanes where
   x : Array core.core_arch.arm_shared.neon.uint32x4_t 4#usize
   xb : Array core.core_arch.arm_shared.neon.uint32x4_t 4#usize
@@ -78,7 +78,7 @@ structure sha256.hw.Lanes where
   m : Array (Array core.core_arch.arm_shared.neon.uint32x4_t 4#usize) 4#usize
 
 /-- [slhdsa::sha256::hw::First]
-    Source: 'src/sha256.rs', lines 471:4-476:5 -/
+    Source: 'src/sha256.rs', lines 506:4-511:5 -/
 structure sha256.hw.First where
   known : Bool
   head : Array Std.U8 16#usize

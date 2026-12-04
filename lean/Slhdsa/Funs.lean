@@ -448,6 +448,95 @@ def sha512.compress
   := do
   sha512.compress_portable state data off
 
+/-- [slhdsa::sha256::round]:
+    Source: 'src/sha256.rs', lines 78:0-88:1 -/
+def sha256.round
+  (a : Std.U32) (b : Std.U32) (c : Std.U32) (d : Std.U32) (e : Std.U32)
+  (f : Std.U32) (g : Std.U32) (h : Std.U32) (k : Std.U32) (w : Std.U32) :
+  Result (Std.U32 × Std.U32)
+  := do
+  let i ← lift (core.num.U32.rotate_right e 6#u32)
+  let i1 ← lift (core.num.U32.rotate_right e 11#u32)
+  let i2 ← lift (i ^^^ i1)
+  let i3 ← lift (core.num.U32.rotate_right e 25#u32)
+  let s1 ← lift (i2 ^^^ i3)
+  let i4 ← lift (f ^^^ g)
+  let i5 ← lift (e &&& i4)
+  let ch ← lift (g ^^^ i5)
+  let i6 ← lift (core.num.U32.wrapping_add h s1)
+  let i7 ← lift (core.num.U32.wrapping_add i6 ch)
+  let i8 ← lift (core.num.U32.wrapping_add i7 k)
+  let t1 ← lift (core.num.U32.wrapping_add i8 w)
+  let i9 ← lift (core.num.U32.rotate_right a 9#u32)
+  let i10 ← lift (i9 ^^^ a)
+  let i11 ← lift (core.num.U32.rotate_right i10 11#u32)
+  let i12 ← lift (i11 ^^^ a)
+  let s0 ← lift (core.num.U32.rotate_right i12 2#u32)
+  let i13 ← lift (a ^^^ b)
+  let i14 ← lift (b ^^^ c)
+  let i15 ← lift (i13 &&& i14)
+  let maj ← lift (b ^^^ i15)
+  let t2 ← lift (core.num.U32.wrapping_add s0 maj)
+  let i16 ← lift (core.num.U32.wrapping_add d t1)
+  let i17 ← lift (core.num.U32.wrapping_add t1 t2)
+  ok (i16, i17)
+
+/-- [slhdsa::sha256::expand]: loop body 0:
+    Source: 'src/sha256.rs', lines 46:4-54:5 -/
+@[rust_loop_body]
+def sha256.expand_loop.body
+  («to» : Std.Usize) (w : Array Std.U32 64#usize) (i : Std.Usize) :
+  Result (ControlFlow ((Array Std.U32 64#usize) × Std.Usize) (Array Std.U32
+    64#usize))
+  := do
+  if i < «to»
+  then
+    let i1 ← i - 15#usize
+    let x ← Array.index_usize w i1
+    let i2 ← i - 2#usize
+    let y ← Array.index_usize w i2
+    let i3 ← lift (core.num.U32.rotate_right x 11#u32)
+    let i4 ← lift (i3 ^^^ x)
+    let i5 ← lift (core.num.U32.rotate_right i4 7#u32)
+    let i6 ← x >>> 3#i32
+    let s0 ← lift (i5 ^^^ i6)
+    let i7 ← lift (core.num.U32.rotate_right y 2#u32)
+    let i8 ← lift (i7 ^^^ y)
+    let i9 ← lift (core.num.U32.rotate_right i8 17#u32)
+    let i10 ← y >>> 10#i32
+    let s1 ← lift (i9 ^^^ i10)
+    let i11 ← i - 16#usize
+    let i12 ← Array.index_usize w i11
+    let i13 ← lift (core.num.U32.wrapping_add i12 s0)
+    let i14 ← i - 7#usize
+    let i15 ← Array.index_usize w i14
+    let i16 ← lift (core.num.U32.wrapping_add i13 i15)
+    let i17 ← lift (core.num.U32.wrapping_add i16 s1)
+    let a ← Array.update w i i17
+    let i18 ← i + 1#usize
+    ok (cont (a, i18))
+  else ok (done w)
+
+/-- [slhdsa::sha256::expand]: loop 0:
+    Source: 'src/sha256.rs', lines 46:4-54:5 -/
+@[rust_loop]
+def sha256.expand_loop
+  (w : Array Std.U32 64#usize) («to» : Std.Usize) (i : Std.Usize) :
+  Result (Array Std.U32 64#usize)
+  := do
+  loop
+    (fun (w1, i1) => sha256.expand_loop.body «to» w1 i1)
+    (w, i)
+
+/-- [slhdsa::sha256::expand]:
+    Source: 'src/sha256.rs', lines 44:0-55:1 -/
+@[reducible]
+def sha256.expand
+  (w : Array Std.U32 64#usize) («from» : Std.Usize) («to» : Std.Usize) :
+  Result (Array Std.U32 64#usize)
+  := do
+  sha256.expand_loop w «to» «from»
+
 /-- [slhdsa::sha256::load_be32]:
     Source: 'src/sha256.rs', lines 22:0-27:1 -/
 def sha256.load_be32
@@ -470,93 +559,46 @@ def sha256.load_be32
   let i15 ← lift (UScalar.cast .U32 i14)
   ok (i12 ||| i15)
 
-/-- [slhdsa::sha256::schedule]: loop body 0:
-    Source: 'src/sha256.rs', lines 33:4-36:5 -/
+/-- [slhdsa::sha256::load_block]: loop body 0:
+    Source: 'src/sha256.rs', lines 36:4-39:5 -/
 @[rust_loop_body]
-def sha256.schedule_loop0.body
-  (data : Slice Std.U8) (off : Std.Usize) (w : Array Std.U32 64#usize)
-  (i : Std.Usize) :
-  Result (ControlFlow ((Array Std.U32 64#usize) × Std.Usize) ((Array Std.U32
-    64#usize) × Std.Usize))
+def sha256.load_block_loop.body
+  (block : Slice Std.U8) (w : Array Std.U32 64#usize) (i : Std.Usize) :
+  Result (ControlFlow ((Array Std.U32 64#usize) × Std.Usize) (Array Std.U32
+    64#usize))
   := do
   if i < 16#usize
   then
     let i1 ← 4#usize * i
-    let i2 ← off + i1
-    let i3 ← sha256.load_be32 data i2
-    let a ← Array.update w i i3
-    let i4 ← i + 1#usize
-    ok (cont (a, i4))
-  else ok (done (w, i))
-
-/-- [slhdsa::sha256::schedule]: loop 0:
-    Source: 'src/sha256.rs', lines 33:4-36:5 -/
-@[rust_loop]
-def sha256.schedule_loop0
-  (data : Slice Std.U8) (off : Std.Usize) (w : Array Std.U32 64#usize)
-  (i : Std.Usize) :
-  Result ((Array Std.U32 64#usize) × Std.Usize)
-  := do
-  loop
-    (fun (w1, i1) => sha256.schedule_loop0.body data off w1 i1)
-    (w, i)
-
-/-- [slhdsa::sha256::schedule]: loop body 1:
-    Source: 'src/sha256.rs', lines 37:4-44:5 -/
-@[rust_loop_body]
-def sha256.schedule_loop1.body
-  (w : Array Std.U32 64#usize) (i : Std.Usize) :
-  Result (ControlFlow ((Array Std.U32 64#usize) × Std.Usize) (Array Std.U32
-    64#usize))
-  := do
-  if i < 64#usize
-  then
-    let i1 ← i - 15#usize
-    let x ← Array.index_usize w i1
-    let i2 ← i - 2#usize
-    let y ← Array.index_usize w i2
-    let i3 ← lift (core.num.U32.rotate_right x 7#u32)
-    let i4 ← lift (core.num.U32.rotate_right x 18#u32)
-    let i5 ← lift (i3 ^^^ i4)
-    let i6 ← x >>> 3#i32
-    let s0 ← lift (i5 ^^^ i6)
-    let i7 ← lift (core.num.U32.rotate_right y 17#u32)
-    let i8 ← lift (core.num.U32.rotate_right y 19#u32)
-    let i9 ← lift (i7 ^^^ i8)
-    let i10 ← y >>> 10#i32
-    let s1 ← lift (i9 ^^^ i10)
-    let i11 ← i - 16#usize
-    let i12 ← Array.index_usize w i11
-    let i13 ← lift (core.num.U32.wrapping_add i12 s0)
-    let i14 ← i - 7#usize
-    let i15 ← Array.index_usize w i14
-    let i16 ← lift (core.num.U32.wrapping_add i13 i15)
-    let i17 ← lift (core.num.U32.wrapping_add i16 s1)
-    let a ← Array.update w i i17
-    let i18 ← i + 1#usize
-    ok (cont (a, i18))
+    let i2 ← sha256.load_be32 block i1
+    let a ← Array.update w i i2
+    let i3 ← i + 1#usize
+    ok (cont (a, i3))
   else ok (done w)
 
-/-- [slhdsa::sha256::schedule]: loop 1:
-    Source: 'src/sha256.rs', lines 37:4-44:5 -/
+/-- [slhdsa::sha256::load_block]: loop 0:
+    Source: 'src/sha256.rs', lines 36:4-39:5 -/
 @[rust_loop]
-def sha256.schedule_loop1
-  (w : Array Std.U32 64#usize) (i : Std.Usize) :
+def sha256.load_block_loop
+  (block : Slice Std.U8) (w : Array Std.U32 64#usize) (i : Std.Usize) :
   Result (Array Std.U32 64#usize)
   := do
   loop
-    (fun (w1, i1) => sha256.schedule_loop1.body w1 i1)
+    (fun (w1, i1) => sha256.load_block_loop.body block w1 i1)
     (w, i)
 
-/-- [slhdsa::sha256::schedule]:
-    Source: 'src/sha256.rs', lines 30:0-46:1 -/
-def sha256.schedule
+/-- [slhdsa::sha256::load_block]:
+    Source: 'src/sha256.rs', lines 31:0-41:1 -/
+def sha256.load_block
   (data : Slice Std.U8) (off : Std.Usize) :
   Result (Array Std.U32 64#usize)
   := do
+  let i ← off + 64#usize
+  let block ←
+    core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
+      Std.U8) data { start := off, «end» := i }
   let w := Array.repeat 64#usize 0#u32
-  let (w1, i) ← sha256.schedule_loop0 data off w 0#usize
-  sha256.schedule_loop1 w1 i
+  sha256.load_block_loop block w 0#usize
 
 /-- [slhdsa::sha256::K]
     Source: 'src/sha256.rs', lines 7:0-16:2 -/
@@ -582,53 +624,64 @@ def sha256.K : Array Std.U32 64#usize :=
     ]
 
 /-- [slhdsa::sha256::compress_portable]: loop body 0:
-    Source: 'src/sha256.rs', lines 77:4-93:5
+    Source: 'src/sha256.rs', lines 107:4-128:5
     Visibility: public -/
 @[rust_loop_body]
 def sha256.compress_portable_loop.body
   (w : Array Std.U32 64#usize) (a : Std.U32) (b : Std.U32) (c : Std.U32)
   (d : Std.U32) (e : Std.U32) (f : Std.U32) (g : Std.U32) (h : Std.U32)
   (i : Std.Usize) :
-  Result (ControlFlow (Std.U32 × Std.U32 × Std.U32 × Std.U32 × Std.U32 ×
-    Std.U32 × Std.U32 × Std.U32 × Std.Usize) (Std.U32 × Std.U32 × Std.U32
-    × Std.U32 × Std.U32 × Std.U32 × Std.U32 × Std.U32))
+  Result (ControlFlow ((Array Std.U32 64#usize) × Std.U32 × Std.U32 ×
+    Std.U32 × Std.U32 × Std.U32 × Std.U32 × Std.U32 × Std.U32 ×
+    Std.Usize) (Std.U32 × Std.U32 × Std.U32 × Std.U32 × Std.U32 × Std.U32
+    × Std.U32 × Std.U32))
   := do
   if i < 64#usize
   then
-    let i1 ← lift (core.num.U32.rotate_right e 6#u32)
-    let i2 ← lift (core.num.U32.rotate_right e 11#u32)
-    let i3 ← lift (i1 ^^^ i2)
-    let i4 ← lift (core.num.U32.rotate_right e 25#u32)
-    let s1 ← lift (i3 ^^^ i4)
-    let i5 ← lift (e &&& f)
-    let i6 ← lift (~~~ e)
-    let i7 ← lift (i6 &&& g)
-    let ch ← lift (i5 ^^^ i7)
-    let i8 ← lift (core.num.U32.wrapping_add h s1)
-    let i9 ← lift (core.num.U32.wrapping_add i8 ch)
-    let i10 ← Array.index_usize sha256.K i
-    let i11 ← lift (core.num.U32.wrapping_add i9 i10)
-    let i12 ← Array.index_usize w i
-    let t1 ← lift (core.num.U32.wrapping_add i11 i12)
-    let i13 ← lift (core.num.U32.rotate_right a 2#u32)
-    let i14 ← lift (core.num.U32.rotate_right a 13#u32)
-    let i15 ← lift (i13 ^^^ i14)
-    let i16 ← lift (core.num.U32.rotate_right a 22#u32)
-    let s0 ← lift (i15 ^^^ i16)
-    let i17 ← lift (a &&& b)
-    let i18 ← lift (a &&& c)
-    let i19 ← lift (i17 ^^^ i18)
-    let i20 ← lift (b &&& c)
-    let maj ← lift (i19 ^^^ i20)
-    let t2 ← lift (core.num.U32.wrapping_add s0 maj)
-    let e1 ← lift (core.num.U32.wrapping_add d t1)
-    let a1 ← lift (core.num.U32.wrapping_add t1 t2)
-    let i21 ← i + 1#usize
-    ok (cont (a1, a, b, c, e1, e, f, g, i21))
+    let i1 ← Array.index_usize sha256.K i
+    let i2 ← Array.index_usize w i
+    let (e1, a1) ← sha256.round a b c d e f g h i1 i2
+    let i3 ← i + 1#usize
+    let i4 ← Array.index_usize sha256.K i3
+    let i5 ← Array.index_usize w i3
+    let (e2, a2) ← sha256.round a1 a b c e1 e f g i4 i5
+    let i6 ← i + 2#usize
+    let i7 ← Array.index_usize sha256.K i6
+    let i8 ← Array.index_usize w i6
+    let (e3, a3) ← sha256.round a2 a1 a b e2 e1 e f i7 i8
+    let i9 ← i + 3#usize
+    let i10 ← Array.index_usize sha256.K i9
+    let i11 ← Array.index_usize w i9
+    let (e4, a4) ← sha256.round a3 a2 a1 a e3 e2 e1 e i10 i11
+    let i12 ← i + 4#usize
+    let i13 ← Array.index_usize sha256.K i12
+    let i14 ← Array.index_usize w i12
+    let (e5, a5) ← sha256.round a4 a3 a2 a1 e4 e3 e2 e1 i13 i14
+    let i15 ← i + 5#usize
+    let i16 ← Array.index_usize sha256.K i15
+    let i17 ← Array.index_usize w i15
+    let (e6, a6) ← sha256.round a5 a4 a3 a2 e5 e4 e3 e2 i16 i17
+    let i18 ← i + 6#usize
+    let i19 ← Array.index_usize sha256.K i18
+    let i20 ← Array.index_usize w i18
+    let (e7, a7) ← sha256.round a6 a5 a4 a3 e6 e5 e4 e3 i19 i20
+    let i21 ← i + 7#usize
+    let i22 ← Array.index_usize sha256.K i21
+    let i23 ← Array.index_usize w i21
+    let (e8, a8) ← sha256.round a7 a6 a5 a4 e7 e6 e5 e4 i22 i23
+    let i24 ← i + 16#usize
+    let w1 ←
+      if i24 < 64#usize
+      then do
+           let i25 ← i + 24#usize
+           sha256.expand w i24 i25
+      else ok w
+    let i25 ← i + 8#usize
+    ok (cont (w1, a8, a7, a6, a5, e8, e7, e6, e5, i25))
   else ok (done (a, b, c, d, e, f, g, h))
 
 /-- [slhdsa::sha256::compress_portable]: loop 0:
-    Source: 'src/sha256.rs', lines 77:4-93:5
+    Source: 'src/sha256.rs', lines 107:4-128:5
     Visibility: public -/
 @[rust_loop]
 def sha256.compress_portable_loop
@@ -639,18 +692,18 @@ def sha256.compress_portable_loop
     Std.U32 × Std.U32)
   := do
   loop
-    (fun (a1, b1, c1, d1, e1, f1, g1, h1, i1) =>
-      sha256.compress_portable_loop.body w a1 b1 c1 d1 e1 f1 g1 h1 i1)
-    (a, b, c, d, e, f, g, h, i)
+    (fun (w1, a1, b1, c1, d1, e1, f1, g1, h1, i1) =>
+      sha256.compress_portable_loop.body w1 a1 b1 c1 d1 e1 f1 g1 h1 i1)
+    (w, a, b, c, d, e, f, g, h, i)
 
 /-- [slhdsa::sha256::compress_portable]:
-    Source: 'src/sha256.rs', lines 66:0-104:1
+    Source: 'src/sha256.rs', lines 96:0-139:1
     Visibility: public -/
 def sha256.compress_portable
   (state : Array Std.U32 8#usize) (data : Slice Std.U8) (off : Std.Usize) :
   Result (Array Std.U32 8#usize)
   := do
-  let w ← sha256.schedule data off
+  let w ← sha256.load_block data off
   let a ← Array.index_usize state 0#usize
   let b ← Array.index_usize state 1#usize
   let c ← Array.index_usize state 2#usize
@@ -680,7 +733,7 @@ def sha256.compress_portable
   ok (Array.make 8#usize [ i1, i3, i5, i7, i9, i11, i13, i15 ])
 
 /-- [slhdsa::sha256::compress]:
-    Source: 'src/sha256.rs', lines 54:0-62:1
+    Source: 'src/sha256.rs', lines 63:0-71:1
     Visibility: public -/
 def sha256.compress
   (state : Array Std.U32 8#usize) (data : Slice Std.U8) (off : Std.Usize) :
@@ -866,7 +919,7 @@ def hash.trunc512
   ok (to_slice_mut_back s2)
 
 /-- [slhdsa::sha256::digest]: loop body 0:
-    Source: 'src/sha256.rs', lines 132:4-139:5
+    Source: 'src/sha256.rs', lines 167:4-174:5
     Visibility: public -/
 @[rust_loop_body]
 def sha256.digest_loop.body
@@ -898,7 +951,7 @@ def sha256.digest_loop.body
   else ok (done out)
 
 /-- [slhdsa::sha256::digest]: loop 0:
-    Source: 'src/sha256.rs', lines 132:4-139:5
+    Source: 'src/sha256.rs', lines 167:4-174:5
     Visibility: public -/
 @[rust_loop]
 def sha256.digest_loop
@@ -911,7 +964,7 @@ def sha256.digest_loop
     (out, i)
 
 /-- [slhdsa::sha256::digest]:
-    Source: 'src/sha256.rs', lines 129:0-141:1
+    Source: 'src/sha256.rs', lines 164:0-176:1
     Visibility: public -/
 def sha256.digest
   (state : Array Std.U32 8#usize) : Result (Array Std.U8 32#usize) := do
@@ -2303,7 +2356,7 @@ def sha256.H0 : Array Std.U32 8#usize :=
     ]
 
 /-- [slhdsa::sha256::pad]: loop body 0:
-    Source: 'src/sha256.rs', lines 113:4-115:5 -/
+    Source: 'src/sha256.rs', lines 148:4-150:5 -/
 @[rust_loop_body]
 def sha256.pad_loop.body
   (p : alloc.vec.Vec Std.U8) :
@@ -2317,7 +2370,7 @@ def sha256.pad_loop.body
   else ok (done p)
 
 /-- [slhdsa::sha256::pad]: loop 0:
-    Source: 'src/sha256.rs', lines 113:4-115:5 -/
+    Source: 'src/sha256.rs', lines 148:4-150:5 -/
 @[rust_loop]
 def sha256.pad_loop
   (p : alloc.vec.Vec Std.U8) : Result (alloc.vec.Vec Std.U8) := do
@@ -2326,7 +2379,7 @@ def sha256.pad_loop
     p
 
 /-- [slhdsa::sha256::pad]:
-    Source: 'src/sha256.rs', lines 109:0-126:1 -/
+    Source: 'src/sha256.rs', lines 144:0-161:1 -/
 def sha256.pad
   (msg : Slice Std.U8) (pre : Std.Usize) : Result (alloc.vec.Vec Std.U8) := do
   let p ←
@@ -2363,7 +2416,7 @@ def sha256.pad
   alloc.vec.Vec.push p9 i17
 
 /-- [slhdsa::sha256::sha256_from]: loop body 0:
-    Source: 'src/sha256.rs', lines 151:4-154:5
+    Source: 'src/sha256.rs', lines 186:4-189:5
     Visibility: public -/
 @[rust_loop_body]
 def sha256.sha256_from_loop0.body
@@ -2379,7 +2432,7 @@ def sha256.sha256_from_loop0.body
   else ok (done (st, off))
 
 /-- [slhdsa::sha256::sha256_from]: loop 0:
-    Source: 'src/sha256.rs', lines 151:4-154:5
+    Source: 'src/sha256.rs', lines 186:4-189:5
     Visibility: public -/
 @[rust_loop]
 def sha256.sha256_from_loop0
@@ -2391,7 +2444,7 @@ def sha256.sha256_from_loop0
     (st, off)
 
 /-- [slhdsa::sha256::sha256_from]: loop body 1:
-    Source: 'src/sha256.rs', lines 157:4-160:5
+    Source: 'src/sha256.rs', lines 192:4-195:5
     Visibility: public -/
 @[rust_loop_body]
 def sha256.sha256_from_loop1.body
@@ -2409,7 +2462,7 @@ def sha256.sha256_from_loop1.body
   else ok (done st)
 
 /-- [slhdsa::sha256::sha256_from]: loop 1:
-    Source: 'src/sha256.rs', lines 157:4-160:5
+    Source: 'src/sha256.rs', lines 192:4-195:5
     Visibility: public -/
 @[rust_loop]
 def sha256.sha256_from_loop1
@@ -2421,7 +2474,7 @@ def sha256.sha256_from_loop1
     (st, o)
 
 /-- [slhdsa::sha256::sha256_from]:
-    Source: 'src/sha256.rs', lines 148:0-162:1
+    Source: 'src/sha256.rs', lines 183:0-197:1
     Visibility: public -/
 def sha256.sha256_from
   (state : Array Std.U32 8#usize) (pre : Std.Usize) (msg : Slice Std.U8) :
@@ -2438,7 +2491,7 @@ def sha256.sha256_from
   sha256.digest st1
 
 /-- [slhdsa::sha256::sha256]:
-    Source: 'src/sha256.rs', lines 164:0-166:1
+    Source: 'src/sha256.rs', lines 199:0-201:1
     Visibility: public -/
 def sha256.sha256 (msg : Slice Std.U8) : Result (Array Std.U8 32#usize) := do
   sha256.sha256_from sha256.H0 0#usize msg
@@ -9859,7 +9912,7 @@ def sets.shake_256f.params.SPKI_BYTES : Result Std.Usize := do
   i + i1
 
 /-- [slhdsa::sha256::hmac_sha256]: loop body 0:
-    Source: 'src/sha256.rs', lines 173:4-178:5
+    Source: 'src/sha256.rs', lines 208:4-213:5
     Visibility: public -/
 @[rust_loop_body]
 def sha256.hmac_sha256_loop.body
@@ -9883,7 +9936,7 @@ def sha256.hmac_sha256_loop.body
   else ok (done (inner, outer))
 
 /-- [slhdsa::sha256::hmac_sha256]: loop 0:
-    Source: 'src/sha256.rs', lines 173:4-178:5
+    Source: 'src/sha256.rs', lines 208:4-213:5
     Visibility: public -/
 @[rust_loop]
 def sha256.hmac_sha256_loop
@@ -9897,7 +9950,7 @@ def sha256.hmac_sha256_loop
     (inner, outer, i)
 
 /-- [slhdsa::sha256::hmac_sha256]:
-    Source: 'src/sha256.rs', lines 169:0-183:1
+    Source: 'src/sha256.rs', lines 204:0-218:1
     Visibility: public -/
 def sha256.hmac_sha256
   (key : Slice Std.U8) (msg : Slice Std.U8) :

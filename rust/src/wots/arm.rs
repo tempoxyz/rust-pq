@@ -240,4 +240,45 @@ mod tests {
         check_sign_type::<24>();
         check_sign_type::<32>();
     }
+
+    /// Portable Algorithm 6 (`sk_blocks`, the chains and `T_len` of `wots_pk_gen`).
+    fn portable_pk_gen<const N: usize>(sk_seed: &[u8; N], seed: &Seed<N>, adrs: Adrs) -> [u8; N] {
+        let len = 2 * N + LEN2;
+        let sk_adrs = adrs.with_type(WOTS_PRF).with_keypair(adrs.keypair);
+        let mut blocks = [[0u8; 64]; LEN_MAX];
+        for i in 0..len {
+            blocks[i] = short_block(&sk_adrs.with_word2(i as u32), sk_seed);
+        }
+        chain_blocks_portable::<N>(&seed.state, &mut blocks[..len], &[0u32; LEN_MAX], &[1u32; LEN_MAX]);
+        for i in 0..len {
+            blocks[i][9] = adrs.typ as u8;
+        }
+        chain_blocks_portable::<N>(&seed.state, &mut blocks[..len], &[0u32; LEN_MAX], &[W - 1; LEN_MAX]);
+        thash_values::<N>(seed, &adrs.with_type(WOTS_PK).with_keypair(adrs.keypair), &blocks[..len])
+    }
+
+    fn check_pk_gen_type<const N: usize>() {
+        let seed = seed_ctx(&[0x51; N]);
+        let sk_seed: [u8; N] = core::array::from_fn(|i| (i * 17 + 9) as u8);
+        for typ in [WOTS_PK, crate::address::TREE, crate::address::FORS_TREE, 7, 0xff] {
+            let adrs = Adrs::new().with_tree(0x0a0b0c0d).with_type(typ).with_keypair(0x4321);
+            assert_eq!(
+                wots_pk_gen::<N>(&sk_seed, &seed, adrs),
+                portable_pk_gen::<N>(&sk_seed, &seed, adrs),
+                "N = {N}, type = {typ}"
+            );
+        }
+    }
+
+    /// Key generation must chain under the caller's address type, like the portable
+    /// path and Algorithm 6.
+    #[test]
+    fn arm_pk_gen_keeps_caller_type() {
+        if !arm_wide::available() {
+            return;
+        }
+        check_pk_gen_type::<16>();
+        check_pk_gen_type::<24>();
+        check_pk_gen_type::<32>();
+    }
 }

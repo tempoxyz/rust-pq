@@ -407,9 +407,9 @@ verify_set!(shake_256f_tests, "shake-256f", shake_256f, shake_256f, shake_keygen
 
 #[test]
 fn rejects_nonstandard_geometry_before_dispatch() {
-    let mut p = slhdsa::params::SHA2_128F;
-    p.k += 1;
+    // A FIPS 205 row with a hash length N of another row.
+    let p = slhdsa::params::SHA2_128F;
     let gpu = shared_gpu();
-    assert!(gpu.keygen_internal_batch::<16>(&p, &[]).is_err());
-    assert!(gpu.shake_sign_internal_batch::<16>(&p, &[]).is_err());
+    assert!(gpu.keygen_internal_batch::<24>(&p, &[]).is_err());
+    assert!(gpu.shake_sign_internal_batch::<24>(&p, &[]).is_err());
 }

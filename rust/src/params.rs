@@ -18,24 +18,33 @@ pub const K_MAX: usize = 35;
 
 /// A row of FIPS 205 Table 2.
 ///
+/// The fields are private to the crate, so the six constants below are the
+/// only values of this type: no other parameter set can be described.
+///
+/// ```compile_fail
+/// // Rows outside FIPS 205 cannot be built.
+/// let p = slhdsa::params::Params { n: 16, h: 64, d: 8, hp: 8, a: 14, k: 22, m: 47 };
+/// ```
+///
 /// The functions of the scheme take the hash length `n` twice: as this
 /// field, and as the const generic `N` that sizes their arrays. Callers pass
-/// the same value (the modules `sha2_128s` … `sha2_256f` do).
+/// the same value: the per-set modules (`sha2_128s` … `shake_256f`) fix both,
+/// and the generic functions are public only with the `hazmat` feature.
 pub struct Params {
     /// Security parameter: hash output length in bytes.
-    pub n: usize,
+    pub(crate) n: usize,
     /// Total hypertree height.
-    pub h: u32,
+    pub(crate) h: u32,
     /// Number of hypertree layers.
-    pub d: u32,
+    pub(crate) d: u32,
     /// Height of each XMSS tree (h' = h / d).
-    pub hp: u32,
+    pub(crate) hp: u32,
     /// FORS tree height.
-    pub a: u32,
+    pub(crate) a: u32,
     /// Number of FORS trees.
-    pub k: u32,
+    pub(crate) k: u32,
     /// Message digest length in bytes.
-    pub m: usize,
+    pub(crate) m: usize,
 }
 
 pub const SHA2_128S: Params = Params { n: 16, h: 63, d: 7, hp: 9, a: 12, k: 14, m: 30 };
@@ -44,6 +53,40 @@ pub const SHA2_192S: Params = Params { n: 24, h: 63, d: 7, hp: 9, a: 14, k: 17, 
 pub const SHA2_192F: Params = Params { n: 24, h: 66, d: 22, hp: 3, a: 8, k: 33, m: 42 };
 pub const SHA2_256S: Params = Params { n: 32, h: 64, d: 8, hp: 8, a: 14, k: 22, m: 47 };
 pub const SHA2_256F: Params = Params { n: 32, h: 68, d: 17, hp: 4, a: 9, k: 35, m: 49 };
+
+/// The table's entries, for code outside the crate. (Inside it the fields are
+/// read directly, as the translated functions do.)
+#[cfg(feature = "hazmat")]
+impl Params {
+    /// Security parameter: hash output length in bytes.
+    pub const fn n(&self) -> usize {
+        self.n
+    }
+    /// Total hypertree height.
+    pub const fn h(&self) -> u32 {
+        self.h
+    }
+    /// Number of hypertree layers.
+    pub const fn d(&self) -> u32 {
+        self.d
+    }
+    /// Height of each XMSS tree (h' = h / d).
+    pub const fn hp(&self) -> u32 {
+        self.hp
+    }
+    /// FORS tree height.
+    pub const fn a(&self) -> u32 {
+        self.a
+    }
+    /// Number of FORS trees.
+    pub const fn k(&self) -> u32 {
+        self.k
+    }
+    /// Message digest length in bytes.
+    pub const fn m(&self) -> usize {
+        self.m
+    }
+}
 
 impl Params {
     /// WOTS+ message chains: `len_1 = 2n` when `lg_w = 4`.

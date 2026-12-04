@@ -1796,12 +1796,13 @@ mod shake_ops {
 // ============================================================================
 
 impl<const N: usize> TopTreeCache<N> {
+    hazmat! {
     /// Precomputes the complete static top XMSS tree (layer `d - 1`) for `sk`.
     ///
     /// Panics if `N != p.n`, `sk.len() != 4 * N`, or the computed root does not match
     /// `PK.root` in `sk`.
     #[inline(never)]
-    pub fn new(family: HashFamily, p: &Params, sk: &[u8]) -> Self {
+    fn new(family: HashFamily, p: &Params, sk: &[u8]) -> Self {
         assert_eq!(N, p.n, "TopTreeCache: N must match p.n");
         assert_eq!(sk.len(), 4 * N, "TopTreeCache: secret key must be 4*N bytes");
         let sk_seed = block::<N>(sk, 0);
@@ -1826,17 +1827,22 @@ impl<const N: usize> TopTreeCache<N> {
             layer_d2_capacity: 0,
         }
     }
-
-    /// Precomputes the top XMSS tree for a SHA-2 parameter set.
-    #[inline(never)]
-    pub fn new_sha2(p: &Params, sk: &[u8]) -> Self {
-        Self::new(HashFamily::Sha2, p, sk)
     }
 
+    hazmat! {
+    /// Precomputes the top XMSS tree for a SHA-2 parameter set.
+    #[inline(never)]
+    fn new_sha2(p: &Params, sk: &[u8]) -> Self {
+        Self::new(HashFamily::Sha2, p, sk)
+    }
+    }
+
+    hazmat! {
     /// Precomputes the top XMSS tree for a SHAKE parameter set.
     #[inline(never)]
-    pub fn new_shake(p: &Params, sk: &[u8]) -> Self {
+    fn new_shake(p: &Params, sk: &[u8]) -> Self {
         Self::new(HashFamily::Shake, p, sk)
+    }
     }
 
     /// Configures the maximum number of layer `d - 2` subtrees to cache lazily during
@@ -1855,13 +1861,14 @@ impl<const N: usize> TopTreeCache<N> {
         }
     }
 
+    hazmat! {
     /// Precomputes all `2^hp` subtrees at layer `d - 2` so every signature skips both
     /// layer `d - 1` and layer `d - 2` even when signing with an immutable `&self`.
     ///
     /// Especially practical for fast (`-f`) parameter sets (`2^hp = 8` for 128f/192f,
     /// `16` for 256f; < 16 KiB total).
     #[inline(never)]
-    pub fn precompute_layer_d2(&mut self, p: &Params, sk: &[u8]) {
+    fn precompute_layer_d2(&mut self, p: &Params, sk: &[u8]) {
         self.assert_compatible(p, sk);
         if p.d < 2 {
             return;
@@ -1888,6 +1895,7 @@ impl<const N: usize> TopTreeCache<N> {
         if self.layer_d2_capacity < count as usize {
             self.layer_d2_capacity = count as usize;
         }
+    }
     }
 
     /// The hash family this cache was built for.
@@ -2014,10 +2022,11 @@ impl<const N: usize> TopTreeCache<N> {
         idx_tree >> ((p.d - 2) * p.hp)
     }
 
+    hazmat! {
     /// Algorithm 19 (`slh_sign_internal`) using this cache (immutable, thread-safe).
     /// Produces signatures 100% byte-for-byte identical to `slh_sign_internal`.
     #[inline(never)]
-    pub fn sign_internal(
+    fn sign_internal(
         &self,
         p: &Params,
         m: &[u8],
@@ -2059,11 +2068,13 @@ impl<const N: usize> TopTreeCache<N> {
             ),
         }
     }
+    }
 
+    hazmat! {
     /// Algorithm 19 (`slh_sign_internal`) using this cache, populating the dynamic
     /// layer `d - 2` MRU cache on misses when `layer_d2_capacity > 0`.
     #[inline(never)]
-    pub fn sign_internal_mut(
+    fn sign_internal_mut(
         &mut self,
         p: &Params,
         m: &[u8],
@@ -2113,11 +2124,13 @@ impl<const N: usize> TopTreeCache<N> {
             ),
         }
     }
+    }
 
+    hazmat! {
     /// Algorithm 22 (`slh_sign`, hedged pure signing) using this cache.
     /// Returns `None` if `ctx.len() > 255`.
     #[inline(never)]
-    pub fn sign(
+    fn sign(
         &self,
         p: &Params,
         m: &[u8],
@@ -2164,10 +2177,12 @@ impl<const N: usize> TopTreeCache<N> {
         };
         Some(sig)
     }
+    }
 
+    hazmat! {
     /// Algorithm 22 (`slh_sign`, deterministic pure signing) using this cache.
     /// Returns `None` if `ctx.len() > 255`.
-    pub fn sign_deterministic(
+    fn sign_deterministic(
         &self,
         p: &Params,
         m: &[u8],
@@ -2180,11 +2195,13 @@ impl<const N: usize> TopTreeCache<N> {
         let pk_seed = block::<N>(sk, 2);
         self.sign(p, m, ctx, sk, &pk_seed)
     }
+    }
 
+    hazmat! {
     /// Algorithm 22 (`slh_sign`, hedged pure signing) with dynamic layer `d - 2` MRU caching.
     /// Returns `None` if `ctx.len() > 255`.
     #[inline(never)]
-    pub fn sign_mut(
+    fn sign_mut(
         &mut self,
         p: &Params,
         m: &[u8],
@@ -2239,10 +2256,12 @@ impl<const N: usize> TopTreeCache<N> {
         };
         Some(sig)
     }
+    }
 
+    hazmat! {
     /// Algorithm 22 (`slh_sign`, deterministic pure signing) with dynamic layer `d - 2` MRU caching.
     /// Returns `None` if `ctx.len() > 255`.
-    pub fn sign_deterministic_mut(
+    fn sign_deterministic_mut(
         &mut self,
         p: &Params,
         m: &[u8],
@@ -2255,16 +2274,18 @@ impl<const N: usize> TopTreeCache<N> {
         let pk_seed = block::<N>(sk, 2);
         self.sign_mut(p, m, ctx, sk, &pk_seed)
     }
+    }
 }
 
 // ============================================================================
 // Free generic entry points
 // ============================================================================
 
+hazmat! {
 /// Algorithm 21 (`slh_keygen`) that simultaneously captures the top XMSS tree into a
 /// [`TopTreeCache`] at **zero extra hash cost** compared to uncached key generation.
 #[inline(never)]
-pub fn keygen_with_cache<const N: usize>(
+fn keygen_with_cache<const N: usize>(
     family: HashFamily,
     p: &Params,
     seeds: &[u8],
@@ -2299,9 +2320,11 @@ pub fn keygen_with_cache<const N: usize>(
         layer_d2_capacity: 0,
     }
 }
+}
 
+hazmat! {
 /// Hedged pure SLH-DSA signing using a precomputed [`TopTreeCache`].
-pub fn sign_cached<const N: usize>(
+fn sign_cached<const N: usize>(
     p: &Params,
     m: &[u8],
     ctx: &[u8],
@@ -2311,9 +2334,11 @@ pub fn sign_cached<const N: usize>(
 ) -> Option<Vec<u8>> {
     cache.sign(p, m, ctx, sk, addrnd)
 }
+}
 
+hazmat! {
 /// Deterministic pure SLH-DSA signing using a precomputed [`TopTreeCache`].
-pub fn sign_deterministic_cached<const N: usize>(
+fn sign_deterministic_cached<const N: usize>(
     p: &Params,
     m: &[u8],
     ctx: &[u8],
@@ -2322,9 +2347,11 @@ pub fn sign_deterministic_cached<const N: usize>(
 ) -> Option<Vec<u8>> {
     cache.sign_deterministic(p, m, ctx, sk)
 }
+}
 
+hazmat! {
 /// Hedged pure SLH-DSA signing with dynamic layer `d - 2` MRU caching.
-pub fn sign_cached_mut<const N: usize>(
+fn sign_cached_mut<const N: usize>(
     p: &Params,
     m: &[u8],
     ctx: &[u8],
@@ -2334,9 +2361,11 @@ pub fn sign_cached_mut<const N: usize>(
 ) -> Option<Vec<u8>> {
     cache.sign_mut(p, m, ctx, sk, addrnd)
 }
+}
 
+hazmat! {
 /// Deterministic pure SLH-DSA signing with dynamic layer `d - 2` MRU caching.
-pub fn sign_deterministic_cached_mut<const N: usize>(
+fn sign_deterministic_cached_mut<const N: usize>(
     p: &Params,
     m: &[u8],
     ctx: &[u8],
@@ -2344,6 +2373,7 @@ pub fn sign_deterministic_cached_mut<const N: usize>(
     cache: &mut TopTreeCache<N>,
 ) -> Option<Vec<u8>> {
     cache.sign_deterministic_mut(p, m, ctx, sk)
+}
 }
 
 // ============================================================================

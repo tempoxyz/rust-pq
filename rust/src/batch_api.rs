@@ -74,7 +74,11 @@ where
         return items.iter().all(&verify_one);
     }
 
+    // Fail closed: the batch is accepted only if every item was explicitly accepted.
+    // An item whose verification never finished (a worker panic that the pool does
+    // not re-raise because this thread is already unwinding) is not counted.
     let all_ok = AtomicBool::new(true);
+    let accepted = AtomicUsize::new(0);
     let next = AtomicUsize::new(0);
     let work = || loop {
         if !all_ok.load(Ordering::Relaxed) {
@@ -86,43 +90,52 @@ where
             all_ok.store(false, Ordering::Relaxed);
             break;
         }
+        accepted.fetch_add(1, Ordering::Relaxed);
     };
     pool::execute(threads, false, &work);
-    all_ok.load(Ordering::Relaxed)
+    all_ok.load(Ordering::Relaxed) && accepted.load(Ordering::Relaxed) == items.len()
 }
 
+hazmat! {
 /// Verify a batch of SHA-2 SLH-DSA signatures in parallel, returning one `bool`
 /// verdict per input item in matching order.
-pub fn verify_batch_sha2<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) -> Vec<bool> {
+fn verify_batch_sha2<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) -> Vec<bool> {
     verify_batch_with(items, |item| {
         item.pk.len() == 2 * N && crate::api::verify::<N>(p, item.msg, item.sig, item.ctx, item.pk)
     })
 }
+}
 
+hazmat! {
 /// Verify a batch of SHA-2 SLH-DSA signatures in parallel, returning `true` iff
 /// every signature is valid (short-circuiting on the first invalid item).
-pub fn verify_batch_all_sha2<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) -> bool {
+fn verify_batch_all_sha2<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) -> bool {
     verify_batch_all_with(items, |item| {
         item.pk.len() == 2 * N && crate::api::verify::<N>(p, item.msg, item.sig, item.ctx, item.pk)
     })
 }
+}
 
+hazmat! {
 /// Verify a batch of SHAKE SLH-DSA signatures in parallel, returning one `bool`
 /// verdict per input item in matching order.
-pub fn verify_batch_shake<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) -> Vec<bool> {
+fn verify_batch_shake<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) -> Vec<bool> {
     verify_batch_with(items, |item| {
         item.pk.len() == 2 * N
             && crate::shake::api::verify::<N>(p, item.msg, item.sig, item.ctx, item.pk)
     })
 }
+}
 
+hazmat! {
 /// Verify a batch of SHAKE SLH-DSA signatures in parallel, returning `true` iff
 /// every signature is valid (short-circuiting on the first invalid item).
-pub fn verify_batch_all_shake<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) -> bool {
+fn verify_batch_all_shake<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) -> bool {
     verify_batch_all_with(items, |item| {
         item.pk.len() == 2 * N
             && crate::shake::api::verify::<N>(p, item.msg, item.sig, item.ctx, item.pk)
     })
+}
 }
 
 macro_rules! set_batch_verify {
@@ -152,3 +165,46 @@ set_batch_verify!(verify_shake_192s, verify_all_shake_192s, verify_batch_shake, 
 set_batch_verify!(verify_shake_192f, verify_all_shake_192f, verify_batch_shake, verify_batch_all_shake, shake_192f, "SLH-DSA-SHAKE-192f");
 set_batch_verify!(verify_shake_256s, verify_all_shake_256s, verify_batch_shake, verify_batch_all_shake, shake_256s, "SLH-DSA-SHAKE-256s");
 set_batch_verify!(verify_shake_256f, verify_all_shake_256f, verify_batch_shake, verify_batch_all_shake, shake_256f, "SLH-DSA-SHAKE-256f");
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::AtomicU8;
+
+    // 0 = not run, 1 = batch rejected, 2 = batch accepted
+    static VERDICT: AtomicU8 = AtomicU8::new(0);
+
+    struct VerifyDuringUnwind;
+
+    impl Drop for VerifyDuringUnwind {
+        fn drop(&mut self) {
+            assert!(std::thread::panicking());
+            let caller = std::thread::current().id();
+            let item = VerifyItem { msg: b"m", sig: b"s", ctx: b"", pk: b"k" };
+            let items = [item; 64];
+            let ok = verify_batch_all_with(&items, |_| {
+                if std::thread::current().id() != caller {
+                    panic!("worker failure while verifying");
+                }
+                std::thread::sleep(std::time::Duration::from_millis(2));
+                true
+            });
+            VERDICT.store(if ok { 2 } else { 1 }, Ordering::SeqCst);
+        }
+    }
+
+    /// A worker panic that is suppressed because the caller is already
+    /// unwinding must not turn into an all-valid verdict.
+    #[test]
+    fn suppressed_worker_panic_is_not_an_accept() {
+        if pool::available_threads() < 2 {
+            return;
+        }
+        let r = std::panic::catch_unwind(|| {
+            let _guard = VerifyDuringUnwind;
+            panic!("outer panic");
+        });
+        assert!(r.is_err());
+        assert_eq!(VERDICT.load(Ordering::SeqCst), 1, "batch accepted although a worker never accepted its items");
+    }
+}

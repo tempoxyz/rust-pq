@@ -356,6 +356,22 @@ the same public statements. [Public API proofs](lean/Facade.lean)
 External DER parsing, operating-system entropy, allocation, and physical memory
 wiping have separate trust assumptions. [Adapter proof scope](compat/README.md#public-api-proofs)
 
+### The verified crate's own interface, and `hazmat`
+
+Without features, `slhdsa` exposes the parameter sets as the types `Sha2_128s` … `Shake256f`
+(sealed trait `ParameterSet`), the typed `SigningKey`, `VerifyingKey` and `Signature`
+(parsed once from bytes with `TryFrom<&[u8]>`), and the per-set modules `sha2_128s` …
+`shake_256f` on fixed-size arrays. Every byte string from outside is checked there: key and
+signature lengths, context length (at most 255 bytes) and pre-hash digest length.
+
+The `hazmat` feature makes the generic layer public: functions that take a set as a
+`params::Params` value and its hash length as the const generic `N`, and the building blocks
+(WOTS+, FORS, XMSS, the hypertree, the tweakable hashes). These take **unchecked slices**: `N`
+must equal the set's `n`, and every slice must have the length its documentation gives, or
+the function panics or computes on the wrong bytes. `hazmat` is for the crates of this
+workspace (`compat`, `metal`, the benchmarks and the tests), which pass arrays of the right
+lengths; other code should not enable it.
+
 ## What is not proven
 
 - **Concrete hash hardness.** For fixed SHA-2 and SHAKE, primitive-game advantage at the relevant computational cost is an assumption of the signature guarantee. [Security](#security)

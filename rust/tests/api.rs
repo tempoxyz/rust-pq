@@ -135,8 +135,8 @@ macro_rules! api_tests {
                 let pk_seed: [u8; N] = sk[2 * N..3 * N].try_into().unwrap();
                 let pk_root: [u8; N] = sk[3 * N..4 * N].try_into().unwrap();
                 let seed = seed_ctx::<N>(&pk_seed);
-                let top = Adrs::new().with_layer(p.d - 1).with_tree(0);
-                assert_eq!(xmss_node::<N>(&sk_seed, 0, p.hp, &seed, top), pk_root);
+                let top = Adrs::new().with_layer(p.d() - 1).with_tree(0);
+                assert_eq!(xmss_node::<N>(&sk_seed, 0, p.hp(), &seed, top), pk_root);
             }
         }
     )*};

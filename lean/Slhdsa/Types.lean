@@ -21,7 +21,7 @@ set_option maxRecDepth 2048
 namespace slhdsa
 
 /-- [slhdsa::params::Params]
-    Source: 'src/params.rs', lines 24:0-39:1
+    Source: 'src/params.rs', lines 33:0-48:1
     Visibility: public -/
 structure params.Params where
   n : Std.Usize

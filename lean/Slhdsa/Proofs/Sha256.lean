@@ -6,30 +6,6 @@ open Aeneas Aeneas.Std Result
 namespace slhdsa
 open Spec.SHA256
 
-theorem pad_loop_spec (p0 : alloc.vec.Vec U8) (hlen : p0.length + 64 ≤ Usize.max) :
-    sha256.pad_loop p0 ⦃ r =>
-      r.val = p0.val ++ List.replicate ((120 - p0.length % 64) % 64) 0#u8 ⦄ := by
-  unfold sha256.pad_loop
-  apply loop.spec_decr_nat
-    (measure := fun (p : alloc.vec.Vec U8) =>
-      p0.length + (120 - p0.length % 64) % 64 - p.length)
-    (inv := fun p => ∃ j, j ≤ (120 - p0.length % 64) % 64 ∧
-      p.val = p0.val ++ List.replicate j 0#u8)
-  · rintro p ⟨j, hj, hp⟩
-    simp only [sha256.pad_loop.body]
-    have hl : p.length = p0.length + j := by
-      simp only [alloc.vec.Vec.length, hp, List.length_append, List.length_replicate]
-    step*
-    · rename_i hne
-      have hne' : (p0.length + j) % 64 ≠ 56 := by
-        rw [← hl]; simp at hne; scalar_tac
-      have hlt : j < (120 - p0.length % 64) % 64 := by omega
-      refine ⟨⟨j + 1, by omega, ?_⟩, ?_⟩
-      · rw [p1_post, hp, List.replicate_succ']; simp
-      · have : p1.length = p.length + 1 := by simp [alloc.vec.Vec.length, p1_post]
-        omega
-  · exact ⟨0, by omega, by simp⟩
-
 /-- Appending a slice of bytes to a vector. -/
 @[local step]
 theorem extend_from_slice_u8_spec (v : alloc.vec.Vec U8) (s : Slice U8)
@@ -65,6 +41,57 @@ theorem toByte4 (v : BitVec 32) : Spec.toByte v.toNat 4 =
     List.map_nil, ofNat_shiftRight]
   simp
 
+theorem pad_bytes_set (l : List U8) (k : Nat) (x : U8) :
+    bytes (l.set k x) = (bytes l).set k x.bv := by
+  simp [bytes, List.map_set]
+
+theorem take_succ_set_last {α} (l : List α) (k : Nat) (x : α) (h : k < l.length) :
+    (l.take (k + 1)).set k x = l.take k ++ [x] := by
+  rw [← List.take_set, take_set_succ _ _ _ h]
+
+/-- The loop of `pad` writes the big-endian bit length `bitlen` just before `len`. -/
+theorem pad_loop_spec (p0 p : Array U8 128#usize) (len : Usize) (bitlen : U64) (i : Usize)
+    (hlen : 8 ≤ len.val) (hl128 : len.val ≤ 128) (hi : i.val ≤ 8)
+    (hinv : bytes p.val = bytes (p0.val.take (len.val - i.val)) ++
+      ((List.range i.val).reverse.map fun j => BitVec.ofNat 8 (bitlen.val >>> (8 * j))) ++
+      bytes (p0.val.drop len.val)) :
+    sha256.pad_loop p len bitlen i ⦃ r =>
+      bytes r.val = bytes (p0.val.take (len.val - 8)) ++ Spec.toByte bitlen.val 8 ++
+        bytes (p0.val.drop len.val) ⦄ := by
+  unfold sha256.pad_loop
+  apply loop.spec_decr_nat
+    (measure := fun (q : Array U8 128#usize × Usize) => 8 - q.2.val)
+    (inv := fun q => q.2.val ≤ 8 ∧ bytes q.1.val = bytes (p0.val.take (len.val - q.2.val)) ++
+      ((List.range q.2.val).reverse.map fun j => BitVec.ofNat 8 (bitlen.val >>> (8 * j))) ++
+      bytes (p0.val.drop len.val))
+  · rintro ⟨p, i⟩ ⟨hi, hinv⟩
+    simp only [sha256.pad_loop.body]
+    simp only at hi hinv
+    have hp0 : p0.val.length = 128 := by simp
+    step*
+    · refine ⟨by scalar_tac, ?_, by scalar_tac⟩
+      have hA : len.val - i.val = i4.val + 1 := by scalar_tac
+      have hB : len.val - i6.val = i4.val := by scalar_tac
+      have e : i5.bv = BitVec.ofNat 8 (bitlen.val >>> (8 * i.val)) := by
+        rw [i5_post, ← i1_post, ← i2_post, ← U64.bv_toNat, ofNat_toNat8]; simp
+      rw [a_post, Array.set_val_eq, pad_bytes_set, hinv, hA, hB, i6_post, List.append_assoc,
+        List.set_append_left _ _ (by simp; omega), bytes_take,
+        take_succ_set_last _ _ _ (by simp; omega), ← bytes_take, e]
+      simp [List.range_succ]
+    · have h8 : i.val = 8 := by scalar_tac
+      rw [h8] at hinv
+      rw [hinv]
+      simp [Spec.toByte, show List.range 8 = [0, 1, 2, 3, 4, 5, 6, 7] from rfl]
+  · exact ⟨hi, hinv⟩
+
+@[local step]
+theorem pad_loop_spec0 (p : Array U8 128#usize) (len : Usize) (bitlen : U64)
+    (hlen : 8 ≤ len.val) (hl128 : len.val ≤ 128) :
+    sha256.pad_loop p len bitlen 0#usize ⦃ r =>
+      bytes r.val = bytes (p.val.take (len.val - 8)) ++ Spec.toByte bitlen.val 8 ++
+        bytes (p.val.drop len.val) ⦄ :=
+  pad_loop_spec p p len bitlen 0#usize hlen hl128 (by simp) (by simp)
+
 /-- Padding of the tail `m` of a message whose first `pre` bytes (a multiple
 of 64) have already been compressed. -/
 def padFrom (pre : Nat) (m : Spec.Bytes) : Spec.Bytes :=
@@ -82,38 +109,59 @@ def hashFrom (st : List Word) (p : Spec.Bytes) : List Word :=
   (List.range (p.length / 64)).foldl (fun st k => compress st (blockAt p k)) st
 
 @[step]
-theorem pad_spec (msg : Slice U8) (pre : Usize) (hpre : pre.val % 64 = 0)
+theorem pad_spec (msg : Slice U8) (pre : Usize) (hm : msg.length < 64)
     (h : Room (pre.val + msg.length) 72) :
-    sha256.pad msg pre ⦃ r => bytes r.val = padFrom pre.val (bytes msg.val) ⦄ := by
+    sha256.pad msg pre ⦃ r => r.2.val = (padFrom pre.val (bytes msg.val)).length ∧
+      bytes (r.1.val.take r.2.val) = padFrom pre.val (bytes msg.val) ⦄ := by
   unfold sha256.pad
   obtain ⟨h1, h2⟩ := h
-  step as ⟨p, hp⟩
-  step as ⟨p1, hp1⟩
-  have hp1l : p1.length = msg.length + 1 := by
-    simp [alloc.vec.Vec.length, hp1, hp]
-  step with pad_loop_spec as ⟨p2, hp2⟩
-  have hp2l : p2.length = msg.length + 1 + (120 - (msg.length + 1) % 64) % 64 := by
-    simp only [alloc.vec.Vec.length] at hp1l ⊢
-    simp [hp2, hp1l]
-  have hp2v : p2.val.length ≤ msg.length + 64 := by
-    simp only [alloc.vec.Vec.length] at hp2l; omega
-  have hz : (120 - p1.length % 64) % 64 = (119 - msg.length % 64) % 64 := by omega
-  have hval : bytes p2.val = bytes msg.val ++ [0x80#8] ++
-      List.replicate ((119 - msg.length % 64) % 64) 0#8 := by
-    rw [hp2, hp1, hp, hz]
-    simp [bytes]
-  clear hp2 hp1 hp hp1l hp2l hz
+  step as ⟨s, index_mut_back, hs, hs1, hback⟩
+  step as ⟨s1, hs1'⟩
+  step as ⟨a, ha⟩
+  have hav : a.val = msg.val ++ [128#u8] ++ List.replicate (127 - msg.length) 0#u8 := by
+    rw [ha, Array.set_val_eq, hback, hs1']
+    have hml : msg.val.length = msg.length := rfl
+    have hr : (Array.repeat 128#usize 0#u8).val = List.replicate 128 0#u8 := by
+      simp [Array.repeat]
+    have e : 128 - msg.length = (127 - msg.length) + 1 := by omega
+    rw [hr]
+    simp only [List.setSlice!, List.take_zero, List.length_replicate, List.drop_replicate,
+      List.nil_append, Nat.zero_add, Nat.sub_zero, hml, show min msg.length 128 = msg.length by omega,
+      List.take_of_length_le (show msg.val.length ≤ msg.length by omega)]
+    rw [e, List.replicate_succ, List.set_append_right _ _ (by scalar_tac), hml]
+    simp [Slice.len]
+  have hl : (if msg.len < 56#usize then ok 64#usize else ok 128#usize) ⦃ len =>
+      len.val = if msg.length < 56 then 64 else 128 ⦄ := by
+    split <;> simp_all
+  have hml : msg.val.length = msg.length := rfl
+  have hpl : (padFrom pre.val (bytes msg.val)).length = if msg.length < 56 then 64 else 128 := by
+    simp [padFrom, Spec.toByte]
+    split <;> omega
+  step with hl as ⟨len, hlen⟩
+  have hl8 : 8 ≤ len.val ∧ len.val ≤ 128 := by split at hlen <;> omega
+  have hlv : msg.val.length + 9 ≤ len.val := by split at hlen <;> omega
   step*
-  all_goals try (simp only [List.length_append, List.length_cons, List.length_nil, *]; scalar_tac)
-  have hb : bitlen.bv.toNat = 8 * (pre.val + msg.length) := by
-    have : bitlen.val = 8 * (pre.val + msg.length) := by simp [*]; scalar_tac
-    exact this
-  have ht : Spec.toByte (8 * (pre.val + msg.length)) 8 =
-      [i4.bv, i6.bv, i8.bv, i10.bv, i12.bv, i14.bv, i16.bv, i17.bv] := by
-    rw [← hb, toByte8]
-    simp [*]
-  simp only [padFrom, bytes_length, ht, ← hval]
-  simp [*, bytes]
+  have hb : bitlen.val = 8 * (pre.val + msg.length) := by
+    rw [bitlen_post, i5_post]
+    simp [i4_post]
+    scalar_tac
+  have hz : (119 - msg.length % 64) % 64 = len.val - 8 - (msg.length + 1) := by
+    split at hlen <;> omega
+  have hX : bytes (a.val.take (len.val - 8)) =
+      bytes msg.val ++ [0x80#8] ++ List.replicate ((119 - msg.length % 64) % 64) 0#8 := by
+    rw [hav, hz]
+    have e2 : len.val - 8 - msg.val.length = (len.val - 8 - (msg.val.length + 1)) + 1 := by omega
+    simp only [bytes, List.map_append, List.map_cons, List.map_replicate,
+      List.append_assoc, List.singleton_append, List.take_append, e2,
+      List.take_succ_cons, List.take_replicate, hml]
+    rw [List.take_of_length_le (by omega), Nat.min_eq_left (by omega)]
+    rfl
+  have hT : (Spec.toByte bitlen.val 8).length = 8 := by simp [Spec.toByte]
+  have hXl : (bytes (a.val.take (len.val - 8))).length = len.val - 8 := by simp; scalar_tac
+  refine ⟨by rw [hlen, hpl], ?_⟩
+  rw [bytes_take, p2_post, List.take_left' (by simp only [List.length_append, hT, hXl]; omega),
+    hX, hb]
+  simp only [padFrom, bytes_length]
 
 theorem hashFrom_append64 (st : List Word) (B P : Spec.Bytes) (hB : B.length = 64) :
     hashFrom st (B ++ P) = hashFrom (compress st B) P := by
@@ -143,7 +191,7 @@ theorem sha256_from_loop0_spec (msg : Slice U8) (pre : Nat) (S0 : List Word)
     (hinv : hashFrom S0 (padFrom pre (bytes msg.val)) =
       hashFrom (wv st.val) (padFrom (pre + off.val) ((bytes msg.val).drop off.val))) :
     sha256.sha256_from_loop0 msg st off ⦃ r =>
-      r.2.val % 64 = 0 ∧ r.2.val ≤ msg.length ∧
+      r.2.val % 64 = 0 ∧ r.2.val ≤ msg.length ∧ msg.length < r.2.val + 64 ∧
       hashFrom S0 (padFrom pre (bytes msg.val)) =
         hashFrom (wv r.1.val) (padFrom (pre + r.2.val) ((bytes msg.val).drop r.2.val)) ⦄ := by
   unfold sha256.sha256_from_loop0
@@ -166,32 +214,34 @@ theorem sha256_from_loop0_spec (msg : Slice U8) (pre : Nat) (S0 : List Word)
       rw [st1_post, i_post, ← Nat.add_assoc]
   · exact ⟨hmod, hle, hinv⟩
 
-theorem sha256_from_loop1_spec (p : alloc.vec.Vec U8) (S0 : List Word) (state : Array U32 8#usize)
-    (off : Usize)
-    (hp : p.length % 64 = 0) (hoff : off.val % 64 = 0) (hle : off.val ≤ p.length)
+theorem sha256_from_loop1_spec (p : Array U8 128#usize) (len : Usize) (S0 : List Word)
+    (state : Array U32 8#usize) (off : Usize)
+    (hp : len.val % 64 = 0) (hl : len.val ≤ 128) (hoff : off.val % 64 = 0) (hle : off.val ≤ len.val)
     (hinv : wv state.val = (List.range (off.val / 64)).foldl
-      (fun st k => compress st (blockAt (bytes p.val) k)) S0) :
-    sha256.sha256_from_loop1 state p off ⦃ r =>
-      wv r.val = (List.range (p.length / 64)).foldl
-        (fun st k => compress st (blockAt (bytes p.val) k)) S0 ⦄ := by
+      (fun st k => compress st (blockAt (bytes (p.val.take len.val)) k)) S0) :
+    sha256.sha256_from_loop1 state p len off ⦃ r =>
+      wv r.val = (List.range (len.val / 64)).foldl
+        (fun st k => compress st (blockAt (bytes (p.val.take len.val)) k)) S0 ⦄ := by
   unfold sha256.sha256_from_loop1
   apply loop.spec_decr_nat
-    (measure := fun (q : Array U32 8#usize × Usize) => p.length - q.2.val)
-    (inv := fun q => q.2.val % 64 = 0 ∧ q.2.val ≤ p.length ∧
+    (measure := fun (q : Array U32 8#usize × Usize) => len.val - q.2.val)
+    (inv := fun q => q.2.val % 64 = 0 ∧ q.2.val ≤ len.val ∧
       wv q.1.val = (List.range (q.2.val / 64)).foldl
-        (fun st k => compress st (blockAt (bytes p.val) k)) S0)
+        (fun st k => compress st (blockAt (bytes (p.val.take len.val)) k)) S0)
   · rintro ⟨state, off⟩ ⟨hoff, hle, hinv⟩
     simp only [sha256.sha256_from_loop1.body]
     simp only at hoff hle hinv
-    have h64 : off.val = p.length ∨ off.val + 64 ≤ p.length := by omega
-    have hpm : p.length ≤ Usize.max := by scalar_tac
+    have h64 : off.val = len.val ∨ off.val + 64 ≤ len.val := by omega
     step*
-    · simp [alloc.vec.Vec.deref]; scalar_tac
     · refine ⟨by scalar_tac, by scalar_tac, ?_, by scalar_tac⟩
       have e : o1.val / 64 = off.val / 64 + 1 := by scalar_tac
       rw [e, List.range_succ, List.foldl_append, ← hinv]
       have e2 : 64 * (off.val / 64) = off.val := by omega
-      simp [blockAt, alloc.vec.Vec.deref, *]
+      have e3 : off.val + 64 ≤ len.val := by scalar_tac
+      simp only [List.foldl_cons, List.foldl_nil, st1_post, blockAt, e2, bytes_take,
+        List.drop_take, List.take_take]
+      congr 2
+      all_goals first | omega | simp [s_post]
   · exact ⟨hoff, hle, hinv⟩
 
 theorem take_set4 {α} (l : List α) (i : Nat) (a b c d : α) (h : i + 3 < l.length) :
@@ -255,23 +305,24 @@ theorem sha256_from_spec (state : Array U32 8#usize) (pre : Usize) (msg : Slice 
   have hR := h
   simp only [Room] at hR
   step with sha256_from_loop0_spec msg pre.val (wv state.val) state 0#usize
-    (by scalar_tac) (by simp) (by simp) (by simp) as ⟨st, off, hmod, hle, hinv⟩
+    (by scalar_tac) (by simp) (by simp) (by simp) as ⟨st, off, hmod, hle, hlt, hinv⟩
   step as ⟨s, hs⟩
   step as ⟨i1, hi1⟩
   have hsv : bytes s.val = (bytes msg.val).drop off.val := by
     simp [hs, List.slice]
   have hsl : s.length = msg.length - off.val := by
     simp [Slice.length, hs, List.slice]
-  step as ⟨p, hp⟩
-  have hpl : p.length % 64 = 0 := by
-    have := padFrom_length i1.val (bytes s.val)
-    rw [← hp] at this
-    simpa [alloc.vec.Vec.length] using this
-  step with sha256_from_loop1_spec p (wv st.val) as ⟨st1, hst⟩
+  step as ⟨p, len, hlen, hp⟩
+  have hpl : len.val % 64 = 0 := by
+    rw [hlen]; exact padFrom_length _ _
+  have hl128 : len.val ≤ 128 := by
+    have hs64 : s.val.length < 64 := show s.length < 64 by omega
+    rw [hlen]; simp [padFrom, Spec.toByte]; omega
+  step with sha256_from_loop1_spec p len (wv st.val) as ⟨st1, hst⟩
   · simp
   step as ⟨r, hr⟩
-  rw [hr, hst, hinv, hashFrom, ← hsv, ← hi1, ← hp]
-  simp [alloc.vec.Vec.length]
+  have hpl' : (bytes (p.val.take len.val)).length = len.val := by simp; scalar_tac
+  rw [hr, hst, hinv, hashFrom, ← hsv, ← hi1, ← hp, hpl']
 
 @[step]
 theorem sha256_spec (msg : Slice U8) (h : Room msg.length 72) :

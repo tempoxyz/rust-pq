@@ -89,7 +89,7 @@ macro_rules! permutation {
             for &rc in &RC {
                 a = unsafe { round(a, rc) };
             }
-            *words = unsafe { core::mem::transmute(a) };
+            *words = unsafe { core::mem::transmute::<[V; 25], [[u64; 8]; 25]>(a) };
         }
     };
 }
@@ -543,9 +543,10 @@ mod mixed {
         }
     }
     macro_rules! xor3 {
-        ($a:expr, $b:expr, $c:expr) => {
-            unsafe { xor3($a, $b, $c) }
-        };
+        ($a:expr, $b:expr, $c:expr) => {{
+            let (a, b, c) = ($a, $b, $c);
+            unsafe { xor3(a, b, c) }
+        }};
     }
     #[inline]
     #[target_feature(enable = "neon")]
@@ -711,9 +712,9 @@ mod tests {
             return;
         }
         let mut init: States = [[0; WIDTH]; 25];
-        for lane in 0..WIDTH {
-            for word in 0..25 {
-                init[word][lane] = ((lane as u64 + 1) * 0x9e37_79b9_7f4a_7c15)
+        for (word, row) in init.iter_mut().enumerate() {
+            for (lane, v) in row.iter_mut().enumerate() {
+                *v = ((lane as u64 + 1) * 0x9e37_79b9_7f4a_7c15)
                     ^ ((word as u64 + 1) * 0xbf58_476d_1ce4_e5b9);
             }
         }

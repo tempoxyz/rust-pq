@@ -26,6 +26,12 @@ pub struct Adrs {
     pub word3: u32,
 }
 
+impl Default for Adrs {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Adrs {
     #[must_use]
     pub fn new() -> Adrs {

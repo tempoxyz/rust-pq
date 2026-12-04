@@ -652,13 +652,12 @@ pub(crate) mod hw {
         ) {
             if LANE < L {
                 let off = (15 * LANE) / L;
-                if PHASE == 0 {
-                    if J >= off {
-                        lane_step::<N, L, J, LANE>(abcd0, efgh0, slots, p, s);
-                    }
-                } else if PHASE == 1 {
-                    lane_step::<N, L, J, LANE>(abcd0, efgh0, slots, p, s);
-                } else if J < off {
+                let active = match PHASE {
+                    0 => J >= off,
+                    1 => true,
+                    _ => J < off,
+                };
+                if active {
                     lane_step::<N, L, J, LANE>(abcd0, efgh0, slots, p, s);
                 }
             }
@@ -1026,9 +1025,17 @@ pub(crate) mod hw {
 
 /// SHA-256 compression using RustCrypto's runtime-selected x86-64 backend.
 #[cfg(all(feature = "platform-sha2", target_arch = "x86_64", target_feature = "sse2"))]
+///
+/// # Panics
+///
+/// If `data` has no 64-byte block at `off`.
 #[inline]
+#[must_use]
 pub fn compress(state: &[u32; 8], data: &[u8], off: usize) -> [u32; 8] {
-    let block: &[u8; 64] = data[off..][..64].try_into().unwrap();
+    let block = data
+        .get(off..)
+        .and_then(<[u8]>::first_chunk::<64>)
+        .expect("the block runs past the end of the data");
     let mut out = *state;
     #[cfg(target_arch = "x86_64")]
     stream::remainder(&mut out, core::slice::from_ref(block));

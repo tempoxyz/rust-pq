@@ -217,6 +217,7 @@ struct WorkItem {
     kind: WorkKind,
 }
 
+#[allow(clippy::too_many_arguments, reason = "the signing state of `slh_sign_internal`, passed through unchanged")]
 pub(super) fn sign<const N: usize>(
     p: &Params,
     md: &[u8],
@@ -485,7 +486,7 @@ pub(super) fn sign<const N: usize>(
     }
 
     // Order largest-work-first so slow/straggler cores finish on small tail jobs.
-    jobs.sort_unstable_by(|x, y| y.weight.cmp(&x.weight));
+    jobs.sort_unstable_by_key(|x| core::cmp::Reverse(x.weight));
 
     let xmss_slots: Vec<OnceLock<[u8; N]>> = (0..xmss_slot_count).map(|_| OnceLock::new()).collect();
     let leaf_pks: Vec<OnceLock<[u8; N]>> = (0..leaf_pk_count).map(|_| OnceLock::new()).collect();

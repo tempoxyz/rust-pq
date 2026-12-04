@@ -100,7 +100,7 @@ pub(super) fn pk_from_sig<const N: usize>(
             buf[22 + 16 * i..22 + 16 * (i + 1)].copy_from_slice(&vals[i]);
         }
         buf[size] = 0x80;
-        let total = (size + 9 + 63) / 64 * 64;
+        let total = (size + 9).div_ceil(64) * 64;
         buf[total - 2..total].copy_from_slice(&(((64 + size) * 8) as u16).to_be_bytes());
         let d = arm_wide::compress_multi_1(&seed.state, &buf[..total]);
         let mut out = [0u8; N];
@@ -140,7 +140,7 @@ pub(super) fn pk_from_sig<const N: usize>(
             buf[22 + N * i..22 + N * (i + 1)].copy_from_slice(&vals[i]);
         }
         buf[size] = 0x80;
-        let total = (size + 17 + 127) / 128 * 128;
+        let total = (size + 17).div_ceil(128) * 128;
         buf[total - 2..total].copy_from_slice(&(((128 + size) * 8) as u16).to_be_bytes());
         if let Some(out) = crate::sha512::paired::compress_multi_1::<N>(&seed.state512, &buf[..total]) {
             return out;

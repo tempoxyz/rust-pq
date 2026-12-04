@@ -294,6 +294,7 @@ pub(crate) mod hw {
             }
 
             /// The words of `a` followed by the words of `b`.
+            #[cfg(any(test, not(all(feature = "platform-sha2", target_arch = "aarch64", target_endian = "little", not(target_vendor = "apple")))))]
             pub fn store_words(a: V, b: V) -> [u64; 4] {
                 let mut out = [0u64; 4];
                 unsafe {
@@ -342,7 +343,9 @@ pub(crate) mod hw {
     }
 
     /// The compression function on the block at `data[off..off + 128]`, or
-    /// `None` if this CPU lacks the instructions.
+    /// `None` if this CPU lacks the instructions. Linux AArch64 with
+    /// `platform-sha2` uses `sha2-platform`'s compression instead.
+    #[cfg(not(all(feature = "platform-sha2", target_arch = "aarch64", target_endian = "little", not(target_vendor = "apple"))))]
     #[inline]
     #[allow(unused_unsafe)]
     pub fn compress(state: &[u64; 8], data: &[u8], off: usize) -> Option<[u64; 8]> {
@@ -360,6 +363,7 @@ pub(crate) mod hw {
     kernel! {
         /// Forty steps of two rounds. `ab`, `cd`, `ef`, `gh` hold the working
         /// variables in pairs, `m` the eight most recent schedule vectors.
+        #[cfg(not(all(feature = "platform-sha2", target_arch = "aarch64", target_endian = "little", not(target_vendor = "apple"))))]
         fn compress_block(state: &[u64; 8], block: &[u8; 128]) -> [u64; 8] {
             let ab0 = arm::load_words(state, 0);
             let cd0 = arm::load_words(state, 2);
@@ -410,9 +414,17 @@ pub(crate) mod hw {
 
 /// SHA-512 compression using RustCrypto's runtime-selected x86-64 backend.
 #[cfg(all(feature = "platform-sha2", any(all(target_arch = "x86_64", target_feature = "sse2"), all(target_arch = "aarch64", target_endian = "little", not(target_vendor = "apple")))))]
+///
+/// # Panics
+///
+/// If `data` has no 128-byte block at `off`.
 #[inline]
+#[must_use]
 pub fn compress(state: &[u64; 8], data: &[u8], off: usize) -> [u64; 8] {
-    let block: &[u8; 128] = data[off..][..128].try_into().unwrap();
+    let block = data
+        .get(off..)
+        .and_then(<[u8]>::first_chunk::<128>)
+        .expect("the block runs past the end of the data");
     let mut out = *state;
     #[cfg(target_arch = "x86_64")]
     stream::remainder(&mut out, core::slice::from_ref(block));

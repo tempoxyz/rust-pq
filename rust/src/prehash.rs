@@ -280,7 +280,7 @@ fn keccak_sponge(rate: usize, domain: u8, input: &[u8], output: &mut [u8]) {
     let mut i = 0usize;
 
     // Fast path: absorb full 8-byte words whenever lane-aligned.
-    while input.len() - i >= 8 && pos % 8 == 0 {
+    while input.len() - i >= 8 && pos.is_multiple_of(8) {
         let word = u64::from_le_bytes([
             input[i],
             input[i + 1],
@@ -389,9 +389,7 @@ mod generic {
         if !sk_ok::<N>(p, sk) {
             return None;
         }
-        let Some((mp, len)) = format_prehash_message(ctx, ph, digest) else {
-            return None;
-        };
+        let (mp, len) = format_prehash_message(ctx, ph, digest)?;
         let sig = match family {
             HashFamily::Sha2 => crate::slh::slh_sign_internal::<N>(p, &mp[..len], sk, addrnd),
             HashFamily::Shake => crate::shake::slh::slh_sign_internal::<N>(p, &mp[..len], sk, addrnd),
@@ -518,9 +516,7 @@ mod generic {
         addrnd: &[u8; N],
         cache: &TopTreeCache<N>,
     ) -> Option<Vec<u8>> {
-        let Some((mp, len)) = format_prehash_message(ctx, ph, digest) else {
-            return None;
-        };
+        let (mp, len) = format_prehash_message(ctx, ph, digest)?;
         cache.sign_internal(p, &mp[..len], sk, addrnd)
     }
 

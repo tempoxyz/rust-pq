@@ -818,7 +818,7 @@ def hash.bit_len (bytes : Std.Usize) : Result (Array Std.U8 2#usize) := do
   ok (core.num.U16.to_be_bytes i1)
 
 /-- [slhdsa::address::{slhdsa::address::Adrs}::compress]:
-    Source: 'src/address.rs', lines 99:4-114:5
+    Source: 'src/address.rs', lines 105:4-120:5
     Visibility: public -/
 def address.Adrs.compress
   (self : address.Adrs) : Result (Array Std.U8 22#usize) := do
@@ -1234,21 +1234,21 @@ def hash.short_block
   Array.update blk4 63#usize i3
 
 /-- [slhdsa::address::{slhdsa::address::Adrs}::with_word2]:
-    Source: 'src/address.rs', lines 63:4-65:5
+    Source: 'src/address.rs', lines 69:4-71:5
     Visibility: public -/
 def address.Adrs.with_word2
   (self : address.Adrs) (word2 : Std.U32) : Result address.Adrs := do
   ok { self with word2 }
 
 /-- [slhdsa::address::{slhdsa::address::Adrs}::with_keypair]:
-    Source: 'src/address.rs', lines 56:4-58:5
+    Source: 'src/address.rs', lines 62:4-64:5
     Visibility: public -/
 def address.Adrs.with_keypair
   (self : address.Adrs) (keypair : Std.U32) : Result address.Adrs := do
   ok { self with keypair }
 
 /-- [slhdsa::address::{slhdsa::address::Adrs}::with_type]:
-    Source: 'src/address.rs', lines 38:4-40:5
+    Source: 'src/address.rs', lines 44:4-46:5
     Visibility: public -/
 def address.Adrs.with_type
   (self : address.Adrs) (typ : Std.U32) : Result address.Adrs := do
@@ -1656,7 +1656,7 @@ def wots.wots_pk_gen
   | some bs => hash.thash_values seed1 pk_adrs bs
 
 /-- [slhdsa::address::{slhdsa::address::Adrs}::with_word3]:
-    Source: 'src/address.rs', lines 70:4-72:5
+    Source: 'src/address.rs', lines 76:4-78:5
     Visibility: public -/
 def address.Adrs.with_word3
   (self : address.Adrs) (word3 : Std.U32) : Result address.Adrs := do
@@ -2154,21 +2154,21 @@ def ht.next_message
   else ok message
 
 /-- [slhdsa::address::{slhdsa::address::Adrs}::with_tree]:
-    Source: 'src/address.rs', lines 50:4-52:5
+    Source: 'src/address.rs', lines 56:4-58:5
     Visibility: public -/
 def address.Adrs.with_tree
   (self : address.Adrs) (tree : Std.U64) : Result address.Adrs := do
   ok { self with tree }
 
 /-- [slhdsa::address::{slhdsa::address::Adrs}::with_layer]:
-    Source: 'src/address.rs', lines 44:4-46:5
+    Source: 'src/address.rs', lines 50:4-52:5
     Visibility: public -/
 def address.Adrs.with_layer
   (self : address.Adrs) (layer : Std.U32) : Result address.Adrs := do
   ok { self with layer }
 
 /-- [slhdsa::address::{slhdsa::address::Adrs}::new]:
-    Source: 'src/address.rs', lines 31:4-33:5
+    Source: 'src/address.rs', lines 37:4-39:5
     Visibility: public -/
 def address.Adrs.new : Result address.Adrs := do
   ok
@@ -4737,8 +4737,22 @@ def address.Adrs.Insts.CoreMarkerCopy : core.marker.Copy address.Adrs := {
   cloneInst := address.Adrs.Insts.CoreCloneClone
 }
 
+/-- [slhdsa::address::{impl core::default::Default for slhdsa::address::Adrs}::default]:
+    Source: 'src/address.rs', lines 30:4-32:5
+    Visibility: public -/
+def address.Adrs.Insts.CoreDefaultDefault.default : Result address.Adrs := do
+  address.Adrs.new
+
+/-- Trait implementation: [slhdsa::address::{impl core::default::Default for slhdsa::address::Adrs}]
+    Source: 'src/address.rs', lines 29:0-33:1 -/
+@[reducible]
+def address.Adrs.Insts.CoreDefaultDefault : core.default.Default address.Adrs
+  := {
+  default := address.Adrs.Insts.CoreDefaultDefault.default
+}
+
 /-- [slhdsa::address::{slhdsa::address::Adrs}::full]:
-    Source: 'src/address.rs', lines 77:4-93:5
+    Source: 'src/address.rs', lines 83:4-99:5
     Visibility: public -/
 def address.Adrs.full
   (self : address.Adrs) : Result (Array Std.U8 32#usize) := do
@@ -7487,7 +7501,7 @@ def shake256.RC : Array Std.U64 24#usize :=
     ]
 
 /-- [slhdsa::shake256::chi]:
-    Source: 'src/shake256.rs', lines 95:0-123:1 -/
+    Source: 'src/shake256.rs', lines 98:0-126:1 -/
 def shake256.chi
   (b : Array Std.U64 25#usize) : Result (Array Std.U64 25#usize) := do
   let i ← Array.index_usize b 0#usize
@@ -7597,7 +7611,7 @@ def shake256.chi
       ])
 
 /-- [slhdsa::shake256::rho_pi]:
-    Source: 'src/shake256.rs', lines 64:0-92:1 -/
+    Source: 'src/shake256.rs', lines 66:0-94:1 -/
 def shake256.rho_pi
   (a : Array Std.U64 25#usize) (d : Array Std.U64 5#usize) :
   Result (Array Std.U64 25#usize)
@@ -7689,7 +7703,7 @@ def shake256.rho_pi
       ])
 
 /-- [slhdsa::shake256::round]: loop body 0:
-    Source: 'src/shake256.rs', lines 128:4-138:5 -/
+    Source: 'src/shake256.rs', lines 132:4-142:5 -/
 @[rust_loop_body]
 def shake256.round_loop0.body
   (a : Array Std.U64 25#usize) (parity : Array Std.U64 5#usize) (x : Std.Usize)
@@ -7732,7 +7746,7 @@ def shake256.round_loop0.body
   else ok (done parity)
 
 /-- [slhdsa::shake256::round]: loop 0:
-    Source: 'src/shake256.rs', lines 128:4-138:5 -/
+    Source: 'src/shake256.rs', lines 132:4-142:5 -/
 @[rust_loop]
 def shake256.round_loop0
   (a : Array Std.U64 25#usize) (parity : Array Std.U64 5#usize) (x : Std.Usize)
@@ -7744,7 +7758,7 @@ def shake256.round_loop0
     (parity, x)
 
 /-- [slhdsa::shake256::round]: loop body 1:
-    Source: 'src/shake256.rs', lines 141:4-147:5 -/
+    Source: 'src/shake256.rs', lines 145:4-151:5 -/
 @[rust_loop_body]
 def shake256.round_loop1.body
   (parity : Array Std.U64 5#usize) (d : Array Std.U64 5#usize) (x : Std.Usize)
@@ -7779,7 +7793,7 @@ def shake256.round_loop1.body
   else ok (done d)
 
 /-- [slhdsa::shake256::round]: loop 1:
-    Source: 'src/shake256.rs', lines 141:4-147:5 -/
+    Source: 'src/shake256.rs', lines 145:4-151:5 -/
 @[rust_loop]
 def shake256.round_loop1
   (parity : Array Std.U64 5#usize) (d : Array Std.U64 5#usize) (x : Std.Usize)
@@ -7791,7 +7805,7 @@ def shake256.round_loop1
     (d, x)
 
 /-- [slhdsa::shake256::round]:
-    Source: 'src/shake256.rs', lines 125:0-153:1 -/
+    Source: 'src/shake256.rs', lines 129:0-157:1 -/
 def shake256.round
   (a : Array Std.U64 25#usize) (rc : Std.U64) :
   Result (Array Std.U64 25#usize)
@@ -7807,7 +7821,7 @@ def shake256.round
   Array.update out 0#usize i1
 
 /-- [slhdsa::shake256::permute]: loop body 0:
-    Source: 'src/shake256.rs', lines 189:8-192:9 -/
+    Source: 'src/shake256.rs', lines 193:8-196:9 -/
 @[rust_loop_body]
 def shake256.permute_loop.body
   (state : Array Std.U64 25#usize) (i : Std.Usize) :
@@ -7824,7 +7838,7 @@ def shake256.permute_loop.body
   else ok (done state)
 
 /-- [slhdsa::shake256::permute]: loop 0:
-    Source: 'src/shake256.rs', lines 189:8-192:9 -/
+    Source: 'src/shake256.rs', lines 193:8-196:9 -/
 @[rust_loop]
 def shake256.permute_loop
   (state : Array Std.U64 25#usize) (i : Std.Usize) :
@@ -7835,7 +7849,7 @@ def shake256.permute_loop
     (state, i)
 
 /-- [slhdsa::shake256::permute]:
-    Source: 'src/shake256.rs', lines 155:0-194:1 -/
+    Source: 'src/shake256.rs', lines 159:0-198:1 -/
 @[reducible]
 def shake256.permute
   (state : Array Std.U64 25#usize) : Result (Array Std.U64 25#usize) := do
@@ -7846,7 +7860,7 @@ def shake256.permute
 @[global_simps, irreducible] def shake256.RATE : Std.Usize := 136#usize
 
 /-- [slhdsa::shake256::{slhdsa::shake256::Sponge}::absorb]: loop body 0:
-    Source: 'src/shake256.rs', lines 270:8-281:9 -/
+    Source: 'src/shake256.rs', lines 274:8-285:9 -/
 @[rust_loop_body]
 def shake256.Sponge.absorb_loop.body
   (data : Slice Std.U8) (self : shake256.Sponge) (i : Std.Usize) :
@@ -7886,7 +7900,7 @@ def shake256.Sponge.absorb_loop.body
   else ok (done self)
 
 /-- [slhdsa::shake256::{slhdsa::shake256::Sponge}::absorb]: loop 0:
-    Source: 'src/shake256.rs', lines 270:8-281:9 -/
+    Source: 'src/shake256.rs', lines 274:8-285:9 -/
 @[rust_loop]
 def shake256.Sponge.absorb_loop
   (self : shake256.Sponge) (data : Slice Std.U8) (i : Std.Usize) :
@@ -7897,14 +7911,14 @@ def shake256.Sponge.absorb_loop
     (self, i)
 
 /-- [slhdsa::shake256::{slhdsa::shake256::Sponge}::absorb]:
-    Source: 'src/shake256.rs', lines 210:4-282:5 -/
+    Source: 'src/shake256.rs', lines 214:4-286:5 -/
 @[reducible]
 def shake256.Sponge.absorb
   (self : shake256.Sponge) (data : Slice Std.U8) : Result shake256.Sponge := do
   shake256.Sponge.absorb_loop self data 0#usize
 
 /-- [slhdsa::shake256::{slhdsa::shake256::Sponge}::finish]: loop body 0:
-    Source: 'src/shake256.rs', lines 293:8-302:9 -/
+    Source: 'src/shake256.rs', lines 297:8-306:9 -/
 @[rust_loop_body]
 def shake256.Sponge.finish_loop.body
   (a : Array Std.U64 25#usize) (out : Slice Std.U8) (pos : Std.Usize)
@@ -7936,7 +7950,7 @@ def shake256.Sponge.finish_loop.body
   else ok (done out)
 
 /-- [slhdsa::shake256::{slhdsa::shake256::Sponge}::finish]: loop 0:
-    Source: 'src/shake256.rs', lines 293:8-302:9 -/
+    Source: 'src/shake256.rs', lines 297:8-306:9 -/
 @[rust_loop]
 def shake256.Sponge.finish_loop
   (a : Array Std.U64 25#usize) (out : Slice Std.U8) (pos : Std.Usize)
@@ -7949,7 +7963,7 @@ def shake256.Sponge.finish_loop
     (a, out, pos, i)
 
 /-- [slhdsa::shake256::{slhdsa::shake256::Sponge}::finish]:
-    Source: 'src/shake256.rs', lines 284:4-303:5 -/
+    Source: 'src/shake256.rs', lines 288:4-307:5 -/
 def shake256.Sponge.finish
   (self : shake256.Sponge) (out : Slice Std.U8) : Result (Slice Std.U8) := do
   let i ← self.pos % 8#usize
@@ -7988,7 +8002,7 @@ def shake.hash.digest
   ok (to_slice_mut_back s1)
 
 /-- [slhdsa::shake256::{slhdsa::shake256::Sponge}::new]:
-    Source: 'src/shake256.rs', lines 203:4-208:5 -/
+    Source: 'src/shake256.rs', lines 207:4-212:5 -/
 def shake256.Sponge.new : Result shake256.Sponge := do
   let a := Array.repeat 25#usize 0#u64
   ok { lanes := a, pos := 0#usize }
@@ -12048,7 +12062,7 @@ def shake.adapter.bytes_equal
   encoding.secret_keys_equal a b
 
 /-- [slhdsa::shake256::shake256]:
-    Source: 'src/shake256.rs', lines 307:0-311:1
+    Source: 'src/shake256.rs', lines 311:0-315:1
     Visibility: public -/
 def shake256.shake256
   (input : Slice Std.U8) (output : Slice Std.U8) : Result (Slice Std.U8) := do

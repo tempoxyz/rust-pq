@@ -60,6 +60,8 @@ const RC: [u64; 24] = [
 ];
 
 // FIPS 202 rho and pi. Fixed offsets let the compiler emit immediate rotations.
+// Linux AArch64 with `platform-sha2` permutes in `oriented` instead.
+#[cfg(any(test, not(all(feature = "platform-sha2", target_arch = "aarch64", target_endian = "little", not(target_vendor = "apple")))))]
 #[inline]
 fn rho_pi(a: &[u64; 25], d: &[u64; 5]) -> [u64; 25] {
     [
@@ -91,6 +93,7 @@ fn rho_pi(a: &[u64; 25], d: &[u64; 5]) -> [u64; 25] {
     ]
 }
 
+#[cfg(any(test, not(all(feature = "platform-sha2", target_arch = "aarch64", target_endian = "little", not(target_vendor = "apple")))))]
 #[inline]
 fn chi(b: &[u64; 25]) -> [u64; 25] {
     [
@@ -122,6 +125,7 @@ fn chi(b: &[u64; 25]) -> [u64; 25] {
     ]
 }
 
+#[cfg(any(test, not(all(feature = "platform-sha2", target_arch = "aarch64", target_endian = "little", not(target_vendor = "apple")))))]
 fn round(a: &[u64; 25], rc: u64) -> [u64; 25] {
     let mut parity = [0u64; 5];
     let mut x: usize = 0;
@@ -213,7 +217,7 @@ impl Sponge {
         #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
         {
             // Reach a lane boundary before reading successive little-endian words.
-            while self.pos % 8 != 0 && i < data.len() {
+            while !self.pos.is_multiple_of(8) && i < data.len() {
                 self.lanes[self.pos / 8] ^= (data[i] as u64) << (8 * (self.pos % 8));
                 self.pos += 1;
                 i += 1;

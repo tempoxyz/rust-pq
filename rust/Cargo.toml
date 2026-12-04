@@ -38,6 +38,8 @@ sha2-platform = { package = "sha2", version = "0.11", default-features = false, 
 sha2-platform = { package = "sha2", version = "0.11", default-features = false, optional = true }
 
 [lints.clippy]
+# Enforced on every feature set and target by scripts/clippy.py (run by scripts/check.sh).
+all = { level = "deny", priority = -1 }
 pedantic = { level = "deny", priority = -1 }
 # Panics, overflow and truncation. The opt-in backends (`hw-sha2`, `prehash`,
 # `platform-sha2`, `parallel`) are not yet converted: their module declarations
@@ -54,6 +56,9 @@ unimplemented = "deny"
 unreachable = "deny"
 undocumented_unsafe_blocks = "deny"
 cast_lossless = "deny"
+# The SHAKE family compiles the generic modules (`slh.rs`, `xmss.rs`, ...) a
+# second time with its own hash backend (`src/shake/mod.rs`, `#[path]`).
+duplicate_mod = "allow"
 
 [dev-dependencies]
 # The tests and benchmarks use the low-level modules.

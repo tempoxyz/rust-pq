@@ -8,6 +8,7 @@ const OFF: [u32; 25] = [
 ];
 
 #[inline(always)]
+#[allow(clippy::inline_always, reason = "one Keccak round; the rotations fold into the operands only after inlining")]
 fn round(a: &[u64; 25], rc: u64) -> [u64; 25] {
     let c = [
         a[0].rotate_left(0)
@@ -101,28 +102,41 @@ fn round(a: &[u64; 25], rc: u64) -> [u64; 25] {
     ]
 }
 
-pub(super) fn permute(state: &mut [u64; 25]) {
-    let mut a = core::array::from_fn(|i| state[i].rotate_right(OFF[i]));
-    for &rc in &RC {
-        a = round(&a, rc);
+/// The state in the rotated representation.
+fn rotate_in(state: &[u64; 25]) -> [u64; 25] {
+    let mut a = *state;
+    for (v, &off) in a.iter_mut().zip(&OFF) {
+        *v = v.rotate_right(off);
     }
-    for i in 0..25 {
-        state[i] = a[i].rotate_left(OFF[i]);
+    a
+}
+
+/// Back to the standard representation.
+fn rotate_out(state: &mut [u64; 25], a: &[u64; 25]) {
+    for ((s, &v), &off) in state.iter_mut().zip(a).zip(&OFF) {
+        *s = v.rotate_left(off);
     }
 }
 
+pub(super) fn permute(state: &mut [u64; 25]) {
+    let mut a = rotate_in(state);
+    for &rc in &RC {
+        a = round(&a, rc);
+    }
+    rotate_out(state, &a);
+}
+
 pub(super) fn blocks(state: &mut [u64; 25], blocks: &[u8]) {
-    let mut a = core::array::from_fn(|i| state[i].rotate_right(OFF[i]));
+    let mut a = rotate_in(state);
     for block in blocks.chunks_exact(RATE) {
-        for i in 0..17 {
-            let word = u64::from_le_bytes(block[8 * i..8 * i + 8].try_into().unwrap());
-            a[i] ^= word.rotate_right(OFF[i]);
+        // The rate is 17 words; `zip` stops at the shorter side.
+        let (words, _) = block.as_chunks::<8>();
+        for ((v, word), &off) in a.iter_mut().zip(words).zip(&OFF) {
+            *v ^= u64::from_le_bytes(*word).rotate_right(off);
         }
         for &rc in &RC {
             a = round(&a, rc);
         }
     }
-    for i in 0..25 {
-        state[i] = a[i].rotate_left(OFF[i]);
-    }
+    rotate_out(state, &a);
 }

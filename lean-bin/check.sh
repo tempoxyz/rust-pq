@@ -3,8 +3,8 @@
 set -eu
 cd "$(dirname "$0")"
 lake build
-if grep -rnwE "sorry|admit|native_decide|bv_decide" KeccakBin KeccakBin.lean \
-   || grep -rnE "^[[:space:]]*(axiom|opaque) " KeccakBin; then
+if grep -rnwE "sorry|admit|native_decide|bv_decide" KeccakBin KeccakBin.lean Harness \
+   || grep -rnE "^[[:space:]]*(axiom|opaque) " KeccakBin Harness; then
   echo "FOUND sorry/axiom/native_decide/bv_decide"; exit 1
 fi
 out=$(lake env lean Audit.lean 2>&1)

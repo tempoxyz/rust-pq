@@ -36,3 +36,7 @@ jobs:
           rustup toolchain install 1.97.1 --profile minimal --target aarch64-unknown-linux-musl
       - name: Rebuild the ELF and compare with the pinned hash
         run: lean-bin/build-elf.sh
+      - name: Install Rust 1.98.1 with the bare-metal AArch64 target
+        run: rustup toolchain install 1.98.1 --profile minimal --target aarch64-unknown-none
+      - name: Rebuild the harness and compare with the pinned hash
+        run: lean-bin/build-harness.sh

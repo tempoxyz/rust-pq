@@ -1,6 +1,6 @@
 name = "keccak-bin"
 version = "0.1.0"
-defaultTargets = ["KeccakBin"]
+defaultTargets = ["KeccakBin", "Harness"]
 
 [leanOptions]
 autoImplicit = false
@@ -26,3 +26,7 @@ roots = ["Spec.Sha256", "Spec.Sha512", "Spec.Shake256", "Spec.SlhDsa", "Spec.Key
 [[lean_exe]]
 name = "elf-run"
 root = "Run"
+
+# Proofs about the harness executable.
+[[lean_lib]]
+name = "Harness"

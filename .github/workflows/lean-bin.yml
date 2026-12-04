@@ -1,0 +1,38 @@
+name: lean-bin
+
+on:
+  pull_request:
+    paths: ["lean-bin/**", "lean/Spec/**", "rust/**", ".github/workflows/lean-bin.yml"]
+  push:
+    branches: [main]
+    paths: ["lean-bin/**", "lean/Spec/**", "rust/**", ".github/workflows/lean-bin.yml"]
+
+jobs:
+  proofs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Cache arm64-semantics build
+        uses: actions/cache@v4
+        with:
+          path: lean-bin/.lake
+          key: lean-bin-${{ hashFiles('lean-bin/lean-toolchain', 'lean-bin/lake-manifest.json') }}
+      - name: Build, forbidden-token scan, axiom audit
+        run: lean-bin/check.sh
+
+  binary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust 1.97.1 with the musl target
+        run: |
+          rustup toolchain install 1.97.1 --profile minimal --target aarch64-unknown-linux-musl
+      - name: Rebuild the ELF and compare with the pinned hash
+        run: lean-bin/build-elf.sh

@@ -14,3 +14,10 @@ subDir = "arm64-semantics/ProofLib"
 
 [[lean_lib]]
 name = "KeccakBin"
+
+# The repository's FIPS 180-4 / 202 / 205 reference (`lean/Spec`), compiled here from the
+# same source files rather than copied. These modules import only core Lean.
+[[lean_lib]]
+name = "Spec"
+srcDir = "../lean"
+roots = ["Spec.Sha256", "Spec.Sha512", "Spec.Shake256", "Spec.SlhDsa", "Spec.Keys"]

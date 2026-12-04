@@ -8,3 +8,5 @@ import KeccakBin.Loop
 import KeccakBin.Prologue
 import KeccakBin.Epilogue
 import KeccakBin.Proof
+import KeccakBin.SpecLink
+import KeccakBin.Data

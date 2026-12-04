@@ -9,3 +9,5 @@ import KeccakBin
 #print axioms KeccakBin.Prologue.prologue
 #print axioms KeccakBin.Epilogue.epilogue
 #print axioms KeccakBin.Proof.permute_ok
+#print axioms KeccakBin.SpecLink.keccakF_eq_spec
+#print axioms KeccakBin.Data.rcTable_eq_elf

@@ -4,3 +4,8 @@ import KeccakBin
 #print axioms KeccakBin.Code.permute_fetch_0x22e624
 #print axioms KeccakBin.Rot.rotl_rotl
 #print axioms KeccakBin.Rot.setWidth_append_ushiftRight
+#print axioms KeccakBin.Round.round_step
+#print axioms KeccakBin.Loop.loop
+#print axioms KeccakBin.Prologue.prologue
+#print axioms KeccakBin.Epilogue.epilogue
+#print axioms KeccakBin.Proof.permute_ok

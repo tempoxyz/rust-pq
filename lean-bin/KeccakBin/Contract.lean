@@ -2,8 +2,8 @@
 Top-level contract for the compiled Keccak-f[1600] permutation in the pinned Linux AArch64
 release binary.
 
-`PermuteOk` is stated here and not yet proved: it is the open contract this branch exists to
-discharge. It is a definition, not a theorem, so nothing downstream can use it as a fact.
+`PermuteOk` is the statement; `KeccakBin.Proof.permute_ok : PermuteOk` proves it. The
+statement is kept apart from the proof so it can be reviewed on its own.
 -/
 import KeccakBin.Ref
 import KeccakBin.Code
@@ -30,7 +30,7 @@ def permuteSpec : Spec (BitVec 64 × List (BitVec 64)) where
 
 /-- The top-level statement: the 244 words of `permute`, placed at their link address
     `0x22e624` (`permuteProg`, equal to the pinned ELF's bytes by `permuteCode_eq_elf`),
-    implement Keccak-f[1600]. Open: see `lean-bin/README.md`. -/
+    implement Keccak-f[1600]. Proved by `KeccakBin.Proof.permute_ok`. -/
 def PermuteOk : Prop := subroutine_ok permuteProg permuteBase permuteSpec
 
 end KeccakBin.Contract

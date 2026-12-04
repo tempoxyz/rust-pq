@@ -76,11 +76,11 @@ theorem setWidth_append_ushiftRight (x : BitVec 64) (r : Nat) (hr : r < 64) :
 theorem xor_left_comm (x y z : BitVec 64) : x ^^^ (y ^^^ z) = y ^^^ (x ^^^ z) := by
   rw [← BitVec.xor_assoc, BitVec.xor_comm x y, BitVec.xor_assoc]
 
-/-- Push rotations to the leaves and put `^^^` / `&&&` in a canonical AC order. -/
+/-- Push rotations to the leaves (merging nested rotations), then close by AC of `^^^`/`&&&`. -/
 macro "lane_norm" : tactic => `(tactic| (
-  try simp (config := { decide := true }) only [setWidth_append_ushiftRight, rotateLeft_eq_rotl, rotateRight_eq_rotl, rotl_xor, rotl_and, rotl_not,
-    rotl_rotl, Nat.reduceAdd, Nat.reduceSub, Nat.reduceMod, rotl_zero]
-  try simp only [BitVec.xor_assoc, BitVec.xor_comm, xor_left_comm,
-    BitVec.and_comm]))
+  try simp (config := { decide := true }) only [setWidth_append_ushiftRight, rotateLeft_eq_rotl,
+    rotateRight_eq_rotl, rotl_xor, rotl_and, rotl_not, rotl_rotl, Nat.reduceAdd, Nat.reduceSub,
+    Nat.reduceMod, rotl_zero]
+  ac_rfl))
 
 end KeccakBin.Rot

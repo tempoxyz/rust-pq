@@ -10,16 +10,22 @@ Python, SMT solver or lifter in the trust base here.
 
 ## What is checked today
 
+`KeccakBin.Proof.permute_ok : Contract.PermuteOk` is proved, and `#print axioms` on it shows
+only `propext`, `Classical.choice` and `Quot.sound`. `./check.sh` enforces that, and also
+rejects `sorry`, `admit`, `native_decide`, `bv_decide` and new `axiom`/`opaque` declarations.
+
 | File | What the kernel checks |
 |---|---|
-| `KeccakBin/Ref.lean` | FIPS 202 Keccak-f[1600] (θ ρ π χ ι), plus a known-answer test on the zero state |
+| `KeccakBin/Ref.lean` | FIPS 202 Keccak-f[1600] (θ ρ π χ ι), plus a known-answer test on the zero state. Also has `round_getD_i`: each lane of one round written out, proved by unfolding. |
 | `KeccakBin/Code.lean` | The ELF is pinned by SHA-256 (`file_bytes%`). `permuteCode_eq_elf`: the 244 words proved about are the ELF's bytes at file offset `0x1e624`. All 244 words decode (`gen_concrete_fetches`), and `permuteProg_hasCode` holds. |
-| `KeccakBin/Concrete.lean` | Runs the ISA model on those words from three input states. It returns to `lr` and matches `keccakF` each time. These are test runs, not a proof. |
-| `KeccakBin/Rot.lean` | Rotation normal form (`rotl` through `^^^`, `&&&`, `~~~`, nested rotations, the stepper's `setWidth 64 ((x ++ x) >>> r)`) |
-| `KeccakBin/Contract.lean` | **States** `PermuteOk : Prop`, the top-level contract |
-
-`PermuteOk` is a definition, not a theorem. It is the open contract this branch exists to
-discharge. Nothing in the repo uses it as a hypothesis.
+| `KeccakBin/Concrete.lean` | Runs the ISA model on those words from three input states and compares with `keccakF`. These are test runs, not part of the proof. |
+| `KeccakBin/Rot.lean` | Rotation normal form: `rotl` through `^^^`, `&&&`, `~~~` and nested rotations, plus the stepper's `setWidth 64 ((x ++ x) >>> r)` |
+| `KeccakBin/Round.lean` | `round_step`: the 152-instruction loop body takes lanes `L`, held in the header layout, to `Ref.round L rc[k]` in the same layout, and advances the counter |
+| `KeccakBin/Loop.lean` | `loop`: induction over the rounds left; the read-only RC table is focused at cell `k` each round |
+| `KeccakBin/Prologue.lean` | `prologue`: 46 instructions from entry to the loop header. Opens the frame, spills `x19..x28` and `lr`, and loads and rotates the 25 lanes. |
+| `KeccakBin/Epilogue.lean` | `epilogue`: 46 instructions from loop exit through `ret`. Rotates back, stores the lanes, and restores registers and `sp`. |
+| `KeccakBin/Contract.lean` | The statement `PermuteOk` (below), kept apart from the proof |
+| `KeccakBin/Proof.lean` | `permute_ok`: composes the pieces above. Converts the list and `stackFrameAt` assertions to cells and back, shows `keccakF = 24 rounds`, and discharges the AAPCS64 obligations. |
 
 ## Top-level statement
 
@@ -32,45 +38,43 @@ def permuteSpec : Spec (BitVec 64 × List (BitVec 64)) where
     (p ↦₆₄* Ref.keccakF L) ∗ (rcBase ↦₆₄ᵣ* Ref.rc) ∗ stackFrameAt s0.sp 0x90
 
 def PermuteOk : Prop := subroutine_ok permuteProg permuteBase permuteSpec
+theorem permute_ok : PermuteOk
 ```
 
-`subroutine_ok` is arm64-semantics' total-correctness, framed AAPCS64 triple. Proving it
-gives all of the following:
+`subroutine_ok` is arm64-semantics' total-correctness, framed AAPCS64 triple. The theorem gives
+all of the following:
 
-- The function returns to `lr` with `sp` restored and callee-saved registers preserved.
+- The function returns to `lr` with `sp` restored.
+- `x19..x28`, `fp` and `d8..d15` are preserved.
 - Memory outside the assertions is unchanged.
 - The 25 lanes at `x0` become `keccakF L`.
 
-## Remaining work to prove `PermuteOk`
+## How the proof goes
 
-1. **Loop invariant (recovered, not yet stated in Lean).** At the loop header `+0xb8`, lane
-   `i` of the state after `k` rounds is held rotated right by `OFF[i]` (the offsets in
-   `rust/src/shake256/oriented.rs`). It sits in one of 24 registers, or in `[sp+56]` for
-   lane 9. The frame also holds:
-   - `[sp]`: the state pointer
-   - `[sp+40]`: `8k`
-   - `[sp+48]`: the saved `lr`
-   - `[sp+64..0x90)`: the callee-saved spills
+At the loop header `+0xb8`, lane `i` is held as `rotl lane (64 - OFF[i])`, with `OFF` the
+offsets in `rust/src/shake256/oriented.rs`. The lane sits in one of 24 registers, or in
+`[sp+56]` for lane 9. The frame also holds:
 
-   The mapping was recovered by running the model. Each entry is
-   `lane: location`; the location holds `rotl lane (64 - OFF)`:
+- `[sp]`: the state pointer
+- `[sp+40]`: the counter `8k`
+- `[sp+48]`: the saved `lr`
+- `[sp+64..0x90)`: the callee-saved spills
 
-   ```
-   0:x5   1:x6   2:x18  3:x12  4:x21  5:x1   6:x17  7:x16  8:x22  9:[sp+56]
-   10:x10 11:x14 12:x4  13:x2  14:x9  15:x24 16:x23 17:x20 18:x7  19:x3
-   20:x27 21:x26 22:x25 23:x28 24:x19
-   ```
-2. **One round.** Symbolic execution of the 150-instruction body already
-   goes through (`wp_sym_steps 150`, about 3 s). What's left is the per-lane identity
-   between the stepped expressions and `rotl (round L rc[k])[i] (64 - OFF[i])`, proved with
-   `Rot.lean` plus XOR/AND normalization by commutativity and associativity.
-3. **Loop.** Induction over 24 rounds, splitting the RC table at cell `k`.
-4. **Prologue and epilogue.** These are 46 + 46 straight-line instructions: spill the
-   callee-saved registers, load and rotate the 25 lanes, then rotate them back and store.
-5. **Audit.** Check that `#print axioms` on the final theorem shows only `propext`,
-   `Classical.choice` and `Quot.sound`. Some arm64-semantics library lemmas are proved
-   with `bv_decide` (for example `ProofLib/Lemmas.lean`'s `bitvec_zero_sub_64`) and must
-   not be reachable.
+The layout was recovered by running the model. Each entry is `lane:location`:
+
+```
+0:x5   1:x6   2:x18  3:x12  4:x21  5:x1   6:x17  7:x16  8:x22  9:[sp+56]
+10:x10 11:x14 12:x4  13:x2  14:x9  15:x24 16:x23 17:x20 18:x7  19:x3
+20:x27 21:x26 22:x25 23:x28 24:x19
+```
+
+Each piece is stepped with ProofLib's `wp_sym_steps`. The per-lane equalities are closed by
+pushing rotations to the leaves (`Rot.lean`), then `ac_rfl` over `^^^`/`&&&`. No SMT or
+bit-blasting is involved.
+
+No arm64-semantics lemma proved with `bv_decide` (for example `ProofLib/Lemmas.lean`'s
+`bitvec_zero_sub_64`) is reachable: such a lemma would add `Lean.ofReduceBool` to the axiom
+list, and the audit would fail.
 
 ## Rebuilding
 

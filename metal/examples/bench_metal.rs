@@ -201,7 +201,7 @@ fn bench_set<const N: usize>(
         min_time,
     );
 
-    println!("\n=== SLH-DSA-{name} (N={N}, d={}, h'={}, k={}, a={}) ===", p.d, p.hp, p.k, p.a);
+    println!("\n=== SLH-DSA-{name} (N={N}, d={}, h'={}, k={}, a={}) ===", p.d(), p.hp(), p.k(), p.a());
     println!(
         "  Single Keygen:  CPU {:>9} | Metal GPU {:>9} | Speedup: {:>6.2}x",
         fmt_us(cpu_kg),

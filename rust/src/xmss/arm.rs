@@ -13,6 +13,9 @@ pub(super) fn batch_root<const N: usize>(
     seed: &Seed<N>,
     adrs: Adrs,
 ) -> [u8; N] {
+    // The callers (inside the crate) only ask for nodes whose leaves are 32-bit
+    // indices: the leaf indices below are computed in u32.
+    debug_assert!(height < 32 && ((index as u64 + 1) << height) <= 1u64 << 32, "xmss node index out of range");
     if N == 16 {
         let mut sk16 = [0u8; 16];
         sk16.copy_from_slice(sk_seed);
@@ -208,5 +211,31 @@ mod tests {
         check::<16>();
         check::<24>();
         check::<32>();
+    }
+
+    fn check_index_bounds<const N: usize>() {
+        if !arm_wide::available() {
+            return;
+        }
+        let sk: [u8; N] = core::array::from_fn(|i| (i * 19 + 3) as u8);
+        let seed = seed_ctx(&core::array::from_fn(|i| (i * 7 + 11) as u8));
+        let adrs = Adrs::new().with_layer(1).with_tree(0x55);
+        for z in 1..=4u32 {
+            // The last subtree whose leaves are 32-bit indices matches the reference.
+            let last = (1u32 << (32 - z)) - 1;
+            assert_eq!(batch_root(&sk, last, z, &seed, adrs), ref_node(&sk, last, z, &seed, adrs), "N = {N}, z = {z}");
+            // One past it is outside what the callers ask for (checked in debug builds).
+            #[cfg(debug_assertions)]
+            let r = std::panic::catch_unwind(|| batch_root(&sk, last + 1, z, &seed, adrs));
+            #[cfg(debug_assertions)]
+            assert!(r.is_err(), "N = {N}, z = {z}: index past the last subtree accepted");
+        }
+    }
+
+    #[test]
+    fn arm_xmss_node_index_bounds() {
+        check_index_bounds::<16>();
+        check_index_bounds::<24>();
+        check_index_bounds::<32>();
     }
 }

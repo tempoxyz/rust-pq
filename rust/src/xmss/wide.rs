@@ -7,6 +7,9 @@ pub(super) fn batch_root<const N: usize>(
     seed: &Seed<N>,
     adrs: Adrs,
 ) -> [u8; N] {
+    // The callers (inside the crate) only ask for nodes whose leaves are 32-bit
+    // indices: the leaf indices below are computed in u32.
+    debug_assert!(height < 32 && ((index as u64 + 1) << height) <= 1u64 << 32, "xmss node index out of range");
     let first = index << height;
     let count = 1usize << height;
     let mut roots = [[0u8; N]; 16];

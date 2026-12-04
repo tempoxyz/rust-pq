@@ -260,11 +260,12 @@ fn format_prehash_message(ctx: &[u8], ph: PreHash, digest: &[u8]) -> Option<([u8
 // Generic HashSLH-DSA API (Algorithms 23 & 25)
 // ============================================================================
 
+hazmat! {
 /// Algorithm 23 (`hash_slh_sign`) with an externally computed pre-hash `digest = PH(M)`.
 ///
 /// Returns `None` if `ctx.len() > 255` or `digest.len() != ph.digest_len()`.
 #[inline(never)]
-pub fn hash_slh_sign_prehashed<const N: usize>(
+fn hash_slh_sign_prehashed<const N: usize>(
     family: HashFamily,
     p: &Params,
     digest: &[u8],
@@ -282,11 +283,13 @@ pub fn hash_slh_sign_prehashed<const N: usize>(
     };
     Some(sig)
 }
+}
 
+hazmat! {
 /// Deterministic Algorithm 23 (`hash_slh_sign`) with an externally computed `digest = PH(M)`.
 ///
 /// Returns `None` if `ctx.len() > 255` or `digest.len() != ph.digest_len()`.
-pub fn hash_slh_sign_prehashed_deterministic<const N: usize>(
+fn hash_slh_sign_prehashed_deterministic<const N: usize>(
     family: HashFamily,
     p: &Params,
     digest: &[u8],
@@ -297,11 +300,13 @@ pub fn hash_slh_sign_prehashed_deterministic<const N: usize>(
     let pk_seed = block::<N>(sk, 2);
     hash_slh_sign_prehashed::<N>(family, p, digest, ctx, ph, sk, &pk_seed)
 }
+}
 
+hazmat! {
 /// Algorithm 23 (`hash_slh_sign`), hedged: hashes `m` with `ph` and signs the formatted message.
 ///
 /// Returns `None` if `ctx.len() > 255`.
-pub fn hash_slh_sign<const N: usize>(
+fn hash_slh_sign<const N: usize>(
     family: HashFamily,
     p: &Params,
     m: &[u8],
@@ -316,11 +321,13 @@ pub fn hash_slh_sign<const N: usize>(
     let (digest, dlen) = ph.hash_stack(m);
     hash_slh_sign_prehashed::<N>(family, p, &digest[..dlen], ctx, ph, sk, addrnd)
 }
+}
 
+hazmat! {
 /// Algorithm 23 (`hash_slh_sign`), deterministic variant.
 ///
 /// Returns `None` if `ctx.len() > 255`.
-pub fn hash_slh_sign_deterministic<const N: usize>(
+fn hash_slh_sign_deterministic<const N: usize>(
     family: HashFamily,
     p: &Params,
     m: &[u8],
@@ -334,11 +341,13 @@ pub fn hash_slh_sign_deterministic<const N: usize>(
     let pk_seed = block::<N>(sk, 2);
     hash_slh_sign::<N>(family, p, m, ctx, ph, sk, &pk_seed)
 }
+}
 
+hazmat! {
 /// Algorithm 25 (`hash_slh_verify`) with an externally computed `digest = PH(M)`.
 ///
 /// Returns `false` if `ctx.len() > 255`, `digest.len() != ph.digest_len()`, or the signature is invalid.
-pub fn hash_slh_verify_prehashed<const N: usize>(
+fn hash_slh_verify_prehashed<const N: usize>(
     family: HashFamily,
     p: &Params,
     digest: &[u8],
@@ -355,11 +364,13 @@ pub fn hash_slh_verify_prehashed<const N: usize>(
         HashFamily::Shake => crate::shake::slh::slh_verify_internal::<N>(p, &mp[..len], sig, pk),
     }
 }
+}
 
+hazmat! {
 /// Algorithm 25 (`hash_slh_verify`): hashes `m` with `ph` and verifies `sig`.
 ///
 /// Returns `false` if `ctx.len() > 255` or the signature is invalid.
-pub fn hash_slh_verify<const N: usize>(
+fn hash_slh_verify<const N: usize>(
     family: HashFamily,
     p: &Params,
     m: &[u8],
@@ -374,13 +385,15 @@ pub fn hash_slh_verify<const N: usize>(
     let (digest, dlen) = ph.hash_stack(m);
     hash_slh_verify_prehashed::<N>(family, p, &digest[..dlen], sig, ctx, ph, pk)
 }
+}
 
 // ============================================================================
 // Cached HashSLH-DSA signing (combining Algorithm 23 + TopTreeCache)
 // ============================================================================
 
+hazmat! {
 /// Algorithm 23 (`hash_slh_sign`) on a pre-computed `digest = PH(M)` using a [`TopTreeCache`].
-pub fn hash_slh_sign_prehashed_cached<const N: usize>(
+fn hash_slh_sign_prehashed_cached<const N: usize>(
     p: &Params,
     digest: &[u8],
     ctx: &[u8],
@@ -394,9 +407,11 @@ pub fn hash_slh_sign_prehashed_cached<const N: usize>(
     };
     Some(cache.sign_internal(p, &mp[..len], sk, addrnd))
 }
+}
 
+hazmat! {
 /// Deterministic Algorithm 23 (`hash_slh_sign`) on a pre-computed `digest` using a [`TopTreeCache`].
-pub fn hash_slh_sign_prehashed_deterministic_cached<const N: usize>(
+fn hash_slh_sign_prehashed_deterministic_cached<const N: usize>(
     p: &Params,
     digest: &[u8],
     ctx: &[u8],
@@ -407,9 +422,11 @@ pub fn hash_slh_sign_prehashed_deterministic_cached<const N: usize>(
     let pk_seed = block::<N>(sk, 2);
     hash_slh_sign_prehashed_cached::<N>(p, digest, ctx, ph, sk, &pk_seed, cache)
 }
+}
 
+hazmat! {
 /// Algorithm 23 (`hash_slh_sign`), hedged, using a [`TopTreeCache`].
-pub fn hash_slh_sign_cached<const N: usize>(
+fn hash_slh_sign_cached<const N: usize>(
     p: &Params,
     m: &[u8],
     ctx: &[u8],
@@ -424,9 +441,11 @@ pub fn hash_slh_sign_cached<const N: usize>(
     let (digest, dlen) = ph.hash_stack(m);
     hash_slh_sign_prehashed_cached::<N>(p, &digest[..dlen], ctx, ph, sk, addrnd, cache)
 }
+}
 
+hazmat! {
 /// Algorithm 23 (`hash_slh_sign`), deterministic, using a [`TopTreeCache`].
-pub fn hash_slh_sign_deterministic_cached<const N: usize>(
+fn hash_slh_sign_deterministic_cached<const N: usize>(
     p: &Params,
     m: &[u8],
     ctx: &[u8],
@@ -439,6 +458,7 @@ pub fn hash_slh_sign_deterministic_cached<const N: usize>(
     }
     let pk_seed = block::<N>(sk, 2);
     hash_slh_sign_cached::<N>(p, m, ctx, ph, sk, &pk_seed, cache)
+}
 }
 
 // ============================================================================

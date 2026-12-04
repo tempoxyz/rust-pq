@@ -10,7 +10,7 @@ macro_rules! sha2_only {
 mod batch;
 #[cfg(all(feature = "platform-sha2", any(all(target_arch = "aarch64", target_endian = "little"), all(target_arch = "x86_64", target_feature = "sse2"))))]
 mod fors_batch;
-pub mod hash;
+hazmat! { mod hash; }
 macro_rules! shake_only {
     ($($item:tt)*) => { $($item)* };
 }
@@ -20,9 +20,15 @@ mod fors;
 mod xmss;
 #[path = "../ht.rs"]
 mod ht;
-#[path = "../slh.rs"]
-pub mod slh;
-#[path = "../api.rs"]
-pub mod api;
-#[path = "../adapter.rs"]
-pub mod adapter;
+hazmat! {
+    #[path = "../slh.rs"]
+    mod slh;
+}
+hazmat! {
+    #[path = "../api.rs"]
+    mod api;
+}
+hazmat! {
+    #[path = "../adapter.rs"]
+    mod adapter;
+}

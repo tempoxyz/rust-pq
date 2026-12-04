@@ -21,13 +21,13 @@ use slhdsa::util::{base_2b, block, to_int};
 // GPU code specializes its arrays, reductions and layouts to FIPS 205 Table 2.
 fn validate_geometry<const N: usize>(p: &Params) -> Result<(), MetalError> {
     use slhdsa::params::{SHA2_128F, SHA2_128S, SHA2_192F, SHA2_192S, SHA2_256F, SHA2_256S};
-    let row = match (N, p.hp) {
+    let row = match (N, p.hp()) {
         (16, 3) => SHA2_128F, (16, 9) => SHA2_128S,
         (24, 3) => SHA2_192F, (24, 9) => SHA2_192S,
         (32, 4) => SHA2_256F, (32, 8) => SHA2_256S,
         _ => return Err(MetalError("unsupported SLH-DSA geometry".into())),
     };
-    if (p.n, p.h, p.d, p.a, p.k, p.m) != (row.n, row.h, row.d, row.a, row.k, row.m) {
+    if (p.n(), p.h(), p.d(), p.a(), p.k(), p.m()) != (row.n(), row.h(), row.d(), row.a(), row.k(), row.m()) {
         return Err(MetalError("unsupported SLH-DSA geometry".into()));
     }
     Ok(())
@@ -706,7 +706,7 @@ impl MetalSigner {
         }
 
         let pipes = self.pipelines::<N>(family)?;
-        let leaves_per_tree = 1usize << p.hp;
+        let leaves_per_tree = 1usize << p.hp();
         let words = N / if family == HashFamily::Shake { 8 } else { 4 };
         check_grid(count, leaves_per_tree * words)?;
         let total_leaves = count * leaves_per_tree;
@@ -748,7 +748,7 @@ impl MetalSigner {
                 *td = XmssTreeDesc {
                     tree: 0,
                     key_idx: i as u32,
-                    layer: p.d - 1,
+                    layer: p.d() - 1,
                     target_leaf: u32::MAX,
                     auth_byte_off: 0,
                 };
@@ -764,7 +764,7 @@ impl MetalSigner {
 
         let xmss_params = XmssParams {
             num_trees: count as u32,
-            hp: p.hp,
+            hp: p.hp(),
             leaves_per_tree: leaves_per_tree as u32,
             wots_len: wots_len as u32,
         };
@@ -818,7 +818,7 @@ impl MetalSigner {
             }
         }
 
-        let reduce_tg = 1u32 << (p.hp - 1);
+        let reduce_tg = 1u32 << (p.hp() - 1);
         let reduce_tg_mem = reduce_tg * (N as u32);
         unsafe {
             cmd.dispatch_threadgroups(
@@ -948,8 +948,8 @@ impl MetalSigner {
         let fors_sig_bytes = p.fors_sig_bytes();
         let xmss_sig_bytes = p.xmss_sig_bytes();
         let wots_len = p.len();
-        let d = p.d as usize;
-        let hp = p.hp;
+        let d = p.d() as usize;
+        let hp = p.hp();
         let leaves_per_tree = 1usize << hp;
         let words = N / if family == HashFamily::Shake { 8 } else { 4 };
         check_grid(num_sigs, sig_bytes.max(d * leaves_per_tree * words))?;
@@ -958,10 +958,10 @@ impl MetalSigner {
         let use_two_phase = self.use_two_phase::<N>(family, total_xmss_leaves);
 
         // FORS two-pass split: s1 <= 8 (max 128 threads/TG with 2-leaf), s2 <= 7
-        let s1 = if p.a <= 8 { p.a } else { 7 };
-        let s2 = p.a - s1;
+        let s1 = if p.a() <= 8 { p.a() } else { 7 };
+        let s2 = p.a() - s1;
         let subtrees_per_tree = 1u32 << s2;
-        check_grid(num_sigs, p.k as usize * subtrees_per_tree as usize * words)?;
+        check_grid(num_sigs, p.k() as usize * subtrees_per_tree as usize * words)?;
         if use_two_phase {
             check_grid(num_sigs, d * leaves_per_tree * wots_len * words)?;
         }
@@ -1007,7 +1007,7 @@ impl MetalSigner {
             let idx_tree = digest_tree(p, &digest);
             let idx_leaf = digest_leaf(p, &digest);
             let md = &digest[0..p.md_bytes()];
-            let fors_idx_vec = base_2b(md, p.a, p.k as usize);
+            let fors_idx_vec = base_2b(md, p.a(), p.k() as usize);
 
             let sig_byte_off = (sig_idx * sig_bytes) as u32;
             let mut fjob = ForsJobDesc {
@@ -1128,14 +1128,14 @@ impl MetalSigner {
         ScratchPool::ensure(
             &self.ctx,
             &mut pool.fors_sub_roots,
-            num_sigs * (p.k as usize) * (subtrees_per_tree as usize) * N,
+            num_sigs * (p.k() as usize) * (subtrees_per_tree as usize) * N,
             false,
         )?;
         if s2 > 0 {
             ScratchPool::ensure(
                 &self.ctx,
                 &mut pool.fors_roots,
-                num_sigs * (p.k as usize) * N,
+                num_sigs * (p.k() as usize) * N,
                 false,
             )?;
         }
@@ -1158,15 +1158,15 @@ impl MetalSigner {
         };
         let fors_params = ForsParams {
             num_sigs: num_sigs as u32,
-            k: p.k,
-            a: p.a,
+            k: p.k(),
+            a: p.a(),
             s1,
             s2,
             subtrees_per_tree,
         };
         let wots_sign_params = WotsSignParams {
             num_layers: total_trees as u32,
-            d: p.d,
+            d: p.d(),
             wots_len: wots_len as u32,
         };
 
@@ -1219,7 +1219,7 @@ impl MetalSigner {
             }
         }
 
-        let fors1_tgs = (num_sigs as u32) * p.k * subtrees_per_tree;
+        let fors1_tgs = (num_sigs as u32) * p.k() * subtrees_per_tree;
         let fors1_tg_x = 1u32 << (s1 - 1);
         let fors1_tg_mem = fors1_tg_x * (N as u32);
         unsafe {
@@ -1265,7 +1265,7 @@ impl MetalSigner {
         }
 
         if s2 > 0 {
-            let fors2_tgs = (num_sigs as u32) * p.k;
+            let fors2_tgs = (num_sigs as u32) * p.k();
             let fors2_tg_x = 1u32 << (s2 - 1);
             let fors2_tg_mem = fors2_tg_x * (N as u32);
             unsafe {
@@ -1445,7 +1445,7 @@ fn shake_h_msg<const N: usize>(
     input.extend_from_slice(pk_seed);
     input.extend_from_slice(pk_root);
     input.extend_from_slice(msg);
-    let mut out = vec![0u8; p.m];
+    let mut out = vec![0u8; p.m()];
     shake256(&input, &mut out);
     out
 }
@@ -1466,7 +1466,7 @@ fn digest_tree(p: &Params, digest: &[u8]) -> u64 {
 
 fn digest_leaf(p: &Params, digest: &[u8]) -> u32 {
     let lo = p.md_bytes() + p.tree_bytes();
-    (to_int(&digest[lo..lo + p.leaf_bytes()]) & ((1u64 << p.hp) - 1)) as u32
+    (to_int(&digest[lo..lo + p.leaf_bytes()]) & ((1u64 << p.hp()) - 1)) as u32
 }
 
 fn choose_tg_size(pipe: &MetalPipeline, total_threads: u32) -> u32 {

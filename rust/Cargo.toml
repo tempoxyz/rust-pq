@@ -9,6 +9,12 @@ description = "SLH-DSA with SHA-2 and SHAKE (FIPS 205, all twelve parameter sets
 name = "slhdsa"
 
 [features]
+# Makes the generic layer public: the functions that take a parameter set as a
+# `Params` value and its hash length as the const generic `N` (which must agree),
+# and the building blocks of the scheme (WOTS+, FORS, XMSS, the hypertree, the
+# tweakable hashes), which take slices whose lengths their callers guarantee.
+# For the RustCrypto-style adapter (../compat), the benchmarks and the tests.
+hazmat = []
 # Opt-in, off by default: compute SHA-256 with the ARMv8 SHA-256 instructions
 # and SHA-512 with the ARMv8.2 SHA-512 instructions, each when the CPU has
 # them (tested separately at run time; AArch64; a no-op elsewhere). Adds the
@@ -31,6 +37,8 @@ sha2-platform = { package = "sha2", version = "0.11", default-features = false, 
 sha2-platform = { package = "sha2", version = "0.11", default-features = false, optional = true }
 
 [dev-dependencies]
+# The tests also exercise the generic layer.
+slhdsa = { path = ".", features = ["hazmat"] }
 serde_json = "1"
 hex = "0.4"
 sha2 = { version = "0.10", features = ["compress"] }
@@ -41,6 +49,7 @@ sha3 = "0.11"
 upstream = { package = "slh-dsa", version = "=0.2.0-rc.5" }
 signature = "3"
 pkcs8 = { version = "0.11", features = ["alloc"] }
+proptest = { version = "1", default-features = false, features = ["std"] }
 
 [[bench]]
 name = "platforms"

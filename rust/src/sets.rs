@@ -178,7 +178,7 @@ macro_rules! parameter_set {
                 }
             }
 
-            /// The interface to use (see [`crate::api`]), at this parameter set.
+            /// The interface to use, at this parameter set: typed keys are [`crate::SigningKey`] and [`crate::VerifyingKey`].
             pub mod api {
                 pub use super::{keygen, public_key, sign, sign_deterministic, verify};
             }

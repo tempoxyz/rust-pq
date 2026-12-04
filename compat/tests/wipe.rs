@@ -206,9 +206,9 @@ fn secrets<const N: usize>(p: &Params, case: &Case, sig: &[u8]) -> Vec<(String, 
     let md = &digest[0..md_len];
     let idx_tree = to_int(&digest[md_len..md_len + p.tree_bytes()]) & (u64::MAX >> (64 - p.tree_bits()));
     let lo = md_len + p.tree_bytes();
-    let idx_leaf = (to_int(&digest[lo..lo + p.leaf_bytes()]) & ((1u64 << p.hp) - 1)) as u32;
+    let idx_leaf = (to_int(&digest[lo..lo + p.leaf_bytes()]) & ((1u64 << p.hp()) - 1)) as u32;
     let fors_adrs = Adrs::new().with_tree(idx_tree).with_type(FORS_TREE).with_keypair(idx_leaf);
-    let (k, a) = (p.k, p.a);
+    let (k, a) = (p.k(), p.a());
     let indices = base_2b(md, a, k as usize);
 
     // FORS: the revealed secret value must be the one in the signature (this

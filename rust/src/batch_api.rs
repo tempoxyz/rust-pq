@@ -96,38 +96,46 @@ where
     all_ok.load(Ordering::Relaxed) && accepted.load(Ordering::Relaxed) == items.len()
 }
 
+hazmat! {
 /// Verify a batch of SHA-2 SLH-DSA signatures in parallel, returning one `bool`
 /// verdict per input item in matching order.
-pub fn verify_batch_sha2<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) -> Vec<bool> {
+fn verify_batch_sha2<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) -> Vec<bool> {
     verify_batch_with(items, |item| {
         item.pk.len() == 2 * N && crate::api::verify::<N>(p, item.msg, item.sig, item.ctx, item.pk)
     })
 }
+}
 
+hazmat! {
 /// Verify a batch of SHA-2 SLH-DSA signatures in parallel, returning `true` iff
 /// every signature is valid (short-circuiting on the first invalid item).
-pub fn verify_batch_all_sha2<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) -> bool {
+fn verify_batch_all_sha2<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) -> bool {
     verify_batch_all_with(items, |item| {
         item.pk.len() == 2 * N && crate::api::verify::<N>(p, item.msg, item.sig, item.ctx, item.pk)
     })
 }
+}
 
+hazmat! {
 /// Verify a batch of SHAKE SLH-DSA signatures in parallel, returning one `bool`
 /// verdict per input item in matching order.
-pub fn verify_batch_shake<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) -> Vec<bool> {
+fn verify_batch_shake<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) -> Vec<bool> {
     verify_batch_with(items, |item| {
         item.pk.len() == 2 * N
             && crate::shake::api::verify::<N>(p, item.msg, item.sig, item.ctx, item.pk)
     })
 }
+}
 
+hazmat! {
 /// Verify a batch of SHAKE SLH-DSA signatures in parallel, returning `true` iff
 /// every signature is valid (short-circuiting on the first invalid item).
-pub fn verify_batch_all_shake<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) -> bool {
+fn verify_batch_all_shake<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) -> bool {
     verify_batch_all_with(items, |item| {
         item.pk.len() == 2 * N
             && crate::shake::api::verify::<N>(p, item.msg, item.sig, item.ctx, item.pk)
     })
+}
 }
 
 macro_rules! set_batch_verify {

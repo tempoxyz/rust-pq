@@ -8,6 +8,9 @@ pub(super) fn subtree<const N: usize>(
     seed: &Seed<N>,
     adrs: Adrs,
 ) -> [u8; N] {
+    // The callers (inside the crate) only ask for nodes whose leaves are 32-bit
+    // indices: the leaf indices below are computed in u32.
+    debug_assert!(height < 32 && ((index as u64 + 1) << height) <= 1u64 << 32, "fors node index out of range");
     let n = 1usize << height;
     let mut nodes = [[0u8; N]; BATCH];
     crate::sha256::x86::fors_leaves(&seed.state, sk_seed, adrs, index << height, &mut nodes[..n]);

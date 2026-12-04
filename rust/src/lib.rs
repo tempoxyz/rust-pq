@@ -14,6 +14,18 @@
 //! single-set crate: `sha2_128s::api::keygen`, `sha2_128s::slh_sign_internal`,
 //! `sha2_128s::encoding::pkcs8_encode`, ….
 //!
+//! # Interface
+//!
+//! The parameter sets are the types [`Sha2_128s`] … [`Shake256f`], the only
+//! implementations of the sealed trait [`ParameterSet`]. [`SigningKey`],
+//! [`VerifyingKey`] and [`Signature`] hold byte arrays of their set's
+//! lengths; bytes from outside are parsed into them once (`TryFrom<&[u8]>`,
+//! which fails on a wrong length), and nothing after that checks a length.
+//! The modules `sha2_128s` … `shake_256f` offer the same functions on fixed-size
+//! byte arrays. The generic functions, which take a set as a [`params::Params`]
+//! value and its hash length as a const generic, and the building blocks of the
+//! scheme are public only with the `hazmat` feature.
+//!
 //! The opt-in `parallel` configuration uses the standard library to share
 //! signature work across CPU threads on hosted systems.
 //!
@@ -33,6 +45,9 @@
 //! are differentially tested. The proofs cover the default and `hw-sha2` builds.
 #![cfg_attr(not(feature = "hw-sha2"), forbid(unsafe_code))]
 #![cfg_attr(feature = "hw-sha2", deny(unsafe_code))]
+// Without `hazmat`, the generic layer is reached only through the per-set modules,
+// and parts of it (the adapter's functions, for `../compat`) not at all.
+#![cfg_attr(not(feature = "hazmat"), allow(dead_code, unused_imports))]
 #![no_std]
 
 extern crate alloc;
@@ -65,15 +80,32 @@ macro_rules! shake_only {
     ($($item:tt)*) => {};
 }
 
-pub mod adapter;
-pub mod address;
-pub mod api;
+// Items whose correct use depends on the caller: the functions generic over a
+// parameter set, which take the set as a `Params` value and its hash length as
+// the const generic `N` (the two must agree), and the building blocks of the
+// scheme, which take slices whose lengths their callers guarantee. They are
+// public only with the `hazmat` feature; otherwise the crate's interface is
+// the per-set modules, whose types fix every length.
+#[cfg(feature = "hazmat")]
+macro_rules! hazmat {
+    ($(#[$m:meta])* mod $name:ident;) => { $(#[$m])* pub mod $name; };
+    ($(#[$m:meta])* fn $($rest:tt)*) => { $(#[$m])* pub fn $($rest)* };
+}
+#[cfg(not(feature = "hazmat"))]
+macro_rules! hazmat {
+    ($(#[$m:meta])* mod $name:ident;) => { $(#[$m])* pub(crate) mod $name; };
+    ($(#[$m:meta])* fn $($rest:tt)*) => { $(#[$m])* pub(crate) fn $($rest)* };
+}
+
+hazmat! { mod adapter; }
+hazmat! { mod address; }
+hazmat! { mod api; }
 #[cfg(all(feature = "parallel", not(target_os = "none")))]
 pub mod batch_api;
 pub mod encoding;
-pub mod fors;
-pub mod hash;
-pub mod ht;
+hazmat! { mod fors; }
+hazmat! { mod hash; }
+hazmat! { mod ht; }
 pub mod params;
 #[cfg(all(feature = "parallel", not(target_os = "none")))]
 pub(crate) mod pool;
@@ -82,10 +114,11 @@ pub mod sha256;
 pub mod sha512;
 pub mod shake;
 pub mod shake256;
-pub mod slh;
-pub mod util;
-pub mod wots;
-pub mod xmss;
+hazmat! { mod slh; }
+pub mod typed;
+hazmat! { mod util; }
+hazmat! { mod wots; }
+hazmat! { mod xmss; }
 #[cfg(feature = "platform-sha2")]
 pub mod cache;
 #[cfg(feature = "platform-sha2")]
@@ -99,3 +132,8 @@ pub use prehash::PreHash;
 pub use sets::{sha2_128f, sha2_128s, sha2_192f, sha2_192s, sha2_256f, sha2_256s};
 
 pub use sets::{shake_128f, shake_128s, shake_192f, shake_192s, shake_256f, shake_256s};
+
+pub use typed::{
+    LengthError, ParameterSet, Sha2_128f, Sha2_128s, Sha2_192f, Sha2_192s, Sha2_256f, Sha2_256s, Shake128f, Shake128s,
+    Shake192f, Shake192s, Shake256f, Shake256s, Signature, SigningKey, VerifyingKey,
+};

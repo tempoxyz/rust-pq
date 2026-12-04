@@ -1,7 +1,7 @@
 #!/bin/sh
 # Rebuild the harness executable and check it matches the hash pinned in Harness/Elf.lean.
 set -eu
-cd "$(dirname "$0")/harness"
+cd "$(dirname "$0")/elf-harness"
 cargo build --release --locked
 elf=target/aarch64-unknown-none/release/slhdsa-harness
 want=$(grep -o 'sha256 "[0-9a-f]*"' ../Harness/Elf.lean | cut -d'"' -f2)

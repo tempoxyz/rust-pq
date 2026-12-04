@@ -4,7 +4,7 @@ host oracle, over all twelve parameter sets and the three operations, plus malfo
 import os, random, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ELF = os.path.join(HERE, "harness/target/aarch64-unknown-none/release/slhdsa-harness")
+ELF = os.path.join(HERE, "bin/slhdsa-harness.elf")  # the pinned binary the proofs are about
 ORACLE = os.path.join(HERE, "harness-oracle/target/release/harness-oracle")
 N = [16, 16, 24, 24, 32, 32] * 2
 SIG = {0: 7856, 1: 17088, 2: 16224, 3: 35664, 4: 29792, 5: 49856}
@@ -45,7 +45,7 @@ def main():
     script = []
     for i, (name, data) in enumerate(inputs):
         open(os.path.join(tmp, f"{i}.in"), "wb").write(data)
-        script.append(f"/e/slhdsa-harness < /t/{i}.in > /t/{i}.out; echo $? > /t/{i}.rc")
+        script.append(f"/e/{os.path.basename(ELF)} < /t/{i}.in > /t/{i}.out; echo $? > /t/{i}.rc")
     open(os.path.join(tmp, "run.sh"), "w").write("\n".join(script) + "\n")
     subprocess.run(["docker", "run", "--rm", "--platform", "linux/arm64",
                     "-v", f"{os.path.dirname(ELF)}:/e:ro", "-v", f"{tmp}:/t",

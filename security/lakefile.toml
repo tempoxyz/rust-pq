@@ -1,6 +1,6 @@
 name = "security"
 # Everything is a default target: `lake build` builds all of it (about 4 minutes from scratch).
-defaultTargets = ["Link", "Reduction", "E2E", "Ideal", "MLink", "MReduction", "ME2E", "MIdeal"]
+defaultTargets = ["Link", "Reduction", "E2E", "Ideal", "MLink", "MReduction", "ME2E", "MIdeal", "ShakeLink"]
 # Reuse the dependency checkouts (Mathlib cache included) of the VCVio clone.
 packagesDir = "../.tools/VCVio-upstream/.lake/packages"
 
@@ -58,3 +58,6 @@ name = "ME2E"
 # (slhdsa.sets.sha2_128s.*).
 [[lean_lib]]
 name = "MIdeal"
+
+[[lean_lib]]
+name = "ShakeLink"

@@ -63,7 +63,7 @@ Pieces 3 and 4 are small. If 6 stalls, piece 7 can still state the bound with th
 - [x] 2 problems (`MultiUserProblems.lean`)
 - [ ] 2b hybrid sanity lemmas
 - [x] 3 ITSR (`MultiUserItsr.lean`; adds `[Inhabited PkSeed]` for the dummy candidate)
-- [ ] 4 collision
+- [x] 4 collision (`MultiUserColl.lean`)
 - [ ] 5 open preimage
 - [ ] 6 WOTS
 - [ ] 7 headline

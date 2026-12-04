@@ -28,7 +28,7 @@ Pr[g2MU n A] ≤ Adv^ITSR(bItsrMU) + seedColl n
   targets are tagged with a user index, and a win on any instance counts. This is the same
   move as `listPrf` for the PRF terms. Each problem gets a sanity lemma `Adv^{n-X} ≤ n · Adv^X`
   (guess the instance and simulate the others), so the `n`-instance assumption is implied by the
-  single one. The tight value is that in the ROM/QROM analyses an `n`-instance problem with
+  single one (piece 2b). The tight value is that in the ROM/QROM analyses an `n`-instance problem with
   distinct seeds behaves like one instance with `n·T` targets.
 
 ## Reuse
@@ -44,7 +44,8 @@ reused unchanged, and each branch only needs a new adversary that serves all `n`
 | # | branch | content | depends on |
 |---|---|---|---|
 | 1 | `mu-tight/1-split` | `g2MUW` (game `G2` for `n` users with a win predicate over seeds, tables and output); the per-user transcript projection; `g2MU_le_events`: `Pr[g2MU] ≤ Σ` of the four per-user events. No assumption. Also this plan. | PR #11 |
-| 2 | `mu-tight/2-problems` | `n`-instance SM-DT-TCR, OpenPRE, UD, PRE (generic over the VCVio problem types); `Adv^{n-X} ≤ n · Adv^X`; `seedColl` and its bound | 1 |
+| 2 | `mu-tight/2-problems` | `n`-instance SM-DT-TCR, OpenPRE, UD, PRE as lifts of the VCVio problems through `thN` (so the VCVio games apply unchanged); `seedColl` and `seedColl_le` | 1 |
+| 2b | `mu-tight/2b-hybrid` | sanity lemmas `Adv^{n-X} ≤ n · Adv^X` (guess the instance, simulate the others). Not needed by the bound; it shows the `n`-instance assumption follows from the single one | 2 |
 | 3 | `mu-tight/3-itsr` | `bItsrMU`; ITSR branch `≤ Adv^ITSR + seedColl` | 1, 2 |
 | 4 | `mu-tight/4-coll` | `bTcrMU`; collision branch `≤ Adv^{n-TCR}`, pointwise from `findCollision_sound` | 2 |
 | 5 | `mu-tight/5-open` | `bOpenPreMU`; FORS open-preimage branch, the hidden-leaf embedding per user | 2 |
@@ -59,7 +60,8 @@ Pieces 3 and 4 are small. If 6 stalls, piece 7 can still state the bound with th
 
 - [x] PRF hops (`MultiUserPrfHop.lean`, `MultiUserPrfMsgHop.lean`)
 - [x] 1 split (`MultiUserSplit.lean`)
-- [ ] 2 problems
+- [x] 2 problems (`MultiUserProblems.lean`)
+- [ ] 2b hybrid sanity lemmas
 - [ ] 3 ITSR
 - [ ] 4 collision
 - [ ] 5 open preimage

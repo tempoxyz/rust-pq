@@ -26,6 +26,15 @@
 //! value and its hash length as a const generic, and the building blocks of the
 //! scheme are public only with the `hazmat` feature.
 //!
+//! # The `hazmat` feature
+//!
+//! With `hazmat`, the generic layer is public. Its functions take **unchecked
+//! slices**: `N` must equal the set's `n`, and every slice must have the length
+//! its documentation gives; otherwise a function panics or computes on the
+//! wrong bytes. It is meant for the crates of this workspace (`../compat`,
+//! `../metal`, the benchmarks and the tests), which pass arrays of the right
+//! lengths. Other code should use the typed interface above.
+//!
 //! The opt-in `parallel` configuration uses the standard library to share
 //! signature work across CPU threads on hosted systems.
 //!

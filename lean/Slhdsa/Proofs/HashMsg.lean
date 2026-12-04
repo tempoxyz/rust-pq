@@ -1,4 +1,4 @@
-import Slhdsa.Proofs.Hash
+import Slhdsa.Proofs.Stream
 open Aeneas Aeneas.Std Result
 
 /-! `PRF_msg` (HMAC) and `H_msg` (MGF1 of the inner hash). -/
@@ -160,10 +160,10 @@ theorem prf_msg_loop0_spec {N : Usize} (hN : N.val ≤ 32) (sk_prf : Array U8 N)
       List.replicate (64 - i.val) 54#u8)
     (hout : opad.val = ((padKey sk_prf).map (· ^^^ 92#u8)).take i.val ++
       List.replicate (64 - i.val) 92#u8) :
-    hash.prf_msg_loop0 sk_prf ipad opad i ⦃ r =>
+    hash.PrfMsg.begin_loop0 sk_prf ipad opad i ⦃ r =>
       r.1.val = (padKey sk_prf).map (· ^^^ 54#u8) ∧ r.2.val = (padKey sk_prf).map (· ^^^ 92#u8) ⦄ := by
   have hKl : (padKey sk_prf).length = 64 := by simp [padKey]; omega
-  unfold hash.prf_msg_loop0
+  unfold hash.PrfMsg.begin_loop0
   apply loop.spec_decr_nat
     (measure := fun (q : Array U8 64#usize × Array U8 64#usize × Usize) => N.val - q.2.2.val)
     (inv := fun q => q.2.2.val ≤ N.val ∧
@@ -172,7 +172,7 @@ theorem prf_msg_loop0_spec {N : Usize} (hN : N.val ≤ 32) (sk_prf : Array U8 N)
       q.2.1.val = ((padKey sk_prf).map (· ^^^ 92#u8)).take q.2.2.val ++
         List.replicate (64 - q.2.2.val) 92#u8)
   · rintro ⟨ipad, opad, i⟩ ⟨hi, hin, hout⟩
-    simp only [hash.prf_msg_loop0.body]
+    simp only [hash.PrfMsg.begin_loop0.body]
     simp only at hi hin hout
     split
     · rename_i hlt
@@ -215,10 +215,10 @@ theorem prf_msg_loop1_spec {N : Usize} (hN : N.val ≤ 32) (sk_prf : Array U8 N)
       List.replicate (128 - i.val) 54#u8)
     (hout : opad.val = ((padKey512 sk_prf).map (· ^^^ 92#u8)).take i.val ++
       List.replicate (128 - i.val) 92#u8) :
-    hash.prf_msg_loop1 sk_prf ipad opad i ⦃ r =>
+    hash.PrfMsg.begin_loop1 sk_prf ipad opad i ⦃ r =>
       r.1.val = (padKey512 sk_prf).map (· ^^^ 54#u8) ∧ r.2.val = (padKey512 sk_prf).map (· ^^^ 92#u8) ⦄ := by
   have hKl : (padKey512 sk_prf).length = 128 := by simp [padKey512]; omega
-  unfold hash.prf_msg_loop1
+  unfold hash.PrfMsg.begin_loop1
   apply loop.spec_decr_nat
     (measure := fun (q : Array U8 128#usize × Array U8 128#usize × Usize) => N.val - q.2.2.val)
     (inv := fun q => q.2.2.val ≤ N.val ∧
@@ -227,7 +227,7 @@ theorem prf_msg_loop1_spec {N : Usize} (hN : N.val ≤ 32) (sk_prf : Array U8 N)
       q.2.1.val = ((padKey512 sk_prf).map (· ^^^ 92#u8)).take q.2.2.val ++
         List.replicate (128 - q.2.2.val) 92#u8)
   · rintro ⟨ipad, opad, i⟩ ⟨hi, hin, hout⟩
-    simp only [hash.prf_msg_loop1.body]
+    simp only [hash.PrfMsg.begin_loop1.body]
     simp only at hi hin hout
     split
     · rename_i hlt
@@ -301,6 +301,180 @@ theorem fin512 (X : Spec.Bytes) (hX : X.length = 64) :
 theorem take_drop0 (l : Spec.Bytes) (k : Nat) (h : l.length = k) : (List.drop 0 l).take k = l := by
   rw [List.drop_zero, List.take_of_length_le (by omega)]
 
+
+/-- The SHA-256 HMAC key blocks of `PRF_msg`. -/
+def ipad256 {N : Usize} (sk_prf : Array U8 N) : Spec.Bytes :=
+  (bytes sk_prf.val ++ List.replicate (64 - N.val) 0#8).map (· ^^^ 0x36#8)
+def opad256 {N : Usize} (sk_prf : Array U8 N) : Spec.Bytes :=
+  (bytes sk_prf.val ++ List.replicate (64 - N.val) 0#8).map (· ^^^ 0x5c#8)
+/-- The SHA-512 HMAC key blocks of `PRF_msg`. -/
+def ipad512 {N : Usize} (sk_prf : Array U8 N) : Spec.Bytes :=
+  (bytes sk_prf.val ++ List.replicate (128 - N.val) 0#8).map (· ^^^ 0x36#8)
+def opad512 {N : Usize} (sk_prf : Array U8 N) : Spec.Bytes :=
+  (bytes sk_prf.val ++ List.replicate (128 - N.val) 0#8).map (· ^^^ 0x5c#8)
+
+/-- `s` is the `PRF_msg` stream of the key `sk_prf` after the text `X` (`opt_rand` and the
+message so far): the inner hash resumed after the inner key block, and the outer state after
+the outer key block. -/
+def PrfHolds {N : Usize} (s : hash.PrfMsg N) (sk_prf : Array U8 N) (X : Spec.Bytes) : Prop :=
+  if N.val = 16 then
+    Holds256 s.inner256 (Spec.SHA256.compress Spec.SHA256.H0 (ipad256 sk_prf)) 64 X ∧
+      wv s.outer256.val = Spec.SHA256.compress Spec.SHA256.H0 (opad256 sk_prf)
+  else
+    S512.Holds512 s.inner512 (Spec.SHA512.compress Spec.SHA512.H0 (ipad512 sk_prf)) 128 X ∧
+      S512.wv s.outer512.val = Spec.SHA512.compress Spec.SHA512.H0 (opad512 sk_prf)
+
+theorem PrfMsg.begin_spec {N : Usize} (hN : NOk N) (sk_prf opt_rand : Array U8 N) :
+    hash.PrfMsg.begin sk_prf opt_rand ⦃ s => PrfHolds s sk_prf (bytes opt_rand.val) ⦄ := by
+  unfold hash.PrfMsg.begin
+  have hN32 := hN.le32
+  split
+  · rename_i h16
+    have hn : N.val = 16 := by scalar_tac
+    step with prf_msg_loop0_spec as ⟨ipad1, opad1, hin, hout⟩
+    · simp [Array.repeat_val]
+    · simp [Array.repeat_val]
+    have hIl : bytes ipad1.val = ipad256 sk_prf := by
+      rw [hin, bytes_map_xor, show U8.bv 54#u8 = 0x36#8 by decide]; simp [padKey, bytes, ipad256]
+    have hOl : bytes opad1.val = opad256 sk_prf := by
+      rw [hout, bytes_map_xor, show U8.bv 92#u8 = 0x5c#8 by decide]; simp [padKey, bytes, opad256]
+    step as ⟨ s, s_post ⟩
+    step as ⟨ a, a_post ⟩
+    step as ⟨ inner, inner_post ⟩
+    step as ⟨ s1, s1_post ⟩
+    step with Sha256Stream.absorb_spec inner _ _ [] inner_post s1 (by simp; scalar_tac) as ⟨ inner1, inner1_post ⟩
+    step as ⟨ s2, s2_post ⟩
+    step as ⟨ a1, a1_post ⟩
+    step as ⟨ ss, ss_post ⟩
+    simp only [PrfHolds, hn, ite_true]
+    have e1 : wv a.val = Spec.SHA256.compress Spec.SHA256.H0 (ipad256 sk_prf) := by
+      rw [a_post, s_post, Array.val_to_slice, take_drop0 _ _ (by rw [hIl]; simp [ipad256]; omega),
+        hIl, H0_eq]
+    refine ⟨?_, ?_⟩
+    · rw [← e1]; simpa [s1_post] using inner1_post
+    · rw [a1_post, s2_post, Array.val_to_slice, take_drop0 _ _ (by rw [hOl]; simp [opad256]; omega),
+        hOl, H0_eq]
+  · rename_i h16
+    have hn : N.val ≠ 16 := fun h => h16 (by scalar_tac)
+    step with prf_msg_loop1_spec as ⟨ipad1, opad1, hin, hout⟩
+    · simp [Array.repeat_val]
+    · simp [Array.repeat_val]
+    have hIl : bytes ipad1.val = ipad512 sk_prf := by
+      rw [hin, bytes_map_xor, show U8.bv 54#u8 = 0x36#8 by decide]; simp [padKey512, bytes, ipad512]
+    have hOl : bytes opad1.val = opad512 sk_prf := by
+      rw [hout, bytes_map_xor, show U8.bv 92#u8 = 0x5c#8 by decide]; simp [padKey512, bytes, opad512]
+    step as ⟨ s, s_post ⟩
+    step as ⟨ a, a_post ⟩
+    step as ⟨ inner, inner_post ⟩
+    step as ⟨ s1, s1_post ⟩
+    step with S512.Sha512Stream.absorb_spec inner _ _ [] inner_post s1 (by simp; scalar_tac) as ⟨ inner1, inner1_post ⟩
+    step as ⟨ ss, ss_post ⟩
+    step as ⟨ s2, s2_post ⟩
+    step as ⟨ a3, a3_post ⟩
+    simp only [PrfHolds, hn, ite_false]
+    have e1 : S512.wv a.val = Spec.SHA512.compress Spec.SHA512.H0 (ipad512 sk_prf) := by
+      rw [a_post, s_post, Array.val_to_slice, take_drop0 _ _ (by rw [hIl]; simp [ipad512]; omega),
+        hIl, S512.H0_eq]
+    refine ⟨?_, ?_⟩
+    · rw [← e1]; simpa [s1_post] using inner1_post
+    · rw [a3_post, s2_post, Array.val_to_slice, take_drop0 _ _ (by rw [hOl]; simp [opad512]; omega),
+        hOl, S512.H0_eq]
+
+theorem PrfMsg.absorb_spec {N : Usize} (s : hash.PrfMsg N) (sk_prf : Array U8 N) (X : Spec.Bytes)
+    (h : PrfHolds s sk_prf X) (m : Slice U8)
+    (hmax : X.length + m.length + (if N.val = 16 then 128 else 256) ≤ Usize.max) :
+    hash.PrfMsg.absorb s m ⦃ s' => PrfHolds s' sk_prf (X ++ bytes m.val) ⦄ := by
+  unfold hash.PrfMsg.absorb
+  split
+  · rename_i h16
+    have hn : N.val = 16 := by scalar_tac
+    simp only [PrfHolds, hn, ite_true] at h
+    obtain ⟨h1, h2⟩ := h
+    simp only [hn, ite_true] at hmax
+    step with Sha256Stream.absorb_spec _ _ _ _ h1 m (by omega) as ⟨ ss, ss_post ⟩
+    simp only [PrfHolds, hn, ite_true]
+    exact ⟨ss_post, h2⟩
+  · rename_i h16
+    have hn : N.val ≠ 16 := fun h => h16 (by scalar_tac)
+    simp only [PrfHolds, hn, ite_false] at h
+    obtain ⟨h1, h2⟩ := h
+    simp only [hn, ite_false] at hmax
+    step with S512.Sha512Stream.absorb_spec _ _ _ _ h1 m (by omega) as ⟨ ss, ss_post ⟩
+    simp only [PrfHolds, hn, ite_false]
+    exact ⟨ss_post, h2⟩
+
+
+theorem PrfMsg.finish_spec {N : Usize} (P : Spec.Params) [family : Fact (P.family = .sha2)]
+    (hPN : P.n = N.val) (hN : NOk N) (s : hash.PrfMsg N) (sk_prf : Array U8 N)
+    (R M : Spec.Bytes) (hRl : R.length = N.val) (h : PrfHolds s sk_prf (R ++ M))
+    (hm : Room M.length (msgSlack N.val)) :
+    hash.PrfMsg.finish s ⦃ out => bytes out.val = Spec.PRFmsg P (bytes sk_prf.val) R M ⦄ := by
+  unfold hash.PrfMsg.finish
+  have hN32 := hN.le32
+  have hRm := hm
+  simp only [Room, msgSlack] at hRm
+  have hkl : ¬ (bytes sk_prf.val).length > 64 := by simp; omega
+  have hkl' : ¬ (bytes sk_prf.val).length > 128 := by simp; omega
+  split
+  · rename_i h16
+    have hn : N.val = 16 := by scalar_tac
+    simp only [PrfHolds, hn, ite_true] at h
+    obtain ⟨h1, h2⟩ := h
+    simp only [hn, ite_true] at hRm
+    step with Sha256Stream.finish_spec _ _ _ _ h1 (by decide)
+      (by simp only [Room, List.length_append, hRl, hn]; omega) as ⟨ inner, inner_post ⟩
+    step*
+    all_goals try (simp; omega)
+    all_goals try (simp only [Slice.length, Array.repeat_val] at *; scalar_tac)
+    · have hfin : bytes fin3.val = padFrom 64 (bytes inner.val) := by
+        rw [fin3_post, fin2_post]
+        simp only [Array.set_val_eq, bytes_set]
+        rw [s_post2, s2_post, s1_post, Array.val_to_slice, Array.repeat_val,
+          setSlice_rep _ _ _ (by simp), bytes_append, bytes_replicate,
+          show (64#usize).val - inner.val.length = 32 by simp]
+        exact fin256 _ (by simp)
+      have hv : (Array.from_slice (Array.repeat N 0#u8) s5).val = s5.val :=
+        Array.from_slice_val _ _ (by scalar_tac)
+      rw [to_slice_mut_back_post, s6_post, hv, s5_post]
+      simp only [List.slice]
+      rw [s3_post, Array.val_to_slice, take_drop0 _ _ (by simp), hfin, h2] at a_post
+      rw [← hashFrom_one _ _ (by rw [← hfin]; simp)] at a_post
+      rw [← sha256_prefix64 _ _ (by simp [ipad256]; omega)] at inner_post
+      simp only [Array.val_to_slice, List.drop_zero, Nat.sub_zero, bytes_take, d_post, a_post]
+      rw [← sha256_prefix64 _ _ (by simp [opad256]; omega), inner_post]
+      have hNl : 64 - (bytes sk_prf.val).length = 64 - N.val := by simp
+      simp only [Spec.PRFmsg, family.out, Spec.hmacSha256, hkl, ↓reduceIte, hPN, hn, hNl]
+      simp [ipad256, opad256, hn]
+  · rename_i h16
+    have hn : N.val ≠ 16 := fun h => h16 (by scalar_tac)
+    simp only [PrfHolds, hn, ite_false] at h
+    obtain ⟨h1, h2⟩ := h
+    simp only [hn, ite_false] at hRm
+    step with S512.Sha512Stream.finish_spec _ _ _ _ h1
+      (by simp only [List.length_append, hRl]; omega) as ⟨ inner, inner_post ⟩
+    step*
+    all_goals try (simp; omega)
+    all_goals try (simp only [Slice.length, Array.repeat_val] at *; scalar_tac)
+    · have hfin : bytes fin3.val = S512.padFrom 128 (bytes inner.val) := by
+        rw [fin3_post, fin2_post]
+        simp only [Array.set_val_eq, bytes_set]
+        rw [s_post2, s2_post, s1_post, Array.val_to_slice, Array.repeat_val,
+          setSlice_rep _ _ _ (by simp), bytes_append, bytes_replicate,
+          show (128#usize).val - inner.val.length = 64 by simp]
+        exact fin512 _ (by simp)
+      have hv : (Array.from_slice (Array.repeat N 0#u8) s5).val = s5.val :=
+        Array.from_slice_val _ _ (by scalar_tac)
+      rw [to_slice_mut_back_post, s6_post, hv, s5_post]
+      simp only [List.slice]
+      rw [s3_post, Array.val_to_slice, take_drop0 _ _ (by simp), hfin, h2] at a_post
+      rw [← hashFrom512_one _ _ (by rw [← hfin]; simp)] at a_post
+      rw [← S512.sha512_prefix128 _ _ (by simp [ipad512]; omega)] at inner_post
+      simp only [Array.val_to_slice, List.drop_zero, Nat.sub_zero, bytes_take, d_post, a_post]
+      rw [← S512.sha512_prefix128 _ _ (by simp [opad512]; omega), inner_post]
+      have hNl : 128 - (bytes sk_prf.val).length = 128 - N.val := by simp
+      simp only [Spec.PRFmsg, family.out, Spec.hmacSha512, hkl', ↓reduceIte, hPN, hn, hNl]
+      simp [ipad512, opad512]
+
 @[step]
 theorem prf_msg_spec {N : Usize} (P : Spec.Params) [family : Fact (P.family = .sha2)] (hPN : P.n = N.val) (hN : NOk N)
     (sk_prf opt_rand : Array U8 N) (m : Slice U8) (hm : Room m.length (msgSlack N.val)) :
@@ -310,88 +484,12 @@ theorem prf_msg_spec {N : Usize} (P : Spec.Params) [family : Fact (P.family = .s
   have hN32 := hN.le32
   have hR := hm
   simp only [Room, msgSlack] at hR
-  let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
-  let* ⟨ buf, buf_post, buf_len ⟩ ← hash_extend_from_slice_u8_spec
-  let* ⟨ buf1, buf1_post, buf1_len ⟩ ← hash_extend_from_slice_u8_spec
-  · have : buf.length = N.val := by simp [buf_len, s_post]
-    split at hR <;> scalar_tac
-  have hl : buf1.length = N.val + m.length := by
-    simp [buf1_len, buf_len, s_post]
-  have hbuf : bytes buf1.val = bytes opt_rand.val ++ bytes m.val := by
-    simp [buf1_post, buf_post, s_post]
-  have hkl : ¬ (bytes sk_prf.val).length > 64 := by simp; omega
-  have hkl' : ¬ (bytes sk_prf.val).length > 128 := by simp; omega
-  have e54 : (54#u8).bv = 0x36#8 := by decide
-  have e92 : (92#u8).bv = 0x5c#8 := by decide
-  split
-  · rename_i h16
-    have hn : N.val = 16 := by scalar_tac
-    simp only [hn, if_true] at hR
-    step with prf_msg_loop0_spec as ⟨ipad1, opad1, hin, hout⟩
-    · simp [Array.repeat_val]
-    · simp [Array.repeat_val]
-    have hIl : bytes ipad1.val = (bytes sk_prf.val ++ List.replicate (64 - N.val) 0#8).map (· ^^^ 0x36#8) := by
-      rw [hin, bytes_map_xor, show U8.bv 54#u8 = 0x36#8 by decide]; simp [padKey, bytes]
-    have hOl : bytes opad1.val = (bytes sk_prf.val ++ List.replicate (64 - N.val) 0#8).map (· ^^^ 0x5c#8) := by
-      rw [hout, bytes_map_xor, show U8.bv 92#u8 = 0x5c#8 by decide]; simp [padKey, bytes]
-    step*
-    all_goals try (simp only [Room, vec_deref_length, hl]; scalar_tac)
-    all_goals try (simp; omega)
-    all_goals try (simp only [Slice.length, s8_post, Array.repeat_val, List.length_replicate] at s9_post1 ⊢; scalar_tac)
-    · have hfin : bytes fin3.val = padFrom 64 (bytes inner.val) := by
-        rw [fin3_post, fin2_post]
-        simp only [Array.set_val_eq, bytes_set]
-        rw [s4_post2, s6_post, s5_post, Array.val_to_slice, Array.repeat_val,
-          setSlice_rep _ _ _ (by simp), bytes_append, bytes_replicate,
-          show (64#usize).val - inner.val.length = 32 by simp]
-        exact fin256 _ (by simp)
-      have hv : (Array.from_slice (Array.repeat N 0#u8) s9).val = s9.val :=
-        Array.from_slice_val _ _ (by scalar_tac)
-      simp only [to_slice_mut_back_post, s10_post, hv, s9_post, List.slice]
-      rw [s7_post, Array.val_to_slice, take_drop0 _ _ (by simp), hfin] at a_post
-      rw [s3_post, Array.val_to_slice, take_drop0 _ _ (by simp), H0_eq] at outer_state_post
-      rw [s1_post, Array.val_to_slice, take_drop0 _ _ (by simp), H0_eq] at inner_state_post
-      rw [outer_state_post, ← hashFrom_one _ _ (by rw [← hfin]; simp)] at a_post
-      rw [inner_state_post, ← sha256_prefix64 _ _ (by simp), vec_deref_val, hbuf] at inner_post
-      simp only [Array.val_to_slice, List.drop_zero, Nat.sub_zero, bytes_take, d_post, a_post]
-      rw [← sha256_prefix64 _ _ (by simp), inner_post]
-      have hNl : 64 - (bytes sk_prf.val).length = 64 - N.val := by simp
-      simp only [Spec.PRFmsg, family.out, Spec.hmacSha256, hkl, ↓reduceIte, hPN, hn, hNl]
-      rw [hIl, hOl, hn]
-  · rename_i h16
-    have hn : N.val ≠ 16 := fun h => h16 (by scalar_tac)
-    simp only [hn, if_false] at hR
-    step with prf_msg_loop1_spec as ⟨ipad1, opad1, hin, hout⟩
-    · simp [Array.repeat_val]
-    · simp [Array.repeat_val]
-    have hIl : bytes ipad1.val = (bytes sk_prf.val ++ List.replicate (128 - N.val) 0#8).map (· ^^^ 0x36#8) := by
-      rw [hin, bytes_map_xor, show U8.bv 54#u8 = 0x36#8 by decide]; simp [padKey512, bytes]
-    have hOl : bytes opad1.val = (bytes sk_prf.val ++ List.replicate (128 - N.val) 0#8).map (· ^^^ 0x5c#8) := by
-      rw [hout, bytes_map_xor, show U8.bv 92#u8 = 0x5c#8 by decide]; simp [padKey512, bytes]
-    step*
-    all_goals try (simp only [vec_deref_length, hl]; scalar_tac)
-    all_goals try (simp; omega)
-    all_goals try (simp only [Slice.length, s8_post, Array.repeat_val, List.length_replicate] at s9_post1 ⊢; scalar_tac)
-    · have hfin : bytes fin3.val = S512.padFrom 128 (bytes inner.val) := by
-        rw [fin3_post, fin2_post]
-        simp only [Array.set_val_eq, bytes_set]
-        rw [s4_post2, s6_post, s5_post, Array.val_to_slice, Array.repeat_val,
-          setSlice_rep _ _ _ (by simp), bytes_append, bytes_replicate,
-          show (128#usize).val - inner.val.length = 64 by simp]
-        exact fin512 _ (by simp)
-      have hv : (Array.from_slice (Array.repeat N 0#u8) s9).val = s9.val :=
-        Array.from_slice_val _ _ (by scalar_tac)
-      simp only [to_slice_mut_back_post, s10_post, hv, s9_post, List.slice]
-      rw [s7_post, Array.val_to_slice, take_drop0 _ _ (by simp), hfin] at a_post
-      rw [s3_post, Array.val_to_slice, take_drop0 _ _ (by simp), S512.H0_eq] at outer_state_post
-      rw [s1_post, Array.val_to_slice, take_drop0 _ _ (by simp), S512.H0_eq] at inner_state_post
-      rw [outer_state_post, ← hashFrom512_one _ _ (by rw [← hfin]; simp)] at a_post
-      rw [inner_state_post, ← S512.sha512_prefix128 _ _ (by simp), vec_deref_val, hbuf] at inner_post
-      simp only [Array.val_to_slice, List.drop_zero, Nat.sub_zero, bytes_take, d_post, a_post]
-      rw [← S512.sha512_prefix128 _ _ (by simp), inner_post]
-      have hNl : 128 - (bytes sk_prf.val).length = 128 - N.val := by simp
-      simp only [Spec.PRFmsg, family.out, Spec.hmacSha512, hkl', ↓reduceIte, hPN, hn, hNl]
-      rw [hIl, hOl]
+  step with PrfMsg.begin_spec hN sk_prf opt_rand as ⟨ s, s_post ⟩
+  step with PrfMsg.absorb_spec s sk_prf _ s_post m
+    (by simp only [bytes_length, List.length]; split at hR <;> split <;> scalar_tac) as ⟨ s1, s1_post ⟩
+  step with PrfMsg.finish_spec P hPN hN s1 sk_prf (bytes opt_rand.val) (bytes m.val) (by simp) s1_post
+    (by simpa [Room] using hm) as ⟨ r, r_post ⟩
+  exact r_post
 
 /-- Four pieces written one after another into a zero block that they fill. -/
 theorem build4 {α} (A L R M : List α) (z : α) (K i j l : Nat) (hi : i = A.length)
@@ -401,76 +499,6 @@ theorem build4 {α} (A L R M : List α) (z : α) (K i j l : Nat) (hi : i = A.len
       A ++ L ++ R ++ M := by
   rw [build3 A L R z K i j hi hj (by omega), setSlice_app _ _ _ _ _ (by simp [hl]; omega) (by omega)]
   simp [show K - A.length - L.length - R.length - M.length = 0 by omega]
-
-/-- The inner hash of `H_msg` for `n = 16`: for a message of at least
-`64 − 3n` bytes the first block is assembled and the rest hashed in place;
-the result is SHA-256 either way. -/
-@[step]
-theorem h_msg_inner256_spec {N : Usize} (hN : 3 * N.val ≤ 64) (r pk_seed pk_root : Array U8 N)
-    (m : Slice U8) (hm : Room (3 * N.val + m.length) 72) :
-    hash.h_msg_inner256 r pk_seed pk_root m ⦃ d =>
-      bytes d.val = Spec.sha256
-        (bytes r.val ++ bytes pk_seed.val ++ bytes pk_root.val ++ bytes m.val) ⦄ := by
-  unfold hash.h_msg_inner256
-  have hR := hm
-  simp only [Room] at hR
-  have hrl : r.val.length = N.val := by simp
-  have hsl : pk_seed.val.length = N.val := by simp
-  have hol : pk_root.val.length = N.val := by simp
-  let* ⟨ i, i_post ⟩ ← Usize.mul_spec
-  let* ⟨ head, head_post ⟩ ← Usize.sub_spec
-  split
-  · rename_i hge
-    step*
-    all_goals try (subst_vars; scalar_tac)
-    have hb4 : (index_mut_back3 s11).val = r.val ++ pk_seed.val ++ pk_root.val ++ m.val.take head.val := by
-      rw [s9_post2, s11_post, s10_post, s6_post2, s8_post, s7_post, s3_post2, s5_post, s4_post,
-        s_post2, s2_post, s1_post, Array.val_to_slice, Array.val_to_slice, Array.val_to_slice,
-        Array.repeat_val, build4 _ _ _ _ _ _ _ _ _ (by simp [hrl]) (by simp [hrl, hsl, i2_post]; omega)
-          (by simp [hrl, hsl, i_post]; omega) (by simp [hrl, hsl, hol, List.slice]; scalar_tac)]
-      simp [List.slice]
-    have hBl : (bytes (index_mut_back3 s11).val).length = 64 := by simp
-    rw [s12_post, Array.val_to_slice, take_drop0 _ _ hBl, H0_eq] at st_post
-    have hs13 : bytes s13.val = (bytes m.val).drop head.val := by
-      simp [s13_post, List.slice]
-    rw [d_post, st_post, hs13, ← sha256_prefix64 _ _ hBl, hb4]
-    simp only [bytes_append, bytes_take, List.append_assoc, List.take_append_drop]
-  · step*
-    simp [*, vec_deref_val]
-
-/-- The inner hash of `H_msg` for `n > 16`: for a message of at least
-`128 − 3n` bytes the first block is assembled and the rest hashed in place;
-the result is SHA-512 either way. -/
-@[step]
-theorem h_msg_inner512_spec {N : Usize} (hN : 3 * N.val ≤ 128) (r pk_seed pk_root : Array U8 N)
-    (m : Slice U8) (hm : 3 * N.val + m.length + 144 ≤ Usize.max) :
-    hash.h_msg_inner512 r pk_seed pk_root m ⦃ d =>
-      bytes d.val = Spec.sha512
-        (bytes r.val ++ bytes pk_seed.val ++ bytes pk_root.val ++ bytes m.val) ⦄ := by
-  unfold hash.h_msg_inner512
-  have hrl : r.val.length = N.val := by simp
-  have hsl : pk_seed.val.length = N.val := by simp
-  have hol : pk_root.val.length = N.val := by simp
-  let* ⟨ i, i_post ⟩ ← Usize.mul_spec
-  let* ⟨ head, head_post ⟩ ← Usize.sub_spec
-  split
-  · rename_i hge
-    step*
-    all_goals try (subst_vars; scalar_tac)
-    have hb4 : (index_mut_back3 s11).val = r.val ++ pk_seed.val ++ pk_root.val ++ m.val.take head.val := by
-      rw [s9_post2, s11_post, s10_post, s6_post2, s8_post, s7_post, s3_post2, s5_post, s4_post,
-        s_post2, s2_post, s1_post, Array.val_to_slice, Array.val_to_slice, Array.val_to_slice,
-        Array.repeat_val, build4 _ _ _ _ _ _ _ _ _ (by simp [hrl]) (by simp [hrl, hsl, i2_post]; omega)
-          (by simp [hrl, hsl, i_post]; omega) (by simp [hrl, hsl, hol, List.slice]; scalar_tac)]
-      simp [List.slice]
-    have hBl : (bytes (index_mut_back3 s11).val).length = 128 := by simp
-    rw [s12_post, Array.val_to_slice, take_drop0 _ _ hBl, S512.H0_eq] at st_post
-    have hs13 : bytes s13.val = (bytes m.val).drop head.val := by
-      simp [s13_post, List.slice]
-    rw [d_post, st_post, hs13, ← S512.sha512_prefix128 _ _ hBl, hb4]
-    simp only [bytes_append, bytes_take, List.append_assoc, List.take_append_drop]
-  · step*
-    simp [*, vec_deref_val]
 
 theorem nok_of_valid {N : Usize} (p : params.Params) (hv : (paramsS p).Valid) (hPN : p.n = N) :
     NOk N := by
@@ -493,6 +521,114 @@ theorem valid_m_le (p : params.Params) (hv : (paramsS p).Valid) : p.m.val ≤ 65
   have h9 : p.h.val / p.d.val ≤ p.h.val := Nat.div_le_self _ _
   omega
 
+
+/-- `s` is the `H_msg` stream after the text `X` (`R ‖ PK.seed ‖ PK.root` and the message so far). -/
+def HHolds {N : Usize} (s : hash.HMsg N) (X : Spec.Bytes) : Prop :=
+  if N.val = 16 then Holds256 s.inner256 Spec.SHA256.H0 0 X
+  else S512.Holds512 s.inner512 Spec.SHA512.H0 0 X
+
+theorem HMsg.begin_spec {N : Usize} (hN : NOk N) (r pk_seed pk_root : Array U8 N) :
+    hash.HMsg.begin r pk_seed pk_root ⦃ s =>
+      HHolds s (bytes r.val ++ bytes pk_seed.val ++ bytes pk_root.val) ∧ s.r = r ∧
+        s.pk_seed = pk_seed ⦄ := by
+  unfold hash.HMsg.begin
+  have hN32 := hN.le32
+  step as ⟨ i256, i256_post ⟩
+  step as ⟨ i512, i512_post ⟩
+  rw [H0_eq] at i256_post
+  rw [S512.H0_eq] at i512_post
+  split
+  · rename_i h16
+    have hn : N.val = 16 := by scalar_tac
+    step as ⟨ s, s_post ⟩
+    step with Sha256Stream.absorb_spec _ _ _ _ i256_post s (by simp [s_post]; scalar_tac) as ⟨ a1, a1_post ⟩
+    step as ⟨ s1, s1_post ⟩
+    step with Sha256Stream.absorb_spec _ _ _ _ a1_post s1 (by simp [s_post, s1_post]; scalar_tac) as ⟨ a2, a2_post ⟩
+    step as ⟨ s2, s2_post ⟩
+    step with Sha256Stream.absorb_spec _ _ _ _ a2_post s2 (by simp [s_post, s1_post, s2_post]; scalar_tac) as ⟨ a3, a3_post ⟩
+    simp only [HHolds, hn, ite_true, and_true]
+    simpa [s_post, s1_post, s2_post] using a3_post
+  · rename_i h16
+    have hn : N.val ≠ 16 := fun h => h16 (by scalar_tac)
+    step as ⟨ s, s_post ⟩
+    step with S512.Sha512Stream.absorb_spec _ _ _ _ i512_post s (by simp [s_post]; scalar_tac) as ⟨ a1, a1_post ⟩
+    step as ⟨ s1, s1_post ⟩
+    step with S512.Sha512Stream.absorb_spec _ _ _ _ a1_post s1 (by simp [s_post, s1_post]; scalar_tac) as ⟨ a2, a2_post ⟩
+    step as ⟨ s2, s2_post ⟩
+    step with S512.Sha512Stream.absorb_spec _ _ _ _ a2_post s2 (by simp [s_post, s1_post, s2_post]; scalar_tac) as ⟨ a3, a3_post ⟩
+    simp only [HHolds, hn, ite_false, and_true]
+    simpa [s_post, s1_post, s2_post] using a3_post
+
+theorem HMsg.absorb_spec {N : Usize} (s : hash.HMsg N) (X : Spec.Bytes) (h : HHolds s X)
+    (m : Slice U8) (hmax : X.length + m.length + (if N.val = 16 then 64 else 128) ≤ Usize.max) :
+    hash.HMsg.absorb s m ⦃ s' => HHolds s' (X ++ bytes m.val) ∧ s'.r = s.r ∧
+      s'.pk_seed = s.pk_seed ⦄ := by
+  unfold hash.HMsg.absorb
+  split
+  · rename_i h16
+    have hn : N.val = 16 := by scalar_tac
+    simp only [HHolds, hn, ite_true] at h
+    simp only [hn, ite_true] at hmax
+    step with Sha256Stream.absorb_spec _ _ _ _ h m (by omega) as ⟨ ss, ss_post ⟩
+    simp only [HHolds, hn, ite_true, and_self, and_true]
+    exact ss_post
+  · rename_i h16
+    have hn : N.val ≠ 16 := fun h => h16 (by scalar_tac)
+    simp only [HHolds, hn, ite_false] at h
+    simp only [hn, ite_false] at hmax
+    step with S512.Sha512Stream.absorb_spec _ _ _ _ h m (by omega) as ⟨ ss, ss_post ⟩
+    simp only [HHolds, hn, ite_false, and_self, and_true]
+    exact ss_post
+
+theorem HMsg.finish_spec {N : Usize} (p : params.Params) (hv : (paramsS p).Valid) (hPN : p.n = N)
+    (s : hash.HMsg N) (pk_root : Array U8 N) (M : Spec.Bytes)
+    (h : HHolds s (bytes s.r.val ++ bytes s.pk_seed.val ++ bytes pk_root.val ++ M))
+    (hm : Room M.length (msgSlack N.val)) :
+    hash.HMsg.finish s p ⦃ d =>
+      bytes d.val = Spec.Hmsg (paramsS p) (bytes s.r.val) (bytes s.pk_seed.val) (bytes pk_root.val) M ∧
+        d.length = p.m.val ⦄ := by
+  unfold hash.HMsg.finish
+  have hN := nok_of_valid p hv hPN
+  have hN32 := hN.le32
+  have hmle := valid_m_le p hv
+  have hpn : (paramsS p).n = N.val := by simp [hPN]
+  have hR := hm
+  simp only [Room, msgSlack] at hR
+  step as ⟨ s0, s0_post ⟩
+  step as ⟨ seed, seed_post, seed_len ⟩
+  step as ⟨ s1, s1_post ⟩
+  step as ⟨ seed1, seed1_post, seed1_len ⟩
+  split
+  · rename_i h16
+    have hn : N.val = 16 := by scalar_tac
+    simp only [HHolds, hn, ite_true] at h
+    simp only [hn, ite_true] at hR
+    step with Sha256Stream.finish_spec _ _ _ _ h (by decide) (by simp [Room]; omega) as ⟨ inner, inner_post ⟩
+    step as ⟨ s2, s2_post ⟩
+    step as ⟨ seed2, seed2_post, seed2_len ⟩
+    step with mgf1_sha256_spec as ⟨ d, d_post, d_len ⟩
+    · simp [Room, seed2_len, seed1_len, seed_len, s2_post, s1_post, s0_post]; scalar_tac
+    refine ⟨?_, d_len⟩
+    rw [d_post]
+    rw [padFrom_zero] at inner_post
+    have hi : bytes inner.val = Spec.sha256 (bytes s.r.val ++ bytes s.pk_seed.val ++ bytes pk_root.val ++ M) := inner_post
+    simp [Spec.Hmsg, hPN, hn, seed2_post, seed1_post, seed_post, s2_post, s1_post, s0_post, hi,
+      vec_deref_val]
+  · rename_i h16
+    have hn : N.val ≠ 16 := fun h => h16 (by scalar_tac)
+    simp only [HHolds, hn, ite_false] at h
+    simp only [hn, ite_false] at hR
+    step with S512.Sha512Stream.finish_spec _ _ _ _ h (by simp; omega) as ⟨ inner, inner_post ⟩
+    step as ⟨ s2, s2_post ⟩
+    step as ⟨ seed2, seed2_post, seed2_len ⟩
+    step with mgf1_sha512_spec as ⟨ d, d_post, d_len ⟩
+    refine ⟨?_, d_len⟩
+    rw [d_post]
+    rw [S512.padFrom_zero] at inner_post
+    have hi : bytes inner.val = Spec.sha512 (bytes s.r.val ++ bytes s.pk_seed.val ++ bytes pk_root.val ++ M) := inner_post
+    simp [Spec.Hmsg, hPN, hn, seed2_post, seed1_post, seed_post, s2_post, s1_post, s0_post, hi,
+      vec_deref_val]
+
 @[step]
 theorem h_msg_spec {N : Usize} (p : params.Params) (hv : (paramsS p).Valid) (hPN : p.n = N)
     (r pk_seed pk_root : Array U8 N) (m : Slice U8) (hm : Room m.length (msgSlack N.val)) :
@@ -502,24 +638,15 @@ theorem h_msg_spec {N : Usize} (p : params.Params) (hv : (paramsS p).Valid) (hPN
   unfold hash.h_msg
   have hN := nok_of_valid p hv hPN
   have hN32 := hN.le32
-  have hmle := valid_m_le p hv
-  have hpn : (paramsS p).n = N.val := by simp [hPN]
   have hR := hm
   simp only [Room, msgSlack] at hR
-  step*
-  all_goals try (simp only [Room, vec_deref_length] at *; split at hR <;> scalar_tac)
-  all_goals try (simp [Room, vec_deref_length, seed2_post1, seed1_post1, seed_post1, s2_post,
-    s1_post, s_post]; constructor <;> scalar_tac)
-  · have hn : N.val = 16 := by scalar_tac
-    refine ⟨?_, by assumption⟩
-    rw [d_post]
-    simp [Spec.Hmsg, hPN, hn, seed2_post, seed1_post, seed_post, s2_post, s1_post, s_post, inner_post,
-      vec_deref_val]
-  · have hn : N.val ≠ 16 := by
-      rename_i h _ _ _; intro h'; apply h; scalar_tac
-    refine ⟨?_, by assumption⟩
-    rw [d_post]
-    simp [Spec.Hmsg, hPN, hn, seed2_post, seed1_post, seed_post, s2_post, s1_post, s_post, inner_post,
-      vec_deref_val]
+  step with HMsg.begin_spec hN r pk_seed pk_root as ⟨ s, s_post, s_r, s_pk ⟩
+  step with HMsg.absorb_spec s _ s_post m
+    (by simp only [List.length_append, bytes_length]; split at hR <;> split <;> scalar_tac)
+    as ⟨ s1, s1_post, s1_r, s1_pk ⟩
+  step with HMsg.finish_spec p hv hPN s1 pk_root (bytes m.val)
+    (by rw [s1_r, s1_pk, s_r, s_pk]; exact s1_post) (by simpa using hm) as ⟨ d, d_post, d_len ⟩
+  rw [s1_r, s1_pk, s_r, s_pk] at d_post
+  exact ⟨d_post, d_len⟩
 
 end slhdsa

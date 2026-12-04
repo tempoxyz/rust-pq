@@ -2,6 +2,7 @@ import KeccakBin
 import Harness.Permute.Proof
 import Harness.Sponge.Ref
 import Harness.Sponge.Code
+import Harness.Sponge.Finish
 #print axioms KeccakBin.Code.permuteCode_eq_elf
 #print axioms KeccakBin.Code.permute_fetch_0x22e624
 #print axioms KeccakBin.Rot.rotl_rotl
@@ -21,3 +22,4 @@ import Harness.Sponge.Code
 #print axioms Harness.Permute.Proof.keccakF_spec
 #print axioms Harness.Sponge.finishRef_eq_spec
 #print axioms Harness.Sponge.Code.finish_hasCode
+#print axioms Harness.Sponge.Finish.finish_ok

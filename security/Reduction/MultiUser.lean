@@ -27,7 +27,9 @@ generations and the other users' signatures.
 The bound loses a factor `n` against the single-user bound.  This is the generic guessing
 argument and holds for every scheme; a tighter multi-user bound for SLH-DSA would use that each
 key has its own public seed `PK.seed`, so hash queries for different users are domain-separated.
-That argument is not formalized here.
+Its two PRF hops are formalized with one multi-user PRF advantage each
+(`Reduction/MultiUserPrfHop.lean`, `Reduction/MultiUserPrfMsgHop.lean`, `mu_prf_hops`); the hops
+after the multi-user game `G2` are not.
 -/
 
 open OracleComp OracleSpec ENNReal

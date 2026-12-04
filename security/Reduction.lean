@@ -105,3 +105,6 @@ import Reduction.Open.WotsCounts
 import Reduction.Open.WotsCountsSM
 import Reduction.Open.WotsCountsSamples
 import Reduction.Open.Wrappers
+import Reduction.GuardedColl
+import Reduction.Mixed
+import Reduction.MixedInternal

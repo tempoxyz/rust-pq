@@ -120,3 +120,5 @@ import Reduction.MultiUserProblems
 import Reduction.MultiUserItsr
 import Reduction.MultiUserColl
 import Reduction.MultiUserOpen
+import Reduction.WotsFinalOn
+import Reduction.WotsUDOn

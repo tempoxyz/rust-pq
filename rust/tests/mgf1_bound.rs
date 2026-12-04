@@ -1,66 +1,135 @@
-//! MGF1 (RFC 8017 B.2.1) output-length bound, for every MGF1 in the crate.
+//! MGF1 (RFC 8017 B.2.1) as the crate implements it, for both hash functions,
+//! and H_msg for each SHA-2 parameter set, compared with masks built from the
+//! `sha2` crate.
 //!
-//! A mask longer than 2^32 * hLen must be rejected before any hashing:
-//! otherwise the 32-bit counter either overflows (panicking for the largest
-//! valid lengths when overflow checks are on) or wraps and repeats the mask.
-//! Each call runs on its own thread with a deadline, so an implementation that
-//! starts hashing instead of rejecting fails here within seconds; this file is
-//! its own test binary, so such a runaway thread dies when the binary exits.
+//! RFC 8017 B.2.1 step 1 bounds the mask length by 2^32 * hLen. Longer
+//! requests panic with "mask too long" before any hashing; the check runs
+//! each such call on its own thread and waits for that panic with a deadline,
+//! which only bounds a call that starts producing the mask instead.
 
-use std::panic;
+use sha2::{Digest, Sha256, Sha512};
+use slhdsa::hash::{h_msg, mgf1_sha256, mgf1_sha512};
+use slhdsa::params::Params;
+use std::panic::catch_unwind;
 use std::sync::mpsc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 type Mgf1 = fn(&[u8], usize) -> Vec<u8>;
 
-const MGF1S: [(&str, Mgf1, u64); 2] = [
-    ("MGF1-SHA-256", slhdsa::hash::mgf1_sha256, 32),
-    ("MGF1-SHA-512", slhdsa::hash::mgf1_sha512, 64),
-];
+const SEED: &[u8] = b"mgf1 seed of an arbitrary length";
 
-/// Runs f(seed, len) on a thread; returns its panic message, or None if it
-/// returned normally or was still running after the deadline.
-fn rejection(f: Mgf1, len: usize) -> Option<String> {
-    let (tx, rx) = mpsc::channel();
-    thread::spawn(move || {
-        let r = panic::catch_unwind(|| f(&[0x5a; 80], len).len());
-        let _ = tx.send(r.err().map(|e| {
-            e.downcast_ref::<&str>()
-                .map(|s| s.to_string())
-                .or_else(|| e.downcast_ref::<String>().cloned())
-                .unwrap_or_default()
-        }));
-    });
-    rx.recv_timeout(Duration::from_secs(3)).ok().flatten()
+/// MGF1 built from the `sha2` crate: the first `len` bytes of
+/// `D(seed || 0) || D(seed || 1) || ...` with 4-byte big-endian counters.
+fn mgf1_reference<D: Digest>(seed: &[u8], len: usize) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut counter = 0u32;
+    while out.len() < len {
+        let mut d = D::new();
+        d.update(seed);
+        d.update(counter.to_be_bytes());
+        out.extend_from_slice(&d.finalize());
+        counter += 1;
+    }
+    out.truncate(len);
+    out
 }
 
-#[test]
-#[cfg(target_pointer_width = "64")]
-fn mgf1_rejects_masks_longer_than_2_pow_32_hlen_up_front() {
-    let mut failures = Vec::new();
-    for (name, f, hlen) in MGF1S {
-        let max = hlen << 32;
-        for len in [max + 1, max + hlen, 2 * max, usize::MAX as u64] {
-            match rejection(f, len as usize) {
-                Some(msg) if msg.contains("mask too long") => {}
-                other => failures.push(format!("{name} len {len}: {other:?}")),
+/// The lengths in `lens` for which `f` did not panic with "mask too long"
+/// within the deadline. All calls run concurrently, one thread each.
+fn not_rejected(f: Mgf1, lens: &[u64]) -> Vec<u64> {
+    let (tx, rx) = mpsc::channel();
+    for &len in lens {
+        let tx = tx.clone();
+        thread::spawn(move || {
+            let message = catch_unwind(|| f(&[0x5a; 80], len as usize)).err().map(|e| {
+                e.downcast_ref::<&str>()
+                    .map(|s| s.to_string())
+                    .or_else(|| e.downcast_ref::<String>().cloned())
+                    .unwrap_or_default()
+            });
+            let _ = tx.send((len, message));
+        });
+    }
+    drop(tx);
+    let deadline = Instant::now() + Duration::from_secs(3);
+    let mut rejected = Vec::new();
+    while let Ok((len, message)) = rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+        if message.is_some_and(|m| m.contains("mask too long")) {
+            rejected.push(len);
+        }
+    }
+    lens.iter().copied().filter(|len| !rejected.contains(len)).collect()
+}
+
+macro_rules! test_mgf1 {
+    ($name:ident, $mgf1:path, $digest:ty, $hlen:expr) => {
+        mod $name {
+            use super::*;
+
+            #[test]
+            fn matches_reference_for_every_length_up_to_four_blocks() {
+                for len in 0..=4 * $hlen + 1 {
+                    assert_eq!($mgf1(SEED, len), mgf1_reference::<$digest>(SEED, len), "len {len}");
+                }
+            }
+
+            #[test]
+            #[cfg(target_pointer_width = "64")]
+            fn rejects_masks_longer_than_2_pow_32_hlen() {
+                let hlen = $hlen as u64;
+                let max = hlen << 32;
+                let lens = [max + 1, max + 2, max + hlen - 1, max + hlen, max + hlen + 1, 2 * max, usize::MAX as u64];
+                assert_eq!(not_rejected($mgf1, &lens), [] as [u64; 0]);
             }
         }
-    }
-    assert!(failures.is_empty(), "not rejected up front: {failures:#?}");
+    };
 }
 
-#[test]
-fn mgf1_short_masks_unchanged() {
-    // Every FIPS 205 SHA-2 set calls MGF1 with m <= 49. Shorter masks are
-    // prefixes of longer ones, and the first hLen bytes are SHA(seed || 0).
-    for (name, f, hlen) in MGF1S {
-        let long = f(b"seed", 3 * hlen as usize + 5);
-        for len in [0, 1, 30, 49, hlen as usize, hlen as usize + 1] {
-            assert_eq!(f(b"seed", len), long[..len], "{name} len {len}");
-        }
+test_mgf1!(mgf1_sha256_tests, mgf1_sha256, Sha256, 32usize);
+test_mgf1!(mgf1_sha512_tests, mgf1_sha512, Sha512, 64usize);
+
+/// H_msg (FIPS 205 section 11.2) for the set `p`:
+/// `MGF1-SHA-x(R || PK.seed || SHA-x(R || PK.seed || PK.root || M), m)`,
+/// SHA-256 for n = 16 and SHA-512 otherwise, checked over message lengths
+/// across several SHA-512 blocks.
+fn h_msg_matches_reference<const N: usize>(p: &Params) {
+    fn reference<D: Digest>(r: &[u8], pk_seed: &[u8], pk_root: &[u8], m: &[u8], len: usize) -> Vec<u8> {
+        let inner = D::new().chain_update(r).chain_update(pk_seed).chain_update(pk_root).chain_update(m).finalize();
+        let seed = [r, pk_seed, inner.as_slice()].concat();
+        mgf1_reference::<D>(&seed, len)
     }
-    assert_eq!(slhdsa::hash::mgf1_sha256(b"seed", 32), slhdsa::sha256::sha256(b"seed\0\0\0\0").to_vec());
-    assert_eq!(slhdsa::hash::mgf1_sha512(b"seed", 64), slhdsa::sha512::sha512(b"seed\0\0\0\0").to_vec());
+    let r: [u8; N] = core::array::from_fn(|i| i as u8);
+    let pk_seed: [u8; N] = core::array::from_fn(|i| 0x40 + i as u8);
+    let pk_root: [u8; N] = core::array::from_fn(|i| 0x80 + i as u8);
+    let msg: Vec<u8> = (0..300u32).map(|i| (i * 7 + 1) as u8).collect();
+    for len in 0..=msg.len() {
+        let m = &msg[..len];
+        let expected = if N == 16 {
+            reference::<Sha256>(&r, &pk_seed, &pk_root, m, p.m)
+        } else {
+            reference::<Sha512>(&r, &pk_seed, &pk_root, m, p.m)
+        };
+        assert_eq!(h_msg::<N>(p, &r, &pk_seed, &pk_root, m), expected, "message length {len}");
+    }
 }
+
+/// Stamps one `#[test]` per SHA-2 parameter set calling `$check::<N>(&PARAMS)`.
+/// (The SHAKE sets do not use MGF1.)
+macro_rules! test_sha2_parameter_sets {
+    ($check:ident) => {
+        mod $check {
+            test_sha2_parameter_sets!(@sets $check: sha2_128s, sha2_128f, sha2_192s, sha2_192f, sha2_256s, sha2_256f);
+        }
+    };
+    (@sets $check:ident: $($set:ident),*) => {
+        $(
+            #[test]
+            fn $set() {
+                super::$check::<{ slhdsa::$set::params::N }>(&slhdsa::$set::params::PARAMS);
+            }
+        )*
+    };
+}
+
+test_sha2_parameter_sets!(h_msg_matches_reference);

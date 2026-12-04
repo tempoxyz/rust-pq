@@ -289,22 +289,98 @@ theorem mgf1_sha512_loop_body (seed seed' : Slice U8) (len : Usize) (t t' : allo
   ct_steps
   all_goals (ct_facts; simp_all)
 
-/-- `h_msg_inner256`: only the length of the message matters. -/
-@[ct_rel] theorem h_msg_inner256 {N : Usize} (r r' ps ps' pr pr' : Array U8 N) (m m' : Slice U8)
-    (h : m.length = m'.length) :
-    Rel (hash.h_msg_inner256 r ps pr m) (hash.h_msg_inner256 r' ps' pr' m') (fun _ _ => True) := by
-  unfold hash.h_msg_inner256
-  rw [(Ct.Facts.slice_len_congr h).symm]
-  ct_steps
-  all_goals (ct_facts; simp_all)
 
-@[ct_rel] theorem h_msg_inner512 {N : Usize} (r r' ps ps' pr pr' : Array U8 N) (m m' : Slice U8)
-    (h : m.length = m'.length) :
-    Rel (hash.h_msg_inner512 r ps pr m) (hash.h_msg_inner512 r' ps' pr' m') (fun _ _ => True) := by
-  unfold hash.h_msg_inner512
-  rw [(Ct.Facts.slice_len_congr h).symm]
+theorem PrfMsg.begin_loop0_body {N : Usize} (k k' : Array U8 N) (ip ip' op op' : Array U8 64#usize)
+    (i : Usize) :
+    Rel (hash.PrfMsg.begin_loop0.body k ip op i) (hash.PrfMsg.begin_loop0.body k' ip' op' i)
+      (CFRel (fun p q => p.2.2 = q.2.2) (fun _ _ => True)) := by
+  unfold hash.PrfMsg.begin_loop0.body
   ct_steps
-  all_goals (ct_facts; simp_all)
+  all_goals simp_all
+
+@[ct_rel] theorem PrfMsg.begin_loop0 {N : Usize} (k k' : Array U8 N) (ip ip' op op' : Array U8 64#usize)
+    (i : Usize) :
+    Rel (hash.PrfMsg.begin_loop0 k ip op i) (hash.PrfMsg.begin_loop0 k' ip' op' i)
+      (fun _ _ => True) := by
+  unfold hash.PrfMsg.begin_loop0
+  refine Rel.loop (fun p q => p.2.2 = q.2.2) ?_ rfl
+  rintro ⟨a, b, j⟩ ⟨a', b', j'⟩ (rfl : j = j')
+  exact PrfMsg.begin_loop0_body k k' a a' b b' j
+
+theorem PrfMsg.begin_loop1_body {N : Usize} (k k' : Array U8 N) (ip ip' op op' : Array U8 128#usize)
+    (i : Usize) :
+    Rel (hash.PrfMsg.begin_loop1.body k ip op i) (hash.PrfMsg.begin_loop1.body k' ip' op' i)
+      (CFRel (fun p q => p.2.2 = q.2.2) (fun _ _ => True)) := by
+  unfold hash.PrfMsg.begin_loop1.body
+  ct_steps
+  all_goals simp_all
+
+@[ct_rel] theorem PrfMsg.begin_loop1 {N : Usize} (k k' : Array U8 N)
+    (ip ip' op op' : Array U8 128#usize) (i : Usize) :
+    Rel (hash.PrfMsg.begin_loop1 k ip op i) (hash.PrfMsg.begin_loop1 k' ip' op' i)
+      (fun _ _ => True) := by
+  unfold hash.PrfMsg.begin_loop1
+  refine Rel.loop (fun p q => p.2.2 = q.2.2) ?_ rfl
+  rintro ⟨a, b, j⟩ ⟨a', b', j'⟩ (rfl : j = j')
+  exact PrfMsg.begin_loop1_body k k' a a' b b' j
+
+/-- What a `PrfMsg` / `HMsg` object shows: the fill levels and compressed lengths of its two
+streams (the states, buffers, key blocks and `R`, `PK.seed` are secret). -/
+def StreamsPub (a b : slhdsa.hash.Sha256Stream × slhdsa.hash.Sha512Stream) : Prop :=
+  a.1.fill = b.1.fill ∧ a.1.compressed = b.1.compressed ∧
+  a.2.fill = b.2.fill ∧ a.2.compressed = b.2.compressed
+
+/-- `PRF_msg` begin: `SK.prf` and `opt_rand` are secret; only `N` decides the branch. -/
+@[ct_rel] theorem PrfMsg.begin {N : Usize} (k k' o o' : Array U8 N) :
+    Rel (hash.PrfMsg.begin k o) (hash.PrfMsg.begin k' o')
+      (fun a b => StreamsPub (a.inner256, a.inner512) (b.inner256, b.inner512)) := by
+  unfold hash.PrfMsg.begin
+  ct_steps
+  all_goals (ct_facts; simp_all [StreamsPub, Ct.Sha256.StreamRel256, Ct.Sha512.StreamRel512])
+
+@[ct_rel] theorem PrfMsg.absorb {N : Usize} (s s' : slhdsa.hash.PrfMsg N) (m m' : Slice U8)
+    (hs : StreamsPub (s.inner256, s.inner512) (s'.inner256, s'.inner512))
+    (hm : m.length = m'.length) :
+    Rel (hash.PrfMsg.absorb s m) (hash.PrfMsg.absorb s' m')
+      (fun a b => StreamsPub (a.inner256, a.inner512) (b.inner256, b.inner512)) := by
+  unfold StreamsPub at hs
+  unfold hash.PrfMsg.absorb
+  ct_steps
+  all_goals (ct_facts; simp_all [StreamsPub, Ct.Sha256.StreamRel256, Ct.Sha512.StreamRel512])
+
+@[ct_rel] theorem PrfMsg.finish {N : Usize} (s s' : slhdsa.hash.PrfMsg N)
+    (hs : StreamsPub (s.inner256, s.inner512) (s'.inner256, s'.inner512)) :
+    Rel (hash.PrfMsg.finish s) (hash.PrfMsg.finish s') (fun _ _ => True) := by
+  unfold StreamsPub at hs
+  unfold hash.PrfMsg.finish
+  ct_steps
+  all_goals (ct_facts; simp_all [Ct.Sha256.StreamRel256, Ct.Sha512.StreamRel512])
+
+@[ct_rel] theorem HMsg.begin {N : Usize} (r r' ps ps' pr pr' : Array U8 N) :
+    Rel (hash.HMsg.begin r ps pr) (hash.HMsg.begin r' ps' pr')
+      (fun a b => StreamsPub (a.inner256, a.inner512) (b.inner256, b.inner512)) := by
+  unfold hash.HMsg.begin
+  ct_steps
+  all_goals (ct_facts; simp_all [StreamsPub, Ct.Sha256.StreamRel256, Ct.Sha512.StreamRel512])
+
+@[ct_rel] theorem HMsg.absorb {N : Usize} (s s' : slhdsa.hash.HMsg N) (m m' : Slice U8)
+    (hs : StreamsPub (s.inner256, s.inner512) (s'.inner256, s'.inner512))
+    (hm : m.length = m'.length) :
+    Rel (hash.HMsg.absorb s m) (hash.HMsg.absorb s' m')
+      (fun a b => StreamsPub (a.inner256, a.inner512) (b.inner256, b.inner512)) := by
+  unfold StreamsPub at hs
+  unfold hash.HMsg.absorb
+  ct_steps
+  all_goals (ct_facts; simp_all [StreamsPub, Ct.Sha256.StreamRel256, Ct.Sha512.StreamRel512])
+
+set_option maxHeartbeats 2000000 in
+@[ct_rel] theorem HMsg.finish {N : Usize} (s s' : slhdsa.hash.HMsg N) (p : slhdsa.params.Params)
+    (hs : StreamsPub (s.inner256, s.inner512) (s'.inner256, s'.inner512)) :
+    Rel (hash.HMsg.finish s p) (hash.HMsg.finish s' p) (fun a b => a.length = b.length) := by
+  unfold StreamsPub at hs
+  unfold hash.HMsg.finish
+  ct_steps
+  all_goals (ct_facts; simp_all [Ct.Sha256.StreamRel256, Ct.Sha512.StreamRel512])
 
 @[ct_rel] theorem h_msg {N : Usize} (p : slhdsa.params.Params) (r r' ps ps' pr pr' : Array U8 N)
     (m m' : Slice U8) (h : m.length = m'.length) :
@@ -312,38 +388,6 @@ theorem mgf1_sha512_loop_body (seed seed' : Slice U8) (len : Usize) (t t' : allo
   unfold hash.h_msg
   ct_steps
   all_goals (ct_facts; simp_all)
-
-theorem prf_msg_loop0_body {N : Usize} (k k' : Array U8 N) (ip ip' op op' : Array U8 64#usize)
-    (i : Usize) :
-    Rel (hash.prf_msg_loop0.body k ip op i) (hash.prf_msg_loop0.body k' ip' op' i)
-      (CFRel (fun p q => p.2.2 = q.2.2) (fun _ _ => True)) := by
-  unfold hash.prf_msg_loop0.body
-  ct_steps
-  all_goals simp_all
-
-@[ct_rel] theorem prf_msg_loop0 {N : Usize} (k k' : Array U8 N) (ip ip' op op' : Array U8 64#usize)
-    (i : Usize) :
-    Rel (hash.prf_msg_loop0 k ip op i) (hash.prf_msg_loop0 k' ip' op' i) (fun _ _ => True) := by
-  unfold hash.prf_msg_loop0
-  refine Rel.loop (fun p q => p.2.2 = q.2.2) ?_ rfl
-  rintro ⟨a, b, j⟩ ⟨a', b', j'⟩ (rfl : j = j')
-  exact prf_msg_loop0_body k k' a a' b b' j
-
-theorem prf_msg_loop1_body {N : Usize} (k k' : Array U8 N) (ip ip' op op' : Array U8 128#usize)
-    (i : Usize) :
-    Rel (hash.prf_msg_loop1.body k ip op i) (hash.prf_msg_loop1.body k' ip' op' i)
-      (CFRel (fun p q => p.2.2 = q.2.2) (fun _ _ => True)) := by
-  unfold hash.prf_msg_loop1.body
-  ct_steps
-  all_goals simp_all
-
-@[ct_rel] theorem prf_msg_loop1 {N : Usize} (k k' : Array U8 N)
-    (ip ip' op op' : Array U8 128#usize) (i : Usize) :
-    Rel (hash.prf_msg_loop1 k ip op i) (hash.prf_msg_loop1 k' ip' op' i) (fun _ _ => True) := by
-  unfold hash.prf_msg_loop1
-  refine Rel.loop (fun p q => p.2.2 = q.2.2) ?_ rfl
-  rintro ⟨a, b, j⟩ ⟨a', b', j'⟩ (rfl : j = j')
-  exact prf_msg_loop1_body k k' a a' b b' j
 
 /-- `PRF_msg`: `SK.prf` and `opt_rand` are secret; only the length of the message matters. -/
 @[ct_rel] theorem prf_msg {N : Usize} (k k' o o' : Array U8 N) (m m' : Slice U8)

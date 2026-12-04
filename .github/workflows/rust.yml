@@ -53,10 +53,10 @@ jobs:
         working-directory: rust
         run: |
           set -euo pipefail
-          cargo test --release
-          cargo test --release --features hw-sha2
+          cargo test --locked --release
+          cargo test --locked --release --features hw-sha2
           cargo test --locked --release --features platform-sha2
-          cargo test --release --features parallel
+          cargo test --locked --release --features parallel
 
       - name: Test compat crate
         working-directory: compat

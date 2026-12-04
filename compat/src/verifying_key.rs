@@ -165,6 +165,10 @@ impl<P: Core + crate::params::DerAlgorithm> TryFrom<pkcs8::SubjectPublicKeyInfoR
         if !same(oid.as_bytes(), P::DER_OID.as_bytes()) {
             return Err(spki::Error::OidUnknown { oid });
         }
+        // RFC 9909: the AlgorithmIdentifier of an SLH-DSA key has no parameters.
+        if info.algorithm.parameters.is_some() {
+            return Err(der::Tag::Sequence.value_error().to_error().into());
+        }
 
         Self::try_from(
             info.subject_public_key

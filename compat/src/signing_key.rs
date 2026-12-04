@@ -327,6 +327,10 @@ where
         if !same(oid.as_bytes(), P::DER_OID.as_bytes()) {
             return Err(pkcs8::spki::Error::OidUnknown { oid }.into());
         }
+        // RFC 9909: the AlgorithmIdentifier of an SLH-DSA key has no parameters.
+        if private_key_info.algorithm.parameters.is_some() {
+            return Err(pkcs8::Error::ParametersMalformed);
+        }
 
         Self::try_from(private_key_info.private_key.as_bytes())
             .map_err(|_| pkcs8::KeyError::Invalid.into())

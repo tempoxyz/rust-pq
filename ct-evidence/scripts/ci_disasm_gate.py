@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""Deterministic binary disassembly constant-time gate for slhdsa and slhdsa-compat.
+
+Builds release rlibs for each feature configuration and inspects the emitted
+machine code (x86_64 or aarch64) to fail CI on:
+  1. Any call to memcmp or bcmp.
+  2. Any hardware integer division (div/idiv on x86_64, udiv/sdiv on aarch64)
+     outside the allowlisted public thread-pool chunking arithmetic in parallel.
+  3. Any conditional branch inside any of the 12 secret_keys_equal functions.
+"""
+
+from __future__ import annotations
+
+import os
+import platform
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+CARGO = os.environ.get("CARGO", "cargo")
+
+X86_DIV = {"div", "idiv", "divb", "divw", "divl", "divq", "idivb", "idivw", "idivl", "idivq"}
+ARM_DIV = {"udiv", "sdiv"}
+
+X86_COND_BRANCH = {
+    "ja", "jae", "jb", "jbe", "jc", "je", "jg", "jge", "jl", "jle",
+    "jna", "jnae", "jnb", "jnbe", "jnc", "jne", "jng", "jnge", "jnl", "jnle",
+    "jno", "jnp", "jns", "jnz", "jo", "jp", "jpe", "jpo", "js", "jz",
+    "jcxz", "jecxz", "jrcxz",
+}
+
+PARALLEL_DIV_ALLOWLIST = (
+    "slhdsa::cache::sha2_ops::build_xmss_tree",
+    "slhdsa::cache::shake_ops::build_xmss_tree",
+)
+
+
+def find_objdump() -> list[str]:
+    for cand in ("llvm-objdump", "llvm-objdump-22", "llvm-objdump-21", "llvm-objdump-20", "llvm-objdump-19", "llvm-objdump-18"):
+        if shutil.which(cand):
+            return [cand, "-d", "--demangle", "--no-show-raw-insn"]
+    if shutil.which("objdump"):
+        return ["objdump", "-d", "-C", "--no-show-insn"]
+    raise RuntimeError("neither llvm-objdump nor objdump found in PATH")
+
+
+def is_div(arch: str, mnem: str) -> bool:
+    if arch in ("x86_64", "amd64"):
+        return mnem in X86_DIV
+    return mnem in ARM_DIV
+
+
+def is_cond_branch(arch: str, mnem: str) -> bool:
+    if arch in ("x86_64", "amd64"):
+        return mnem in X86_COND_BRANCH
+    return mnem.startswith("b.") or mnem in {"cbz", "cbnz", "tbz", "tbnz"}
+
+
+def build_rlib(crate_dir: Path, rlib_name: str, features: list[str], target_dir: Path) -> Path:
+    cmd = [CARGO, "build", "--release", "--locked", "--target-dir", str(target_dir)]
+    if features:
+        cmd.extend(["--features", ",".join(features)])
+    subprocess.run(cmd, cwd=crate_dir, check=True)
+    rlib = target_dir / "release" / rlib_name
+    if not rlib.exists():
+        raise FileNotFoundError(f"expected rlib not found: {rlib}")
+    return rlib
+
+
+def audit_rlib(label: str, rlib: Path, objdump_cmd: list[str], arch: str, allow_parallel_div: bool) -> list[str]:
+    out = subprocess.check_output([*objdump_cmd, str(rlib)], text=True, errors="replace")
+    cur_fn: str | None = None
+    total_fns = 0
+    total_insns = 0
+    failures: list[str] = []
+    eq_fns_seen: set[str] = set()
+    allowed_divs = 0
+
+    for line in out.splitlines():
+        if line.endswith(">:") and " <" in line:
+            cur_fn = line.split(" <", 1)[1][:-2]
+            total_fns += 1
+            if "secret_keys_equal" in cur_fn:
+                eq_fns_seen.add(cur_fn)
+            continue
+        if not cur_fn:
+            continue
+        s = line.lstrip()
+        if not s or ":" not in s:
+            continue
+        addr, rest = s.split(":", 1)
+        try:
+            int(addr, 16)
+        except ValueError:
+            continue
+        insn = rest.strip()
+        if not insn:
+            continue
+        total_insns += 1
+        mnem = insn.split()[0].lower()
+
+        if "memcmp" in insn or "bcmp" in insn:
+            failures.append(f"[{label}] forbidden memcmp/bcmp in {cur_fn}: {insn}")
+
+        if is_div(arch, mnem):
+            if allow_parallel_div and any(p in cur_fn for p in PARALLEL_DIV_ALLOWLIST):
+                allowed_divs += 1
+            else:
+                failures.append(f"[{label}] forbidden integer division in {cur_fn}: {insn}")
+
+        if "secret_keys_equal" in cur_fn and is_cond_branch(arch, mnem):
+            failures.append(f"[{label}] conditional branch in {cur_fn}: {insn}")
+
+    if "slhdsa-" in label and len(eq_fns_seen) < 3:
+        failures.append(f"[{label}] expected >=3 secret_keys_equal symbols, found {len(eq_fns_seen)}")
+
+    print(
+        f"[disasm-gate] {label}: {total_fns} fns, {total_insns} insns, "
+        f"secret_keys_equal={len(eq_fns_seen)}, allowed_parallel_divs={allowed_divs}, "
+        f"failures={len(failures)}"
+    )
+    return failures
+
+
+def main() -> int:
+    arch = platform.machine().lower()
+    objdump_cmd = find_objdump()
+    print(f"[disasm-gate] arch={arch} tool={' '.join(objdump_cmd)}")
+
+    targets = [
+        ("slhdsa-default", ROOT / "rust", "libslhdsa.rlib", [], False),
+        ("slhdsa-hw-sha2", ROOT / "rust", "libslhdsa.rlib", ["hw-sha2"], False),
+        ("slhdsa-platform-sha2", ROOT / "rust", "libslhdsa.rlib", ["platform-sha2"], False),
+        ("slhdsa-parallel", ROOT / "rust", "libslhdsa.rlib", ["parallel"], True),
+        ("compat-platform-sha2", ROOT / "compat", "libslh_dsa.rlib", ["platform-sha2"], False),
+    ]
+
+    all_failures: list[str] = []
+    with tempfile.TemporaryDirectory(prefix="slhdsa-disasm-") as tmp:
+        tmp_path = Path(tmp)
+        for label, crate_dir, rlib_name, features, allow_par_div in targets:
+            rlib = build_rlib(crate_dir, rlib_name, features, tmp_path / label)
+            all_failures.extend(audit_rlib(label, rlib, objdump_cmd, arch, allow_par_div))
+
+    if all_failures:
+        print("FAILURES:", file=sys.stderr)
+        for msg in all_failures:
+            print("  -", msg, file=sys.stderr)
+        return 1
+
+    print("[disasm-gate] ALL CHECKS PASSED")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

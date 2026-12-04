@@ -1,0 +1,163 @@
+name: constant-time
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    # Weekly statistical timing regression run (Sunday 06:00 UTC).
+    - cron: '0 6 * * 0'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  disasm-gate:
+    name: static disassembly gate (${{ matrix.os }})
+    if: github.event_name != 'schedule'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Secure runner
+        uses: tempoxyz/gh-actions/actions/secure-runner@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        uses: tempoxyz/gh-actions/vendor/dtolnay/rust-toolchain@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+        with:
+          toolchain: stable
+
+      - name: Cache Cargo registry
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: ct-cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust/Cargo.lock', 'compat/Cargo.lock', 'ct-evidence/ci-ct/Cargo.lock') }}
+          restore-keys: |
+            ct-cargo-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Install llvm-objdump
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends llvm
+
+      - name: Run disassembly constant-time gate
+        run: python3 ct-evidence/scripts/ci_disasm_gate.py
+
+  timecop:
+    name: Timecop Valgrind taint gate (${{ matrix.os }})
+    if: github.event_name != 'schedule'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Secure runner
+        uses: tempoxyz/gh-actions/actions/secure-runner@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        uses: tempoxyz/gh-actions/vendor/dtolnay/rust-toolchain@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+        with:
+          toolchain: stable
+
+      - name: Cache Cargo registry
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: ct-cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust/Cargo.lock', 'compat/Cargo.lock', 'ct-evidence/ci-ct/Cargo.lock') }}
+          restore-keys: |
+            ct-cargo-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Install Valgrind
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends valgrind
+
+      - name: Run Timecop dynamic taint checks
+        run: ./ct-evidence/scripts/run_timecop_ci.sh
+
+  dudect-scheduled:
+    name: statistical timing report (dudect)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Secure runner
+        uses: tempoxyz/gh-actions/actions/secure-runner@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        uses: tempoxyz/gh-actions/vendor/dtolnay/rust-toolchain@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+        with:
+          toolchain: stable
+
+      - name: Cache Cargo registry
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: ct-cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust/Cargo.lock', 'compat/Cargo.lock', 'ct-evidence/ci-ct/Cargo.lock') }}
+          restore-keys: |
+            ct-cargo-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Build and run extended dudect suite
+        run: |
+          set -euo pipefail
+          (cd ct-evidence/ci-ct && cargo build --release --locked --features platform-sha2 --bin dudect_ext)
+          (cd ct-evidence/ci-ct && cargo build --release --locked --features parallel --bin dudect_ext --target-dir target-parallel)
+          taskset -c 0 ./ct-evidence/ci-ct/target/release/dudect_ext | tee "$RUNNER_TEMP/dudect_ext_platform.md"
+          ./ct-evidence/ci-ct/target-parallel/release/dudect_ext | grep -E "### |\| target|\|---|\| parallel |\| CONTROL" | tee "$RUNNER_TEMP/dudect_ext_parallel.md"
+          {
+            cat "$RUNNER_TEMP/dudect_ext_platform.md"
+            echo ""
+            cat "$RUNNER_TEMP/dudect_ext_parallel.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Run ct-evidence component dudect (platform-sha2, fixed-vs-random)
+        run: |
+          set -euo pipefail
+          (cd ct-evidence && cargo build --release --locked --features platform-sha2 --bin dudect)
+          taskset -c 0 ./ct-evidence/target/release/dudect components --same-prep --seed 11 --scale 0.15 | tee "$RUNNER_TEMP/dudect_components.md"
+          {
+            echo ""
+            echo "### ct-evidence components (platform-sha2, fixed-vs-random, scale=0.15)"
+            cat "$RUNNER_TEMP/dudect_components.md"
+          } >> "$GITHUB_STEP_SUMMARY"

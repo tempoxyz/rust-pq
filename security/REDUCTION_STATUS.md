@@ -244,6 +244,8 @@ earlier version.
 | `HeadlineSplit` | `bTcrArS`, `brS_coll_split`, `stepTCR_split_sparse`, `g2W_le_split`, `boundFinalSplit`, the four `*_final_split` theorems and 128s instances, `arityTargets`, `bTcrArS_choose_run`, `bTcrArS_targets`, `arityTargets_128s`, `final_split_resources` |
 | `SufCollision`, `SufHarness`, `SufHopPrf`, `SufHopMsg`, `Suf`, `SufInstance128s` | `sameRandomizer_collision`, hops for an arbitrary final check, `slhdsa_suf_cma` (phase-1 games) |
 | `SufPrfV2`, `SufSparse` | `prfAdvantageC_eq_of`, `bPrfWC`; `g2WithS`, `brS_*`, `g2W_le_g2BoundS` |
+| `MultiUser`, `MultiUserPrf`, `MultiUserPrfHop`, `MultiUserPrfMsgHop` | multi-user SUF-CMA by guessing the forged user; `listPrf`; the two PRF hops for `n` users with one multi-user PRF term each (`stepPRF_mu`, `stepPRFmsg_mu`, `mu_prf_hops`); the hops after `g2MU` are not formalized |
+| `MessageBinding` | BUFF message binding with an adversarial key: `messageBinding_extract` (deterministic: an `H_msg` collision on the bits verification reads, a `Thash` collision across tweaks, or a WOTS+ chain cycle) and `messageBinding_bound` (the union bound over an adversary's output) |
 | `External`, `ExternalSuf` | `Guarded.scheme/reduce/reduceS`, `externalAlg`, `toInternal(S)`, advantage transfers |
 | `Headline` | `boundFinal`, the final theorems, `Counts`, `FinalResources`, `final_resources` |
 | `E2E/External`, `E2E/Final`, `E2E/FinalSplit` | `PureEndToEnd`; final attachments to the Rust code (unsplit; headline with split TCR terms and `tcr_split_targets_128s`) |

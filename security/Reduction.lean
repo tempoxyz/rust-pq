@@ -112,3 +112,4 @@ import Reduction.MultiUser
 import Reduction.MultiUserPrf
 import Reduction.MultiUserPrfHop
 import Reduction.MultiUserPrfMsgHop
+import Reduction.MessageBinding

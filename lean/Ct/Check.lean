@@ -50,6 +50,8 @@ def modelConsts : List Name := [
   ``slhdsa_leak.Slice.update, ``slhdsa_leak.Slice.index_mut_usize,
   ``slhdsa_leak.core.slice.index.SliceIndexRangeUsizeSlice,
   ``slhdsa_leak.core.slice.index.SliceIndexUsizeSlice,
+  ``slhdsa_leak.core.slice.index.SliceIndexRangeFromUsizeSlice,
+  ``slhdsa_leak.core.slice.Slice.get, ``slhdsa_leak.core.slice.Slice.get_mut,
   ``slhdsa_leak.core.ops.index.IndexSlice, ``slhdsa_leak.core.ops.index.IndexMutSlice,
   ``slhdsa_leak.core.array.Array.index, ``slhdsa_leak.core.array.Array.index_mut,
   ``slhdsa_leak.core.slice.index.Slice.index, ``slhdsa_leak.alloc.vec.Vec.index,
@@ -88,6 +90,33 @@ def nonLeaking : List Name := [
   -- total and pure, the 64-bit counterparts of the 32-bit entries above. As for those, the
   -- operand values are not recorded (the model has no operand events for `+` or rotations).
   ``Aeneas.Std.core.num.U64.wrapping_add, ``Aeneas.Std.core.num.U64.rotate_right, ``Aeneas.Std.core.num.U64.rotate_left,
+  -- [api-hardening] The panic-free arithmetic that replaced `+`, `-`, `*` and `as` under the
+  -- strict clippy lints. Checked: `Option`-valued, and the `match` on the result is the
+  -- instrumented `matchOpt` (a branch event), as the failure of `+` is kept. Saturating and
+  -- wrapping: total and pure, the operand values not recorded, as for `+` (they compile to
+  -- flag-setting arithmetic and a conditional move, not a branch). `From` widenings: the
+  -- lossless form of `UScalar.cast`.
+  ``Aeneas.Std.Usize.checked_add, ``Aeneas.Std.Usize.checked_mul,
+  ``Aeneas.Std.core.num.Usize.saturating_add, ``Aeneas.Std.core.num.U32.saturating_add,
+  ``Aeneas.Std.core.num.U32.saturating_sub, ``Aeneas.Std.core.num.U32.wrapping_sub,
+  ``Aeneas.Std.core.convert.num.FromU64U8.from, ``Aeneas.Std.core.convert.num.FromU32U8.from,
+  ``Aeneas.Std.core.num.Usize.saturating_mul, ``Aeneas.Std.core.num.U32.wrapping_mul,
+  ``Aeneas.Std.core.num.U32.wrapping_shl, ``Aeneas.Std.core.num.U64.wrapping_sub,
+  ``Aeneas.Std.core.num.U64.wrapping_shr, ``Aeneas.Std.core.num.U32.to_be_bytes,
+  ``Aeneas.Std.core.num.U64.to_be_bytes,
+  -- [api-hardening] Narrowing as `T::try_from(x).unwrap_or(T::MAX)`: a comparison with the
+  -- target's maximum and a select, pure and total (no `Result` failure reaches the monad). As
+  -- for saturating arithmetic the operand is not recorded; every use is on a public index or
+  -- length (loop counters, the tree/leaf index from the digest, the context length), where the
+  -- fallback is unreachable.
+  ``Aeneas.Std.core.convert.num.TryFromU32U64.try_from,
+  ``Aeneas.Std.core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from,
+  ``Aeneas.Std.core.convert.num.ptr_try_from_impls.TryFromU8Usize.try_from,
+  ``Aeneas.Std.core.result.Result.unwrap_or,
+  ``Aeneas.Std.core.num.U32.MAX, ``Aeneas.Std.core.num.U8.MAX,
+  -- [api-hardening] The empty slice that `util::bytes_at` returns when a window is out of
+  -- bounds (unreachable on every call; no element is read).
+  ``Aeneas.Std.Array.empty,
   -- Comparisons producing a `Prop`/`Bool` (the branch on them is instrumented by `Leak.cond`).
   ``Aeneas.Std.instLTUScalar, ``Aeneas.Std.UScalar.decLt, ``Aeneas.Std.instLEUScalar,
   ``Aeneas.Std.UScalarDecidableLE, ``Aeneas.Std.instDecidableEqUScalar_1, ``bne,
@@ -115,6 +144,11 @@ def nonLeaking : List Name := [
   ``Prod.mk, ``Aeneas.Std.ControlFlow.cont, ``Aeneas.Std.ControlFlow.done, ``Option.some,
   ``Option.none, ``Bool.true, ``Bool.false, ``List.cons, ``List.nil,
   ``Aeneas.Std.core.ops.range.Range.mk,
+  -- [api-hardening] `s.get(l..)` in `encoding::der_decode`.
+  ``Aeneas.Std.core.ops.range.RangeFrom.mk,
+  -- [api-hardening] The result `()` of a loop with no output: the loop that clears the
+  -- scratch key of `adapter::signing_key_from_checked`. A constructor with no fields.
+  ``Unit.unit,
   -- Tuple destructuring in `let (a, b) ← e` (no branching: one constructor).
   ``Aeneas.Std.uncurry,
   -- Arrays of statically known length (the length is part of the type), views of arrays and

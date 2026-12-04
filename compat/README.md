@@ -123,18 +123,16 @@ headline list `../lean/Slhdsa/AdapterTheorems.lean`), which this crate calls at 
 | what | verified function | proved (for every valid parameter set) |
 |---|---|---|
 | joining a multi-part message | `multipart::join` in this crate | the output contains every part in order |
-| order of the argument checks: a context over 255 bytes is refused before a randomizer of the wrong length is noticed; the randomizer must be `n` bytes | `adapter::sign_into` (with `randomizer`) | `adapter_sign_into_long_ctx`, `adapter_randomizer_panic` |
+| order and effect of the argument checks: a context over 255 bytes is refused first; a private key, randomizer or buffer of the wrong length is refused with the buffer untouched (no function panics on a length) | `adapter::sign_into`, `adapter::keygen_seeds` | `adapter_sign_into_long_ctx`, `adapter_sign_into_bad_len`, `adapter_keygen_seeds_bad_len` |
 | which randomness a deterministic signature uses (`PK.seed`) | `adapter::randomizer` | `adapter_randomizer_spec` (`randS`) |
 | signing, hedged or deterministic, with a context, into the caller's buffer | `adapter::sign_into` | `adapter_sign_into_spec`: success exactly when the context has ≤ 255 bytes, and then Algorithm 22 |
-| signing without context (KAT interface) | `adapter::sign_internal_into` | `adapter_sign_internal_into_spec`: Algorithm 19 |
-| key generation from three separate seeds, their lengths | `adapter::keygen_seeds` | `adapter_keygen_seeds_spec` (Algorithm 18), `adapter_keygen_seeds_panic` |
-| key generation from the `3n` random bytes | `api::keygen` | `api_keygen_spec` |
-| which byte strings are private keys, and which bytes are their public key | `adapter::signing_key_from` | `adapter_signing_key_from_spec` (exactly `4n` bytes; `Spec.skPk`) |
-| which byte strings are public keys / signatures | `encoding::public_key_from`, `adapter::signature_from` | `enc_public_key_from_spec`, `adapter_signature_from_spec` |
-| verification, with and without context | `api::verify`, `slh::slh_verify_internal` | `api_verify_spec`, `slh_verify_internal_spec` |
-| `==` on private keys | `encoding::secret_keys_equal` | `enc_secret_keys_equal_spec` |
-| `==` on public keys and signatures; the algorithm-identifier test of PKCS#8 / SPKI decoding (`spki`'s `assert_algorithm_oid`, same error) | `adapter::bytes_equal` | `adapter_bytes_equal_spec` |
-| the PKCS#8 and SubjectPublicKeyInfo encodings | `encoding::der_encode` with the set's prefix | `enc_der_encode_spec`, and per set `EncodingTheorems.lean` |
+| signing without context (KAT interface, `hazmat` feature) | `adapter::sign_internal_into` | `adapter_sign_internal_into_spec`: Algorithm 19 |
+| key generation from three separate seeds | `adapter::keygen_seeds` | `adapter_keygen_seeds_spec` (Algorithm 18) |
+| which byte strings are private keys, and which bytes are their public key | `adapter::signing_key_from_checked` | `adapter_signing_key_from_checked_spec`: exactly the `4n`-byte strings whose `PK.root` is the root key generation derives from their seeds (`Spec.KeyOk`); `Spec.skPk` |
+| which byte strings are public keys / signatures | `adapter::public_key_from`, `adapter::signature_from` | `adapter_public_key_from_spec`, `adapter_signature_from_spec` |
+| verification, with and without context (the latter `hazmat`) | `adapter::verify`, `adapter::verify_internal` | `adapter_verify_spec`, `adapter_verify_internal_spec`: `false` on a public key of the wrong length, otherwise Algorithm 24 / 20 |
+| `==` on private keys, public keys and signatures; the algorithm-identifier test of PKCS#8 / SPKI decoding (`spki`'s `assert_algorithm_oid`, same error) | `adapter::bytes_equal` (`encoding::secret_keys_equal`) | `adapter_bytes_equal_spec`: equality, strings of different lengths included |
+| the PKCS#8 and SubjectPublicKeyInfo encodings | `adapter::der_encode_into` with the set's prefix | `adapter_der_encode_into_spec`, and per set `EncodingTheorems.lean` |
 
 What is proved about the underlying functions is in `../STATUS.md` (functional correctness
 against the FIPS 205 transcription), `../lean/CT_STATUS.md` (constant time) and `../security`

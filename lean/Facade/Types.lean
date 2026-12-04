@@ -276,24 +276,25 @@ structure params.SignatureStorage (Self : Type _) (Self_Sig : Type _) where
   BufferInst : params.Buffer Self_Sig
   corecloneCloneInst : core.clone.Clone Self_Sig
 
+/-- Trait declaration: [slh_dsa::params::RandomizerStorage]
+    Source: 'src/params.rs', lines 30:0-30:57 -/
+structure params.RandomizerStorage (Self : Type _) (Self_Rand : Type _) where
+  BufferInst : params.Buffer Self_Rand
+
 /-- Trait declaration: [slh_dsa::params::Core]
-    Source: 'src/params.rs', lines 36:0-67:1 -/
+    Source: 'src/params.rs', lines 37:0-63:1 -/
 structure params.Core (Self : Type _) (Self_Clause0_Sk : Type _)
-  (Self_Clause1_Vk : Type _) (Self_Clause2_Sig : Type _) where
-  N : Result Std.Usize
+  (Self_Clause1_Vk : Type _) (Self_Clause2_Sig : Type _) (Self_Clause3_Rand :
+  Type _) where
   SigningKeyStorageInst : params.SigningKeyStorage Self Self_Clause0_Sk
   VerifyingKeyStorageInst : params.VerifyingKeyStorage Self Self_Clause1_Vk
   SignatureStorageInst : params.SignatureStorage Self Self_Clause2_Sig
-  keygen : Slice Std.U8 → Slice Std.U8 → Slice Std.U8 → Result ((Slice
-    Std.U8) × (Slice Std.U8))
+  RandomizerStorageInst : params.RandomizerStorage Self Self_Clause3_Rand
   keygen_seeds : Slice Std.U8 → Slice Std.U8 → Slice Std.U8 → Slice
-    Std.U8 → Slice Std.U8 → Result ((Slice Std.U8) × (Slice Std.U8))
+    Std.U8 → Slice Std.U8 → Result (Bool × (Slice Std.U8) × (Slice
+    Std.U8))
   sign : Slice Std.U8 → Slice Std.U8 → Slice Std.U8 → Option (Slice
     Std.U8) → Slice Std.U8 → Result (Bool × (Slice Std.U8))
-  sign_internal : Slice Std.U8 → Slice Std.U8 → Option (Slice Std.U8) →
-    Slice Std.U8 → Result (Slice Std.U8)
-  verify_internal : Slice Std.U8 → Slice Std.U8 → Slice Std.U8 → Result
-    Bool
   verify : Slice Std.U8 → Slice Std.U8 → Slice Std.U8 → Slice Std.U8 →
     Result Bool
   sk_from : Slice Std.U8 → Slice Std.U8 → Slice Std.U8 → Result (Bool ×
@@ -302,31 +303,31 @@ structure params.Core (Self : Type _) (Self_Clause0_Sk : Type _)
   sig_from : Slice Std.U8 → Slice Std.U8 → Result (Bool × (Slice Std.U8))
   with_pkcs8 : forall {T : Type} {T2 : Type}
     (coreopsfunctionFnOncePTupleShared0SliceU8PInst : core.ops.function.FnOnce
-    T2 (Slice Std.U8) T), Slice Std.U8 → T2 → Result T
+    T2 (Slice Std.U8) T), Slice Std.U8 → T2 → Result (Option T)
   with_spki : forall {T : Type} {T2 : Type}
     (coreopsfunctionFnOncePTupleShared0SliceU8PInst : core.ops.function.FnOnce
-    T2 (Slice Std.U8) T), Slice Std.U8 → T2 → Result T
+    T2 (Slice Std.U8) T), Slice Std.U8 → T2 → Result (Option T)
 
 /-- Trait declaration: [slh_dsa::params::DerAlgorithm]
-    Source: 'src/params.rs', lines 70:0-72:1 -/
+    Source: 'src/params.rs', lines 66:0-68:1 -/
 structure params.DerAlgorithm (Self : Type _) where
   DER_OID : Result (const_oid.ObjectIdentifier 39#usize)
 
 /-- [slh_dsa::params::Sha2L1]
-    Source: 'src/params.rs', lines 103:8-103:68; this code is generated from a macro invocation at: 'src/params.rs', lines 107:0-107:69
+    Source: 'src/params.rs', lines 99:8-99:68; this code is generated from a macro invocation at: 'src/params.rs', lines 103:0-103:69
     Visibility: public -/
 @[reducible]
 def params.Sha2L1 (N : Type _) (M : Type _) := core.marker.PhantomData (N × M)
 
 /-- [slh_dsa::params::Sha2L35]
-    Source: 'src/params.rs', lines 103:8-103:68; this code is generated from a macro invocation at: 'src/params.rs', lines 108:0-108:78
+    Source: 'src/params.rs', lines 99:8-99:68; this code is generated from a macro invocation at: 'src/params.rs', lines 104:0-104:78
     Visibility: public -/
 @[reducible]
 def params.Sha2L35 (N : Type _) (M : Type _) :=
   core.marker.PhantomData (N × M)
 
 /-- [slh_dsa::params::Shake]
-    Source: 'src/params.rs', lines 103:8-103:68; this code is generated from a macro invocation at: 'src/params.rs', lines 109:0-109:48
+    Source: 'src/params.rs', lines 99:8-99:68; this code is generated from a macro invocation at: 'src/params.rs', lines 105:0-105:48
     Visibility: public -/
 @[reducible]
 def params.Shake (N : Type _) (M : Type _) := core.marker.PhantomData (N × M)
@@ -335,47 +336,50 @@ def params.Shake (N : Type _) (M : Type _) := core.marker.PhantomData (N × M)
     Source: 'src/signature_encoding.rs', lines 31:0-33:1
     Visibility: public -/
 structure signature_encoding.Signature (P : Type _) (Clause0_Clause0_Sk :
-  Type _) (Clause0_Clause1_Vk : Type _) (Clause0_Clause2_Sig : Type _) where
+  Type _) (Clause0_Clause1_Vk : Type _) (Clause0_Clause2_Sig : Type _)
+  (Clause0_Clause3_Rand : Type _) where
   bytes : Clause0_Clause2_Sig
 
 /-- [slh_dsa::verifying_key::VerifyingKey]
     Source: 'src/verifying_key.rs', lines 24:0-27:1
     Visibility: public -/
 structure verifying_key.VerifyingKey (P : Type _) (Clause0_Clause0_Sk : Type _)
-  (Clause0_Clause1_Vk : Type _) (Clause0_Clause2_Sig : Type _) where
+  (Clause0_Clause1_Vk : Type _) (Clause0_Clause2_Sig : Type _)
+  (Clause0_Clause3_Rand : Type _) where
   bytes : Clause0_Clause1_Vk
 
 /-- [slh_dsa::signing_key::SigningKey]
     Source: 'src/signing_key.rs', lines 35:0-40:1
     Visibility: public -/
 structure signing_key.SigningKey (P : Type _) (Clause0_Clause0_Sk : Type _)
-  (Clause0_Clause1_Vk : Type _) (Clause0_Clause2_Sig : Type _) where
+  (Clause0_Clause1_Vk : Type _) (Clause0_Clause2_Sig : Type _)
+  (Clause0_Clause3_Rand : Type _) where
   bytes : Clause0_Clause0_Sk
   verifying_key : verifying_key.VerifyingKey P Clause0_Clause0_Sk
-    Clause0_Clause1_Vk Clause0_Clause2_Sig
+    Clause0_Clause1_Vk Clause0_Clause2_Sig Clause0_Clause3_Rand
 
-/-- [slh_dsa::signing_key::{impl core::convert::TryFrom<pkcs8::private_key_info::PrivateKeyInfo<der::asn1::any::AnyRef<'_0>, &'_0 der::asn1::octet_string::OctetStringRef, der::asn1::bit_string::BitStringRef<'_0>>, pkcs8::error::Error> for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::try_from::{closure}]
-    Source: 'src/signing_key.rs', lines 329:21-329:56 -/
+/-- [slh_dsa::signing_key::{impl core::convert::TryFrom<pkcs8::private_key_info::PrivateKeyInfo<der::asn1::any::AnyRef<'_0>, &'_0 der::asn1::octet_string::OctetStringRef, der::asn1::bit_string::BitStringRef<'_0>>, pkcs8::error::Error> for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_from::{closure}]
+    Source: 'src/signing_key.rs', lines 349:21-349:56 -/
 @[reducible]
 def signing_key.TryFromSigningKeyPrivateKeyInfoAnyRefShared0OctetStringRefBitStringRefError.try_from.closure
   (P : Type _) (Clause0_Clause0_Sk : Type _) (Clause0_Clause1_Vk : Type _)
-  (Clause0_Clause2_Sig : Type _) :=
+  (Clause0_Clause2_Sig : Type _) (Clause0_Clause3_Rand : Type _) :=
 Unit
 
-/-- [slh_dsa::verifying_key::{impl core::convert::TryFrom<spki::spki::SubjectPublicKeyInfo<der::asn1::any::AnyRef<'_0>, der::asn1::bit_string::BitStringRef<'_0>>, spki::error::Error> for slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::try_from::{closure#1}]
-    Source: 'src/verifying_key.rs', lines 171:17-171:46 -/
+/-- [slh_dsa::verifying_key::{impl core::convert::TryFrom<spki::spki::SubjectPublicKeyInfo<der::asn1::any::AnyRef<'_0>, der::asn1::bit_string::BitStringRef<'_0>>, spki::error::Error> for slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_from::{closure#1}]
+    Source: 'src/verifying_key.rs', lines 176:17-176:46 -/
 @[reducible]
 def verifying_key.TryFromVerifyingKeySubjectPublicKeyInfoAnyRefBitStringRefError.try_from.closure_1
   (P : Type _) (Clause0_Clause0_Sk : Type _) (Clause0_Clause1_Vk : Type _)
-  (Clause0_Clause2_Sig : Type _) :=
+  (Clause0_Clause2_Sig : Type _) (Clause0_Clause3_Rand : Type _) :=
 Unit
 
-/-- [slh_dsa::verifying_key::{impl core::convert::TryFrom<spki::spki::SubjectPublicKeyInfo<der::asn1::any::AnyRef<'_0>, der::asn1::bit_string::BitStringRef<'_0>>, spki::error::Error> for slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::try_from::{closure}]
-    Source: 'src/verifying_key.rs', lines 169:28-169:75 -/
+/-- [slh_dsa::verifying_key::{impl core::convert::TryFrom<spki::spki::SubjectPublicKeyInfo<der::asn1::any::AnyRef<'_0>, der::asn1::bit_string::BitStringRef<'_0>>, spki::error::Error> for slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_from::{closure}]
+    Source: 'src/verifying_key.rs', lines 174:28-174:75 -/
 @[reducible]
 def verifying_key.TryFromVerifyingKeySubjectPublicKeyInfoAnyRefBitStringRefError.try_from.closure
   (P : Type _) (Clause0_Clause0_Sk : Type _) (Clause0_Clause1_Vk : Type _)
-  (Clause0_Clause2_Sig : Type _) :=
+  (Clause0_Clause2_Sig : Type _) (Clause0_Clause3_Rand : Type _) :=
 Unit
 
 end slh_dsa

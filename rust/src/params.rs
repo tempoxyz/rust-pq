@@ -3,9 +3,11 @@
 //! One `Params` value describes a parameter set. All six SHA-2 sets use
 //! `lg_w = 4`, so the Winternitz parameters are constants.
 
+
+
 /// Winternitz parameter, log2. The same for every parameter set of FIPS 205.
 pub const LG_W: u32 = 4;
-/// Winternitz parameter w = 2^LG_W.
+/// Winternitz parameter w = 2^`LG_W`.
 pub const W: u32 = 16;
 /// WOTS+ checksum chains (FIPS 205 §5: `len_2 = 3` when `lg_w = 4`).
 pub const LEN2: usize = 3;
@@ -47,47 +49,59 @@ pub const SHA2_256F: Params = Params { n: 32, h: 68, d: 17, hp: 4, a: 9, k: 35, 
 
 impl Params {
     /// WOTS+ message chains: `len_1 = 2n` when `lg_w = 4`.
+    #[must_use]
     pub fn len1(&self) -> usize {
-        2 * self.n
+        2usize.saturating_mul(self.n)
     }
 
     /// WOTS+ chains in total: `len = len_1 + len_2`.
+    #[must_use]
+    #[allow(clippy::len_without_is_empty)]
     pub fn len(&self) -> usize {
-        2 * self.n + LEN2
+        2usize.saturating_mul(self.n).saturating_add(LEN2)
     }
 
     /// Bytes of the digest used for FORS: ceil(k*a/8).
+    #[must_use]
     pub fn md_bytes(&self) -> usize {
-        ((self.k * self.a + 7) / 8) as usize
+        (self.k as usize).saturating_mul(self.a as usize).saturating_add(7) / 8
     }
 
     /// Bits of the tree index: h - h/d.
+    #[must_use]
     pub fn tree_bits(&self) -> u32 {
-        self.h - self.hp
+        self.h.saturating_sub(self.hp)
     }
 
     /// Bytes of the digest used for the tree index: ceil((h - h/d)/8).
+    #[must_use]
     pub fn tree_bytes(&self) -> usize {
-        ((self.h - self.hp + 7) / 8) as usize
+        (self.h.saturating_sub(self.hp) as usize).saturating_add(7) / 8
     }
 
     /// Bytes of the digest used for the leaf index: ceil(h/(8d)).
+    #[must_use]
     pub fn leaf_bytes(&self) -> usize {
-        ((self.hp + 7) / 8) as usize
+        (self.hp as usize).saturating_add(7) / 8
     }
 
     /// Bytes of one XMSS signature: (len + h') * n.
+    #[must_use]
     pub fn xmss_sig_bytes(&self) -> usize {
-        (self.len() + self.hp as usize) * self.n
+        self.len().saturating_add(self.hp as usize).saturating_mul(self.n)
     }
 
     /// Bytes of a FORS signature: k * (1 + a) * n.
+    #[must_use]
     pub fn fors_sig_bytes(&self) -> usize {
-        (self.k * (1 + self.a)) as usize * self.n
+        (self.k as usize).saturating_mul((self.a as usize).saturating_add(1)).saturating_mul(self.n)
     }
 
     /// Bytes of a signature: n + FORS + d XMSS signatures.
+    #[must_use]
     pub fn sig_bytes(&self) -> usize {
-        self.n + self.fors_sig_bytes() + self.d as usize * self.xmss_sig_bytes()
+        self.n
+            .saturating_add(self.fors_sig_bytes())
+            .saturating_add((self.d as usize).saturating_mul(self.xmss_sig_bytes()))
     }
 }

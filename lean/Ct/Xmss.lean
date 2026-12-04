@@ -34,6 +34,9 @@ open slhdsa_leak
          refine ih _ ?_ _ _ rfl
          simp_all; omega)
       | (ct_facts; simp_all)
+    -- the recursive calls at height `z.saturating_sub(1)`, which is `z - 1` since `z ≠ 0`
+    all_goals (refine ih _ ?_ _ _ rfl; subst_vars
+               simp only [core.num.U32.saturating_sub, UScalar.saturating_sub_val]; scalar_tac)
 
 theorem climb_loop_body {N : Usize} (auth auth' : Slice U8) (first : Usize) (height : U32)
     (seed seed' : slhdsa.hash.Seed N) (adrs : slhdsa.address.Adrs) (node node' : Array U8 N)

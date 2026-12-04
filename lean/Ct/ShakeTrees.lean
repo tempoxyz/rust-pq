@@ -67,11 +67,10 @@ set_option maxHeartbeats 1000000
   | _ n ih =>
     rw [shake.xmss.xmss_node, shake.xmss.xmss_node]
     ct_steps
-    all_goals first
-      | (simp only [Ct.Facts.erase_liftM] at *
-         ct_facts
-         refine ih _ ?_ _ _ rfl
-         simp_all; omega)
+    -- the recursive calls at height `z.saturating_sub(1)`, which is `z - 1` since `z ≠ 0`
+    all_goals (try (ct_facts; simp_all))
+    all_goals (refine ih _ ?_ _ _ rfl; subst_vars
+               simp only [core.num.U32.saturating_sub, UScalar.saturating_sub_val]; scalar_tac)
 
 /-- `fors_node`, by strong induction on the height. -/
 @[ct_rel] theorem fors_node {N : Usize} (sk sk' : Array U8 N) (i z : U32)
@@ -225,6 +224,6 @@ set_option maxHeartbeats 1000000 in
     Rel (shake.api.public_key N sk pk) (shake.api.public_key N sk' pk') (fun a b => a.length = b.length) := by
   unfold shake.api.public_key
   ct_steps
-  ct_side
+  all_goals (ct_clean; ct_facts; ct_facts_get; simp_all)
 
 end Ct.Shake

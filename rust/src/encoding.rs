@@ -13,6 +13,7 @@
 //! what the encoders produce.
 
 use crate::params::Params;
+use crate::util::byte_at;
 
 /// A private key from its bytes: any `4n` bytes (the length of `sk`), and
 /// nothing else. `false`, with `sk` untouched, if the length is wrong.
@@ -38,18 +39,23 @@ pub fn public_key_from(bytes: &[u8], pk: &mut [u8]) -> bool {
 
 /// Whether `bytes` has the length of a signature. (Nothing else about a
 /// signature can be checked without verifying it.)
+#[must_use]
 pub fn signature_len_ok(p: &Params, bytes: &[u8]) -> bool {
     bytes.len() == p.sig_bytes()
 }
 
-/// Whether two private keys (of the same length) are equal. Looks at every
-/// byte, wherever they differ.
+/// Whether two private keys are equal: the same length and the same bytes.
+/// Looks at every byte, wherever they differ. (The lengths are public.)
+#[must_use]
 pub fn secret_keys_equal(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
     let mut diff: u8 = 0;
     let mut i = 0;
     while i < a.len() {
-        diff |= a[i] ^ b[i];
-        i += 1;
+        diff |= byte_at(a, i) ^ byte_at(b, i);
+        i = i.saturating_add(1);
     }
     diff == 0
 }
@@ -59,8 +65,14 @@ pub fn secret_keys_equal(a: &[u8], b: &[u8]) -> bool {
 /// of a public key, given the set's prefix.
 pub fn der_encode(prefix: &[u8], key: &[u8], out: &mut [u8]) {
     let l = prefix.len();
-    out[0..l].copy_from_slice(prefix);
-    out[l..l + key.len()].copy_from_slice(key);
+    if let Some(dst) = out.get_mut(0..l) {
+        dst.copy_from_slice(prefix);
+    }
+    if let Some(end) = l.checked_add(key.len()) {
+        if let Some(dst) = out.get_mut(l..end) {
+            dst.copy_from_slice(key);
+        }
+    }
 }
 
 /// The key in a DER encoding that [`der_encode`] produces with `prefix`,
@@ -68,16 +80,24 @@ pub fn der_encode(prefix: &[u8], key: &[u8], out: &mut [u8]) {
 /// `prefix` followed by `|key|` bytes.
 pub fn der_decode(prefix: &[u8], der: &[u8], key: &mut [u8]) -> bool {
     let l = prefix.len();
-    if der.len() != l + key.len() {
+    let Some(total) = l.checked_add(key.len()) else {
+        return false;
+    };
+    if der.len() != total {
         return false;
     }
     let mut i = 0;
     while i < l {
-        if der[i] != prefix[i] {
+        if byte_at(der, i) != byte_at(prefix, i) {
             return false;
         }
-        i += 1;
+        i = i.saturating_add(1);
     }
-    key.copy_from_slice(&der[l..der.len()]);
-    true
+    match der.get(l..) {
+        Some(rest) => {
+            key.copy_from_slice(rest);
+            true
+        }
+        None => false,
+    }
 }

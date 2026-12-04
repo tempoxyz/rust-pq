@@ -6,11 +6,13 @@ use alloc::vec::Vec;
 // usize, even for messages containing many empty parts. Keeping the range
 // explicit also lets Aeneas translate the shared slice of shared slices.
 fn append_range(parts: &[&[u8]], start: usize, end: usize, out: &mut Vec<u8>) {
-    let count = end - start;
+    let count = end.saturating_sub(start);
     if count == 1 {
-        out.extend_from_slice(parts[start]);
+        if let Some(part) = parts.get(start) {
+            out.extend_from_slice(part);
+        }
     } else if count > 1 {
-        let middle = start + count / 2;
+        let middle = start.saturating_add(count / 2);
         append_range(parts, start, middle, out);
         append_range(parts, middle, end, out);
     }

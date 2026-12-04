@@ -1,4 +1,16 @@
 #![cfg(all(feature = "parallel", not(target_os = "none")))]
+#![allow(
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_possible_wrap,
+    clippy::pedantic,
+    reason = "test and benchmark code: a panic is a failure report, and every input is fixed; exercises an opt-in backend not yet converted to the strict lint set"
+)]
 
 use std::sync::Arc;
 use std::thread;
@@ -9,9 +21,9 @@ use slhdsa::batch_api::{self, VerifyItem};
 fn batch_verify_edge_cases_and_mixed_verdicts() {
     // Empty batches
     assert!(batch_api::verify_sha2_128f(&[]).is_empty());
-    assert!(batch_api::verify_all_sha2_128f(&[]));
+    assert!(!batch_api::verify_all_sha2_128f(&[]));
     assert!(batch_api::verify_shake_128f(&[]).is_empty());
-    assert!(batch_api::verify_all_shake_128f(&[]));
+    assert!(!batch_api::verify_all_shake_128f(&[]));
 
     // SHA-2 128f mixed valid/invalid batch
     {

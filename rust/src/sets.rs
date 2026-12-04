@@ -28,7 +28,7 @@ macro_rules! parameter_set {
                     + (PARAMS.k * (1 + PARAMS.a)) as usize * PARAMS.n
                     + PARAMS.d as usize * (2 * PARAMS.n + crate::params::LEN2 + PARAMS.hp as usize) * PARAMS.n;
                 /// Length of the PKCS#8 encoding of a private key, and of the
-                /// SubjectPublicKeyInfo encoding of a public key.
+                /// `SubjectPublicKeyInfo` encoding of a public key.
                 pub const PKCS8_BYTES: usize = super::PKCS8_PREFIX.len() + SK_BYTES;
                 pub const SPKI_BYTES: usize = super::SPKI_PREFIX.len() + PK_BYTES;
             }
@@ -36,7 +36,10 @@ macro_rules! parameter_set {
             use params::{N, PARAMS, PK_BYTES, SEED_BYTES, SK_BYTES};
 
             /// Algorithm 18, `slh_keygen_internal`. Returns `(SK, PK)`.
+            /// Feature `hazmat`: for test vectors; use [`SigningKey::generate`].
+            #[cfg(feature = "hazmat")]
             #[inline(never)]
+            #[must_use]
             pub fn slh_keygen_internal(
                 sk_seed: &[u8; N],
                 sk_prf: &[u8; N],
@@ -50,23 +53,34 @@ macro_rules! parameter_set {
 
             /// Algorithm 19, `slh_sign_internal`. `addrnd` is the per-signature
             /// randomness; pass `PK.seed` for the deterministic variant.
+            ///
+            /// Feature `hazmat`: no context and no domain separation, so a
+            /// signature over attacker-chosen bytes can also be a valid pure
+            /// or pre-hash signature. For test vectors only.
+            #[cfg(feature = "hazmat")]
             #[inline(never)]
+            #[must_use]
             pub fn slh_sign_internal(m: &[u8], sk: &[u8; SK_BYTES], addrnd: &[u8; N]) -> Vec<u8> {
                 slh::slh_sign_internal::<N>(&PARAMS, m, sk, addrnd)
             }
 
-            /// Algorithm 20, `slh_verify_internal`.
+            /// Algorithm 20, `slh_verify_internal`. Feature `hazmat`: for test
+            /// vectors only (no context, no domain separation).
+            #[cfg(feature = "hazmat")]
+            #[must_use]
             pub fn slh_verify_internal(m: &[u8], sig: &[u8], pk: &[u8; PK_BYTES]) -> bool {
                 slh::slh_verify_internal::<N>(&PARAMS, m, sig, pk)
             }
 
             /// Algorithm 22, `slh_sign` (pure signing), with caller-supplied
             /// randomness. `None` if the context is longer than 255 bytes.
+            #[must_use]
             pub fn slh_sign(m: &[u8], ctx: &[u8], sk: &[u8; SK_BYTES], addrnd: &[u8; N]) -> Option<Vec<u8>> {
                 slh::slh_sign::<N>(&PARAMS, m, ctx, sk, addrnd)
             }
 
             /// Algorithm 24, `slh_verify` (pure verification).
+            #[must_use]
             pub fn slh_verify(m: &[u8], sig: &[u8], ctx: &[u8], pk: &[u8; PK_BYTES]) -> bool {
                 slh::slh_verify::<N>(&PARAMS, m, sig, ctx, pk)
             }
@@ -88,6 +102,7 @@ macro_rules! parameter_set {
 
             /// The public key held in a private key: `PK.seed ‖ PK.root`.
             #[inline]
+            #[must_use]
             pub fn public_key(sk: &[u8; SK_BYTES]) -> [u8; PK_BYTES] {
                 let mut pk = [0u8; PK_BYTES];
                 crate::$($family::)?api::public_key::<N>(sk, &mut pk);
@@ -95,16 +110,19 @@ macro_rules! parameter_set {
             }
 
             /// Algorithm 22, `slh_sign`, hedged. `None` if `ctx` is longer than 255 bytes.
+            #[must_use]
             pub fn sign(m: &[u8], ctx: &[u8], sk: &[u8; SK_BYTES], addrnd: &[u8; N]) -> Option<Vec<u8>> {
                 crate::$($family::)?api::sign::<N>(&PARAMS, m, ctx, sk, addrnd)
             }
 
             /// Algorithm 22, `slh_sign`, deterministic variant.
+            #[must_use]
             pub fn sign_deterministic(m: &[u8], ctx: &[u8], sk: &[u8; SK_BYTES]) -> Option<Vec<u8>> {
                 crate::$($family::)?api::sign_deterministic::<N>(&PARAMS, m, ctx, sk)
             }
 
             /// Algorithm 24, `slh_verify`.
+            #[must_use]
             pub fn verify(m: &[u8], sig: &[u8], ctx: &[u8], pk: &[u8; PK_BYTES]) -> bool {
                 crate::$($family::)?api::verify::<N>(&PARAMS, m, sig, ctx, pk)
             }
@@ -118,6 +136,7 @@ macro_rules! parameter_set {
 
             /// A private key from its bytes: any `4n` bytes, and nothing else.
             #[inline]
+            #[must_use]
             pub fn secret_key_from(bytes: &[u8]) -> Option<[u8; SK_BYTES]> {
                 let mut sk = [0u8; SK_BYTES];
                 if crate::encoding::secret_key_from(bytes, &mut sk) {
@@ -129,6 +148,7 @@ macro_rules! parameter_set {
 
             /// A public key from its bytes: any `2n` bytes, and nothing else.
             #[inline]
+            #[must_use]
             pub fn public_key_from(bytes: &[u8]) -> Option<[u8; PK_BYTES]> {
                 let mut pk = [0u8; PK_BYTES];
                 if crate::encoding::public_key_from(bytes, &mut pk) {
@@ -139,11 +159,13 @@ macro_rules! parameter_set {
             }
 
             /// Whether `bytes` has the length of a signature.
+            #[must_use]
             pub fn signature_len_ok(bytes: &[u8]) -> bool {
                 crate::encoding::signature_len_ok(&PARAMS, bytes)
             }
 
             /// Whether two private keys are equal. Looks at every byte.
+            #[must_use]
             pub fn secret_keys_equal(a: &[u8; SK_BYTES], b: &[u8; SK_BYTES]) -> bool {
                 crate::encoding::secret_keys_equal(a, b)
             }
@@ -156,11 +178,13 @@ macro_rules! parameter_set {
             /// The private key in a PKCS#8 DER encoding, written to `sk`.
             /// `false`, with `sk` untouched, unless `der` is exactly an
             /// encoding [`pkcs8_encode`] produces.
+            #[must_use]
             pub fn pkcs8_decode(der: &[u8], sk: &mut [u8; SK_BYTES]) -> bool {
                 crate::encoding::der_decode(&PKCS8_PREFIX, der, sk)
             }
 
             /// The `SubjectPublicKeyInfo` DER encoding of a public key.
+            #[must_use]
             pub fn spki_encode(pk: &[u8; PK_BYTES]) -> [u8; SPKI_BYTES] {
                 let mut out = [0u8; SPKI_BYTES];
                 crate::encoding::der_encode(&SPKI_PREFIX, pk, &mut out);
@@ -169,12 +193,113 @@ macro_rules! parameter_set {
 
             /// The public key in a `SubjectPublicKeyInfo` DER encoding, if
             /// `der` is exactly an encoding [`spki_encode`] produces.
+            #[must_use]
             pub fn spki_decode(der: &[u8]) -> Option<[u8; PK_BYTES]> {
                 let mut pk = [0u8; PK_BYTES];
                 if crate::encoding::der_decode(&SPKI_PREFIX, der, &mut pk) {
                     Some(pk)
                 } else {
                     None
+                }
+            }
+
+            /// A private key of this parameter set.
+            ///
+            /// A distinct type per set, so a key of one set cannot be passed
+            /// to another set's functions although the byte lengths agree
+            /// (128s and 128f, SHA-2 and SHAKE). It has no `Debug`, `Clone`
+            /// or `PartialEq`: copy it out with [`SigningKey::as_bytes`] and
+            /// compare with [`SigningKey::ct_eq`]. It is not wiped when
+            /// dropped (this crate has no dependencies); `slhdsa-compat`'s
+            /// `SigningKey` is.
+            pub struct SigningKey {
+                bytes: [u8; SK_BYTES],
+            }
+
+            /// A public key of this parameter set.
+            pub struct VerifyingKey {
+                bytes: [u8; PK_BYTES],
+            }
+
+            impl SigningKey {
+                /// Algorithm 21: the key pair made from the random bytes
+                /// `SK.seed ‖ SK.prf ‖ PK.seed`.
+                #[must_use]
+                pub fn generate(seeds: &[u8; SEED_BYTES]) -> (SigningKey, VerifyingKey) {
+                    let mut sk = [0u8; SK_BYTES];
+                    let mut pk = [0u8; PK_BYTES];
+                    keygen(seeds, &mut sk, &mut pk);
+                    (SigningKey { bytes: sk }, VerifyingKey { bytes: pk })
+                }
+
+                /// The private key in `bytes`, if it is `4n` bytes and its
+                /// `PK.root` is the root that its `SK.seed` and `PK.seed`
+                /// determine. Costs about as much as key generation.
+                #[must_use]
+                pub fn from_bytes(bytes: &[u8]) -> Option<SigningKey> {
+                    let mut sk = [0u8; SK_BYTES];
+                    let mut pk = [0u8; PK_BYTES];
+                    if crate::$($family::)?adapter::signing_key_from_checked::<N>(&PARAMS, bytes, &mut sk, &mut pk) {
+                        Some(SigningKey { bytes: sk })
+                    } else {
+                        None
+                    }
+                }
+
+                /// The private key's bytes, `SK.seed ‖ SK.prf ‖ PK.seed ‖ PK.root`.
+                #[must_use]
+                pub fn as_bytes(&self) -> &[u8; SK_BYTES] {
+                    &self.bytes
+                }
+
+                /// The public key held in this private key.
+                #[must_use]
+                pub fn verifying_key(&self) -> VerifyingKey {
+                    VerifyingKey { bytes: public_key(&self.bytes) }
+                }
+
+                /// Whether two private keys are equal. Looks at every byte.
+                #[must_use]
+                pub fn ct_eq(&self, other: &SigningKey) -> bool {
+                    secret_keys_equal(&self.bytes, &other.bytes)
+                }
+
+                /// Algorithm 22, hedged: `addrnd` must be `n` fresh random
+                /// bytes. `None` if `ctx` is longer than 255 bytes.
+                #[must_use]
+                pub fn sign(&self, m: &[u8], ctx: &[u8], addrnd: &[u8; N]) -> Option<Vec<u8>> {
+                    sign(m, ctx, &self.bytes, addrnd)
+                }
+
+                /// Algorithm 22, deterministic variant. `None` if `ctx` is
+                /// longer than 255 bytes.
+                #[must_use]
+                pub fn sign_deterministic(&self, m: &[u8], ctx: &[u8]) -> Option<Vec<u8>> {
+                    sign_deterministic(m, ctx, &self.bytes)
+                }
+            }
+
+            impl VerifyingKey {
+                /// The public key in `bytes`, if it is `2n` bytes.
+                #[must_use]
+                pub fn from_bytes(bytes: &[u8]) -> Option<VerifyingKey> {
+                    match public_key_from(bytes) {
+                        Some(pk) => Some(VerifyingKey { bytes: pk }),
+                        None => None,
+                    }
+                }
+
+                /// The public key's bytes, `PK.seed ‖ PK.root`.
+                #[must_use]
+                pub fn as_bytes(&self) -> &[u8; PK_BYTES] {
+                    &self.bytes
+                }
+
+                /// Algorithm 24: whether `sig` is a signature of `m` under
+                /// this key with context `ctx`.
+                #[must_use]
+                pub fn verify(&self, m: &[u8], sig: &[u8], ctx: &[u8]) -> bool {
+                    verify(m, sig, ctx, &self.bytes)
                 }
             }
 

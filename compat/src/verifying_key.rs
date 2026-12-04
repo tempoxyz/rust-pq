@@ -44,10 +44,14 @@ impl<P: ParameterSet> Eq for VerifyingKey<P> {}
 
 #[allow(private_bounds)]
 impl<P: Core> VerifyingKey<P> {
-    #[doc(hidden)]
     /// Verify a raw message (without context).
-    /// Implements [slh_verify_internal] as defined in FIPS-205.
-    /// Published for KAT validation purposes but not intended for general use.
+    /// Implements `slh_verify_internal` as defined in FIPS-205.
+    /// Published for KAT validation purposes but not intended for general use
+    /// (feature `hazmat`).
+    ///
+    /// # Errors
+    /// Returns an error if the signature is invalid.
+    #[cfg(feature = "hazmat")]
     pub fn slh_verify_internal(
         &self,
         msg: &[&[u8]],
@@ -150,6 +154,7 @@ impl<P: Core> EncodePublicKey for VerifyingKey<P> {
         // The encoding is the verified crate's; the `der` crate only checks
         // that it is well formed and takes ownership of it.
         P::with_spki(self.bytes.as_slice(), |encoding| Ok(der::Document::try_from(encoding)?))
+            .unwrap_or_else(|| Err(der::Tag::BitString.value_error().to_error().into()))
     }
 }
 

@@ -1,47 +1,105 @@
 //! HashSLH-DSA — FIPS 205 Pre-Hash Mode (Algorithms 23 and 25).
 //!
 //! Implements FIPS 205 §10.2.2 (`hash_slh_sign`) and §10.3.2 (`hash_slh_verify`) for all
-//! twelve SHA-2 and SHAKE parameter sets, along with pre-hashed (`*_prehashed`) entry points
-//! for callers that stream and hash large messages externally and cached signing variants
-//! backed by [`crate::cache::TopTreeCache`].
+//! twelve SHA-2 and SHAKE parameter sets, with pre-hashed (`*_prehashed`) entry points for
+//! callers that hash large messages themselves and, with `platform-sha2`, cached signing
+//! variants backed by [`crate::cache::TopTreeCache`].
 //!
-//! Supported NIST-approved pre-hash functions:
-//! - [`PreHash::Sha256`]   — SHA-256 (32-byte digest, OID `2.16.840.1.101.3.4.2.1`)
-//! - [`PreHash::Sha512`]   — SHA-512 (64-byte digest, OID `2.16.840.1.101.3.4.2.3`)
-//! - [`PreHash::Shake128`] — SHAKE128 with 256-bit / 32-byte digest (OID `2.16.840.1.101.3.4.2.11`)
-//! - [`PreHash::Shake256`] — SHAKE256 with 512-bit / 64-byte digest (OID `2.16.840.1.101.3.4.2.12`)
+//! [`PreHash`] lists every pre-hash function FIPS 205 §10.2.2 approves: SHA-224, SHA-256,
+//! SHA-384, SHA-512, SHA-512/224, SHA-512/256, SHA3-224, SHA3-256, SHA3-384, SHA3-512,
+//! SHAKE128 (256-bit output) and SHAKE256 (512-bit output). Each variant carries its own
+//! OID and digest length, so a digest cannot be labelled with another function's OID.
 //!
-//! Note on FIPS 205 security categories (§10.2.2): NIST recommends SHA-256 or SHAKE128
-//! (256-bit) for Category 1 parameter sets (`128s`/`128f`), and SHA-512 or SHAKE256
-//! (512-bit) for Category 3 & 5 parameter sets (`192s`/`192f`/`256s`/`256f`). All four
-//! pre-hash algorithms are accepted for every parameter set in accordance with Algorithms 23 & 25.
+//! All functions are accepted for every set, as Algorithms 23 and 25 allow;
+//! [`PreHash::security_bits`] lets callers enforce FIPS 205's strength recommendation.
+//! The generic functions are public only with `hazmat`.
 
 use alloc::vec;
 use alloc::vec::Vec;
-use crate::cache::{HashFamily, TopTreeCache};
+use crate::family::HashFamily;
 use crate::params::Params;
 use crate::util::block;
 
 /// DER-encoded OID for SHA-256 (`2.16.840.1.101.3.4.2.1`).
-pub const OID_SHA256: [u8; 11] = [0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01];
+pub const OID_SHA256: [u8; 11] = oid(0x01);
+/// DER-encoded OID for SHA-384 (`2.16.840.1.101.3.4.2.2`).
+pub const OID_SHA384: [u8; 11] = oid(0x02);
 /// DER-encoded OID for SHA-512 (`2.16.840.1.101.3.4.2.3`).
-pub const OID_SHA512: [u8; 11] = [0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x03];
+pub const OID_SHA512: [u8; 11] = oid(0x03);
+/// DER-encoded OID for SHA-224 (`2.16.840.1.101.3.4.2.4`).
+pub const OID_SHA224: [u8; 11] = oid(0x04);
+/// DER-encoded OID for SHA-512/224 (`2.16.840.1.101.3.4.2.5`).
+pub const OID_SHA512_224: [u8; 11] = oid(0x05);
+/// DER-encoded OID for SHA-512/256 (`2.16.840.1.101.3.4.2.6`).
+pub const OID_SHA512_256: [u8; 11] = oid(0x06);
+/// DER-encoded OID for SHA3-224 (`2.16.840.1.101.3.4.2.7`).
+pub const OID_SHA3_224: [u8; 11] = oid(0x07);
+/// DER-encoded OID for SHA3-256 (`2.16.840.1.101.3.4.2.8`).
+pub const OID_SHA3_256: [u8; 11] = oid(0x08);
+/// DER-encoded OID for SHA3-384 (`2.16.840.1.101.3.4.2.9`).
+pub const OID_SHA3_384: [u8; 11] = oid(0x09);
+/// DER-encoded OID for SHA3-512 (`2.16.840.1.101.3.4.2.10`).
+pub const OID_SHA3_512: [u8; 11] = oid(0x0a);
 /// DER-encoded OID for SHAKE128 (`2.16.840.1.101.3.4.2.11`).
-pub const OID_SHAKE128: [u8; 11] = [0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x0b];
+pub const OID_SHAKE128: [u8; 11] = oid(0x0b);
 /// DER-encoded OID for SHAKE256 (`2.16.840.1.101.3.4.2.12`).
-pub const OID_SHAKE256: [u8; 11] = [0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x0c];
+pub const OID_SHAKE256: [u8; 11] = oid(0x0c);
+
+/// `OBJECT IDENTIFIER 2.16.840.1.101.3.4.2.<arc>` in DER.
+const fn oid(arc: u8) -> [u8; 11] {
+    [0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, arc]
+}
 
 /// Maximum length of the FIPS 205 HashSLH-DSA formatted message `M'`:
 /// `1 (domain) + 1 (|ctx|) + 255 (ctx) + 11 (OID) + 64 (max PH(M)) = 332` bytes.
 const MAX_MP_LEN: usize = 1 + 1 + 255 + 11 + 64;
 
+/// SHA-224 initial hash value (FIPS 180-4 §5.3.2).
+const H0_SHA224: [u32; 8] = [
+    0xc105_9ed8, 0x367c_d507, 0x3070_dd17, 0xf70e_5939, 0xffc0_0b31, 0x6858_1511, 0x64f9_8fa7, 0xbefa_4fa4,
+];
+/// SHA-384 initial hash value (FIPS 180-4 §5.3.4).
+const H0_SHA384: [u64; 8] = [
+    0xcbbb_9d5d_c105_9ed8, 0x629a_292a_367c_d507, 0x9159_015a_3070_dd17, 0x152f_ecd8_f70e_5939,
+    0x6733_2667_ffc0_0b31, 0x8eb4_4a87_6858_1511, 0xdb0c_2e0d_64f9_8fa7, 0x47b5_481d_befa_4fa4,
+];
+/// SHA-512/224 initial hash value (FIPS 180-4 §5.3.6.1).
+const H0_SHA512_224: [u64; 8] = [
+    0x8c3d_37c8_1954_4da2, 0x73e1_9966_89dc_d4d6, 0x1dfa_b7ae_32ff_9c82, 0x679d_d514_582f_9fcf,
+    0x0f6d_2b69_7bd4_4da8, 0x77e3_6f73_04c4_8942, 0x3f9d_85a8_6a1d_36c8, 0x1112_e6ad_91d6_92a1,
+];
+/// SHA-512/256 initial hash value (FIPS 180-4 §5.3.6.2).
+const H0_SHA512_256: [u64; 8] = [
+    0x2231_2194_fc2b_f72c, 0x9f55_5fa3_c84c_64c2, 0x2393_b86b_6f53_b151, 0x9638_7719_5940_eabd,
+    0x9628_3ee2_a88e_ffe3, 0xbe5e_1e25_5386_3992, 0x2b01_99fc_2c85_b8aa, 0x0eb7_2ddc_81c5_2ca2,
+];
+
 /// Approved pre-hash function for HashSLH-DSA (FIPS 205 §10.2.2 / §10.3.2).
+///
+/// Non-exhaustive: match with a wildcard arm.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PreHash {
+    /// SHA-224 (28-byte digest, OID `2.16.840.1.101.3.4.2.4`).
+    Sha224,
     /// SHA-256 (32-byte digest, OID `2.16.840.1.101.3.4.2.1`).
     Sha256,
+    /// SHA-384 (48-byte digest, OID `2.16.840.1.101.3.4.2.2`).
+    Sha384,
     /// SHA-512 (64-byte digest, OID `2.16.840.1.101.3.4.2.3`).
     Sha512,
+    /// SHA-512/224 (28-byte digest, OID `2.16.840.1.101.3.4.2.5`).
+    Sha512_224,
+    /// SHA-512/256 (32-byte digest, OID `2.16.840.1.101.3.4.2.6`).
+    Sha512_256,
+    /// SHA3-224 (28-byte digest, OID `2.16.840.1.101.3.4.2.7`).
+    Sha3_224,
+    /// SHA3-256 (32-byte digest, OID `2.16.840.1.101.3.4.2.8`).
+    Sha3_256,
+    /// SHA3-384 (48-byte digest, OID `2.16.840.1.101.3.4.2.9`).
+    Sha3_384,
+    /// SHA3-512 (64-byte digest, OID `2.16.840.1.101.3.4.2.10`).
+    Sha3_512,
     /// SHAKE128 with 256-bit (32-byte) output (OID `2.16.840.1.101.3.4.2.11`).
     Shake128,
     /// SHAKE256 with 512-bit (64-byte) output (OID `2.16.840.1.101.3.4.2.12`).
@@ -51,10 +109,19 @@ pub enum PreHash {
 impl PreHash {
     /// The 11-byte DER-encoded ASN.1 OBJECT IDENTIFIER for this pre-hash function.
     #[inline]
+    #[must_use]
     pub const fn oid_der(self) -> &'static [u8; 11] {
         match self {
+            PreHash::Sha224 => &OID_SHA224,
             PreHash::Sha256 => &OID_SHA256,
+            PreHash::Sha384 => &OID_SHA384,
             PreHash::Sha512 => &OID_SHA512,
+            PreHash::Sha512_224 => &OID_SHA512_224,
+            PreHash::Sha512_256 => &OID_SHA512_256,
+            PreHash::Sha3_224 => &OID_SHA3_224,
+            PreHash::Sha3_256 => &OID_SHA3_256,
+            PreHash::Sha3_384 => &OID_SHA3_384,
+            PreHash::Sha3_512 => &OID_SHA3_512,
             PreHash::Shake128 => &OID_SHAKE128,
             PreHash::Shake256 => &OID_SHAKE256,
         }
@@ -62,14 +129,29 @@ impl PreHash {
 
     /// Expected byte length of `PH(M)` for this pre-hash function.
     #[inline]
+    #[must_use]
     pub const fn digest_len(self) -> usize {
         match self {
-            PreHash::Sha256 | PreHash::Shake128 => 32,
-            PreHash::Sha512 | PreHash::Shake256 => 64,
+            PreHash::Sha224 | PreHash::Sha512_224 | PreHash::Sha3_224 => 28,
+            PreHash::Sha256 | PreHash::Sha512_256 | PreHash::Sha3_256 | PreHash::Shake128 => 32,
+            PreHash::Sha384 | PreHash::Sha3_384 => 48,
+            PreHash::Sha512 | PreHash::Sha3_512 | PreHash::Shake256 => 64,
+        }
+    }
+
+    /// Collision resistance of `PH` in bits: half the digest length, and 128 for SHAKE128.
+    /// FIPS 205 recommends at least 128 for the 128-bit sets, 192 for the 192-bit sets and
+    /// 256 for the 256-bit sets.
+    #[must_use]
+    pub const fn security_bits(self) -> usize {
+        match self {
+            PreHash::Shake128 => 128,
+            _ => self.digest_len() * 4,
         }
     }
 
     /// Computes `PH(message)` as a newly allocated `Vec<u8>`.
+    #[must_use]
     pub fn hash(self, message: &[u8]) -> Vec<u8> {
         let (buf, len) = self.hash_stack(message);
         let mut out = vec![0u8; len];
@@ -80,26 +162,34 @@ impl PreHash {
     /// Computes `PH(message)` into a fixed 64-byte stack buffer, returning `(buf, len)`.
     fn hash_stack(self, message: &[u8]) -> ([u8; 64], usize) {
         let mut out = [0u8; 64];
+        let len = self.digest_len();
         match self {
-            PreHash::Sha256 => {
-                let d = crate::sha256::sha256(message);
-                out[..32].copy_from_slice(&d);
-                (out, 32)
+            PreHash::Sha224 => {
+                let d = crate::sha256::sha256_from(&H0_SHA224, 0, message);
+                out[..28].copy_from_slice(&d[..28]);
             }
-            PreHash::Sha512 => {
-                let d = crate::sha512::sha512(message);
-                out.copy_from_slice(&d);
-                (out, 64)
+            PreHash::Sha256 => out[..32].copy_from_slice(&crate::sha256::sha256(message)),
+            PreHash::Sha384 => {
+                let d = crate::sha512::sha512_from(&H0_SHA384, 0, message);
+                out[..48].copy_from_slice(&d[..48]);
             }
-            PreHash::Shake128 => {
-                shake128(message, &mut out[..32]);
-                (out, 32)
+            PreHash::Sha512 => out.copy_from_slice(&crate::sha512::sha512(message)),
+            PreHash::Sha512_224 => {
+                let d = crate::sha512::sha512_from(&H0_SHA512_224, 0, message);
+                out[..28].copy_from_slice(&d[..28]);
             }
-            PreHash::Shake256 => {
-                crate::shake256::shake256(message, &mut out[..64]);
-                (out, 64)
+            PreHash::Sha512_256 => {
+                let d = crate::sha512::sha512_from(&H0_SHA512_256, 0, message);
+                out[..32].copy_from_slice(&d[..32]);
             }
+            PreHash::Sha3_224 => keccak_sponge(200 - 2 * 28, 0x06, message, &mut out[..28]),
+            PreHash::Sha3_256 => keccak_sponge(200 - 2 * 32, 0x06, message, &mut out[..32]),
+            PreHash::Sha3_384 => keccak_sponge(200 - 2 * 48, 0x06, message, &mut out[..48]),
+            PreHash::Sha3_512 => keccak_sponge(200 - 2 * 64, 0x06, message, &mut out[..64]),
+            PreHash::Shake128 => shake128(message, &mut out[..32]),
+            PreHash::Shake256 => crate::shake256::shake256(message, &mut out[..64]),
         }
+        (out, len)
     }
 }
 
@@ -178,6 +268,13 @@ fn keccak_f1600(state: &mut [u64; 25]) {
 ///
 /// Rate = 168 bytes (1344 bits), domain separator = `0x1f`.
 pub fn shake128(input: &[u8], output: &mut [u8]) {
+    keccak_sponge(RATE_SHAKE128, 0x1f, input, output);
+}
+
+/// The Keccak[1600] sponge of FIPS 202 with rate `rate` bytes (a multiple of 8, below 200)
+/// and the domain bits `domain` (with the first padding bit): `0x06` for SHA3, `0x1f` for
+/// SHAKE.
+fn keccak_sponge(rate: usize, domain: u8, input: &[u8], output: &mut [u8]) {
     let mut lanes = [0u64; 25];
     let mut pos = 0usize;
     let mut i = 0usize;
@@ -197,7 +294,7 @@ pub fn shake128(input: &[u8], output: &mut [u8]) {
         lanes[pos / 8] ^= word;
         pos += 8;
         i += 8;
-        if pos == RATE_SHAKE128 {
+        if pos == rate {
             keccak_f1600(&mut lanes);
             pos = 0;
         }
@@ -205,23 +302,23 @@ pub fn shake128(input: &[u8], output: &mut [u8]) {
     while i < input.len() {
         lanes[pos / 8] ^= (input[i] as u64) << (8 * (pos % 8));
         pos += 1;
-        if pos == RATE_SHAKE128 {
+        if pos == rate {
             keccak_f1600(&mut lanes);
             pos = 0;
         }
         i += 1;
     }
 
-    // Domain separator (0x1f) and pad10*1 final bit at byte 167 (MSB of lane 20).
-    lanes[pos / 8] ^= 0x1fu64 << (8 * (pos % 8));
-    lanes[RATE_SHAKE128 / 8 - 1] ^= 1u64 << 63;
+    // Domain separator and the pad10*1 final bit at byte `rate - 1`.
+    lanes[pos / 8] ^= u64::from(domain) << (8 * (pos % 8));
+    lanes[rate / 8 - 1] ^= 1u64 << 63;
     keccak_f1600(&mut lanes);
 
     // Squeeze arbitrary-length output.
     let mut out_pos = 0usize;
     let mut out_i = 0usize;
     while out_i < output.len() {
-        if out_pos == RATE_SHAKE128 {
+        if out_pos == rate {
             keccak_f1600(&mut lanes);
             out_pos = 0;
         }
@@ -256,190 +353,238 @@ fn format_prehash_message(ctx: &[u8], ph: PreHash, digest: &[u8]) -> Option<([u8
     Some((mp, total))
 }
 
-// ============================================================================
-// Generic HashSLH-DSA API (Algorithms 23 & 25)
-// ============================================================================
-
-/// Algorithm 23 (`hash_slh_sign`) with an externally computed pre-hash `digest = PH(M)`.
-///
-/// Returns `None` if `ctx.len() > 255` or `digest.len() != ph.digest_len()`.
-#[inline(never)]
-pub fn hash_slh_sign_prehashed<const N: usize>(
-    family: HashFamily,
-    p: &Params,
-    digest: &[u8],
-    ctx: &[u8],
-    ph: PreHash,
-    sk: &[u8],
-    addrnd: &[u8; N],
-) -> Option<Vec<u8>> {
-    let Some((mp, len)) = format_prehash_message(ctx, ph, digest) else {
-        return None;
-    };
-    let sig = match family {
-        HashFamily::Sha2 => crate::slh::slh_sign_internal::<N>(p, &mp[..len], sk, addrnd),
-        HashFamily::Shake => crate::shake::slh::slh_sign_internal::<N>(p, &mp[..len], sk, addrnd),
-    };
-    Some(sig)
+fn sk_ok<const N: usize>(p: &Params, sk: &[u8]) -> bool {
+    N == p.n && sk.len() == 4 * N
 }
 
-/// Deterministic Algorithm 23 (`hash_slh_sign`) with an externally computed `digest = PH(M)`.
-///
-/// Returns `None` if `ctx.len() > 255` or `digest.len() != ph.digest_len()`.
-pub fn hash_slh_sign_prehashed_deterministic<const N: usize>(
-    family: HashFamily,
-    p: &Params,
-    digest: &[u8],
-    ctx: &[u8],
-    ph: PreHash,
-    sk: &[u8],
-) -> Option<Vec<u8>> {
-    let pk_seed = block::<N>(sk, 2);
-    hash_slh_sign_prehashed::<N>(family, p, digest, ctx, ph, sk, &pk_seed)
+fn pk_ok<const N: usize>(p: &Params, pk: &[u8]) -> bool {
+    N == p.n && pk.len() == 2 * N
 }
 
-/// Algorithm 23 (`hash_slh_sign`), hedged: hashes `m` with `ph` and signs the formatted message.
-///
-/// Returns `None` if `ctx.len() > 255`.
-pub fn hash_slh_sign<const N: usize>(
-    family: HashFamily,
-    p: &Params,
-    m: &[u8],
-    ctx: &[u8],
-    ph: PreHash,
-    sk: &[u8],
-    addrnd: &[u8; N],
-) -> Option<Vec<u8>> {
-    if ctx.len() > 255 {
-        return None;
+/// The generic functions: the hash family, the parameter set and `N` are separate
+/// arguments, and nothing checks that they belong together. Public with `hazmat`.
+mod generic {
+    use super::*;
+    #[cfg(feature = "platform-sha2")]
+    use crate::cache::TopTreeCache;
+
+    // ============================================================================
+    // Generic HashSLH-DSA API (Algorithms 23 & 25)
+    // ============================================================================
+
+    /// Algorithm 23 (`hash_slh_sign`) with an externally computed pre-hash `digest = PH(M)`.
+    ///
+    /// Returns `None` if `ctx.len() > 255` or `digest.len() != ph.digest_len()`.
+    #[must_use]
+    #[inline(never)]
+    pub fn hash_slh_sign_prehashed<const N: usize>(
+        family: HashFamily,
+        p: &Params,
+        digest: &[u8],
+        ctx: &[u8],
+        ph: PreHash,
+        sk: &[u8],
+        addrnd: &[u8; N],
+    ) -> Option<Vec<u8>> {
+        if !sk_ok::<N>(p, sk) {
+            return None;
+        }
+        let Some((mp, len)) = format_prehash_message(ctx, ph, digest) else {
+            return None;
+        };
+        let sig = match family {
+            HashFamily::Sha2 => crate::slh::slh_sign_internal::<N>(p, &mp[..len], sk, addrnd),
+            HashFamily::Shake => crate::shake::slh::slh_sign_internal::<N>(p, &mp[..len], sk, addrnd),
+        };
+        Some(sig)
     }
-    let (digest, dlen) = ph.hash_stack(m);
-    hash_slh_sign_prehashed::<N>(family, p, &digest[..dlen], ctx, ph, sk, addrnd)
-}
 
-/// Algorithm 23 (`hash_slh_sign`), deterministic variant.
-///
-/// Returns `None` if `ctx.len() > 255`.
-pub fn hash_slh_sign_deterministic<const N: usize>(
-    family: HashFamily,
-    p: &Params,
-    m: &[u8],
-    ctx: &[u8],
-    ph: PreHash,
-    sk: &[u8],
-) -> Option<Vec<u8>> {
-    if ctx.len() > 255 {
-        return None;
+    /// Deterministic Algorithm 23 (`hash_slh_sign`) with an externally computed `digest = PH(M)`.
+    ///
+    /// Returns `None` if `ctx.len() > 255` or `digest.len() != ph.digest_len()`.
+    #[must_use]
+    pub fn hash_slh_sign_prehashed_deterministic<const N: usize>(
+        family: HashFamily,
+        p: &Params,
+        digest: &[u8],
+        ctx: &[u8],
+        ph: PreHash,
+        sk: &[u8],
+    ) -> Option<Vec<u8>> {
+        if !sk_ok::<N>(p, sk) {
+            return None;
+        }
+        let pk_seed = block::<N>(sk, 2);
+        hash_slh_sign_prehashed::<N>(family, p, digest, ctx, ph, sk, &pk_seed)
     }
-    let pk_seed = block::<N>(sk, 2);
-    hash_slh_sign::<N>(family, p, m, ctx, ph, sk, &pk_seed)
-}
 
-/// Algorithm 25 (`hash_slh_verify`) with an externally computed `digest = PH(M)`.
-///
-/// Returns `false` if `ctx.len() > 255`, `digest.len() != ph.digest_len()`, or the signature is invalid.
-pub fn hash_slh_verify_prehashed<const N: usize>(
-    family: HashFamily,
-    p: &Params,
-    digest: &[u8],
-    sig: &[u8],
-    ctx: &[u8],
-    ph: PreHash,
-    pk: &[u8],
-) -> bool {
-    let Some((mp, len)) = format_prehash_message(ctx, ph, digest) else {
-        return false;
-    };
-    match family {
-        HashFamily::Sha2 => crate::slh::slh_verify_internal::<N>(p, &mp[..len], sig, pk),
-        HashFamily::Shake => crate::shake::slh::slh_verify_internal::<N>(p, &mp[..len], sig, pk),
+    /// Algorithm 23 (`hash_slh_sign`), hedged: hashes `m` with `ph` and signs the formatted message.
+    ///
+    /// Returns `None` if `ctx.len() > 255`.
+    #[must_use]
+    pub fn hash_slh_sign<const N: usize>(
+        family: HashFamily,
+        p: &Params,
+        m: &[u8],
+        ctx: &[u8],
+        ph: PreHash,
+        sk: &[u8],
+        addrnd: &[u8; N],
+    ) -> Option<Vec<u8>> {
+        if ctx.len() > 255 {
+            return None;
+        }
+        let (digest, dlen) = ph.hash_stack(m);
+        hash_slh_sign_prehashed::<N>(family, p, &digest[..dlen], ctx, ph, sk, addrnd)
     }
-}
 
-/// Algorithm 25 (`hash_slh_verify`): hashes `m` with `ph` and verifies `sig`.
-///
-/// Returns `false` if `ctx.len() > 255` or the signature is invalid.
-pub fn hash_slh_verify<const N: usize>(
-    family: HashFamily,
-    p: &Params,
-    m: &[u8],
-    sig: &[u8],
-    ctx: &[u8],
-    ph: PreHash,
-    pk: &[u8],
-) -> bool {
-    if ctx.len() > 255 {
-        return false;
+    /// Algorithm 23 (`hash_slh_sign`), deterministic variant.
+    ///
+    /// Returns `None` if `ctx.len() > 255`.
+    #[must_use]
+    pub fn hash_slh_sign_deterministic<const N: usize>(
+        family: HashFamily,
+        p: &Params,
+        m: &[u8],
+        ctx: &[u8],
+        ph: PreHash,
+        sk: &[u8],
+    ) -> Option<Vec<u8>> {
+        if ctx.len() > 255 || !sk_ok::<N>(p, sk) {
+            return None;
+        }
+        let pk_seed = block::<N>(sk, 2);
+        hash_slh_sign::<N>(family, p, m, ctx, ph, sk, &pk_seed)
     }
-    let (digest, dlen) = ph.hash_stack(m);
-    hash_slh_verify_prehashed::<N>(family, p, &digest[..dlen], sig, ctx, ph, pk)
-}
 
-// ============================================================================
-// Cached HashSLH-DSA signing (combining Algorithm 23 + TopTreeCache)
-// ============================================================================
-
-/// Algorithm 23 (`hash_slh_sign`) on a pre-computed `digest = PH(M)` using a [`TopTreeCache`].
-pub fn hash_slh_sign_prehashed_cached<const N: usize>(
-    p: &Params,
-    digest: &[u8],
-    ctx: &[u8],
-    ph: PreHash,
-    sk: &[u8],
-    addrnd: &[u8; N],
-    cache: &TopTreeCache<N>,
-) -> Option<Vec<u8>> {
-    let Some((mp, len)) = format_prehash_message(ctx, ph, digest) else {
-        return None;
-    };
-    Some(cache.sign_internal(p, &mp[..len], sk, addrnd))
-}
-
-/// Deterministic Algorithm 23 (`hash_slh_sign`) on a pre-computed `digest` using a [`TopTreeCache`].
-pub fn hash_slh_sign_prehashed_deterministic_cached<const N: usize>(
-    p: &Params,
-    digest: &[u8],
-    ctx: &[u8],
-    ph: PreHash,
-    sk: &[u8],
-    cache: &TopTreeCache<N>,
-) -> Option<Vec<u8>> {
-    let pk_seed = block::<N>(sk, 2);
-    hash_slh_sign_prehashed_cached::<N>(p, digest, ctx, ph, sk, &pk_seed, cache)
-}
-
-/// Algorithm 23 (`hash_slh_sign`), hedged, using a [`TopTreeCache`].
-pub fn hash_slh_sign_cached<const N: usize>(
-    p: &Params,
-    m: &[u8],
-    ctx: &[u8],
-    ph: PreHash,
-    sk: &[u8],
-    addrnd: &[u8; N],
-    cache: &TopTreeCache<N>,
-) -> Option<Vec<u8>> {
-    if ctx.len() > 255 {
-        return None;
+    /// Algorithm 25 (`hash_slh_verify`) with an externally computed `digest = PH(M)`.
+    ///
+    /// Returns `false` if `ctx.len() > 255`, `digest.len() != ph.digest_len()`, or the signature is invalid.
+    #[must_use]
+    pub fn hash_slh_verify_prehashed<const N: usize>(
+        family: HashFamily,
+        p: &Params,
+        digest: &[u8],
+        sig: &[u8],
+        ctx: &[u8],
+        ph: PreHash,
+        pk: &[u8],
+    ) -> bool {
+        if !pk_ok::<N>(p, pk) {
+            return false;
+        }
+        let Some((mp, len)) = format_prehash_message(ctx, ph, digest) else {
+            return false;
+        };
+        match family {
+            HashFamily::Sha2 => crate::slh::slh_verify_internal::<N>(p, &mp[..len], sig, pk),
+            HashFamily::Shake => crate::shake::slh::slh_verify_internal::<N>(p, &mp[..len], sig, pk),
+        }
     }
-    let (digest, dlen) = ph.hash_stack(m);
-    hash_slh_sign_prehashed_cached::<N>(p, &digest[..dlen], ctx, ph, sk, addrnd, cache)
+
+    /// Algorithm 25 (`hash_slh_verify`): hashes `m` with `ph` and verifies `sig`.
+    ///
+    /// Returns `false` if `ctx.len() > 255` or the signature is invalid.
+    #[must_use]
+    pub fn hash_slh_verify<const N: usize>(
+        family: HashFamily,
+        p: &Params,
+        m: &[u8],
+        sig: &[u8],
+        ctx: &[u8],
+        ph: PreHash,
+        pk: &[u8],
+    ) -> bool {
+        if ctx.len() > 255 {
+            return false;
+        }
+        let (digest, dlen) = ph.hash_stack(m);
+        hash_slh_verify_prehashed::<N>(family, p, &digest[..dlen], sig, ctx, ph, pk)
+    }
+
+    // ============================================================================
+    // Cached HashSLH-DSA signing (combining Algorithm 23 + TopTreeCache)
+    // ============================================================================
+
+    #[cfg(feature = "platform-sha2")]
+    /// Algorithm 23 (`hash_slh_sign`) on a pre-computed `digest = PH(M)` using a [`TopTreeCache`].
+    #[must_use]
+    pub fn hash_slh_sign_prehashed_cached<const N: usize>(
+        p: &Params,
+        digest: &[u8],
+        ctx: &[u8],
+        ph: PreHash,
+        sk: &[u8],
+        addrnd: &[u8; N],
+        cache: &TopTreeCache<N>,
+    ) -> Option<Vec<u8>> {
+        let Some((mp, len)) = format_prehash_message(ctx, ph, digest) else {
+            return None;
+        };
+        cache.sign_internal(p, &mp[..len], sk, addrnd)
+    }
+
+    #[cfg(feature = "platform-sha2")]
+    /// Deterministic Algorithm 23 (`hash_slh_sign`) on a pre-computed `digest` using a [`TopTreeCache`].
+    #[must_use]
+    pub fn hash_slh_sign_prehashed_deterministic_cached<const N: usize>(
+        p: &Params,
+        digest: &[u8],
+        ctx: &[u8],
+        ph: PreHash,
+        sk: &[u8],
+        cache: &TopTreeCache<N>,
+    ) -> Option<Vec<u8>> {
+        if !sk_ok::<N>(p, sk) {
+            return None;
+        }
+        let pk_seed = block::<N>(sk, 2);
+        hash_slh_sign_prehashed_cached::<N>(p, digest, ctx, ph, sk, &pk_seed, cache)
+    }
+
+    #[cfg(feature = "platform-sha2")]
+    /// Algorithm 23 (`hash_slh_sign`), hedged, using a [`TopTreeCache`].
+    #[must_use]
+    pub fn hash_slh_sign_cached<const N: usize>(
+        p: &Params,
+        m: &[u8],
+        ctx: &[u8],
+        ph: PreHash,
+        sk: &[u8],
+        addrnd: &[u8; N],
+        cache: &TopTreeCache<N>,
+    ) -> Option<Vec<u8>> {
+        if ctx.len() > 255 {
+            return None;
+        }
+        let (digest, dlen) = ph.hash_stack(m);
+        hash_slh_sign_prehashed_cached::<N>(p, &digest[..dlen], ctx, ph, sk, addrnd, cache)
+    }
+
+    #[cfg(feature = "platform-sha2")]
+    /// Algorithm 23 (`hash_slh_sign`), deterministic, using a [`TopTreeCache`].
+    #[must_use]
+    pub fn hash_slh_sign_deterministic_cached<const N: usize>(
+        p: &Params,
+        m: &[u8],
+        ctx: &[u8],
+        ph: PreHash,
+        sk: &[u8],
+        cache: &TopTreeCache<N>,
+    ) -> Option<Vec<u8>> {
+        if ctx.len() > 255 || !sk_ok::<N>(p, sk) {
+            return None;
+        }
+        let pk_seed = block::<N>(sk, 2);
+        hash_slh_sign_cached::<N>(p, m, ctx, ph, sk, &pk_seed, cache)
+    }
+
 }
 
-/// Algorithm 23 (`hash_slh_sign`), deterministic, using a [`TopTreeCache`].
-pub fn hash_slh_sign_deterministic_cached<const N: usize>(
-    p: &Params,
-    m: &[u8],
-    ctx: &[u8],
-    ph: PreHash,
-    sk: &[u8],
-    cache: &TopTreeCache<N>,
-) -> Option<Vec<u8>> {
-    if ctx.len() > 255 {
-        return None;
-    }
-    let pk_seed = block::<N>(sk, 2);
-    hash_slh_sign_cached::<N>(p, m, ctx, ph, sk, &pk_seed, cache)
-}
+#[cfg(feature = "hazmat")]
+pub use generic::*;
+#[cfg(not(feature = "hazmat"))]
+use generic::*;
 
 // ============================================================================
 // Typed per-parameter-set modules for all 12 FIPS 205 sets
@@ -451,10 +596,13 @@ macro_rules! prehash_set {
         pub mod $name {
             use alloc::vec::Vec;
             use super::PreHash;
-            use crate::cache::{HashFamily, TopTreeCache};
+            use crate::family::HashFamily;
+            #[cfg(feature = "platform-sha2")]
+            use crate::cache::TopTreeCache;
             use crate::$name::params::{N, PARAMS, PK_BYTES, SK_BYTES};
 
             /// Algorithm 23 (`hash_slh_sign`), hedged. `None` if `ctx.len() > 255`.
+            #[must_use]
             pub fn hash_slh_sign(
                 m: &[u8],
                 ctx: &[u8],
@@ -466,6 +614,7 @@ macro_rules! prehash_set {
             }
 
             /// Algorithm 23 (`hash_slh_sign`), deterministic. `None` if `ctx.len() > 255`.
+            #[must_use]
             pub fn hash_slh_sign_deterministic(
                 m: &[u8],
                 ctx: &[u8],
@@ -476,6 +625,7 @@ macro_rules! prehash_set {
             }
 
             /// Algorithm 25 (`hash_slh_verify`).
+            #[must_use]
             pub fn hash_slh_verify(
                 m: &[u8],
                 sig: &[u8],
@@ -487,6 +637,7 @@ macro_rules! prehash_set {
             }
 
             /// Algorithm 23 (`hash_slh_sign`) on a caller-supplied pre-hash digest.
+            #[must_use]
             pub fn hash_slh_sign_prehashed(
                 digest: &[u8],
                 ctx: &[u8],
@@ -498,6 +649,7 @@ macro_rules! prehash_set {
             }
 
             /// Deterministic Algorithm 23 on a caller-supplied pre-hash digest.
+            #[must_use]
             pub fn hash_slh_sign_prehashed_deterministic(
                 digest: &[u8],
                 ctx: &[u8],
@@ -510,6 +662,7 @@ macro_rules! prehash_set {
             }
 
             /// Algorithm 25 (`hash_slh_verify`) on a caller-supplied pre-hash digest.
+            #[must_use]
             pub fn hash_slh_verify_prehashed(
                 digest: &[u8],
                 sig: &[u8],
@@ -520,7 +673,9 @@ macro_rules! prehash_set {
                 super::hash_slh_verify_prehashed::<N>($family, &PARAMS, digest, sig, ctx, ph, pk)
             }
 
+            #[cfg(feature = "platform-sha2")]
             /// Cached Algorithm 23 (`hash_slh_sign`), hedged.
+            #[must_use]
             pub fn hash_slh_sign_cached(
                 m: &[u8],
                 ctx: &[u8],
@@ -529,11 +684,15 @@ macro_rules! prehash_set {
                 addrnd: &[u8; N],
                 cache: &TopTreeCache<N>,
             ) -> Option<Vec<u8>> {
-                cache.assert_family($family);
+                if cache.family() != $family {
+                    return None;
+                }
                 super::hash_slh_sign_cached::<N>(&PARAMS, m, ctx, ph, sk, addrnd, cache)
             }
 
+            #[cfg(feature = "platform-sha2")]
             /// Cached Algorithm 23 (`hash_slh_sign`), deterministic.
+            #[must_use]
             pub fn hash_slh_sign_deterministic_cached(
                 m: &[u8],
                 ctx: &[u8],
@@ -541,11 +700,15 @@ macro_rules! prehash_set {
                 sk: &[u8; SK_BYTES],
                 cache: &TopTreeCache<N>,
             ) -> Option<Vec<u8>> {
-                cache.assert_family($family);
+                if cache.family() != $family {
+                    return None;
+                }
                 super::hash_slh_sign_deterministic_cached::<N>(&PARAMS, m, ctx, ph, sk, cache)
             }
 
+            #[cfg(feature = "platform-sha2")]
             /// Cached Algorithm 23 on a caller-supplied pre-hash digest, hedged.
+            #[must_use]
             pub fn hash_slh_sign_prehashed_cached(
                 digest: &[u8],
                 ctx: &[u8],
@@ -554,13 +717,17 @@ macro_rules! prehash_set {
                 addrnd: &[u8; N],
                 cache: &TopTreeCache<N>,
             ) -> Option<Vec<u8>> {
-                cache.assert_family($family);
+                if cache.family() != $family {
+                    return None;
+                }
                 super::hash_slh_sign_prehashed_cached::<N>(
                     &PARAMS, digest, ctx, ph, sk, addrnd, cache,
                 )
             }
 
+            #[cfg(feature = "platform-sha2")]
             /// Cached Algorithm 23 on a caller-supplied pre-hash digest, deterministic.
+            #[must_use]
             pub fn hash_slh_sign_prehashed_deterministic_cached(
                 digest: &[u8],
                 ctx: &[u8],
@@ -568,7 +735,9 @@ macro_rules! prehash_set {
                 sk: &[u8; SK_BYTES],
                 cache: &TopTreeCache<N>,
             ) -> Option<Vec<u8>> {
-                cache.assert_family($family);
+                if cache.family() != $family {
+                    return None;
+                }
                 super::hash_slh_sign_prehashed_deterministic_cached::<N>(
                     &PARAMS, digest, ctx, ph, sk, cache,
                 )

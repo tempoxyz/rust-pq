@@ -122,6 +122,34 @@ theorem eq_self_run {N : Usize} (a : Array U8 N) :
   · rw [hv, hp]; simp
   · rw [commonPrefix_self, a.property]
 
+/-- [api-hardening] The leaf index of the next layer, as `u32::try_from(tree & mask)` with the
+`u32::MAX` fallback, is below `2^hp` (the fallback is unreachable). -/
+theorem leaf_bound' (p : slhdsa.params.Params) (hhp : p.hp.val ≤ 9) (tree i : U64)
+    (r : core.result.Result U32 core.num.error.TryFromIntError)
+    (hi : 1#u64 <<< p.hp = Result.ok i)
+    (hr : core.convert.num.TryFromU32U64.try_from (tree &&& core.num.U64.wrapping_sub i 1#u64) =
+      Result.ok r) :
+    (core.result.Result.unwrap_or r core.num.U32.MAX).val < 2 ^ p.hp.val := by
+  obtain ⟨v, hv, hpv, -⟩ := slhdsa.spec_imp_exists
+    (U64.ShiftLeft_spec (1#u64) p.hp (by omega))
+  rw [hv] at hi
+  simp only [Result.ok.injEq] at hi
+  subst hi
+  have h2 : v.val = 2 ^ p.hp.val := slhdsa.ht_shl_val v p.hp hhp hpv
+  have hpos : 0 < 2 ^ p.hp.val := Nat.pos_of_ne_zero (by simp)
+  have hw : (core.num.U64.wrapping_sub v 1#u64).val = 2 ^ p.hp.val - 1 := by
+    have := slhdsa.lift_u64_wrapping_sub_spec v 1#u64 (by simp; omega)
+    simp only [lift, WP.spec_ok] at this
+    rw [this, h2]; simp
+  have hb := slhdsa.ht_leaf_bound tree _ _ p.hp.val hhp hw rfl
+  rw [core.convert.num.TryFromU32U64.try_from.eq_def,
+    slhdsa.tryFromUScalar_ok .U32 _ (by simpa using hb)] at hr
+  simp only [Result.ok.injEq] at hr
+  subst hr
+  simp only [slhdsa.unwrap_or_Ok]
+  rw [slhdsa.ht_leaf_val tree _ _ p.hp hhp hw rfl]
+  exact Nat.mod_lt _ hpos
+
 /-- The leaf index of the next layer is below `2^hp`. -/
 theorem leaf_bound (p : slhdsa.params.Params) (hhp : p.hp.val ≤ 9) (tree i i1 : U64)
     (hi : 1#u64 <<< p.hp = Result.ok i)

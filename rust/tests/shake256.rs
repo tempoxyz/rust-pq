@@ -1,3 +1,14 @@
+#![allow(
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_possible_wrap,
+    reason = "test and benchmark code: a panic is a failure report, and every input is fixed"
+)]
 use sha3::digest::{ExtendableOutput, Update};
 use sha3::Shake256;
 

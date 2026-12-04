@@ -1,4 +1,4 @@
-import Slhdsa.Proofs.Basic
+import Slhdsa.Proofs.SafeOps
 open Aeneas Aeneas.Std Result
 
 /-! Parameter sets: the derived quantities, and the six instances. -/
@@ -85,6 +85,8 @@ theorem len1_spec (p : params.Params) (hv : (paramsS p).Valid) :
   have hn32 : p.n.val ≤ 32 := by omega
   rw [len1_eq p hv]
   step*
+  rw [usize_saturating_mul_val _ _ (by scalar_tac)]
+  simp
 
 @[step]
 theorem len_spec (p : params.Params) (hv : (paramsS p).Valid) :
@@ -95,6 +97,8 @@ theorem len_spec (p : params.Params) (hv : (paramsS p).Valid) :
   rw [len_eq p hv]
   simp only [global_simps]
   step*
+  have := usize_saturating_add_val i 3#usize (by scalar_tac)
+  scalar_tac
 
 @[step]
 theorem md_bytes_spec (p : params.Params) (hv : (paramsS p).Valid) :
@@ -115,6 +119,8 @@ theorem tree_bits_spec (p : params.Params) (hv : (paramsS p).Valid) :
   have hn32 : p.n.val ≤ 32 := by omega
   rw [h_div_d p hv]
   step*
+  have := u32_saturating_sub_val p.h p.hp
+  scalar_tac
 
 @[step]
 theorem tree_bytes_spec (p : params.Params) (hv : (paramsS p).Valid) :
@@ -151,13 +157,12 @@ theorem xmss_sig_bytes_spec (p : params.Params) (hv : (paramsS p).Valid) :
   have hn32 : p.n.val ≤ 32 := by omega
   simp only [Spec.Params.xmssSigBytes, len_eq p hv, paramsS_hp, paramsS_n]
   let* ⟨ i, i_post, i_post' ⟩ ← len_spec
-  have hc : (UScalar.cast UScalarTy.Usize p.hp).val = p.hp.val := by
-    rw [UScalar.cast_val_eq]; apply Nat.mod_eq_of_lt; scalar_tac
   let* ⟨ i1, i1_post ⟩ ← UScalar.cast_inBounds_spec
-  let* ⟨ i2, i2_post ⟩ ← Usize.add_spec
+  let* ⟨ i2, i2_post ⟩ ← lift_usize_saturating_add_spec
   have hm : i2.val * p.n.val ≤ 76 * 32 := Nat.mul_le_mul (by scalar_tac) hn32
-  let* ⟨ r, r_post ⟩ ← Usize.mul_spec
-  simp [r_post, i2_post, i_post, i1_post]
+  have hm' : i2.val * p.n.val ≤ Usize.max := by scalar_tac
+  rw [usize_saturating_mul_val _ _ hm']
+  simp [i2_post, i_post, i1_post]
 
 @[step]
 theorem fors_sig_bytes_spec (p : params.Params) (hv : (paramsS p).Valid) :
@@ -167,15 +172,14 @@ theorem fors_sig_bytes_spec (p : params.Params) (hv : (paramsS p).Valid) :
   obtain ⟨hn, hd2, hd, hp1, hp, hh, ht, ha1, ha, hk1, hk, hhp, hka, hka1⟩ := valid_bounds p hv
   have hn32 : p.n.val ≤ 32 := by omega
   simp only [Spec.Params.forsSigBytes, paramsS_a, paramsS_k, paramsS_n]
-  let* ⟨ i, i_post ⟩ ← U32.add_spec
-  have hi1 : p.k.val * i.val ≤ 525 := by rw [i_post]; exact hka1
-  let* ⟨ i1, i1_post ⟩ ← U32.mul_spec
-  have hc : (UScalar.cast UScalarTy.Usize i1).val = i1.val := by
-    rw [UScalar.cast_val_eq]; apply Nat.mod_eq_of_lt; scalar_tac
-  let* ⟨ i2, i2_post ⟩ ← UScalar.cast_inBounds_spec
-  have hm : i2.val * p.n.val ≤ 525 * 32 := Nat.mul_le_mul (by scalar_tac) hn32
-  let* ⟨ r, r_post ⟩ ← Usize.mul_spec
-  simp [r_post, i2_post, i1_post, i_post]
+  let* ⟨ i, i_post ⟩ ← UScalar.cast_inBounds_spec
+  let* ⟨ i1, i1_post ⟩ ← UScalar.cast_inBounds_spec
+  let* ⟨ i2, i2_post ⟩ ← lift_usize_saturating_add_spec
+  have hi3 : i.val * i2.val ≤ 525 := by rw [i_post, i2_post, i1_post, Nat.add_comm]; exact hka1
+  let* ⟨ i3, i3_post ⟩ ← lift_usize_saturating_mul_spec
+  have hm : i3.val * p.n.val ≤ 525 * 32 := Nat.mul_le_mul (by scalar_tac) hn32
+  rw [usize_saturating_mul_val _ _ (by scalar_tac)]
+  simp [i3_post, i2_post, i1_post, i_post, Nat.add_comm]
 
 @[step]
 theorem sig_bytes_spec (p : params.Params) (hv : (paramsS p).Valid) :
@@ -188,16 +192,16 @@ theorem sig_bytes_spec (p : params.Params) (hv : (paramsS p).Valid) :
   let* ⟨ i, i_post, i_post' ⟩ ← fors_sig_bytes_spec
   have hi : i.val ≤ 525 * 32 := by
     rw [i_post]; exact Nat.mul_le_mul hka1 (by omega)
-  let* ⟨ i1, i1_post ⟩ ← Usize.add_spec
+  let* ⟨ i1, i1_post ⟩ ← lift_usize_saturating_add_spec
   let* ⟨ i2, i2_post ⟩ ← UScalar.cast_inBounds_spec
   let* ⟨ i3, i3_post, i3_post' ⟩ ← xmss_sig_bytes_spec
   have hi3 : i3.val ≤ 76 * 32 := by
     rw [i3_post]; exact Nat.mul_le_mul (by omega) (by omega)
   have hm : i2.val * i3.val ≤ 22 * (76 * 32) := by
     rw [i2_post]; exact Nat.mul_le_mul hd hi3
-  let* ⟨ i4, i4_post ⟩ ← Usize.mul_spec
-  let* ⟨ r, r_post ⟩ ← Usize.add_spec
-  simp [r_post, i4_post, i1_post, i2_post, ← i_post', ← i3_post']
+  let* ⟨ i4, i4_post ⟩ ← lift_usize_saturating_mul_spec
+  rw [usize_saturating_add_val _ _ (by scalar_tac)]
+  simp [i4_post, i1_post, i2_post, ← i_post', ← i3_post']
 
 /-! ## The six parameter sets of the crate are those of Table 2, and valid -/
 

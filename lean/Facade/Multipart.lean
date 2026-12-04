@@ -22,28 +22,53 @@ private theorem prefix_len (parts : Slice (Slice U8)) (i : Nat) :
   unfold prefixBytes
   omega
 
+private theorem sat_sub_val (x y : Usize) : (core.num.Usize.saturating_sub x y).val = x.val - y.val := by
+  have hx : x.val ≤ Usize.max := by scalar_tac
+  simp only [core.num.Usize.saturating_sub, UScalar.saturating_sub, UScalar.val, BitVec.toNat_ofNat,
+    Nat.zero_max]
+  apply Nat.mod_eq_of_lt
+  have := x.bv.isLt
+  simp only [UScalar.val] at hx
+  omega
+
+private theorem sat_add_val (x y : Usize) (h : x.val + y.val ≤ Usize.max) :
+    (core.num.Usize.saturating_add x y).val = x.val + y.val := by
+  have hlt : x.val + y.val < 2 ^ UScalarTy.Usize.numBits := by
+    have e : Usize.max = 2 ^ UScalarTy.Usize.numBits - 1 := by simp [Usize.max, Usize.numBits]
+    have : 0 < 2 ^ UScalarTy.Usize.numBits := Nat.two_pow_pos _
+    omega
+  simp only [core.num.Usize.saturating_add, UScalar.saturating_add, UScalar.max_USize_eq]
+  rw [Nat.min_eq_right h]
+  simp only [UScalar.val, BitVec.toNat_ofNat]
+  exact Nat.mod_eq_of_lt hlt
+
 private theorem append_range_spec (parts : Slice (Slice U8)) (lo hi : Usize)
     (out : alloc.vec.Vec U8) (order : lo.val ≤ hi.val) (bound : hi.val ≤ parts.length)
     (fits : (parts.val.flatMap (fun (s : Slice U8) => s.val)).length ≤ Usize.max)
     (init : out.val = prefixBytes parts lo.val) :
     append_range parts lo hi out ⦃ r => r.val = prefixBytes parts hi.val ⦄ := by
   rw [append_range]
-  step as ⟨count, hc⟩
+  simp only [lift, bind_ok]
+  have hc := sat_sub_val hi lo
+  generalize core.num.Usize.saturating_sub hi lo = count at hc
   split
   · rename_i one
     have he : hi.val = lo.val + 1 := by scalar_tac
     have hl : lo.val < parts.val.length := by change hi.val ≤ parts.val.length at bound; omega
     rw [he, prefix_succ _ _ hl]
-    step as ⟨part, hp⟩
-    have fitPart : out.length + part.length ≤ Usize.max := by
+    simp only [core.slice.Slice.get, core.slice.index.SliceIndexUsizeSlice, core.slice.index.Usize.get,
+      Slice.getElem?_Usize_eq, List.getElem?_eq_getElem hl, bind_ok]
+    have fitPart : out.length + (parts.val[lo.val]).length ≤ Usize.max := by
       have h := prefix_len parts (lo.val + 1)
       rw [prefix_succ _ _ hl, List.length_append] at h
-      simpa [alloc.vec.Vec.length, Slice.length, init, hp] using h.trans fits
-    simpa [init, hp] using slhdsa.extend_from_slice_u8_spec out part fitPart
+      simpa [alloc.vec.Vec.length, Slice.length, init] using h.trans fits
+    simpa [init] using slhdsa.extend_from_slice_u8_spec out parts.val[lo.val] fitPart
   · split
-    · rename_i gt
+    · rename_i _ gt
       step as ⟨half, hh⟩
-      step as ⟨mid, hm⟩
+      have hfit : lo.val + half.val ≤ Usize.max := by scalar_tac
+      have hm := sat_add_val lo half hfit
+      generalize core.num.Usize.saturating_add lo half = mid at hm
       have left : lo.val < mid.val := by scalar_tac
       have right : mid.val < hi.val := by scalar_tac
       apply WP.spec_bind (append_range_spec parts lo mid out (by omega) (by omega) fits init)

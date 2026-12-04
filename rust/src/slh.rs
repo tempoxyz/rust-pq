@@ -13,7 +13,7 @@ use super::fors::{fors_pk_from_sig, fors_sign};
 use super::hash::{h_msg, prf_msg, seed_ctx};
 use super::ht::{ht_sign, ht_verify};
 use crate::params::Params;
-use crate::util::{block, to_int};
+use crate::util::{block, bytes_at, set_block, to_int};
 use super::xmss::xmss_node;
 
 /// Algorithm 18, `slh_keygen_internal`. Writes `SK` (4n bytes) to `sk` and
@@ -27,31 +27,30 @@ pub fn slh_keygen_internal<const N: usize>(
     sk: &mut [u8],
     pk: &mut [u8],
 ) {
-    let adrs = Adrs::new().with_layer(p.d - 1);
+    let adrs = Adrs::new().with_layer(p.d.saturating_sub(1));
     let seed = seed_ctx::<N>(pk_seed);
     #[cfg(all(feature = "parallel", not(target_os = "none")))]
     let pk_root = parallel::keygen::<N>(p, sk_seed, &seed, adrs)
         .unwrap_or_else(|| xmss_node::<N>(sk_seed, 0, p.hp, &seed, adrs));
     #[cfg(not(all(feature = "parallel", not(target_os = "none"))))]
     let pk_root = xmss_node::<N>(sk_seed, 0, p.hp, &seed, adrs);
-    sk[0..N].copy_from_slice(sk_seed);
-    sk[N..2 * N].copy_from_slice(sk_prf);
-    sk[2 * N..3 * N].copy_from_slice(pk_seed);
-    sk[3 * N..4 * N].copy_from_slice(&pk_root);
-    pk[0..N].copy_from_slice(pk_seed);
-    pk[N..2 * N].copy_from_slice(&pk_root);
+    set_block::<N>(sk, 0, sk_seed);
+    set_block::<N>(sk, 1, sk_prf);
+    set_block::<N>(sk, 2, pk_seed);
+    set_block::<N>(sk, 3, &pk_root);
+    set_block::<N>(pk, 0, pk_seed);
+    set_block::<N>(pk, 1, &pk_root);
 }
 
 /// The tree index encoded in the message digest: h − h/d bits (at most 64).
 fn digest_tree(p: &Params, digest: &[u8]) -> u64 {
-    let lo = p.md_bytes();
-    to_int(&digest[lo..lo + p.tree_bytes()]) & (u64::MAX >> (64 - p.tree_bits()))
+    to_int(bytes_at(digest, p.md_bytes(), p.tree_bytes())) & (u64::MAX >> 64u32.saturating_sub(p.tree_bits()))
 }
 
 /// The leaf index encoded in the message digest: h/d bits.
 fn digest_leaf(p: &Params, digest: &[u8]) -> u32 {
-    let lo = p.md_bytes() + p.tree_bytes();
-    (to_int(&digest[lo..lo + p.leaf_bytes()]) & ((1u64 << p.hp) - 1)) as u32
+    let lo = p.md_bytes().saturating_add(p.tree_bytes());
+    u32::try_from(to_int(bytes_at(digest, lo, p.leaf_bytes())) & (1u64 << p.hp).wrapping_sub(1)).expect("the leaf index is below 2^hp <= 2^9")
 }
 
 // These bodies also expand in the segmented-message entry points. Keeping
@@ -92,6 +91,7 @@ macro_rules! verify_digest {
 /// Algorithm 19, `slh_sign_internal`. `addrnd` is the per-signature
 /// randomness; pass `PK.seed` for the deterministic variant.
 #[inline(never)]
+#[must_use]
 pub fn slh_sign_internal<const N: usize>(p: &Params, m: &[u8], sk: &[u8], addrnd: &[u8; N]) -> Vec<u8> {
     let sk_seed = block::<N>(sk, 0);
     let sk_prf = block::<N>(sk, 1);
@@ -103,12 +103,13 @@ pub fn slh_sign_internal<const N: usize>(p: &Params, m: &[u8], sk: &[u8], addrnd
 }
 
 /// Algorithm 20, `slh_verify_internal`.
+#[must_use]
 pub fn slh_verify_internal<const N: usize>(p: &Params, m: &[u8], sig: &[u8], pk: &[u8]) -> bool {
     let sig_bytes = p.sig_bytes();
     if sig.len() != sig_bytes {
         return false;
     }
-    let fors_end = N + p.fors_sig_bytes();
+    let fors_end = N.saturating_add(p.fors_sig_bytes());
     let pk_seed = block::<N>(pk, 0);
     let pk_root = block::<N>(pk, 1);
     let r = block::<N>(sig, 0);
@@ -120,7 +121,7 @@ pub fn slh_verify_internal<const N: usize>(p: &Params, m: &[u8], sig: &[u8], pk:
 pub(crate) fn with_context(m: &[u8], ctx: &[u8]) -> Vec<u8> {
     let mut mp: Vec<u8> = Vec::new();
     mp.push(0);
-    mp.push(ctx.len() as u8);
+    mp.push(u8::try_from(ctx.len()).expect("the callers check |ctx| <= 255"));
     mp.extend_from_slice(ctx);
     mp.extend_from_slice(m);
     mp
@@ -128,6 +129,7 @@ pub(crate) fn with_context(m: &[u8], ctx: &[u8]) -> Vec<u8> {
 
 /// Algorithm 22, `slh_sign` (pure signing), with caller-supplied randomness.
 /// Returns `None` if the context string is longer than 255 bytes.
+#[must_use]
 pub fn slh_sign<const N: usize>(p: &Params, m: &[u8], ctx: &[u8], sk: &[u8], addrnd: &[u8; N]) -> Option<Vec<u8>> {
     if ctx.len() > 255 {
         return None;
@@ -149,6 +151,7 @@ pub fn slh_sign<const N: usize>(p: &Params, m: &[u8], ctx: &[u8], sk: &[u8], add
 }
 
 /// Algorithm 24, `slh_verify` (pure verification).
+#[must_use]
 pub fn slh_verify<const N: usize>(p: &Params, m: &[u8], sig: &[u8], ctx: &[u8], pk: &[u8]) -> bool {
     if ctx.len() > 255 {
         return false;
@@ -199,7 +202,7 @@ shake_only! {
         if sig.len() != sig_bytes {
             return false;
         }
-        let fors_end = N + p.fors_sig_bytes();
+        let fors_end = N.saturating_add(p.fors_sig_bytes());
         let pk_seed = block::<N>(pk, 0);
         let pk_root = block::<N>(pk, 1);
         let r = block::<N>(sig, 0);
@@ -210,10 +213,12 @@ shake_only! {
 
 sha2_only! {
     #[cfg(feature = "platform-sha2")]
+    #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
     pub(crate) mod message;
 }
 
 #[cfg(all(feature = "parallel", not(target_os = "none")))]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
 mod parallel {
     include!("slh/parallel.rs");
 }

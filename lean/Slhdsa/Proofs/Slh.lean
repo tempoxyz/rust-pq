@@ -44,13 +44,12 @@ theorem digest_tree_spec (p : params.Params) (digest : Slice U8) (hv : (paramsS 
   simp only [paramsS_m] at hm
   unfold slh.digest_tree
   step*
-  · scalar_tac
   have hm5 : i5.val = 2 ^ i3.val - 1 := by
     rw [i5_post, i4_post]
     exact max_shr_val _ i3_post2 i3_post3
   rw [and_mask_val _ _ _ hm5, i2_post, s_post]
   refine ⟨?_, ?_⟩
-  · simp [Spec.digestTree, List.slice, i1_post, ← lo_post1, ← i_post1, i3_post1]
+  · simp [Spec.digestTree, List.slice, i1_post1, ← i_post1, i3_post1]
   · rw [← i3_post]; exact Nat.mod_lt _ (by positivity)
 
 @[step]
@@ -66,21 +65,21 @@ theorem digest_leaf_spec (p : params.Params) (digest : Slice U8) (hv : (paramsS 
   have hpos : 0 < 2 ^ p.hp.val := by positivity
   unfold slh.digest_leaf
   step*
-  · scalar_tac
-  have h5 : i5.val = 2 ^ p.hp.val := by
-    rw [i5_post, Nat.one_shiftLeft]
+  have h4 : i4.val = 2 ^ p.hp.val := by
+    rw [i4_post, Nat.one_shiftLeft]
     apply Nat.mod_eq_of_lt
     simp [U64.size, U64.numBits]; omega
-  have hm6 : i6.val = 2 ^ p.hp.val - 1 := by rw [i6_post, h5]
-  have h7 : i7.val = Spec.digestLeaf (paramsS p) (bytes digest.val) := by
-    rw [i7_post, and_mask_val _ _ _ hm6, i4_post, s_post]
-    simp [Spec.digestLeaf, List.slice, i3_post, lo_post, ← i_post1, ← i1_post1, ← i2_post1,
+  have hm5 : i5.val = 2 ^ p.hp.val - 1 := by rw [i5_post, h4]
+  have h6 : (i3 &&& i5).val = i3.val % 2 ^ p.hp.val := and_mask_val _ _ _ hm5
+  have h7 : (i3 &&& i5).val = Spec.digestLeaf (paramsS p) (bytes digest.val) := by
+    rw [h6, i3_post, s_post]
+    simp [Spec.digestLeaf, List.slice, lo_post, ← i_post1, ← i1_post1, ← i2_post1,
       h_div_d p hv]
-  have h8 : i7.val < 2 ^ p.hp.val := by
-    rw [i7_post, and_mask_val _ _ _ hm6]; exact Nat.mod_lt _ hpos
-  have h9 : (UScalar.cast UScalarTy.U32 i7).val = i7.val := by
-    simp [UScalar.cast_val_eq]; scalar_tac
-  rw [h9]; exact ⟨h7, h8⟩
+  have h8 : (i3 &&& i5).val < 2 ^ p.hp.val := by rw [h6]; exact Nat.mod_lt _ hpos
+  have hmax : U32.max = 4294967295 := by simp [U32.max, U32.numBits]
+  obtain ⟨y, hy, hyv⟩ := r_post (by rw [i6_post]; omega)
+  rw [hy, result_expect_Ok, hyv, i6_post]
+  exact ⟨h7, h8⟩
 
 /-- Size of a FORS signature, bounded. -/
 theorem fors_len_le {N : Usize} (p : params.Params) (hp : PN p N) :
@@ -120,6 +119,11 @@ theorem with_context_spec (m ctx : Slice U8) (hc : ctx.length ≤ 255)
     slh.with_context m ctx ⦃ r => bytes r.val = Spec.withContext (bytes m.val) (bytes ctx.val) ∧
       r.length = 2 + ctx.length + m.length ⦄ := by
   unfold slh.with_context
+  step as ⟨ mp, mp_post ⟩
+  rw [try_from_u8_usize_ok _ (by simp [U8.max, U8.numBits]; scalar_tac)]
+  simp only [bind_ok, result_expect_Ok]
+  have hcv : (UScalar.cast .U8 ctx.len).val = ctx.length :=
+    cast_val_of_le .U8 _ (by simp [U8.max, U8.numBits]; scalar_tac)
   step*
   · have : mp2.length = 2 + ctx.length := by
       simp [alloc.vec.Vec.length, mp2_post, mp1_post, mp_post]; scalar_tac
@@ -128,7 +132,8 @@ theorem with_context_spec (m ctx : Slice U8) (hc : ctx.length ≤ 255)
     · simp [r_post, mp2_post, mp1_post, mp_post, Spec.withContext, Spec.toByte, List.range,
         List.range.loop, i1_post]
       apply BitVec.eq_of_toNat_eq
-      simp
+      have : (UScalar.cast .U8 ctx.len).bv.toNat = (UScalar.cast .U8 ctx.len).val := rfl
+      simp [this, hcv]
     · simp [alloc.vec.Vec.length, r_post, mp2_post, mp1_post, mp_post]; scalar_tac
 
 theorem setSlice_gen {α} (X Y s : List α) (i : Nat) (hi : i = X.length) (hs : s.length ≤ Y.length) :
@@ -175,42 +180,44 @@ theorem slh_keygen_internal_spec {N : Usize} (p : params.Params) (hp : PN p N)
   simp only [paramsS_d] at hd
   unfold slh.slh_keygen_internal
   let* ⟨ a, a_post ⟩ ← adrs_new_spec
-  let* ⟨ i, i_post ⟩ ← U32.sub_spec
+  let* ⟨ i, i_post ⟩ ← lift_u32_saturating_sub_spec
   let* ⟨ adrs, adrs_post ⟩ ← with_layer_spec
   let* ⟨ seed, seed_pk, seed_ok ⟩ ← seed_ctx_spec hp.nok
   let* ⟨ pk_root, pk_root_post ⟩ ← xmss_tree_node_spec p hp sk_seed 0#u32 p.hp seed seed_ok adrs
     (by simp)
-  step*
-  all_goals try (subst_vars; scalar_tac)
+  let* ⟨ sk1, sk1_post, sk1_len ⟩ ← set_block_spec
+  let* ⟨ sk2, sk2_post, sk2_len ⟩ ← set_block_spec
+  let* ⟨ sk3, sk3_post, sk3_len ⟩ ← set_block_spec
+  let* ⟨ sk4, sk4_post, sk4_len ⟩ ← set_block_spec
+  let* ⟨ pk1, pk1_post, pk1_len ⟩ ← set_block_spec
+  let* ⟨ pk2, pk2_post, pk2_len ⟩ ← set_block_spec
   have hl1 : sk_seed.val.length = N.val := by simp
   have hl2 : sk_prf.val.length = N.val := by simp
   have hl3 : pk_seed.val.length = N.val := by simp
   have hl4 : pk_root.val.length = N.val := by simp
-  have hsk4 : (index_mut_back3 s11).val = sk_seed.val ++ sk_prf.val ++ pk_seed.val ++ pk_root.val := by
-    rw [s9_post2, s11_post, s10_post, s6_post2, s8_post, s7_post, s3_post2, s5_post, s4_post,
-      s_post2, s2_post, s1_post]
-    simp only [Array.val_to_slice]
+  have hsk4 : sk4.val = sk_seed.val ++ sk_prf.val ++ pk_seed.val ++ pk_root.val := by
+    rw [sk4_post, sk3_post, sk2_post, sk1_post]
     have hsk' : sk.val.length = 4 * N.val := hsk
-    simp only [Slice.setSlice!_val]
+    simp only [show (0#usize).val = 0 from rfl, show (1#usize).val = 1 from rfl,
+      show (2#usize).val = 2 from rfl, show (3#usize).val = 3 from rfl, Nat.zero_mul]
     refine setSlice4 _ _ _ _ _ _ _ _ ?_ ?_ ?_ ?_
-    · rw [hl1]
-    · rw [hl1, hl2, i1_post]; ring
-    · rw [hl1, hl2, hl3, i2_post]; ring
+    · rw [hl1]; ring
+    · rw [hl1, hl2]; ring
+    · rw [hl1, hl2, hl3]; ring
     · rw [hl1, hl2, hl3, hl4, hsk']; ring
-  have hpk2 : (index_mut_back5 s17).val = pk_seed.val ++ pk_root.val := by
-    rw [s15_post2, s17_post, s16_post, s12_post2, s14_post, s13_post]
-    simp only [Array.val_to_slice]
+  have hpk2 : pk2.val = pk_seed.val ++ pk_root.val := by
+    rw [pk2_post, pk1_post]
     have hpk' : pk.val.length = 2 * N.val := hpk
-    simp only [Slice.setSlice!_val]
+    simp only [show (0#usize).val = 0 from rfl, show (1#usize).val = 1 from rfl, Nat.zero_mul]
     refine setSlice2 _ _ _ _ ?_ ?_
-    · rw [hl3]
+    · rw [hl3]; ring
     · rw [hl3, hl4, hpk']; ring
   have ha : adrsS adrs = { Spec.Adrs.zero with layer := p.d.val - 1 } := by
     simp [adrsS, adrs_post, a_post, Spec.Adrs.zero, i_post]
   refine ⟨?_, ?_, ?_⟩
   · simp [Spec.slhKeygenInternal, hsk4, hpk2, pk_root_post, ha, seed_pk]
-  · simp only [Slice.length, hsk4, List.length_append]; omega
-  · simp only [Slice.length, hpk2, List.length_append]; omega
+  · rw [sk4_len, sk3_len, sk2_len, sk1_len, hsk]
+  · rw [pk2_len, pk1_len, hpk]
 
 theorem bytes_block_N {N : Usize} (p : params.Params) (hp : PN p N) (s : Slice U8) (r : Array U8 N)
     (i : Nat) (h : r.val = (s.val.drop (i * N.val)).take N.val) :
@@ -315,7 +322,7 @@ theorem slh_verify_internal_spec {N : Usize} (p : params.Params) (hp : PN p N) (
         p.d.val * ((2 * N.val + 3 + p.hp.val) * N.val) := by
       rw [sigBytes_eq p hv, hfe, hxe]; simp [hp.n_eq]
     let* ⟨ i1, i1_post, i1_post1 ⟩ ← fors_sig_bytes_spec
-    let* ⟨ fors_end, fors_end_post ⟩ ← Usize.add_spec
+    let* ⟨ fors_end, fors_end_post ⟩ ← lift_usize_saturating_add_spec
     let* ⟨ pk_seed, pk_seed_post ⟩ ← block_spec
     let* ⟨ pk_root, pk_root_post ⟩ ← block_spec
     let* ⟨ r, r_post ⟩ ← block_spec

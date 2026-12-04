@@ -19,9 +19,9 @@
 //!
 //! # The `hw-sha2` feature
 //!
-//! Off by default. With it on, SHA-256 runs on the ARMv8 SHA-256 instructions
-//! and the SHA-512 compression function on the ARMv8.2 SHA-512 instructions,
-//! each where the CPU has them (tested separately; AArch64 only so far;
+//! Off by default. With it on, SHA-256 runs on the `ARMv8` SHA-256 instructions
+//! and the SHA-512 compression function on the `ARMv8.2` SHA-512 instructions,
+//! each where the CPU has them (tested separately; `AArch64` only so far;
 //! elsewhere the feature changes nothing), and the hash chains that make up
 //! nearly all of SLH-DSA are computed four at a time. That is two modules,
 //! [`sha256`]'s `hw` and [`sha512`]'s `hw`, written in the Aeneas subset like
@@ -65,35 +65,67 @@ macro_rules! shake_only {
     ($($item:tt)*) => {};
 }
 
+// Public only with `hazmat`: unchecked slice lengths and FIPS 205's internal
+// functions.
+macro_rules! hazmat_mod {
+    ($($(#[$m:meta])* $name:ident;)*) => {$(
+        $(#[$m])*
+        #[cfg(feature = "hazmat")]
+        pub mod $name;
+        $(#[$m])*
+        #[cfg(not(feature = "hazmat"))]
+        #[allow(dead_code)]
+        pub(crate) mod $name;
+    )*};
+}
+
 pub mod adapter;
-pub mod address;
-pub mod api;
-#[cfg(all(feature = "parallel", not(target_os = "none")))]
-pub mod batch_api;
-pub mod encoding;
-pub mod fors;
-pub mod hash;
-pub mod ht;
 pub mod params;
-#[cfg(all(feature = "parallel", not(target_os = "none")))]
-pub(crate) mod pool;
 pub mod sets;
-pub mod sha256;
-pub mod sha512;
-pub mod shake;
-pub mod shake256;
-pub mod slh;
-pub mod util;
-pub mod wots;
-pub mod xmss;
+
+/// The adapter of the SHAKE sets (the SHA-2 sets use [`adapter`]).
+pub mod shake_family {
+    pub use crate::shake::adapter;
+}
+
+hazmat_mod! {
+    address;
+    api;
+    encoding;
+    fors;
+    hash;
+    ht;
+    sha256;
+    sha512;
+    shake;
+    shake256;
+    slh;
+    util;
+    wots;
+    xmss;
+}
+
+#[cfg(all(feature = "parallel", not(target_os = "none")))]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
+pub mod batch_api;
+#[cfg(all(feature = "parallel", not(target_os = "none")))]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
+pub(crate) mod pool;
 #[cfg(feature = "platform-sha2")]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
 pub mod cache;
-#[cfg(feature = "platform-sha2")]
+#[cfg(feature = "prehash")]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
 pub mod prehash;
+#[cfg(any(feature = "platform-sha2", feature = "prehash"))]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
+mod family;
 
 #[cfg(feature = "platform-sha2")]
-pub use cache::{HashFamily, TopTreeCache};
-#[cfg(feature = "platform-sha2")]
+pub use cache::TopTreeCache;
+#[cfg(any(feature = "platform-sha2", feature = "prehash"))]
+pub use family::HashFamily;
+#[cfg(feature = "prehash")]
 pub use prehash::PreHash;
 
 pub use sets::{sha2_128f, sha2_128s, sha2_192f, sha2_192s, sha2_256f, sha2_256s};

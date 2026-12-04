@@ -108,10 +108,11 @@ theorem pad_spec (msg : Slice U8) (pre : Usize) (hpre : pre.val % 64 = 0)
   have hb : bitlen.bv.toNat = 8 * (pre.val + msg.length) := by
     have : bitlen.val = 8 * (pre.val + msg.length) := by simp [*]; scalar_tac
     exact this
-  have ht : Spec.toByte (8 * (pre.val + msg.length)) 8 =
-      [i4.bv, i6.bv, i8.bv, i10.bv, i12.bv, i14.bv, i16.bv, i17.bv] := by
-    rw [← hb, toByte8]
-    simp [*]
+  have ht : Spec.toByte (8 * (pre.val + msg.length)) 8 = bytes s.val := by
+    have hu := u64_to_be_bytes_bytes bitlen
+    simp only [core.num.U64.to_be_bytes, Array.from_val] at hu
+    rw [s_post, Array.val_to_slice, a_post, hu, ← hb]
+    rfl
   simp only [padFrom, bytes_length, ht, ← hval]
   simp [*, bytes]
 
@@ -163,7 +164,7 @@ theorem sha256_from_loop0_spec (msg : Slice U8) (pre : Nat) (S0 : List Word)
           ((bytes msg.val).drop off.val).take 64 ++ (bytes msg.val).drop (off.val + 64) := by
         rw [← List.drop_drop, List.take_append_drop]
       rw [hinv, hsplit, padFrom_append64 _ _ _ hB, hashFrom_append64 _ _ _ hB]
-      rw [st1_post, i_post, ← Nat.add_assoc]
+      rw [st1_post, off1_post, ← Nat.add_assoc]
   · exact ⟨hmod, hle, hinv⟩
 
 theorem sha256_from_loop1_spec (p : alloc.vec.Vec U8) (S0 : List Word) (state : Array U32 8#usize)
@@ -219,18 +220,24 @@ theorem digest_loop_spec (state : Array U32 8#usize) (out : Array U8 32#usize) (
     simp only [sha256.digest_loop.body]
     simp only at hi hinv
     step*
-    · refine ⟨by scalar_tac, ?_, by scalar_tac⟩
-      have hl : out.val.length = 32 := by scalar_tac
+    · have hl : out.val.length = 32 := by scalar_tac
       have hs : state.val.length = 8 := by scalar_tac
-      have e : 4 * i12.val = 4 * i.val + 4 := by scalar_tac
-      rw [e, i12_post, a_post, out3_post, out2_post, out1_post]
-      simp only [Array.set_val_eq, i10_post, i8_post, i5_post, i2_post]
-      rw [take_set4 _ _ _ _ _ _ (by scalar_tac)]
-      rw [List.take_succ_eq_append_getElem (by scalar_tac)]
+      have hi8 : i.val < 8 := by scalar_tac
+      have hu := u32_to_be_bytes_bytes i2
+      simp only [core.num.U32.to_be_bytes, Array.from_val] at hu
+      have hs2 : s2.val.length = 4 := by simp [s2_post]
+      have hv : (to_slice_mut_back s3).val = out.val.setSlice! (4 * i.val) s2.val := by
+        rw [to_slice_mut_back_post, Array.from_slice_val _ _ (by simp [s3_post, s_post]), s3_post,
+          s_post, i1_post, Nat.mul_comm]
+      refine ⟨by omega, ?_, by omega⟩
+      have e : 4 * i3.val = 4 * i.val + s2.val.length := by rw [i3_post, hs2]; ring
+      rw [e, hv, take_setSlice! _ _ _ (by rw [hs2]; omega), i3_post,
+        List.take_succ_eq_append_getElem (by omega)]
       simp only [bytes_append, hinv, wv, ser, List.map_append, List.flatMap_append,
-        List.map_cons, List.map_nil, List.flatMap_cons, List.flatMap_nil, List.append_nil,
-        toByte4]
-      simp [bytes, *]
+        List.map_cons, List.map_nil, List.flatMap_cons, List.flatMap_nil, List.append_nil]
+      rw [s2_post, Array.val_to_slice, a_post, hu, i2_post]
+      subst s1_post
+      simp only [Array.val_to_slice]; rfl
     · have h8 : i.val = 8 := by scalar_tac
       have h1 : out.val.length = 32 := by scalar_tac
       have h2 : state.val.length = 8 := by scalar_tac
@@ -256,21 +263,24 @@ theorem sha256_from_spec (state : Array U32 8#usize) (pre : Usize) (msg : Slice 
   simp only [Room] at hR
   step with sha256_from_loop0_spec msg pre.val (wv state.val) state 0#usize
     (by scalar_tac) (by simp) (by simp) (by simp) as ⟨st, off, hmod, hle, hinv⟩
-  step as ⟨s, hs⟩
   step as ⟨i1, hi1⟩
+  step as ⟨s, hs⟩
+  step as ⟨i2, hi2⟩
   have hsv : bytes s.val = (bytes msg.val).drop off.val := by
-    simp [hs, List.slice]
+    have : off.val + i1.val = msg.val.length := by scalar_tac
+    simp [hs, List.slice, this]
   have hsl : s.length = msg.length - off.val := by
-    simp [Slice.length, hs, List.slice]
+    have : off.val + i1.val = msg.val.length := by scalar_tac
+    simp [Slice.length, hs, List.slice, this]
   step as ⟨p, hp⟩
   have hpl : p.length % 64 = 0 := by
-    have := padFrom_length i1.val (bytes s.val)
+    have := padFrom_length i2.val (bytes s.val)
     rw [← hp] at this
     simpa [alloc.vec.Vec.length] using this
   step with sha256_from_loop1_spec p (wv st.val) as ⟨st1, hst⟩
   · simp
   step as ⟨r, hr⟩
-  rw [hr, hst, hinv, hashFrom, ← hsv, ← hi1, ← hp]
+  rw [hr, hst, hinv, hashFrom, ← hsv, ← hi2, ← hp]
   simp [alloc.vec.Vec.length]
 
 @[step]
@@ -300,7 +310,7 @@ theorem hmac_sha256_loop_spec (key : Slice U8) (inner outer : alloc.vec.Vec U8) 
     have hil : inner.val.length = i.val := by simp [hin]; omega
     have hol : outer.val.length = i.val := by simp [hout]; omega
     step*
-    · have hkk : (if i < key.len then key.index_usize i else ok 0#u8) ⦃ k => k = K0[i.val]! ⦄ := by
+    · have hkk : (if i < key.len then util.byte_at key i else ok 0#u8) ⦃ k => k = K0[i.val]! ⦄ := by
         split
         · rename_i hlt
           step as ⟨k, hk'⟩

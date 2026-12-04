@@ -18,6 +18,22 @@
 //! the direct scenario followed by every searched form written to the stack
 //! on purpose must show each form where it was written.
 #![cfg(unix)]
+#![allow(
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    clippy::as_conversions,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::too_many_lines,
+    clippy::many_single_char_names,
+    clippy::type_complexity,
+    clippy::needless_range_loop,
+    reason = "test code: a panic is a failed test"
+)]
 
 use slh_dsa::{ParameterSet, SigningKey};
 use slhdsa::address::{Adrs, FORS_TREE, WOTS_HASH, WOTS_PRF};
@@ -82,13 +98,13 @@ fn on_owned_stack(f: impl FnOnce(OwnedStack) + Send + 'static) -> Vec<u8> {
         assert!(stack != libc::MAP_FAILED);
         std::ptr::write_bytes(stack.cast::<u8>(), FILL, STACK_BYTES);
         let mut attr: libc::pthread_attr_t = std::mem::zeroed();
-        assert_eq!(libc::pthread_attr_init(&mut attr), 0);
-        assert_eq!(pthread_attr_setstack(&mut attr, stack, STACK_BYTES), 0);
+        assert_eq!(libc::pthread_attr_init(&raw mut attr), 0);
+        assert_eq!(pthread_attr_setstack(&raw mut attr, stack, STACK_BYTES), 0);
         let arg: Box<(OwnedStack, Scenario)> = Box::new((OwnedStack { base: stack as usize }, Box::new(f)));
         let mut thread: libc::pthread_t = std::mem::zeroed();
-        assert_eq!(libc::pthread_create(&mut thread, &attr, start, Box::into_raw(arg).cast()), 0);
+        assert_eq!(libc::pthread_create(&raw mut thread, &raw const attr, start, Box::into_raw(arg).cast()), 0);
         assert_eq!(libc::pthread_join(thread, std::ptr::null_mut()), 0);
-        libc::pthread_attr_destroy(&mut attr);
+        libc::pthread_attr_destroy(&raw mut attr);
         let copy = std::slice::from_raw_parts(stack.cast::<u8>(), STACK_BYTES).to_vec();
         libc::munmap(stack, STACK_BYTES);
         copy

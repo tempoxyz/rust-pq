@@ -26,6 +26,7 @@ pub const SCRUB_BYTES: usize = 64 * 1024;
 
 /// Overwrite `SCRUB_BYTES` of stack below the caller's frame with zeros.
 #[inline(never)]
+#[allow(clippy::large_stack_arrays, reason = "the point is to cover the stack the signer used")]
 pub(crate) fn scrub_stack() {
     let mut region = [0u8; SCRUB_BYTES];
     // Volatile writes: the compiler may not drop them although `region` is

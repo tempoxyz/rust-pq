@@ -28,8 +28,10 @@ arguments of the call:
 | `core.array.Array.index_mut inst a r`  | `inst`'s event on `a`                          |
 | `core.slice.index.Slice.index inst s r`| `inst`'s event on `s`                          |
 | `alloc.vec.Vec.index inst v i`         | `inst`'s event on `v`                          |
+| `core.slice.Slice.get{,_mut} inst s r` | `inst`'s event on `s`                          |
 |   with `SliceIndexRangeUsizeSlice`     | `range r.start r.end len`                      |
 |   with `SliceIndexUsizeSlice`          | `index i len`                                  |
+|   with `SliceIndexRangeFromUsizeSlice` | `range r.start len len`                        |
 | `core.slice.Slice.copy_from_slice _ d s` | `copy d.length s.length`                     |
 | `alloc.vec.Vec.extend_from_slice _ v s`| `extend v.length s.length`                     |
 | `alloc.vec.Vec.push v x`               | `extend v.length 1`                            |
@@ -127,6 +129,12 @@ abbrev core.slice.index.SliceIndexUsizeSlice (T : Type _) :
   base := Aeneas.Std.core.slice.index.SliceIndexUsizeSlice T
   ev i s := [.index i.val s.length]
 
+/-- `s[r.start..]`: emits the range up to the length. -/
+abbrev core.slice.index.SliceIndexRangeFromUsizeSlice (T : Type _) :
+    LSliceIndex (core.ops.range.RangeFrom Usize) (Aeneas.Std.Slice T) (Aeneas.Std.Slice T) where
+  base := Aeneas.Std.core.slice.index.SliceIndexRangeFromUsizeSlice T
+  ev r s := [.range r.start.val s.length s.length]
+
 abbrev core.ops.index.IndexSlice {T I Output : Type _}
     (inst : LSliceIndex I (Aeneas.Std.Slice T) Output) :
     LIndex (Aeneas.Std.Slice T) I Output where
@@ -159,6 +167,18 @@ abbrev alloc.vec.Vec.index {T I Output : Type _}
     Ct.Leak Output :=
   Leak.prim (inst.ev i (Aeneas.Std.alloc.vec.Vec.deref v))
     (Aeneas.Std.alloc.vec.Vec.index inst.base v i)
+
+/-- `s.get(i)`: the same events as `s[i]`; the bounds check is on public values. -/
+abbrev core.slice.Slice.get {T I Output : Type _}
+    (inst : LSliceIndex I (Aeneas.Std.Slice T) Output) (s : Aeneas.Std.Slice T) (i : I) :
+    Ct.Leak (Option Output) :=
+  Leak.prim (inst.ev i s) (Aeneas.Std.core.slice.Slice.get inst.base s i)
+
+/-- `s.get_mut(i)`: the same events as `&mut s[i]`. -/
+abbrev core.slice.Slice.get_mut {T I Output : Type _}
+    (inst : LSliceIndex I (Aeneas.Std.Slice T) Output) (s : Aeneas.Std.Slice T) (i : I) :
+    Ct.Leak (Option Output × (Option Output → Aeneas.Std.Slice T)) :=
+  Leak.prim (inst.ev i s) (Aeneas.Std.core.slice.Slice.get_mut inst.base s i)
 
 /-! ## Copies and vector growth -/
 

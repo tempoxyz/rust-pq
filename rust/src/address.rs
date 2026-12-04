@@ -27,87 +27,89 @@ pub struct Adrs {
 }
 
 impl Adrs {
+    #[must_use]
     pub fn new() -> Adrs {
         Adrs { layer: 0, tree: 0, typ: 0, keypair: 0, word2: 0, word3: 0 }
     }
 
     /// `setTypeAndClear`.
-    #[inline(always)]
+    #[inline]
+    #[must_use]
     pub fn with_type(self, typ: u32) -> Adrs {
         Adrs { layer: self.layer, tree: self.tree, typ, keypair: 0, word2: 0, word3: 0 }
     }
 
-    #[inline(always)]
+    #[inline]
+    #[must_use]
     pub fn with_layer(self, layer: u32) -> Adrs {
         Adrs { layer, ..self }
     }
 
-    #[inline(always)]
+    #[inline]
+    #[must_use]
     pub fn with_tree(self, tree: u64) -> Adrs {
         Adrs { tree, ..self }
     }
 
-    #[inline(always)]
+    #[inline]
+    #[must_use]
     pub fn with_keypair(self, keypair: u32) -> Adrs {
         Adrs { keypair, ..self }
     }
 
     /// `setChainAddress` / `setTreeHeight`.
-    #[inline(always)]
+    #[inline]
+    #[must_use]
     pub fn with_word2(self, word2: u32) -> Adrs {
         Adrs { word2, ..self }
     }
 
     /// `setHashAddress` / `setTreeIndex`.
-    #[inline(always)]
+    #[inline]
+    #[must_use]
     pub fn with_word3(self, word3: u32) -> Adrs {
         Adrs { word3, ..self }
     }
 
     /// The full 32-byte address used by SHAKE, including the zero high word
     /// of the 96-bit tree address.
+    #[must_use]
     pub fn full(&self) -> [u8; 32] {
+        let layer = self.layer.to_be_bytes();
+        let tree = self.tree.to_be_bytes();
+        let typ = self.typ.to_be_bytes();
+        let kp = self.keypair.to_be_bytes();
+        let w2 = self.word2.to_be_bytes();
+        let w3 = self.word3.to_be_bytes();
         [
-            (self.layer >> 24) as u8, (self.layer >> 16) as u8, (self.layer >> 8) as u8, self.layer as u8,
+            layer[0], layer[1], layer[2], layer[3],
             0, 0, 0, 0,
-            (self.tree >> 56) as u8, (self.tree >> 48) as u8, (self.tree >> 40) as u8, (self.tree >> 32) as u8, (self.tree >> 24) as u8, (self.tree >> 16) as u8, (self.tree >> 8) as u8, self.tree as u8,
-            (self.typ >> 24) as u8, (self.typ >> 16) as u8, (self.typ >> 8) as u8, self.typ as u8,
-            (self.keypair >> 24) as u8, (self.keypair >> 16) as u8, (self.keypair >> 8) as u8, self.keypair as u8,
-            (self.word2 >> 24) as u8, (self.word2 >> 16) as u8, (self.word2 >> 8) as u8, self.word2 as u8,
-            (self.word3 >> 24) as u8, (self.word3 >> 16) as u8, (self.word3 >> 8) as u8, self.word3 as u8,
+            tree[0], tree[1], tree[2], tree[3], tree[4], tree[5], tree[6], tree[7],
+            typ[0], typ[1], typ[2], typ[3],
+            kp[0], kp[1], kp[2], kp[3],
+            w2[0], w2[1], w2[2], w2[3],
+            w3[0], w3[1], w3[2], w3[3],
         ]
     }
 
-    /// The compressed address ADRSc: layer (1) ‖ tree (8) ‖ type (1) ‖ words (12).
-    #[inline(always)]
+    /// The compressed address `ADRSc`: layer (1) ‖ tree (8) ‖ type (1) ‖ words (12). The layer
+    /// and type keep their low byte only.
+    #[inline]
+    #[must_use]
     pub fn compress(&self) -> [u8; 22] {
-        let t = self.tree;
-        let a = self.keypair;
-        let b = self.word2;
-        let c = self.word3;
+        let layer = self.layer.to_be_bytes();
+        let tree = self.tree.to_be_bytes();
+        let typ = self.typ.to_be_bytes();
+        let kp = self.keypair.to_be_bytes();
+        let w2 = self.word2.to_be_bytes();
+        let w3 = self.word3.to_be_bytes();
         [
-            self.layer as u8,
-            (t >> 56) as u8,
-            (t >> 48) as u8,
-            (t >> 40) as u8,
-            (t >> 32) as u8,
-            (t >> 24) as u8,
-            (t >> 16) as u8,
-            (t >> 8) as u8,
-            t as u8,
-            self.typ as u8,
-            (a >> 24) as u8,
-            (a >> 16) as u8,
-            (a >> 8) as u8,
-            a as u8,
-            (b >> 24) as u8,
-            (b >> 16) as u8,
-            (b >> 8) as u8,
-            b as u8,
-            (c >> 24) as u8,
-            (c >> 16) as u8,
-            (c >> 8) as u8,
-            c as u8,
+            layer[3],
+            tree[0], tree[1], tree[2], tree[3], tree[4], tree[5], tree[6], tree[7],
+            typ[3],
+            kp[0], kp[1], kp[2], kp[3],
+            w2[0], w2[1], w2[2], w2[3],
+            w3[0], w3[1], w3[2], w3[3],
         ]
     }
 }

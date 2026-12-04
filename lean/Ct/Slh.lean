@@ -49,7 +49,7 @@ set_option maxHeartbeats 1000000 in
     Rel (api.public_key N sk pk) (api.public_key N sk' pk') (fun a b => a.length = b.length) := by
   unfold api.public_key
   ct_steps
-  all_goals ct_side
+  all_goals (ct_clean; ct_facts; ct_facts_get; simp_all)
 
 @[ct_rel] theorem digest_tree (p : slhdsa.params.Params) (d d' : Slice U8) (h : d.length = d'.length) :
     Rel (slh.digest_tree p d) (slh.digest_tree p d') (fun _ _ => True) := by

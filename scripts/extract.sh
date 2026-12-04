@@ -8,7 +8,7 @@ case "${1:-}" in
     [ "$#" -eq 1 ] || exit 2
     out=$(mktemp -d)
     trap 'rm -rf "$out"' EXIT
-    (cd rust && ../.tools/aeneas/charon/bin/charon cargo --preset=aeneas --dest-file "$out/slhdsa.llbc")
+    (cd rust && ../.tools/aeneas/charon/bin/charon cargo --preset=aeneas --dest-file "$out/slhdsa.llbc" -- --features hazmat)
     .tools/aeneas/bin/aeneas -backend lean -dest "$out/Slhdsa" -split-files "$out/slhdsa.llbc"
     cmp "$out/Slhdsa/Funs.lean" lean/Slhdsa/Funs.lean
     cmp "$out/Slhdsa/Types.lean" lean/Slhdsa/Types.lean
@@ -18,5 +18,5 @@ case "${1:-}" in
   "") ;;
   *) echo "Usage: $0 [--check]" >&2; exit 2 ;;
 esac
-(cd rust && ../.tools/aeneas/charon/bin/charon cargo --preset=aeneas)
+(cd rust && ../.tools/aeneas/charon/bin/charon cargo --preset=aeneas -- --features hazmat)
 .tools/aeneas/bin/aeneas -backend lean -dest lean/Slhdsa -split-files rust/slhdsa.llbc

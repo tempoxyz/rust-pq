@@ -38,10 +38,13 @@ set_option maxHeartbeats 2000000
     shake.wots.secret sk seed a i ⦃ out => bytes out.val =
       Spec.PRF (params p) (bytes seed.val) (bytes sk.val) { Spec.wotsSkAdrs (adrsS a) with word2 := i.val } ⦄ := by
   unfold shake.wots.secret
+  have hle : i.val ≤ U32.max := by simp [U32.max, U32.numBits]; omega
   step*
+  obtain ⟨y, hy, hyv⟩ := r_post hle
+  simp only [hy, result_expect_Ok] at i1_post
   simp only [Spec.PRF, params, hp.n_eq, paramsS_n, Spec.wotsSkAdrs, *]
   congr 3
-  simp [adrsS, Spec.Adrs.setTypeAndClear, _root_.slhdsa.address.WOTS_PRF, Spec.WOTS_PRF, *, UScalar.cast_val_eq, Nat.mod_eq_of_lt (show i.val < 4294967296 from hi)]
+  simp [adrsS, Spec.Adrs.setTypeAndClear, _root_.slhdsa.address.WOTS_PRF, Spec.WOTS_PRF, *]
 
 private def pkBlocks (p : _root_.slhdsa.params.Params) {N : Usize}
     (sk seed : Array U8 N) (adrs : address.Adrs) (count : Nat) :=
@@ -61,17 +64,19 @@ private theorem pk_loop_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp :
   · rintro ⟨s,k⟩ ⟨hk, inv⟩
     simp only at hk inv
     simp only [shake.wots.wots_pk_gen_loop.body, LEN2_eq]
-    let* ⟨two, htwo⟩ ← Usize.mul_spec
-    let* ⟨len, hlen⟩ ← Usize.add_spec
+    let* ⟨two, htwo⟩ ← lift_usize_saturating_mul_spec
+    let* ⟨len, hlen⟩ ← lift_usize_saturating_add_spec
     spec_split
     · have small : k.val < 2^32 := by scalar_tac
       let* ⟨start, hstart⟩ ← secret_spec p hp sk seed adrs k small
-      simp only [W_eq, lift, bind_ok]
+      rw [try_from_u32_usize_ok k (by scalar_tac)]
+      simp only [W_eq, lift, bind_ok, result_expect_Ok]
       let* ⟨a1, a1_post⟩ ← with_word2_spec
       let* ⟨lastStep, lastPost⟩ ← U32.sub_spec
       let* ⟨endVal, hend⟩ ← chain_spec p hp start seed a1 0#u32 lastStep (by simp)
       let* ⟨s', hs'⟩ ← append_spec s _ inv
-      let* ⟨k', hk'⟩ ← Usize.add_spec
+      have hk' : (core.num.Usize.saturating_add k 1#usize).val = k.val + 1 :=
+        usize_saturating_add_val k 1#usize (by scalar_tac)
       refine ⟨by scalar_tac, ?_, by scalar_tac⟩
       have digit : (UScalar.cast .U32 k).val = k.val := by
         simp [UScalar.cast_val_eq, Nat.mod_eq_of_lt (show k.val < 4294967296 from small)]
@@ -126,12 +131,14 @@ private theorem pk_loop_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp :
     · have hlt : i.val < digits.length := by scalar_tac
       have small : i.val < 2^32 := by omega
       let* ⟨a, ha⟩ ← secret_spec p hp sk seed adrs i small
-      simp only [lift, bind_ok]
+      rw [try_from_u32_usize_ok i (by scalar_tac)]
+      simp only [lift, bind_ok, result_expect_Ok]
       let* ⟨a1, ha1⟩ ← with_word2_spec
-      let* ⟨d, hidx⟩ ← alloc.vec.Vec.index_usize_spec
+      let* ⟨d, hidx⟩ ← u32_at_spec
       let* ⟨v, hv⟩ ← chain_spec p hp a seed a1 0#u32 d (by simp)
       let* ⟨sig', hs⟩ ← extend_from_slice_u8_spec
-      let* ⟨next, he⟩ ← Usize.add_spec
+      have he : (core.num.Usize.saturating_add i 1#usize).val = i.val + 1 :=
+        usize_saturating_add_val i 1#usize (by scalar_tac)
       have castEq : (UScalar.cast .U32 i).val = i.val := by
         simp [UScalar.cast_val_eq, Nat.mod_eq_of_lt (show i.val < 4294967296 from small)]
       refine ⟨by scalar_tac, ?_, ?_, by scalar_tac⟩
@@ -141,7 +148,7 @@ private theorem pk_loop_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp :
         simp only [blocks, List.range_succ, List.flatMap_append, List.flatMap_cons, List.flatMap_nil,
           List.append_nil, hs, bytes_append, Array.val_to_slice, hprefix, signStep, hv, ha, ha1,
           adrsS, castEq, Nat.sub_zero]
-        rw [nats_getElem! digits.val i.val hlt, hidx, getElem!_pos digits.val i.val (show i.val < digits.val.length from hlt)]
+        simp [hidx, vec_deref_val, nats, List.getElem?_eq_getElem hlt]
     · simp only [step_simps]
       have eq : i.val = digits.length := by scalar_tac
       have hpl : (params p).len = digits.length := hp.len.trans hl.symm
@@ -179,26 +186,30 @@ private theorem pk_loop_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp :
           rw [Nat.mul_comm] at hsig
           exact le_trans (Nat.mul_le_mul_right _ (by omega)) hsig
         let* ⟨start, hb⟩ ← block_spec N sig i room
-        simp only [lift, bind_ok]
+        rw [try_from_u32_usize_ok i (by scalar_tac)]
+        simp only [lift, bind_ok, result_expect_Ok]
         let* ⟨addr, haddr⟩ ← with_word2_spec
-        let* ⟨d, hidx⟩ ← alloc.vec.Vec.index_usize_spec
+        let* ⟨d, hidx⟩ ← u32_at_spec
         simp only [W_eq]
         let* ⟨last, hend⟩ ← U32.sub_spec
         have he : last.val = 15 := by scalar_tac
         have hd15 : d.val ≤ last.val := by
-          rw [he, hidx]
           have := hds _ (List.getElem_mem (l := digits.val) hlt)
+          simp only [he, hidx, vec_deref_val]
           omega
         let* ⟨v, hv⟩ ← chain_spec p hp start seed addr d last hd15
         let* ⟨s', hs'⟩ ← append_spec s _ inv
-        let* ⟨next, hnext⟩ ← Usize.add_spec
+        have hnext : (core.num.Usize.saturating_add i 1#usize).val = i.val + 1 :=
+          usize_saturating_add_val i 1#usize (by scalar_tac)
         have castEq : (UScalar.cast .U32 i).val = i.val := by
           simp [UScalar.cast_val_eq, Nat.mod_eq_of_lt (show i.val < 4294967296 from small)]
+        have hdig : (nats digits.val)[i.val]! = d.val := by
+          simp [hidx, nats, List.getElem?_eq_getElem hlt]
         refine ⟨by scalar_tac, ?_, by scalar_tac⟩
         rw [hnext, List.range_succ, List.flatMap_append]
         simpa only [x, f, fromSigStep, List.flatMap_cons, List.flatMap_nil, List.append_nil, List.append_assoc,
-          Array.val_to_slice, hv, hb, haddr, adrsS, castEq, he, hidx, nats_getElem! digits.val i.val hlt,
-          getElem!_pos digits.val i.val (show i.val < digits.val.length from hlt), show (params p).w = 16 from w_eq p, show (params p).n = N.val from hp.n,
+          Array.val_to_slice, hv, hb, haddr, adrsS, castEq, he, hdig,
+          show (params p).w = 16 from w_eq p, show (params p).n = N.val from hp.n,
           Spec.block, Nat.reduceSub, bytes_take, bytes_drop] using hs'
       · simp only [step_simps]
         have doneAt : i.val = digits.length := by scalar_tac

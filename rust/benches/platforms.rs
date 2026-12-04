@@ -1,5 +1,16 @@
 //! One CSV sample per public API operation. Pass a round number to vary the
 //! input reproducibly across paired baseline and optimized runs.
+#![allow(
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_possible_wrap,
+    reason = "test and benchmark code: a panic is a failure report, and every input is fixed"
+)]
 use std::{hint::black_box, time::Instant};
 
 fn measure<T>(set: &str, op: &str, round: u8, count: u32, mut f: impl FnMut() -> T) -> T {
@@ -60,13 +71,11 @@ fn main() {
     let mut args = std::env::args().skip(1).filter(|a| a != "--bench");
     let round = args
         .next()
-        .map(|a| a.parse::<u8>().expect("round must be 0..255"))
-        .unwrap_or(0);
+        .map_or(0, |a| a.parse::<u8>().expect("round must be 0..255"));
     let len = args
         .next()
-        .map(|a| a.parse().expect("message length in bytes"))
-        .unwrap_or(32);
-    let msg = vec![17 ^ round; len];
+        .map_or(32, |a| a.parse().expect("message length in bytes"));
+    let msg = vec![0x11 ^ round; len];
     let mut peer = false;
     let mut family = String::from("sha2");
     for option in args {

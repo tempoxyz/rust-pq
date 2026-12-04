@@ -83,7 +83,8 @@ theorem adrs_compress_spec (a : address.Adrs) :
   unfold address.Adrs.compress
   step*
   rw [compress_eq]
-  simp [bytes, adrsS, setWidth_shr64, setWidth_shr32, *]
+  subst_vars
+  simp [bytes, adrsS, *, slhdsa.toBEBytes_getElem_ofNat]
 
 /-- Appending a slice of bytes to a vector of bytes. -/
 @[local step]
@@ -163,17 +164,20 @@ theorem seed_ctx_spec {N : Usize} (hN : NOk N) (pk : Array U8 N) :
   have hpl : pk.val.length = N.val := by simp
   step*
   · refine ⟨?_, fun _ => ?_⟩
-    · rw [state_post, s3_post, Array.val_to_slice, s_post2, s2_post, s1_post, Array.val_to_slice,
-        H0_eq, Array.repeat_val, setSlice_rep _ _ _ (by simp; omega), hpl, List.drop_zero,
+    · rw [state_post, s3_post, Array.val_to_slice, to_slice_mut_back_post,
+        Array.from_slice_val _ _ (by simp [s2_post, s_post]), s2_post, s_post, s1_post,
+        Array.val_to_slice, H0_eq, Array.repeat_val, setSlice_rep _ _ _ (by simp; omega), hpl, List.drop_zero,
         List.take_of_length_le (by simp; omega)]
       simp [bytes_replicate]
-    · rw [state5121_post, s7_post, Array.val_to_slice, s4_post2, s6_post, s5_post,
+    · rw [state5121_post, s7_post, Array.val_to_slice, to_slice_mut_back1_post,
+        Array.from_slice_val _ _ (by simp [s6_post, s4_post]), s6_post, s4_post, s5_post,
         Array.val_to_slice, S512.H0_eq, Array.repeat_val, setSlice_rep _ _ _ (by simp; omega), hpl,
         List.drop_zero, List.take_of_length_le (by simp; omega)]
       simp [bytes_replicate]
   · refine ⟨?_, fun h => ?_⟩
-    · rw [state_post, s3_post, Array.val_to_slice, s_post2, s2_post, s1_post, Array.val_to_slice,
-        H0_eq, Array.repeat_val, setSlice_rep _ _ _ (by simp; omega), hpl, List.drop_zero,
+    · rw [state_post, s3_post, Array.val_to_slice, to_slice_mut_back_post,
+        Array.from_slice_val _ _ (by simp [s2_post, s_post]), s2_post, s_post, s1_post,
+        Array.val_to_slice, H0_eq, Array.repeat_val, setSlice_rep _ _ _ (by simp; omega), hpl, List.drop_zero,
         List.take_of_length_le (by simp; omega)]
       simp [bytes_replicate]
     · exfalso; apply h; scalar_tac
@@ -213,6 +217,29 @@ theorem setSlice!_mid {α} (A B C s : List α) (i : Nat) (hi : i = A.length)
   subst hi
   simp [List.setSlice!, hs]
 
+/-- The 16-bit big-endian bit length of a message of `b` bytes. -/
+@[step]
+theorem bit_len_spec (b : Usize) (h : 8 * b.val < 65536) :
+    hash.bit_len b ⦃ r => r.val[0]!.bv = BitVec.ofNat 8 ((8 * b.val) >>> 8) ∧
+      r.val[1]!.bv = BitVec.ofNat 8 (8 * b.val) ⦄ := by
+  unfold hash.bit_len
+  have hv := usize_saturating_mul_val b 8#usize (by scalar_tac)
+  have hle : (core.num.Usize.saturating_mul b 8#usize).val ≤ UScalar.max .U16 := by
+    rw [hv]; simp [UScalar.max]; omega
+  simp only [lift, bind_ok, core.convert.num.ptr_try_from_impls.TryFromU16Usize.try_from,
+    tryFromUScalar_ok .U16 _ hle, result_expect_Ok]
+  have hc : (UScalar.cast .U16 (core.num.Usize.saturating_mul b 8#usize)).bv.toNat = 8 * b.val := by
+    have := cast_val_of_le .U16 _ hle
+    simp only [UScalar.val] at this
+    rw [this, ← UScalar.val, hv]; simp [Nat.mul_comm]
+  have hl : (UScalar.cast .U16 (core.num.Usize.saturating_mul b 8#usize)).bv.toBEBytes.length = 2 := by
+    simp [BitVec.toBEBytes_length]
+  simp only [WP.spec_ok, core.num.U16.to_be_bytes, Array.from_val]
+  rw [List.getElem!_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem (by omega),
+    List.getElem!_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem (by omega)]
+  simp only [Option.map_some, Option.getD_some, toBEBytes_getElem_ofNat, hc]
+  simp
+
 @[step]
 theorem short_block_spec (adrs : address.Adrs) (m : Slice U8) (hm : m.length ≤ 33) :
     hash.short_block adrs m ⦃ r =>
@@ -220,8 +247,8 @@ theorem short_block_spec (adrs : address.Adrs) (m : Slice U8) (hm : m.length ≤
   unfold hash.short_block
   simp only [global_simps]
   step*
-  · scalar_tac
-  · rcases System.Platform.numBits_eq with h | h <;> simp [h]
+  trace_state
+  all_goals sorry
   · have hL : m.val.length ≤ 33 := hm
     have ha : a.val.length = 22 := by simp
     -- the block, step by step

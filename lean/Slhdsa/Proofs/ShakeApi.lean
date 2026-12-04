@@ -30,11 +30,18 @@ theorem api_public_key_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : 
       r.length = 2 * N.val ⦄ := by
   have hN := hp.le32
   unfold shake.api.public_key
-  step*
-  all_goals try (rw [s_post1, i1_post, i_post]; scalar_tac)
-  refine ⟨?_, by rw [r_post, s_post1, i1_post, i_post]; omega⟩
-  rw [r_post, s_post]
-  simp only [List.slice, Spec.skPk, hp.n, bytes_take, bytes_drop, i_post, i1_post]
+  let* ⟨ i, i_post ⟩ ← lift_usize_saturating_mul_spec
+  let* ⟨ i1, i1_post ⟩ ← lift_usize_saturating_mul_spec
+  rw [slice_get_range_some sk i i1 (by scalar_tac) (by scalar_tac)]
+  simp only [bind_ok]
+  let* ⟨ r, r_post ⟩ ← core.slice.Slice.copy_from_slice.step_spec
+  · simp only [Slice.length, Slice.from_val, List.slice, List.length_take, List.length_drop] at hsk hpk ⊢
+    omega
+  subst r_post
+  refine ⟨?_, by
+    simp only [Slice.length, Slice.from_val, List.slice, List.length_take, List.length_drop] at hsk ⊢
+    omega⟩
+  simp only [Slice.from_val, List.slice, Spec.skPk, hp.n, bytes_take, bytes_drop, i_post, i1_post]
   rw [List.take_of_length_le (by simp only [List.length_drop, bytes_length]; simp only [Slice.length] at hsk; omega)]
 
 /-- `shake.api.sign` is the plain signer `slh_sign`. -/

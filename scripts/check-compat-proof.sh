@@ -38,7 +38,7 @@ for project in lean lean-hw; do
     case "$file" in
       Multipart) expected=1 ;;
       MultipartApi) expected=3 ;;
-      Sign|Verify) expected=24 ;;
+      Sign|Verify) expected=25 ;;
       Keygen|Randomized|Parse|Der) expected=12 ;;
     esac
     printed=$(grep -c '^#print axioms ' "$project/Facade/$file.lean")

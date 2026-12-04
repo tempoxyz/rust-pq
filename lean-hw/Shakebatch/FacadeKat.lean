@@ -86,7 +86,8 @@ theorem shake_context_errors {P N Sk Vk Sig}
   · rw [_root_.slhdsa.Shake.adapter_sign_into_long_ctx _ _ _ _ _ _ _ _ hc]
     simp [signature.error.Error.new]
   · intro bad
-    simp [shake_bad_rand N p _ _ _ r _ hc bad]
+    have short : ¬ ctx.len > 255#usize := by scalar_tac
+    simp [short, shake_bad_rand N p _ _ _ r _ hc bad]
 local macro "set_checks " alg:ident err:ident coreId:ident pn:ident param:ident spec:ident pEq:ident n:term:max : command => do
   let shape := Lean.mkIdent (pEq.getId.getPrefix ++ `shape)
   let kg := Lean.mkIdent (coreId.getId ++ `keygen_seeds)

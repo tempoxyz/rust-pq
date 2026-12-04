@@ -1,5 +1,5 @@
-//! A private key of the wrong length is refused before the decoder allocates
-//! the key or overwrites the stack: measured as the
+//! A private key or signature of the wrong length is refused before the decoder
+//! writes a key- or signature-sized buffer or overwrites the stack: measured as the
 //! bytes of a stack this test owns that the refused decode wrote.
 #![cfg(all(unix, feature = "alloc"))]
 
@@ -7,7 +7,7 @@ use pkcs8::der::asn1::OctetStringRef;
 use pkcs8::der::Encode;
 use pkcs8::spki::AlgorithmIdentifierRef;
 use pkcs8::{DecodePrivateKey, EncodePrivateKey, PrivateKeyInfoRef};
-use slh_dsa::SigningKey;
+use slh_dsa::{Signature, SigningKey};
 use std::ffi::c_void;
 
 extern "C" {
@@ -65,7 +65,9 @@ macro_rules! set_tests {
             fn wrong_lengths_are_refused_before_writing_buffers() {
                 let sk = key();
                 let raw = sk.to_vec();
+                let sig_len = sk.try_sign_with_context(b"m", b"", None).unwrap().to_vec().len();
                 let baseline = stack_bytes_written(Box::new(|| {}));
+                let mut lengths = vec![0, 1];
                 let mut cases: Vec<(String, Box<dyn FnOnce() + Send>)> = Vec::new();
                 for len in [0, 1, raw.len() - 1, raw.len() + 1] {
                     let bytes: Vec<u8> = raw.iter().copied().cycle().take(len).collect();
@@ -75,6 +77,11 @@ macro_rules! set_tests {
                     let der = PrivateKeyInfoRef::new(alg, OctetStringRef::new(&bytes).unwrap()).to_der().unwrap();
                     cases.push((format!("SigningKey::from_pkcs8_der, {len}-byte key"), Box::new(move || assert!(SigningKey::<P>::from_pkcs8_der(&der).is_err()))));
                 }
+                lengths.extend([sig_len - 1, sig_len + 1]);
+                for len in lengths {
+                    let bytes = vec![7u8; len];
+                    cases.push((format!("Signature::try_from, {len} bytes"), Box::new(move || assert!(Signature::<P>::try_from(&bytes[..]).is_err()))));
+                }
                 let mut over = Vec::new();
                 for (what, f) in cases {
                     let n = stack_bytes_written(f).saturating_sub(baseline);
@@ -82,10 +89,13 @@ macro_rules! set_tests {
                         over.push(format!("{what}: {n} bytes"));
                     }
                 }
-                // Control: an accepted decode writes the stack scrub.
+                // Controls: accepted decodes write the key-sized scrub and the signature.
                 let good = raw.clone();
                 let n = stack_bytes_written(Box::new(move || assert!(SigningKey::<P>::try_from(&good[..]).is_ok()))).saturating_sub(baseline);
                 assert!(n > 32 * 1024, "control: accepted key decode wrote only {n} bytes of stack");
+                let sig = sk.try_sign_with_context(b"m", b"", None).unwrap().to_vec();
+                let n = stack_bytes_written(Box::new(move || assert!(Signature::<P>::try_from(&sig[..]).is_ok()))).saturating_sub(baseline);
+                assert!(n >= sig_len / 2, "control: accepted signature decode wrote only {n} bytes of stack");
                 assert!(over.is_empty(), "refused decodes wrote more than {REFUSAL_BUDGET} bytes of stack: {over:?}");
             }
         }

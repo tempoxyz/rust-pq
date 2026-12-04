@@ -38,8 +38,9 @@ EXCLUDED = {'check.sh', 'run-checks.py'}
 # messages the checkers raise.
 KINDS = (
     ('timeout', re.compile(r'^TIMEOUT after', re.M)),
+    # A program the checker runs is absent (subprocess could not start it).
     ('missing-tool', re.compile(
-        r"FileNotFoundError: \[Errno 2\] No such file or directory: '[^'/]+'|"
+        r"_execute_child[\s\S]*FileNotFoundError|"
         r"command not found|toolchain '[^']+' is not installed|"
         r"target may not be installed|can't find crate for `(?:core|std)`")),
     ('rust-build', re.compile(r'^error(?:\[E\d+\])?: ', re.M)),
@@ -201,8 +202,24 @@ def main():
     ap.add_argument('--out', type=Path, help='output directory (default target/checks/<time>)')
     ap.add_argument('--baseline', type=Path, help='summary.json of an earlier run to compare against')
     ap.add_argument('--list', action='store_true', help='print the selected checkers and stop')
+    ap.add_argument('--reclassify', type=Path, metavar='OUT',
+                    help='rebuild OUT/summary.{json,md} from its logs (after editing KINDS) and stop')
     ap.add_argument('extra', nargs='*', help='arguments passed to every checker (after --)')
     args = ap.parse_args()
+
+    if args.reclassify:
+        path = args.reclassify / 'summary.json'
+        summary = json.loads(path.read_text())
+        for r in summary['results']:
+            if r['status'] == 'fail':
+                text = (args.reclassify / 'logs' / f"{r['checker']}.log").read_text(errors='replace')
+                r['kind'], r['error'] = classify(text), last_error(text)
+        if args.baseline:
+            summary['comparison'] = compare(summary['results'], json.loads(args.baseline.read_text()))
+        path.write_text(json.dumps(summary, indent=2) + '\n')
+        (args.reclassify / 'summary.md').write_text(markdown(summary))
+        print(args.reclassify / 'summary.md')
+        return 0
 
     checkers = select(args)
     if args.list:

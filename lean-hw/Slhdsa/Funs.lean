@@ -1354,7 +1354,7 @@ def xmss.hash2
 @[global_simps, irreducible] def params.LEN2 : Std.Usize := 3#usize
 
 /-- [slhdsa::sha256::hw::advanced]:
-    Source: 'src/sha256.rs', lines 821:4-823:5 -/
+    Source: 'src/sha256.rs', lines 826:4-828:5 -/
 def sha256.hw.advanced
   (slot : sha256.hw.Slot) (x : core.core_arch.arm_shared.neon.uint32x4_t)
   (xb : core.core_arch.arm_shared.neon.uint32x4_t) (steps : Std.U32) :
@@ -1370,7 +1370,7 @@ def sha256.hw.LOW2 : Array Std.U32 4#usize :=
   Array.make 4#usize [ 4294967295#u32, 4294967295#u32, 0#u32, 0#u32 ]
 
 /-- [slhdsa::sha256::hw::lane_step]:
-    Source: 'src/sha256.rs', lines 670:8-732:9 -/
+    Source: 'src/sha256.rs', lines 675:8-737:9 -/
 def sha256.hw.lane_step
   (N : Std.Usize) (L : Std.Usize) (J : Std.Usize) (LANE : Std.Usize)
   (abcd0 : core.core_arch.arm_shared.neon.uint32x4_t)
@@ -1552,7 +1552,7 @@ def sha256.hw.lane_step
          ok { s1 with abcd := a2, efgh := a1 }
 
 /-- [slhdsa::sha256::hw::lane_tick]:
-    Source: 'src/sha256.rs', lines 646:8-664:9 -/
+    Source: 'src/sha256.rs', lines 646:8-669:9 -/
 def sha256.hw.lane_tick
   (N : Std.Usize) (L : Std.Usize) (PHASE : Std.Usize) (J : Std.Usize) (LANE :
   Std.Usize) (abcd0 : core.core_arch.arm_shared.neon.uint32x4_t)
@@ -1564,18 +1564,22 @@ def sha256.hw.lane_tick
   then
     let i ← 15#usize * LANE
     let off ← i / L
-    let active ←
-      match PHASE.val with
-      | 0 => ok (J >= off)
-      | 1 => ok true
-      | _ => ok (J < off)
-    if active
-    then sha256.hw.lane_step N L J LANE abcd0 efgh0 slots p s
-    else ok s
+    if PHASE = 0#usize
+    then
+      if J >= off
+      then sha256.hw.lane_step N L J LANE abcd0 efgh0 slots p s
+      else ok s
+    else
+      if PHASE = 1#usize
+      then sha256.hw.lane_step N L J LANE abcd0 efgh0 slots p s
+      else
+        if J < off
+        then sha256.hw.lane_step N L J LANE abcd0 efgh0 slots p s
+        else ok s
   else ok s
 
 /-- [slhdsa::sha256::hw::tick]:
-    Source: 'src/sha256.rs', lines 735:8-746:9 -/
+    Source: 'src/sha256.rs', lines 740:8-751:9 -/
 def sha256.hw.tick
   (N : Std.Usize) (L : Std.Usize) (PHASE : Std.Usize) (J : Std.Usize)
   (abcd0 : core.core_arch.arm_shared.neon.uint32x4_t)
@@ -1589,7 +1593,7 @@ def sha256.hw.tick
   sha256.hw.lane_tick N L PHASE J 3#usize abcd0 efgh0 slots p s3
 
 /-- [slhdsa::sha256::hw::period]:
-    Source: 'src/sha256.rs', lines 749:8-771:9 -/
+    Source: 'src/sha256.rs', lines 754:8-776:9 -/
 def sha256.hw.period
   (N : Std.Usize) (L : Std.Usize) (PHASE : Std.Usize)
   (abcd0 : core.core_arch.arm_shared.neon.uint32x4_t)
@@ -1614,7 +1618,7 @@ def sha256.hw.period
   sha256.hw.tick N L PHASE 14#usize abcd0 efgh0 slots p s14
 
 /-- [slhdsa::sha256::hw::run]: loop body 0:
-    Source: 'src/sha256.rs', lines 800:8-803:9 -/
+    Source: 'src/sha256.rs', lines 805:8-808:9 -/
 @[rust_loop_body]
 def sha256.hw.run_loop.body
   (N : Std.Usize) (L : Std.Usize) (slots : Array sha256.hw.Slot 4#usize)
@@ -1632,7 +1636,7 @@ def sha256.hw.run_loop.body
   else ok (done (s, p))
 
 /-- [slhdsa::sha256::hw::run]: loop 0:
-    Source: 'src/sha256.rs', lines 800:8-803:9 -/
+    Source: 'src/sha256.rs', lines 805:8-808:9 -/
 @[rust_loop]
 def sha256.hw.run_loop
   (N : Std.Usize) (L : Std.Usize) (slots : Array sha256.hw.Slot 4#usize)
@@ -1646,7 +1650,7 @@ def sha256.hw.run_loop
     (s, p)
 
 /-- [slhdsa::sha256::hw::run]:
-    Source: 'src/sha256.rs', lines 787:4-817:5 -/
+    Source: 'src/sha256.rs', lines 792:4-822:5 -/
 def sha256.hw.run
   (N : Std.Usize) (L : Std.Usize) (state : Array Std.U32 8#usize)
   (slots : Array sha256.hw.Slot 4#usize) (steps : Std.U32) :

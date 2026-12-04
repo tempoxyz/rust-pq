@@ -652,12 +652,17 @@ pub(crate) mod hw {
         ) {
             if LANE < L {
                 let off = (15 * LANE) / L;
-                let active = match PHASE {
-                    0 => J >= off,
-                    1 => true,
-                    _ => J < off,
-                };
-                if active {
+                // One branch per phase, as `lane_tick_spec` (lean-hw) is stated. Merging them
+                // into one boolean (`match PHASE { 0 => J >= off, .. }`) extracts to a
+                // `match` that Lean types as `Prop` (an Aeneas limitation).
+                #[allow(clippy::if_same_then_else, reason = "one branch per phase; see the comment above")]
+                if PHASE == 0 {
+                    if J >= off {
+                        lane_step::<N, L, J, LANE>(abcd0, efgh0, slots, p, s);
+                    }
+                } else if PHASE == 1 {
+                    lane_step::<N, L, J, LANE>(abcd0, efgh0, slots, p, s);
+                } else if J < off {
                     lane_step::<N, L, J, LANE>(abcd0, efgh0, slots, p, s);
                 }
             }

@@ -109,7 +109,7 @@ def util.to_int (x : Slice Std.U8) : Result Std.U64 := do
   util.to_int_loop x 0#u64 0#usize
 
 /-- [slhdsa::params::{slhdsa::params::Params}::leaf_bytes]:
-    Source: 'src/params.rs', lines 75:4-77:5
+    Source: 'src/params.rs', lines 118:4-120:5
     Visibility: public -/
 def params.Params.leaf_bytes (self : params.Params) : Result Std.Usize := do
   let i ← self.hp + 7#u32
@@ -117,7 +117,7 @@ def params.Params.leaf_bytes (self : params.Params) : Result Std.Usize := do
   ok (UScalar.cast .Usize i1)
 
 /-- [slhdsa::params::{slhdsa::params::Params}::tree_bytes]:
-    Source: 'src/params.rs', lines 70:4-72:5
+    Source: 'src/params.rs', lines 113:4-115:5
     Visibility: public -/
 def params.Params.tree_bytes (self : params.Params) : Result Std.Usize := do
   let i ← self.h - self.hp
@@ -126,7 +126,7 @@ def params.Params.tree_bytes (self : params.Params) : Result Std.Usize := do
   ok (UScalar.cast .Usize i2)
 
 /-- [slhdsa::params::{slhdsa::params::Params}::md_bytes]:
-    Source: 'src/params.rs', lines 60:4-62:5
+    Source: 'src/params.rs', lines 103:4-105:5
     Visibility: public -/
 def params.Params.md_bytes (self : params.Params) : Result Std.Usize := do
   let i ← self.k * self.a
@@ -153,7 +153,7 @@ def slh.digest_leaf
   ok (UScalar.cast .U32 i7)
 
 /-- [slhdsa::params::{slhdsa::params::Params}::tree_bits]:
-    Source: 'src/params.rs', lines 65:4-67:5
+    Source: 'src/params.rs', lines 108:4-110:5
     Visibility: public -/
 def params.Params.tree_bits (self : params.Params) : Result Std.U32 := do
   self.h - self.hp
@@ -3999,7 +3999,7 @@ def adapter.signing_key_from
   else ok (false, sk1, pk)
 
 /-- [slhdsa::params::{slhdsa::params::Params}::fors_sig_bytes]:
-    Source: 'src/params.rs', lines 85:4-87:5
+    Source: 'src/params.rs', lines 128:4-130:5
     Visibility: public -/
 def params.Params.fors_sig_bytes
   (self : params.Params) : Result Std.Usize := do
@@ -4009,14 +4009,14 @@ def params.Params.fors_sig_bytes
   i2 * self.n
 
 /-- [slhdsa::params::{slhdsa::params::Params}::len]:
-    Source: 'src/params.rs', lines 55:4-57:5
+    Source: 'src/params.rs', lines 98:4-100:5
     Visibility: public -/
 def params.Params.len (self : params.Params) : Result Std.Usize := do
   let i ← 2#usize * self.n
   i + params.LEN2
 
 /-- [slhdsa::params::{slhdsa::params::Params}::xmss_sig_bytes]:
-    Source: 'src/params.rs', lines 80:4-82:5
+    Source: 'src/params.rs', lines 123:4-125:5
     Visibility: public -/
 def params.Params.xmss_sig_bytes
   (self : params.Params) : Result Std.Usize := do
@@ -4026,7 +4026,7 @@ def params.Params.xmss_sig_bytes
   i2 * self.n
 
 /-- [slhdsa::params::{slhdsa::params::Params}::sig_bytes]:
-    Source: 'src/params.rs', lines 90:4-92:5
+    Source: 'src/params.rs', lines 133:4-135:5
     Visibility: public -/
 def params.Params.sig_bytes (self : params.Params) : Result Std.Usize := do
   let i ← params.Params.fors_sig_bytes self
@@ -4504,7 +4504,7 @@ def hash.Seed.Insts.CoreMarkerCopy (N : Std.Usize) : core.marker.Copy
 @[global_simps, irreducible] def params.K_MAX : Std.Usize := 35#usize
 
 /-- [slhdsa::params::SHA2_128S]
-    Source: 'src/params.rs', lines 41:0-41:88
+    Source: 'src/params.rs', lines 50:0-50:88
     Visibility: public -/
 @[global_simps, irreducible]
 def params.SHA2_128S : params.Params :=
@@ -4519,7 +4519,7 @@ def params.SHA2_128S : params.Params :=
   }
 
 /-- [slhdsa::params::SHA2_128F]
-    Source: 'src/params.rs', lines 42:0-42:88
+    Source: 'src/params.rs', lines 51:0-51:88
     Visibility: public -/
 @[global_simps, irreducible]
 def params.SHA2_128F : params.Params :=
@@ -4534,7 +4534,7 @@ def params.SHA2_128F : params.Params :=
   }
 
 /-- [slhdsa::params::SHA2_192S]
-    Source: 'src/params.rs', lines 43:0-43:88
+    Source: 'src/params.rs', lines 52:0-52:88
     Visibility: public -/
 @[global_simps, irreducible]
 def params.SHA2_192S : params.Params :=
@@ -4549,7 +4549,7 @@ def params.SHA2_192S : params.Params :=
   }
 
 /-- [slhdsa::params::SHA2_192F]
-    Source: 'src/params.rs', lines 44:0-44:88
+    Source: 'src/params.rs', lines 53:0-53:88
     Visibility: public -/
 @[global_simps, irreducible]
 def params.SHA2_192F : params.Params :=
@@ -4564,7 +4564,7 @@ def params.SHA2_192F : params.Params :=
   }
 
 /-- [slhdsa::params::SHA2_256S]
-    Source: 'src/params.rs', lines 45:0-45:88
+    Source: 'src/params.rs', lines 54:0-54:88
     Visibility: public -/
 @[global_simps, irreducible]
 def params.SHA2_256S : params.Params :=
@@ -4579,7 +4579,7 @@ def params.SHA2_256S : params.Params :=
   }
 
 /-- [slhdsa::params::SHA2_256F]
-    Source: 'src/params.rs', lines 46:0-46:88
+    Source: 'src/params.rs', lines 55:0-55:88
     Visibility: public -/
 @[global_simps, irreducible]
 def params.SHA2_256F : params.Params :=
@@ -4594,7 +4594,7 @@ def params.SHA2_256F : params.Params :=
   }
 
 /-- [slhdsa::params::{slhdsa::params::Params}::len1]:
-    Source: 'src/params.rs', lines 50:4-52:5
+    Source: 'src/params.rs', lines 93:4-95:5
     Visibility: public -/
 def params.Params.len1 (self : params.Params) : Result Std.Usize := do
   2#usize * self.n

@@ -1,9 +1,20 @@
 // Builds the two C implementations linked into the benchmark:
 //  * c/ossl_harness.c against Homebrew OpenSSL (override with OPENSSL_DIR);
 //  * vendor/slhdsa-c (portable C FIPS 205), with the flags of its own Makefile.
+// An empty environment variable counts as unset, as with `${VAR:-default}` in run.sh, so the
+// build and run.sh's log always name the same OpenSSL.
+
+/// The value of an environment variable, or `default` when it is unset or empty.
+fn env_or(name: &str, default: &str) -> String {
+    println!("cargo:rerun-if-env-changed={name}");
+    match std::env::var(name) {
+        Ok(v) if !v.is_empty() => v,
+        _ => default.to_string(),
+    }
+}
+
 fn main() {
-    let ossl = std::env::var("OPENSSL_DIR").unwrap_or_else(|_| "/opt/homebrew/opt/openssl@4".to_string());
-    println!("cargo:rerun-if-env-changed=OPENSSL_DIR");
+    let ossl = env_or("OPENSSL_DIR", "/opt/homebrew/opt/openssl@4");
     println!("cargo:rerun-if-changed=c/ossl_harness.c");
     cc::Build::new()
         .file("c/ossl_harness.c")

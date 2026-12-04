@@ -367,7 +367,7 @@ pub fn all() -> Vec<Impl> {
         variant_c(),
         variant_d(),
     ];
-    if let Ok(only) = std::env::var("BENCH_ONLY") {
+    if let Some(only) = std::env::var("BENCH_ONLY").ok().filter(|v| !v.is_empty()) {
         let names: Vec<&str> = only.split(',').collect();
         v.retain(|i| i.name == "verified" || i.name == "verified-api" || i.name == "verified-before" || names.contains(&i.name));
     }

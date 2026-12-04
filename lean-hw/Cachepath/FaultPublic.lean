@@ -105,7 +105,7 @@ theorem faulted_layer_lookup {N : Usize} (p : CacheopsRust.params.Params) (hp : 
             (Spec.digestTree (paramsS (toSlhParams p)) (bytes digest.val) >>>
               (((paramsS (toSlhParams p)).d - 2) * (paramsS (toSlhParams p)).hp))) ⦄ := by
   unfold cache.TopTreeCache.lookup_digest_layer
-  simp only [alloc.vec.Vec.is_empty, bind_tc_eq, bind_ok]
+  simp only [alloc.vec.Vec.is_empty, bind_ok]
   split
   · simp [WP.spec_ok]
   · let* ⟨idx, hi⟩ ← layer_d2_tree_index_spec N p digest hp.valid hl
@@ -132,7 +132,7 @@ private theorem flow_sha2 {N : Usize} (p : CacheopsRust.params.Params)
   | mk f h d s t l cap =>
     cases f
     · simp only [cache.sign_cached, cache.TopTreeCache.sign, hc, ite_false, compat,
-        bind_tc_eq, Std.bind_assoc, bind_ok]
+        Std.bind_assoc, bind_ok]
       rfl
     · simp at hf
 
@@ -195,5 +195,48 @@ theorem sign_cached_stored_fault {N : Usize} (p : CacheopsRust.params.Params)
   let* ⟨out, hout⟩ ← sig
   refine ⟨out, hit.map cells, rfl, ?_⟩
   simpa only [b0, b1, b2, b3, hr, vec_deref_val, hv] using hout
+
+/-- Deterministic signing is the same signer with `PK.seed` as its randomness, so the same
+statement holds for it. -/
+theorem sign_deterministic_cached_stored_fault {N : Usize} (p : CacheopsRust.params.Params)
+    (hp : PN (toSlhParams p) N)
+    (c : CacheopsRust.cache.TopTreeCache N) (m ctx sk : Slice U8)
+    (hf : c.family = .Sha2) (hctx : ctx.length ≤ 255) (hs : sk.length = 4 * N.val)
+    (room : Room m.length (msgSlack N.val + 257))
+    (compat : cache.TopTreeCache.assert_compatible c p sk = ok ())
+    (hc : StoredFault c (paramsS (toSlhParams p))
+      (Spec.block (paramsS (toSlhParams p)) (bytes sk.val) 0)
+      (Spec.block (paramsS (toSlhParams p)) (bytes sk.val) 2)) :
+    cache.sign_deterministic_cached p m ctx sk c ⦃ out => ∃ sig hit, out = some sig ∧
+      let P := paramsS (toSlhParams p)
+      let skSeed := Spec.block P (bytes sk.val) 0
+      let skPrf := Spec.block P (bytes sk.val) 1
+      let pkSeed := Spec.block P (bytes sk.val) 2
+      let pkRoot := Spec.block P (bytes sk.val) 3
+      let framed := Spec.withContext (bytes m.val) (bytes ctx.val)
+      let R := Spec.PRFmsg P skPrf pkSeed framed
+      let digest := Spec.Hmsg P R pkSeed pkRoot framed
+      let md := digest.take P.mdBytes
+      let idxTree := Spec.digestTree P digest
+      let idxLeaf := Spec.digestLeaf P digest
+      let adrs := { { Spec.Adrs.zero with tree := idxTree }.setTypeAndClear
+        Spec.FORS_TREE with keypair := idxLeaf }
+      let sigFors := Spec.forsSign P md skSeed pkSeed adrs
+      let pkFors := Spec.forsPkFromSig P sigFors md pkSeed adrs
+      bytes sig.val = R ++ sigFors ++
+        (List.range P.d).flatMap fun j =>
+          layerOut P skSeed pkSeed (cells c.top_tree.deref) hit
+            (fipsInput P skSeed pkSeed pkFors idxTree idxLeaf j) j ⦄ := by
+  unfold cache.sign_deterministic_cached cache.TopTreeCache.sign_deterministic
+  have long : ¬ctx.len > 255#usize := by scalar_tac
+  simp only [long, ite_false]
+  have get : CacheopsRust.util.block N sk 2#usize = slhdsa.util.block N sk 2#usize := rfl
+  rw [get]
+  let* ⟨seed, hseed⟩ ← block_spec
+  have hb : bytes seed.val = Spec.block (paramsS (toSlhParams p)) (bytes sk.val) 2 :=
+    bytes_block_N _ hp _ _ _ hseed
+  have key := sign_cached_stored_fault p hp c m ctx sk seed hf hctx hs room compat hc
+  simp only [hb] at key
+  exact key
 
 end CacheopsRust.Public

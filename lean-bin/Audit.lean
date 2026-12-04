@@ -7,7 +7,7 @@ import Harness.Shake.Start16
 import Harness.Shake.Start16Ok
 import Harness.Shake.Start32Ok
 import Harness.Shake.Start24Ok
-import Harness.Shake.Thash16
+import Harness.Shake.Thash16Ok
 #print axioms KeccakBin.Code.permuteCode_eq_elf
 #print axioms KeccakBin.Code.permute_fetch_0x22e624
 #print axioms KeccakBin.Rot.rotl_rotl
@@ -50,3 +50,4 @@ import Harness.Shake.Thash16
 #print axioms Harness.Shake.Thash16.out_raw
 #print axioms Harness.Shake.Thash16.pro
 #print axioms Harness.Shake.Thash16.fin
+#print axioms Harness.Shake.Thash16.thash16_ok

@@ -114,6 +114,20 @@ theorem xmssSigBytes_eq {N : Usize} (p : params.Params) (hp : PN p N) :
     (paramsS p).xmssSigBytes = (2 * N.val + 3 + p.hp.val) * N.val := by
   simp [Spec.Params.xmssSigBytes, hp.len, hp.n_eq]
 
+
+/-- The domain bytes and the context before the message: `M'` as the streams absorb it. -/
+theorem withContext_bytes (m ctx : Slice U8) (i1 : U8) (hi : i1.val = ctx.length) :
+    bytes (Array.make 2#usize [0#u8, i1]).val ++ bytes ctx.val ++ bytes m.val =
+      Spec.withContext (bytes m.val) (bytes ctx.val) := by
+  have hl : ctx.val.length < 256 := by
+    have : i1.val < 256 := by scalar_tac
+    simp only [Slice.length] at hi; omega
+  have h1 : i1.bv = BitVec.ofNat 8 ctx.val.length := by
+    apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hl]
+    simpa [Slice.length] using hi
+  simp [Spec.withContext, Spec.toByte, List.range, List.range.loop, Array.make, bytes, h1]
+
 @[step]
 theorem with_context_spec (m ctx : Slice U8) (hc : ctx.length ≤ 255)
     (hm : m.length + 257 ≤ Usize.max) :
@@ -360,9 +374,273 @@ theorem slh_verify_internal_spec {N : Usize} (p : params.Params) (hp : PN p N) (
     rw [if_neg (by simp [hlen']), ← hb0, ← hb1, ← hr, ← digest_post, ← hmd, ← idx_tree_post,
       ← idx_leaf_post, ← hadrs, ← h5, ← pk_fors_post, ← h9, ← b_post]
 
+
+set_option maxHeartbeats 2000000 in
+/-- Algorithm 19 from the randomizer and the message digest on: the signature of `M` when `r` is
+its `PRF_msg` and `digest` its `H_msg`. -/
+theorem slh_sign_digest_spec {N : Usize} (p : params.Params) (hp : PN p N) (sk : Slice U8)
+    (r : Array U8 N) (digest : Slice U8) (M addrnd : Spec.Bytes) (hsk : sk.length = 4 * N.val)
+    (hr : bytes r.val = Spec.PRFmsg (paramsS p) (Spec.block (paramsS p) (bytes sk.val) 1) addrnd M)
+    (hd : bytes digest.val = Spec.Hmsg (paramsS p) (bytes r.val) (Spec.block (paramsS p) (bytes sk.val) 2)
+      (Spec.block (paramsS p) (bytes sk.val) 3) M)
+    (hdl : digest.length = p.m.val) :
+    slh.slh_sign_digest p sk r digest ⦃ sig =>
+      bytes sig.val = Spec.slhSignInternal (paramsS p) M (bytes sk.val) addrnd ∧
+      sig.length = (paramsS p).sigBytes ⦄ := by
+  have hv := hp.valid
+  have hn := hp.le32
+  have hmq := hv.m_eq
+  simp only [paramsS_m] at hmq
+  have hfl := fors_len_le p hp
+  have hhl := ht_len_le p hp
+  unfold slh.slh_sign_digest
+  let* ⟨ sk_seed, sk_seed_post ⟩ ← block_spec
+  let* ⟨ pk_seed, pk_seed_post ⟩ ← block_spec
+  let* ⟨ idx_tree, idx_tree_post, idx_tree_lt ⟩ ← digest_tree_spec
+  let* ⟨ idx_leaf, idx_leaf_post, idx_leaf_lt ⟩ ← digest_leaf_spec
+  let* ⟨ a, a_post ⟩ ← adrs_new_spec
+  let* ⟨ a1, a1_post ⟩ ← with_tree_spec
+  let* ⟨ a2, a2_post, a2_post1 ⟩ ← with_type_spec
+  let* ⟨ adrs, adrs_post ⟩ ← with_keypair_spec
+  let* ⟨ seed, seed_pk, seed_ok ⟩ ← seed_ctx_spec hp.nok
+  let* ⟨ i, i_post, i_post1 ⟩ ← md_bytes_spec
+  let* ⟨ md, md_post, md_len ⟩ ← core.slice.index.SliceIndexRangeUsizeSlice.index.step_spec
+  let* ⟨ sig_fors, sig_fors_post, sig_fors_len ⟩ ← fors_sign_spec p hp md sk_seed seed seed_ok adrs
+  let* ⟨ pk_fors, pk_fors_post ⟩ ← fors_pk_from_sig_spec p hp (alloc.vec.Vec.deref sig_fors) md seed
+    seed_ok adrs
+  let* ⟨ sig_ht, sig_ht_post, sig_ht_len ⟩ ← ht_sign_spec p hp pk_fors sk_seed seed seed_ok idx_tree
+    idx_leaf idx_leaf_lt
+  let* ⟨ s3, s3_post ⟩ ← Array.to_slice.step_spec
+  let* ⟨ sg0, sg0_post ⟩ ← extend_spec
+  have hl0 : sg0.length = N.val := by
+    simp only [alloc.vec.Vec.length]; rw [sg0_post, s3_post]; simp
+  let* ⟨ sg1, sg1_post ⟩ ← extend_spec
+  have hl1 : sg1.length = N.val + p.k.val * (1 + p.a.val) * N.val := by
+    have : sg1.val.length = sg0.val.length + sig_fors.val.length := by rw [sg1_post]; simp
+    simp only [alloc.vec.Vec.length] at hl0 sig_fors_len ⊢; omega
+  let* ⟨ sg2, sg2_post ⟩ ← extend_spec
+  have hb0 := bytes_block_N p hp sk sk_seed 0 sk_seed_post
+  have hb2 := bytes_block_N p hp sk pk_seed 2 pk_seed_post
+  have hadrs : adrsS adrs = { { Spec.Adrs.zero with tree := idx_tree.val }.setTypeAndClear
+      Spec.FORS_TREE with keypair := idx_leaf.val } := by
+    simp [adrsS, adrs_post, a2_post1, a1_post, a_post, Spec.Adrs.setTypeAndClear,
+      Spec.Adrs.zero, Spec.FORS_TREE, global_simps]
+  have hmd : bytes md.val = (bytes digest.val).take (paramsS p).mdBytes := by
+    simp [md_post, List.slice, i_post1]
+  have hsig : bytes sg2.val = bytes r.val ++ bytes sig_fors.val ++ bytes sig_ht.val := by
+    simp [sg2_post, sg1_post, sg0_post, s3_post]
+  simp only [vec_deref_val] at *
+  rw [seed_pk] at sig_fors_post pk_fors_post sig_ht_post
+  constructor
+  · simp only [Spec.slhSignInternal]
+    rw [← hr, ← hd, ← hb0, ← hb2, ← hmd, ← idx_tree_post,
+      ← idx_leaf_post, ← hadrs, ← sig_fors_post, ← pk_fors_post, ← sig_ht_post, hsig]
+  · rw [sigBytes_eq p hv, forsSigBytes_eq p hp, xmssSigBytes_eq p hp]
+    have : sg2.val.length = sg1.val.length + sig_ht.val.length := by rw [sg2_post]; simp
+    simp only [alloc.vec.Vec.length] at hl1 sig_ht_len ⊢
+    simp only [paramsS_n, paramsS_d, hp.n_eq]
+    omega
+
 theorem room_ctx (m : Slice U8) (n : Nat) (L : Nat) (hm : Room m.length (msgSlack n + 257))
     (hL : L ≤ 257 + m.length) : Room L (msgSlack n) := by
   simp only [Room] at *; omega
+
+
+/-- The bounds on the pieces the streams absorb while signing or verifying `M'`. -/
+theorem room_pieces (n m c : Nat) (hm : Room m (msgSlack n + 257)) (hc : c ≤ 255) (hn : n ≤ 32) :
+    (n + 2 + c + m + (if n = 16 then 128 else 256) ≤ Usize.max) ∧
+      (3 * n + 2 + c + m + (if n = 16 then 64 else 128) ≤ Usize.max) ∧
+      Room (2 + c + m) (msgSlack n) := by
+  simp only [Room, msgSlack] at *
+  refine ⟨?_, ?_, ?_⟩ <;> split <;> split at hm <;> omega
+
+set_option maxHeartbeats 2000000 in
+theorem sign_message_spec {N : Usize} (p : params.Params) (hp : PN p N) (m ctx sk : Slice U8)
+    (addrnd : Array U8 N) (hsk : sk.length = 4 * N.val) (hc : ctx.length ≤ 255)
+    (hm : Room m.length (msgSlack N.val + 257)) :
+    slh.sign_message p m ctx sk addrnd ⦃ sig =>
+      bytes sig.val = Spec.slhSignInternal (paramsS p) (Spec.withContext (bytes m.val) (bytes ctx.val))
+        (bytes sk.val) (bytes addrnd.val) ∧ sig.length = (paramsS p).sigBytes ⦄ := by
+  have hv := hp.valid
+  have hN := hp.nok
+  have hn := hp.le32
+  obtain ⟨hbP, hbH, hR⟩ := room_pieces N.val m.length ctx.length hm hc hn
+  unfold slh.sign_message
+  let* ⟨ sk_prf, sk_prf_post ⟩ ← block_spec
+  let* ⟨ pk_seed, pk_seed_post ⟩ ← block_spec
+  let* ⟨ pk_root, pk_root_post ⟩ ← block_spec
+  step as ⟨ i1, i1_post ⟩
+  have hi1 : i1.val = ctx.length := by scalar_tac
+  have hdl : (Array.make 2#usize [0#u8, i1]).val.length = 2 := by simp [Array.make]
+  step with PrfMsg.begin_spec hN sk_prf addrnd as ⟨ prf, prf_post ⟩
+  step as ⟨ s, s_post ⟩
+  step with PrfMsg.absorb_spec prf sk_prf _ prf_post s
+    (by simp only [bytes_length, s_post, Array.val_to_slice, Slice.length, hdl]; split at hbP <;> split <;> scalar_tac)
+    as ⟨ prf1, prf1_post ⟩
+  step with PrfMsg.absorb_spec prf1 sk_prf _ prf1_post ctx
+    (by simp only [List.length_append, bytes_length, s_post, Array.val_to_slice, hdl]; split at hbP <;> split <;> scalar_tac)
+    as ⟨ prf2, prf2_post ⟩
+  step with PrfMsg.absorb_spec prf2 sk_prf _ prf2_post m
+    (by simp only [List.length_append, bytes_length, s_post, Array.val_to_slice, hdl]; split at hbP <;> split <;> scalar_tac)
+    as ⟨ prf3, prf3_post ⟩
+  have hM : bytes s.val ++ bytes ctx.val ++ bytes m.val = Spec.withContext (bytes m.val) (bytes ctx.val) := by
+    rw [s_post, Array.val_to_slice]; exact withContext_bytes m ctx i1 hi1
+  have hMl : (Spec.withContext (bytes m.val) (bytes ctx.val)).length = 2 + ctx.length + m.length := by
+    rw [← hM]; simp [s_post, hdl]; omega
+  step with PrfMsg.finish_spec (paramsS p) hp.n hN prf3 sk_prf (bytes addrnd.val)
+    (Spec.withContext (bytes m.val) (bytes ctx.val)) (by simp)
+    (by rw [← hM]; simpa [List.append_assoc] using prf3_post) (by rw [hMl]; exact hR)
+    as ⟨ r, r_post ⟩
+  step with HMsg.begin_spec hN r pk_seed pk_root as ⟨ h, h_post, h_r, h_pk ⟩
+  step as ⟨ s1, s1_post ⟩
+  step with HMsg.absorb_spec h _ h_post s1
+    (by simp only [List.length_append, bytes_length, s1_post, Array.val_to_slice, Slice.length, hdl]; split at hbH <;> split <;> scalar_tac)
+    as ⟨ h1, h1_post, h1_r, h1_pk ⟩
+  step with HMsg.absorb_spec h1 _ h1_post ctx
+    (by simp only [List.length_append, bytes_length, s1_post, Array.val_to_slice, hdl]; split at hbH <;> split <;> scalar_tac)
+    as ⟨ h2, h2_post, h2_r, h2_pk ⟩
+  step with HMsg.absorb_spec h2 _ h2_post m
+    (by simp only [List.length_append, bytes_length, s1_post, Array.val_to_slice, hdl]; split at hbH <;> split <;> scalar_tac)
+    as ⟨ h3, h3_post, h3_r, h3_pk ⟩
+  have e3r : h3.r = r := by rw [h3_r, h2_r, h1_r, h_r]
+  have e3p : h3.pk_seed = pk_seed := by rw [h3_pk, h2_pk, h1_pk, h_pk]
+  have hM1 : bytes s1.val = bytes s.val := by rw [s1_post, s_post]
+  step with HMsg.finish_spec p hv hp.n_eq h3 pk_root (Spec.withContext (bytes m.val) (bytes ctx.val))
+    (by rw [e3r, e3p, ← hM, ← hM1]; simpa [List.append_assoc] using h3_post) (by rw [hMl]; exact hR)
+    as ⟨ digest, digest_post, digest_len ⟩
+  rw [e3r, e3p] at digest_post
+  have hb1 := bytes_block_N p hp sk sk_prf 1 sk_prf_post
+  have hb2 := bytes_block_N p hp sk pk_seed 2 pk_seed_post
+  have hb3 := bytes_block_N p hp sk pk_root 3 pk_root_post
+  rw [hb1] at r_post
+  rw [hb2, hb3] at digest_post
+  step with slh_sign_digest_spec p hp sk r (alloc.vec.Vec.deref digest) _ _ hsk r_post
+    (by simpa [vec_deref_val] using digest_post) (by simpa using digest_len) as ⟨ sig, sig_post, sig_len ⟩
+  exact ⟨sig_post, sig_len⟩
+
+set_option maxHeartbeats 2000000 in
+/-- Algorithm 20 from the message digest on, for every byte string `sig`. -/
+theorem slh_verify_digest_spec {N : Usize} (p : params.Params) (hp : PN p N) (sig pk digest : Slice U8)
+    (M : Spec.Bytes) (hpk : pk.length = 2 * N.val)
+    (hd : sig.length = (paramsS p).sigBytes →
+      bytes digest.val = Spec.Hmsg (paramsS p) ((bytes sig.val).take (paramsS p).n)
+        (Spec.block (paramsS p) (bytes pk.val) 0) (Spec.block (paramsS p) (bytes pk.val) 1) M ∧
+      digest.length = p.m.val) :
+    slh.slh_verify_digest N p sig pk digest ⦃ b =>
+      b = Spec.slhVerifyInternal (paramsS p) M (bytes sig.val) (bytes pk.val) ⦄ := by
+  have hv := hp.valid
+  have hn := hp.le32
+  have hmq := hv.m_eq
+  simp only [paramsS_m] at hmq
+  have hfl := fors_len_le p hp
+  have hhl := ht_len_le p hp
+  have hfe := forsSigBytes_eq p hp
+  have hxe := xmssSigBytes_eq p hp
+  unfold slh.slh_verify_digest
+  let* ⟨ sig_bytes, sig_bytes_post, sig_bytes_post1 ⟩ ← sig_bytes_spec
+  split
+  · rename_i hlen
+    have : sig.val.length ≠ (paramsS p).sigBytes := by
+      simp only [bne_iff_ne, ne_eq] at hlen
+      intro h; apply hlen; scalar_tac
+    simp [Spec.slhVerifyInternal, this]
+  · rename_i hlen
+    have hlen' : sig.val.length = (paramsS p).sigBytes := by
+      simp at hlen; scalar_tac
+    obtain ⟨hd', hdl⟩ := hd hlen'
+    have hsb : (paramsS p).sigBytes = N.val + p.k.val * (1 + p.a.val) * N.val +
+        p.d.val * ((2 * N.val + 3 + p.hp.val) * N.val) := by
+      rw [sigBytes_eq p hv, hfe, hxe]; simp [hp.n_eq]
+    let* ⟨ i1, i1_post, i1_post1 ⟩ ← fors_sig_bytes_spec
+    let* ⟨ fors_end, fors_end_post ⟩ ← Usize.add_spec
+    let* ⟨ pk_seed, pk_seed_post ⟩ ← block_spec
+    let* ⟨ pk_root, pk_root_post ⟩ ← block_spec
+    let* ⟨ idx_tree, idx_tree_post, idx_tree_lt ⟩ ← digest_tree_spec
+    let* ⟨ idx_leaf, idx_leaf_post, idx_leaf_lt ⟩ ← digest_leaf_spec
+    let* ⟨ a, a_post ⟩ ← adrs_new_spec
+    let* ⟨ a1, a1_post ⟩ ← with_tree_spec
+    let* ⟨ a2, a2_post, a2_post1 ⟩ ← with_type_spec
+    let* ⟨ adrs, adrs_post ⟩ ← with_keypair_spec
+    let* ⟨ seed, seed_pk, seed_ok ⟩ ← seed_ctx_spec hp.nok
+    let* ⟨ s2, s2_post, s2_len ⟩ ← core.slice.index.SliceIndexRangeUsizeSlice.index.step_spec
+    let* ⟨ i2, i2_post, i2_post1 ⟩ ← md_bytes_spec
+    let* ⟨ s3, s3_post, s3_len ⟩ ← core.slice.index.SliceIndexRangeUsizeSlice.index.step_spec
+    let* ⟨ pk_fors, pk_fors_post ⟩ ← fors_pk_from_sig_spec p hp s2 s3 seed seed_ok adrs
+      (by rw [s2_len, fors_end_post, i1_post, hp.n_eq]; omega) (by rw [s3_len, i2_post]; omega)
+    let* ⟨ s4, s4_post, s4_len ⟩ ← core.slice.index.SliceIndexRangeUsizeSlice.index.step_spec
+    let* ⟨ b, b_post ⟩ ← ht_verify_spec p hp pk_fors s4 seed seed_ok idx_tree idx_leaf pk_root
+      (by rw [s4_len, sig_bytes_post1, fors_end_post, i1_post, hfe, hxe]; simp only [hp.n_eq]; omega)
+      idx_leaf_lt
+    have hb0 := bytes_block_N p hp pk pk_seed 0 pk_seed_post
+    have hb1 := bytes_block_N p hp pk pk_root 1 pk_root_post
+    have hadrs : adrsS adrs = { { Spec.Adrs.zero with tree := idx_tree.val }.setTypeAndClear
+        Spec.FORS_TREE with keypair := idx_leaf.val } := by
+      simp [adrsS, adrs_post, a2_post1, a1_post, a_post, Spec.Adrs.setTypeAndClear,
+        Spec.Adrs.zero, Spec.FORS_TREE, global_simps]
+    have hmd : bytes s3.val = (bytes digest.val).take (paramsS p).mdBytes := by
+      simp [s3_post, List.slice, i2_post1]
+    have h5 : bytes s2.val =
+        ((bytes sig.val).drop (paramsS p).n).take (paramsS p).forsSigBytes := by
+      simp [s2_post, List.slice, fors_end_post, i1_post1, hp.n_eq]
+    have h9 : bytes s4.val = (bytes sig.val).drop ((paramsS p).n + (paramsS p).forsSigBytes) := by
+      rw [s4_post]
+      simp only [List.slice]
+      rw [List.take_of_length_le (by simp only [List.length_drop, sig_bytes_post1]; omega)]
+      simp [fors_end_post, i1_post1, hp.n_eq]
+    rw [seed_pk] at pk_fors_post b_post
+    rw [← hb0, ← hb1] at hd'
+    simp only [Spec.slhVerifyInternal]
+    rw [if_neg (by simp [hlen']), ← hb0, ← hb1, ← hd', ← hmd, ← idx_tree_post,
+      ← idx_leaf_post, ← hadrs, ← h5, ← pk_fors_post, ← h9, ← b_post]
+
+theorem verify_message_spec {N : Usize} (p : params.Params) (hp : PN p N) (m sig ctx pk : Slice U8)
+    (hpk : pk.length = 2 * N.val) (hc : ctx.length ≤ 255) (hs : sig.length = (paramsS p).sigBytes)
+    (hm : Room m.length (msgSlack N.val + 257)) :
+    slh.verify_message N p m sig ctx pk ⦃ b =>
+      b = Spec.slhVerifyInternal (paramsS p) (Spec.withContext (bytes m.val) (bytes ctx.val))
+        (bytes sig.val) (bytes pk.val) ⦄ := by
+  have hv := hp.valid
+  have hN := hp.nok
+  have hn := hp.le32
+  obtain ⟨hbP, hbH, hR⟩ := room_pieces N.val m.length ctx.length hm hc hn
+  have hsN : N.val ≤ sig.length := by
+    rw [hs, sigBytes_eq p hv, forsSigBytes_eq p hp, xmssSigBytes_eq p hp]; simp [hp.n_eq]; omega
+  unfold slh.verify_message
+  let* ⟨ pk_seed, pk_seed_post ⟩ ← block_spec
+  let* ⟨ pk_root, pk_root_post ⟩ ← block_spec
+  let* ⟨ r, r_post ⟩ ← block_spec
+  step as ⟨ i1, i1_post ⟩
+  have hi1 : i1.val = ctx.length := by scalar_tac
+  have hdl : (Array.make 2#usize [0#u8, i1]).val.length = 2 := by simp [Array.make]
+  step with HMsg.begin_spec hN r pk_seed pk_root as ⟨ h, h_post, h_r, h_pk ⟩
+  step as ⟨ s1, s1_post ⟩
+  step with HMsg.absorb_spec h _ h_post s1
+    (by simp only [List.length_append, bytes_length, s1_post, Array.val_to_slice, Slice.length, hdl]; split at hbH <;> split <;> scalar_tac)
+    as ⟨ h1, h1_post, h1_r, h1_pk ⟩
+  step with HMsg.absorb_spec h1 _ h1_post ctx
+    (by simp only [List.length_append, bytes_length, s1_post, Array.val_to_slice, hdl]; split at hbH <;> split <;> scalar_tac)
+    as ⟨ h2, h2_post, h2_r, h2_pk ⟩
+  step with HMsg.absorb_spec h2 _ h2_post m
+    (by simp only [List.length_append, bytes_length, s1_post, Array.val_to_slice, hdl]; split at hbH <;> split <;> scalar_tac)
+    as ⟨ h3, h3_post, h3_r, h3_pk ⟩
+  have hM : bytes s1.val ++ bytes ctx.val ++ bytes m.val = Spec.withContext (bytes m.val) (bytes ctx.val) := by
+    rw [s1_post, Array.val_to_slice]; exact withContext_bytes m ctx i1 hi1
+  have hMl : (Spec.withContext (bytes m.val) (bytes ctx.val)).length = 2 + ctx.length + m.length := by
+    rw [← hM]; simp [s1_post, hdl]; omega
+  have e3r : h3.r = r := by rw [h3_r, h2_r, h1_r, h_r]
+  have e3p : h3.pk_seed = pk_seed := by rw [h3_pk, h2_pk, h1_pk, h_pk]
+  step with HMsg.finish_spec p hv hp.n_eq h3 pk_root (Spec.withContext (bytes m.val) (bytes ctx.val))
+    (by rw [e3r, e3p, ← hM]; simpa [List.append_assoc] using h3_post) (by rw [hMl]; exact hR)
+    as ⟨ digest, digest_post, digest_len ⟩
+  rw [e3r, e3p] at digest_post
+  have hb0 := bytes_block_N p hp pk pk_seed 0 pk_seed_post
+  have hb1 := bytes_block_N p hp pk pk_root 1 pk_root_post
+  have hr : bytes r.val = (bytes sig.val).take (paramsS p).n := by
+    simp [r_post, hp.n_eq]
+  rw [hb0, hb1, hr] at digest_post
+  step with slh_verify_digest_spec p hp sig pk (alloc.vec.Vec.deref digest) _ hpk
+    (fun _ => ⟨by simpa [vec_deref_val] using digest_post, by simpa using digest_len⟩) as ⟨ b, b_post ⟩
+  exact b_post
 
 @[step]
 theorem slh_sign_spec {N : Usize} (p : params.Params) (hp : PN p N) (m ctx sk : Slice U8)
@@ -377,12 +655,8 @@ theorem slh_sign_spec {N : Usize} (p : params.Params) (hp : PN p N) (m ctx sk : 
   · have hc' : ctx.length ≤ 255 := by scalar_tac
     have hc'' : ¬ ctx.val.length > 255 := by scalar_tac
     simp only [hc, ite_false]
-    have hR := hm
-    simp only [Room] at hR
-    let* ⟨ mp, mp_post, mp_len ⟩ ← with_context_spec
-    let* ⟨ v, v_post, v_len ⟩ ← slh_sign_internal_spec p hp (alloc.vec.Vec.deref mp) sk addrnd hsk
-      (room_ctx m N.val _ hm (by simp [mp_len]; omega))
-    simp [Spec.slhSign, hc'', v_post, mp_post]
+    step with sign_message_spec p hp m ctx sk addrnd hsk hc' hm as ⟨ v, v_post, v_len ⟩
+    simp [Spec.slhSign, hc'', v_post]
 
 @[step]
 theorem slh_verify_spec {N : Usize} (p : params.Params) (hp : PN p N) (m sig ctx pk : Slice U8)
@@ -404,12 +678,10 @@ theorem slh_verify_spec {N : Usize} (p : params.Params) (hp : PN p N) (m sig ctx
         simp only [bne_iff_ne, ne_eq] at hlen
         intro h; apply hlen; scalar_tac
       simp [Spec.slhVerify, Spec.slhVerifyInternal, hc'', this]
-    · have hR := hm
-      simp only [Room] at hR
-      let* ⟨ mp, mp_post, mp_len ⟩ ← with_context_spec
-      let* ⟨ b, b_post ⟩ ← slh_verify_internal_spec p hp (alloc.vec.Vec.deref mp) sig pk hpk
-        (room_ctx m N.val _ hm (by simp [mp_len]; omega))
-      simp [Spec.slhVerify, hc'', b_post, mp_post]
+    · rename_i hlen
+      have hlen' : sig.length = (paramsS p).sigBytes := by simp at hlen; scalar_tac
+      step with verify_message_spec p hp m sig ctx pk hpk hc' hlen' hm as ⟨ b, b_post ⟩
+      simp [Spec.slhVerify, hc'', b_post]
 
 
 /-- A signature of the wrong length is rejected before the message is read: the result is the

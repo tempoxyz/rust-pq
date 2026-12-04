@@ -26,21 +26,14 @@ theorem adapter_sign_into_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp
     simp [this]
   · rename_i hc
     have hc' : ctx.length ≤ 255 := by scalar_tac
-    have hm' := hm
-    simp only [Room] at hm'
     let* ⟨ rand, rand_post ⟩ ← adapter_randomizer_shake_spec p hp sk has addrnd hsk hr
-    let* ⟨ mp, mp_post, mp_len ⟩ ← with_context_spec m ctx hc' (by omega)
-    have hl : (alloc.vec.Vec.deref mp).length = 2 + ctx.length + m.length := by
-      simpa [alloc.vec.Vec.deref, Slice.length] using mp_len
-    have hroom : Room (alloc.vec.Vec.deref mp).length (msgSlack N.val) := by
-      simp only [Room] at hm ⊢; rw [hl]; omega
-    let* ⟨ s, s_post, s_len ⟩ ← slh_sign_internal_spec p hp (alloc.vec.Vec.deref mp) sk rand hsk hroom
+    let* ⟨ v, v_post, v_len ⟩ ← sign_message_spec p hp m ctx sk rand hsk hc'
     step*
     have hnot : ¬ (bytes ctx.val).length > 255 := by simp; scalar_tac
-    refine ⟨by simp [hc'], fun _ => ?_, fun h => by simp at h⟩
+    refine ⟨by simp [hc'], fun _ => ?_, fun h => absurd h (by decide)⟩
     simp only [Spec.slhSign, hnot, ↓reduceIte, Option.some.injEq]
-    rw [sig1_post, ← rand_post, ← mp_post]
-    simpa [alloc.vec.Vec.deref] using s_post.symm
+    rw [sig1_post, ← rand_post]
+    simpa [alloc.vec.Vec.deref] using v_post.symm
 
 /-- The context test comes first: a long context is refused whatever the other
 arguments, a randomizer of the wrong length included. -/

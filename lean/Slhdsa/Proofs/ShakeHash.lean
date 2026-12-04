@@ -84,6 +84,63 @@ theorem digest_spec (n : Usize) (s : shake256.Sponge) (x : Spec.Bytes) (hs : Abs
   change out.slice.length = p.m.val at out_post1
   simpa only [Spec.shake256, h4.1, Array.val_to_slice, List.nil_append, out_post1] using hb
 
+/-! The incremental `PRF_msg` / `H_msg` objects: `begin` absorbs the fixed prefix,
+`absorb` appends message pieces, `finish` squeezes. -/
+
+@[step] theorem PrfMsg.begin_spec {N : Usize} (k r : Array U8 N) :
+    shake.hash.PrfMsg.begin k r ⦃ s => Absorbed s.sponge (bytes k.val ++ bytes r.val) ⦄ := by
+  unfold shake.hash.PrfMsg.begin
+  simp only [lift, bind_ok]
+  let* ⟨s, hs⟩ ← empty_spec
+  let* ⟨s1, h1⟩ ← append_spec s _ hs
+  let* ⟨s2, h2⟩ ← append_spec s1 _ h1
+  simpa only [Array.val_to_slice, List.nil_append] using h2
+
+@[step] theorem PrfMsg.absorb_spec {N : Usize} (st : shake.hash.PrfMsg N) (x : Spec.Bytes)
+    (hs : Absorbed st.sponge x) (m : Slice U8) :
+    shake.hash.PrfMsg.absorb st m ⦃ s => Absorbed s.sponge (x ++ bytes m.val) ⦄ := by
+  unfold shake.hash.PrfMsg.absorb
+  let* ⟨s, h⟩ ← append_spec st.sponge x hs m
+  simpa using h
+
+@[step] theorem PrfMsg.finish_spec {N : Usize} (st : shake.hash.PrfMsg N) (x : Spec.Bytes)
+    (hs : Absorbed st.sponge x) :
+    shake.hash.PrfMsg.finish st ⦃ out => bytes out.val = Spec.shake256 x N.val ⦄ := by
+  unfold shake.hash.PrfMsg.finish
+  exact digest_spec N st.sponge x hs
+
+@[step] theorem HMsg.begin_spec {N : Usize} (r pk root : Array U8 N) :
+    shake.hash.HMsg.begin r pk root ⦃ s =>
+      Absorbed s.sponge (bytes r.val ++ bytes pk.val ++ bytes root.val) ⦄ := by
+  unfold shake.hash.HMsg.begin
+  simp only [lift, bind_ok]
+  let* ⟨s, hs⟩ ← empty_spec
+  let* ⟨s1, h1⟩ ← append_spec s _ hs
+  let* ⟨s2, h2⟩ ← append_spec s1 _ h1
+  let* ⟨s3, h3⟩ ← append_spec s2 _ h2
+  simpa only [Array.val_to_slice, List.nil_append] using h3
+
+@[step] theorem HMsg.absorb_spec {N : Usize} (st : shake.hash.HMsg N) (x : Spec.Bytes)
+    (hs : Absorbed st.sponge x) (m : Slice U8) :
+    shake.hash.HMsg.absorb st m ⦃ s => Absorbed s.sponge (x ++ bytes m.val) ⦄ := by
+  unfold shake.hash.HMsg.absorb
+  let* ⟨s, h⟩ ← append_spec st.sponge x hs m
+  simpa using h
+
+@[step] theorem HMsg.finish_spec {N : Usize} (st : shake.hash.HMsg N) (x : Spec.Bytes)
+    (hs : Absorbed st.sponge x) (p : _root_.slhdsa.params.Params) :
+    shake.hash.HMsg.finish st p ⦃ out => bytes out.val = Spec.shake256 x p.m.val ∧
+      out.length = p.m.val ⦄ := by
+  unfold shake.hash.HMsg.finish
+  step*
+  simp only [alloc.vec.Vec.deref_mut, lift, bind_ok]
+  let* ⟨buf, hb⟩ ← Keccak.finish_spec st.sponge out.slice hs.2
+  change bytes buf.val = _ ∧ buf.val.length = _
+  change out.slice.length = p.m.val at out_post1
+  have h : bytes buf.val = Spec.shake256 x p.m.val := by
+    simpa only [Spec.shake256, hs.1, Array.val_to_slice, List.nil_append, out_post1] using hb
+  exact ⟨h, by simpa using congrArg List.length h⟩
+
 end slhdsa.Shake
 
 #print axioms slhdsa.Shake.thash_spec

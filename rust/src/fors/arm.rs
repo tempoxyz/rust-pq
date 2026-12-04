@@ -190,4 +190,31 @@ mod tests {
         check::<24>();
         check::<32>();
     }
+
+    fn check_types<const N: usize>() {
+        if !arm_wide::available() {
+            return;
+        }
+        let sk: [u8; N] = core::array::from_fn(|i| (i * 29 + 1) as u8);
+        let seed = seed_ctx(&core::array::from_fn(|i| (i * 13 + 3) as u8));
+        for typ in [0, crate::address::WOTS_PK, crate::address::TREE, 7, 0xff] {
+            let adrs = Adrs::new().with_tree(0x0102030405060708).with_type(typ).with_keypair(42);
+            for z in 0..=3 {
+                assert_eq!(
+                    fors_node(&sk, 3, z, &seed, adrs),
+                    ref_fors_node(&sk, 3, z, &seed, adrs),
+                    "N = {N}, type = {typ}, z = {z}"
+                );
+            }
+        }
+    }
+
+    /// FORS nodes must be computed under the caller's address type (Algorithm 15), like
+    /// the portable path, not under a forced FORS_TREE type.
+    #[test]
+    fn arm_fors_node_keeps_caller_type() {
+        check_types::<16>();
+        check_types::<24>();
+        check_types::<32>();
+    }
 }

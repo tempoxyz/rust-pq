@@ -936,7 +936,9 @@ fn fors_leaves_active<const N: usize>(
     out: &mut [[u8; N]],
 ) {
     let prf_adrs = adrs.with_type(FORS_PRF).with_keypair(adrs.keypair);
-    let tree_adrs = adrs.with_type(FORS_TREE).with_keypair(adrs.keypair);
+    // Algorithm 15 hashes each leaf under the caller's address (its type included) at
+    // tree height 0: clear word2 and keep the rest, as the portable path does.
+    let tree_adrs = adrs.with_word2(0);
     let p_head = unsafe { make_head(state, prf_adrs) };
     let t_head = unsafe { make_head(state, tree_adrs) };
     let (sk_x, sk_xb) = unsafe { load_n::<N>(sk_seed) };

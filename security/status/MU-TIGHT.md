@@ -66,4 +66,7 @@ Pieces 3 and 4 are small. If 6 stalls, piece 7 can still state the bound with th
 - [x] 4 collision (`MultiUserColl.lean`)
 - [x] 5 open preimage (`MultiUserOpen.lean`)
 - [ ] 6 WOTS
+  - [x] 6a steps 8 and 9 over an instance list and caps (`WotsUDOn.lean`, `WotsFinalOn.lean`)
+  - [ ] 6b multi-user primitives: the `n` users' instances as one instance list, the hash as `thN`
+  - [ ] 6c embedding `bWotsMU` of `g2MUW … (atUser evWots)` into the WOTS game
 - [ ] 7 headline

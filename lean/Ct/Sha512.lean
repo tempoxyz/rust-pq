@@ -34,43 +34,25 @@ theorem digest_loop_body (state state' : Array U64 8#usize) (out out' : Array U8
   unfold sha512.digest
   ct_steps
 
-theorem pad_loop0_body (p p' : alloc.vec.Vec U8) (h : p.length = p'.length) :
-    Rel (sha512.pad_loop0.body p) (sha512.pad_loop0.body p')
-      (CFRel (fun q q' => q.length = q'.length) (fun q q' => q.length = q'.length)) := by
-  unfold sha512.pad_loop0.body
-  simp only [(Facts.vec_len_congr h).symm]
+theorem pad_loop_body (len : Usize) (bitlen : U128) (p p' : Array U8 256#usize) (i : Usize) :
+    Rel (sha512.pad_loop.body len bitlen p i) (sha512.pad_loop.body len bitlen p' i)
+      (CFRel (fun q q' => q.2 = q'.2) (fun _ _ => True)) := by
+  unfold sha512.pad_loop.body
   ct_steps
-  all_goals (ct_facts; simp_all)
+  all_goals simp_all
 
-@[ct_rel] theorem pad_loop0 (p p' : alloc.vec.Vec U8) (h : p.length = p'.length) :
-    Rel (sha512.pad_loop0 p) (sha512.pad_loop0 p') (fun q q' => q.length = q'.length) := by
-  unfold sha512.pad_loop0
-  exact Rel.loop (fun q q' => q.length = q'.length) (fun q q' hq => pad_loop0_body q q' hq) h
-
-theorem pad_loop1_body (bitlen : U128) (p p' : alloc.vec.Vec U8) (i : U32)
-    (h : p.length = p'.length) :
-    Rel (sha512.pad_loop1.body bitlen p i) (sha512.pad_loop1.body bitlen p' i)
-      (CFRel (fun q q' => q.1.length = q'.1.length ∧ q.2 = q'.2)
-        (fun q q' => q.length = q'.length)) := by
-  unfold sha512.pad_loop1.body
-  ct_steps
-  all_goals (ct_facts; simp_all)
-
-@[ct_rel] theorem pad_loop1 (p p' : alloc.vec.Vec U8) (bitlen : U128) (i : U32)
-    (h : p.length = p'.length) :
-    Rel (sha512.pad_loop1 p bitlen i) (sha512.pad_loop1 p' bitlen i)
-      (fun q q' => q.length = q'.length) := by
-  unfold sha512.pad_loop1
-  refine Rel.loop (fun q q' => q.1.length = q'.1.length ∧ q.2 = q'.2) ?_ ⟨h, rfl⟩
-  rintro ⟨a, j⟩ ⟨a', j'⟩ ⟨ha, (rfl : j = j')⟩
-  exact pad_loop1_body bitlen a a' j ha
+@[ct_rel] theorem pad_loop (p p' : Array U8 256#usize) (len : Usize) (bitlen : U128) (i : Usize) :
+    Rel (sha512.pad_loop p len bitlen i) (sha512.pad_loop p' len bitlen i) (fun _ _ => True) := by
+  unfold sha512.pad_loop
+  refine Rel.loop (fun q q' => q.2 = q'.2) ?_ rfl
+  rintro ⟨a, j⟩ ⟨a', j'⟩ (rfl : j = j')
+  exact pad_loop_body len bitlen a a' j
 
 @[ct_rel] theorem pad (msg msg' : Slice U8) (pre : Usize) (h : msg.length = msg'.length) :
-    Rel (sha512.pad msg pre) (sha512.pad msg' pre) (fun q q' => q.length = q'.length) := by
+    Rel (sha512.pad msg pre) (sha512.pad msg' pre) (fun q q' => q.2 = q'.2) := by
   unfold sha512.pad
   simp only [(Facts.slice_len_congr h).symm]
   ct_steps
-  all_goals (ct_facts; simp_all)
 
 theorem sha512_from_loop0_body (msg msg' : Slice U8) (st st' : Array U64 8#usize) (off : Usize)
     (h : msg.length = msg'.length) :
@@ -90,23 +72,22 @@ theorem sha512_from_loop0_body (msg msg' : Slice U8) (st st' : Array U64 8#usize
   rintro ⟨s, o⟩ ⟨s', o'⟩ (rfl : o = o')
   exact sha512_from_loop0_body msg msg' s s' o h
 
-theorem sha512_from_loop1_body (p p' : alloc.vec.Vec U8) (st st' : Array U64 8#usize)
-    (o : Usize) (h : p.length = p'.length) :
-    Rel (sha512.sha512_from_loop1.body p st o) (sha512.sha512_from_loop1.body p' st' o)
+theorem sha512_from_loop1_body (p p' : Array U8 256#usize) (len : Usize)
+    (st st' : Array U64 8#usize) (o : Usize) :
+    Rel (sha512.sha512_from_loop1.body p len st o) (sha512.sha512_from_loop1.body p' len st' o)
       (CFRel (fun a b => a.2 = b.2) (fun _ _ => True)) := by
   unfold sha512.sha512_from_loop1.body
-  simp only [(Facts.vec_len_congr h).symm]
   ct_steps
   all_goals simp_all
 
-@[ct_rel] theorem sha512_from_loop1 (st st' : Array U64 8#usize) (p p' : alloc.vec.Vec U8)
-    (o : Usize) (h : p.length = p'.length) :
-    Rel (sha512.sha512_from_loop1 st p o) (sha512.sha512_from_loop1 st' p' o)
+@[ct_rel] theorem sha512_from_loop1 (st st' : Array U64 8#usize) (p p' : Array U8 256#usize)
+    (len : Usize) (o : Usize) :
+    Rel (sha512.sha512_from_loop1 st p len o) (sha512.sha512_from_loop1 st' p' len o)
       (fun _ _ => True) := by
   unfold sha512.sha512_from_loop1
   refine Rel.loop (fun a b => a.2 = b.2) ?_ rfl
   rintro ⟨s, o⟩ ⟨s', o'⟩ (rfl : o = o')
-  exact sha512_from_loop1_body p p' s s' o h
+  exact sha512_from_loop1_body p p' len s s' o
 
 @[ct_rel] theorem sha512_from (state state' : Array U64 8#usize) (pre : Usize)
     (msg msg' : Slice U8) (h : msg.length = msg'.length) :
@@ -149,6 +130,68 @@ theorem hmac_sha512_loop_body (key key' : Slice U8) (inner inner' outer outer' :
     (hm : msg.length = msg'.length) :
     Rel (sha512.hmac_sha512 key msg) (sha512.hmac_sha512 key' msg') (fun _ _ => True) := by
   unfold sha512.hmac_sha512
+  ct_steps
+
+
+/-! ## The streaming state `hash::Sha512Stream`
+
+The state and the buffer are secret; the number of buffered bytes `fill` and the number of
+bytes already compressed `compressed` are public (they depend only on the lengths of what was
+absorbed): two streams are related when these agree. -/
+
+/-- Two streams with the same public counters. -/
+def StreamRel512 (s s' : slhdsa.hash.Sha512Stream) : Prop :=
+  s.fill = s'.fill ∧ s.compressed = s'.compressed
+
+@[ct_rel] theorem stream_resume (state state' : Array U64 8#usize) (compressed : Usize) :
+    Rel (hash.Sha512Stream.resume state compressed) (hash.Sha512Stream.resume state' compressed)
+      StreamRel512 := by
+  unfold hash.Sha512Stream.resume
+  ct_steps
+  simp [StreamRel512]
+
+theorem stream_absorb_loop_body (m m' : Slice U8) (state state' : Array U64 8#usize)
+    (compressed «at» : Usize) (h : m.length = m'.length) :
+    Rel (hash.Sha512Stream.absorb_loop.body m state compressed «at»)
+      (hash.Sha512Stream.absorb_loop.body m' state' compressed «at»)
+      (CFRel (fun a b => a.2 = b.2) (fun a b => a.2 = b.2)) := by
+  unfold hash.Sha512Stream.absorb_loop.body
+  simp only [(Facts.slice_len_congr h).symm]
+  ct_steps
+  all_goals simp_all
+
+@[ct_rel] theorem stream_absorb_loop (m m' : Slice U8) (state state' : Array U64 8#usize)
+    (compressed «at» : Usize) (h : m.length = m'.length) :
+    Rel (hash.Sha512Stream.absorb_loop m state compressed «at»)
+      (hash.Sha512Stream.absorb_loop m' state' compressed «at») (fun a b => a.2 = b.2) := by
+  unfold hash.Sha512Stream.absorb_loop
+  refine Rel.loop (fun a b => a.2 = b.2) ?_ rfl
+  rintro ⟨s, c, a⟩ ⟨s', c', a'⟩ hq
+  simp only [Prod.mk.injEq] at hq
+  obtain ⟨rfl, rfl⟩ := hq
+  exact stream_absorb_loop_body m m' s s' c a h
+
+@[ct_rel] theorem stream_absorb (self self' : slhdsa.hash.Sha512Stream) (m m' : Slice U8)
+    (hs : StreamRel512 self self') (h : m.length = m'.length) :
+    Rel (hash.Sha512Stream.absorb self m) (hash.Sha512Stream.absorb self' m') StreamRel512 := by
+  obtain ⟨st, buf, fill, c⟩ := self
+  obtain ⟨st', buf', fill', c'⟩ := self'
+  obtain ⟨hf, hc⟩ := hs
+  simp only at hf hc
+  subst hf hc
+  unfold hash.Sha512Stream.absorb
+  simp only [(Facts.slice_len_congr h).symm]
+  ct_steps
+  all_goals (ct_facts; simp_all [StreamRel512])
+
+@[ct_rel] theorem stream_finish (self self' : slhdsa.hash.Sha512Stream) (hs : StreamRel512 self self') :
+    Rel (hash.Sha512Stream.finish self) (hash.Sha512Stream.finish self') (fun _ _ => True) := by
+  obtain ⟨st, buf, fill, c⟩ := self
+  obtain ⟨st', buf', fill', c'⟩ := self'
+  obtain ⟨hf, hc⟩ := hs
+  simp only at hf hc
+  subst hf hc
+  unfold hash.Sha512Stream.finish
   ct_steps
 
 end Ct.Sha512

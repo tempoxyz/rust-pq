@@ -246,6 +246,7 @@ earlier version.
 | `SufPrfV2`, `SufSparse` | `prfAdvantageC_eq_of`, `bPrfWC`; `g2WithS`, `brS_*`, `g2W_le_g2BoundS` |
 | `MultiUser`, `MultiUserPrf`, `MultiUserPrfHop`, `MultiUserPrfMsgHop` | multi-user SUF-CMA by guessing the forged user; `listPrf`; the two PRF hops for `n` users with one multi-user PRF term each (`stepPRF_mu`, `stepPRFmsg_mu`, `mu_prf_hops`); the hops after `g2MU` are not formalized |
 | `MessageBinding` | BUFF message binding with an adversarial key: `messageBinding_extract` (deterministic: an `H_msg` collision on the bits verification reads, a `Thash` collision across tweaks, or a WOTS+ chain cycle) and `messageBinding_bound` (the union bound over an adversary's output) |
+| `ExclusiveOwnership` | BUFF S-CEO with `H_msg` a random oracle and `Thash` fixed: `exclusiveOwnership_bound` (at most `(q + 2) · verifyUnpredictability` for every key and every adversary with `q` queries); `signD_eq`, `verD_eq` (the game's signer and verifier are the scheme's after the digest); `signingAnswer_honest`. M-S-UEO (both keys adversarial) is not covered |
 | `External`, `ExternalSuf` | `Guarded.scheme/reduce/reduceS`, `externalAlg`, `toInternal(S)`, advantage transfers |
 | `Headline` | `boundFinal`, the final theorems, `Counts`, `FinalResources`, `final_resources` |
 | `E2E/External`, `E2E/Final`, `E2E/FinalSplit` | `PureEndToEnd`; final attachments to the Rust code (unsplit; headline with split TCR terms and `tcr_split_targets_128s`) |

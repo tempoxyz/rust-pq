@@ -27,9 +27,9 @@ get distinct keys. `messageBinding_bound` is its union bound over an adversary's
 adversarial key there is no seeded game to reduce to, so the three events are stated as
 explicit witnesses, not as advantages against keyed hash families.
 
-Not covered: exclusive ownership (S-CEO, M-S-UEO). The root is an input to `H_msg`, so a second
-key for the same signature has to be a fixed point of verification, which needs a random-oracle
-argument.
+Exclusive ownership needs a random-oracle argument instead: the root is an input to `H_msg`, so
+a second key for the same signature is a fixed point of verification. It is in
+`Reduction.ExclusiveOwnership`.
 -/
 
 open OracleComp OracleSpec SLHDSA SLHDSA.Security

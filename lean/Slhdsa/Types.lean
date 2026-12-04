@@ -51,10 +51,58 @@ structure hash.Seed (N : Std.Usize) where
   state : Array Std.U32 8#usize
   state512 : Array Std.U64 8#usize
 
+/-- [slhdsa::hash::Sha512Stream]
+    Source: 'src/hash.rs', lines 253:8-261:9; this code is generated from a macro invocation at: 'src/hash.rs', lines 310:0-313:1
+    Visibility: public -/
+structure hash.Sha512Stream where
+  state : Array Std.U64 8#usize
+  buf : Array Std.U8 128#usize
+  fill : Std.Usize
+  compressed : Std.Usize
+
+/-- [slhdsa::hash::Sha256Stream]
+    Source: 'src/hash.rs', lines 253:8-261:9; this code is generated from a macro invocation at: 'src/hash.rs', lines 306:0-309:1
+    Visibility: public -/
+structure hash.Sha256Stream where
+  state : Array Std.U32 8#usize
+  buf : Array Std.U8 64#usize
+  fill : Std.Usize
+  compressed : Std.Usize
+
+/-- [slhdsa::hash::HMsg]
+    Source: 'src/hash.rs', lines 457:0-462:1
+    Visibility: public -/
+structure hash.HMsg (N : Std.Usize) where
+  r : Array Std.U8 N
+  pk_seed : Array Std.U8 N
+  inner256 : hash.Sha256Stream
+  inner512 : hash.Sha512Stream
+
+/-- [slhdsa::hash::PrfMsg]
+    Source: 'src/hash.rs', lines 325:0-330:1
+    Visibility: public -/
+structure hash.PrfMsg (N : Std.Usize) where
+  inner256 : hash.Sha256Stream
+  outer256 : Array Std.U32 8#usize
+  inner512 : hash.Sha512Stream
+  outer512 : Array Std.U64 8#usize
+
 /-- [slhdsa::shake256::Sponge]
     Source: 'src/shake256.rs', lines 183:0-186:1 -/
 structure shake256.Sponge where
   lanes : Array Std.U64 25#usize
   pos : Std.Usize
+
+/-- [slhdsa::shake::hash::HMsg]
+    Source: 'src/shake/hash.rs', lines 100:0-102:1
+    Visibility: public -/
+structure shake.hash.HMsg (N : Std.Usize) where
+  sponge : shake256.Sponge
+
+/-- [slhdsa::shake::hash::PrfMsg]
+    Source: 'src/shake/hash.rs', lines 73:0-75:1
+    Visibility: public -/
+structure shake.hash.PrfMsg (N : Std.Usize) where
+  sponge : shake256.Sponge
 
 end slhdsa

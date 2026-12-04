@@ -53,7 +53,7 @@ structure hash.Seed (N : Std.Usize) where
   state512 : Array Std.U64 8#usize
 
 /-- [slhdsa::sha256::hw::Slot]
-    Source: 'src/sha256.rs', lines 441:4-467:5 -/
+    Source: 'src/sha256.rs', lines 439:4-465:5 -/
 structure sha256.hw.Slot where
   m0 : core.core_arch.arm_shared.neon.uint32x4_t
   c1 : core.core_arch.arm_shared.neon.uint32x4_t
@@ -69,7 +69,7 @@ structure sha256.hw.Slot where
   lane : Std.Usize
 
 /-- [slhdsa::sha256::hw::Lanes]
-    Source: 'src/sha256.rs', lines 479:4-488:5 -/
+    Source: 'src/sha256.rs', lines 477:4-486:5 -/
 structure sha256.hw.Lanes where
   x : Array core.core_arch.arm_shared.neon.uint32x4_t 4#usize
   xb : Array core.core_arch.arm_shared.neon.uint32x4_t 4#usize
@@ -78,17 +78,65 @@ structure sha256.hw.Lanes where
   m : Array (Array core.core_arch.arm_shared.neon.uint32x4_t 4#usize) 4#usize
 
 /-- [slhdsa::sha256::hw::First]
-    Source: 'src/sha256.rs', lines 471:4-476:5 -/
+    Source: 'src/sha256.rs', lines 469:4-474:5 -/
 structure sha256.hw.First where
   known : Bool
   head : Array Std.U8 16#usize
   a1 : core.core_arch.arm_shared.neon.uint32x4_t
   e1 : core.core_arch.arm_shared.neon.uint32x4_t
 
+/-- [slhdsa::hash::Sha512Stream]
+    Source: 'src/hash.rs', lines 253:8-261:9; this code is generated from a macro invocation at: 'src/hash.rs', lines 310:0-313:1
+    Visibility: public -/
+structure hash.Sha512Stream where
+  state : Array Std.U64 8#usize
+  buf : Array Std.U8 128#usize
+  fill : Std.Usize
+  compressed : Std.Usize
+
+/-- [slhdsa::hash::Sha256Stream]
+    Source: 'src/hash.rs', lines 253:8-261:9; this code is generated from a macro invocation at: 'src/hash.rs', lines 306:0-309:1
+    Visibility: public -/
+structure hash.Sha256Stream where
+  state : Array Std.U32 8#usize
+  buf : Array Std.U8 64#usize
+  fill : Std.Usize
+  compressed : Std.Usize
+
+/-- [slhdsa::hash::HMsg]
+    Source: 'src/hash.rs', lines 457:0-462:1
+    Visibility: public -/
+structure hash.HMsg (N : Std.Usize) where
+  r : Array Std.U8 N
+  pk_seed : Array Std.U8 N
+  inner256 : hash.Sha256Stream
+  inner512 : hash.Sha512Stream
+
+/-- [slhdsa::hash::PrfMsg]
+    Source: 'src/hash.rs', lines 325:0-330:1
+    Visibility: public -/
+structure hash.PrfMsg (N : Std.Usize) where
+  inner256 : hash.Sha256Stream
+  outer256 : Array Std.U32 8#usize
+  inner512 : hash.Sha512Stream
+  outer512 : Array Std.U64 8#usize
+
 /-- [slhdsa::shake256::Sponge]
     Source: 'src/shake256.rs', lines 183:0-186:1 -/
 structure shake256.Sponge where
   lanes : Array Std.U64 25#usize
   pos : Std.Usize
+
+/-- [slhdsa::shake::hash::HMsg]
+    Source: 'src/shake/hash.rs', lines 100:0-102:1
+    Visibility: public -/
+structure shake.hash.HMsg (N : Std.Usize) where
+  sponge : shake256.Sponge
+
+/-- [slhdsa::shake::hash::PrfMsg]
+    Source: 'src/shake/hash.rs', lines 73:0-75:1
+    Visibility: public -/
+structure shake.hash.PrfMsg (N : Std.Usize) where
+  sponge : shake256.Sponge
 
 end slhdsa

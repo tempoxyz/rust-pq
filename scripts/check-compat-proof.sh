@@ -15,6 +15,8 @@ trap 'rm -rf "$scratch"' EXIT
   --start-from '{impl signature::Verifier for crate::verifying_key::VerifyingKey}::verify' \
   --start-from 'crate::signing_key::SigningKey::try_sign_with_context' \
   --start-from 'crate::verifying_key::VerifyingKey::try_verify_with_context' \
+  --start-from 'crate::signing_key::SigningKey::slh_sign_internal' \
+  --start-from 'crate::verifying_key::VerifyingKey::slh_verify_internal' \
   --start-from 'crate::signing_key::SigningKey::new' \
   --start-from '{impl signature::RandomizedSigner for crate::signing_key::SigningKey}::try_sign_with_rng' \
   --start-from '{impl core::convert::TryFrom for crate::signature_encoding::Signature}::try_from' \

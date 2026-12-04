@@ -350,9 +350,18 @@ fn h_msg_inner512<const N: usize>(r: &[u8; N], pk_seed: &[u8; N], pk_root: &[u8;
     }
 }
 
+/// Longest mask MGF1-SHA-256 may produce: 2^32 * hLen bytes (RFC 8017 B.2.1).
+pub const MGF1_SHA256_MAX_LEN: u64 = 32 << 32;
+/// Longest mask MGF1-SHA-512 may produce: 2^32 * hLen bytes (RFC 8017 B.2.1).
+pub const MGF1_SHA512_MAX_LEN: u64 = 64 << 32;
+
 /// MGF1 with SHA-256 (RFC 8017 Appendix B.2.1): the first `len` bytes of
 /// `SHA-256(seed ‖ 0) ‖ SHA-256(seed ‖ 1) ‖ …` with 4-byte counters.
+///
+/// Panics if len > 2^32 * 32 (RFC 8017 B.2.1 step 1, "mask too long"),
+/// before hashing anything.
 pub fn mgf1_sha256(seed: &[u8], len: usize) -> Vec<u8> {
+    assert!(len as u64 <= MGF1_SHA256_MAX_LEN, "MGF1-SHA-256: mask too long");
     let mut t: Vec<u8> = Vec::new();
     let mut c: u32 = 0;
     while t.len() < len {
@@ -361,7 +370,9 @@ pub fn mgf1_sha256(seed: &[u8], len: usize) -> Vec<u8> {
         buf.extend_from_slice(&[(c >> 24) as u8, (c >> 16) as u8, (c >> 8) as u8, c as u8]);
         let d = sha256(&buf);
         t.extend_from_slice(&d);
-        c += 1;
+        // The length check above makes the digest for counter 0xffffffff the
+        // last one, so this wraps only when the loop is about to exit.
+        c = c.wrapping_add(1);
     }
     let mut out: Vec<u8> = Vec::new();
     out.extend_from_slice(&t[0..len]);
@@ -369,7 +380,11 @@ pub fn mgf1_sha256(seed: &[u8], len: usize) -> Vec<u8> {
 }
 
 /// MGF1 with SHA-512.
+///
+/// Panics if len > 2^32 * 64 (RFC 8017 B.2.1 step 1, "mask too long"),
+/// before hashing anything.
 pub fn mgf1_sha512(seed: &[u8], len: usize) -> Vec<u8> {
+    assert!(len as u64 <= MGF1_SHA512_MAX_LEN, "MGF1-SHA-512: mask too long");
     let mut t: Vec<u8> = Vec::new();
     let mut c: u32 = 0;
     while t.len() < len {
@@ -378,7 +393,9 @@ pub fn mgf1_sha512(seed: &[u8], len: usize) -> Vec<u8> {
         buf.extend_from_slice(&[(c >> 24) as u8, (c >> 16) as u8, (c >> 8) as u8, c as u8]);
         let d = sha512::sha512(&buf);
         t.extend_from_slice(&d);
-        c += 1;
+        // The length check above makes the digest for counter 0xffffffff the
+        // last one, so this wraps only when the loop is about to exit.
+        c = c.wrapping_add(1);
     }
     let mut out: Vec<u8> = Vec::new();
     out.extend_from_slice(&t[0..len]);

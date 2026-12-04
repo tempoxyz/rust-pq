@@ -4,11 +4,12 @@
 //! For each of the twelve sets: `sign` and `slh_sign` agree for the same randomness, and
 //! `sign_deterministic` is `slh_sign` with `PK.seed` as the randomness; the signatures verify,
 //! and a shortened or changed message, another context, or a context longer than 255 bytes is
-//! refused. `slh_sign_parts` and `slh_verify_parts` treat the parts as their concatenation: the
-//! ACVP sigGen and sigVer cases (external interface) give the expected answer with the message
-//! cut into parts, and a generated message gives the same signature as `slh_sign` and is accepted
-//! at every cut point. `prf_msg_parts` and `h_msg_parts` equal `prf_msg` and `h_msg` on the
-//! concatenation around every hash-block boundary.
+//! refused. A message given in parts through the streaming API (`PrfMsg` and `HMsg`, each part
+//! absorbed where it lies, then `slh_sign_digest` or `slh_verify_digest`) is treated as the
+//! concatenation of its parts: the ACVP sigGen and sigVer cases (external interface) give the
+//! expected answer with the message cut into parts, and a generated message gives the same
+//! signature as `slh_sign` and is accepted at every cut point. The SHA-2 `PrfMsg` and `HMsg` streams
+//! equal `prf_msg` and `h_msg` on the concatenation around every hash-block boundary.
 
 use serde_json::Value;
 
@@ -91,6 +92,74 @@ fn thirds(m: &[u8]) -> [&[u8]; 5] {
     [&m[..0], &m[..a], &m[a..b], &m[b..b], &m[b..]]
 }
 
+/// Signing and verifying a message given in parts with one family's streaming API:
+/// `PRF_msg` and `H_msg` of `0 || |ctx| || ctx || parts[0] || parts[1] || ...`, each part absorbed
+/// where it lies, then the step from the digest to the signature or the verdict.
+macro_rules! parts_api {
+    ($name:ident $(, $family:ident)?) => {
+        mod $name {
+            use slhdsa::$($family::)?hash::{HMsg, PrfMsg};
+            use slhdsa::$($family::)?slh::{slh_sign_digest, slh_verify_digest};
+            use slhdsa::params::Params;
+            use slhdsa::util::block;
+
+            /// `None` if the context is longer than 255 bytes.
+            pub fn sign_parts<const N: usize>(
+                p: &Params,
+                parts: &[&[u8]],
+                ctx: &[u8],
+                sk: &[u8],
+                addrnd: &[u8; N],
+            ) -> Option<Vec<u8>> {
+                if ctx.len() > 255 {
+                    return None;
+                }
+                let domain = [0, ctx.len() as u8];
+                let mut prf = PrfMsg::<N>::begin(&block::<N>(sk, 1), addrnd);
+                prf.absorb(&domain);
+                prf.absorb(ctx);
+                for part in parts {
+                    prf.absorb(part);
+                }
+                let r = prf.finish();
+                let mut h = HMsg::<N>::begin(&r, &block::<N>(sk, 2), &block::<N>(sk, 3));
+                h.absorb(&domain);
+                h.absorb(ctx);
+                for part in parts {
+                    h.absorb(part);
+                }
+                Some(slh_sign_digest::<N>(p, sk, &r, &h.finish(p)))
+            }
+
+            pub fn verify_parts<const N: usize>(p: &Params, parts: &[&[u8]], sig: &[u8], ctx: &[u8], pk: &[u8]) -> bool {
+                if ctx.len() > 255 || sig.len() != p.sig_bytes() {
+                    return false;
+                }
+                let domain = [0, ctx.len() as u8];
+                let mut h = HMsg::<N>::begin(&block::<N>(sig, 0), &block::<N>(pk, 0), &block::<N>(pk, 1));
+                h.absorb(&domain);
+                h.absorb(ctx);
+                for part in parts {
+                    h.absorb(part);
+                }
+                slh_verify_digest::<N>(p, sig, pk, &h.finish(p))
+            }
+        }
+    };
+}
+parts_api!(sha2_parts);
+parts_api!(shake_parts, shake);
+
+/// Brings the family's `sign_parts` and `verify_parts` into scope.
+macro_rules! use_parts {
+    () => {
+        use crate::sha2_parts::{sign_parts, verify_parts};
+    };
+    (shake) => {
+        use crate::shake_parts::{sign_parts, verify_parts};
+    };
+}
+
 macro_rules! sign_and_verify_agree {
     ($set:ident $(, $family:ident)?) => {{
         use slhdsa::$set as s;
@@ -130,6 +199,7 @@ macro_rules! parts_match_acvp {
     ($set:ident $(, $family:ident)?) => {{
         use slhdsa::$set as s;
         use s::params::{N, PARAMS};
+        use_parts!($($family)?);
         let v = crate::vectors(&stringify!($set).replace('_', "-"));
         let mut cases = 0;
         for g in v["sigGen"].as_array().unwrap() {
@@ -143,7 +213,7 @@ macro_rules! parts_match_acvp {
                     if det { sk[2 * N..3 * N].try_into().unwrap() } else { crate::h(&t["additionalRandomness"]).try_into().unwrap() };
                 let msg = crate::h(&t["message"]);
                 let ctx = crate::h(&t["context"]);
-                let sig = slhdsa::$($family::)?slh::slh_sign_parts::<N>(&PARAMS, &crate::thirds(&msg), &ctx, &sk, &rnd).unwrap();
+                let sig = sign_parts::<N>(&PARAMS, &crate::thirds(&msg), &ctx, &sk, &rnd).unwrap();
                 assert!(sig == crate::h(&t["signature"]), "tcId {}", t["tcId"]);
                 cases += 1;
             }
@@ -154,7 +224,7 @@ macro_rules! parts_match_acvp {
             }
             for t in g["tests"].as_array().unwrap() {
                 let (pk, msg, sig, ctx) = (crate::h(&t["pk"]), crate::h(&t["message"]), crate::h(&t["signature"]), crate::h(&t["context"]));
-                let ok = slhdsa::$($family::)?slh::slh_verify_parts::<N>(&PARAMS, &crate::thirds(&msg), &sig, &ctx, &pk);
+                let ok = verify_parts::<N>(&PARAMS, &crate::thirds(&msg), &sig, &ctx, &pk);
                 assert_eq!(ok, t["testPassed"].as_bool().unwrap(), "tcId {}", t["tcId"]);
                 cases += 1;
             }
@@ -168,7 +238,7 @@ macro_rules! parts_match_whole_message {
     ($set:ident $(, $family:ident)?) => {{
         use slhdsa::$set as s;
         use s::params::{N, PARAMS, PK_BYTES, SEED_BYTES, SK_BYTES};
-        use slhdsa::$($family::)?slh::{slh_sign_parts, slh_verify_parts};
+        use_parts!($($family)?);
         let seeds: [u8; SEED_BYTES] = core::array::from_fn(|i| (i as u8).wrapping_mul(0x9d) ^ 0x3c);
         let (mut sk, mut pk) = ([0u8; SK_BYTES], [0u8; PK_BYTES]);
         s::keygen(&seeds, &mut sk, &mut pk);
@@ -191,37 +261,37 @@ macro_rules! parts_match_whole_message {
             if parts.is_empty() {
                 // No parts: the empty message.
                 let empty = s::slh_sign(&[], ctx, &sk, &addrnd).unwrap();
-                assert!(slh_sign_parts::<N>(&PARAMS, &[], ctx, &sk, &addrnd).unwrap() == empty);
-                assert!(slh_verify_parts::<N>(&PARAMS, &[], &empty, ctx, &pk));
+                assert!(sign_parts::<N>(&PARAMS, &[], ctx, &sk, &addrnd).unwrap() == empty);
+                assert!(verify_parts::<N>(&PARAMS, &[], &empty, ctx, &pk));
                 continue;
             }
-            assert!(slh_sign_parts::<N>(&PARAMS, parts, ctx, &sk, &addrnd).unwrap() == whole);
-            assert!(slh_verify_parts::<N>(&PARAMS, parts, &whole, ctx, &pk));
+            assert!(sign_parts::<N>(&PARAMS, parts, ctx, &sk, &addrnd).unwrap() == whole);
+            assert!(verify_parts::<N>(&PARAMS, parts, &whole, ctx, &pk));
         }
         for cut in 0..=msg.len() {
-            assert!(slh_verify_parts::<N>(&PARAMS, &[&msg[..cut], &msg[cut..]], &whole, ctx, &pk), "cut at {cut}");
+            assert!(verify_parts::<N>(&PARAMS, &[&msg[..cut], &msg[cut..]], &whole, ctx, &pk), "cut at {cut}");
         }
         // Refused: a shortened message, a byte repeated at a cut, a changed byte, another
         // context, a context longer than 255 bytes, a signature of the wrong length.
-        assert!(!slh_verify_parts::<N>(&PARAMS, &[&msg[..msg.len() - 1]], &whole, ctx, &pk));
-        assert!(!slh_verify_parts::<N>(&PARAMS, &[&msg[..500], &msg[499..]], &whole, ctx, &pk));
+        assert!(!verify_parts::<N>(&PARAMS, &[&msg[..msg.len() - 1]], &whole, ctx, &pk));
+        assert!(!verify_parts::<N>(&PARAMS, &[&msg[..500], &msg[499..]], &whole, ctx, &pk));
         let mut changed = msg.clone();
         changed[64] ^= 1;
-        assert!(!slh_verify_parts::<N>(&PARAMS, &[&changed[..64], &changed[64..]], &whole, ctx, &pk));
-        assert!(!slh_verify_parts::<N>(&PARAMS, &[&msg[..]], &whole, b"other", &pk));
-        assert!(!slh_verify_parts::<N>(&PARAMS, &[&msg[..]], &whole, &[0; 256], &pk));
-        assert!(!slh_verify_parts::<N>(&PARAMS, &[&msg[..]], &whole[..whole.len() - 1], ctx, &pk));
-        assert!(slh_sign_parts::<N>(&PARAMS, &[&msg[..]], &[0; 256], &sk, &addrnd).is_none());
+        assert!(!verify_parts::<N>(&PARAMS, &[&changed[..64], &changed[64..]], &whole, ctx, &pk));
+        assert!(!verify_parts::<N>(&PARAMS, &[&msg[..]], &whole, b"other", &pk));
+        assert!(!verify_parts::<N>(&PARAMS, &[&msg[..]], &whole, &[0; 256], &pk));
+        assert!(!verify_parts::<N>(&PARAMS, &[&msg[..]], &whole[..whole.len() - 1], ctx, &pk));
+        assert!(sign_parts::<N>(&PARAMS, &[&msg[..]], &[0; 256], &sk, &addrnd).is_none());
     }};
 }
 test_parameter_sets!(parts_match_whole_message);
 
-/// `prf_msg_parts` and `h_msg_parts` (SHA-2 sets) against `prf_msg` and `h_msg` on
-/// `0 || |ctx| || ctx || M`, with `M` cut in two at every point of its first 300 bytes and its
-/// length running across the first blocks.
+/// The SHA-2 `PrfMsg` and `HMsg` streams against `prf_msg` and `h_msg` on
+/// `0 || |ctx| || ctx || M`, with `M` cut in two at every point of its first 300 bytes (and an
+/// empty piece between) and its length running across the first blocks.
 #[test]
-fn sha2_prf_msg_parts_and_h_msg_parts_match_whole_message() {
-    use slhdsa::hash::{h_msg, h_msg_parts, prf_msg, prf_msg_parts};
+fn sha2_prf_msg_and_h_msg_streams_match_whole_message() {
+    use slhdsa::hash::{h_msg, prf_msg, HMsg, PrfMsg};
     use slhdsa::params::{Params, SHA2_128F, SHA2_128S, SHA2_192F, SHA2_192S, SHA2_256F, SHA2_256S};
     fn check<const N: usize>(p: &Params) {
         let data: Vec<u8> = (0..700u32).map(|i| (i * 31 + 7) as u8).collect();
@@ -236,9 +306,15 @@ fn sha2_prf_msg_parts_and_h_msg_parts_match_whole_message() {
                 let want_r = prf_msg::<N>(&k, &o, &mp);
                 let want_d = h_msg::<N>(p, &want_r, &s, &o, &mp);
                 for cut in 0..=len {
-                    let parts: [&[u8]; 3] = [&m[..cut], &[], &m[cut..len]];
-                    assert_eq!(prf_msg_parts::<N>(&k, &o, &domain, ctx, &parts), want_r, "n = {N}, len {len}, cut {cut}");
-                    assert_eq!(h_msg_parts::<N>(p, &want_r, &s, &o, &domain, ctx, &parts), want_d, "n = {N}, len {len}, cut {cut}");
+                    let pieces: [&[u8]; 5] = [&domain, ctx, &m[..cut], &[], &m[cut..len]];
+                    let mut prf = PrfMsg::<N>::begin(&k, &o);
+                    let mut h = HMsg::<N>::begin(&want_r, &s, &o);
+                    for piece in pieces {
+                        prf.absorb(piece);
+                        h.absorb(piece);
+                    }
+                    assert_eq!(prf.finish(), want_r, "n = {N}, len {len}, cut {cut}");
+                    assert_eq!(h.finish(p), want_d, "n = {N}, len {len}, cut {cut}");
                 }
             }
         }

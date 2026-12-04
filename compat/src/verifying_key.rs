@@ -1,6 +1,6 @@
 //! The public key type.
 
-use crate::params::{Core, Buffer};
+use crate::params::{Core, Buffer, Parts};
 use crate::{join, same, ParameterSet, Signature};
 use ::signature::{Error, MultipartVerifier, Verifier};
 use hybrid_array::{Array, ArraySize};
@@ -69,10 +69,31 @@ impl<P: Core> VerifyingKey<P> {
         ctx: &[u8],
         sig: &Signature<P>,
     ) -> Result<(), Error> {
-        self.raw_try_verify_with_context(&[msg], ctx, sig)
+        self.raw_try_verify_with_context(msg, ctx, sig)
     }
 
     fn raw_try_verify_with_context(
+        &self,
+        msg: &[u8],
+        ctx: &[u8],
+        sig: &Signature<P>,
+    ) -> Result<(), Error> {
+        if ctx.len() > 255 {
+            return Err(Error::new());
+        }
+        // The message is hashed where it lies: no copy of it.
+        P::verify(msg, sig.bytes.as_slice(), ctx, self.bytes.as_slice())
+            .then_some(())
+            .ok_or(Error::new())
+    }
+
+}
+
+#[allow(private_bounds)]
+impl<P: Parts> VerifyingKey<P> {
+    /// [`Self::raw_try_verify_with_context`] on the concatenation of the parts, which are
+    /// hashed where they lie: no copy of the message.
+    fn raw_try_verify_parts(
         &self,
         msg: &[&[u8]],
         ctx: &[u8],
@@ -81,12 +102,10 @@ impl<P: Core> VerifyingKey<P> {
         if ctx.len() > 255 {
             return Err(Error::new());
         }
-        // The parts are hashed where they lie: no copy of the message.
         P::verify_parts(msg, sig.bytes.as_slice(), ctx, self.bytes.as_slice())
             .then_some(())
             .ok_or(Error::new())
     }
-
 }
 
 impl<P: ParameterSet> VerifyingKey<P> {
@@ -137,13 +156,14 @@ impl<P: Core> TryFrom<&[u8]> for VerifyingKey<P> {
 
 impl<P: Core> Verifier<Signature<P>> for VerifyingKey<P> {
     fn verify(&self, msg: &[u8], sig: &Signature<P>) -> Result<(), Error> {
-        self.multipart_verify(&[msg], sig)
+        self.raw_try_verify_with_context(msg, &[], sig)
     }
 }
 
-impl<P: Core> MultipartVerifier<Signature<P>> for VerifyingKey<P> {
+#[allow(private_bounds)]
+impl<P: Parts> MultipartVerifier<Signature<P>> for VerifyingKey<P> {
     fn multipart_verify(&self, msg: &[&[u8]], sig: &Signature<P>) -> Result<(), Error> {
-        self.raw_try_verify_with_context(msg, &[], sig)
+        self.raw_try_verify_parts(msg, &[], sig)
     }
 }
 

@@ -66,49 +66,62 @@ pub(super) fn h_msg<const N: usize>(
     out
 }
 
-/// H_msg(R, PK.seed, PK.root, M') for M' = domain || ctx || parts[0] || parts[1] || ...,
-/// absorbed where the parts lie.
-pub(super) fn h_msg_parts<const N: usize>(
-    p: &Params,
-    r: &[u8; N],
-    pk_seed: &[u8; N],
-    pk_root: &[u8; N],
-    domain: &[u8],
-    ctx: &[u8],
-    parts: &[&[u8]],
-) -> Vec<u8> {
-    let mut sponge = Sponge::new();
-    sponge.absorb(r);
-    sponge.absorb(pk_seed);
-    sponge.absorb(pk_root);
-    sponge.absorb(domain);
-    sponge.absorb(ctx);
-    for part in parts {
-        sponge.absorb(part);
-    }
-    let mut out = alloc::vec![0; p.m];
-    sponge.finish(&mut out);
-    out
+/// `PRF_msg(SK.prf, opt_rand, M) = SHAKE256(SK.prf ‖ opt_rand ‖ M, 8n)` of a message given piece
+/// by piece: [`PrfMsg::begin`], [`PrfMsg::absorb`] on each piece in order, then
+/// [`PrfMsg::finish`]. The sponge is a value on its owner's stack, and each piece is absorbed
+/// where it lies.
+pub struct PrfMsg<const N: usize> {
+    sponge: Sponge,
 }
 
-/// PRF_msg(SK.prf, opt_rand, M') for M' = domain || ctx || parts[0] || parts[1] || ...,
-/// absorbed where the parts lie.
-pub(super) fn prf_msg_parts<const N: usize>(
-    sk_prf: &[u8; N],
-    opt_rand: &[u8; N],
-    domain: &[u8],
-    ctx: &[u8],
-    parts: &[&[u8]],
-) -> [u8; N] {
-    let mut sponge = Sponge::new();
-    sponge.absorb(sk_prf);
-    sponge.absorb(opt_rand);
-    sponge.absorb(domain);
-    sponge.absorb(ctx);
-    for part in parts {
-        sponge.absorb(part);
+impl<const N: usize> PrfMsg<N> {
+    /// The sponge after `SK.prf ‖ opt_rand`.
+    pub fn begin(sk_prf: &[u8; N], opt_rand: &[u8; N]) -> PrfMsg<N> {
+        let mut sponge = Sponge::new();
+        sponge.absorb(sk_prf);
+        sponge.absorb(opt_rand);
+        PrfMsg { sponge }
     }
-    digest(sponge)
+
+    /// Append `m` to the message.
+    pub fn absorb(&mut self, m: &[u8]) {
+        self.sponge.absorb(m);
+    }
+
+    /// `PRF_msg` of the message.
+    pub fn finish(self) -> [u8; N] {
+        digest(self.sponge)
+    }
+}
+
+/// `H_msg(R, PK.seed, PK.root, M) = SHAKE256(R ‖ PK.seed ‖ PK.root ‖ M, 8m)` of a message given
+/// piece by piece: [`HMsg::begin`], [`HMsg::absorb`] on each piece in order, then
+/// [`HMsg::finish`]. Each piece is absorbed where it lies.
+pub struct HMsg<const N: usize> {
+    sponge: Sponge,
+}
+
+impl<const N: usize> HMsg<N> {
+    /// The sponge after `R ‖ PK.seed ‖ PK.root`.
+    pub fn begin(r: &[u8; N], pk_seed: &[u8; N], pk_root: &[u8; N]) -> HMsg<N> {
+        let mut sponge = Sponge::new();
+        sponge.absorb(r);
+        sponge.absorb(pk_seed);
+        sponge.absorb(pk_root);
+        HMsg { sponge }
+    }
+
+    /// Append `m` to the message.
+    pub fn absorb(&mut self, m: &[u8]) {
+        self.sponge.absorb(m);
+    }
+
+    /// `H_msg` of the message: `p.m` bytes.
+    pub fn finish(self, p: &Params) -> Vec<u8> {
+        let mut out = alloc::vec![0; p.m];
+        self.sponge.finish(&mut out);
+        out
+    }
 }
 
 /// Zero-copy segmented `PRF_msg` with domain separator `0x00 || |ctx| || ctx || msg`.

@@ -243,130 +243,174 @@ pub fn thash<const N: usize>(seed: &Seed<N>, adrs: &Adrs, m: &[u8]) -> [u8; N] {
     out
 }
 
+/// A SHA-256 or SHA-512 hash of a message given piece by piece: whole blocks are compressed
+/// where they lie, and only what is left of a block is kept, in the stream, until the next
+/// piece completes it. The stream is a value on its owner's stack; the message is never copied
+/// anywhere else.
+macro_rules! sha_stream {
+    ($(#[$doc:meta])* $name:ident, $sha:ident, $from:ident, $w:ty, $b:literal, $d:literal) => {
+        $(#[$doc])*
+        pub struct $name {
+            /// The hash state after the first `compressed` bytes of the message.
+            state: [$w; 8],
+            /// The `fill` bytes after those (fewer than a block).
+            buf: [u8; $b],
+            fill: usize,
+            /// A multiple of the block size.
+            compressed: usize,
+        }
+
+        impl $name {
+            /// The hash of a message whose first `compressed` bytes (a multiple of the block
+            /// size) are compressed into `state`, before anything else is appended.
+            pub fn resume(state: [$w; 8], compressed: usize) -> $name {
+                $name { state, buf: [0u8; $b], fill: 0, compressed }
+            }
+
+            /// Append `m` to the message.
+            pub fn absorb(&mut self, m: &[u8]) {
+                let fill = self.fill;
+                let room = $b - fill;
+                if m.len() < room {
+                    // Still short of a block.
+                    self.buf[fill..fill + m.len()].copy_from_slice(m);
+                    self.fill = fill + m.len();
+                } else {
+                    // Complete the block: what is kept and the first `room` bytes of `m`.
+                    self.buf[fill..$b].copy_from_slice(&m[0..room]);
+                    let mut state = crate::$sha::compress(&self.state, &self.buf, 0);
+                    let mut compressed = self.compressed + $b;
+                    let mut at = room;
+                    // The following whole blocks, where they lie.
+                    while m.len() - at >= $b {
+                        state = crate::$sha::compress(&state, m, at);
+                        compressed += $b;
+                        at += $b;
+                    }
+                    let rest = m.len() - at;
+                    self.buf[0..rest].copy_from_slice(&m[at..m.len()]);
+                    self.state = state;
+                    self.compressed = compressed;
+                    self.fill = rest;
+                }
+            }
+
+            /// The digest of the message.
+            pub fn finish(self) -> [u8; $d] {
+                crate::$sha::$from(&self.state, self.compressed, &self.buf[0..self.fill])
+            }
+        }
+    };
+}
+
+sha_stream!(
+    /// SHA-256 of a message given piece by piece.
+    Sha256Stream, sha256, sha256_from, u32, 64, 32
+);
+sha_stream!(
+    /// SHA-512 of a message given piece by piece.
+    Sha512Stream, sha512, sha512_from, u64, 128, 64
+);
+
 /// `PRF_msg(SK.prf, opt_rand, M) = Trunc_n(HMAC-SHA-x(SK.prf, opt_rand ‖ M))`,
-/// SHA-256 for `n = 16` and SHA-512 otherwise.
+/// SHA-256 for `n = 16` and SHA-512 otherwise, of a message `M` given piece by piece:
+/// [`PrfMsg::begin`], [`PrfMsg::absorb`] on each piece in order, then [`PrfMsg::finish`].
 ///
 /// HMAC hashes `(K ⊕ ipad) ‖ text` and then `(K ⊕ opad) ‖ that digest`. The
-/// two key blocks are built here on the stack and compressed first, so
-/// `SK.prf` itself is never written to the heap; nor is the inner digest
-/// (which depends on `SK.prf`): the outer hash's final block is built on the
-/// stack and compressed directly. Nor is `opt_rand` (the hedged randomizer): it
-/// shares the first text block with the start of `M`, built on the stack, and the
-/// rest of `M` is hashed where it lies.
+/// two key blocks are built on the stack and compressed first, so `SK.prf` itself is
+/// never written to the heap; nor is anything derived from it, nor `opt_rand` (the hedged
+/// randomizer): the stream (the inner hash and the outer state) is a value on its owner's
+/// stack, and the outer hash's final block is built on the stack and compressed directly. The
+/// message is hashed where it lies. Only the half for the hash that `N` selects is used.
+pub struct PrfMsg<const N: usize> {
+    inner256: Sha256Stream,
+    outer256: [u32; 8],
+    inner512: Sha512Stream,
+    outer512: [u64; 8],
+}
+
+impl<const N: usize> PrfMsg<N> {
+    /// The stream after the inner key block and `opt_rand`.
+    pub fn begin(sk_prf: &[u8; N], opt_rand: &[u8; N]) -> PrfMsg<N> {
+        if N == 16 {
+            let mut ipad = [0x36u8; 64];
+            let mut opad = [0x5cu8; 64];
+            let mut i = 0;
+            while i < N {
+                ipad[i] = sk_prf[i] ^ 0x36;
+                opad[i] = sk_prf[i] ^ 0x5c;
+                i += 1;
+            }
+            let mut inner256 = Sha256Stream::resume(compress(&H0, &ipad, 0), 64);
+            inner256.absorb(opt_rand);
+            PrfMsg {
+                inner256,
+                outer256: compress(&H0, &opad, 0),
+                inner512: Sha512Stream::resume([0; 8], 0),
+                outer512: [0; 8],
+            }
+        } else {
+            let mut ipad = [0x36u8; 128];
+            let mut opad = [0x5cu8; 128];
+            let mut i = 0;
+            while i < N {
+                ipad[i] = sk_prf[i] ^ 0x36;
+                opad[i] = sk_prf[i] ^ 0x5c;
+                i += 1;
+            }
+            let mut inner512 = Sha512Stream::resume(sha512::compress(&sha512::H0, &ipad, 0), 128);
+            inner512.absorb(opt_rand);
+            PrfMsg {
+                inner256: Sha256Stream::resume([0; 8], 0),
+                outer256: [0; 8],
+                inner512,
+                outer512: sha512::compress(&sha512::H0, &opad, 0),
+            }
+        }
+    }
+
+    /// Append `m` to the message.
+    pub fn absorb(&mut self, m: &[u8]) {
+        if N == 16 {
+            self.inner256.absorb(m);
+        } else {
+            self.inner512.absorb(m);
+        }
+    }
+
+    /// `PRF_msg` of the message.
+    pub fn finish(self) -> [u8; N] {
+        let mut out = [0u8; N];
+        if N == 16 {
+            let inner = self.inner256.finish();
+            // The outer hash's only block after the key block, on the stack:
+            // `inner ‖ 0x80 ‖ 0… ‖ bit length (64 + 32)·8 = 0x0300`.
+            let mut fin = [0u8; 64];
+            fin[0..32].copy_from_slice(&inner);
+            fin[32] = 0x80;
+            fin[62] = 0x03;
+            let d = digest(&compress(&self.outer256, &fin, 0));
+            out.copy_from_slice(&d[0..N]);
+        } else {
+            let inner = self.inner512.finish();
+            // Likewise: `inner ‖ 0x80 ‖ 0… ‖ bit length (128 + 64)·8 = 0x0600`
+            // as a 128-bit integer.
+            let mut fin = [0u8; 128];
+            fin[0..64].copy_from_slice(&inner);
+            fin[64] = 0x80;
+            fin[126] = 0x06;
+            let d = sha512::digest(&sha512::compress(&self.outer512, &fin, 0));
+            out.copy_from_slice(&d[0..N]);
+        }
+        out
+    }
+}
+
+/// `PRF_msg(SK.prf, opt_rand, M)` of a whole message: [`PrfMsg`] on the one piece `M`.
 pub fn prf_msg<const N: usize>(sk_prf: &[u8; N], opt_rand: &[u8; N], m: &[u8]) -> [u8; N] {
-    let mut out = [0u8; N];
-    if N == 16 {
-        let mut ipad = [0x36u8; 64];
-        let mut opad = [0x5cu8; 64];
-        let mut i = 0;
-        while i < N {
-            ipad[i] = sk_prf[i] ^ 0x36;
-            opad[i] = sk_prf[i] ^ 0x5c;
-            i += 1;
-        }
-        let inner_state = compress(&H0, &ipad, 0);
-        // `opt_rand ‖ M[0..64 − n]`, or all of `opt_rand ‖ M` if shorter.
-        let mut blk = [0u8; 64];
-        blk[0..N].copy_from_slice(opt_rand);
-        let head = 64 - N;
-        let inner = if m.len() >= head {
-            blk[N..64].copy_from_slice(&m[0..head]);
-            sha256_from(&compress(&inner_state, &blk, 0), 128, &m[head..m.len()])
-        } else {
-            blk[N..N + m.len()].copy_from_slice(m);
-            sha256_from(&inner_state, 64, &blk[0..N + m.len()])
-        };
-        let outer_state = compress(&H0, &opad, 0);
-        // The outer hash's only block after the key block, on the stack:
-        // `inner ‖ 0x80 ‖ 0… ‖ bit length (64 + 32)·8 = 0x0300`.
-        let mut fin = [0u8; 64];
-        fin[0..32].copy_from_slice(&inner);
-        fin[32] = 0x80;
-        fin[62] = 0x03;
-        let d = digest(&compress(&outer_state, &fin, 0));
-        out.copy_from_slice(&d[0..N]);
-    } else {
-        let mut ipad = [0x36u8; 128];
-        let mut opad = [0x5cu8; 128];
-        let mut i = 0;
-        while i < N {
-            ipad[i] = sk_prf[i] ^ 0x36;
-            opad[i] = sk_prf[i] ^ 0x5c;
-            i += 1;
-        }
-        let inner_state = sha512::compress(&sha512::H0, &ipad, 0);
-        // Likewise `opt_rand ‖ M[0..128 − n]`, or all of `opt_rand ‖ M`.
-        let mut blk = [0u8; 128];
-        blk[0..N].copy_from_slice(opt_rand);
-        let head = 128 - N;
-        let inner = if m.len() >= head {
-            blk[N..128].copy_from_slice(&m[0..head]);
-            sha512::sha512_from(&sha512::compress(&inner_state, &blk, 0), 256, &m[head..m.len()])
-        } else {
-            blk[N..N + m.len()].copy_from_slice(m);
-            sha512::sha512_from(&inner_state, 128, &blk[0..N + m.len()])
-        };
-        let outer_state = sha512::compress(&sha512::H0, &opad, 0);
-        // Likewise: `inner ‖ 0x80 ‖ 0… ‖ bit length (128 + 64)·8 = 0x0600`
-        // as a 128-bit integer.
-        let mut fin = [0u8; 128];
-        fin[0..64].copy_from_slice(&inner);
-        fin[64] = 0x80;
-        fin[126] = 0x06;
-        let d = sha512::digest(&sha512::compress(&outer_state, &fin, 0));
-        out.copy_from_slice(&d[0..N]);
-    }
-    out
-}
-
-/// `SHA-256(R ‖ PK.seed ‖ PK.root ‖ M)`, the inner hash of `H_msg` for
-/// `n = 16`.
-///
-/// When `M` has at least 16 bytes, the first block is
-/// `R ‖ PK.seed ‖ PK.root ‖ M[0..16]` and the rest of `M` is hashed where it
-/// lies, so a long message is never copied.
-fn h_msg_inner256<const N: usize>(r: &[u8; N], pk_seed: &[u8; N], pk_root: &[u8; N], m: &[u8]) -> [u8; 32] {
-    let head = 64 - 3 * N;
-    if m.len() >= head {
-        let mut blk = [0u8; 64];
-        blk[0..N].copy_from_slice(r);
-        blk[N..2 * N].copy_from_slice(pk_seed);
-        blk[2 * N..3 * N].copy_from_slice(pk_root);
-        blk[3 * N..64].copy_from_slice(&m[0..head]);
-        let st = compress(&H0, &blk, 0);
-        sha256_from(&st, 64, &m[head..m.len()])
-    } else {
-        let mut buf: Vec<u8> = Vec::new();
-        buf.extend_from_slice(r);
-        buf.extend_from_slice(pk_seed);
-        buf.extend_from_slice(pk_root);
-        buf.extend_from_slice(m);
-        sha256(&buf)
-    }
-}
-
-/// `SHA-512(R ‖ PK.seed ‖ PK.root ‖ M)`, the inner hash of `H_msg` for
-/// `n > 16`, likewise: the first block is `R ‖ PK.seed ‖ PK.root` and the
-/// first `128 − 3n` bytes of `M`, and the rest of a long `M` is hashed where
-/// it lies.
-fn h_msg_inner512<const N: usize>(r: &[u8; N], pk_seed: &[u8; N], pk_root: &[u8; N], m: &[u8]) -> [u8; 64] {
-    let head = 128 - 3 * N;
-    if m.len() >= head {
-        let mut blk = [0u8; 128];
-        blk[0..N].copy_from_slice(r);
-        blk[N..2 * N].copy_from_slice(pk_seed);
-        blk[2 * N..3 * N].copy_from_slice(pk_root);
-        blk[3 * N..128].copy_from_slice(&m[0..head]);
-        let st = sha512::compress(&sha512::H0, &blk, 0);
-        sha512::sha512_from(&st, 128, &m[head..m.len()])
-    } else {
-        let mut buf: Vec<u8> = Vec::new();
-        buf.extend_from_slice(r);
-        buf.extend_from_slice(pk_seed);
-        buf.extend_from_slice(pk_root);
-        buf.extend_from_slice(m);
-        sha512::sha512(&buf)
-    }
+    let mut s = PrfMsg::<N>::begin(sk_prf, opt_rand);
+    s.absorb(m);
+    s.finish()
 }
 
 /// MGF1 with SHA-256 (RFC 8017 Appendix B.2.1): the first `len` bytes of
@@ -404,140 +448,68 @@ pub fn mgf1_sha512(seed: &[u8], len: usize) -> Vec<u8> {
     out
 }
 
-/// `H_msg(R, PK.seed, PK.root, M) =
-///  MGF1-SHA-x(R ‖ PK.seed ‖ SHA-x(R ‖ PK.seed ‖ PK.root ‖ M), m)`,
-/// with SHA-256 for `n = 16` and SHA-512 otherwise. Returns `m` bytes.
+/// `H_msg(R, PK.seed, PK.root, M) =`
+/// ` MGF1-SHA-x(R ‖ PK.seed ‖ SHA-x(R ‖ PK.seed ‖ PK.root ‖ M), m)`,
+/// with SHA-256 for `n = 16` and SHA-512 otherwise, of a message `M` given piece by
+/// piece: [`HMsg::begin`], [`HMsg::absorb`] on each piece in order, then [`HMsg::finish`].
+/// The message is hashed where it lies: the allocations (the MGF1 seed and output) do not
+/// depend on its length. Only the hash that `N` selects is used.
+pub struct HMsg<const N: usize> {
+    r: [u8; N],
+    pk_seed: [u8; N],
+    inner256: Sha256Stream,
+    inner512: Sha512Stream,
+}
+
+impl<const N: usize> HMsg<N> {
+    /// The stream after `R ‖ PK.seed ‖ PK.root`.
+    pub fn begin(r: &[u8; N], pk_seed: &[u8; N], pk_root: &[u8; N]) -> HMsg<N> {
+        let mut inner256 = Sha256Stream::resume(H0, 0);
+        let mut inner512 = Sha512Stream::resume(sha512::H0, 0);
+        if N == 16 {
+            inner256.absorb(r);
+            inner256.absorb(pk_seed);
+            inner256.absorb(pk_root);
+        } else {
+            inner512.absorb(r);
+            inner512.absorb(pk_seed);
+            inner512.absorb(pk_root);
+        }
+        HMsg { r: *r, pk_seed: *pk_seed, inner256, inner512 }
+    }
+
+    /// Append `m` to the message.
+    pub fn absorb(&mut self, m: &[u8]) {
+        if N == 16 {
+            self.inner256.absorb(m);
+        } else {
+            self.inner512.absorb(m);
+        }
+    }
+
+    /// `H_msg` of the message: `p.m` bytes.
+    pub fn finish(self, p: &Params) -> Vec<u8> {
+        let mut seed: Vec<u8> = Vec::new();
+        seed.extend_from_slice(&self.r);
+        seed.extend_from_slice(&self.pk_seed);
+        if N == 16 {
+            let inner = self.inner256.finish();
+            seed.extend_from_slice(&inner);
+            mgf1_sha256(&seed, p.m)
+        } else {
+            let inner = self.inner512.finish();
+            seed.extend_from_slice(&inner);
+            mgf1_sha512(&seed, p.m)
+        }
+    }
+}
+
+/// `H_msg(R, PK.seed, PK.root, M)` of a whole message: [`HMsg`] on the one piece `M`.
+/// Returns `m` bytes.
 pub fn h_msg<const N: usize>(p: &Params, r: &[u8; N], pk_seed: &[u8; N], pk_root: &[u8; N], m: &[u8]) -> Vec<u8> {
-    let mut seed: Vec<u8> = Vec::new();
-    seed.extend_from_slice(r);
-    seed.extend_from_slice(pk_seed);
-    if N == 16 {
-        let inner = h_msg_inner256::<N>(r, pk_seed, pk_root, m);
-        seed.extend_from_slice(&inner);
-        mgf1_sha256(&seed, p.m)
-    } else {
-        let inner = h_msg_inner512::<N>(r, pk_seed, pk_root, m);
-        seed.extend_from_slice(&inner);
-        mgf1_sha512(&seed, p.m)
-    }
-}
-
-/// SHA-256 / SHA-512 of the concatenation of head and then parts, without concatenating them:
-/// whole blocks are compressed where they lie, and only a partial block is buffered, on the
-/// stack.
-macro_rules! parts_hash {
-    ($name:ident, $at:ident, $sha:ident, $from:ident, $w:ty, $b:literal, $d:literal) => {
-        fn $name(head: &[&[u8]], parts: &[&[u8]]) -> [u8; $d] {
-            $at(crate::$sha::H0, 0, head, parts)
-        }
-
-        /// The same, resumed from a state that has already absorbed done bytes (whole blocks).
-        fn $at(state: [$w; 8], done: usize, head: &[&[u8]], parts: &[&[u8]]) -> [u8; $d] {
-            let mut state = state;
-            let mut buf = [0u8; $b];
-            let mut fill = 0;
-            let mut done = done;
-            for part in head.iter().chain(parts.iter()) {
-                let mut at = 0;
-                if fill > 0 {
-                    let n = ($b - fill).min(part.len());
-                    buf[fill..fill + n].copy_from_slice(&part[..n]);
-                    fill += n;
-                    at = n;
-                    if fill < $b {
-                        continue;
-                    }
-                    state = crate::$sha::compress(&state, &buf, 0);
-                    done += $b;
-                }
-                while part.len() - at >= $b {
-                    state = crate::$sha::compress(&state, part, at);
-                    done += $b;
-                    at += $b;
-                }
-                let rest = &part[at..];
-                buf[..rest.len()].copy_from_slice(rest);
-                fill = rest.len();
-            }
-            crate::$sha::$from(&state, done, &buf[..fill])
-        }
-    };
-}
-parts_hash!(sha256_parts, sha256_parts_at, sha256, sha256_from, u32, 64, 32);
-parts_hash!(sha512_parts, sha512_parts_at, sha512, sha512_from, u64, 128, 64);
-
-/// PRF_msg(SK.prf, opt_rand, M') for M' = domain || ctx || parts[0] || parts[1] || ..., hashed
-/// where the parts lie: the same value as [`prf_msg`] on the concatenation, with no allocation.
-pub fn prf_msg_parts<const N: usize>(
-    sk_prf: &[u8; N],
-    opt_rand: &[u8; N],
-    domain: &[u8],
-    ctx: &[u8],
-    parts: &[&[u8]],
-) -> [u8; N] {
-    let head: [&[u8]; 3] = [opt_rand, domain, ctx];
-    let mut out = [0u8; N];
-    if N == 16 {
-        let mut ipad = [0x36u8; 64];
-        let mut opad = [0x5cu8; 64];
-        let mut i = 0;
-        while i < N {
-            ipad[i] = sk_prf[i] ^ 0x36;
-            opad[i] = sk_prf[i] ^ 0x5c;
-            i += 1;
-        }
-        let inner = sha256_parts_at(compress(&H0, &ipad, 0), 64, &head, parts);
-        let outer_state = compress(&H0, &opad, 0);
-        let mut fin = [0u8; 64];
-        fin[0..32].copy_from_slice(&inner);
-        fin[32] = 0x80;
-        fin[62] = 0x03;
-        let d = digest(&compress(&outer_state, &fin, 0));
-        out.copy_from_slice(&d[0..N]);
-    } else {
-        let mut ipad = [0x36u8; 128];
-        let mut opad = [0x5cu8; 128];
-        let mut i = 0;
-        while i < N {
-            ipad[i] = sk_prf[i] ^ 0x36;
-            opad[i] = sk_prf[i] ^ 0x5c;
-            i += 1;
-        }
-        let inner = sha512_parts_at(sha512::compress(&sha512::H0, &ipad, 0), 128, &head, parts);
-        let outer_state = sha512::compress(&sha512::H0, &opad, 0);
-        let mut fin = [0u8; 128];
-        fin[0..64].copy_from_slice(&inner);
-        fin[64] = 0x80;
-        fin[126] = 0x06;
-        let d = sha512::digest(&sha512::compress(&outer_state, &fin, 0));
-        out.copy_from_slice(&d[0..N]);
-    }
-    out
-}
-
-/// H_msg(R, PK.seed, PK.root, M') for M' = domain || ctx || parts[0] || parts[1] || ..., hashed
-/// where the parts lie: the allocations (the MGF1 seed and output) do not depend on the message
-/// length.
-pub fn h_msg_parts<const N: usize>(
-    p: &Params,
-    r: &[u8; N],
-    pk_seed: &[u8; N],
-    pk_root: &[u8; N],
-    domain: &[u8],
-    ctx: &[u8],
-    parts: &[&[u8]],
-) -> Vec<u8> {
-    let head: [&[u8]; 5] = [r, pk_seed, pk_root, domain, ctx];
-    let mut seed: Vec<u8> = Vec::with_capacity(2 * N + 64);
-    seed.extend_from_slice(r);
-    seed.extend_from_slice(pk_seed);
-    if N == 16 {
-        seed.extend_from_slice(&sha256_parts(&head, parts));
-        mgf1_sha256(&seed, p.m)
-    } else {
-        seed.extend_from_slice(&sha512_parts(&head, parts));
-        mgf1_sha512(&seed, p.m)
-    }
+    let mut s = HMsg::<N>::begin(r, pk_seed, pk_root);
+    s.absorb(m);
+    s.finish(p)
 }
 
 /// Iterated single-block hashing using the x86-64 platform backend.

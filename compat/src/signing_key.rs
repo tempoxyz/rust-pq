@@ -1,6 +1,6 @@
 //! The private key type.
 
-use crate::params::{Core, Buffer};
+use crate::params::{Core, Buffer, Parts};
 use crate::{join, same, ParameterSet, Signature, VerifyingKey, VerifyingKeyLen};
 use ::signature::{
     rand_core::{CryptoRng, TryCryptoRng},
@@ -186,7 +186,7 @@ impl<P: Core> SigningKey<P> {
         ctx: &[u8],
         opt_rand: Option<&[u8]>,
     ) -> Result<Signature<P>, Error> {
-        self.raw_try_sign_with_context(&[msg], ctx, opt_rand)
+        self.raw_try_sign_with_context(msg, ctx, opt_rand)
     }
 
     /// Hedged signing with a context string: FIPS 205's default `slh_sign`,
@@ -198,21 +198,21 @@ impl<P: Core> SigningKey<P> {
     /// operating system cannot supply randomness.
     #[cfg(feature = "getrandom")]
     pub fn try_sign_hedged(&self, msg: &[u8], ctx: &[u8]) -> Result<Signature<P>, Error> {
-        self.raw_try_sign_with_rng(&mut getrandom::SysRng, &[msg], ctx)
+        self.raw_try_sign_with_rng(&mut getrandom::SysRng, msg, ctx)
     }
 
     fn raw_try_sign_with_context(
         &self,
-        msg: &[&[u8]],
+        msg: &[u8],
         ctx: &[u8],
         opt_rand: Option<&[u8]>,
     ) -> Result<Signature<P>, Error> {
         if ctx.len() > 255 {
             return Err(Error::new());
         }
-        // The parts are hashed where they lie: no copy of the message.
+        // The message is hashed where it lies: no copy of it.
         let mut sig = P::Sig::zeroed();
-        if P::sign_parts(msg, ctx, self.bytes.as_slice(), opt_rand, sig.as_mut_slice()) {
+        if P::sign(msg, ctx, self.bytes.as_slice(), opt_rand, sig.as_mut_slice()) {
             Ok(Signature { bytes: sig })
         } else {
             Err(Error::new())
@@ -222,7 +222,7 @@ impl<P: Core> SigningKey<P> {
     fn raw_try_sign_with_rng<R: TryCryptoRng + ?Sized>(
         &self,
         rng: &mut R,
-        msg: &[&[u8]],
+        msg: &[u8],
         ctx: &[u8],
     ) -> Result<Signature<P>, Error> {
         // Wiped when dropped, so on every way out: a result, or a panic in the
@@ -232,7 +232,7 @@ impl<P: Core> SigningKey<P> {
     }
 
     fn sign_with_rng_buffer<R: TryCryptoRng + ?Sized>(
-        &self, rng: &mut R, msg: &[&[u8]], ctx: &[u8], randomizer: &mut [u8],
+        &self, rng: &mut R, msg: &[u8], ctx: &[u8], randomizer: &mut [u8],
     ) -> Result<Signature<P>, Error> {
         match rng.try_fill_bytes(randomizer) {
             Ok(()) => self.raw_try_sign_with_context(msg, ctx, Some(randomizer)),
@@ -240,6 +240,44 @@ impl<P: Core> SigningKey<P> {
         }
     }
 
+}
+
+#[allow(private_bounds)]
+impl<P: Parts> SigningKey<P> {
+    /// [`Self::raw_try_sign_with_context`] on the concatenation of the parts, which are hashed
+    /// where they lie: no copy of the message.
+    fn raw_try_sign_parts(
+        &self,
+        msg: &[&[u8]],
+        ctx: &[u8],
+        opt_rand: Option<&[u8]>,
+    ) -> Result<Signature<P>, Error> {
+        if ctx.len() > 255 {
+            return Err(Error::new());
+        }
+        let mut sig = P::Sig::zeroed();
+        if P::sign_parts(msg, ctx, self.bytes.as_slice(), opt_rand, sig.as_mut_slice()) {
+            Ok(Signature { bytes: sig })
+        } else {
+            Err(Error::new())
+        }
+    }
+
+    /// [`Self::raw_try_sign_with_rng`] on the concatenation of the parts.
+    fn raw_try_sign_parts_with_rng<R: TryCryptoRng + ?Sized>(
+        &self,
+        rng: &mut R,
+        msg: &[&[u8]],
+        ctx: &[u8],
+    ) -> Result<Signature<P>, Error> {
+        // Wiped when dropped, so on every way out: a result, or a panic in the
+        // random source (or in signing) unwinding through here.
+        let mut randomizer = Zeroizing::new([0u8; 32]);
+        match rng.try_fill_bytes(&mut randomizer[..P::N]) {
+            Ok(()) => self.raw_try_sign_parts(msg, ctx, Some(&randomizer[..P::N])),
+            Err(_) => Err(Error::new()),
+        }
+    }
 }
 
 impl<P: ParameterSet> SigningKey<P> {
@@ -275,13 +313,14 @@ impl<P: Core> TryFrom<&[u8]> for SigningKey<P> {
 
 impl<P: Core> Signer<Signature<P>> for SigningKey<P> {
     fn try_sign(&self, msg: &[u8]) -> Result<Signature<P>, Error> {
-        self.try_multipart_sign(&[msg])
+        self.raw_try_sign_with_context(msg, &[], None)
     }
 }
 
-impl<P: Core> MultipartSigner<Signature<P>> for SigningKey<P> {
+#[allow(private_bounds)]
+impl<P: Parts> MultipartSigner<Signature<P>> for SigningKey<P> {
     fn try_multipart_sign(&self, msg: &[&[u8]]) -> Result<Signature<P>, Error> {
-        self.raw_try_sign_with_context(msg, &[], None)
+        self.raw_try_sign_parts(msg, &[], None)
     }
 }
 
@@ -291,17 +330,18 @@ impl<P: Core> RandomizedSigner<Signature<P>> for SigningKey<P> {
         rng: &mut R,
         msg: &[u8],
     ) -> Result<Signature<P>, signature::Error> {
-        self.try_multipart_sign_with_rng(rng, &[msg])
+        self.raw_try_sign_with_rng(rng, msg, &[])
     }
 }
 
-impl<P: Core> RandomizedMultipartSigner<Signature<P>> for SigningKey<P> {
+#[allow(private_bounds)]
+impl<P: Parts> RandomizedMultipartSigner<Signature<P>> for SigningKey<P> {
     fn try_multipart_sign_with_rng<R: TryCryptoRng + ?Sized>(
         &self,
         rng: &mut R,
         msg: &[&[u8]],
     ) -> Result<Signature<P>, Error> {
-        self.raw_try_sign_with_rng(rng, msg, &[])
+        self.raw_try_sign_parts_with_rng(rng, msg, &[])
     }
 }
 

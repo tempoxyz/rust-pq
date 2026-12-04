@@ -10,7 +10,7 @@
 use alloc::vec::Vec;
 use crate::address::{Adrs, FORS_TREE};
 use super::fors::{fors_pk_from_sig, fors_sign};
-use super::hash::{h_msg, prf_msg, seed_ctx};
+use super::hash::{h_msg, prf_msg, seed_ctx, HMsg, PrfMsg};
 use super::ht::{ht_sign, ht_verify};
 use crate::params::Params;
 use crate::util::{block, to_int};
@@ -116,42 +116,21 @@ pub fn slh_verify_internal<const N: usize>(p: &Params, m: &[u8], sig: &[u8], pk:
     verify_digest!(N, p, pk_seed, pk_root, sig, sig_bytes, fors_end, digest)
 }
 
-/// Algorithm 22, `slh_sign`, for the message M = parts[0] || parts[1] || ..., hashed where its
-/// parts lie (no allocation depends on the message length). Same signature as [`slh_sign`] on
-/// the concatenation. `None` if the context string is longer than 255 bytes.
-pub fn slh_sign_parts<const N: usize>(
-    p: &Params,
-    parts: &[&[u8]],
-    ctx: &[u8],
-    sk: &[u8],
-    addrnd: &[u8; N],
-) -> Option<Vec<u8>> {
-    if ctx.len() > 255 {
-        return None;
-    }
-    Some(sign_parts_checked::<N>(p, parts, ctx, sk, addrnd))
-}
-
-/// [`slh_sign_parts`] once the context length is checked. Its own function because
-/// `sign_digest!` returns the signature early from the function it expands in (parallel build).
-fn sign_parts_checked<const N: usize>(p: &Params, parts: &[&[u8]], ctx: &[u8], sk: &[u8], addrnd: &[u8; N]) -> Vec<u8> {
+/// The rest of Algorithm 19 once the randomizer `R` and the message digest
+/// `H_msg(R, PK.seed, PK.root, M)` (`p.m` bytes) are known, for a message hashed by the
+/// caller: the signature `R ‖ SIG_FORS ‖ SIG_HT` under the private key `sk`.
+#[inline(never)]
+pub fn slh_sign_digest<const N: usize>(p: &Params, sk: &[u8], r: &[u8; N], digest: &[u8]) -> Vec<u8> {
     let sk_seed = block::<N>(sk, 0);
-    let sk_prf = block::<N>(sk, 1);
     let pk_seed = block::<N>(sk, 2);
-    let pk_root = block::<N>(sk, 3);
-    let domain = [0, ctx.len() as u8];
-    let r = super::hash::prf_msg_parts::<N>(&sk_prf, addrnd, &domain, ctx, parts);
-    let digest = super::hash::h_msg_parts::<N>(p, &r, &pk_seed, &pk_root, &domain, ctx, parts);
+    let r = *r;
     sign_digest!(N, p, sk_seed, pk_seed, r, digest)
 }
 
-/// Algorithm 24, `slh_verify`, for the message M = parts[0] || parts[1] || ..., hashed where
-/// its parts lie (no allocation depends on the message length). Same result as
-/// [`slh_verify`] on the concatenation.
-pub fn slh_verify_parts<const N: usize>(p: &Params, parts: &[&[u8]], sig: &[u8], ctx: &[u8], pk: &[u8]) -> bool {
-    if ctx.len() > 255 {
-        return false;
-    }
+/// The rest of Algorithm 20 once the message digest `H_msg(R, PK.seed, PK.root, M)` (`p.m`
+/// bytes, `R` the first `n` bytes of `sig`) is known, for a message hashed by the caller:
+/// whether `sig` is a signature under the public key `pk`.
+pub fn slh_verify_digest<const N: usize>(p: &Params, sig: &[u8], pk: &[u8], digest: &[u8]) -> bool {
     let sig_bytes = p.sig_bytes();
     if sig.len() != sig_bytes {
         return false;
@@ -159,12 +138,50 @@ pub fn slh_verify_parts<const N: usize>(p: &Params, parts: &[&[u8]], sig: &[u8],
     let fors_end = N + p.fors_sig_bytes();
     let pk_seed = block::<N>(pk, 0);
     let pk_root = block::<N>(pk, 1);
-    let r = block::<N>(sig, 0);
-    let digest = super::hash::h_msg_parts::<N>(p, &r, &pk_seed, &pk_root, &[0, ctx.len() as u8], ctx, parts);
     verify_digest!(N, p, pk_seed, pk_root, sig, sig_bytes, fors_end, digest)
 }
 
-/// `M' = toByte(0, 1) ‖ toByte(|ctx|, 1) ‖ ctx ‖ M` (Algorithms 22 and 24).
+/// Algorithm 22 once the context length is checked: `M' = toByte(0, 1) ‖ toByte(|ctx|, 1) ‖ ctx ‖ M`
+/// is hashed piece by piece, `M` where it lies (never copied: the heap used does not grow
+/// with the message).
+#[inline(never)]
+pub(crate) fn sign_message<const N: usize>(p: &Params, m: &[u8], ctx: &[u8], sk: &[u8], addrnd: &[u8; N]) -> Vec<u8> {
+    let sk_prf = block::<N>(sk, 1);
+    let pk_seed = block::<N>(sk, 2);
+    let pk_root = block::<N>(sk, 3);
+    let domain = [0u8, ctx.len() as u8];
+    let mut prf = PrfMsg::<N>::begin(&sk_prf, addrnd);
+    prf.absorb(&domain);
+    prf.absorb(ctx);
+    prf.absorb(m);
+    let r = prf.finish();
+    let mut h = HMsg::<N>::begin(&r, &pk_seed, &pk_root);
+    h.absorb(&domain);
+    h.absorb(ctx);
+    h.absorb(m);
+    let digest = h.finish(p);
+    slh_sign_digest::<N>(p, sk, &r, &digest)
+}
+
+/// Algorithm 24 once the context and signature lengths are checked: `M'` is hashed piece
+/// by piece, `M` where it lies.
+fn verify_message<const N: usize>(p: &Params, m: &[u8], sig: &[u8], ctx: &[u8], pk: &[u8]) -> bool {
+    let pk_seed = block::<N>(pk, 0);
+    let pk_root = block::<N>(pk, 1);
+    let r = block::<N>(sig, 0);
+    let domain = [0u8, ctx.len() as u8];
+    let mut h = HMsg::<N>::begin(&r, &pk_seed, &pk_root);
+    h.absorb(&domain);
+    h.absorb(ctx);
+    h.absorb(m);
+    let digest = h.finish(p);
+    slh_verify_digest::<N>(p, sig, pk, &digest)
+}
+
+/// `M' = toByte(0, 1) ‖ toByte(|ctx|, 1) ‖ ctx ‖ M` (Algorithms 22 and 24), in one buffer. Signing and
+/// verification hash the pieces instead ([`sign_message`], [`verify_message`]); this is kept for the
+/// tests and proofs that compare the hashing of the pieces with that of the whole.
+#[allow(dead_code)]
 pub(crate) fn with_context(m: &[u8], ctx: &[u8]) -> Vec<u8> {
     let mut mp: Vec<u8> = Vec::new();
     mp.push(0);
@@ -192,9 +209,7 @@ pub fn slh_sign<const N: usize>(p: &Params, m: &[u8], ctx: &[u8], sk: &[u8], add
             return Some(shake_sign_ctx::<N>(p, m, ctx, sk, addrnd));
         }
     }
-    // `M'` is hashed where its parts lie, never copied into one buffer: the heap
-    // used does not grow with the message.
-    slh_sign_parts::<N>(p, &[m], ctx, sk, addrnd)
+    Some(sign_message::<N>(p, m, ctx, sk, addrnd))
 }
 
 /// Algorithm 24, `slh_verify` (pure verification).
@@ -217,8 +232,7 @@ pub fn slh_verify<const N: usize>(p: &Params, m: &[u8], sig: &[u8], ctx: &[u8], 
             return shake_verify_ctx::<N>(p, m, ctx, sig, pk);
         }
     }
-    // The message is hashed where it lies, after 0 || |ctx| || ctx: no copy of it.
-    slh_verify_parts::<N>(p, &[m], sig, ctx, pk)
+    verify_message::<N>(p, m, sig, ctx, pk)
 }
 
 shake_only! {

@@ -108,7 +108,7 @@ def multipart.join
   multipart.append_range parts 0#usize i (alloc.vec.Vec.new Std.U8)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Buffer for [u8; N]}::as_mut_slice]:
-    Source: 'src/params.rs', lines 24:4-24:52 -/
+    Source: 'src/params.rs', lines 27:4-27:52 -/
 def ArrayU8N.Insts.Slh_dsaParamsBuffer.as_mut_slice
   {N : Std.Usize} (self : Array Std.U8 N) :
   Result ((Slice Std.U8) × (Slice Std.U8 → Array Std.U8 N))
@@ -116,29 +116,35 @@ def ArrayU8N.Insts.Slh_dsaParamsBuffer.as_mut_slice
   ok (Array.to_slice_mut self)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Buffer for [u8; N]}::as_slice]:
-    Source: 'src/params.rs', lines 23:4-23:40 -/
+    Source: 'src/params.rs', lines 26:4-26:40 -/
 def ArrayU8N.Insts.Slh_dsaParamsBuffer.as_slice
   {N : Std.Usize} (self : Array Std.U8 N) : Result (Slice Std.U8) := do
   ok (Array.to_slice self)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Buffer for [u8; N]}::zeroed]:
-    Source: 'src/params.rs', lines 22:4-22:34 -/
+    Source: 'src/params.rs', lines 25:4-25:34 -/
 def ArrayU8N.Insts.Slh_dsaParamsBuffer.zeroed
   (N : Std.Usize) : Result (Array Std.U8 N) := do
   ok (Array.repeat N 0#u8)
 
+/-- [slh_dsa::params::{impl slh_dsa::params::Buffer for [u8; N]}::LEN]
+    Source: 'src/params.rs', lines 24:4-24:25 -/
+@[global_simps, irreducible]
+def ArrayU8N.Insts.Slh_dsaParamsBuffer.LEN (N : Std.Usize) : Std.Usize := N
+
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::Buffer for [u8; N]}]
-    Source: 'src/params.rs', lines 21:0-25:1 -/
+    Source: 'src/params.rs', lines 23:0-28:1 -/
 @[reducible]
 def ArrayU8N.Insts.Slh_dsaParamsBuffer (N : Std.Usize) : params.Buffer (Array
   Std.U8 N) := {
+  LEN := ok (ArrayU8N.Insts.Slh_dsaParamsBuffer.LEN N)
   zeroed := ArrayU8N.Insts.Slh_dsaParamsBuffer.zeroed N
   as_slice := ArrayU8N.Insts.Slh_dsaParamsBuffer.as_slice
   as_mut_slice := ArrayU8N.Insts.Slh_dsaParamsBuffer.as_mut_slice
 }
 
 /-- [slh_dsa::params::split]:
-    Source: 'src/params.rs', lines 91:0-96:1 -/
+    Source: 'src/params.rs', lines 94:0-99:1 -/
 def params.split
   (addrnd : Option (Slice Std.U8)) : Result (Bool × (Slice Std.U8)) := do
   match addrnd with
@@ -148,7 +154,7 @@ def params.split
   | some r => ok (true, r)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::DerAlgorithm for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}::DER_OID]
-    Source: 'src/params.rs', lines 144:12-144:82; this code is generated from a macro invocation at: 'src/params.rs', lines 222:0-222:122 -/
+    Source: 'src/params.rs', lines 147:12-147:82; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:122 -/
 @[global_simps, irreducible]
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsDerAlgorithm.DER_OID
@@ -156,7 +162,7 @@ def
   const_oid.db.generated.fips205.ID_SLH_DSA_SHA_2_128_S
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::DerAlgorithm for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}]
-    Source: 'src/params.rs', lines 143:8-145:9; this code is generated from a macro invocation at: 'src/params.rs', lines 222:0-222:122 -/
+    Source: 'src/params.rs', lines 146:8-148:9; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:122 -/
 @[reducible]
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsDerAlgorithm
@@ -171,7 +177,7 @@ def
 }
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 7856usize]> for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}::N]
-    Source: 'src/params.rs', lines 152:12-152:51; this code is generated from a macro invocation at: 'src/params.rs', lines 222:0-222:122 -/
+    Source: 'src/params.rs', lines 155:12-155:51; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:122 -/
 @[global_simps, irreducible]
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856.N
@@ -179,7 +185,7 @@ def
   slhdsa.sets.sha2_128s.params.N
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 7856usize]> for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}::with_spki]:
-    Source: 'src/params.rs', lines 213:12-217:13; this code is generated from a macro invocation at: 'src/params.rs', lines 222:0-222:122 -/
+    Source: 'src/params.rs', lines 216:12-220:13; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:122 -/
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856.with_spki
   {T : Type _} {T1 : Type _} (coreopsfunctionFnOnceT1TupleShared0SliceU8TInst :
@@ -196,7 +202,7 @@ def
   coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 7856usize]> for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}::with_pkcs8]:
-    Source: 'src/params.rs', lines 205:12-211:13; this code is generated from a macro invocation at: 'src/params.rs', lines 222:0-222:122 -/
+    Source: 'src/params.rs', lines 208:12-214:13; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:122 -/
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856.with_pkcs8
   {T : Type _} {T1 : Type _} (coreopsfunctionFnOnceT1TupleShared0SliceU8TInst :
@@ -217,7 +223,7 @@ def
   ok out
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 7856usize]> for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}::sig_from]:
-    Source: 'src/params.rs', lines 201:12-203:13; this code is generated from a macro invocation at: 'src/params.rs', lines 222:0-222:122 -/
+    Source: 'src/params.rs', lines 204:12-206:13; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:122 -/
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856.sig_from
   (bytes : Slice Std.U8) (sig : Slice Std.U8) :
@@ -227,7 +233,7 @@ def
   slhdsa.adapter.signature_from p bytes sig
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 7856usize]> for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}::pk_from]:
-    Source: 'src/params.rs', lines 197:12-199:13; this code is generated from a macro invocation at: 'src/params.rs', lines 222:0-222:122 -/
+    Source: 'src/params.rs', lines 200:12-202:13; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:122 -/
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856.pk_from
   (bytes : Slice Std.U8) (pk : Slice Std.U8) :
@@ -245,7 +251,7 @@ def scrub.scrub_stack : Result Unit := do
   ok ()
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 7856usize]> for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}::sk_from]:
-    Source: 'src/params.rs', lines 191:12-195:13; this code is generated from a macro invocation at: 'src/params.rs', lines 222:0-222:122 -/
+    Source: 'src/params.rs', lines 194:12-198:13; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:122 -/
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856.sk_from
   (bytes : Slice Std.U8) (sk : Slice Std.U8) (pk : Slice Std.U8) :
@@ -256,7 +262,7 @@ def
   ok (ok1, sk1, pk1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 7856usize]> for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}::verify]:
-    Source: 'src/params.rs', lines 187:12-189:13; this code is generated from a macro invocation at: 'src/params.rs', lines 222:0-222:122 -/
+    Source: 'src/params.rs', lines 190:12-192:13; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:122 -/
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856.verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -267,7 +273,7 @@ def
   slhdsa.api.verify 16#usize p m sig ctx pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 7856usize]> for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}::verify_internal]:
-    Source: 'src/params.rs', lines 183:12-185:13; this code is generated from a macro invocation at: 'src/params.rs', lines 222:0-222:122 -/
+    Source: 'src/params.rs', lines 186:12-188:13; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:122 -/
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856.verify_internal
   (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Slice Std.U8) :
@@ -277,7 +283,7 @@ def
   slhdsa.slh.slh_verify_internal 16#usize p m sig pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 7856usize]> for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}::sign_internal]:
-    Source: 'src/params.rs', lines 175:12-181:13; this code is generated from a macro invocation at: 'src/params.rs', lines 222:0-222:122 -/
+    Source: 'src/params.rs', lines 178:12-184:13; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:122 -/
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856.sign_internal
   (m : Slice Std.U8) (sk : Slice Std.U8) (addrnd : Option (Slice Std.U8))
@@ -291,7 +297,7 @@ def
   ok sig1
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 7856usize]> for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}::sign]:
-    Source: 'src/params.rs', lines 166:12-173:13; this code is generated from a macro invocation at: 'src/params.rs', lines 222:0-222:122 -/
+    Source: 'src/params.rs', lines 169:12-176:13; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:122 -/
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856.sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Slice Std.U8)
@@ -305,7 +311,7 @@ def
   ok (ok1, sig1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 7856usize]> for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}::keygen_seeds]:
-    Source: 'src/params.rs', lines 159:12-164:13; this code is generated from a macro invocation at: 'src/params.rs', lines 222:0-222:122 -/
+    Source: 'src/params.rs', lines 162:12-167:13; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:122 -/
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856.keygen_seeds
   (sk_seed : Slice Std.U8) (sk_prf : Slice Std.U8) (pk_seed : Slice Std.U8)
@@ -319,7 +325,7 @@ def
   ok (sk1, pk1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 7856usize]> for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}::keygen]:
-    Source: 'src/params.rs', lines 154:12-157:13; this code is generated from a macro invocation at: 'src/params.rs', lines 222:0-222:122 -/
+    Source: 'src/params.rs', lines 157:12-160:13; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:122 -/
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856.keygen
   (seeds : Slice Std.U8) (sk : Slice Std.U8) (pk : Slice Std.U8) :
@@ -331,7 +337,7 @@ def
   ok (sk1, pk1)
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::SignatureStorage<[u8; 7856usize]> for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}]
-    Source: 'src/params.rs', lines 149:8-149:89; this code is generated from a macro invocation at: 'src/params.rs', lines 222:0-222:122 -/
+    Source: 'src/params.rs', lines 152:8-152:89; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:122 -/
 @[reducible]
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsSignatureStorageArrayU87856
@@ -347,7 +353,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::VerifyingKeyStorage<[u8; 32usize]> for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}]
-    Source: 'src/params.rs', lines 148:8-148:90; this code is generated from a macro invocation at: 'src/params.rs', lines 222:0-222:122 -/
+    Source: 'src/params.rs', lines 151:8-151:90; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:122 -/
 @[reducible]
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsVerifyingKeyStorageArrayU832
@@ -363,7 +369,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::SigningKeyStorage<[u8; 64usize]> for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}]
-    Source: 'src/params.rs', lines 147:8-147:88; this code is generated from a macro invocation at: 'src/params.rs', lines 222:0-222:122 -/
+    Source: 'src/params.rs', lines 150:8-150:88; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:122 -/
 @[reducible]
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsSigningKeyStorageArrayU864
@@ -379,7 +385,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 7856usize]> for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}]
-    Source: 'src/params.rs', lines 151:8-218:9; this code is generated from a macro invocation at: 'src/params.rs', lines 222:0-222:122 -/
+    Source: 'src/params.rs', lines 154:8-221:9; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:122 -/
 @[reducible]
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856
@@ -429,7 +435,7 @@ def
 }
 
 /-- [slh_dsa::params::{impl slh_dsa::params::DerAlgorithm for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::DER_OID]
-    Source: 'src/params.rs', lines 144:12-144:82; this code is generated from a macro invocation at: 'src/params.rs', lines 223:0-223:123 -/
+    Source: 'src/params.rs', lines 147:12-147:82; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:123 -/
 @[global_simps, irreducible]
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsDerAlgorithm.DER_OID
@@ -437,7 +443,7 @@ def
   const_oid.db.generated.fips205.ID_SLH_DSA_SHA_2_128_F
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::DerAlgorithm for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}]
-    Source: 'src/params.rs', lines 143:8-145:9; this code is generated from a macro invocation at: 'src/params.rs', lines 223:0-223:123 -/
+    Source: 'src/params.rs', lines 146:8-148:9; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:123 -/
 @[reducible]
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsDerAlgorithm
@@ -453,7 +459,7 @@ def
 }
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 17088usize]> for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::N]
-    Source: 'src/params.rs', lines 152:12-152:51; this code is generated from a macro invocation at: 'src/params.rs', lines 223:0-223:123 -/
+    Source: 'src/params.rs', lines 155:12-155:51; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:123 -/
 @[global_simps, irreducible]
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088.N
@@ -461,7 +467,7 @@ def
   slhdsa.sets.sha2_128f.params.N
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 17088usize]> for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::with_spki]:
-    Source: 'src/params.rs', lines 213:12-217:13; this code is generated from a macro invocation at: 'src/params.rs', lines 223:0-223:123 -/
+    Source: 'src/params.rs', lines 216:12-220:13; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:123 -/
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088.with_spki
   {T : Type _} {T1 : Type _} (coreopsfunctionFnOnceT1TupleShared0SliceU8TInst :
@@ -478,7 +484,7 @@ def
   coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 17088usize]> for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::with_pkcs8]:
-    Source: 'src/params.rs', lines 205:12-211:13; this code is generated from a macro invocation at: 'src/params.rs', lines 223:0-223:123 -/
+    Source: 'src/params.rs', lines 208:12-214:13; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:123 -/
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088.with_pkcs8
   {T : Type _} {T1 : Type _} (coreopsfunctionFnOnceT1TupleShared0SliceU8TInst :
@@ -499,7 +505,7 @@ def
   ok out
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 17088usize]> for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::sig_from]:
-    Source: 'src/params.rs', lines 201:12-203:13; this code is generated from a macro invocation at: 'src/params.rs', lines 223:0-223:123 -/
+    Source: 'src/params.rs', lines 204:12-206:13; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:123 -/
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088.sig_from
   (bytes : Slice Std.U8) (sig : Slice Std.U8) :
@@ -509,7 +515,7 @@ def
   slhdsa.adapter.signature_from p bytes sig
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 17088usize]> for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::pk_from]:
-    Source: 'src/params.rs', lines 197:12-199:13; this code is generated from a macro invocation at: 'src/params.rs', lines 223:0-223:123 -/
+    Source: 'src/params.rs', lines 200:12-202:13; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:123 -/
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088.pk_from
   (bytes : Slice Std.U8) (pk : Slice Std.U8) :
@@ -518,7 +524,7 @@ def
   slhdsa.encoding.public_key_from bytes pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 17088usize]> for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::sk_from]:
-    Source: 'src/params.rs', lines 191:12-195:13; this code is generated from a macro invocation at: 'src/params.rs', lines 223:0-223:123 -/
+    Source: 'src/params.rs', lines 194:12-198:13; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:123 -/
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088.sk_from
   (bytes : Slice Std.U8) (sk : Slice Std.U8) (pk : Slice Std.U8) :
@@ -529,7 +535,7 @@ def
   ok (ok1, sk1, pk1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 17088usize]> for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::verify]:
-    Source: 'src/params.rs', lines 187:12-189:13; this code is generated from a macro invocation at: 'src/params.rs', lines 223:0-223:123 -/
+    Source: 'src/params.rs', lines 190:12-192:13; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:123 -/
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088.verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -540,7 +546,7 @@ def
   slhdsa.api.verify 16#usize p m sig ctx pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 17088usize]> for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::verify_internal]:
-    Source: 'src/params.rs', lines 183:12-185:13; this code is generated from a macro invocation at: 'src/params.rs', lines 223:0-223:123 -/
+    Source: 'src/params.rs', lines 186:12-188:13; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:123 -/
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088.verify_internal
   (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Slice Std.U8) :
@@ -550,7 +556,7 @@ def
   slhdsa.slh.slh_verify_internal 16#usize p m sig pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 17088usize]> for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::sign_internal]:
-    Source: 'src/params.rs', lines 175:12-181:13; this code is generated from a macro invocation at: 'src/params.rs', lines 223:0-223:123 -/
+    Source: 'src/params.rs', lines 178:12-184:13; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:123 -/
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088.sign_internal
   (m : Slice Std.U8) (sk : Slice Std.U8) (addrnd : Option (Slice Std.U8))
@@ -564,7 +570,7 @@ def
   ok sig1
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 17088usize]> for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::sign]:
-    Source: 'src/params.rs', lines 166:12-173:13; this code is generated from a macro invocation at: 'src/params.rs', lines 223:0-223:123 -/
+    Source: 'src/params.rs', lines 169:12-176:13; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:123 -/
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088.sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Slice Std.U8)
@@ -578,7 +584,7 @@ def
   ok (ok1, sig1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 17088usize]> for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::keygen_seeds]:
-    Source: 'src/params.rs', lines 159:12-164:13; this code is generated from a macro invocation at: 'src/params.rs', lines 223:0-223:123 -/
+    Source: 'src/params.rs', lines 162:12-167:13; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:123 -/
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088.keygen_seeds
   (sk_seed : Slice Std.U8) (sk_prf : Slice Std.U8) (pk_seed : Slice Std.U8)
@@ -592,7 +598,7 @@ def
   ok (sk1, pk1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 17088usize]> for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::keygen]:
-    Source: 'src/params.rs', lines 154:12-157:13; this code is generated from a macro invocation at: 'src/params.rs', lines 223:0-223:123 -/
+    Source: 'src/params.rs', lines 157:12-160:13; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:123 -/
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088.keygen
   (seeds : Slice Std.U8) (sk : Slice Std.U8) (pk : Slice Std.U8) :
@@ -604,7 +610,7 @@ def
   ok (sk1, pk1)
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::SignatureStorage<[u8; 17088usize]> for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}]
-    Source: 'src/params.rs', lines 149:8-149:89; this code is generated from a macro invocation at: 'src/params.rs', lines 223:0-223:123 -/
+    Source: 'src/params.rs', lines 152:8-152:89; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:123 -/
 @[reducible]
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsSignatureStorageArrayU817088
@@ -621,7 +627,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::VerifyingKeyStorage<[u8; 32usize]> for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}]
-    Source: 'src/params.rs', lines 148:8-148:90; this code is generated from a macro invocation at: 'src/params.rs', lines 223:0-223:123 -/
+    Source: 'src/params.rs', lines 151:8-151:90; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:123 -/
 @[reducible]
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsVerifyingKeyStorageArrayU832
@@ -637,7 +643,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::SigningKeyStorage<[u8; 64usize]> for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}]
-    Source: 'src/params.rs', lines 147:8-147:88; this code is generated from a macro invocation at: 'src/params.rs', lines 223:0-223:123 -/
+    Source: 'src/params.rs', lines 150:8-150:88; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:123 -/
 @[reducible]
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsSigningKeyStorageArrayU864
@@ -653,7 +659,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 17088usize]> for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}]
-    Source: 'src/params.rs', lines 151:8-218:9; this code is generated from a macro invocation at: 'src/params.rs', lines 223:0-223:123 -/
+    Source: 'src/params.rs', lines 154:8-221:9; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:123 -/
 @[reducible]
 def
   params.Sha2L1UIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088
@@ -704,7 +710,7 @@ def
 }
 
 /-- [slh_dsa::params::{impl slh_dsa::params::DerAlgorithm for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::DER_OID]
-    Source: 'src/params.rs', lines 144:12-144:82; this code is generated from a macro invocation at: 'src/params.rs', lines 224:0-224:124 -/
+    Source: 'src/params.rs', lines 147:12-147:82; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:124 -/
 @[global_simps, irreducible]
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsDerAlgorithm.DER_OID
@@ -712,7 +718,7 @@ def
   const_oid.db.generated.fips205.ID_SLH_DSA_SHA_2_192_S
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::DerAlgorithm for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}]
-    Source: 'src/params.rs', lines 143:8-145:9; this code is generated from a macro invocation at: 'src/params.rs', lines 224:0-224:124 -/
+    Source: 'src/params.rs', lines 146:8-148:9; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:124 -/
 @[reducible]
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsDerAlgorithm
@@ -728,7 +734,7 @@ def
 }
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 16224usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::N]
-    Source: 'src/params.rs', lines 152:12-152:51; this code is generated from a macro invocation at: 'src/params.rs', lines 224:0-224:124 -/
+    Source: 'src/params.rs', lines 155:12-155:51; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:124 -/
 @[global_simps, irreducible]
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224.N
@@ -736,7 +742,7 @@ def
   slhdsa.sets.sha2_192s.params.N
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 16224usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::with_spki]:
-    Source: 'src/params.rs', lines 213:12-217:13; this code is generated from a macro invocation at: 'src/params.rs', lines 224:0-224:124 -/
+    Source: 'src/params.rs', lines 216:12-220:13; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:124 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224.with_spki
   {T : Type _} {T1 : Type _} (coreopsfunctionFnOnceT1TupleShared0SliceU8TInst :
@@ -753,7 +759,7 @@ def
   coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 16224usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::with_pkcs8]:
-    Source: 'src/params.rs', lines 205:12-211:13; this code is generated from a macro invocation at: 'src/params.rs', lines 224:0-224:124 -/
+    Source: 'src/params.rs', lines 208:12-214:13; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:124 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224.with_pkcs8
   {T : Type _} {T1 : Type _} (coreopsfunctionFnOnceT1TupleShared0SliceU8TInst :
@@ -774,7 +780,7 @@ def
   ok out
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 16224usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::sig_from]:
-    Source: 'src/params.rs', lines 201:12-203:13; this code is generated from a macro invocation at: 'src/params.rs', lines 224:0-224:124 -/
+    Source: 'src/params.rs', lines 204:12-206:13; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:124 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224.sig_from
   (bytes : Slice Std.U8) (sig : Slice Std.U8) :
@@ -784,7 +790,7 @@ def
   slhdsa.adapter.signature_from p bytes sig
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 16224usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::pk_from]:
-    Source: 'src/params.rs', lines 197:12-199:13; this code is generated from a macro invocation at: 'src/params.rs', lines 224:0-224:124 -/
+    Source: 'src/params.rs', lines 200:12-202:13; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:124 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224.pk_from
   (bytes : Slice Std.U8) (pk : Slice Std.U8) :
@@ -793,7 +799,7 @@ def
   slhdsa.encoding.public_key_from bytes pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 16224usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::sk_from]:
-    Source: 'src/params.rs', lines 191:12-195:13; this code is generated from a macro invocation at: 'src/params.rs', lines 224:0-224:124 -/
+    Source: 'src/params.rs', lines 194:12-198:13; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:124 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224.sk_from
   (bytes : Slice Std.U8) (sk : Slice Std.U8) (pk : Slice Std.U8) :
@@ -804,7 +810,7 @@ def
   ok (ok1, sk1, pk1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 16224usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::verify]:
-    Source: 'src/params.rs', lines 187:12-189:13; this code is generated from a macro invocation at: 'src/params.rs', lines 224:0-224:124 -/
+    Source: 'src/params.rs', lines 190:12-192:13; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:124 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224.verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -815,7 +821,7 @@ def
   slhdsa.api.verify 24#usize p m sig ctx pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 16224usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::verify_internal]:
-    Source: 'src/params.rs', lines 183:12-185:13; this code is generated from a macro invocation at: 'src/params.rs', lines 224:0-224:124 -/
+    Source: 'src/params.rs', lines 186:12-188:13; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:124 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224.verify_internal
   (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Slice Std.U8) :
@@ -825,7 +831,7 @@ def
   slhdsa.slh.slh_verify_internal 24#usize p m sig pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 16224usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::sign_internal]:
-    Source: 'src/params.rs', lines 175:12-181:13; this code is generated from a macro invocation at: 'src/params.rs', lines 224:0-224:124 -/
+    Source: 'src/params.rs', lines 178:12-184:13; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:124 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224.sign_internal
   (m : Slice Std.U8) (sk : Slice Std.U8) (addrnd : Option (Slice Std.U8))
@@ -839,7 +845,7 @@ def
   ok sig1
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 16224usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::sign]:
-    Source: 'src/params.rs', lines 166:12-173:13; this code is generated from a macro invocation at: 'src/params.rs', lines 224:0-224:124 -/
+    Source: 'src/params.rs', lines 169:12-176:13; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:124 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224.sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Slice Std.U8)
@@ -853,7 +859,7 @@ def
   ok (ok1, sig1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 16224usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::keygen_seeds]:
-    Source: 'src/params.rs', lines 159:12-164:13; this code is generated from a macro invocation at: 'src/params.rs', lines 224:0-224:124 -/
+    Source: 'src/params.rs', lines 162:12-167:13; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:124 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224.keygen_seeds
   (sk_seed : Slice Std.U8) (sk_prf : Slice Std.U8) (pk_seed : Slice Std.U8)
@@ -867,7 +873,7 @@ def
   ok (sk1, pk1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 16224usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::keygen]:
-    Source: 'src/params.rs', lines 154:12-157:13; this code is generated from a macro invocation at: 'src/params.rs', lines 224:0-224:124 -/
+    Source: 'src/params.rs', lines 157:12-160:13; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:124 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224.keygen
   (seeds : Slice Std.U8) (sk : Slice Std.U8) (pk : Slice Std.U8) :
@@ -879,7 +885,7 @@ def
   ok (sk1, pk1)
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::SignatureStorage<[u8; 16224usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}]
-    Source: 'src/params.rs', lines 149:8-149:89; this code is generated from a macro invocation at: 'src/params.rs', lines 224:0-224:124 -/
+    Source: 'src/params.rs', lines 152:8-152:89; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:124 -/
 @[reducible]
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsSignatureStorageArrayU816224
@@ -896,7 +902,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::VerifyingKeyStorage<[u8; 48usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}]
-    Source: 'src/params.rs', lines 148:8-148:90; this code is generated from a macro invocation at: 'src/params.rs', lines 224:0-224:124 -/
+    Source: 'src/params.rs', lines 151:8-151:90; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:124 -/
 @[reducible]
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsVerifyingKeyStorageArrayU848
@@ -912,7 +918,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::SigningKeyStorage<[u8; 96usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}]
-    Source: 'src/params.rs', lines 147:8-147:88; this code is generated from a macro invocation at: 'src/params.rs', lines 224:0-224:124 -/
+    Source: 'src/params.rs', lines 150:8-150:88; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:124 -/
 @[reducible]
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsSigningKeyStorageArrayU896
@@ -928,7 +934,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 16224usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}]
-    Source: 'src/params.rs', lines 151:8-218:9; this code is generated from a macro invocation at: 'src/params.rs', lines 224:0-224:124 -/
+    Source: 'src/params.rs', lines 154:8-221:9; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:124 -/
 @[reducible]
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224
@@ -979,7 +985,7 @@ def
 }
 
 /-- [slh_dsa::params::{impl slh_dsa::params::DerAlgorithm for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::DER_OID]
-    Source: 'src/params.rs', lines 144:12-144:82; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:124 -/
+    Source: 'src/params.rs', lines 147:12-147:82; this code is generated from a macro invocation at: 'src/params.rs', lines 228:0-228:124 -/
 @[global_simps, irreducible]
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsDerAlgorithm.DER_OID
@@ -987,7 +993,7 @@ def
   const_oid.db.generated.fips205.ID_SLH_DSA_SHA_2_192_F
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::DerAlgorithm for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}]
-    Source: 'src/params.rs', lines 143:8-145:9; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:124 -/
+    Source: 'src/params.rs', lines 146:8-148:9; this code is generated from a macro invocation at: 'src/params.rs', lines 228:0-228:124 -/
 @[reducible]
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsDerAlgorithm
@@ -1003,7 +1009,7 @@ def
 }
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 35664usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::N]
-    Source: 'src/params.rs', lines 152:12-152:51; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:124 -/
+    Source: 'src/params.rs', lines 155:12-155:51; this code is generated from a macro invocation at: 'src/params.rs', lines 228:0-228:124 -/
 @[global_simps, irreducible]
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664.N
@@ -1011,7 +1017,7 @@ def
   slhdsa.sets.sha2_192f.params.N
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 35664usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::with_spki]:
-    Source: 'src/params.rs', lines 213:12-217:13; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:124 -/
+    Source: 'src/params.rs', lines 216:12-220:13; this code is generated from a macro invocation at: 'src/params.rs', lines 228:0-228:124 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664.with_spki
   {T : Type _} {T1 : Type _} (coreopsfunctionFnOnceT1TupleShared0SliceU8TInst :
@@ -1028,7 +1034,7 @@ def
   coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 35664usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::with_pkcs8]:
-    Source: 'src/params.rs', lines 205:12-211:13; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:124 -/
+    Source: 'src/params.rs', lines 208:12-214:13; this code is generated from a macro invocation at: 'src/params.rs', lines 228:0-228:124 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664.with_pkcs8
   {T : Type _} {T1 : Type _} (coreopsfunctionFnOnceT1TupleShared0SliceU8TInst :
@@ -1049,7 +1055,7 @@ def
   ok out
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 35664usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::sig_from]:
-    Source: 'src/params.rs', lines 201:12-203:13; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:124 -/
+    Source: 'src/params.rs', lines 204:12-206:13; this code is generated from a macro invocation at: 'src/params.rs', lines 228:0-228:124 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664.sig_from
   (bytes : Slice Std.U8) (sig : Slice Std.U8) :
@@ -1059,7 +1065,7 @@ def
   slhdsa.adapter.signature_from p bytes sig
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 35664usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::pk_from]:
-    Source: 'src/params.rs', lines 197:12-199:13; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:124 -/
+    Source: 'src/params.rs', lines 200:12-202:13; this code is generated from a macro invocation at: 'src/params.rs', lines 228:0-228:124 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664.pk_from
   (bytes : Slice Std.U8) (pk : Slice Std.U8) :
@@ -1068,7 +1074,7 @@ def
   slhdsa.encoding.public_key_from bytes pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 35664usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::sk_from]:
-    Source: 'src/params.rs', lines 191:12-195:13; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:124 -/
+    Source: 'src/params.rs', lines 194:12-198:13; this code is generated from a macro invocation at: 'src/params.rs', lines 228:0-228:124 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664.sk_from
   (bytes : Slice Std.U8) (sk : Slice Std.U8) (pk : Slice Std.U8) :
@@ -1079,7 +1085,7 @@ def
   ok (ok1, sk1, pk1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 35664usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::verify]:
-    Source: 'src/params.rs', lines 187:12-189:13; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:124 -/
+    Source: 'src/params.rs', lines 190:12-192:13; this code is generated from a macro invocation at: 'src/params.rs', lines 228:0-228:124 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664.verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -1090,7 +1096,7 @@ def
   slhdsa.api.verify 24#usize p m sig ctx pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 35664usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::verify_internal]:
-    Source: 'src/params.rs', lines 183:12-185:13; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:124 -/
+    Source: 'src/params.rs', lines 186:12-188:13; this code is generated from a macro invocation at: 'src/params.rs', lines 228:0-228:124 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664.verify_internal
   (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Slice Std.U8) :
@@ -1100,7 +1106,7 @@ def
   slhdsa.slh.slh_verify_internal 24#usize p m sig pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 35664usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::sign_internal]:
-    Source: 'src/params.rs', lines 175:12-181:13; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:124 -/
+    Source: 'src/params.rs', lines 178:12-184:13; this code is generated from a macro invocation at: 'src/params.rs', lines 228:0-228:124 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664.sign_internal
   (m : Slice Std.U8) (sk : Slice Std.U8) (addrnd : Option (Slice Std.U8))
@@ -1114,7 +1120,7 @@ def
   ok sig1
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 35664usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::sign]:
-    Source: 'src/params.rs', lines 166:12-173:13; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:124 -/
+    Source: 'src/params.rs', lines 169:12-176:13; this code is generated from a macro invocation at: 'src/params.rs', lines 228:0-228:124 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664.sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Slice Std.U8)
@@ -1128,7 +1134,7 @@ def
   ok (ok1, sig1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 35664usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::keygen_seeds]:
-    Source: 'src/params.rs', lines 159:12-164:13; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:124 -/
+    Source: 'src/params.rs', lines 162:12-167:13; this code is generated from a macro invocation at: 'src/params.rs', lines 228:0-228:124 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664.keygen_seeds
   (sk_seed : Slice Std.U8) (sk_prf : Slice Std.U8) (pk_seed : Slice Std.U8)
@@ -1142,7 +1148,7 @@ def
   ok (sk1, pk1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 35664usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::keygen]:
-    Source: 'src/params.rs', lines 154:12-157:13; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:124 -/
+    Source: 'src/params.rs', lines 157:12-160:13; this code is generated from a macro invocation at: 'src/params.rs', lines 228:0-228:124 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664.keygen
   (seeds : Slice Std.U8) (sk : Slice Std.U8) (pk : Slice Std.U8) :
@@ -1154,7 +1160,7 @@ def
   ok (sk1, pk1)
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::SignatureStorage<[u8; 35664usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}]
-    Source: 'src/params.rs', lines 149:8-149:89; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:124 -/
+    Source: 'src/params.rs', lines 152:8-152:89; this code is generated from a macro invocation at: 'src/params.rs', lines 228:0-228:124 -/
 @[reducible]
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsSignatureStorageArrayU835664
@@ -1171,7 +1177,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::VerifyingKeyStorage<[u8; 48usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}]
-    Source: 'src/params.rs', lines 148:8-148:90; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:124 -/
+    Source: 'src/params.rs', lines 151:8-151:90; this code is generated from a macro invocation at: 'src/params.rs', lines 228:0-228:124 -/
 @[reducible]
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsVerifyingKeyStorageArrayU848
@@ -1187,7 +1193,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::SigningKeyStorage<[u8; 96usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}]
-    Source: 'src/params.rs', lines 147:8-147:88; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:124 -/
+    Source: 'src/params.rs', lines 150:8-150:88; this code is generated from a macro invocation at: 'src/params.rs', lines 228:0-228:124 -/
 @[reducible]
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsSigningKeyStorageArrayU896
@@ -1203,7 +1209,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 35664usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}]
-    Source: 'src/params.rs', lines 151:8-218:9; this code is generated from a macro invocation at: 'src/params.rs', lines 225:0-225:124 -/
+    Source: 'src/params.rs', lines 154:8-221:9; this code is generated from a macro invocation at: 'src/params.rs', lines 228:0-228:124 -/
 @[reducible]
 def
   params.Sha2L35UIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664
@@ -1254,7 +1260,7 @@ def
 }
 
 /-- [slh_dsa::params::{impl slh_dsa::params::DerAlgorithm for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::DER_OID]
-    Source: 'src/params.rs', lines 144:12-144:82; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:125 -/
+    Source: 'src/params.rs', lines 147:12-147:82; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:125 -/
 @[global_simps, irreducible]
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsDerAlgorithm.DER_OID
@@ -1262,7 +1268,7 @@ def
   const_oid.db.generated.fips205.ID_SLH_DSA_SHA_2_256_S
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::DerAlgorithm for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}]
-    Source: 'src/params.rs', lines 143:8-145:9; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:125 -/
+    Source: 'src/params.rs', lines 146:8-148:9; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:125 -/
 @[reducible]
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsDerAlgorithm
@@ -1278,7 +1284,7 @@ def
 }
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 29792usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::N]
-    Source: 'src/params.rs', lines 152:12-152:51; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:125 -/
+    Source: 'src/params.rs', lines 155:12-155:51; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:125 -/
 @[global_simps, irreducible]
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792.N
@@ -1286,7 +1292,7 @@ def
   slhdsa.sets.sha2_256s.params.N
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 29792usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::with_spki]:
-    Source: 'src/params.rs', lines 213:12-217:13; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:125 -/
+    Source: 'src/params.rs', lines 216:12-220:13; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:125 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792.with_spki
   {T : Type _} {T1 : Type _} (coreopsfunctionFnOnceT1TupleShared0SliceU8TInst :
@@ -1303,7 +1309,7 @@ def
   coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 29792usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::with_pkcs8]:
-    Source: 'src/params.rs', lines 205:12-211:13; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:125 -/
+    Source: 'src/params.rs', lines 208:12-214:13; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:125 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792.with_pkcs8
   {T : Type _} {T1 : Type _} (coreopsfunctionFnOnceT1TupleShared0SliceU8TInst :
@@ -1324,7 +1330,7 @@ def
   ok out
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 29792usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::sig_from]:
-    Source: 'src/params.rs', lines 201:12-203:13; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:125 -/
+    Source: 'src/params.rs', lines 204:12-206:13; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:125 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792.sig_from
   (bytes : Slice Std.U8) (sig : Slice Std.U8) :
@@ -1334,7 +1340,7 @@ def
   slhdsa.adapter.signature_from p bytes sig
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 29792usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::pk_from]:
-    Source: 'src/params.rs', lines 197:12-199:13; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:125 -/
+    Source: 'src/params.rs', lines 200:12-202:13; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:125 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792.pk_from
   (bytes : Slice Std.U8) (pk : Slice Std.U8) :
@@ -1343,7 +1349,7 @@ def
   slhdsa.encoding.public_key_from bytes pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 29792usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::sk_from]:
-    Source: 'src/params.rs', lines 191:12-195:13; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:125 -/
+    Source: 'src/params.rs', lines 194:12-198:13; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:125 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792.sk_from
   (bytes : Slice Std.U8) (sk : Slice Std.U8) (pk : Slice Std.U8) :
@@ -1354,7 +1360,7 @@ def
   ok (ok1, sk1, pk1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 29792usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::verify]:
-    Source: 'src/params.rs', lines 187:12-189:13; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:125 -/
+    Source: 'src/params.rs', lines 190:12-192:13; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:125 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792.verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -1365,7 +1371,7 @@ def
   slhdsa.api.verify 32#usize p m sig ctx pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 29792usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::verify_internal]:
-    Source: 'src/params.rs', lines 183:12-185:13; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:125 -/
+    Source: 'src/params.rs', lines 186:12-188:13; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:125 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792.verify_internal
   (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Slice Std.U8) :
@@ -1375,7 +1381,7 @@ def
   slhdsa.slh.slh_verify_internal 32#usize p m sig pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 29792usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::sign_internal]:
-    Source: 'src/params.rs', lines 175:12-181:13; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:125 -/
+    Source: 'src/params.rs', lines 178:12-184:13; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:125 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792.sign_internal
   (m : Slice Std.U8) (sk : Slice Std.U8) (addrnd : Option (Slice Std.U8))
@@ -1389,7 +1395,7 @@ def
   ok sig1
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 29792usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::sign]:
-    Source: 'src/params.rs', lines 166:12-173:13; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:125 -/
+    Source: 'src/params.rs', lines 169:12-176:13; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:125 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792.sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Slice Std.U8)
@@ -1403,7 +1409,7 @@ def
   ok (ok1, sig1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 29792usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::keygen_seeds]:
-    Source: 'src/params.rs', lines 159:12-164:13; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:125 -/
+    Source: 'src/params.rs', lines 162:12-167:13; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:125 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792.keygen_seeds
   (sk_seed : Slice Std.U8) (sk_prf : Slice Std.U8) (pk_seed : Slice Std.U8)
@@ -1417,7 +1423,7 @@ def
   ok (sk1, pk1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 29792usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::keygen]:
-    Source: 'src/params.rs', lines 154:12-157:13; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:125 -/
+    Source: 'src/params.rs', lines 157:12-160:13; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:125 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792.keygen
   (seeds : Slice Std.U8) (sk : Slice Std.U8) (pk : Slice Std.U8) :
@@ -1429,7 +1435,7 @@ def
   ok (sk1, pk1)
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::SignatureStorage<[u8; 29792usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}]
-    Source: 'src/params.rs', lines 149:8-149:89; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:125 -/
+    Source: 'src/params.rs', lines 152:8-152:89; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:125 -/
 @[reducible]
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsSignatureStorageArrayU829792
@@ -1446,7 +1452,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::VerifyingKeyStorage<[u8; 64usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}]
-    Source: 'src/params.rs', lines 148:8-148:90; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:125 -/
+    Source: 'src/params.rs', lines 151:8-151:90; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:125 -/
 @[reducible]
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsVerifyingKeyStorageArrayU864
@@ -1463,7 +1469,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::SigningKeyStorage<[u8; 128usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}]
-    Source: 'src/params.rs', lines 147:8-147:88; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:125 -/
+    Source: 'src/params.rs', lines 150:8-150:88; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:125 -/
 @[reducible]
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsSigningKeyStorageArrayU8128
@@ -1480,7 +1486,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 29792usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}]
-    Source: 'src/params.rs', lines 151:8-218:9; this code is generated from a macro invocation at: 'src/params.rs', lines 226:0-226:125 -/
+    Source: 'src/params.rs', lines 154:8-221:9; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:125 -/
 @[reducible]
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792
@@ -1531,7 +1537,7 @@ def
 }
 
 /-- [slh_dsa::params::{impl slh_dsa::params::DerAlgorithm for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}::DER_OID]
-    Source: 'src/params.rs', lines 144:12-144:82; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:125 -/
+    Source: 'src/params.rs', lines 147:12-147:82; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:125 -/
 @[global_simps, irreducible]
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsDerAlgorithm.DER_OID
@@ -1539,7 +1545,7 @@ def
   const_oid.db.generated.fips205.ID_SLH_DSA_SHA_2_256_F
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::DerAlgorithm for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}]
-    Source: 'src/params.rs', lines 143:8-145:9; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:125 -/
+    Source: 'src/params.rs', lines 146:8-148:9; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:125 -/
 @[reducible]
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsDerAlgorithm
@@ -1555,7 +1561,7 @@ def
 }
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 49856usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}::N]
-    Source: 'src/params.rs', lines 152:12-152:51; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:125 -/
+    Source: 'src/params.rs', lines 155:12-155:51; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:125 -/
 @[global_simps, irreducible]
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856.N
@@ -1563,7 +1569,7 @@ def
   slhdsa.sets.sha2_256f.params.N
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 49856usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}::with_spki]:
-    Source: 'src/params.rs', lines 213:12-217:13; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:125 -/
+    Source: 'src/params.rs', lines 216:12-220:13; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:125 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856.with_spki
   {T : Type _} {T1 : Type _} (coreopsfunctionFnOnceT1TupleShared0SliceU8TInst :
@@ -1580,7 +1586,7 @@ def
   coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 49856usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}::with_pkcs8]:
-    Source: 'src/params.rs', lines 205:12-211:13; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:125 -/
+    Source: 'src/params.rs', lines 208:12-214:13; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:125 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856.with_pkcs8
   {T : Type _} {T1 : Type _} (coreopsfunctionFnOnceT1TupleShared0SliceU8TInst :
@@ -1601,7 +1607,7 @@ def
   ok out
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 49856usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}::sig_from]:
-    Source: 'src/params.rs', lines 201:12-203:13; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:125 -/
+    Source: 'src/params.rs', lines 204:12-206:13; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:125 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856.sig_from
   (bytes : Slice Std.U8) (sig : Slice Std.U8) :
@@ -1611,7 +1617,7 @@ def
   slhdsa.adapter.signature_from p bytes sig
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 49856usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}::pk_from]:
-    Source: 'src/params.rs', lines 197:12-199:13; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:125 -/
+    Source: 'src/params.rs', lines 200:12-202:13; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:125 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856.pk_from
   (bytes : Slice Std.U8) (pk : Slice Std.U8) :
@@ -1620,7 +1626,7 @@ def
   slhdsa.encoding.public_key_from bytes pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 49856usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}::sk_from]:
-    Source: 'src/params.rs', lines 191:12-195:13; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:125 -/
+    Source: 'src/params.rs', lines 194:12-198:13; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:125 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856.sk_from
   (bytes : Slice Std.U8) (sk : Slice Std.U8) (pk : Slice Std.U8) :
@@ -1631,7 +1637,7 @@ def
   ok (ok1, sk1, pk1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 49856usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}::verify]:
-    Source: 'src/params.rs', lines 187:12-189:13; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:125 -/
+    Source: 'src/params.rs', lines 190:12-192:13; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:125 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856.verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -1642,7 +1648,7 @@ def
   slhdsa.api.verify 32#usize p m sig ctx pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 49856usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}::verify_internal]:
-    Source: 'src/params.rs', lines 183:12-185:13; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:125 -/
+    Source: 'src/params.rs', lines 186:12-188:13; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:125 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856.verify_internal
   (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Slice Std.U8) :
@@ -1652,7 +1658,7 @@ def
   slhdsa.slh.slh_verify_internal 32#usize p m sig pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 49856usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}::sign_internal]:
-    Source: 'src/params.rs', lines 175:12-181:13; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:125 -/
+    Source: 'src/params.rs', lines 178:12-184:13; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:125 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856.sign_internal
   (m : Slice Std.U8) (sk : Slice Std.U8) (addrnd : Option (Slice Std.U8))
@@ -1666,7 +1672,7 @@ def
   ok sig1
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 49856usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}::sign]:
-    Source: 'src/params.rs', lines 166:12-173:13; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:125 -/
+    Source: 'src/params.rs', lines 169:12-176:13; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:125 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856.sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Slice Std.U8)
@@ -1680,7 +1686,7 @@ def
   ok (ok1, sig1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 49856usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}::keygen_seeds]:
-    Source: 'src/params.rs', lines 159:12-164:13; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:125 -/
+    Source: 'src/params.rs', lines 162:12-167:13; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:125 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856.keygen_seeds
   (sk_seed : Slice Std.U8) (sk_prf : Slice Std.U8) (pk_seed : Slice Std.U8)
@@ -1694,7 +1700,7 @@ def
   ok (sk1, pk1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 49856usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}::keygen]:
-    Source: 'src/params.rs', lines 154:12-157:13; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:125 -/
+    Source: 'src/params.rs', lines 157:12-160:13; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:125 -/
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856.keygen
   (seeds : Slice Std.U8) (sk : Slice Std.U8) (pk : Slice Std.U8) :
@@ -1706,7 +1712,7 @@ def
   ok (sk1, pk1)
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::SignatureStorage<[u8; 49856usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}]
-    Source: 'src/params.rs', lines 149:8-149:89; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:125 -/
+    Source: 'src/params.rs', lines 152:8-152:89; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:125 -/
 @[reducible]
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsSignatureStorageArrayU849856
@@ -1723,7 +1729,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::VerifyingKeyStorage<[u8; 64usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}]
-    Source: 'src/params.rs', lines 148:8-148:90; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:125 -/
+    Source: 'src/params.rs', lines 151:8-151:90; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:125 -/
 @[reducible]
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsVerifyingKeyStorageArrayU864
@@ -1740,7 +1746,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::SigningKeyStorage<[u8; 128usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}]
-    Source: 'src/params.rs', lines 147:8-147:88; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:125 -/
+    Source: 'src/params.rs', lines 150:8-150:88; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:125 -/
 @[reducible]
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsSigningKeyStorageArrayU8128
@@ -1757,7 +1763,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 49856usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}]
-    Source: 'src/params.rs', lines 151:8-218:9; this code is generated from a macro invocation at: 'src/params.rs', lines 227:0-227:125 -/
+    Source: 'src/params.rs', lines 154:8-221:9; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:125 -/
 @[reducible]
 def
   params.Sha2L35UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856
@@ -1808,7 +1814,7 @@ def
 }
 
 /-- [slh_dsa::params::{impl slh_dsa::params::DerAlgorithm for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}::DER_OID]
-    Source: 'src/params.rs', lines 144:12-144:82; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:131 -/
+    Source: 'src/params.rs', lines 147:12-147:82; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:131 -/
 @[global_simps, irreducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsDerAlgorithm.DER_OID
@@ -1816,7 +1822,7 @@ def
   const_oid.db.generated.fips205.ID_SLH_DSA_SHAKE_128_S
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::DerAlgorithm for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}]
-    Source: 'src/params.rs', lines 143:8-145:9; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:131 -/
+    Source: 'src/params.rs', lines 146:8-148:9; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:131 -/
 @[reducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsDerAlgorithm
@@ -1831,7 +1837,7 @@ def
 }
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 7856usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}::N]
-    Source: 'src/params.rs', lines 152:12-152:51; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:131 -/
+    Source: 'src/params.rs', lines 155:12-155:51; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:131 -/
 @[global_simps, irreducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856.N
@@ -1839,7 +1845,7 @@ def
   slhdsa.sets.shake_128s.params.N
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 7856usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}::with_spki]:
-    Source: 'src/params.rs', lines 213:12-217:13; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:131 -/
+    Source: 'src/params.rs', lines 216:12-220:13; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:131 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856.with_spki
   {T : Type _} {T1 : Type _} (coreopsfunctionFnOnceT1TupleShared0SliceU8TInst :
@@ -1856,7 +1862,7 @@ def
   coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 7856usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}::with_pkcs8]:
-    Source: 'src/params.rs', lines 205:12-211:13; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:131 -/
+    Source: 'src/params.rs', lines 208:12-214:13; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:131 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856.with_pkcs8
   {T : Type _} {T1 : Type _} (coreopsfunctionFnOnceT1TupleShared0SliceU8TInst :
@@ -1877,7 +1883,7 @@ def
   ok out
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 7856usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}::sig_from]:
-    Source: 'src/params.rs', lines 201:12-203:13; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:131 -/
+    Source: 'src/params.rs', lines 204:12-206:13; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:131 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856.sig_from
   (bytes : Slice Std.U8) (sig : Slice Std.U8) :
@@ -1887,7 +1893,7 @@ def
   slhdsa.adapter.signature_from p bytes sig
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 7856usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}::pk_from]:
-    Source: 'src/params.rs', lines 197:12-199:13; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:131 -/
+    Source: 'src/params.rs', lines 200:12-202:13; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:131 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856.pk_from
   (bytes : Slice Std.U8) (pk : Slice Std.U8) :
@@ -1896,7 +1902,7 @@ def
   slhdsa.encoding.public_key_from bytes pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 7856usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}::sk_from]:
-    Source: 'src/params.rs', lines 191:12-195:13; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:131 -/
+    Source: 'src/params.rs', lines 194:12-198:13; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:131 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856.sk_from
   (bytes : Slice Std.U8) (sk : Slice Std.U8) (pk : Slice Std.U8) :
@@ -1907,7 +1913,7 @@ def
   ok (ok1, sk1, pk1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 7856usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}::verify]:
-    Source: 'src/params.rs', lines 187:12-189:13; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:131 -/
+    Source: 'src/params.rs', lines 190:12-192:13; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:131 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856.verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -1918,7 +1924,7 @@ def
   slhdsa.shake.api.verify 16#usize p m sig ctx pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 7856usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}::verify_internal]:
-    Source: 'src/params.rs', lines 183:12-185:13; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:131 -/
+    Source: 'src/params.rs', lines 186:12-188:13; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:131 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856.verify_internal
   (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Slice Std.U8) :
@@ -1928,7 +1934,7 @@ def
   slhdsa.shake.slh.slh_verify_internal 16#usize p m sig pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 7856usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}::sign_internal]:
-    Source: 'src/params.rs', lines 175:12-181:13; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:131 -/
+    Source: 'src/params.rs', lines 178:12-184:13; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:131 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856.sign_internal
   (m : Slice Std.U8) (sk : Slice Std.U8) (addrnd : Option (Slice Std.U8))
@@ -1943,7 +1949,7 @@ def
   ok sig1
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 7856usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}::sign]:
-    Source: 'src/params.rs', lines 166:12-173:13; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:131 -/
+    Source: 'src/params.rs', lines 169:12-176:13; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:131 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856.sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Slice Std.U8)
@@ -1958,7 +1964,7 @@ def
   ok (ok1, sig1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 7856usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}::keygen_seeds]:
-    Source: 'src/params.rs', lines 159:12-164:13; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:131 -/
+    Source: 'src/params.rs', lines 162:12-167:13; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:131 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856.keygen_seeds
   (sk_seed : Slice Std.U8) (sk_prf : Slice Std.U8) (pk_seed : Slice Std.U8)
@@ -1972,7 +1978,7 @@ def
   ok (sk1, pk1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 7856usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}::keygen]:
-    Source: 'src/params.rs', lines 154:12-157:13; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:131 -/
+    Source: 'src/params.rs', lines 157:12-160:13; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:131 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856.keygen
   (seeds : Slice Std.U8) (sk : Slice Std.U8) (pk : Slice Std.U8) :
@@ -1984,7 +1990,7 @@ def
   ok (sk1, pk1)
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::SignatureStorage<[u8; 7856usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}]
-    Source: 'src/params.rs', lines 149:8-149:89; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:131 -/
+    Source: 'src/params.rs', lines 152:8-152:89; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:131 -/
 @[reducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsSignatureStorageArrayU87856
@@ -2000,7 +2006,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::VerifyingKeyStorage<[u8; 32usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}]
-    Source: 'src/params.rs', lines 148:8-148:90; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:131 -/
+    Source: 'src/params.rs', lines 151:8-151:90; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:131 -/
 @[reducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsVerifyingKeyStorageArrayU832
@@ -2016,7 +2022,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::SigningKeyStorage<[u8; 64usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}]
-    Source: 'src/params.rs', lines 147:8-147:88; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:131 -/
+    Source: 'src/params.rs', lines 150:8-150:88; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:131 -/
 @[reducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsSigningKeyStorageArrayU864
@@ -2032,7 +2038,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 7856usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}]
-    Source: 'src/params.rs', lines 151:8-218:9; this code is generated from a macro invocation at: 'src/params.rs', lines 229:0-229:131 -/
+    Source: 'src/params.rs', lines 154:8-221:9; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:131 -/
 @[reducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUTermB1B1B1B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856
@@ -2082,7 +2088,7 @@ def
 }
 
 /-- [slh_dsa::params::{impl slh_dsa::params::DerAlgorithm for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::DER_OID]
-    Source: 'src/params.rs', lines 144:12-144:82; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:132 -/
+    Source: 'src/params.rs', lines 147:12-147:82; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:132 -/
 @[global_simps, irreducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsDerAlgorithm.DER_OID
@@ -2090,7 +2096,7 @@ def
   const_oid.db.generated.fips205.ID_SLH_DSA_SHAKE_128_F
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::DerAlgorithm for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}]
-    Source: 'src/params.rs', lines 143:8-145:9; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:132 -/
+    Source: 'src/params.rs', lines 146:8-148:9; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:132 -/
 @[reducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsDerAlgorithm
@@ -2106,7 +2112,7 @@ def
 }
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 17088usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::N]
-    Source: 'src/params.rs', lines 152:12-152:51; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:132 -/
+    Source: 'src/params.rs', lines 155:12-155:51; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:132 -/
 @[global_simps, irreducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088.N
@@ -2114,7 +2120,7 @@ def
   slhdsa.sets.shake_128f.params.N
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 17088usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::with_spki]:
-    Source: 'src/params.rs', lines 213:12-217:13; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:132 -/
+    Source: 'src/params.rs', lines 216:12-220:13; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:132 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088.with_spki
   {T : Type _} {T1 : Type _} (coreopsfunctionFnOnceT1TupleShared0SliceU8TInst :
@@ -2131,7 +2137,7 @@ def
   coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 17088usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::with_pkcs8]:
-    Source: 'src/params.rs', lines 205:12-211:13; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:132 -/
+    Source: 'src/params.rs', lines 208:12-214:13; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:132 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088.with_pkcs8
   {T : Type _} {T1 : Type _} (coreopsfunctionFnOnceT1TupleShared0SliceU8TInst :
@@ -2152,7 +2158,7 @@ def
   ok out
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 17088usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::sig_from]:
-    Source: 'src/params.rs', lines 201:12-203:13; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:132 -/
+    Source: 'src/params.rs', lines 204:12-206:13; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:132 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088.sig_from
   (bytes : Slice Std.U8) (sig : Slice Std.U8) :
@@ -2162,7 +2168,7 @@ def
   slhdsa.adapter.signature_from p bytes sig
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 17088usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::pk_from]:
-    Source: 'src/params.rs', lines 197:12-199:13; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:132 -/
+    Source: 'src/params.rs', lines 200:12-202:13; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:132 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088.pk_from
   (bytes : Slice Std.U8) (pk : Slice Std.U8) :
@@ -2171,7 +2177,7 @@ def
   slhdsa.encoding.public_key_from bytes pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 17088usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::sk_from]:
-    Source: 'src/params.rs', lines 191:12-195:13; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:132 -/
+    Source: 'src/params.rs', lines 194:12-198:13; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:132 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088.sk_from
   (bytes : Slice Std.U8) (sk : Slice Std.U8) (pk : Slice Std.U8) :
@@ -2182,7 +2188,7 @@ def
   ok (ok1, sk1, pk1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 17088usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::verify]:
-    Source: 'src/params.rs', lines 187:12-189:13; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:132 -/
+    Source: 'src/params.rs', lines 190:12-192:13; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:132 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088.verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -2193,7 +2199,7 @@ def
   slhdsa.shake.api.verify 16#usize p m sig ctx pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 17088usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::verify_internal]:
-    Source: 'src/params.rs', lines 183:12-185:13; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:132 -/
+    Source: 'src/params.rs', lines 186:12-188:13; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:132 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088.verify_internal
   (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Slice Std.U8) :
@@ -2203,7 +2209,7 @@ def
   slhdsa.shake.slh.slh_verify_internal 16#usize p m sig pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 17088usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::sign_internal]:
-    Source: 'src/params.rs', lines 175:12-181:13; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:132 -/
+    Source: 'src/params.rs', lines 178:12-184:13; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:132 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088.sign_internal
   (m : Slice Std.U8) (sk : Slice Std.U8) (addrnd : Option (Slice Std.U8))
@@ -2218,7 +2224,7 @@ def
   ok sig1
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 17088usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::sign]:
-    Source: 'src/params.rs', lines 166:12-173:13; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:132 -/
+    Source: 'src/params.rs', lines 169:12-176:13; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:132 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088.sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Slice Std.U8)
@@ -2233,7 +2239,7 @@ def
   ok (ok1, sig1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 17088usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::keygen_seeds]:
-    Source: 'src/params.rs', lines 159:12-164:13; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:132 -/
+    Source: 'src/params.rs', lines 162:12-167:13; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:132 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088.keygen_seeds
   (sk_seed : Slice Std.U8) (sk_prf : Slice Std.U8) (pk_seed : Slice Std.U8)
@@ -2247,7 +2253,7 @@ def
   ok (sk1, pk1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 17088usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::keygen]:
-    Source: 'src/params.rs', lines 154:12-157:13; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:132 -/
+    Source: 'src/params.rs', lines 157:12-160:13; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:132 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088.keygen
   (seeds : Slice Std.U8) (sk : Slice Std.U8) (pk : Slice Std.U8) :
@@ -2259,7 +2265,7 @@ def
   ok (sk1, pk1)
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::SignatureStorage<[u8; 17088usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}]
-    Source: 'src/params.rs', lines 149:8-149:89; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:132 -/
+    Source: 'src/params.rs', lines 152:8-152:89; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:132 -/
 @[reducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsSignatureStorageArrayU817088
@@ -2275,7 +2281,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::VerifyingKeyStorage<[u8; 32usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}]
-    Source: 'src/params.rs', lines 148:8-148:90; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:132 -/
+    Source: 'src/params.rs', lines 151:8-151:90; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:132 -/
 @[reducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsVerifyingKeyStorageArrayU832
@@ -2291,7 +2297,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::SigningKeyStorage<[u8; 64usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}]
-    Source: 'src/params.rs', lines 147:8-147:88; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:132 -/
+    Source: 'src/params.rs', lines 150:8-150:88; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:132 -/
 @[reducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsSigningKeyStorageArrayU864
@@ -2307,7 +2313,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 17088usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}]
-    Source: 'src/params.rs', lines 151:8-218:9; this code is generated from a macro invocation at: 'src/params.rs', lines 230:0-230:132 -/
+    Source: 'src/params.rs', lines 154:8-221:9; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:132 -/
 @[reducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B0B1B0.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088
@@ -2358,7 +2364,7 @@ def
 }
 
 /-- [slh_dsa::params::{impl slh_dsa::params::DerAlgorithm for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::DER_OID]
-    Source: 'src/params.rs', lines 144:12-144:82; this code is generated from a macro invocation at: 'src/params.rs', lines 231:0-231:132 -/
+    Source: 'src/params.rs', lines 147:12-147:82; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:132 -/
 @[global_simps, irreducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsDerAlgorithm.DER_OID
@@ -2366,7 +2372,7 @@ def
   const_oid.db.generated.fips205.ID_SLH_DSA_SHAKE_192_S
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::DerAlgorithm for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}]
-    Source: 'src/params.rs', lines 143:8-145:9; this code is generated from a macro invocation at: 'src/params.rs', lines 231:0-231:132 -/
+    Source: 'src/params.rs', lines 146:8-148:9; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:132 -/
 @[reducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsDerAlgorithm
@@ -2382,7 +2388,7 @@ def
 }
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 16224usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::N]
-    Source: 'src/params.rs', lines 152:12-152:51; this code is generated from a macro invocation at: 'src/params.rs', lines 231:0-231:132 -/
+    Source: 'src/params.rs', lines 155:12-155:51; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:132 -/
 @[global_simps, irreducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224.N
@@ -2390,7 +2396,7 @@ def
   slhdsa.sets.shake_192s.params.N
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 16224usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::with_spki]:
-    Source: 'src/params.rs', lines 213:12-217:13; this code is generated from a macro invocation at: 'src/params.rs', lines 231:0-231:132 -/
+    Source: 'src/params.rs', lines 216:12-220:13; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:132 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224.with_spki
   {T : Type _} {T1 : Type _} (coreopsfunctionFnOnceT1TupleShared0SliceU8TInst :
@@ -2407,7 +2413,7 @@ def
   coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 16224usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::with_pkcs8]:
-    Source: 'src/params.rs', lines 205:12-211:13; this code is generated from a macro invocation at: 'src/params.rs', lines 231:0-231:132 -/
+    Source: 'src/params.rs', lines 208:12-214:13; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:132 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224.with_pkcs8
   {T : Type _} {T1 : Type _} (coreopsfunctionFnOnceT1TupleShared0SliceU8TInst :
@@ -2428,7 +2434,7 @@ def
   ok out
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 16224usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::sig_from]:
-    Source: 'src/params.rs', lines 201:12-203:13; this code is generated from a macro invocation at: 'src/params.rs', lines 231:0-231:132 -/
+    Source: 'src/params.rs', lines 204:12-206:13; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:132 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224.sig_from
   (bytes : Slice Std.U8) (sig : Slice Std.U8) :
@@ -2438,7 +2444,7 @@ def
   slhdsa.adapter.signature_from p bytes sig
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 16224usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::pk_from]:
-    Source: 'src/params.rs', lines 197:12-199:13; this code is generated from a macro invocation at: 'src/params.rs', lines 231:0-231:132 -/
+    Source: 'src/params.rs', lines 200:12-202:13; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:132 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224.pk_from
   (bytes : Slice Std.U8) (pk : Slice Std.U8) :
@@ -2447,7 +2453,7 @@ def
   slhdsa.encoding.public_key_from bytes pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 16224usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::sk_from]:
-    Source: 'src/params.rs', lines 191:12-195:13; this code is generated from a macro invocation at: 'src/params.rs', lines 231:0-231:132 -/
+    Source: 'src/params.rs', lines 194:12-198:13; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:132 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224.sk_from
   (bytes : Slice Std.U8) (sk : Slice Std.U8) (pk : Slice Std.U8) :
@@ -2458,7 +2464,7 @@ def
   ok (ok1, sk1, pk1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 16224usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::verify]:
-    Source: 'src/params.rs', lines 187:12-189:13; this code is generated from a macro invocation at: 'src/params.rs', lines 231:0-231:132 -/
+    Source: 'src/params.rs', lines 190:12-192:13; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:132 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224.verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -2469,7 +2475,7 @@ def
   slhdsa.shake.api.verify 24#usize p m sig ctx pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 16224usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::verify_internal]:
-    Source: 'src/params.rs', lines 183:12-185:13; this code is generated from a macro invocation at: 'src/params.rs', lines 231:0-231:132 -/
+    Source: 'src/params.rs', lines 186:12-188:13; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:132 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224.verify_internal
   (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Slice Std.U8) :
@@ -2479,7 +2485,7 @@ def
   slhdsa.shake.slh.slh_verify_internal 24#usize p m sig pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 16224usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::sign_internal]:
-    Source: 'src/params.rs', lines 175:12-181:13; this code is generated from a macro invocation at: 'src/params.rs', lines 231:0-231:132 -/
+    Source: 'src/params.rs', lines 178:12-184:13; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:132 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224.sign_internal
   (m : Slice Std.U8) (sk : Slice Std.U8) (addrnd : Option (Slice Std.U8))
@@ -2494,7 +2500,7 @@ def
   ok sig1
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 16224usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::sign]:
-    Source: 'src/params.rs', lines 166:12-173:13; this code is generated from a macro invocation at: 'src/params.rs', lines 231:0-231:132 -/
+    Source: 'src/params.rs', lines 169:12-176:13; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:132 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224.sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Slice Std.U8)
@@ -2509,7 +2515,7 @@ def
   ok (ok1, sig1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 16224usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::keygen_seeds]:
-    Source: 'src/params.rs', lines 159:12-164:13; this code is generated from a macro invocation at: 'src/params.rs', lines 231:0-231:132 -/
+    Source: 'src/params.rs', lines 162:12-167:13; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:132 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224.keygen_seeds
   (sk_seed : Slice Std.U8) (sk_prf : Slice Std.U8) (pk_seed : Slice Std.U8)
@@ -2523,7 +2529,7 @@ def
   ok (sk1, pk1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 16224usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::keygen]:
-    Source: 'src/params.rs', lines 154:12-157:13; this code is generated from a macro invocation at: 'src/params.rs', lines 231:0-231:132 -/
+    Source: 'src/params.rs', lines 157:12-160:13; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:132 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224.keygen
   (seeds : Slice Std.U8) (sk : Slice Std.U8) (pk : Slice Std.U8) :
@@ -2535,7 +2541,7 @@ def
   ok (sk1, pk1)
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::SignatureStorage<[u8; 16224usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}]
-    Source: 'src/params.rs', lines 149:8-149:89; this code is generated from a macro invocation at: 'src/params.rs', lines 231:0-231:132 -/
+    Source: 'src/params.rs', lines 152:8-152:89; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:132 -/
 @[reducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsSignatureStorageArrayU816224
@@ -2551,7 +2557,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::VerifyingKeyStorage<[u8; 48usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}]
-    Source: 'src/params.rs', lines 148:8-148:90; this code is generated from a macro invocation at: 'src/params.rs', lines 231:0-231:132 -/
+    Source: 'src/params.rs', lines 151:8-151:90; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:132 -/
 @[reducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsVerifyingKeyStorageArrayU848
@@ -2567,7 +2573,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::SigningKeyStorage<[u8; 96usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}]
-    Source: 'src/params.rs', lines 147:8-147:88; this code is generated from a macro invocation at: 'src/params.rs', lines 231:0-231:132 -/
+    Source: 'src/params.rs', lines 150:8-150:88; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:132 -/
 @[reducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsSigningKeyStorageArrayU896
@@ -2583,7 +2589,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 16224usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}]
-    Source: 'src/params.rs', lines 151:8-218:9; this code is generated from a macro invocation at: 'src/params.rs', lines 231:0-231:132 -/
+    Source: 'src/params.rs', lines 154:8-221:9; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:132 -/
 @[reducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B0B1B1B1.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224
@@ -2634,7 +2640,7 @@ def
 }
 
 /-- [slh_dsa::params::{impl slh_dsa::params::DerAlgorithm for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::DER_OID]
-    Source: 'src/params.rs', lines 144:12-144:82; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:132 -/
+    Source: 'src/params.rs', lines 147:12-147:82; this code is generated from a macro invocation at: 'src/params.rs', lines 235:0-235:132 -/
 @[global_simps, irreducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsDerAlgorithm.DER_OID
@@ -2642,7 +2648,7 @@ def
   const_oid.db.generated.fips205.ID_SLH_DSA_SHAKE_192_F
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::DerAlgorithm for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}]
-    Source: 'src/params.rs', lines 143:8-145:9; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:132 -/
+    Source: 'src/params.rs', lines 146:8-148:9; this code is generated from a macro invocation at: 'src/params.rs', lines 235:0-235:132 -/
 @[reducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsDerAlgorithm
@@ -2658,7 +2664,7 @@ def
 }
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 35664usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::N]
-    Source: 'src/params.rs', lines 152:12-152:51; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:132 -/
+    Source: 'src/params.rs', lines 155:12-155:51; this code is generated from a macro invocation at: 'src/params.rs', lines 235:0-235:132 -/
 @[global_simps, irreducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664.N
@@ -2666,7 +2672,7 @@ def
   slhdsa.sets.shake_192f.params.N
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 35664usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::with_spki]:
-    Source: 'src/params.rs', lines 213:12-217:13; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:132 -/
+    Source: 'src/params.rs', lines 216:12-220:13; this code is generated from a macro invocation at: 'src/params.rs', lines 235:0-235:132 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664.with_spki
   {T : Type _} {T1 : Type _} (coreopsfunctionFnOnceT1TupleShared0SliceU8TInst :
@@ -2683,7 +2689,7 @@ def
   coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 35664usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::with_pkcs8]:
-    Source: 'src/params.rs', lines 205:12-211:13; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:132 -/
+    Source: 'src/params.rs', lines 208:12-214:13; this code is generated from a macro invocation at: 'src/params.rs', lines 235:0-235:132 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664.with_pkcs8
   {T : Type _} {T1 : Type _} (coreopsfunctionFnOnceT1TupleShared0SliceU8TInst :
@@ -2704,7 +2710,7 @@ def
   ok out
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 35664usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::sig_from]:
-    Source: 'src/params.rs', lines 201:12-203:13; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:132 -/
+    Source: 'src/params.rs', lines 204:12-206:13; this code is generated from a macro invocation at: 'src/params.rs', lines 235:0-235:132 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664.sig_from
   (bytes : Slice Std.U8) (sig : Slice Std.U8) :
@@ -2714,7 +2720,7 @@ def
   slhdsa.adapter.signature_from p bytes sig
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 35664usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::pk_from]:
-    Source: 'src/params.rs', lines 197:12-199:13; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:132 -/
+    Source: 'src/params.rs', lines 200:12-202:13; this code is generated from a macro invocation at: 'src/params.rs', lines 235:0-235:132 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664.pk_from
   (bytes : Slice Std.U8) (pk : Slice Std.U8) :
@@ -2723,7 +2729,7 @@ def
   slhdsa.encoding.public_key_from bytes pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 35664usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::sk_from]:
-    Source: 'src/params.rs', lines 191:12-195:13; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:132 -/
+    Source: 'src/params.rs', lines 194:12-198:13; this code is generated from a macro invocation at: 'src/params.rs', lines 235:0-235:132 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664.sk_from
   (bytes : Slice Std.U8) (sk : Slice Std.U8) (pk : Slice Std.U8) :
@@ -2734,7 +2740,7 @@ def
   ok (ok1, sk1, pk1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 35664usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::verify]:
-    Source: 'src/params.rs', lines 187:12-189:13; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:132 -/
+    Source: 'src/params.rs', lines 190:12-192:13; this code is generated from a macro invocation at: 'src/params.rs', lines 235:0-235:132 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664.verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -2745,7 +2751,7 @@ def
   slhdsa.shake.api.verify 24#usize p m sig ctx pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 35664usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::verify_internal]:
-    Source: 'src/params.rs', lines 183:12-185:13; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:132 -/
+    Source: 'src/params.rs', lines 186:12-188:13; this code is generated from a macro invocation at: 'src/params.rs', lines 235:0-235:132 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664.verify_internal
   (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Slice Std.U8) :
@@ -2755,7 +2761,7 @@ def
   slhdsa.shake.slh.slh_verify_internal 24#usize p m sig pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 35664usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::sign_internal]:
-    Source: 'src/params.rs', lines 175:12-181:13; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:132 -/
+    Source: 'src/params.rs', lines 178:12-184:13; this code is generated from a macro invocation at: 'src/params.rs', lines 235:0-235:132 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664.sign_internal
   (m : Slice Std.U8) (sk : Slice Std.U8) (addrnd : Option (Slice Std.U8))
@@ -2770,7 +2776,7 @@ def
   ok sig1
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 35664usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::sign]:
-    Source: 'src/params.rs', lines 166:12-173:13; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:132 -/
+    Source: 'src/params.rs', lines 169:12-176:13; this code is generated from a macro invocation at: 'src/params.rs', lines 235:0-235:132 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664.sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Slice Std.U8)
@@ -2785,7 +2791,7 @@ def
   ok (ok1, sig1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 35664usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::keygen_seeds]:
-    Source: 'src/params.rs', lines 159:12-164:13; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:132 -/
+    Source: 'src/params.rs', lines 162:12-167:13; this code is generated from a macro invocation at: 'src/params.rs', lines 235:0-235:132 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664.keygen_seeds
   (sk_seed : Slice Std.U8) (sk_prf : Slice Std.U8) (pk_seed : Slice Std.U8)
@@ -2799,7 +2805,7 @@ def
   ok (sk1, pk1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 35664usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::keygen]:
-    Source: 'src/params.rs', lines 154:12-157:13; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:132 -/
+    Source: 'src/params.rs', lines 157:12-160:13; this code is generated from a macro invocation at: 'src/params.rs', lines 235:0-235:132 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664.keygen
   (seeds : Slice Std.U8) (sk : Slice Std.U8) (pk : Slice Std.U8) :
@@ -2811,7 +2817,7 @@ def
   ok (sk1, pk1)
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::SignatureStorage<[u8; 35664usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}]
-    Source: 'src/params.rs', lines 149:8-149:89; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:132 -/
+    Source: 'src/params.rs', lines 152:8-152:89; this code is generated from a macro invocation at: 'src/params.rs', lines 235:0-235:132 -/
 @[reducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsSignatureStorageArrayU835664
@@ -2827,7 +2833,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::VerifyingKeyStorage<[u8; 48usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}]
-    Source: 'src/params.rs', lines 148:8-148:90; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:132 -/
+    Source: 'src/params.rs', lines 151:8-151:90; this code is generated from a macro invocation at: 'src/params.rs', lines 235:0-235:132 -/
 @[reducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsVerifyingKeyStorageArrayU848
@@ -2843,7 +2849,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::SigningKeyStorage<[u8; 96usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}]
-    Source: 'src/params.rs', lines 147:8-147:88; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:132 -/
+    Source: 'src/params.rs', lines 150:8-150:88; this code is generated from a macro invocation at: 'src/params.rs', lines 235:0-235:132 -/
 @[reducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsSigningKeyStorageArrayU896
@@ -2859,7 +2865,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 35664usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}]
-    Source: 'src/params.rs', lines 151:8-218:9; this code is generated from a macro invocation at: 'src/params.rs', lines 232:0-232:132 -/
+    Source: 'src/params.rs', lines 154:8-221:9; this code is generated from a macro invocation at: 'src/params.rs', lines 235:0-235:132 -/
 @[reducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUTermB1B1B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B0B1B0.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664
@@ -2910,7 +2916,7 @@ def
 }
 
 /-- [slh_dsa::params::{impl slh_dsa::params::DerAlgorithm for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::DER_OID]
-    Source: 'src/params.rs', lines 144:12-144:82; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:133 -/
+    Source: 'src/params.rs', lines 147:12-147:82; this code is generated from a macro invocation at: 'src/params.rs', lines 236:0-236:133 -/
 @[global_simps, irreducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsDerAlgorithm.DER_OID
@@ -2918,7 +2924,7 @@ def
   const_oid.db.generated.fips205.ID_SLH_DSA_SHAKE_256_S
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::DerAlgorithm for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}]
-    Source: 'src/params.rs', lines 143:8-145:9; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:133 -/
+    Source: 'src/params.rs', lines 146:8-148:9; this code is generated from a macro invocation at: 'src/params.rs', lines 236:0-236:133 -/
 @[reducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsDerAlgorithm
@@ -2934,7 +2940,7 @@ def
 }
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 29792usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::N]
-    Source: 'src/params.rs', lines 152:12-152:51; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:133 -/
+    Source: 'src/params.rs', lines 155:12-155:51; this code is generated from a macro invocation at: 'src/params.rs', lines 236:0-236:133 -/
 @[global_simps, irreducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792.N
@@ -2942,7 +2948,7 @@ def
   slhdsa.sets.shake_256s.params.N
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 29792usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::with_spki]:
-    Source: 'src/params.rs', lines 213:12-217:13; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:133 -/
+    Source: 'src/params.rs', lines 216:12-220:13; this code is generated from a macro invocation at: 'src/params.rs', lines 236:0-236:133 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792.with_spki
   {T : Type _} {T1 : Type _} (coreopsfunctionFnOnceT1TupleShared0SliceU8TInst :
@@ -2959,7 +2965,7 @@ def
   coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 29792usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::with_pkcs8]:
-    Source: 'src/params.rs', lines 205:12-211:13; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:133 -/
+    Source: 'src/params.rs', lines 208:12-214:13; this code is generated from a macro invocation at: 'src/params.rs', lines 236:0-236:133 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792.with_pkcs8
   {T : Type _} {T1 : Type _} (coreopsfunctionFnOnceT1TupleShared0SliceU8TInst :
@@ -2980,7 +2986,7 @@ def
   ok out
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 29792usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::sig_from]:
-    Source: 'src/params.rs', lines 201:12-203:13; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:133 -/
+    Source: 'src/params.rs', lines 204:12-206:13; this code is generated from a macro invocation at: 'src/params.rs', lines 236:0-236:133 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792.sig_from
   (bytes : Slice Std.U8) (sig : Slice Std.U8) :
@@ -2990,7 +2996,7 @@ def
   slhdsa.adapter.signature_from p bytes sig
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 29792usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::pk_from]:
-    Source: 'src/params.rs', lines 197:12-199:13; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:133 -/
+    Source: 'src/params.rs', lines 200:12-202:13; this code is generated from a macro invocation at: 'src/params.rs', lines 236:0-236:133 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792.pk_from
   (bytes : Slice Std.U8) (pk : Slice Std.U8) :
@@ -2999,7 +3005,7 @@ def
   slhdsa.encoding.public_key_from bytes pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 29792usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::sk_from]:
-    Source: 'src/params.rs', lines 191:12-195:13; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:133 -/
+    Source: 'src/params.rs', lines 194:12-198:13; this code is generated from a macro invocation at: 'src/params.rs', lines 236:0-236:133 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792.sk_from
   (bytes : Slice Std.U8) (sk : Slice Std.U8) (pk : Slice Std.U8) :
@@ -3010,7 +3016,7 @@ def
   ok (ok1, sk1, pk1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 29792usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::verify]:
-    Source: 'src/params.rs', lines 187:12-189:13; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:133 -/
+    Source: 'src/params.rs', lines 190:12-192:13; this code is generated from a macro invocation at: 'src/params.rs', lines 236:0-236:133 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792.verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -3021,7 +3027,7 @@ def
   slhdsa.shake.api.verify 32#usize p m sig ctx pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 29792usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::verify_internal]:
-    Source: 'src/params.rs', lines 183:12-185:13; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:133 -/
+    Source: 'src/params.rs', lines 186:12-188:13; this code is generated from a macro invocation at: 'src/params.rs', lines 236:0-236:133 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792.verify_internal
   (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Slice Std.U8) :
@@ -3031,7 +3037,7 @@ def
   slhdsa.shake.slh.slh_verify_internal 32#usize p m sig pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 29792usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::sign_internal]:
-    Source: 'src/params.rs', lines 175:12-181:13; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:133 -/
+    Source: 'src/params.rs', lines 178:12-184:13; this code is generated from a macro invocation at: 'src/params.rs', lines 236:0-236:133 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792.sign_internal
   (m : Slice Std.U8) (sk : Slice Std.U8) (addrnd : Option (Slice Std.U8))
@@ -3046,7 +3052,7 @@ def
   ok sig1
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 29792usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::sign]:
-    Source: 'src/params.rs', lines 166:12-173:13; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:133 -/
+    Source: 'src/params.rs', lines 169:12-176:13; this code is generated from a macro invocation at: 'src/params.rs', lines 236:0-236:133 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792.sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Slice Std.U8)
@@ -3061,7 +3067,7 @@ def
   ok (ok1, sig1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 29792usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::keygen_seeds]:
-    Source: 'src/params.rs', lines 159:12-164:13; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:133 -/
+    Source: 'src/params.rs', lines 162:12-167:13; this code is generated from a macro invocation at: 'src/params.rs', lines 236:0-236:133 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792.keygen_seeds
   (sk_seed : Slice Std.U8) (sk_prf : Slice Std.U8) (pk_seed : Slice Std.U8)
@@ -3075,7 +3081,7 @@ def
   ok (sk1, pk1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 29792usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::keygen]:
-    Source: 'src/params.rs', lines 154:12-157:13; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:133 -/
+    Source: 'src/params.rs', lines 157:12-160:13; this code is generated from a macro invocation at: 'src/params.rs', lines 236:0-236:133 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792.keygen
   (seeds : Slice Std.U8) (sk : Slice Std.U8) (pk : Slice Std.U8) :
@@ -3087,7 +3093,7 @@ def
   ok (sk1, pk1)
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::SignatureStorage<[u8; 29792usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}]
-    Source: 'src/params.rs', lines 149:8-149:89; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:133 -/
+    Source: 'src/params.rs', lines 152:8-152:89; this code is generated from a macro invocation at: 'src/params.rs', lines 236:0-236:133 -/
 @[reducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsSignatureStorageArrayU829792
@@ -3104,7 +3110,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::VerifyingKeyStorage<[u8; 64usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}]
-    Source: 'src/params.rs', lines 148:8-148:90; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:133 -/
+    Source: 'src/params.rs', lines 151:8-151:90; this code is generated from a macro invocation at: 'src/params.rs', lines 236:0-236:133 -/
 @[reducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsVerifyingKeyStorageArrayU864
@@ -3121,7 +3127,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::SigningKeyStorage<[u8; 128usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}]
-    Source: 'src/params.rs', lines 147:8-147:88; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:133 -/
+    Source: 'src/params.rs', lines 150:8-150:88; this code is generated from a macro invocation at: 'src/params.rs', lines 236:0-236:133 -/
 @[reducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsSigningKeyStorageArrayU8128
@@ -3138,7 +3144,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 29792usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}]
-    Source: 'src/params.rs', lines 151:8-218:9; this code is generated from a macro invocation at: 'src/params.rs', lines 233:0-233:133 -/
+    Source: 'src/params.rs', lines 154:8-221:9; this code is generated from a macro invocation at: 'src/params.rs', lines 236:0-236:133 -/
 @[reducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B0B1B1B1B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792
@@ -3189,7 +3195,7 @@ def
 }
 
 /-- [slh_dsa::params::{impl slh_dsa::params::DerAlgorithm for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}::DER_OID]
-    Source: 'src/params.rs', lines 144:12-144:82; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:133 -/
+    Source: 'src/params.rs', lines 147:12-147:82; this code is generated from a macro invocation at: 'src/params.rs', lines 237:0-237:133 -/
 @[global_simps, irreducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsDerAlgorithm.DER_OID
@@ -3197,7 +3203,7 @@ def
   const_oid.db.generated.fips205.ID_SLH_DSA_SHAKE_256_F
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::DerAlgorithm for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}]
-    Source: 'src/params.rs', lines 143:8-145:9; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:133 -/
+    Source: 'src/params.rs', lines 146:8-148:9; this code is generated from a macro invocation at: 'src/params.rs', lines 237:0-237:133 -/
 @[reducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsDerAlgorithm
@@ -3213,7 +3219,7 @@ def
 }
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 49856usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}::N]
-    Source: 'src/params.rs', lines 152:12-152:51; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:133 -/
+    Source: 'src/params.rs', lines 155:12-155:51; this code is generated from a macro invocation at: 'src/params.rs', lines 237:0-237:133 -/
 @[global_simps, irreducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856.N
@@ -3221,7 +3227,7 @@ def
   slhdsa.sets.shake_256f.params.N
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 49856usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}::with_spki]:
-    Source: 'src/params.rs', lines 213:12-217:13; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:133 -/
+    Source: 'src/params.rs', lines 216:12-220:13; this code is generated from a macro invocation at: 'src/params.rs', lines 237:0-237:133 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856.with_spki
   {T : Type _} {T1 : Type _} (coreopsfunctionFnOnceT1TupleShared0SliceU8TInst :
@@ -3238,7 +3244,7 @@ def
   coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 49856usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}::with_pkcs8]:
-    Source: 'src/params.rs', lines 205:12-211:13; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:133 -/
+    Source: 'src/params.rs', lines 208:12-214:13; this code is generated from a macro invocation at: 'src/params.rs', lines 237:0-237:133 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856.with_pkcs8
   {T : Type _} {T1 : Type _} (coreopsfunctionFnOnceT1TupleShared0SliceU8TInst :
@@ -3259,7 +3265,7 @@ def
   ok out
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 49856usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}::sig_from]:
-    Source: 'src/params.rs', lines 201:12-203:13; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:133 -/
+    Source: 'src/params.rs', lines 204:12-206:13; this code is generated from a macro invocation at: 'src/params.rs', lines 237:0-237:133 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856.sig_from
   (bytes : Slice Std.U8) (sig : Slice Std.U8) :
@@ -3269,7 +3275,7 @@ def
   slhdsa.adapter.signature_from p bytes sig
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 49856usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}::pk_from]:
-    Source: 'src/params.rs', lines 197:12-199:13; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:133 -/
+    Source: 'src/params.rs', lines 200:12-202:13; this code is generated from a macro invocation at: 'src/params.rs', lines 237:0-237:133 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856.pk_from
   (bytes : Slice Std.U8) (pk : Slice Std.U8) :
@@ -3278,7 +3284,7 @@ def
   slhdsa.encoding.public_key_from bytes pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 49856usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}::sk_from]:
-    Source: 'src/params.rs', lines 191:12-195:13; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:133 -/
+    Source: 'src/params.rs', lines 194:12-198:13; this code is generated from a macro invocation at: 'src/params.rs', lines 237:0-237:133 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856.sk_from
   (bytes : Slice Std.U8) (sk : Slice Std.U8) (pk : Slice Std.U8) :
@@ -3289,7 +3295,7 @@ def
   ok (ok1, sk1, pk1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 49856usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}::verify]:
-    Source: 'src/params.rs', lines 187:12-189:13; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:133 -/
+    Source: 'src/params.rs', lines 190:12-192:13; this code is generated from a macro invocation at: 'src/params.rs', lines 237:0-237:133 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856.verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -3300,7 +3306,7 @@ def
   slhdsa.shake.api.verify 32#usize p m sig ctx pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 49856usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}::verify_internal]:
-    Source: 'src/params.rs', lines 183:12-185:13; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:133 -/
+    Source: 'src/params.rs', lines 186:12-188:13; this code is generated from a macro invocation at: 'src/params.rs', lines 237:0-237:133 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856.verify_internal
   (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Slice Std.U8) :
@@ -3310,7 +3316,7 @@ def
   slhdsa.shake.slh.slh_verify_internal 32#usize p m sig pk
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 49856usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}::sign_internal]:
-    Source: 'src/params.rs', lines 175:12-181:13; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:133 -/
+    Source: 'src/params.rs', lines 178:12-184:13; this code is generated from a macro invocation at: 'src/params.rs', lines 237:0-237:133 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856.sign_internal
   (m : Slice Std.U8) (sk : Slice Std.U8) (addrnd : Option (Slice Std.U8))
@@ -3325,7 +3331,7 @@ def
   ok sig1
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 49856usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}::sign]:
-    Source: 'src/params.rs', lines 166:12-173:13; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:133 -/
+    Source: 'src/params.rs', lines 169:12-176:13; this code is generated from a macro invocation at: 'src/params.rs', lines 237:0-237:133 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856.sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Slice Std.U8)
@@ -3340,7 +3346,7 @@ def
   ok (ok1, sig1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 49856usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}::keygen_seeds]:
-    Source: 'src/params.rs', lines 159:12-164:13; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:133 -/
+    Source: 'src/params.rs', lines 162:12-167:13; this code is generated from a macro invocation at: 'src/params.rs', lines 237:0-237:133 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856.keygen_seeds
   (sk_seed : Slice Std.U8) (sk_prf : Slice Std.U8) (pk_seed : Slice Std.U8)
@@ -3354,7 +3360,7 @@ def
   ok (sk1, pk1)
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 49856usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}::keygen]:
-    Source: 'src/params.rs', lines 154:12-157:13; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:133 -/
+    Source: 'src/params.rs', lines 157:12-160:13; this code is generated from a macro invocation at: 'src/params.rs', lines 237:0-237:133 -/
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856.keygen
   (seeds : Slice Std.U8) (sk : Slice Std.U8) (pk : Slice Std.U8) :
@@ -3366,7 +3372,7 @@ def
   ok (sk1, pk1)
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::SignatureStorage<[u8; 49856usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}]
-    Source: 'src/params.rs', lines 149:8-149:89; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:133 -/
+    Source: 'src/params.rs', lines 152:8-152:89; this code is generated from a macro invocation at: 'src/params.rs', lines 237:0-237:133 -/
 @[reducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsSignatureStorageArrayU849856
@@ -3383,7 +3389,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::VerifyingKeyStorage<[u8; 64usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}]
-    Source: 'src/params.rs', lines 148:8-148:90; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:133 -/
+    Source: 'src/params.rs', lines 151:8-151:90; this code is generated from a macro invocation at: 'src/params.rs', lines 237:0-237:133 -/
 @[reducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsVerifyingKeyStorageArrayU864
@@ -3400,7 +3406,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::SigningKeyStorage<[u8; 128usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}]
-    Source: 'src/params.rs', lines 147:8-147:88; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:133 -/
+    Source: 'src/params.rs', lines 150:8-150:88; this code is generated from a macro invocation at: 'src/params.rs', lines 237:0-237:133 -/
 @[reducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsSigningKeyStorageArrayU8128
@@ -3417,7 +3423,7 @@ def
 }
 
 /-- Trait implementation: [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 49856usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}]
-    Source: 'src/params.rs', lines 151:8-218:9; this code is generated from a macro invocation at: 'src/params.rs', lines 234:0-234:133 -/
+    Source: 'src/params.rs', lines 154:8-221:9; this code is generated from a macro invocation at: 'src/params.rs', lines 237:0-237:133 -/
 @[reducible]
 def
   params.ShakeUIntUIntUIntUIntUIntUIntUTermB1B0B0B0B0B0UIntUIntUIntUIntUIntUIntUTermB1B1B0B0B0B1.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856
@@ -3468,7 +3474,7 @@ def
 }
 
 /-- [slh_dsa::signature_encoding::{impl core::convert::TryFrom<&'_0 [u8], signature::error::Error> for slh_dsa::signature_encoding::Signature<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::try_from]:
-    Source: 'src/signature_encoding.rs', lines 75:4-81:5
+    Source: 'src/signature_encoding.rs', lines 75:4-85:5
     Visibility: public -/
 def
   signature_encoding.Signature.Insts.CoreConvertTryFromShared0SliceU8Error.try_from
@@ -3479,16 +3485,22 @@ def
   Result (core.result.Result (signature_encoding.Signature P Clause0_Clause0_Sk
     Clause0_Clause1_Vk Clause0_Clause2_Sig) signature.error.Error)
   := do
-  let sig ← paramsCoreInst.SignatureStorageInst.BufferInst.zeroed
-  let (s, as_mut_slice_back) ←
-    paramsCoreInst.SignatureStorageInst.BufferInst.as_mut_slice sig
-  let (b, s1) ← paramsCoreInst.sig_from bytes s
-  if b
-  then
-    let sig1 := as_mut_slice_back s1
-    ok (core.result.Result.Ok { bytes := sig1 })
-  else let e ← signature.error.Error.new
+  let i := Slice.len bytes
+  let i1 ← paramsCoreInst.SignatureStorageInst.BufferInst.LEN
+  if i != i1
+  then let e ← signature.error.Error.new
        ok (core.result.Result.Err e)
+  else
+    let sig ← paramsCoreInst.SignatureStorageInst.BufferInst.zeroed
+    let (s, as_mut_slice_back) ←
+      paramsCoreInst.SignatureStorageInst.BufferInst.as_mut_slice sig
+    let (b, s1) ← paramsCoreInst.sig_from bytes s
+    if b
+    then
+      let sig1 := as_mut_slice_back s1
+      ok (core.result.Result.Ok { bytes := sig1 })
+    else let e ← signature.error.Error.new
+         ok (core.result.Result.Err e)
 
 /-- [slh_dsa::signing_key::{impl core::ops::drop::Drop for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::drop]:
     Source: 'src/signing_key.rs', lines 73:4-75:5
@@ -3706,7 +3718,7 @@ def signing_key.SigningKey.raw_try_sign_with_rng
   ok (result, rng1)
 
 /-- [slh_dsa::signing_key::{impl core::convert::TryFrom<&'_0 [u8], signature::error::Error> for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::try_from]:
-    Source: 'src/signing_key.rs', lines 263:4-273:5
+    Source: 'src/signing_key.rs', lines 263:4-277:5
     Visibility: public -/
 def signing_key.SigningKey.Insts.CoreConvertTryFromShared0SliceU8Error.try_from
   {P : Type _} {Clause0_Clause0_Sk : Type _} {Clause0_Clause1_Vk : Type _}
@@ -3716,24 +3728,30 @@ def signing_key.SigningKey.Insts.CoreConvertTryFromShared0SliceU8Error.try_from
   Result (core.result.Result (signing_key.SigningKey P Clause0_Clause0_Sk
     Clause0_Clause1_Vk Clause0_Clause2_Sig) signature.error.Error)
   := do
-  let t ← paramsCoreInst.SigningKeyStorageInst.BufferInst.zeroed
-  let pk ← paramsCoreInst.VerifyingKeyStorageInst.BufferInst.zeroed
-  let (s, as_mut_slice_back) ←
-    paramsCoreInst.SigningKeyStorageInst.BufferInst.as_mut_slice t
-  let (s1, as_mut_slice_back1) ←
-    paramsCoreInst.VerifyingKeyStorageInst.BufferInst.as_mut_slice pk
-  let (b, s2, s3) ← paramsCoreInst.sk_from bytes s s1
-  if b
-  then
-    let sk := as_mut_slice_back s2
-    let pk1 := as_mut_slice_back1 s3
-    ok (core.result.Result.Ok
-      { bytes := sk, verifying_key := { bytes := pk1 } })
-  else let e ← signature.error.Error.new
+  let i := Slice.len bytes
+  let i1 ← paramsCoreInst.SigningKeyStorageInst.BufferInst.LEN
+  if i != i1
+  then let e ← signature.error.Error.new
        ok (core.result.Result.Err e)
+  else
+    let t ← paramsCoreInst.SigningKeyStorageInst.BufferInst.zeroed
+    let pk ← paramsCoreInst.VerifyingKeyStorageInst.BufferInst.zeroed
+    let (s, as_mut_slice_back) ←
+      paramsCoreInst.SigningKeyStorageInst.BufferInst.as_mut_slice t
+    let (s1, as_mut_slice_back1) ←
+      paramsCoreInst.VerifyingKeyStorageInst.BufferInst.as_mut_slice pk
+    let (b, s2, s3) ← paramsCoreInst.sk_from bytes s s1
+    if b
+    then
+      let sk := as_mut_slice_back s2
+      let pk1 := as_mut_slice_back1 s3
+      ok (core.result.Result.Ok
+        { bytes := sk, verifying_key := { bytes := pk1 } })
+    else let e ← signature.error.Error.new
+         ok (core.result.Result.Err e)
 
 /-- [slh_dsa::signing_key::{impl signature::signer::MultipartSigner<slh_dsa::signature_encoding::Signature<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>> for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::try_multipart_sign]:
-    Source: 'src/signing_key.rs', lines 283:4-285:5
+    Source: 'src/signing_key.rs', lines 287:4-289:5
     Visibility: public -/
 def
   signing_key.SigningKey.Insts.SignatureSignerMultipartSignerSignature.try_multipart_sign
@@ -3750,7 +3768,7 @@ def
     none
 
 /-- [slh_dsa::signing_key::{impl signature::signer::Signer<slh_dsa::signature_encoding::Signature<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>> for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::try_sign]:
-    Source: 'src/signing_key.rs', lines 277:4-279:5
+    Source: 'src/signing_key.rs', lines 281:4-283:5
     Visibility: public -/
 def signing_key.SigningKey.Insts.SignatureSignerSignerSignature.try_sign
   {P : Type _} {Clause0_Clause0_Sk : Type _} {Clause0_Clause1_Vk : Type _}
@@ -3766,7 +3784,7 @@ def signing_key.SigningKey.Insts.SignatureSignerSignerSignature.try_sign
     paramsCoreInst self s
 
 /-- [slh_dsa::signing_key::{impl signature::signer::RandomizedMultipartSigner<slh_dsa::signature_encoding::Signature<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>> for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::try_multipart_sign_with_rng]:
-    Source: 'src/signing_key.rs', lines 299:4-305:5
+    Source: 'src/signing_key.rs', lines 303:4-309:5
     Visibility: public -/
 def
   signing_key.SigningKey.Insts.SignatureSignerRandomizedMultipartSignerSignature.try_multipart_sign_with_rng
@@ -3786,7 +3804,7 @@ def
     rand_coreTryCryptoRngInst self rng msg s
 
 /-- [slh_dsa::signing_key::{impl signature::signer::RandomizedSigner<slh_dsa::signature_encoding::Signature<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>> for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::try_sign_with_rng]:
-    Source: 'src/signing_key.rs', lines 289:4-295:5
+    Source: 'src/signing_key.rs', lines 293:4-299:5
     Visibility: public -/
 def
   signing_key.SigningKey.Insts.SignatureSignerRandomizedSignerSignature.try_sign_with_rng
@@ -3806,7 +3824,7 @@ def
     paramsCoreInst rand_coreTryCryptoRngInst self rng s
 
 /-- [slh_dsa::signing_key::{impl core::convert::TryFrom<pkcs8::private_key_info::PrivateKeyInfo<der::asn1::any::AnyRef<'_0>, &'_0 der::asn1::octet_string::OctetStringRef, der::asn1::bit_string::BitStringRef<'_0>>, pkcs8::error::Error> for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::try_from::{impl core::ops::function::FnOnce<(signature::error::Error,), pkcs8::error::Error> for slh_dsa::signing_key::{impl core::convert::TryFrom<pkcs8::private_key_info::PrivateKeyInfo<der::asn1::any::AnyRef<'_0>, &'_0 der::asn1::octet_string::OctetStringRef, der::asn1::bit_string::BitStringRef<'_0>>, pkcs8::error::Error> for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::try_from::{closure}<'_0, P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::call_once]:
-    Source: 'src/signing_key.rs', lines 332:21-332:56 -/
+    Source: 'src/signing_key.rs', lines 340:21-340:56 -/
 def
   signing_key.TryFromSigningKeyPrivateKeyInfoAnyRefShared0OctetStringRefBitStringRefError.try_from.closure.Insts.CoreOpsFunctionFnOnceTupleErrorError.call_once
   {P : Type _} {Clause0_Clause0_Sk : Type _} {Clause0_Clause1_Vk : Type _}
@@ -3823,7 +3841,7 @@ def
     pkcs8.error.KeyError.Invalid
 
 /-- Trait implementation: [slh_dsa::signing_key::{impl core::convert::TryFrom<pkcs8::private_key_info::PrivateKeyInfo<der::asn1::any::AnyRef<'_0>, &'_0 der::asn1::octet_string::OctetStringRef, der::asn1::bit_string::BitStringRef<'_0>>, pkcs8::error::Error> for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::try_from::{impl core::ops::function::FnOnce<(signature::error::Error,), pkcs8::error::Error> for slh_dsa::signing_key::{impl core::convert::TryFrom<pkcs8::private_key_info::PrivateKeyInfo<der::asn1::any::AnyRef<'_0>, &'_0 der::asn1::octet_string::OctetStringRef, der::asn1::bit_string::BitStringRef<'_0>>, pkcs8::error::Error> for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::try_from::{closure}<'_0, P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}]
-    Source: 'src/signing_key.rs', lines 332:21-332:56 -/
+    Source: 'src/signing_key.rs', lines 340:21-340:56 -/
 @[reducible]
 def
   signing_key.TryFromSigningKeyPrivateKeyInfoAnyRefShared0OctetStringRefBitStringRefError.try_from.closure.Insts.CoreOpsFunctionFnOnceTupleErrorError
@@ -3840,7 +3858,7 @@ def
 }
 
 /-- [slh_dsa::signing_key::{impl core::convert::TryFrom<pkcs8::private_key_info::PrivateKeyInfo<der::asn1::any::AnyRef<'_0>, &'_0 der::asn1::octet_string::OctetStringRef, der::asn1::bit_string::BitStringRef<'_0>>, pkcs8::error::Error> for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::try_from]:
-    Source: 'src/signing_key.rs', lines 324:4-333:5
+    Source: 'src/signing_key.rs', lines 328:4-341:5
     Visibility: public -/
 def
   signing_key.SigningKey.Insts.CoreConvertTryFromPrivateKeyInfoAnyRefShared0OctetStringRefBitStringRefError.try_from
@@ -3859,15 +3877,19 @@ def
   let b ← same s s1
   if b
   then
-    let s2 ←
-      der.asn1.octet_string.OctetStringRef.as_bytes
-        private_key_info.private_key
-    let r ←
-      signing_key.SigningKey.Insts.CoreConvertTryFromShared0SliceU8Error.try_from
-        paramsCoreInst s2
-    core.result.Result.map_err
-      (signing_key.TryFromSigningKeyPrivateKeyInfoAnyRefShared0OctetStringRefBitStringRefError.try_from.closure.Insts.CoreOpsFunctionFnOnceTupleErrorError
-      paramsCoreInst paramsDerAlgorithmInst) r ()
+    let b1 := core.option.Option.is_some private_key_info.algorithm.parameters
+    if b1
+    then ok (core.result.Result.Err pkcs8.error.Error.ParametersMalformed)
+    else
+      let s2 ←
+        der.asn1.octet_string.OctetStringRef.as_bytes
+          private_key_info.private_key
+      let r ←
+        signing_key.SigningKey.Insts.CoreConvertTryFromShared0SliceU8Error.try_from
+          paramsCoreInst s2
+      core.result.Result.map_err
+        (signing_key.TryFromSigningKeyPrivateKeyInfoAnyRefShared0OctetStringRefBitStringRefError.try_from.closure.Insts.CoreOpsFunctionFnOnceTupleErrorError
+        paramsCoreInst paramsDerAlgorithmInst) r ()
   else
     let e ←
       core.convert.IntoFrom.into pkcs8.error.Error.Insts.CoreConvertFromError
@@ -3978,7 +4000,7 @@ def verifying_key.VerifyingKey.Insts.SignatureVerifierVerifierSignature.verify
     paramsCoreInst self s sig
 
 /-- [slh_dsa::verifying_key::{impl core::convert::TryFrom<spki::spki::SubjectPublicKeyInfo<der::asn1::any::AnyRef<'_0>, der::asn1::bit_string::BitStringRef<'_0>>, spki::error::Error> for slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::try_from::{impl core::ops::function::FnOnce<(signature::error::Error,), spki::error::Error> for slh_dsa::verifying_key::{impl core::convert::TryFrom<spki::spki::SubjectPublicKeyInfo<der::asn1::any::AnyRef<'_0>, der::asn1::bit_string::BitStringRef<'_0>>, spki::error::Error> for slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::try_from::{closure#1}<'_0, P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::call_once]:
-    Source: 'src/verifying_key.rs', lines 174:17-174:46 -/
+    Source: 'src/verifying_key.rs', lines 178:17-178:46 -/
 def
   verifying_key.TryFromVerifyingKeySubjectPublicKeyInfoAnyRefBitStringRefError.try_from.closure_1.Insts.CoreOpsFunctionFnOnceTupleErrorError.call_once
   {P : Type _} {Clause0_Clause0_Sk : Type _} {Clause0_Clause1_Vk : Type _}
@@ -3994,7 +4016,7 @@ def
   ok spki.error.Error.KeyMalformed
 
 /-- Trait implementation: [slh_dsa::verifying_key::{impl core::convert::TryFrom<spki::spki::SubjectPublicKeyInfo<der::asn1::any::AnyRef<'_0>, der::asn1::bit_string::BitStringRef<'_0>>, spki::error::Error> for slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::try_from::{impl core::ops::function::FnOnce<(signature::error::Error,), spki::error::Error> for slh_dsa::verifying_key::{impl core::convert::TryFrom<spki::spki::SubjectPublicKeyInfo<der::asn1::any::AnyRef<'_0>, der::asn1::bit_string::BitStringRef<'_0>>, spki::error::Error> for slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::try_from::{closure#1}<'_0, P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}]
-    Source: 'src/verifying_key.rs', lines 174:17-174:46 -/
+    Source: 'src/verifying_key.rs', lines 178:17-178:46 -/
 @[reducible]
 def
   verifying_key.TryFromVerifyingKeySubjectPublicKeyInfoAnyRefBitStringRefError.try_from.closure_1.Insts.CoreOpsFunctionFnOnceTupleErrorError
@@ -4011,7 +4033,7 @@ def
 }
 
 /-- [slh_dsa::verifying_key::{impl core::convert::TryFrom<spki::spki::SubjectPublicKeyInfo<der::asn1::any::AnyRef<'_0>, der::asn1::bit_string::BitStringRef<'_0>>, spki::error::Error> for slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::try_from::{impl core::ops::function::FnOnce<(), der::error::Error> for slh_dsa::verifying_key::{impl core::convert::TryFrom<spki::spki::SubjectPublicKeyInfo<der::asn1::any::AnyRef<'_0>, der::asn1::bit_string::BitStringRef<'_0>>, spki::error::Error> for slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::try_from::{closure}<'_0, P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::call_once]:
-    Source: 'src/verifying_key.rs', lines 172:28-172:75 -/
+    Source: 'src/verifying_key.rs', lines 176:28-176:75 -/
 def
   verifying_key.TryFromVerifyingKeySubjectPublicKeyInfoAnyRefBitStringRefError.try_from.closure.Insts.CoreOpsFunctionFnOnceTupleError.call_once
   {P : Type _} {Clause0_Clause0_Sk : Type _} {Clause0_Clause1_Vk : Type _}
@@ -4027,7 +4049,7 @@ def
   der.error.ErrorKind.to_error ek
 
 /-- Trait implementation: [slh_dsa::verifying_key::{impl core::convert::TryFrom<spki::spki::SubjectPublicKeyInfo<der::asn1::any::AnyRef<'_0>, der::asn1::bit_string::BitStringRef<'_0>>, spki::error::Error> for slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::try_from::{impl core::ops::function::FnOnce<(), der::error::Error> for slh_dsa::verifying_key::{impl core::convert::TryFrom<spki::spki::SubjectPublicKeyInfo<der::asn1::any::AnyRef<'_0>, der::asn1::bit_string::BitStringRef<'_0>>, spki::error::Error> for slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::try_from::{closure}<'_0, P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}]
-    Source: 'src/verifying_key.rs', lines 172:28-172:75 -/
+    Source: 'src/verifying_key.rs', lines 176:28-176:75 -/
 @[reducible]
 def
   verifying_key.TryFromVerifyingKeySubjectPublicKeyInfoAnyRefBitStringRefError.try_from.closure.Insts.CoreOpsFunctionFnOnceTupleError
@@ -4044,7 +4066,7 @@ def
 }
 
 /-- [slh_dsa::verifying_key::{impl core::convert::TryFrom<spki::spki::SubjectPublicKeyInfo<der::asn1::any::AnyRef<'_0>, der::asn1::bit_string::BitStringRef<'_0>>, spki::error::Error> for slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::try_from]:
-    Source: 'src/verifying_key.rs', lines 162:4-175:5
+    Source: 'src/verifying_key.rs', lines 162:4-179:5
     Visibility: public -/
 def
   verifying_key.VerifyingKey.Insts.CoreConvertTryFromSubjectPublicKeyInfoAnyRefBitStringRefError.try_from
@@ -4063,25 +4085,36 @@ def
   let b ← same s s1
   if b
   then
-    let o ← der.asn1.bit_string.BitStringRef.as_bytes info.subject_public_key
-    let r ←
-      core.option.Option.ok_or_else
-        (verifying_key.TryFromVerifyingKeySubjectPublicKeyInfoAnyRefBitStringRefError.try_from.closure.Insts.CoreOpsFunctionFnOnceTupleError
-        paramsCoreInst paramsDerAlgorithmInst) o ()
-    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-    match cf with
-    | core.ops.control_flow.ControlFlow.Continue val =>
-      let r1 ←
-        verifying_key.VerifyingKey.Insts.CoreConvertTryFromShared0SliceU8Error.try_from
-          paramsCoreInst val
-      core.result.Result.map_err
-        (verifying_key.TryFromVerifyingKeySubjectPublicKeyInfoAnyRefBitStringRefError.try_from.closure_1.Insts.CoreOpsFunctionFnOnceTupleErrorError
-        paramsCoreInst paramsDerAlgorithmInst) r1 ()
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-        (verifying_key.VerifyingKey P Clause0_Clause0_Sk Clause0_Clause1_Vk
-        Clause0_Clause2_Sig) spki.error.Error.Insts.CoreConvertFromError
-        residual
+    let b1 := core.option.Option.is_some info.algorithm.parameters
+    if b1
+    then
+      let ek ← der.tag.Tag.value_error der.tag.Tag.Sequence
+      let e ← der.error.ErrorKind.to_error ek
+      let e1 ←
+        core.convert.IntoFrom.into spki.error.Error.Insts.CoreConvertFromError
+          e
+      ok (core.result.Result.Err e1)
+    else
+      let o ←
+        der.asn1.bit_string.BitStringRef.as_bytes info.subject_public_key
+      let r ←
+        core.option.Option.ok_or_else
+          (verifying_key.TryFromVerifyingKeySubjectPublicKeyInfoAnyRefBitStringRefError.try_from.closure.Insts.CoreOpsFunctionFnOnceTupleError
+          paramsCoreInst paramsDerAlgorithmInst) o ()
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        let r1 ←
+          verifying_key.VerifyingKey.Insts.CoreConvertTryFromShared0SliceU8Error.try_from
+            paramsCoreInst val
+        core.result.Result.map_err
+          (verifying_key.TryFromVerifyingKeySubjectPublicKeyInfoAnyRefBitStringRefError.try_from.closure_1.Insts.CoreOpsFunctionFnOnceTupleErrorError
+          paramsCoreInst paramsDerAlgorithmInst) r1 ()
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (verifying_key.VerifyingKey P Clause0_Clause0_Sk Clause0_Clause1_Vk
+          Clause0_Clause2_Sig) spki.error.Error.Insts.CoreConvertFromError
+          residual
   else
     ok (core.result.Result.Err (spki.error.Error.OidUnknown
       info.algorithm.oid))

@@ -408,7 +408,8 @@ wiping have separate trust assumptions. [Adapter proof scope](compat/README.md#p
 - `ct-evidence/` — binary-level constant-time test harness for emulator traces, dudect timing and disassembly.
 - `vectors/` — the NIST vectors for the twelve sets, and the record of the intrinsic wrappers on a
   processor.
-- `scripts/` — `extract.sh`, `extract-hw.sh` (regenerate the translations), `ct-gen.sh` (the
+- `scripts/` — `extract.sh`, `extract-hw.sh` (regenerate the translations), `check-translations.sh`
+  (fails if a committed translation is stale; run in CI), `ct-gen.sh` (the
   instrumented copy for the constant-time proofs), `gen/` (generators of the per-set Lean files),
   `extract_vectors.py`, `check.sh` (run everything), `check-arm.sh` (another processor).
 - `reports/`, `research_notes/` — reports and notes.
@@ -416,7 +417,7 @@ wiping have separate trust assumptions. [Adapter proof scope](compat/README.md#p
 ## Reproducing
 
 Needs Rust (rustup), Lean (elan), Aeneas with Charon built under `.tools/aeneas` (OCaml 5.3 via
-opam; see the Aeneas README), and, for `security/`, VCVio at `.tools/VCVio-upstream`
+opam; `scripts/setup-aeneas.sh` builds it), and, for `security/`, VCVio at `.tools/VCVio-upstream`
 ([security/README.md](security/README.md)). The platform proof compares extractions for the Rust targets
 `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, and `aarch64-apple-darwin`. Then:
 

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Re-extract the adapter from its production crate, then verify the trait methods
-# against each feature build of the core.
+# against each feature build of the core. `--extract` only writes the translation.
 set -eu
 cd "$(dirname "$0")/.."
 root=$PWD
@@ -25,11 +25,12 @@ trap 'rm -rf "$scratch"' EXIT
   -dest "$scratch" -split-files "$scratch/facade.llbc"
 for f in Types Funs; do
   case "${1:-}" in
-    --regenerate) cp "$scratch/$f.lean" "lean/Facade/$f.lean" ;;
+    --regenerate|--extract) cp "$scratch/$f.lean" "lean/Facade/$f.lean" ;;
     "") cmp "$scratch/$f.lean" "lean/Facade/$f.lean" ;;
-    *) echo "usage: $0 [--regenerate]" >&2; exit 2 ;;
+    *) echo "usage: $0 [--regenerate | --extract]" >&2; exit 2 ;;
   esac
 done
+[ "${1:-}" != --extract ] || exit 0
 for project in lean lean-hw; do
   (cd "$project" && lake build Facade)
   for file in Multipart MultipartApi Sign Verify Keygen Randomized Parse Der; do

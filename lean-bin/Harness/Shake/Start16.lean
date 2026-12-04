@@ -1,284 +1,101 @@
 /-
 `hash::start::<16>` in the harness ELF: a fresh sponge absorbs `PK.seed` and the 32-byte
-address.
+address. The two absorb loops are generated (`Start16Loops.lean`); this file proves the NEON
+block between them, which serializes the address, and composes the function.
 -/
-import Harness.Shake.Start16Code
-import Harness.Sponge.Finish
-import Harness.Keep
-open Arm64 ProofLib KeccakBin KeccakBin.Round Harness.Sponge.Finish Harness.Shake.Start16
+import Harness.Shake.Start16Loops
+import Harness.Shake.Adrs
+open Arm64 ProofLib KeccakBin KeccakBin.Round Harness.Sponge.Finish Harness.Adrs
 
 namespace Harness.Shake.Start16
 
 arm64_proof_prelude
 
-/-- What the absorb loops leave alone: `x21`/`x22` are tracked explicitly, `x23` is the counter. -/
-abbrev K (s0 s : State) : Prop := KeepRegs [19#5, 20#5, 24#5, 25#5, 26#5, 27#5, 28#5] s0 s
+/-! ## Serializing the address (`0x225594` to `0x225694`) -/
 
-theorem K.of_calleeSaved {a b : State} (h : CalleeSavedPreserved a b) : K a b :=
-  KeepRegs.of_calleeSaved (by decide) h
-
-/-- Discharge `K s s'` for a state stepped without calls. -/
-macro "k_stepped" : tactic => `(tactic| (
-  refine ⟨fun r hr => ?_, ?_, ?_⟩
-  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-    rcases hr with h | h | h | h | h | h | h <;> subst h <;> simp [wp_norm]
-  · simp [wp_norm]
-  · simp [wp_norm]))
-
-/-! ## The seed loop (`0x225548`): one byte -/
-
-set_option maxHeartbeats 8000000 in
-theorem seed_body (s : State) (b src : BitVec 64) (A : Sponge.Lanes) (hA : A.length = 25)
-    (bytes : List (BitVec 8)) (k i : Nat) (hk : k < 136) (hi : i < bytes.length)
-    (hbl : bytes.length < 2 ^ 32)
+set_option maxHeartbeats 80000000 in
+/-- The 61 instructions as stepped: eight 32-bit stores, each equal to a byte-swapped field. -/
+theorem neon_raw (s : State) (a t lt : BitVec 64) (kp w2 w3 : BitVec 32)
+    (u0 u1 u2 u3 pos : BitVec 64) (o0 o1 o2 o3 o4 o5 o6 o7 : BitVec 32)
     (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop)
-    (hpc : s.pc = 0x225548#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
-    (hx8 : s.readReg64 (.gpr 8#5) = BitVec.ofNat 64 k)
-    (hx23 : s.readReg64 (.gpr 23#5) = BitVec.ofNat 64 i)
-    (hx21 : s.readReg64 (.gpr 21#5) = src) (hx22 : s.readReg64 (.gpr 22#5) = b)
-    (hnext : ∀ s' : State,
-      s'.pc = (if k + 1 = 136 then 0x225580#64 else 0x22553c#64) → s'.status = .Running →
-      s'.spAligned = true → s'.sp = s.sp →
-      s'.readReg64 (.gpr 8#5) = BitVec.ofNat 64 (k + 1) →
-      s'.readReg64 (.gpr 23#5) = BitVec.ofNat 64 i →
-      s'.readReg64 (.gpr 21#5) = src → s'.readReg64 (.gpr 22#5) = b → K s s' →
+    (hpc : s.pc = 0x225594#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
+    (hx20 : s.readReg64 (.gpr 20#5) = a)
+    (hnext : ∀ (s' : State) (v0 v1 v2 v3 v4 v5 v6 v7 : BitVec 32) (u0' u1' u2' u3' : BitVec 64),
+      v0 = be32 (lt.extractLsb' 0 32) → v1 = 0#32 → v2 = (be64 t).extractLsb' 0 32 →
+      v3 = (be64 t).extractLsb' 32 32 → v4 = be32 (lt.extractLsb' 32 32) → v5 = be32 kp →
+      v6 = be32 w2 → v7 = be32 w3 →
+      s'.pc = 0x225694#64 → s'.status = .Running → s'.spAligned = true → s'.sp = s.sp →
+      s'.readReg64 (.gpr 8#5) = pos → s'.readReg64 (.gpr 20#5) = s.sp + 240#64 →
+      s'.readReg64 (.gpr 21#5) = 0#64 → s'.readReg64 (.gpr 22#5) = s.sp + 32#64 →
+      K_adrs s s' →
       SepWP Harness.Text.textProg target s'
-        ((b ↦₆₄* Sponge.xorLane A (k / 8) (bytes[i].zeroExtend 64 <<< (8 * (k % 8)))) ∗
-         ((s.sp + 232#64) ↦₆₄ BitVec.ofNat 64 (k + 1)) ∗ (src ↦ₛ bytes) ∗ F) post) :
+      ((a ↦₆₄ t) ∗ ((a + 8#64) ↦₆₄ lt) ∗ ((a + 16#64) ↦₃₂ kp) ∗ ((a + 20#64) ↦₃₂ w2) ∗
+       ((a + 24#64) ↦₃₂ w3) ∗ Tables ∗
+       (s.sp ↦₆₄ u0') ∗ ((s.sp + 8#64) ↦₆₄ u1') ∗ ((s.sp + 16#64) ↦₆₄ u2') ∗
+       ((s.sp + 24#64) ↦₆₄ u3') ∗ ((s.sp + 232#64) ↦₆₄ pos) ∗
+       ((s.sp + 240#64) ↦₃₂ v0) ∗ ((s.sp + 244#64) ↦₃₂ v1) ∗ ((s.sp + 248#64) ↦₃₂ v2) ∗
+       ((s.sp + 252#64) ↦₃₂ v3) ∗ ((s.sp + 256#64) ↦₃₂ v4) ∗ ((s.sp + 260#64) ↦₃₂ v5) ∗
+       ((s.sp + 264#64) ↦₃₂ v6) ∗ ((s.sp + 268#64) ↦₃₂ v7) ∗ F) post) :
     SepWP Harness.Text.textProg target s
-      ((b ↦₆₄* A) ∗ ((s.sp + 232#64) ↦₆₄ BitVec.ofNat 64 k) ∗ (src ↦ₛ bytes) ∗ F) post := by
+      ((a ↦₆₄ t) ∗ ((a + 8#64) ↦₆₄ lt) ∗ ((a + 16#64) ↦₃₂ kp) ∗ ((a + 20#64) ↦₃₂ w2) ∗
+       ((a + 24#64) ↦₃₂ w3) ∗ Tables ∗
+       (s.sp ↦₆₄ u0) ∗ ((s.sp + 8#64) ↦₆₄ u1) ∗ ((s.sp + 16#64) ↦₆₄ u2) ∗
+       ((s.sp + 24#64) ↦₆₄ u3) ∗ ((s.sp + 232#64) ↦₆₄ pos) ∗
+       ((s.sp + 240#64) ↦₃₂ o0) ∗ ((s.sp + 244#64) ↦₃₂ o1) ∗ ((s.sp + 248#64) ↦₃₂ o2) ∗
+       ((s.sp + 252#64) ↦₃₂ o3) ∗ ((s.sp + 256#64) ↦₃₂ o4) ∗ ((s.sp + 260#64) ↦₃₂ o5) ∗
+       ((s.sp + 264#64) ↦₃₂ o6) ∗ ((s.sp + 268#64) ↦₃₂ o7) ∗ F) post := by
   have hcode := start16_hasCode
-  wp_sym_steps 3
-  have hc : (199#64).ult (BitVec.ofNat 64 k) = false := by
-    unfold BitVec.ult; simp only [decide_eq_false_iff_not, Nat.not_lt, BitVec.toNat_ofNat]; omega
-  simp only [hc, Bool.false_eq_true, ite_false]
-  rw [pointsToBytes_focus src bytes i 1 (by omega)]
-  have hsl : ProofLib.ByteSlice.slice bytes i 1 = [bytes[i]] := by
-    unfold ProofLib.ByteSlice.slice; rw [List.drop_eq_getElem_cons hi]; rfl
-  rw [hsl, pointsToBytes_singleton]
-  wp_sym_steps 1
-  rw [← pointsToBytes_singleton, ← hsl, ← pointsToBytes_focus src bytes i 1 (by omega)]
-  have hi' : (BitVec.ofNat 64 k >>> 3).toNat < A.length := by rw [hA, idx_toNat, BitVec.toNat_ofNat]; omega
-  have hsh : 8 * (BitVec.ofNat 64 k >>> 3).toNat < 2 ^ 64 := by
-    rw [idx_toNat, BitVec.toNat_ofNat]; omega
-  wp_sym_steps 2
-  rw [pointsToWords64_focus_idx b A (BitVec.ofNat 64 k >>> 3) hi' hsh]
-  wp_sym_steps 3
-  rw [words_update_idx b A (BitVec.ofNat 64 k >>> 3) _ hi' hsh]
-  wp_sym_steps 5
-  have hkn : (BitVec.ofNat 64 k >>> 3).toNat = k / 8 := by
-    rw [idx_toNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-  have hsn : ((BitVec.ofNat 64 k &&& 7#64) <<< 3).toNat % 64 = 8 * (k % 8) := by
-    rw [shift_toNat]; simp only [BitVec.toNat_ofNat]
-    rw [Nat.mod_eq_of_lt (show k < 2 ^ 64 by omega)]
-  have hk1 : BitVec.ofNat 64 k + 1#64 = BitVec.ofNat 64 (k + 1) := by
-    apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
-  have hcond : (BitVec.ofNat 64 (k + 1) != 136#64) = !decide (k + 1 = 136) := by
-    by_cases h : k + 1 = 136
-    · rw [h]; rfl
-    · simp only [h, decide_false, Bool.not_false, bne_iff_ne, ne_eq, ← BitVec.toNat_inj,
-        BitVec.toNat_ofNat]
-      omega
-  rw [hkn, hsn, hk1, BitVec.xor_comm]
-  refine hnext _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
-  · simp only [wp_norm, hk1, hcond]; by_cases h : k + 1 = 136 <;> simp [h]
-  · simp [wp_norm, hrun]
-  · unfold State.spAligned at *; simpa [wp_norm] using hal
-  · simp [wp_norm]
-  · simp [wp_norm, hk1]
-  all_goals try simp [wp_norm, hx23, hx21, hx22]
-  k_stepped
-
-/-! ## The seed loop: a full block is permuted -/
-
-set_option maxHeartbeats 8000000 in
-theorem seed_full (s : State) (b v : BitVec 64) (A : Sponge.Lanes) (hA : A.length = 25)
-    (hb : b = s.sp + 32#64)
-    (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop)
-    (hpc : s.pc = 0x225580#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
-    (hnext : ∀ s' : State, s'.pc = 0x22553c#64 → s'.status = .Running → s'.spAligned = true →
-      s'.sp = s.sp → s'.readReg64 (.gpr 8#5) = BitVec.ofNat 64 0 →
-      s'.readReg64 (.gpr 21#5) = s.readReg64 (.gpr 21#5) →
-      s'.readReg64 (.gpr 22#5) = s.readReg64 (.gpr 22#5) →
-      s'.readReg64 (.gpr 23#5) = s.readReg64 (.gpr 23#5) → K s s' →
-      SepWP Harness.Text.textProg target s'
-        ((b ↦₆₄* Ref.keccakF A) ∗ ((s.sp + 232#64) ↦₆₄ BitVec.ofNat 64 0) ∗ rc ∗
-          stackFrameAt s.sp 176 ∗ F) post) :
-    SepWP Harness.Text.textProg target s
-      ((b ↦₆₄* A) ∗ ((s.sp + 232#64) ↦₆₄ v) ∗ rc ∗ stackFrameAt s.sp 176 ∗ F) post := by
-  have hcode := start16_hasCode
-  subst hb
-  wp_sym_steps 1
-  wp_sym_step
-  refine sepWP_of_pre_eq (P' := ((s.sp + 32#64) ↦₆₄* A) ∗ rc ∗ stackFrameAt s.sp 176 ∗
-    (((s.sp + 232#64) ↦₆₄ v) ∗ F)) (by ac_rfl) ?_
-  refine sepWP_of_pre_eq ?_ (call_permute _ (s.sp + 32#64) A hA (((s.sp + 232#64) ↦₆₄ v) ∗ F)
-    0x225588#64 target post ?_ ?_ ?_ ?_ ?_ ?_)
-  · simp [wp_norm]
-  · simp [wp_norm]
-  · simp [wp_norm, hrun]
-  · unfold State.spAligned at *; simpa [wp_norm] using hal
-  · simp [wp_norm]
-  · simp [wp_norm]
-  intro sf hpc1 hrun1 hal1 hsp1 hcs1
-  have hk := K.of_calleeSaved hcs1
-  obtain ⟨c19, c20, c21, c22, c23, _⟩ := hcs1
-  simp only [wp_norm] at hsp1 ⊢
-  wp_sym_steps 3
-  refine sepWP_of_pre_eq ?_ (hnext _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_)
-  · simp [wp_norm]; ac_rfl
-  all_goals try simp [wp_norm, hrun1, hsp1, c21, c22, c23]
-  · unfold State.spAligned at *; simpa [wp_norm] using hal1
-  · obtain ⟨k1, k2, k3⟩ := hk
-    refine ⟨fun r hr => ?_, ?_, ?_⟩
-    · have h := k1 r hr
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-      rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [wp_norm] at h ⊢ <;> exact h
-    · simp [wp_norm] at k2 ⊢; exact k2
-    · simp [wp_norm] at k3 ⊢; exact k3
-
-/-! ## The seed loop: next byte or done -/
-
-set_option maxHeartbeats 8000000 in
-theorem seed_inc (s : State) (i : Nat) (hi : i + 1 < 2 ^ 64)
-    (P : SepProp) (target : BitVec 64) (post : State → SepProp → Prop)
-    (hpc : s.pc = 0x22553c#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
-    (hx23 : s.readReg64 (.gpr 23#5) = BitVec.ofNat 64 i)
-    (hnext : ∀ s' : State, s'.pc = (if i + 1 = 16 then 0x225594#64 else 0x225548#64) →
-      s'.status = .Running → s'.spAligned = true → s'.sp = s.sp →
-      s'.readReg64 (.gpr 23#5) = BitVec.ofNat 64 (i + 1) →
-      s'.readReg64 (.gpr 8#5) = s.readReg64 (.gpr 8#5) →
-      s'.readReg64 (.gpr 21#5) = s.readReg64 (.gpr 21#5) →
-      s'.readReg64 (.gpr 22#5) = s.readReg64 (.gpr 22#5) → K s s' →
-      SepWP Harness.Text.textProg target s' P post) :
-    SepWP Harness.Text.textProg target s P post := by
-  have hcode := start16_hasCode
-  wp_sym_steps 3
-  have hi1 : BitVec.ofNat 64 i + 1#64 = BitVec.ofNat 64 (i + 1) := by
-    apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
-  have hcond : (BitVec.ofNat 64 (i + 1) == 16#64) = decide (i + 1 = 16) := by
-    by_cases h : i + 1 = 16
-    · rw [h]; rfl
-    · simp only [h, decide_false, beq_eq_false_iff_ne, ne_eq, ← BitVec.toNat_inj,
-        BitVec.toNat_ofNat]
-      omega
-  refine hnext _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
-  · simp only [wp_norm, hx23, hi1, hcond]; by_cases h : i + 1 = 16 <;> simp [h]
+  simp only [Tables]
+  wp_sym_steps 61
+  refine hnext _ _ _ _ _ _ _ _ _ _ _ _ _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
+  · neon_cell
+  · neon_cell
+  · neon_cell
+  · neon_cell
+  · neon_cell
+  · neon_cell
+  · neon_cell
+  · neon_cell
   all_goals try simp [wp_norm, hrun]
   · unfold State.spAligned at *; simpa [wp_norm] using hal
-  · first | exact hi1 | simp only [wp_norm, hx23, hi1] | (simp only [wp_norm]; rw [hx23, hi1])
-  · k_stepped
+  all_goals try (simp only [wp_norm]; done)
+  all_goals k_stepped_adrs
 
-/-! ## The seed loop: one iteration -/
-
-/-- The absorb state in memory: lanes at `b = sp + 32`, the rate position at `sp + 232`. -/
-abbrev Inv (sp b src : BitVec 64) (bytes : List (BitVec 8)) (A : Sponge.Lanes) (k : Nat)
-    (F : SepProp) : SepProp :=
-  (b ↦₆₄* A) ∗ ((sp + 232#64) ↦₆₄ BitVec.ofNat 64 k) ∗ (src ↦ₛ bytes) ∗ rc ∗
-    stackFrameAt sp 176 ∗ F
-
-set_option maxHeartbeats 8000000 in
-theorem seed_step (s : State) (b src : BitVec 64) (A : Sponge.Lanes) (hA : A.length = 25)
-    (bytes : List (BitVec 8)) (hlen : bytes.length = 16) (k i : Nat) (hk : k < 136)
-    (hi : i < 16) (hb : b = s.sp + 32#64)
+/-- The address block: from a Rust `Adrs` at `x20`, the 32 bytes `Adrs.bytes` at `sp + 240`. -/
+theorem neon (s : State) (a : BitVec 64) (layer : BitVec 32) (tree : BitVec 64)
+    (typ kp w2 w3 : BitVec 32) (u0 u1 u2 u3 pos : BitVec 64) (o0 o1 o2 o3 o4 o5 o6 o7 : BitVec 32)
     (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop)
-    (hpc : s.pc = 0x225548#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
-    (hx8 : s.readReg64 (.gpr 8#5) = BitVec.ofNat 64 k)
-    (hx23 : s.readReg64 (.gpr 23#5) = BitVec.ofNat 64 i)
-    (hx21 : s.readReg64 (.gpr 21#5) = src) (hx22 : s.readReg64 (.gpr 22#5) = b)
-    (hafter : ∀ s2 : State,
-      s2.pc = (if i + 1 = 16 then 0x225594#64 else 0x225548#64) → s2.status = .Running →
-      s2.spAligned = true → s2.sp = s.sp →
-      s2.readReg64 (.gpr 8#5) = BitVec.ofNat 64 (Sponge.feedL (A, k) (bytes[i]'(by omega))).2 →
-      s2.readReg64 (.gpr 23#5) = BitVec.ofNat 64 (i + 1) →
-      s2.readReg64 (.gpr 21#5) = src → s2.readReg64 (.gpr 22#5) = b → K s s2 →
-      SepWP Harness.Text.textProg target s2
-        (Inv s.sp b src bytes (Sponge.feedL (A, k) (bytes[i]'(by omega))).1
-          (Sponge.feedL (A, k) (bytes[i]'(by omega))).2 F) post) :
-    SepWP Harness.Text.textProg target s (Inv s.sp b src bytes A k F) post := by
-  have hil : i < bytes.length := by omega
-  refine seed_body s b src A hA bytes k i hk hil (by omega) _ target post hpc hrun hal hx8 hx23
-    hx21 hx22 ?_
-  intro s1 hpc1 hrun1 hal1 hsp1 hx8a hx23a hx21a hx22a hk1
-  have hA1 : (Sponge.xorLane A (k / 8) (bytes[i].zeroExtend 64 <<< (8 * (k % 8)))).length = 25 := by
-    rw [Sponge.xorLane_length, hA]
-  by_cases h136 : k + 1 = 136
-  · have hfeed : Sponge.feedL (A, k) bytes[i] =
-        (Ref.keccakF (Sponge.xorLane A (k / 8) (bytes[i].zeroExtend 64 <<< (8 * (k % 8)))), 0) := by
-      simp [Sponge.feedL, h136]
-    simp only [h136, ite_true] at hpc1
-    refine sepWP_of_pre_eq (P' := (b ↦₆₄* Sponge.xorLane A (k / 8)
-        (bytes[i].zeroExtend 64 <<< (8 * (k % 8)))) ∗ ((s1.sp + 232#64) ↦₆₄ BitVec.ofNat 64 (k + 1)) ∗
-        rc ∗ stackFrameAt s1.sp 176 ∗ ((src ↦ₛ bytes) ∗ F)) (by rw [hsp1]; ac_rfl) ?_
-    refine seed_full s1 b _ _ hA1 (by rw [hsp1, hb]) _ target post hpc1 hrun1 hal1 ?_
-    intro s2 hpc2 hrun2 hal2 hsp2 hx8b hx21b hx22b hx23b hk2
-    refine sepWP_of_pre_eq (P' := Inv s.sp b src bytes (Sponge.feedL (A, k) bytes[i]).1
-      (Sponge.feedL (A, k) bytes[i]).2 F) (by rw [hfeed, hsp1]; simp only [Inv]; ac_rfl) ?_
-    refine seed_inc s2 i (by omega) _ target post hpc2 hrun2 hal2 (hx23b.trans hx23a) ?_
-    intro s3 hpc3 hrun3 hal3 hsp3 hx23c hx8c hx21c hx22c hk3
-    exact hafter s3 hpc3 hrun3 hal3 (hsp3.trans (hsp2.trans hsp1))
-      (by rw [hx8c, hx8b, hfeed]) hx23c (by rw [hx21c, hx21b, hx21a])
-      (by rw [hx22c, hx22b, hx22a]) ((hk1.trans hk2).trans hk3)
-  · have hfeed : Sponge.feedL (A, k) bytes[i] =
-        (Sponge.xorLane A (k / 8) (bytes[i].zeroExtend 64 <<< (8 * (k % 8))), k + 1) := by
-      simp [Sponge.feedL, h136]
-    simp only [h136, ite_false] at hpc1
-    refine sepWP_of_pre_eq (P' := Inv s.sp b src bytes (Sponge.feedL (A, k) bytes[i]).1
-      (Sponge.feedL (A, k) bytes[i]).2 F) (by rw [hfeed]) ?_
-    refine seed_inc s1 i (by omega) _ target post hpc1 hrun1 hal1 hx23a ?_
-    intro s3 hpc3 hrun3 hal3 hsp3 hx23c hx8c hx21c hx22c hk3
-    exact hafter s3 hpc3 hrun3 hal3 (hsp3.trans hsp1) (by rw [hx8c, hx8a, hfeed])
-      hx23c (by rw [hx21c, hx21a]) (by rw [hx22c, hx22a]) (hk1.trans hk3)
-
-/-! ## The seed loop -/
-
-set_option maxHeartbeats 8000000 in
-theorem seed_loop (bytes : List (BitVec 8)) (hlen : bytes.length = 16) (n : Nat) :
-    ∀ (s : State) (b src : BitVec 64) (A : Sponge.Lanes) (k i : Nat)
-    (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop),
-    A.length = 25 → k < 136 → i + n + 1 = 16 → b = s.sp + 32#64 →
-    s.pc = 0x225548#64 → s.status = .Running → s.spAligned = true →
-    s.readReg64 (.gpr 8#5) = BitVec.ofNat 64 k →
-    s.readReg64 (.gpr 23#5) = BitVec.ofNat 64 i →
-    s.readReg64 (.gpr 21#5) = src → s.readReg64 (.gpr 22#5) = b →
-    (∀ sf : State, sf.pc = 0x225594#64 → sf.status = .Running → sf.spAligned = true →
-      sf.sp = s.sp →
-      sf.readReg64 (.gpr 8#5) = BitVec.ofNat 64 (Sponge.absorbL (A, k) (bytes.drop i)).2 →
-      sf.readReg64 (.gpr 21#5) = src → sf.readReg64 (.gpr 22#5) = b → K s sf →
-      SepWP Harness.Text.textProg target sf
-        (Inv s.sp b src bytes (Sponge.absorbL (A, k) (bytes.drop i)).1
-          (Sponge.absorbL (A, k) (bytes.drop i)).2 F) post) →
-    SepWP Harness.Text.textProg target s (Inv s.sp b src bytes A k F) post := by
-  induction n with
-  | zero =>
-    intro s b src A k i F target post hA hk hin hb hpc hrun hal hx8 hx23 hx21 hx22 hexit
-    have hi : i < bytes.length := by omega
-    have hdrop : bytes.drop i = [bytes[i]] := by
-      rw [List.drop_eq_getElem_cons hi, List.drop_eq_nil_of_le (by omega)]
-    refine seed_step s b src A hA bytes hlen k i hk (by omega) hb F target post hpc hrun hal hx8
-      hx23 hx21 hx22 ?_
-    intro s2 hpc2 hrun2 hal2 hsp2 hx8a _ hx21a hx22a hk2
-    have := hexit s2 (by simpa [show i + 1 = 16 by omega] using hpc2) hrun2 hal2 hsp2
-      (by rw [hx8a, hdrop]; rfl) hx21a hx22a hk2
-    rw [hdrop] at this; exact this
-  | succ n ih =>
-    intro s b src A k i F target post hA hk hin hb hpc hrun hal hx8 hx23 hx21 hx22 hexit
-    have hi : i < bytes.length := by omega
-    have hdrop : bytes.drop i = bytes[i] :: bytes.drop (i + 1) := List.drop_eq_getElem_cons hi
-    have habs : Sponge.absorbL (A, k) (bytes.drop i) =
-        Sponge.absorbL (Sponge.feedL (A, k) bytes[i]) (bytes.drop (i + 1)) := by
-      rw [hdrop]; rfl
-    refine seed_step s b src A hA bytes hlen k i hk (by omega) hb F target post hpc hrun hal hx8
-      hx23 hx21 hx22 ?_
-    intro s2 hpc2 hrun2 hal2 hsp2 hx8a hx23a hx21a hx22a hk2
-    have hfl := Sponge.feedL_length (A, k) bytes[i] hA
-    have hfp := Sponge.feedL_pos (A, k) bytes[i] hk
-    rw [← hsp2]
-    refine ih s2 b src _ _ (i + 1) F target post hfl hfp (by omega) (by rw [hsp2, hb])
-      (by simpa [show i + 1 ≠ 16 by omega] using hpc2) hrun2 hal2 hx8a hx23a hx21a hx22a ?_
-    intro sf hpcf hrunf half hspf hx8f hx21f hx22f hkf
-    rw [hsp2, ← habs]
-    exact hexit sf hpcf hrunf half (hspf.trans hsp2) (by rw [hx8f, habs]) hx21f hx22f
-      (hk2.trans hkf)
+    (hpc : s.pc = 0x225594#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
+    (hx20 : s.readReg64 (.gpr 20#5) = a)
+    (hnext : ∀ (s' : State) (u0' u1' u2' u3' : BitVec 64),
+      s'.pc = 0x225694#64 → s'.status = .Running → s'.spAligned = true → s'.sp = s.sp →
+      s'.readReg64 (.gpr 8#5) = pos → s'.readReg64 (.gpr 20#5) = s.sp + 240#64 →
+      s'.readReg64 (.gpr 21#5) = 0#64 → s'.readReg64 (.gpr 22#5) = s.sp + 32#64 →
+      K_adrs s s' →
+      SepWP Harness.Text.textProg target s'
+      (At a layer tree typ kp w2 w3 ∗ Tables ∗
+       (s.sp ↦₆₄ u0') ∗ ((s.sp + 8#64) ↦₆₄ u1') ∗ ((s.sp + 16#64) ↦₆₄ u2') ∗
+       ((s.sp + 24#64) ↦₆₄ u3') ∗ ((s.sp + 232#64) ↦₆₄ pos) ∗
+       ((s.sp + 240#64) ↦ₛ bytesOf layer tree typ kp w2 w3) ∗ F) post) :
+    SepWP Harness.Text.textProg target s
+      (At a layer tree typ kp w2 w3 ∗ Tables ∗
+       (s.sp ↦₆₄ u0) ∗ ((s.sp + 8#64) ↦₆₄ u1) ∗ ((s.sp + 16#64) ↦₆₄ u2) ∗
+       ((s.sp + 24#64) ↦₆₄ u3) ∗ ((s.sp + 232#64) ↦₆₄ pos) ∗
+       ((s.sp + 240#64) ↦₃₂ o0) ∗ ((s.sp + 244#64) ↦₃₂ o1) ∗ ((s.sp + 248#64) ↦₃₂ o2) ∗
+       ((s.sp + 252#64) ↦₃₂ o3) ∗ ((s.sp + 256#64) ↦₃₂ o4) ∗ ((s.sp + 260#64) ↦₃₂ o5) ∗
+       ((s.sp + 264#64) ↦₃₂ o6) ∗ ((s.sp + 268#64) ↦₃₂ o7) ∗ F) post := by
+  refine sepWP_of_pre_eq (by simp only [At, sepConj_assoc]) (neon_raw s a tree (typ ++ layer)
+    kp w2 w3 u0 u1 u2 u3 pos o0 o1 o2 o3 o4 o5 o6 o7 F target post hpc hrun hal hx20 ?_)
+  intro s' v0 v1 v2 v3 v4 v5 v6 v7 u0' u1' u2' u3' e0 e1 e2 e3 e4 e5 e6 e7 hpc' hrun' hal' hsp'
+    hx8' hx20' hx21' hx22' hk'
+  subst e0 e1 e2 e3 e4 e5 e6 e7
+  rw [lo_append, hi_append]
+  have hc := cells_eq s.sp 240 (be32 layer) 0#32 ((be64 tree).extractLsb' 0 32)
+    ((be64 tree).extractLsb' 32 32) (be32 typ) (be32 kp) (be32 w2) (be32 w3)
+  simp only [Nat.reduceAdd] at hc
+  refine sepWP_of_pre_eq ?_ (hnext s' u0' u1' u2' u3' hpc' hrun' hal' hsp' hx8' hx20' hx21' hx22' hk')
+  simp only [At, bytesOf]
+  rw [← hc]
+  simp only [sepConj_assoc]
 
 end Harness.Shake.Start16

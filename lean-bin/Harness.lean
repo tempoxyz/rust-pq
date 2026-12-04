@@ -6,3 +6,5 @@ import Harness.Sponge.Finish
 import Harness.Keep
 import Harness.Shake.Start16Code
 import Harness.Shake.Start16
+import Harness.Shake.Adrs
+import Harness.Shake.Start16Loops

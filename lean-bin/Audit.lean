@@ -28,3 +28,7 @@ import Harness.Shake.Start16
 #print axioms Harness.Sponge.shake256_eq
 #print axioms Harness.Shake.Start16.start16_hasCode
 #print axioms Harness.Shake.Start16.seed_loop
+#print axioms Harness.Shake.Start16.adrs_loop
+#print axioms Harness.Adrs.tables_eq_elf
+#print axioms Harness.Adrs.bytesOf_eq
+#print axioms Harness.Shake.Start16.neon

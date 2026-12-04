@@ -429,6 +429,7 @@ theorem coll_wins (ss : List prims.PkSeed) (tbls : List (SecretTable vp prims))
       dsimp only
       simpa using hP
 
+omit [Inhabited prims.PkSeed] in
 theorem prTrue_g2MUW_eq (A : MUForger vp prims optRand pkSeedDist n)
     (win : Users vp prims → MUOut vp prims → Bool) :
     prTrue (g2MUW n A win) = prTrue (genList pkSeedDist n >>= fun ss =>

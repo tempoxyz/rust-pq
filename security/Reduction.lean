@@ -109,3 +109,4 @@ import Reduction.GuardedColl
 import Reduction.Mixed
 import Reduction.MixedInternal
 import Reduction.MultiUser
+import Reduction.MultiUserPrf

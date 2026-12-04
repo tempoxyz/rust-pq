@@ -155,4 +155,42 @@ mod tests {
         check_recover::<24>();
         check_recover::<32>();
     }
+
+    /// Portable Algorithm 8 (the code after the backend dispatch in `wots_pk_from_sig`).
+    fn portable_recover<const N: usize>(sig: &[u8], m: &[u8; N], seed: &Seed<N>, adrs: Adrs) -> [u8; N] {
+        let len = 2 * N + LEN2;
+        let msg = wots_digits::<N>(m);
+        let mut blocks = [[0u8; 64]; LEN_MAX];
+        for i in 0..len {
+            blocks[i] = short_block(&adrs.with_word2(i as u32), &sig[i * N..(i + 1) * N]);
+        }
+        chain_blocks_portable::<N>(&seed.state, &mut blocks[..len], &msg, &[W - 1; LEN_MAX]);
+        thash_values::<N>(seed, &adrs.with_type(WOTS_PK).with_keypair(adrs.keypair), &blocks[..len])
+    }
+
+    fn check_recover_word2<const N: usize>() {
+        let seed = seed_ctx(&[0x3c; N]);
+        let sig: [u8; 32 * LEN_MAX] = core::array::from_fn(|i| (i * 29 + 7) as u8);
+        let m: [u8; N] = core::array::from_fn(|i| (i * 53 + 11) as u8);
+        for word2 in [0x0001_0000u32, 0xffff_0000, 0x8000_0003, 0xffff_ffff] {
+            let adrs = Adrs::new().with_tree(0x0102030405060708).with_keypair(9).with_word2(word2);
+            assert_eq!(
+                wots_pk_from_sig::<N>(&sig[..(2 * N + LEN2) * N], &m, &seed, adrs),
+                portable_recover::<N>(&sig, &m, &seed, adrs),
+                "N = {N}, word2 = {word2:#x}"
+            );
+        }
+    }
+
+    /// The caller's chain address (word2) must not change the result: FIPS 205
+    /// Algorithm 8 sets it to each chain index.
+    #[test]
+    fn arm_recover_ignores_caller_word2() {
+        if !arm_wide::available() {
+            return;
+        }
+        check_recover_word2::<16>();
+        check_recover_word2::<24>();
+        check_recover_word2::<32>();
+    }
 }

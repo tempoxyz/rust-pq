@@ -244,6 +244,8 @@ pub fn openssl() -> Impl {
             (sk, pk)
         }),
         make_signer: Box::new(|sk| {
+            // The harness reads SK_BYTES bytes from the pointer: check the length here.
+            let sk: [u8; SK_BYTES] = arr(sk);
             let k = OsslKey(unsafe { bench_ossl_load_priv(sk.as_ptr()) });
             assert!(!k.0.is_null());
             Box::new(move |m| {
@@ -255,6 +257,8 @@ pub fn openssl() -> Impl {
             })
         }),
         make_verifier: Box::new(|pk| {
+            // The harness reads PK_BYTES bytes from the pointer: check the length here.
+            let pk: [u8; PK_BYTES] = arr(pk);
             let k = OsslKey(unsafe { bench_ossl_load_pub(pk.as_ptr()) });
             assert!(!k.0.is_null());
             Box::new(move |m, s| {

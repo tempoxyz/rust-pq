@@ -6,6 +6,17 @@ open slhdsa (bytes paramsS PN Room msgSlack)
 
 namespace slh_dsa
 
+/-- A context over 255 bytes is rejected before the message parts are joined: the result is the
+same for every message, of any length, and the core is never called. -/
+theorem raw_verify_rejects_long_context {P Sk Vk Sig : Type} (C : params.Core P Sk Vk Sig)
+    (vk : verifying_key.VerifyingKey P Sk Vk Sig) (parts : Slice (Slice U8)) (ctx : Slice U8)
+    (sig : signature_encoding.Signature P Sk Vk Sig) (hc : ctx.length > 255) :
+    verifying_key.VerifyingKey.raw_try_verify_with_context C vk parts ctx sig = ok (.Err ()) := by
+  unfold verifying_key.VerifyingKey.raw_try_verify_with_context
+  have : ctx.len > 255#usize := by scalar_tac
+  simp [this, signature.error.Error.new]
+#print axioms raw_verify_rejects_long_context
+
 private theorem raw_verify_spec (family : Spec.HashFamily) {P Sk : Type} {Vk Sig N : Usize}
     (C : params.Core P Sk (Array U8 Vk) (Array U8 Sig))
     (p : _root_.slhdsa.params.Params) (hp : PN p N) (hvk : Vk.val = 2 * N.val)

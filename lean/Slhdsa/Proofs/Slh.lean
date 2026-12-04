@@ -411,4 +411,19 @@ theorem slh_verify_spec {N : Usize} (p : params.Params) (hp : PN p N) (m sig ctx
         (room_ctx m N.val _ hm (by simp [mp_len]; omega))
       simp [Spec.slhVerify, hc'', b_post, mp_post]
 
+
+/-- A signature of the wrong length is rejected before the message is read: the result is the
+same for every message, of any length. -/
+theorem slh_verify_rejects_signature_length {N : Usize} (p : params.Params) (hp : PN p N)
+    (m sig ctx pk : Slice U8) (hs : sig.length ≠ (paramsS p).sigBytes) :
+    slh.slh_verify N p m sig ctx pk = ok false := by
+  unfold slh.slh_verify
+  obtain ⟨n, hn, hn_eq, _⟩ := spec_imp_exists (sig_bytes_spec p hp.valid)
+  by_cases hc : ctx.len > 255#usize
+  · simp [hc]
+  · simp only [hc, hn, ite_false, bind_ok]
+    simp
+    intro h
+    exact absurd (h.trans hn_eq) (by simpa [Slice.length] using hs)
+
 end slhdsa

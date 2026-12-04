@@ -122,19 +122,20 @@ private theorem hit_safe {N : Usize} (c : TopTreeCache N) {p sk pk key}
     · exact fromIndex_safe c hc pos inside matched
   · exact fromIndex_safe c hc pos inside matched
 
-private def install {N : Usize} (c : TopTreeCache N) (key : U64) (nodes : Nodes N) := do
+private def install {N : Usize} (c : TopTreeCache N) (key : U64) (nodes : Nodes N)
+    (root : Array U8 N) := do
   let v ← if alloc.vec.Vec.len c.layer_d2 >= c.layer_d2_capacity then do
     let (_, tail) ← pop alloc.alloc.Global c.layer_d2
     ok tail
   else ok c.layer_d2
-  front c v ⟨key, nodes⟩
+  front c v ⟨key, nodes, root⟩
 
 private theorem install_safe {N : Usize} (c : TopTreeCache N) {p sk pk}
-    (hc : CacheValid c p sk pk) (key : U64) (nodes : Nodes N)
+    (hc : CacheValid c p sk pk) (key : U64) (nodes : Nodes N) (root : Array U8 N)
     (hcap : c.layer_d2_capacity ≠ 0#usize)
     (built : nodes.length = treeSize p.hp ∧
       slhdsa.cache.Built (alloc.vec.Vec.deref nodes) p sk pk (layerAdrs (p.d - 2) key.val)) :
-    install c key nodes ⦃ r => Post c p sk pk key r ⦄ := by
+    install c key nodes root ⦃ r => Post c p sk pk key r ⦄ := by
   unfold install
   split
   · rename_i full
@@ -193,14 +194,16 @@ private def miss {N : Usize} (sha2 shake : Builder N) (self : TopTreeCache N)
             cache.mutation.pop alloc.alloc.Global self.layer_d2
           ok v1
         else ok self.layer_d2
+      let s1 := alloc.vec.Vec.deref nodes
+      let root ← cache.tree_root s1
       let v1 ←
-        cache.mutation.insert v 0#usize ({ tree_index := tree_d2, nodes } :
-          cache.LayerD2Entry N)
+        cache.mutation.insert v 0#usize
+          ({ tree_index := tree_d2, nodes, root } : cache.LayerD2Entry N)
       let lde ←
         alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
           (cache.LayerD2Entry N)) v1 0#usize
-      let s1 := alloc.vec.Vec.deref lde.nodes
-      ok (some s1, { self with family := hf, layer_d2 := v1 })
+      let s2 := alloc.vec.Vec.deref lde.nodes
+      ok (some s2, { self with family := hf, layer_d2 := v1 })
 
 private theorem miss_safe {N : Usize} (sha2 shake : Builder N) (c : TopTreeCache N)
     (params : CacheopsRust.params.Params) (p : Spec.Params) (sk pk : Array U8 N) (key : U64)
@@ -223,18 +226,28 @@ private theorem miss_safe {N : Usize} (sha2 shake : Builder N) (c : TopTreeCache
       | Sha2 =>
         step as ⟨i, hi⟩
         step with hsha2 hf i (by omega) as ⟨nodes, hn, hb⟩
-        have hs := install_safe c hc key nodes cap ⟨hn, hb⟩
+        have hpos : 0 < (alloc.vec.Vec.deref nodes).length := by
+          rw [vec_deref_len, hn]; exact treeSize_pos p.hp
+        obtain ⟨root, rootEq, _⟩ := slhdsa.spec_imp_exists
+          (slhdsa.cache.root (alloc.vec.Vec.deref nodes) hpos)
+        have rootEq' : cache.tree_root (alloc.vec.Vec.deref nodes) = ok root := rootEq
+        have hs := install_safe c hc key nodes root cap ⟨hn, hb⟩
         by_cases full : alloc.vec.Vec.len c.layer_d2 >= c.layer_d2_capacity <;>
           simp only [← hf, install, front, fromIndex, alloc.vec.Vec.index_slice_index,
-            full, ↓reduceIte, pop, bind_tc_eq, bind_ok] at hs ⊢ <;>
+            full, ↓reduceIte, pop, rootEq', bind_tc_eq, bind_ok] at hs ⊢ <;>
           first | exact hs | (erw [bind_ok]; exact hs)
       | Shake =>
         step as ⟨i, hi⟩
         step with hshake hf i (by omega) as ⟨nodes, hn, hb⟩
-        have hs := install_safe c hc key nodes cap ⟨hn, hb⟩
+        have hpos : 0 < (alloc.vec.Vec.deref nodes).length := by
+          rw [vec_deref_len, hn]; exact treeSize_pos p.hp
+        obtain ⟨root, rootEq, _⟩ := slhdsa.spec_imp_exists
+          (slhdsa.cache.root (alloc.vec.Vec.deref nodes) hpos)
+        have rootEq' : cache.tree_root (alloc.vec.Vec.deref nodes) = ok root := rootEq
+        have hs := install_safe c hc key nodes root cap ⟨hn, hb⟩
         by_cases full : alloc.vec.Vec.len c.layer_d2 >= c.layer_d2_capacity <;>
           simp only [← hf, install, front, fromIndex, alloc.vec.Vec.index_slice_index,
-            full, ↓reduceIte, pop, bind_tc_eq, bind_ok] at hs ⊢ <;>
+            full, ↓reduceIte, pop, rootEq', bind_tc_eq, bind_ok] at hs ⊢ <;>
           first | exact hs | (erw [bind_ok]; exact hs)
 
 

@@ -28,7 +28,7 @@ CUTS = tuple("crate::" + name for name in (
 EXTERNALS = {"cache.sha2_ops.sign_from_digest", "cache.shake_ops.sign_from_digest",
              "cache.lookup_cached_index", "shake256.Sponge.absorb",
              "shake256.Sponge.finish", "shake256.Sponge.new", "slh.message.randomizer",
-             "slh.message.digest", "hash.h_msg", "hash.prf_msg", "alloc.vec.Vec.as_slice", "alloc.vec.Vec.remove",
+             "slh.message.digest", "hash.h_msg", "hash.prf_msg", "cache.tree_root", "alloc.vec.Vec.remove",
              "alloc.vec.Vec.pop", "cache.find_cached_index", "cache.sha2_ops.build_xmss_tree",
              "cache.shake_ops.build_xmss_tree"}
 

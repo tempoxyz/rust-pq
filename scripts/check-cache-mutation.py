@@ -10,10 +10,11 @@ common = facade["common"]
 lean = facade["LEAN"]
 ROOT = "crate::cache::TopTreeCache::lookup_or_populate_d2"
 CUTS = tuple("crate::cache::" + fn for fn in (
-    "find_cached_index", "sha2_ops::build_xmss_tree", "shake_ops::build_xmss_tree",
+    "find_cached_index", "tree_root", "sha2_ops::build_xmss_tree", "shake_ops::build_xmss_tree",
 ))
 BINDINGS = {
     "cache.find_cached_index": "cache.mutation.find",
+    "cache.tree_root": "cache.tree_root",
     "alloc.vec.Vec.remove": "cache.mutation.remove",
     "alloc.vec.Vec.pop": "cache.mutation.pop",
     "alloc.vec.Vec.insert": "cache.mutation.insert",

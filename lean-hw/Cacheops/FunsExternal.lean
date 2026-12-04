@@ -40,7 +40,7 @@ def fromSlhSeed {N : Std.Usize} (s : slhdsa.hash.Seed N) : hash.Seed N :=
 
 @[reducible]
 def toSearchEntry {N : Std.Usize} (e : cache.LayerD2Entry N) : slhdsa.cache.LayerD2Entry N :=
-  ⟨e.tree_index, e.nodes⟩
+  ⟨e.tree_index, e.nodes, e.root⟩
 
 @[reducible]
 def toSearchSlice {N : Std.Usize} (entries : Slice (cache.LayerD2Entry N)) :

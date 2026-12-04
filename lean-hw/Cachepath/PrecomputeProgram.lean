@@ -32,8 +32,10 @@ def cache.TopTreeCache.precompute_layer_d2_loop.body
         let nodes1 ←
           b.shake i1 i2 tree_idx sk_seed pk_seed
         ok (cache.HashFamily.Shake, nodes1)
+    let s := alloc.vec.Vec.deref nodes
+    let root ← cache.tree_root s
     let entries1 ←
-      alloc.vec.Vec.push entries ({ tree_index := tree_idx, nodes } :
+      alloc.vec.Vec.push entries ({ tree_index := tree_idx, nodes, root } :
         cache.LayerD2Entry N)
     ok (cont (iter1, { self with family := hf }, entries1))
 

@@ -21,9 +21,10 @@ set_option maxRecDepth 2048
 namespace slhdsa
 
 /-- [slhdsa::cache::LayerD2Entry]
-    Source: 'src/cache.rs', lines 40:0-43:1 -/
+    Source: 'src/cache.rs', lines 40:0-46:1 -/
 structure cache.LayerD2Entry (N : Std.Usize) where
   tree_index : Std.U64
   nodes : alloc.vec.Vec (Array Std.U8 N)
+  root : Array Std.U8 N
 
 end slhdsa

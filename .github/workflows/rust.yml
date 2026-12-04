@@ -1,0 +1,70 @@
+name: rust
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: cargo test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Secure runner
+        uses: tempoxyz/gh-actions/actions/secure-runner@0bc385d1bd6112f7373c419b234dd1ff862948a1 # main
+
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # main
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        uses: tempoxyz/gh-actions/vendor/dtolnay/rust-toolchain@0bc385d1bd6112f7373c419b234dd1ff862948a1 # main
+        with:
+          toolchain: stable
+
+      - name: Cache Cargo builds
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            rust/target
+            compat/target
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust/Cargo.lock', 'compat/Cargo.lock') }}
+          restore-keys: |
+            cargo-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Test rust crate
+        working-directory: rust
+        run: |
+          set -euo pipefail
+          cargo test --release
+          cargo test --release --features hw-sha2
+          cargo test --locked --release --features platform-sha2
+          cargo test --release --features parallel
+
+      - name: Test compat crate
+        working-directory: compat
+        run: |
+          set -euo pipefail
+          cargo test --locked --release
+          cargo test --locked --release --features hw-sha2
+          cargo test --locked --release --features platform-sha2
+          cargo test --locked --release --no-default-features
+          cargo test --locked --release --no-default-features --features alloc
+          cargo test --locked --release --no-default-features --features getrandom

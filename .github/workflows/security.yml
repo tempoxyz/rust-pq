@@ -1,0 +1,81 @@
+name: security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: security and security-hw proofs and axiom audit
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 360
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Secure runner
+        uses: tempoxyz/gh-actions/actions/secure-runner@0bc385d1bd6112f7373c419b234dd1ff862948a1 # main
+
+      # Full history is required by security/scripts/check.sh (reads commit 26aa3d8 via git show).
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # main
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Cache Aeneas Lean library and VCVio
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .tools/aeneas
+            .tools/VCVio-upstream
+          key: sec-tools-${{ runner.arch }}-${{ hashFiles('scripts/setup-aeneas-lean.sh', 'scripts/setup-vcvio.sh') }}
+
+      - name: Fetch Aeneas Lean library and VCVio
+        run: |
+          set -euo pipefail
+          ./scripts/setup-aeneas-lean.sh
+          ./scripts/setup-vcvio.sh
+
+      - name: Install elan
+        env:
+          ELAN_VERSION: v4.5.0
+          # elan publishes no checksums or attestations; the release tarball digest is pinned
+          # here and changes together with ELAN_VERSION.
+          ELAN_SHA256: bcbd317af7c5b6a14c55cbaa601045f4bd2513ec36ae38cc0764bd894e270695
+        run: |
+          set -euo pipefail
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/elan.tar.gz" \
+            "https://github.com/leanprover/elan/releases/download/$ELAN_VERSION/elan-aarch64-unknown-linux-gnu.tar.gz"
+          echo "$ELAN_SHA256  $RUNNER_TEMP/elan.tar.gz" | sha256sum -c
+          tar -xzf "$RUNNER_TEMP/elan.tar.gz" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/elan-init" -y --default-toolchain none --no-modify-path
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Cache security Lean builds
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .tools/VCVio-upstream/.lake
+            security/.lake
+            security-hw/.lake
+            .tools/aeneas/backends/lean/.lake
+          key: sec-lake-${{ runner.arch }}-${{ hashFiles('security/lake-manifest.json', 'security/lean-toolchain') }}-${{ github.sha }}
+          restore-keys: |
+            sec-lake-${{ runner.arch }}-${{ hashFiles('security/lake-manifest.json', 'security/lean-toolchain') }}-
+
+      - name: Fetch Mathlib build cache
+        working-directory: .tools/VCVio-upstream
+        run: lake exe cache get
+
+      - name: Check security workspace
+        run: ./security/scripts/check.sh
+
+      - name: Check security-hw workspace
+        run: ./security-hw/scripts/check.sh

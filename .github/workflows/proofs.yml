@@ -31,22 +31,16 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install opam
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes opam
-
-      - name: Cache Aeneas and Charon
+      - name: Cache Aeneas Lean library
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
-            ~/.opam
-            .tools/aeneas
-          key: aeneas-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/setup-aeneas.sh') }}
+          path: .tools/aeneas
+          key: aeneas-lean-${{ hashFiles('scripts/setup-aeneas-lean.sh') }}
 
-      # The Lean workspaces require the Aeneas Lean library from .tools/aeneas.
-      - name: Build Aeneas and Charon
-        run: ./scripts/setup-aeneas.sh
+      # Lean workspaces only require the Aeneas Lean library from .tools/aeneas
+      # (no OCaml Charon/Aeneas build needed here; translations.yml builds those).
+      - name: Fetch Aeneas Lean library
+        run: ./scripts/setup-aeneas-lean.sh
 
       - name: Install elan
         env:
@@ -69,6 +63,7 @@ jobs:
           path: |
             lean/.lake
             lean-hw/.lake
+            .tools/aeneas/backends/lean/.lake
           key: lake-${{ matrix.workspace }}-${{ runner.arch }}-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}-${{ github.sha }}
           restore-keys: |
             lake-${{ matrix.workspace }}-${{ runner.arch }}-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}-
@@ -79,3 +74,6 @@ jobs:
 
       - name: Build every module
         run: ./scripts/build-all-lean.sh ${{ matrix.workspace }}
+
+      - name: Audit axioms, forbidden tokens and tests
+        run: ./scripts/check-lean-axioms.sh ${{ matrix.workspace }}

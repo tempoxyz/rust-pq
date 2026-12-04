@@ -23,6 +23,17 @@ def signatureBytes {P Sk Vk : Type} {Sig : Usize}
   | .Ok sig => some (bytes sig.bytes.val)
   | .Err _ => none
 
+/-- A context over 255 bytes is rejected before the message parts are joined: the result is the
+same for every message, of any length, and the core is never called. -/
+theorem raw_sign_rejects_long_context {P Sk Vk Sig : Type} (C : params.Core P Sk Vk Sig)
+    (sk : signing_key.SigningKey P Sk Vk Sig) (parts : Slice (Slice U8)) (ctx : Slice U8)
+    (rnd : Option (Slice U8)) (hc : ctx.length > 255) :
+    signing_key.SigningKey.raw_try_sign_with_context C sk parts ctx rnd = ok (.Err ()) := by
+  unfold signing_key.SigningKey.raw_try_sign_with_context
+  have : ctx.len > 255#usize := by scalar_tac
+  simp [this, signature.error.Error.new]
+#print axioms raw_sign_rejects_long_context
+
 private theorem raw_sign_spec (family : Spec.HashFamily) {P Vk : Type} {Sk Sig N : Usize}
     (C : params.Core P (Array U8 Sk) Vk (Array U8 Sig))
     (p : _root_.slhdsa.params.Params) (hp : PN p N)

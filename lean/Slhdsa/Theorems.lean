@@ -1,4 +1,5 @@
 import Slhdsa.Proofs.Sets
+import Slhdsa.Proofs.ShakeSlh
 open Aeneas Aeneas.Std Result
 
 /-!
@@ -442,3 +443,7 @@ end slhdsa
 #print axioms slhdsa.sha2_256f.verify_internal_correct
 #print axioms slhdsa.sha2_256f.sign_correct
 #print axioms slhdsa.sha2_256f.verify_correct
+
+-- Rejection before the message is read, for every message length (both hash families).
+#print axioms slhdsa.slh_verify_rejects_signature_length
+#print axioms slhdsa.Shake.slh_verify_rejects_signature_length

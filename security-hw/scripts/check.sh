@@ -88,6 +88,7 @@ import MLink
 import MReduction
 import ME2E
 import MIdeal
+import ShakeVCVio
 open MLink MReduction
 #print axioms MIdeal.sha2_128s.rust_ideal_security_closed_tight8
 #print axioms MIdeal.sha2_128s.rust_ideal_security_closed_pure_tight8
@@ -104,10 +105,25 @@ open MLink MReduction
 #print axioms ShakeSecurity.slhdsa_shake_pure_bytes_suf_cma_final
 #print axioms ShakeSecurity.slhdsa_shake_pure_bytes_euf_cma_final
 #print axioms ShakeSecurity.oracle_conformance
-#print axioms ShakeIdeal.SLHDSA.Security.shakeStrongAdvantage_le_securityBound_validatedParams
-#print axioms ShakeIdeal.SLHDSA.Security.shakeStrongAdvantage_le_securityBound_hedged_validatedParams
-#print axioms ShakeIdeal.SLHDSA.Security.shakeAdvantage_le_securityBound_validatedParams
-#print axioms ShakeIdeal.SLHDSA.Security.shakeAdvantage_le_securityBound_hedged_validatedParams
+#print axioms SLHDSA.Security.shakeStrongAdvantage_le_securityBound_validatedParams
+#print axioms SLHDSA.Security.shakeStrongAdvantage_le_securityBound_hedged_validatedParams
+#print axioms SLHDSA.Security.shakeAdvantage_le_securityBound_validatedParams
+#print axioms SLHDSA.Security.shakeAdvantage_le_securityBound_hedged_validatedParams
+#print axioms ShakeSecurity.answer_eq
+#print axioms ShakeVCVio.shake256_eq
+#print axioms ShakeVCVio.primitives_eq
+#print axioms ShakeVCVio.prims_eq
+#print axioms ShakeVCVio.Rust.keygen
+#print axioms ShakeVCVio.Rust.signInternal
+#print axioms ShakeVCVio.Rust.verifyInternal
+#print axioms ShakeVCVio.Rust.signPure
+#print axioms ShakeVCVio.Rust.verifyPure
+#print axioms ShakeVCVio.Ideal.fips205_internal_conformance
+#print axioms ShakeVCVio.Pure.keygen_eq
+#print axioms ShakeVCVio.Pure.sign_eq
+#print axioms ShakeVCVio.Pure.verify_eq
+#print axioms ShakeVCVio.Pure.rust_sign
+#print axioms ShakeVCVio.Pure.rust_verify
 #print axioms MLink.sha512_eq
 #print axioms MLink.hmacSha512_eq
 #print axioms MLink.mgf1Sha512_eq

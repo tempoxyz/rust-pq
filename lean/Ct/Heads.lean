@@ -436,6 +436,8 @@ intermediate relation `HeadsEq` (instead of the trivial one), so that the heads 
 macro "ct_step_h" : tactic => `(tactic| first
   | (with_reducible refine Rel.bind_refl (fun _ _ => ?_))
   | (with_reducible refine Rel.bind (m := Ct.Leak.cond _ _ _) (R := fun (x y : Aeneas.Std.Array Ct.Block _) => Ct.HeadsEq x.val y.val) ?_ (fun _ _ _ => ?_))
+  | (with_reducible refine Rel.bind (m := Ct.Leak.matchOpt _ _ _) (R := fun (x y : Aeneas.Std.Array Ct.Block _) => Ct.HeadsEq x.val y.val) ?_ (fun _ _ _ => ?_))
+  | (with_reducible refine Rel.bind (m := Ct.Leak.matchOpt _ _ _) (R := fun (x y : _ × Aeneas.Std.Array Ct.Block _) => Ct.HeadsEq x.2.val y.2.val) ?_ (fun _ _ _ => ?_))
   | ct_step)
 
 macro "ct_steps_h" : tactic => `(tactic| repeat' ct_step_h)

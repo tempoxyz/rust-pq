@@ -57,11 +57,37 @@ set_option maxHeartbeats 1000000 in
   ct_steps
   all_goals (ct_facts; simp_all)
 
-@[ct_rel] theorem digest_leaf (p : slhdsa.params.Params) (d d' : Slice U8) (h : d.length = d'.length) :
+/-- With `hp ≤ 32` (valid parameter sets have `hp ≤ 9`) the leaf index fits in `u32`, so the
+`try_from` succeeds in both runs. -/
+@[ct_rel] theorem digest_leaf (p : slhdsa.params.Params) (hhp : p.hp.val ≤ 32) (d d' : Slice U8)
+    (h : d.length = d'.length) :
     Rel (slh.digest_leaf p d) (slh.digest_leaf p d') (fun _ _ => True) := by
   unfold slh.digest_leaf
   ct_steps
-  all_goals (ct_facts; simp_all)
+  all_goals first | (ct_facts; simp_all; done) | skip
+  rename_i sh hsh m hsub _ _ hta htb
+  simp only [Ct.Facts.erase_liftM, slhdsa_leak.lift, Ct.Leak.erase_pure, Result.ok.injEq] at hsh hsub
+  have hs := U64.ShiftLeft_spec 1#u64 p.hp (by scalar_tac)
+  rw [hsh, WP.spec_ok] at hs
+  have hpow : 2 ^ p.hp.val ≤ 2 ^ 32 := Nat.pow_le_pow_right (by decide) hhp
+  have hpos : 0 < 2 ^ p.hp.val := by positivity
+  have hsh' : sh.val = 2 ^ p.hp.val := by
+    rw [hs.1, show (1#u64).val = 1 from rfl, Nat.one_shiftLeft]
+    apply Nat.mod_eq_of_lt; simp [U64.size, U64.numBits]; omega
+  have hm : m.val = 2 ^ p.hp.val - 1 := by
+    rw [← hsub, core.num.U64.wrapping_sub_val_eq, hsh']
+    simp only [UScalar.size, UScalarTy.numBits]
+    rw [show (1#u64).val = 1 from rfl]
+    have : 2 ^ p.hp.val + (2 ^ 64 - 1) = (2 ^ p.hp.val - 1) + 2 ^ 64 := by omega
+    rw [this, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
+  have key : ∀ y : U64, (y &&& m).val ≤ UScalar.max .U32 := fun y => by
+    rw [UScalar.val_and]
+    have := Nat.and_le_right (n := y.val) (m := m.val)
+    simp only [UScalar.max, UScalarTy.numBits]; omega
+  simp only [core.convert.num.TryFromU32U64.try_from, core.num.tryFromUScalar, key,
+    ite_true, Result.ok.injEq] at hta htb
+  subst hta htb
+  rfl
 
 @[ct_rel] theorem with_context (m m' ctx ctx' : Slice U8) (hm : m.length = m'.length)
     (hc : ctx.length = ctx'.length) :

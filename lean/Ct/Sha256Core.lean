@@ -1,5 +1,6 @@
 import Ct.Funs
 import Ct.Tactic
+import Ct.Util
 import Ct.Facts
 import Ct.Erase
 

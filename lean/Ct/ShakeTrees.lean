@@ -81,11 +81,9 @@ set_option maxHeartbeats 1000000
   | _ n ih =>
     rw [shake.fors.fors_node, shake.fors.fors_node]
     ct_steps
-    all_goals first
-      | (simp only [Ct.Facts.erase_liftM] at *
-         ct_facts
-         refine ih _ ?_ _ _ rfl
-         simp_all; omega)
+    all_goals (simp only [slhdsa_leak.lift, Ct.Leak.erase_pure, Result.ok.injEq] at *
+               refine ih _ ?_ _ _ rfl; subst_vars
+               simp only [core.num.U32.saturating_sub, UScalar.saturating_sub_val]; scalar_tac)
 
 theorem climb_loop_body {N : Usize} (auth auth' : Slice U8) (first : Usize) (height : U32)
     (seed seed' : Array U8 N) (adrs : slhdsa.address.Adrs) (node node' : Array U8 N)

@@ -113,6 +113,26 @@ macro_rules
       obtain ⟨o1, g1⟩ := y
       cases o1 <;> simp only [bind_ok, uncurry_apply_pair, Aeneas.Std.bind_assoc] <;> try rfl))
 
+/-- Erasure of a loop body that reads words through `u32_at`/`u64_at` and writes one back
+through `get_mut` (the SHA-2 message schedules and the Keccak θ parities): split the loop test,
+inline the `Result.ok` binds and tuple patterns, go down the bind chain with reducible `rfl`
+only (full `rfl` unfolds the word operations and times out), then case on the `get_mut`
+window. -/
+syntax "ct_erase_wordmut_tac" ident ident : tactic
+macro_rules
+  | `(tactic| ct_erase_wordmut_tac $l $o) => `(tactic| (
+      intros
+      simp only [$l:term, $o:term, ct_erase]
+      split_ifs <;> try with_reducible rfl
+      simp only [bind_ok, uncurry_apply_pair, Array.to_slice_mut]
+      repeat' (first | with_reducible rfl | refine bind_congr_ok fun _ _ => ?_)
+      all_goals (rename_i x _; obtain ⟨o, g⟩ := x; cases o <;> (try simp only [bind_ok]) <;> rfl)))
+
+/-- The loop bodies proved by `ct_erase_wordmut_tac`. -/
+def wordmutBodies : List Name :=
+  [`slhdsa.sha256.schedule_loop1.body, `slhdsa.sha512.schedule_loop1.body,
+   `slhdsa.shake256.round_loop0.body]
+
 /-- The definitions of `Slhdsa.Funs` (except the `partial_fixpoint` auxiliaries), in
 dependency order. -/
 def funsDecls : MetaM (Array Name) := do
@@ -204,6 +224,8 @@ elab "#ct_derive_erasure" : command => do
         `(term| by ct_erase_rec_tac $l $o)
       else if n.components.getLast! == `signing_key_from_checked then
         `(term| by ct_erase_getmut_tac $l $o)
+      else if wordmutBodies.contains n then
+        `(term| by ct_erase_wordmut_tac $l $o)
       else `(term| by ct_erase_tac $l $o)
     try
       liftTermElabM do
@@ -216,5 +238,8 @@ elab "#ct_derive_erasure" : command => do
 
 end Ct.Erase
 
+-- The FORS climb bodies (three `get_mut` writes after an `Option` match each) need more than
+-- the default budget under the uniform tactic.
+set_option maxHeartbeats 1000000 in
 set_option maxRecDepth 16000 in
 #ct_derive_erasure

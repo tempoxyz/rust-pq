@@ -1,4 +1,5 @@
 import Ct.Tactic
+import Ct.Util
 import Ct.Erase
 
 /-!
@@ -56,12 +57,6 @@ open slhdsa_leak
   ct_steps
 
 /-! ## Nothing but lengths -/
-
-@[ct_rel] theorem byte_at (s s' : Slice U8) (i : Usize) (h : s.length = s'.length) :
-    Rel (util.byte_at s i) (util.byte_at s' i) (fun _ _ => True) := by
-  unfold util.byte_at
-  ct_steps
-  all_goals (ct_facts; simp_all)
 
 theorem secret_keys_equal_loop_body (a b a' b' : Slice U8) (ha : a.length = a'.length)
     (hb : b.length = b'.length) (d d' : U8) (i : Usize) :
@@ -130,7 +125,7 @@ theorem byte_at_eq (s s' : Slice U8) (i : Usize) (h : s.length = s'.length)
     Rel (util.byte_at s i) (util.byte_at s' i) (fun x y => x = y) := by
   unfold util.byte_at
   refine Rel.bind_prim (by simp [h]) (fun o o' ho ho' => ?_)
-  simp only [Aeneas.Std.core.slice.Slice.get, Aeneas.Std.core.slice.index.SliceIndexUsizeSlice,
+  simp only [Aeneas.Std.core.slice.Slice.get,
     Aeneas.Std.core.slice.index.Usize.get, Aeneas.Std.Result.ok.injEq] at ho ho'
   subst ho ho'
   by_cases hi : i.val < s.length
@@ -139,17 +134,18 @@ theorem byte_at_eq (s s' : Slice U8) (i : Usize) (h : s.length = s'.length)
     simp only [Slice.length] at hi hi'
     rw [Aeneas.Std.Slice.getElem?_Usize_eq, Aeneas.Std.Slice.getElem?_Usize_eq,
       List.getElem?_eq_getElem hi, List.getElem?_eq_getElem hi']
-    refine Rel.matchOpt rfl (fun h _ => nomatch h) (fun a b ha hb => ?_)
-    simp only [Option.some.injEq] at ha hb
+    refine Rel.mono (Rel.prim rfl) (fun a b hab => ?_)
+    obtain ⟨ha, hb⟩ := hab
+    simp only [Ct.Util.expect_ok, Option.some.injEq] at ha hb
     subst ha hb
-    refine Rel.pure ?_
     simpa [List.getElem!_eq_getElem?_getD, List.getElem?_eq_getElem hi,
       List.getElem?_eq_getElem hi'] using e
   · have hi' : ¬ i.val < s'.length := h ▸ hi
     simp only [Slice.length, not_lt] at hi hi'
     rw [Aeneas.Std.Slice.getElem?_Usize_eq, Aeneas.Std.Slice.getElem?_Usize_eq,
       List.getElem?_eq_none hi, List.getElem?_eq_none hi']
-    exact Rel.matchOpt rfl (fun _ _ => Rel.pure rfl) (fun _ _ h => nomatch h)
+    refine Rel.mono (Rel.prim rfl) (fun a b hab => ?_)
+    simp [Ct.Util.expect_ok] at hab
 
 theorem der_decode_loop_body (pre der der' key key' : Slice U8) (l : Usize) (i : Usize)
     (h : der.length = der'.length) (hk : key.length = key'.length)

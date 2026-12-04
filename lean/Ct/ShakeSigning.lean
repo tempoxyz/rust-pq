@@ -33,7 +33,9 @@ def htBody {N : Std.Usize} (p : params.Params) (sigHt : Slice Std.U8) (seed : St
     let i1 ← lift (core.num.U64.wrapping_sub i 1#u64)
     let i2 ← lift (tree &&& i1)
     let r ← core.convert.num.TryFromU32U64.try_from i2
-    let leaf1 ← lift (core.result.Result.unwrap_or r core.num.U32.MAX)
+    let leaf1 ←
+      core.result.Result.expect core.num.error.DebugTryFromIntError r (toStr
+        "the leaf index is below 2^hp <= 2^9")
     let tree1 ← lift (core.num.U64.wrapping_shr tree p.hp)
     let j1 ← lift (core.num.U32.saturating_add j 1#u32)
     ok (cont (acc1, root1, tree1, leaf1, j1))
@@ -127,6 +129,7 @@ theorem ht_sign_loop_post {N : Usize} (p : slhdsa.params.Params) (sk : Std.Array
     inv h => sig1 hsig1
     inv h => i hi
     inv h => r hr1
+    inv h => l hl1
     obtain ⟨rfl, -⟩ := Leak.pure_eq_ok.mp h
     refine ⟨?_, fun b hb => by cases hb⟩
     rintro y b hy ⟨rest, hrest⟩
@@ -181,6 +184,7 @@ theorem ht_sign_loop_sim {N : Usize} (p : slhdsa.params.Params) (hp : slhdsa.PN 
     inv hb => sig1 hsig1
     inv hb => i hi
     inv hb => r hr1
+    inv hb => l hl1
     obtain ⟨rfl, rfl⟩ := Leak.pure_eq_ok.mp hb
     obtain ⟨t₂, hrest⟩ := hcont _ rfl
     obtain ⟨rest, hfinal⟩ := ht_sign_loop_post p sk seed _ _ _ _ _ _ _
@@ -200,15 +204,16 @@ theorem ht_sign_loop_sim {N : Usize} (p : slhdsa.params.Params) (hp : slhdsa.PN 
     obtain ⟨acc1, hacc1, hacc1v⟩ := SignFacts.extend_sim hsig1 hlen
       (show s.deref.length = s'.deref.length by simp [alloc.vec.Vec.deref, hss'])
     refine ⟨.cont (acc1, root1, core.num.U64.wrapping_shr tree p.hp,
-      core.result.Result.unwrap_or r core.num.U32.MAX, core.num.U32.saturating_add j 1#u32), ?_, ?_⟩
+      l, core.num.U32.saturating_add j 1#u32), ?_, ?_⟩
     · rw [Leak.cond_eq_ok]
       refine ⟨_, rfl, ?_⟩
       rw [ite_eq_left_of_eq_true _ _ (eq_true hj)]
-      simp only [Leak.run_bind, hs', hch, hr, hacc1, hi, hr1, bind_ok, Leak.run_pure, Leak.pure_bind]
+      simp only [Leak.run_bind, hs', hch, hr, hacc1, hi, hr1, hl1, bind_ok, Leak.run_pure,
+        Leak.pure_bind]
     · refine ⟨?_, rfl, ?_⟩
       · simp [alloc.vec.Vec.length, hacc1v, hsig1v, hlen, alloc.vec.Vec.deref, hss']
       · exact SignFacts.leaf_bound' p (hp_le hp) tree i r (Leak.prim_eq_ok.mp hi).1
-          (Leak.prim_eq_ok.mp hr1).1
+          (Leak.prim_eq_ok.mp hr1).1 l (Leak.prim_eq_ok.mp hl1).1
   · rename_i hj
     obtain ⟨rfl, rfl⟩ := Leak.pure_eq_ok.mp hb
     refine ⟨.done acc, ?_, ?_⟩

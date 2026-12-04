@@ -128,8 +128,9 @@ theorem leaf_bound' (p : slhdsa.params.Params) (hhp : p.hp.val ≤ 9) (tree i : 
     (r : core.result.Result U32 core.num.error.TryFromIntError)
     (hi : 1#u64 <<< p.hp = Result.ok i)
     (hr : core.convert.num.TryFromU32U64.try_from (tree &&& core.num.U64.wrapping_sub i 1#u64) =
-      Result.ok r) :
-    (core.result.Result.unwrap_or r core.num.U32.MAX).val < 2 ^ p.hp.val := by
+      Result.ok r) (l : U32) {m : Str}
+    (hl : core.result.Result.expect core.num.error.DebugTryFromIntError r m = Result.ok l) :
+    l.val < 2 ^ p.hp.val := by
   obtain ⟨v, hv, hpv, -⟩ := slhdsa.spec_imp_exists
     (U64.ShiftLeft_spec (1#u64) p.hp (by omega))
   rw [hv] at hi
@@ -146,7 +147,8 @@ theorem leaf_bound' (p : slhdsa.params.Params) (hhp : p.hp.val ≤ 9) (tree i : 
     slhdsa.tryFromUScalar_ok .U32 _ (by simpa using hb)] at hr
   simp only [Result.ok.injEq] at hr
   subst hr
-  simp only [slhdsa.unwrap_or_Ok]
+  rw [slhdsa.result_expect_Ok, Result.ok.injEq] at hl
+  subst hl
   rw [slhdsa.ht_leaf_val tree _ _ p.hp hhp hw rfl]
   exact Nat.mod_lt _ hpos
 

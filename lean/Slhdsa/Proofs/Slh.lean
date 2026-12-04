@@ -78,7 +78,9 @@ theorem digest_leaf_spec (p : params.Params) (digest : Slice U8) (hv : (paramsS 
   have h8 : (i3 &&& i5).val < 2 ^ p.hp.val := by rw [h6]; exact Nat.mod_lt _ hpos
   have hmax : U32.max = 4294967295 := by simp [U32.max, U32.numBits]
   obtain ⟨y, hy, hyv⟩ := r_post (by rw [i6_post]; omega)
-  rw [hy, result_expect_Ok, hyv, i6_post]
+  rw [hy, result_expect_Ok]
+  simp only [WP.spec_ok]
+  rw [hyv, i6_post]
   exact ⟨h7, h8⟩
 
 /-- Size of a FORS signature, bounded. -/
@@ -130,7 +132,7 @@ theorem with_context_spec (m ctx : Slice U8) (hc : ctx.length ≤ 255)
     scalar_tac
   · constructor
     · simp [r_post, mp2_post, mp1_post, mp_post, Spec.withContext, Spec.toByte, List.range,
-        List.range.loop, i1_post]
+        List.range.loop]
       apply BitVec.eq_of_toNat_eq
       have : (UScalar.cast .U8 ctx.len).bv.toNat = (UScalar.cast .U8 ctx.len).val := rfl
       simp [this, hcv]

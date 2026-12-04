@@ -114,6 +114,23 @@ def nonLeaking : List Name := [
   ``Aeneas.Std.core.convert.num.ptr_try_from_impls.TryFromU8Usize.try_from,
   ``Aeneas.Std.core.result.Result.unwrap_or,
   ``Aeneas.Std.core.num.U32.MAX, ``Aeneas.Std.core.num.U8.MAX,
+  -- [api-hardening] Byte conversions between words and fixed-size arrays (SHA-2 loads and
+  -- stores, the SHAKE lane output, the 16- and 128-bit length fields of the padding): total,
+  -- pure, a fixed permutation of bits with no indexing by value. Wrapping multiplication of the
+  -- 64- and 128-bit bit lengths (`len * 8`, a public length) and saturating subtraction on
+  -- indices: total and pure, as for the entries above.
+  ``Aeneas.Std.core.num.U32.from_be_bytes, ``Aeneas.Std.core.num.U64.from_be_bytes,
+  ``Aeneas.Std.core.num.U64.to_le_bytes, ``Aeneas.Std.core.num.U16.to_be_bytes,
+  ``Aeneas.Std.core.num.U128.to_be_bytes,
+  ``Aeneas.Std.core.num.U64.wrapping_mul, ``Aeneas.Std.core.num.U128.wrapping_mul,
+  ``Aeneas.Std.core.num.Usize.saturating_sub,
+  -- [api-hardening] `u16::try_from(len)` before `expect` in `hash::bit_len`: a comparison with
+  -- `u16::MAX` producing a `Result` value, pure and total; the branch on it is the instrumented
+  -- `expect`. The operand is a public length.
+  ``Aeneas.Std.core.convert.num.ptr_try_from_impls.TryFromU16Usize.try_from,
+  -- [api-hardening] Arguments of `expect` that are only used on the panic path: the message
+  -- (a string literal) and the `Debug` dictionary of the error type. Data, not computation.
+  ``Aeneas.Std.toStr, ``Aeneas.Std.core.num.error.DebugTryFromIntError,
   -- [api-hardening] The empty slice that `util::bytes_at` returns when a window is out of
   -- bounds (unreachable on every call; no element is read).
   ``Aeneas.Std.Array.empty,

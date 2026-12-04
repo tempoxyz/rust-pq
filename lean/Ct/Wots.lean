@@ -1,4 +1,5 @@
 import Ct.ChainTop
+import Ct.Util
 
 /-!
 # Constant time: `util.rs` and `wots.rs`
@@ -20,37 +21,6 @@ namespace Ct.Wots
 open slhdsa_leak
 
 /-! ## `util.rs` -/
-
-@[ct_rel] theorem byte_at (s s' : Slice U8) (i : Usize) (h : s.length = s'.length) :
-    Rel (util.byte_at s i) (util.byte_at s' i) (fun _ _ => True) := by
-  unfold util.byte_at
-  ct_steps
-  all_goals (ct_facts; simp_all)
-
-@[ct_rel] theorem block (N : Usize) (s s' : Slice U8) (i : Usize) (h : s.length = s'.length) :
-    Rel (util.block N s i) (util.block N s' i) (fun _ _ => True) := by
-  unfold util.block
-  ct_steps
-  all_goals (ct_facts; ct_facts_get; simp_all)
-
-@[ct_rel] theorem u32_at (s s' : Slice U32) (i : Usize) (h : s.length = s'.length) :
-    Rel (util.u32_at s i) (util.u32_at s' i) (fun _ _ => True) := by
-  unfold util.u32_at
-  ct_steps
-  all_goals (ct_facts; simp_all)
-
-@[ct_rel] theorem bytes_at (s s' : Slice U8) (lo len : Usize) (h : s.length = s'.length) :
-    Rel (util.bytes_at s lo len) (util.bytes_at s' lo len) (fun p q => p.length = q.length) := by
-  unfold util.bytes_at
-  ct_steps
-  all_goals (ct_facts; ct_facts_get; simp_all)
-
-@[ct_rel] theorem set_block {N : Usize} (d d' : Slice U8) (i : Usize) (src src' : Array U8 N)
-    (h : d.length = d'.length) :
-    Rel (util.set_block d i src) (util.set_block d' i src') (fun p q => p.length = q.length) := by
-  unfold util.set_block
-  ct_steps
-  all_goals (ct_facts; ct_facts_get; simp_all)
 
 theorem to_int_loop_body (x x' : Slice U8) (t t' : U64) (i : Usize)
     (h : x.length = x'.length) :

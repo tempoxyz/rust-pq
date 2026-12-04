@@ -1,6 +1,6 @@
 # Linked Apple public SHA-2 verification
 
-The Lean replay covers both public pure-verification exports, `verify` and `slh_verify`, on all six SHA-2 sets in the measured Apple arm64 release ACVP executable. Its SHA-256 is `ab672dc82d293ec220beb29f475bedda4614d59c76636cd16edef18705e1ac0a`. Each replay starts at the linked symbol and follows its control flow through the return to the caller.
+The driver replays covering both public pure-verification exports, `verify` and `slh_verify`, on all six SHA-2 sets in the `74b1b3e` Apple arm64 release ACVP Mach-O image (SHA-256 `ab672dc82d293ec220beb29f475bedda4614d59c76636cd16edef18705e1ac0a`, **not the current release**) are **proved in Lean** under local digest, FORS, XMSS, and runtime contracts and a restricted AArch64 instruction interpreter. Each replay starts at the linked symbol and follows its control flow through the return to the caller.
 
 | Input | Checked path |
 | --- | --- |

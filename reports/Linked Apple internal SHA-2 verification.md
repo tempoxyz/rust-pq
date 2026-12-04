@@ -1,6 +1,6 @@
 # Linked Apple internal SHA-2 verification
 
-The Lean witness covers all six exported `sha2_*::slh_verify_internal` functions in the measured Apple arm64 release ACVP executable, SHA-256 `ab672dc82d293ec220beb29f475bedda4614d59c76636cd16edef18705e1ac0a`. The replay starts at the public ABI wrapper. It computes the signature size from the linked parameter bytes, follows the conditional branch and validates the return to the original caller.
+The driver replay witnesses for all six exported `sha2_*::slh_verify_internal` functions in the `74b1b3e` Apple arm64 release ACVP Mach-O image (SHA-256 `ab672dc82d293ec220beb29f475bedda4614d59c76636cd16edef18705e1ac0a`, **not the current release**) are **proved in Lean** under local callee and runtime contracts and a restricted AArch64 instruction interpreter. The replay starts at the public ABI wrapper. It computes the signature size from the linked parameter bytes, follows the conditional branch and validates the return to the original caller.
 
 * Every representable incorrect signature length returns false before reading message, signature or public-key bytes.
 * At the correct length, the replay checks the three actual input buffers to H_msg, the message arguments, the offsets and masks used to derive the tree and leaf, and the digest prefix and signature supplied to SHA-2 FORS recovery.

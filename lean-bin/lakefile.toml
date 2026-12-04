@@ -21,3 +21,8 @@ name = "KeccakBin"
 name = "Spec"
 srcDir = "../lean"
 roots = ["Spec.Sha256", "Spec.Sha512", "Spec.Shake256", "Spec.SlhDsa", "Spec.Keys"]
+
+# Test runner: executes an ELF in the ISA model (not part of any proof).
+[[lean_exe]]
+name = "elf-run"
+root = "Run"

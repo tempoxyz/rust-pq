@@ -31,12 +31,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Cache Aeneas Lean library
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .tools/aeneas
-          key: aeneas-lean-${{ hashFiles('scripts/setup-aeneas-lean.sh') }}
-
       # Lean workspaces only require the Aeneas Lean library from .tools/aeneas
       # (no OCaml Charon/Aeneas build needed here; translations.yml builds those).
       - name: Fetch Aeneas Lean library

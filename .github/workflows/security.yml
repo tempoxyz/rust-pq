@@ -29,14 +29,6 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: Cache Aeneas Lean library and VCVio
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            .tools/aeneas
-            .tools/VCVio-upstream
-          key: sec-tools-${{ runner.arch }}-${{ hashFiles('scripts/setup-aeneas-lean.sh', 'scripts/setup-vcvio.sh') }}
-
       - name: Fetch Aeneas Lean library and VCVio
         run: |
           set -euo pipefail
@@ -76,6 +68,9 @@ jobs:
 
       - name: Check security workspace
         run: ./security/scripts/check.sh
+
+      - name: Prune orphaned security-hw build outputs from restored cache
+        run: python3 -I scripts/prune-stale-oleans.py security-hw
 
       - name: Check security-hw workspace
         run: ./security-hw/scripts/check.sh

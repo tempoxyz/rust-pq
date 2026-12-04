@@ -2892,7 +2892,7 @@ def hash.value
 @[global_simps, irreducible] def address.FORS_ROOTS : Std.U32 := 4#u32
 
 /-- [slhdsa::fors::fors_pk_from_sig]: loop body 0:
-    Source: 'src/fors.rs', lines 151:4-158:5
+    Source: 'src/fors.rs', lines 161:4-168:5
     Visibility: public -/
 @[rust_loop_body]
 def fors.fors_pk_from_sig_loop0.body
@@ -2931,7 +2931,7 @@ def fors.fors_pk_from_sig_loop0.body
   else ok (done (blocks, idx, «end»))
 
 /-- [slhdsa::fors::fors_pk_from_sig]: loop 0:
-    Source: 'src/fors.rs', lines 151:4-158:5
+    Source: 'src/fors.rs', lines 161:4-168:5
     Visibility: public -/
 @[rust_loop]
 def fors.fors_pk_from_sig_loop0
@@ -2949,7 +2949,7 @@ def fors.fors_pk_from_sig_loop0
     (blocks, idx, «end», i)
 
 /-- [slhdsa::fors::fors_pk_from_sig]: loop body 1:
-    Source: 'src/fors.rs', lines 162:4-165:5
+    Source: 'src/fors.rs', lines 172:4-175:5
     Visibility: public -/
 @[rust_loop_body]
 def fors.fors_pk_from_sig_loop1.body
@@ -2969,7 +2969,7 @@ def fors.fors_pk_from_sig_loop1.body
   else ok (done vals)
 
 /-- [slhdsa::fors::fors_pk_from_sig]: loop 1:
-    Source: 'src/fors.rs', lines 162:4-165:5
+    Source: 'src/fors.rs', lines 172:4-175:5
     Visibility: public -/
 @[rust_loop]
 def fors.fors_pk_from_sig_loop1
@@ -2983,7 +2983,7 @@ def fors.fors_pk_from_sig_loop1
     (vals, i)
 
 /-- [slhdsa::fors::fors_pk_from_sig]: loop body 3:
-    Source: 'src/fors.rs', lines 170:12-182:13
+    Source: 'src/fors.rs', lines 180:12-192:13
     Visibility: public -/
 @[rust_loop_body]
 def fors.fors_pk_from_sig_loop2_loop0.body
@@ -3032,7 +3032,7 @@ def fors.fors_pk_from_sig_loop2_loop0.body
   else ok (done (blocks, idx, «end»))
 
 /-- [slhdsa::fors::fors_pk_from_sig]: loop 3:
-    Source: 'src/fors.rs', lines 170:12-182:13
+    Source: 'src/fors.rs', lines 180:12-192:13
     Visibility: public -/
 @[rust_loop]
 def fors.fors_pk_from_sig_loop2_loop0
@@ -3049,7 +3049,7 @@ def fors.fors_pk_from_sig_loop2_loop0
     (blocks, idx, «end», i)
 
 /-- [slhdsa::fors::fors_pk_from_sig]: loop body 4:
-    Source: 'src/fors.rs', lines 185:12-188:13
+    Source: 'src/fors.rs', lines 195:12-198:13
     Visibility: public -/
 @[rust_loop_body]
 def fors.fors_pk_from_sig_loop2_loop1.body
@@ -3069,7 +3069,7 @@ def fors.fors_pk_from_sig_loop2_loop1.body
   else ok (done vals)
 
 /-- [slhdsa::fors::fors_pk_from_sig]: loop 4:
-    Source: 'src/fors.rs', lines 185:12-188:13
+    Source: 'src/fors.rs', lines 195:12-198:13
     Visibility: public -/
 @[rust_loop]
 def fors.fors_pk_from_sig_loop2_loop1
@@ -3084,7 +3084,7 @@ def fors.fors_pk_from_sig_loop2_loop1
     (vals, i)
 
 /-- [slhdsa::fors::fors_pk_from_sig]: loop body 5:
-    Source: 'src/fors.rs', lines 194:12-205:13
+    Source: 'src/fors.rs', lines 204:12-215:13
     Visibility: public -/
 @[rust_loop_body]
 def fors.fors_pk_from_sig_loop2_loop2.body
@@ -3134,7 +3134,7 @@ def fors.fors_pk_from_sig_loop2_loop2.body
   else ok (done (idx, vals))
 
 /-- [slhdsa::fors::fors_pk_from_sig]: loop 5:
-    Source: 'src/fors.rs', lines 194:12-205:13
+    Source: 'src/fors.rs', lines 204:12-215:13
     Visibility: public -/
 @[rust_loop]
 def fors.fors_pk_from_sig_loop2_loop2
@@ -3151,7 +3151,7 @@ def fors.fors_pk_from_sig_loop2_loop2
     (idx, vals, i)
 
 /-- [slhdsa::fors::fors_pk_from_sig]: loop body 2:
-    Source: 'src/fors.rs', lines 167:4-208:5
+    Source: 'src/fors.rs', lines 177:4-218:5
     Visibility: public -/
 @[rust_loop_body]
 def fors.fors_pk_from_sig_loop2.body
@@ -3192,7 +3192,7 @@ def fors.fors_pk_from_sig_loop2.body
   else ok (done vals)
 
 /-- [slhdsa::fors::fors_pk_from_sig]: loop 2:
-    Source: 'src/fors.rs', lines 167:4-208:5
+    Source: 'src/fors.rs', lines 177:4-218:5
     Visibility: public -/
 @[rust_loop]
 def fors.fors_pk_from_sig_loop2
@@ -3210,7 +3210,7 @@ def fors.fors_pk_from_sig_loop2
     (blocks, idx, «end», vals, h)
 
 /-- [slhdsa::fors::fors_pk_from_sig]: loop body 6:
-    Source: 'src/fors.rs', lines 211:4-214:5
+    Source: 'src/fors.rs', lines 221:4-224:5
     Visibility: public -/
 @[rust_loop_body]
 def fors.fors_pk_from_sig_loop3.body
@@ -3229,7 +3229,7 @@ def fors.fors_pk_from_sig_loop3.body
   else ok (done roots)
 
 /-- [slhdsa::fors::fors_pk_from_sig]: loop 6:
-    Source: 'src/fors.rs', lines 211:4-214:5
+    Source: 'src/fors.rs', lines 221:4-224:5
     Visibility: public -/
 @[rust_loop]
 def fors.fors_pk_from_sig_loop3
@@ -3242,7 +3242,7 @@ def fors.fors_pk_from_sig_loop3
     (roots, i)
 
 /-- [slhdsa::fors::fors_pk_from_sig]:
-    Source: 'src/fors.rs', lines 139:0-217:1
+    Source: 'src/fors.rs', lines 149:0-227:1
     Visibility: public -/
 def fors.fors_pk_from_sig
   {N : Std.Usize} (p : params.Params) (sig : Slice Std.U8) (md : Slice Std.U8)
@@ -3650,10 +3650,9 @@ def fors.fors_batch
     Source: 'src/fors.rs', lines 17:0-17:28 -/
 @[global_simps, irreducible] def fors.BATCH_HEIGHT : Std.U32 := 7#u32
 
-/-- [slhdsa::fors::fors_node]:
-    Source: 'src/fors.rs', lines 101:0-109:1
-    Visibility: public -/
-def fors.fors_node
+/-- [slhdsa::fors::fors_subtree]:
+    Source: 'src/fors.rs', lines 111:0-119:1 -/
+def fors.fors_subtree
   {N : Std.Usize} (sk_seed : Array Std.U8 N) (i : Std.U32) (z : Std.U32)
   (seed : hash.Seed N) (adrs : address.Adrs) :
   Result (Array Std.U8 N)
@@ -3663,13 +3662,29 @@ def fors.fors_node
   else
     let i1 ← 2#u32 * i
     let i2 ← z - 1#u32
-    let lnode ← fors.fors_node sk_seed i1 i2 seed adrs
+    let lnode ← fors.fors_subtree sk_seed i1 i2 seed adrs
     let i3 ← i1 + 1#u32
-    let rnode ← fors.fors_node sk_seed i3 i2 seed adrs
+    let rnode ← fors.fors_subtree sk_seed i3 i2 seed adrs
     let a ← address.Adrs.with_word2 adrs z
     let a1 ← address.Adrs.with_word3 a i
     xmss.hash2 seed a1 lnode rnode
 partial_fixpoint
+
+/-- [slhdsa::fors::fors_node]:
+    Source: 'src/fors.rs', lines 105:0-108:1
+    Visibility: public -/
+def fors.fors_node
+  {N : Std.Usize} (sk_seed : Array Std.U8 N) (i : Std.U32) (z : Std.U32)
+  (seed : hash.Seed N) (adrs : address.Adrs) :
+  Result (Array Std.U8 N)
+  := do
+  massert (z < 32#u32)
+  let i1 ← lift (UScalar.cast .U64 i)
+  let i2 ← i1 + 1#u64
+  let i3 ← i2 <<< z
+  let i4 ← lift (UScalar.cast .U64 core.num.U32.MAX)
+  massert (i3 <= i4)
+  fors.fors_subtree sk_seed i z seed adrs
 
 /-- [slhdsa::hash::thash_short]:
     Source: 'src/hash.rs', lines 200:0-204:1
@@ -3699,7 +3714,7 @@ def fors.fors_sk_gen
   hash.thash_short seed sk_adrs s
 
 /-- [slhdsa::fors::fors_sign]: loop body 1:
-    Source: 'src/fors.rs', lines 122:8-127:9
+    Source: 'src/fors.rs', lines 132:8-137:9
     Visibility: public -/
 @[rust_loop_body]
 def fors.fors_sign_loop0_loop0.body
@@ -3724,7 +3739,7 @@ def fors.fors_sign_loop0_loop0.body
   else ok (done sig)
 
 /-- [slhdsa::fors::fors_sign]: loop 1:
-    Source: 'src/fors.rs', lines 122:8-127:9
+    Source: 'src/fors.rs', lines 132:8-137:9
     Visibility: public -/
 @[rust_loop]
 def fors.fors_sign_loop0_loop0
@@ -3739,7 +3754,7 @@ def fors.fors_sign_loop0_loop0
     (sig, j)
 
 /-- [slhdsa::fors::fors_sign]: loop body 0:
-    Source: 'src/fors.rs', lines 117:4-129:5
+    Source: 'src/fors.rs', lines 127:4-139:5
     Visibility: public -/
 @[rust_loop_body]
 def fors.fors_sign_loop0.body
@@ -3767,7 +3782,7 @@ def fors.fors_sign_loop0.body
   else ok (done sig)
 
 /-- [slhdsa::fors::fors_sign]: loop 0:
-    Source: 'src/fors.rs', lines 117:4-129:5
+    Source: 'src/fors.rs', lines 127:4-139:5
     Visibility: public -/
 @[rust_loop]
 def fors.fors_sign_loop0
@@ -3782,7 +3797,7 @@ def fors.fors_sign_loop0
     (sig, i1)
 
 /-- [slhdsa::fors::fors_sign]:
-    Source: 'src/fors.rs', lines 112:0-131:1
+    Source: 'src/fors.rs', lines 122:0-141:1
     Visibility: public -/
 def fors.fors_sign
   {N : Std.Usize} (p : params.Params) (md : Slice Std.U8)

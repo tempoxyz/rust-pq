@@ -266,12 +266,12 @@ def coord (im : Image) (c : Control) : Option Control := do
 
 def tick (im : Image) (profile : Nat) (c : Control) : Option Control := do
   let pc := c.machine.pc
-  if let .inlined entry words iv rounds := im.cfg.seed then
+  if let .inlined entry words iv rounds tables := im.cfg.seed then
     if pc == entry then
       guard (im.p.family == .sha2 && c.coord && c.crypto == sha2Schedule.take 2)
       let j := (pc-im.body)/4
       guard ((im.bodyWords.extract j (j+words.length)).toList == words)
-      let s ← inlineSeed im.cfg c.machine words iv rounds true
+      let s ← inlineSeed im.cfg c.machine words iv rounds tables true
       return {c with machine := s, crypto := c.crypto ++ [.seed]}
   if let some op := im.hooks.lookup pc then call im profile c op
   else if pc == im.coordinates then coord im c

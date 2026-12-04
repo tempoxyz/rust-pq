@@ -171,6 +171,7 @@ pub fn slh_verify<const N: usize>(p: &Params, m: &[u8], sig: &[u8], ctx: &[u8], 
 
 shake_only! {
     #[cfg(feature = "platform-sha2")]
+    #[inline(never)]
     fn shake_sign_ctx<const N: usize>(
         p: &Params,
         m: &[u8],
@@ -188,6 +189,7 @@ shake_only! {
     }
 
     #[cfg(feature = "platform-sha2")]
+    #[inline(never)]
     fn shake_verify_ctx<const N: usize>(
         p: &Params,
         m: &[u8],

@@ -118,7 +118,7 @@ def narrowSeedWords : List Nat := [
   0x3cac7902, 0x17ffffe7, 0x3dc3d381, 0x4ea18400, 0x3dc3cf61, 0x4ea18481]
 
 def seedBlock (im : Image) (c : Control) : Option Control := do
-  let .inlined start words iv rounds := im.seed | none
+  let .inlined start words iv rounds _ := im.seed | none
   let s := c.machine
   let f := im.frame
   let h := SHA256.H0.map BitVec.toNat

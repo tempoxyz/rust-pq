@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-from image import Image, require, sign_extend
+from image import Image, require, seed_tables, sign_extend
 
 
 def path(image, entry, root, seed_entry, inline):
@@ -60,15 +60,10 @@ def certificate(image):
             start = ops.index(0x6E200800)
             end = ops.index(0x6F00E402)
             inline = (pc + 4 * start, ops[start:end])
-            # The capped instruction block and its linked start are checked separately
-            # by Lean. Its exact ADRP/LDR instructions refer to these two constants.
-            iv = list(struct.unpack("<8I", image.read(b"__const", 0x1000D5F30, 32)))
-            rounds = list(
-                struct.unpack("<64I", image.read(b"__const", 0x1000DC470, 256))
-            )
+            iv, rounds, tables = seed_tables(image, *inline)
             lines.append(
                 f"def seedKernel : Seed := .inlined 0x{inline[0]:x} "
-                f"{list(inline[1])} {iv} {rounds}"
+                f"{list(inline[1])} {iv} {rounds} {tables}"
             )
             seed = "seedKernel"
         for variant in "sf":
@@ -126,13 +121,13 @@ def certificate(image):
                         ("wrongRoundConstant", "k"),
                     ):
                         replacement = ".inlined entry " + (
-                            "(0 :: words.drop 1) iv k"
+                            "(0 :: words.drop 1) iv k tables"
                             if field == "words"
-                            else "words iv (0 :: k.drop 1)"
+                            else "words iv (0 :: k.drop 1) tables"
                         )
                         lines.append(
                             f"private def {control}Seed : Seed := match seedKernel with\n"
-                            f"  | .inlined entry words iv k => {replacement}\n"
+                            f"  | .inlined entry words iv k tables => {replacement}\n"
                             "  | _ => .shake"
                         )
                         lines.append(

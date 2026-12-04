@@ -113,7 +113,7 @@ class State:
             x5=Word("rand"),
             x8=Word("out"),
         )
-        if role == "dispatch":
+        if role in ("dispatch", "shake_dispatch"):
             self.reg.update(
                 x0=Word(params),
                 x1=Word("m"),
@@ -264,7 +264,7 @@ class State:
             self.randomizer(v("x5"))
             self.store(v("x8"), [Word("sig.cap"), Word("sig.ptr"), Word("sig.len")])
             self.calls.append(kind)
-        elif kind in ("dispatch", "segmented"):
+        elif kind in ("dispatch", "segmented", "fast"):
             require(
                 [v(f"x{i}") for i in range(7)]
                 == [
@@ -330,10 +330,12 @@ class State:
             )
         else:
             expected = ["frame", "sign", "free"]
-            if self.role == "sha2_entry":
+            if self.role in ("sha2_entry", "shake_entry"):
                 expected = ["dispatch"]
             elif self.role == "dispatch" and self.large:
                 expected = ["segmented"]
+            elif self.role == "shake_dispatch" and self.m:
+                expected = ["fast"]
             require(
                 descriptor == [Word("sig.cap"), Word("sig.ptr"), Word("sig.len")]
                 and self.calls == expected,
@@ -421,7 +423,10 @@ def paths(
                 next_i = i + sign_extend(w & 0x3FFFFFF, 26)
                 if not 0 <= next_i < len(words):
                     kind = callees.get(pc + 4 * next_i)
-                    require(kind in ("dispatch", "segmented"), "unrecognized tail call")
+                    require(
+                        kind in ("dispatch", "segmented", "fast"),
+                        f"unrecognized tail call to 0x{pc + 4 * next_i:x}",
+                    )
                     s.restored()
                     s.call(kind, params)
                     # The tail target receives the original return address; the
@@ -507,10 +512,14 @@ def verify(image, path):
             )
             core_pc, _ = image.function(core, b"6slhdsa")
             calls = {frame_pc: "frame", core_pc: "sign", free: "free"}
-            if not shake:
-                dispatcher, dispatch_words = image.function(
-                    b"6slhdsa3slh8slh_sign" + mono, b"6slhdsa"
-                )
+            dispatcher, dispatch_words = image.function(
+                (b"6slhdsa5shake" if shake else b"6slhdsa") + b"3slh8slh_sign" + mono,
+                b"6slhdsa",
+            )
+            if shake:
+                fast, _ = image.function(b"5shake3slh14shake_sign_ctx" + mono, b"6slhdsa")
+                calls[fast] = "fast"
+            else:
                 segmented, _ = image.function(
                     f"3slh7message4signKj{n:x}_EB6_".encode(), b"6slhdsa"
                 )
@@ -556,13 +565,13 @@ def verify(image, path):
                         path,
                         entry,
                         code,
-                        calls if shake else {dispatcher: "dispatch"},
+                        {dispatcher: "dispatch"},
                         "shake_entry" if shake else "sha2_entry",
                         n,
                         op == b"18sign_deterministic",
                         params,
                     )
-                    if not shake and (dispatcher, params) not in checked_dispatchers:
+                    if (dispatcher, params) not in checked_dispatchers:
                         checked_dispatchers.add((dispatcher, params))
                         paths(
                             image,
@@ -570,7 +579,7 @@ def verify(image, path):
                             dispatcher,
                             dispatch_words,
                             calls,
-                            "dispatch",
+                            "shake_dispatch" if shake else "dispatch",
                             n,
                             False,
                             params,

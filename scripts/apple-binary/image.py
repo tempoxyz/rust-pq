@@ -12,6 +12,33 @@ def sign_extend(value, bits):
     return value - (1 << bits) if value >> (bits - 1) else value
 
 
+def adrp_page(pc, w):
+    require(w & 0x9F000000 == 0x90000000, "expected ADRP")
+    return (pc & ~0xFFF) + 4096 * sign_extend((w >> 5 & 0x7FFFF) << 2 | w >> 29 & 3, 21)
+
+
+def page_offset(w):
+    if w & 0xFFC00000 == 0x3DC00000:
+        return 16 * (w >> 10 & 0xFFF)
+    require(w & 0xFFC00000 == 0x91000000, "expected page offset")
+    return w >> 10 & 0xFFF
+
+
+def seed_tables(image, pc, words):
+    """Addresses and contents of the IV and round tables an inline SHA-256 seed block loads.
+
+    Word 4/5 address the IV (EFGH, then ABCD) and word 9/10 the round constants,
+    as in Spec.ArmKeygen.seedRelocations.
+    """
+    iv = adrp_page(pc + 16, words[4]) + page_offset(words[5])
+    k = adrp_page(pc + 36, words[9]) + page_offset(words[10])
+    values = [
+        list(struct.unpack(f"<{count}I", image.read(b"__const", at, 4 * count)))
+        for at, count in ((iv, 8), (k, 64))
+    ]
+    return values[0], values[1], f"(0x{iv:x},0x{k:x})"
+
+
 class Image:
     def __init__(self, data):
         self.data = data

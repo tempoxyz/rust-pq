@@ -89,6 +89,7 @@ pub(crate) fn digest<const N: usize>(
     }
 }
 
+#[inline(always)]
 pub(crate) fn randomizer<const N: usize>(key: &[u8; N], random: &[u8; N], ctx: &[u8], msg: &[u8]) -> [u8; N] {
     let domain = [0, ctx.len() as u8];
     let mut prefix = [0; 32 + 2 + 255];
@@ -126,6 +127,7 @@ pub(crate) fn randomizer<const N: usize>(key: &[u8; N], random: &[u8; N], ctx: &
     }
 }
 
+#[inline(never)]
 pub(super) fn sign<const N: usize>(
     p: &Params,
     m: &[u8],
@@ -142,6 +144,7 @@ pub(super) fn sign<const N: usize>(
     sign_digest!(N, p, sk_seed, pk_seed, r, digest)
 }
 
+#[inline(never)]
 pub(super) fn verify<const N: usize>(
     p: &Params,
     m: &[u8],

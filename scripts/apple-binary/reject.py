@@ -38,13 +38,19 @@ def unwrap_abi(image):
     """
     suffix = b"10shake_128f8slh_sign"
     entry, _ = image.function(suffix, b"6slhdsa4sets")
-    caller = next(
+    fail, _ = image.function(b"6option13unwrap_failed", b"4core")
+    for caller in [
         n
         for n, _ in image.symbols
-        if b"acvp_shake_128f20roundtrip_and_tamper" in n and b"call_once" in n
-    )
-    start, words = image.function(caller, b"4acvp")
-    fail, _ = image.function(b"6option13unwrap_failed", b"4core")
+        if b"acvp_shake_128f" in n and b"20roundtrip_and_tamper" in n
+    ]:
+        start, words = image.function(caller, b"4acvp")
+        if unwrap_call(image, start, words, entry, fail):
+            return
+    raise ValueError("missing linked None discriminator to core::option::unwrap_failed")
+
+
+def unwrap_call(image, start, words, entry, fail):
     for i in range(4, len(words) - 3):
         pc, w = start + 4 * i, words[i]
         if w >> 26 != 37 or branch(pc, w) != entry:
@@ -72,8 +78,8 @@ def unwrap_abi(image):
             and c >> 26 == 37
             and branch(dst + 8, c) == fail
         ):
-            return
-    raise ValueError("missing linked None discriminator to core::option::unwrap_failed")
+            return True
+    return False
 
 
 def certificate(image):
@@ -118,24 +124,22 @@ def certificate(image):
                     )
                     if label == "shake_128f" and op == "sign_deterministic":
                         controls = [
-                            ("threshold", 0xF103FC7F, 1 << 10),  # 255 -> 254
-                            ("wrongResultSlot", 0xF9000288, 1 << 10),
-                            ("wrongSavedPair", 0xA9467BFD, 1 << 10),
-                            ("wrongKeyRead", 0x3DC00880, 1 << 10),
+                            ("threshold", 0xFFFFFC1F, 0xF103FC1F, 1 << 10),  # 255 -> 254
+                            ("wrongResultSlot", 0xFFFFFFE0, 0xF9000100, 1 << 10),
+                            ("wrongSavedPair", 0xFFC07FFF, 0xA9407BFD, 1 << 10),
+                            ("wrongKeyRead", 0xFFFFFC1F, 0x3DC00800, 1 << 10),
                         ]
-                        for name, original, bit in controls:
-                            require(
-                                sum(w == original for _, w in path) == 1,
-                                "missing rejection control",
-                            )
+                        for name, mask, shape, bit in controls:
+                            hits = [j for j, (_, w) in enumerate(path) if w & mask == shape]
+                            require(hits, "missing rejection control")
                             emit(
                                 name,
                                 entry,
                                 n,
                                 True,
                                 [
-                                    (pc, w ^ bit if w == original else w)
-                                    for pc, w in path
+                                    (pc, w ^ bit if j == hits[0] else w)
+                                    for j, (pc, w) in enumerate(path)
                                 ],
                                 False,
                             )

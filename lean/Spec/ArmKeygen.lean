@@ -34,7 +34,8 @@ def read (m : Memory) (a k : Nat) := (List.range (k/4)).mapM (fun i => m[a+4*i]?
 inductive Seed where
   | shake
   | external (entry : Nat)
-  | inlined (entry : Nat) (words iv rounds : List Nat)
+  /-- `tables` holds the addresses of `iv` and `rounds`. -/
+  | inlined (entry : Nat) (words iv rounds : List Nat) (tables : Nat × Nat)
 deriving Repr, DecidableEq
 
 structure Config where
@@ -239,13 +240,9 @@ def relocated (template : List Nat) (actual : List (Nat × Nat)) (uses : List (N
     guard (w/32%32 == a%32)
     return (← adrpPage pc a) + (← pageOffset w)
 
-/-- The current keygen image has the same register program with relocated
-IV and round-table loads. The witness generator resolves their linked addresses
-and reads both literal tables from the supplied image. -/
-def currentInlineWords : List Nat :=
-  [(4,0xf0000349),(5,0x3dc35d20),(6,0xf000034a),(7,0x3dc36141),
-   (9,0xd000038c),(10,0x9109018c),(38,0x3dc36141),(40,0x3dc35d22)].foldl
-    (fun acc (i,word) => acc.set i word) inlineWords
+/-- IV (EFGH, ABCD) and round-table loads of the inline seed templates, as
+    `(use, ADRP)` word indices. -/
+def seedRelocations : List (Nat × Nat) := [(5,4),(7,6),(10,9),(38,6),(40,4)]
 
 /-- The internal signer's inlined seed-compression region uses X9 as its counter
     and SP+112 for its message schedule. Its digest vectors have the keygen layout. -/
@@ -262,13 +259,16 @@ def signInlineWords : List Nat := [0x6e200800, 0x6f00e401, 0xad0387e0, 0xad0487e
     The context's zero prefix and final copy of the seed are executed outside this
     contract. The separate native SMT gate checks this block's complete round circuit.
     Its scratch register and stack effects are forgotten before continuing. -/
-def inlineSeed (c : Config) (s : State) (words iv rounds : List Nat) (signer : Bool := false) : Option State := do
+def inlineSeed (c : Config) (s : State) (words iv rounds : List Nat) (tables : Nat × Nat)
+    (signer : Bool := false) : Option State := do
   guard (c.n == 16 && !s.seeded && !s.called && q s 0 == block c.n 2 && (← natVal (g s (if signer then 9 else 8))) == 0)
   let h0 := Spec.SHA256.H0.map BitVec.toNat
   -- The load into Q0 reads EFGH. The adjacent literal loaded into Q1 holds ABCD.
-  let code := if signer then s.pc == 0x10007a0e8 && words == signInlineWords
-    else (s.pc == 0x10007ad1c && words == inlineWords) || (s.pc == 0x1000af500 && words == currentInlineWords)
-  guard (code && iv == (h0.drop 4 ++ h0.take 4) && rounds == Spec.SHA256.K.map BitVec.toNat)
+  let (ivAt,kAt) := tables
+  let actual := words.zipIdx.map (fun (w,i) => (s.pc+4*i,w))
+  let template := if signer then signInlineWords else inlineWords
+  guard (relocated template actual seedRelocations == some [ivAt,ivAt+16,kAt,ivAt+16,ivAt] &&
+    iv == (h0.drop 4 ++ h0.take 4) && rounds == Spec.SHA256.K.map BitVec.toNat)
   let out := s.sp+(if signer then 112 else 32)
   guard (region out 64 s.sp (stack-s.sp))
   let regs := (List.range 9).foldl (fun t i => t.insert (8+i) (unknown (128+i) 2)) s.g
@@ -306,7 +306,7 @@ def runWith (rootCall : Config → State → Option State) (c : Config) (path : 
   let s ← path.foldlM (fun s (pc,w) => do
     let s ← match c.seed with
       | .external entry => if s.pc == entry then externalSeed c s else some s
-      | .inlined entry words iv k => if s.pc == entry then inlineSeed c s words iv k else some s
+      | .inlined entry words iv k tables => if s.pc == entry then inlineSeed c s words iv k tables else some s
       | .shake => some s
     let s ← if s.pc == c.root then rootCall c s else some s
     guard (s.pc == pc && pc%4 == 0)

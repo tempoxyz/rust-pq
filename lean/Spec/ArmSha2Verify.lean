@@ -36,7 +36,7 @@ def seedPrefix (im : Image) (c : Control) : Option Control := do
   let changes : List (Nat × Nat) := [(2,0xad0507e0),(3,0xad0607e1),(8,0x910283eb),(20,0x54000280)]
   let template := inlineWords.zipIdx.map (fun (w,i) => (changes.lookup i).getD w)
   let (iv,k) := im.tables
-  guard ((← relocated template actual [(5,4),(7,6),(10,9),(38,6),(40,4)]) == [iv,iv+16,k,iv+16,iv])
+  guard ((← relocated template actual seedRelocations) == [iv,iv+16,k,iv+16,iv])
   let regs := (List.range 9).foldl (fun t i => t.insert (8+i) (unknown (512+i) 2)) s.g
   let simd := (List.range 6).foldl (fun t i => t.insert i (unknown (576+i) 4)) s.q
   let digest := ArmKeygen.block 32 4

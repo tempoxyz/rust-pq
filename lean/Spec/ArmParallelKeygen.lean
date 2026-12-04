@@ -72,7 +72,7 @@ def advance (c : Config) (worker : Nat) (used : Bool) (state : Bool × State) (o
   guard (pc%4 == 0 && w<2^32)
   let s ← match c.seed with
     | .external entry => if s.pc==entry then externalSeed c s else some s
-    | .inlined entry words iv rounds => if s.pc==entry then workerSeed c s words iv rounds else some s
+    | .inlined entry words iv rounds _ => if s.pc==entry then workerSeed c s words iv rounds else some s
     | .shake => some s
   if s.pc==worker then
     guard (!seen)

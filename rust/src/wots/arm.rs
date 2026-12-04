@@ -341,4 +341,198 @@ mod tests {
             }
         }
     }
+
+
+    /// Fill byte for the bytes a test places after a destination it hands to a wrapper.
+    const GUARD: u8 = 0xa5;
+    /// Guard bytes kept after every destination: one stored value is at most 32 bytes.
+    const SLACK: usize = 64;
+
+    /// Runs `f` and returns `Err` if it panicked.
+    fn catch_panic(f: impl FnOnce()) -> std::thread::Result<()> {
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(f))
+    }
+
+    fn untouched(bytes: &[u8]) -> bool {
+        bytes.iter().all(|&b| b == GUARD)
+    }
+
+    /// `wots_endpoints_1` panics, leaving the bytes after the slice as they were, for every
+    /// destination shorter than the address plus all chain values; the exact length succeeds.
+    fn check_endpoints_1<const N: usize>() {
+        if !arm_wide::available() {
+            return;
+        }
+        let seed = seed_ctx(&[0x42; N]);
+        let sk = [0x17u8; N];
+        let required = 22 + (2 * N + LEN2) * N;
+        for n in 0..required {
+            let mut backing = alloc::vec![GUARD; required + SLACK];
+            let r = catch_panic(|| arm_wide::wots_endpoints_1::<N>(&seed.state, &sk, Adrs::new(), &mut backing[..n]));
+            assert!(r.is_err(), "length {n}");
+            assert!(untouched(&backing[n..]), "length {n}");
+        }
+        let mut backing = alloc::vec![GUARD; required + SLACK];
+        let r = catch_panic(|| arm_wide::wots_endpoints_1::<N>(&seed.state, &sk, Adrs::new(), &mut backing[..required]));
+        assert!(r.is_ok());
+        assert!(untouched(&backing[required..]));
+    }
+
+    /// Rows of `L` bytes followed by guard bytes, laid out contiguously.
+    #[repr(C)]
+    struct Rows<const K: usize, const L: usize> {
+        rows: [[u8; L]; K],
+        guard: [u8; SLACK],
+    }
+
+    impl<const K: usize, const L: usize> Rows<K, L> {
+        fn new() -> Self {
+            Rows { rows: [[GUARD; L]; K], guard: [GUARD; SLACK] }
+        }
+    }
+
+    /// `wots_endpoints_2` and `wots_endpoints_4` panic, leaving the guard after the last row
+    /// as it was, when a row of `L` bytes cannot hold the address and all chain values, and
+    /// succeed when it can.
+    fn check_endpoint_rows<const N: usize, const L: usize>() {
+        if !arm_wide::available() {
+            return;
+        }
+        let seed = seed_ctx(&[0x42; N]);
+        let sk = [0x17u8; N];
+        let fits = L >= 22 + (2 * N + LEN2) * N;
+        let mut two = Rows::<2, L>::new();
+        let r = catch_panic(|| arm_wide::wots_endpoints_2::<N, L>(&seed.state, &sk, Adrs::new(), 0, &mut two.rows));
+        assert_eq!(r.is_ok(), fits, "wots_endpoints_2 with rows of {L} bytes");
+        assert!(untouched(&two.guard), "wots_endpoints_2 with rows of {L} bytes");
+        let mut four = Rows::<4, L>::new();
+        let r = catch_panic(|| arm_wide::wots_endpoints_4::<N, L>(&seed.state, &sk, Adrs::new(), 0, &mut four.rows));
+        assert_eq!(r.is_ok(), fits, "wots_endpoints_4 with rows of {L} bytes");
+        assert!(untouched(&four.guard), "wots_endpoints_4 with rows of {L} bytes");
+    }
+
+    /// `wots_sign_fused` panics, leaving the bytes after the slice as they were, for every
+    /// output shorter than all chain values; the exact length succeeds.
+    fn check_sign_fused<const N: usize>() {
+        if !arm_wide::available() {
+            return;
+        }
+        let seed = seed_ctx(&[0x42; N]);
+        let sk = [0x17u8; N];
+        let len = 2 * N + LEN2;
+        let digits: [u32; LEN_MAX] = core::array::from_fn(|i| (i * 7 % 16) as u32);
+        let required = len * N;
+        for n in 0..required {
+            let mut backing = alloc::vec![GUARD; required + SLACK];
+            let r = catch_panic(|| {
+                arm_wide::wots_sign_fused::<N>(&seed.state, &sk, Adrs::new(), &digits[..len], &mut backing[..n])
+            });
+            assert!(r.is_err(), "length {n}");
+            assert!(untouched(&backing[n..]), "length {n}");
+        }
+        let mut backing = alloc::vec![GUARD; required + SLACK];
+        let r = catch_panic(|| {
+            arm_wide::wots_sign_fused::<N>(&seed.state, &sk, Adrs::new(), &digits[..len], &mut backing[..required])
+        });
+        assert!(r.is_ok());
+        assert!(untouched(&backing[required..]));
+    }
+
+    /// `wots_recover` panics, leaving the bytes after the slice as they were, for every
+    /// destination shorter than the address plus all chain values; the exact length succeeds.
+    fn check_recover_buffer<const N: usize>() {
+        if !arm_wide::available() {
+            return;
+        }
+        let seed = seed_ctx(&[0x6a; N]);
+        let len = 2 * N + LEN2;
+        let sig = alloc::vec![0x33u8; len * N];
+        // Digits below 15 send every chain value through the vector store.
+        let digits: [u32; LEN_MAX] = core::array::from_fn(|i| (i * 7 % 15) as u32);
+        let required = 22 + len * N;
+        for n in 0..required {
+            let mut backing = alloc::vec![GUARD; required + SLACK];
+            let r = catch_panic(|| arm_wide::wots_recover::<N>(&seed.state, Adrs::new(), &sig, &digits[..len], &mut backing[..n]));
+            assert!(r.is_err(), "length {n}");
+            assert!(untouched(&backing[n..]), "length {n}");
+        }
+        let mut backing = alloc::vec![GUARD; required + SLACK];
+        let r = catch_panic(|| {
+            arm_wide::wots_recover::<N>(&seed.state, Adrs::new(), &sig, &digits[..len], &mut backing[..required])
+        });
+        assert!(r.is_ok());
+        assert!(untouched(&backing[required..]));
+    }
+
+    /// `wots_pk_from_sig` panics for every signature shorter than `len * N` bytes, as the
+    /// portable path does, and accepts the exact length. The slice is cut from a longer buffer
+    /// so that bytes past its end are readable.
+    fn check_pk_from_sig_short_signature<const N: usize>() {
+        if !arm_wide::available() {
+            return;
+        }
+        let seed = seed_ctx(&[0x6a; N]);
+        let adrs = Adrs::new().with_keypair(7);
+        // All-zero message: every digit, the checksum digits included, is below 15, so every
+        // chain value goes through the vector loader.
+        let m = [0u8; N];
+        let required = (2 * N + LEN2) * N;
+        let backing = alloc::vec![0x33u8; required + SLACK];
+        for n in 0..required {
+            let r = catch_panic(|| {
+                wots_pk_from_sig::<N>(&backing[..n], &m, &seed, adrs);
+            });
+            assert!(r.is_err(), "length {n}");
+        }
+        assert!(catch_panic(|| {
+            wots_pk_from_sig::<N>(&backing[..required], &m, &seed, adrs);
+        })
+        .is_ok());
+    }
+
+    /// Stamps one module per hash size `N`, each with a test per Arm WOTS+ wrapper.
+    macro_rules! test_buffer_hash_sizes {
+        ($($module:ident => $n:literal),* $(,)?) => {$(
+            mod $module {
+                use super::*;
+
+                #[test]
+                fn wots_endpoints_1_rejects_short_destinations() {
+                    check_endpoints_1::<$n>();
+                }
+
+                #[test]
+                fn wots_endpoints_2_and_4_reject_short_rows() {
+                    const REQUIRED: usize = 22 + (2 * $n + LEN2) * $n;
+                    check_endpoint_rows::<$n, REQUIRED>();
+                    check_endpoint_rows::<$n, { REQUIRED - 1 }>();
+                    check_endpoint_rows::<$n, { REQUIRED - 2 }>();
+                    check_endpoint_rows::<$n, { REQUIRED - 8 }>();
+                    check_endpoint_rows::<$n, { REQUIRED - ($n - 1) }>();
+                    check_endpoint_rows::<$n, { REQUIRED - $n }>();
+                    check_endpoint_rows::<$n, { REQUIRED - ($n + 1) }>();
+                    check_endpoint_rows::<$n, { REQUIRED - 2 * $n }>();
+                    check_endpoint_rows::<$n, 22>();
+                    check_endpoint_rows::<$n, 0>();
+                }
+
+                #[test]
+                fn wots_sign_fused_rejects_short_outputs() {
+                    check_sign_fused::<$n>();
+                }
+
+                #[test]
+                fn wots_recover_rejects_short_destinations() {
+                    check_recover_buffer::<$n>();
+                }
+
+                #[test]
+                fn wots_pk_from_sig_rejects_short_signatures() {
+                    check_pk_from_sig_short_signature::<$n>();
+                }
+            }
+        )*};
+    }
+
+    test_buffer_hash_sizes!(n16 => 16, n24 => 24, n32 => 32);
 }

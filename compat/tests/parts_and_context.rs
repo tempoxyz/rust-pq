@@ -4,7 +4,9 @@
 //! A message given in parts is the concatenation of its parts: `multipart_sign` gives the same
 //! signature as `sign` on the concatenation, whatever the cut points (empty parts, parts that
 //! end inside or exactly at a hash block, one byte at a time), and `multipart_verify` accepts
-//! the signature at every cut point. A signature made with a context verifies with that context
+//! the signature at every cut point. Randomized multipart signing draws the same randomizer as
+//! randomized signing of the joined message. These tests cover the multipart path, which loops
+//! over the parts in this crate, outside the code translated to Lean. A signature made with a context verifies with that context
 //! only, and a context longer than 255 bytes is refused.
 
 mod common;
@@ -179,3 +181,24 @@ fn context_round_trip<P: ParameterSet>() {
     assert!(vk.try_verify_with_context(&msg[..10], &too_long, &sig).is_err());
 }
 test_parameter_sets!(context_round_trip);
+
+/// A one-byte part, between empty parts, at every multiple of n: verify over the whole
+/// message, sign and randomized sign over the first two SHA-512 blocks (256 bytes), against the
+/// same operations on the joined message.
+fn one_byte_part_at_every_n_boundary<P: ParameterSet>() {
+    let key = key::<P>();
+    let vk = key.as_ref();
+    let n = <P as SigningKeyLen>::SkLen::USIZE / 4;
+    let msg = message();
+    let whole = key.sign(&msg);
+    let hedged = key.sign_with_rng(&mut TestRng(11), &msg);
+    let split = |k: usize| -> [&[u8]; 5] { [&msg[..k], &[], &msg[k..k + 1], &[], &msg[k + 1..]] };
+    for k in (0..MSG_LEN).step_by(n) {
+        assert!(vk.multipart_verify(&split(k), &whole).is_ok(), "verify, one-byte part at {k}");
+    }
+    for k in (0..=256).step_by(n) {
+        assert!(key.multipart_sign(&split(k)) == whole, "sign, one-byte part at {k}");
+        assert!(key.multipart_sign_with_rng(&mut TestRng(11), &split(k)) == hedged, "randomized sign, one-byte part at {k}");
+    }
+}
+test_parameter_sets!(one_byte_part_at_every_n_boundary);

@@ -39,11 +39,11 @@ for project in lean lean-hw; do
     (cd "$project" && lake env lean "Facade/$file.lean") > "$scratch/axioms"
     case "$file" in
       Multipart) expected=1 ;;
-      MultipartApi) expected=3 ;;
+      MultipartApi) expected=0 ;;
       Sign|Verify) expected=25 ;;
       Keygen|Randomized|Parse|Der) expected=12 ;;
     esac
-    printed=$(grep -c '^#print axioms ' "$project/Facade/$file.lean")
+    printed=$(grep -c '^#print axioms ' "$project/Facade/$file.lean" || true)
     checked=$(grep -Fc 'depends on axioms: [propext, Classical.choice, Quot.sound]' "$scratch/axioms" || true)
     [ "$printed" -eq "$expected" ] && [ "$checked" -eq "$expected" ] || {
       cat "$scratch/axioms" >&2

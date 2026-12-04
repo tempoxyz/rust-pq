@@ -23,12 +23,12 @@ def signatureBytes {P Sk Vk : Type} {Sig : Usize}
   | .Ok sig => some (bytes sig.bytes.val)
   | .Err _ => none
 
-/-- A context over 255 bytes is rejected before the message parts are joined: the result is the
+/-- A context over 255 bytes is rejected before the message is read: the result is the
 same for every message, of any length, and the core is never called. -/
 theorem raw_sign_rejects_long_context {P Sk Vk Sig : Type} (C : params.Core P Sk Vk Sig)
-    (sk : signing_key.SigningKey P Sk Vk Sig) (parts : Slice (Slice U8)) (ctx : Slice U8)
+    (sk : signing_key.SigningKey P Sk Vk Sig) (m : Slice U8) (ctx : Slice U8)
     (rnd : Option (Slice U8)) (hc : ctx.length > 255) :
-    signing_key.SigningKey.raw_try_sign_with_context C sk parts ctx rnd = ok (.Err ()) := by
+    signing_key.SigningKey.raw_try_sign_with_context C sk m ctx rnd = ok (.Err ()) := by
   unfold signing_key.SigningKey.raw_try_sign_with_context
   have : ctx.len > 255#usize := by scalar_tac
   simp [this, signature.error.Error.new]
@@ -42,34 +42,30 @@ private theorem raw_sign_spec (family : Spec.HashFamily) {P Vk : Type} {Sk Sig N
     (getKey : C.SigningKeyStorageInst.BufferInst.as_slice = fun a => ok (Array.to_slice a))
     (getSig : C.SignatureStorageInst.BufferInst.as_mut_slice = fun a => ok (Array.to_slice_mut a))
     (sk : signing_key.SigningKey P (Array U8 Sk) Vk (Array U8 Sig))
-    (parts : Slice (Slice U8)) (ctx : Slice U8) (rnd : Option (Slice U8))
+    (m : Slice U8) (ctx : Slice U8) (rnd : Option (Slice U8))
     (has : Bool) (rand : Slice U8)
     (dispatch : ∀ m ctx key dest, C.sign m ctx key rnd dest =
       _root_.slhdsa.Suite.sign_into family N p m ctx key has rand dest)
     (goodRand : has = true → rand.length = N.val)
-    (hm : Room (parts.val.flatMap (fun part => part.val)).length (msgSlack N.val + 257)) :
-    signing_key.SigningKey.raw_try_sign_with_context C sk parts ctx rnd ⦃ r =>
+    (hm : Room m.length (msgSlack N.val + 257)) :
+    signing_key.SigningKey.raw_try_sign_with_context C sk m ctx rnd ⦃ r =>
       signatureBytes r =
-      Spec.slhSign (_root_.slhdsa.Suite.view family p) (bytes (parts.val.flatMap (fun part => part.val)))
+      Spec.slhSign (_root_.slhdsa.Suite.view family p) (bytes m.val)
         (bytes ctx.val) (bytes sk.bytes.val) (_root_.slhdsa.randS (paramsS p) (bytes sk.bytes.val) has rand) ⦄ := by
   unfold signing_key.SigningKey.raw_try_sign_with_context
   by_cases hc : ctx.len > 255#usize
   · have : ctx.val.length > 255 := by scalar_tac
     simp [hc, Spec.slhSign, this, signature.error.Error.new, signatureBytes, _root_.slhdsa.bytes_length]
   · simp only [hc, ite_false]
-    have fits : (parts.val.flatMap (fun part => part.val)).length ≤ Usize.max := by
-      unfold Room at hm; omega
-    obtain ⟨m, hjoin, hm'⟩ := _root_.slhdsa.spec_imp_exists (multipart.join_spec parts fits)
-    rw [hjoin]
     simp only [bind_ok, fresh, getKey, getSig, Array.to_slice_mut, dispatch]
     let dest := Array.repeat Sig 0#u8
     obtain ⟨⟨b, buf⟩, hs, okIff, success, _⟩ := _root_.slhdsa.spec_imp_exists
-      (_root_.slhdsa.Suite.adapter_sign_into_spec family p hp (alloc.vec.Vec.deref m) ctx sk.bytes.to_slice has rand dest.to_slice
+      (_root_.slhdsa.Suite.adapter_sign_into_spec family p hp m ctx sk.bytes.to_slice has rand dest.to_slice
         (by simpa [Slice.length] using hsk) (by simpa [Slice.length] using hsig) goodRand
-        (by simpa only [Slice.length, _root_.slhdsa.vec_deref_val, hm'] using hm))
+        hm)
     simp only [uncurry]
     rw [hs]
-    simp only [_root_.slhdsa.vec_deref_val, hm', Array.val_to_slice] at success
+    simp only [Array.val_to_slice] at success
     cases b with
     | false =>
       have long : (bytes ctx.val).length > 255 := by simp at okIff; simpa [Slice.length] using okIff
@@ -97,21 +93,18 @@ theorem sha2_128s_sign (sk : signing_key.SigningKey params.Sha2_128s (Array U8 6
       Spec.slhSign Spec.sha2_128s (bytes m.val) [] (bytes sk.bytes.val)
         (Spec.block Spec.sha2_128s (bytes sk.bytes.val) 2) ⦄ := by
   unfold signing_key.SigningKey.Insts.SignatureSignerSignerSignature.try_sign
-    signing_key.SigningKey.Insts.SignatureSignerMultipartSignerSignature.try_multipart_sign
-  let parts := Array.to_slice (Array.make 1#usize [m])
   let ctx := Array.to_slice (Std.Array.empty U8)
-  have joined : parts.val.flatMap (fun part => part.val) = m.val := by simp [parts, Array.make]
   have empty : bytes ctx.val = [] := by simp [ctx, Std.Array.empty, bytes]
   have h := raw_sign_spec .sha2 params.Sha2_128s.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856 _ _root_.slhdsa.sha2_128s.pn
-    (by decide) (by rw [_root_.slhdsa.sha2_128s.hP]; decide) rfl rfl rfl sk parts ctx none false ctx
+    (by decide) (by rw [_root_.slhdsa.sha2_128s.hP]; decide) rfl rfl rfl sk m ctx none false ctx
     (by
       intro msg context key dest
       simp only [params.Sha2_128s.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856.sign, params.split, lift, bind_ok,
         uncurry, slhdsa.sets.sha2_128s.params.PARAMS, scrub_returns]
       exact Std.bind_pure _)
-    (by simp) (by rw [joined, _root_.slhdsa.sha2_128s.slack]; exact hm)
+    (by simp) (by rw [_root_.slhdsa.sha2_128s.slack]; exact hm)
   simp only [lift, bind_ok]
-  simpa only [_root_.slhdsa.Suite.view_sha2, _root_.slhdsa.sha2_128s.hP, joined, empty, _root_.slhdsa.randS, Bool.false_eq_true, ↓reduceIte] using h
+  simpa only [_root_.slhdsa.Suite.view_sha2, _root_.slhdsa.sha2_128s.hP, empty, _root_.slhdsa.randS, Bool.false_eq_true, ↓reduceIte] using h
 #print axioms sha2_128s_sign
 
 theorem sha2_128f_sign (sk : signing_key.SigningKey params.Sha2_128f (Array U8 64#usize) (Array U8 32#usize) (Array U8 17088#usize))
@@ -122,21 +115,18 @@ theorem sha2_128f_sign (sk : signing_key.SigningKey params.Sha2_128f (Array U8 6
       Spec.slhSign Spec.sha2_128f (bytes m.val) [] (bytes sk.bytes.val)
         (Spec.block Spec.sha2_128f (bytes sk.bytes.val) 2) ⦄ := by
   unfold signing_key.SigningKey.Insts.SignatureSignerSignerSignature.try_sign
-    signing_key.SigningKey.Insts.SignatureSignerMultipartSignerSignature.try_multipart_sign
-  let parts := Array.to_slice (Array.make 1#usize [m])
   let ctx := Array.to_slice (Std.Array.empty U8)
-  have joined : parts.val.flatMap (fun part => part.val) = m.val := by simp [parts, Array.make]
   have empty : bytes ctx.val = [] := by simp [ctx, Std.Array.empty, bytes]
   have h := raw_sign_spec .sha2 params.Sha2_128f.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088 _ _root_.slhdsa.sha2_128f.pn
-    (by decide) (by rw [_root_.slhdsa.sha2_128f.hP]; decide) rfl rfl rfl sk parts ctx none false ctx
+    (by decide) (by rw [_root_.slhdsa.sha2_128f.hP]; decide) rfl rfl rfl sk m ctx none false ctx
     (by
       intro msg context key dest
       simp only [params.Sha2_128f.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088.sign, params.split, lift, bind_ok,
         uncurry, slhdsa.sets.sha2_128f.params.PARAMS, scrub_returns]
       exact Std.bind_pure _)
-    (by simp) (by rw [joined, _root_.slhdsa.sha2_128f.slack]; exact hm)
+    (by simp) (by rw [_root_.slhdsa.sha2_128f.slack]; exact hm)
   simp only [lift, bind_ok]
-  simpa only [_root_.slhdsa.Suite.view_sha2, _root_.slhdsa.sha2_128f.hP, joined, empty, _root_.slhdsa.randS, Bool.false_eq_true, ↓reduceIte] using h
+  simpa only [_root_.slhdsa.Suite.view_sha2, _root_.slhdsa.sha2_128f.hP, empty, _root_.slhdsa.randS, Bool.false_eq_true, ↓reduceIte] using h
 #print axioms sha2_128f_sign
 
 theorem sha2_192s_sign (sk : signing_key.SigningKey params.Sha2_192s (Array U8 96#usize) (Array U8 48#usize) (Array U8 16224#usize))
@@ -147,21 +137,18 @@ theorem sha2_192s_sign (sk : signing_key.SigningKey params.Sha2_192s (Array U8 9
       Spec.slhSign Spec.sha2_192s (bytes m.val) [] (bytes sk.bytes.val)
         (Spec.block Spec.sha2_192s (bytes sk.bytes.val) 2) ⦄ := by
   unfold signing_key.SigningKey.Insts.SignatureSignerSignerSignature.try_sign
-    signing_key.SigningKey.Insts.SignatureSignerMultipartSignerSignature.try_multipart_sign
-  let parts := Array.to_slice (Array.make 1#usize [m])
   let ctx := Array.to_slice (Std.Array.empty U8)
-  have joined : parts.val.flatMap (fun part => part.val) = m.val := by simp [parts, Array.make]
   have empty : bytes ctx.val = [] := by simp [ctx, Std.Array.empty, bytes]
   have h := raw_sign_spec .sha2 params.Sha2_192s.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224 _ _root_.slhdsa.sha2_192s.pn
-    (by decide) (by rw [_root_.slhdsa.sha2_192s.hP]; decide) rfl rfl rfl sk parts ctx none false ctx
+    (by decide) (by rw [_root_.slhdsa.sha2_192s.hP]; decide) rfl rfl rfl sk m ctx none false ctx
     (by
       intro msg context key dest
       simp only [params.Sha2_192s.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224.sign, params.split, lift, bind_ok,
         uncurry, slhdsa.sets.sha2_192s.params.PARAMS, scrub_returns]
       exact Std.bind_pure _)
-    (by simp) (by rw [joined, _root_.slhdsa.sha2_192s.slack]; exact hm)
+    (by simp) (by rw [_root_.slhdsa.sha2_192s.slack]; exact hm)
   simp only [lift, bind_ok]
-  simpa only [_root_.slhdsa.Suite.view_sha2, _root_.slhdsa.sha2_192s.hP, joined, empty, _root_.slhdsa.randS, Bool.false_eq_true, ↓reduceIte] using h
+  simpa only [_root_.slhdsa.Suite.view_sha2, _root_.slhdsa.sha2_192s.hP, empty, _root_.slhdsa.randS, Bool.false_eq_true, ↓reduceIte] using h
 #print axioms sha2_192s_sign
 
 theorem sha2_192f_sign (sk : signing_key.SigningKey params.Sha2_192f (Array U8 96#usize) (Array U8 48#usize) (Array U8 35664#usize))
@@ -172,21 +159,18 @@ theorem sha2_192f_sign (sk : signing_key.SigningKey params.Sha2_192f (Array U8 9
       Spec.slhSign Spec.sha2_192f (bytes m.val) [] (bytes sk.bytes.val)
         (Spec.block Spec.sha2_192f (bytes sk.bytes.val) 2) ⦄ := by
   unfold signing_key.SigningKey.Insts.SignatureSignerSignerSignature.try_sign
-    signing_key.SigningKey.Insts.SignatureSignerMultipartSignerSignature.try_multipart_sign
-  let parts := Array.to_slice (Array.make 1#usize [m])
   let ctx := Array.to_slice (Std.Array.empty U8)
-  have joined : parts.val.flatMap (fun part => part.val) = m.val := by simp [parts, Array.make]
   have empty : bytes ctx.val = [] := by simp [ctx, Std.Array.empty, bytes]
   have h := raw_sign_spec .sha2 params.Sha2_192f.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664 _ _root_.slhdsa.sha2_192f.pn
-    (by decide) (by rw [_root_.slhdsa.sha2_192f.hP]; decide) rfl rfl rfl sk parts ctx none false ctx
+    (by decide) (by rw [_root_.slhdsa.sha2_192f.hP]; decide) rfl rfl rfl sk m ctx none false ctx
     (by
       intro msg context key dest
       simp only [params.Sha2_192f.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664.sign, params.split, lift, bind_ok,
         uncurry, slhdsa.sets.sha2_192f.params.PARAMS, scrub_returns]
       exact Std.bind_pure _)
-    (by simp) (by rw [joined, _root_.slhdsa.sha2_192f.slack]; exact hm)
+    (by simp) (by rw [_root_.slhdsa.sha2_192f.slack]; exact hm)
   simp only [lift, bind_ok]
-  simpa only [_root_.slhdsa.Suite.view_sha2, _root_.slhdsa.sha2_192f.hP, joined, empty, _root_.slhdsa.randS, Bool.false_eq_true, ↓reduceIte] using h
+  simpa only [_root_.slhdsa.Suite.view_sha2, _root_.slhdsa.sha2_192f.hP, empty, _root_.slhdsa.randS, Bool.false_eq_true, ↓reduceIte] using h
 #print axioms sha2_192f_sign
 
 theorem sha2_256s_sign (sk : signing_key.SigningKey params.Sha2_256s (Array U8 128#usize) (Array U8 64#usize) (Array U8 29792#usize))
@@ -197,21 +181,18 @@ theorem sha2_256s_sign (sk : signing_key.SigningKey params.Sha2_256s (Array U8 1
       Spec.slhSign Spec.sha2_256s (bytes m.val) [] (bytes sk.bytes.val)
         (Spec.block Spec.sha2_256s (bytes sk.bytes.val) 2) ⦄ := by
   unfold signing_key.SigningKey.Insts.SignatureSignerSignerSignature.try_sign
-    signing_key.SigningKey.Insts.SignatureSignerMultipartSignerSignature.try_multipart_sign
-  let parts := Array.to_slice (Array.make 1#usize [m])
   let ctx := Array.to_slice (Std.Array.empty U8)
-  have joined : parts.val.flatMap (fun part => part.val) = m.val := by simp [parts, Array.make]
   have empty : bytes ctx.val = [] := by simp [ctx, Std.Array.empty, bytes]
   have h := raw_sign_spec .sha2 params.Sha2_256s.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792 _ _root_.slhdsa.sha2_256s.pn
-    (by decide) (by rw [_root_.slhdsa.sha2_256s.hP]; decide) rfl rfl rfl sk parts ctx none false ctx
+    (by decide) (by rw [_root_.slhdsa.sha2_256s.hP]; decide) rfl rfl rfl sk m ctx none false ctx
     (by
       intro msg context key dest
       simp only [params.Sha2_256s.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792.sign, params.split, lift, bind_ok,
         uncurry, slhdsa.sets.sha2_256s.params.PARAMS, scrub_returns]
       exact Std.bind_pure _)
-    (by simp) (by rw [joined, _root_.slhdsa.sha2_256s.slack]; exact hm)
+    (by simp) (by rw [_root_.slhdsa.sha2_256s.slack]; exact hm)
   simp only [lift, bind_ok]
-  simpa only [_root_.slhdsa.Suite.view_sha2, _root_.slhdsa.sha2_256s.hP, joined, empty, _root_.slhdsa.randS, Bool.false_eq_true, ↓reduceIte] using h
+  simpa only [_root_.slhdsa.Suite.view_sha2, _root_.slhdsa.sha2_256s.hP, empty, _root_.slhdsa.randS, Bool.false_eq_true, ↓reduceIte] using h
 #print axioms sha2_256s_sign
 
 theorem sha2_256f_sign (sk : signing_key.SigningKey params.Sha2_256f (Array U8 128#usize) (Array U8 64#usize) (Array U8 49856#usize))
@@ -222,21 +203,18 @@ theorem sha2_256f_sign (sk : signing_key.SigningKey params.Sha2_256f (Array U8 1
       Spec.slhSign Spec.sha2_256f (bytes m.val) [] (bytes sk.bytes.val)
         (Spec.block Spec.sha2_256f (bytes sk.bytes.val) 2) ⦄ := by
   unfold signing_key.SigningKey.Insts.SignatureSignerSignerSignature.try_sign
-    signing_key.SigningKey.Insts.SignatureSignerMultipartSignerSignature.try_multipart_sign
-  let parts := Array.to_slice (Array.make 1#usize [m])
   let ctx := Array.to_slice (Std.Array.empty U8)
-  have joined : parts.val.flatMap (fun part => part.val) = m.val := by simp [parts, Array.make]
   have empty : bytes ctx.val = [] := by simp [ctx, Std.Array.empty, bytes]
   have h := raw_sign_spec .sha2 params.Sha2_256f.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856 _ _root_.slhdsa.sha2_256f.pn
-    (by decide) (by rw [_root_.slhdsa.sha2_256f.hP]; decide) rfl rfl rfl sk parts ctx none false ctx
+    (by decide) (by rw [_root_.slhdsa.sha2_256f.hP]; decide) rfl rfl rfl sk m ctx none false ctx
     (by
       intro msg context key dest
       simp only [params.Sha2_256f.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856.sign, params.split, lift, bind_ok,
         uncurry, slhdsa.sets.sha2_256f.params.PARAMS, scrub_returns]
       exact Std.bind_pure _)
-    (by simp) (by rw [joined, _root_.slhdsa.sha2_256f.slack]; exact hm)
+    (by simp) (by rw [_root_.slhdsa.sha2_256f.slack]; exact hm)
   simp only [lift, bind_ok]
-  simpa only [_root_.slhdsa.Suite.view_sha2, _root_.slhdsa.sha2_256f.hP, joined, empty, _root_.slhdsa.randS, Bool.false_eq_true, ↓reduceIte] using h
+  simpa only [_root_.slhdsa.Suite.view_sha2, _root_.slhdsa.sha2_256f.hP, empty, _root_.slhdsa.randS, Bool.false_eq_true, ↓reduceIte] using h
 #print axioms sha2_256f_sign
 -- Public context-string APIs.
 
@@ -249,20 +227,17 @@ theorem sha2_128s_sign_with_context (sk : signing_key.SigningKey params.Sha2_128
          | some r => bytes r.val
          | none => Spec.block Spec.sha2_128s (bytes sk.bytes.val) 2) ⦄ := by
   unfold signing_key.SigningKey.try_sign_with_context
-  simp only [lift, bind_ok]
-  let parts := Array.to_slice (Array.make 1#usize [m])
   let empty := Array.to_slice (Std.Array.empty U8)
-  have joined : parts.val.flatMap (fun part => part.val) = m.val := by simp [parts, Array.make]
   have h := raw_sign_spec .sha2 params.Sha2_128s.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856 _ _root_.slhdsa.sha2_128s.pn
-    (by decide) (by rw [_root_.slhdsa.sha2_128s.hP]; decide) rfl rfl rfl sk parts ctx rnd rnd.isSome (rnd.getD empty)
+    (by decide) (by rw [_root_.slhdsa.sha2_128s.hP]; decide) rfl rfl rfl sk m ctx rnd rnd.isSome (rnd.getD empty)
     (by
       intro msg context key dest
       cases rnd <;> simp only [params.Sha2_128s.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856.sign, params.split, lift, bind_ok, uncurry,
         slhdsa.sets.sha2_128s.params.PARAMS, scrub_returns, Option.isSome, Option.getD]
       all_goals exact Std.bind_pure _)
     (by cases rnd with | none => simp | some r => simpa using hr r (by simp))
-    (by rw [joined, _root_.slhdsa.sha2_128s.slack]; exact hm)
-  cases rnd <;> simpa only [_root_.slhdsa.Suite.view_sha2, _root_.slhdsa.sha2_128s.hP, joined, _root_.slhdsa.randS,
+    (by rw [_root_.slhdsa.sha2_128s.slack]; exact hm)
+  cases rnd <;> simpa only [_root_.slhdsa.Suite.view_sha2, _root_.slhdsa.sha2_128s.hP, _root_.slhdsa.randS,
     Option.isSome, Option.getD, Bool.false_eq_true, ↓reduceIte] using h
 #print axioms sha2_128s_sign_with_context
 
@@ -275,20 +250,17 @@ theorem sha2_128f_sign_with_context (sk : signing_key.SigningKey params.Sha2_128
          | some r => bytes r.val
          | none => Spec.block Spec.sha2_128f (bytes sk.bytes.val) 2) ⦄ := by
   unfold signing_key.SigningKey.try_sign_with_context
-  simp only [lift, bind_ok]
-  let parts := Array.to_slice (Array.make 1#usize [m])
   let empty := Array.to_slice (Std.Array.empty U8)
-  have joined : parts.val.flatMap (fun part => part.val) = m.val := by simp [parts, Array.make]
   have h := raw_sign_spec .sha2 params.Sha2_128f.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088 _ _root_.slhdsa.sha2_128f.pn
-    (by decide) (by rw [_root_.slhdsa.sha2_128f.hP]; decide) rfl rfl rfl sk parts ctx rnd rnd.isSome (rnd.getD empty)
+    (by decide) (by rw [_root_.slhdsa.sha2_128f.hP]; decide) rfl rfl rfl sk m ctx rnd rnd.isSome (rnd.getD empty)
     (by
       intro msg context key dest
       cases rnd <;> simp only [params.Sha2_128f.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088.sign, params.split, lift, bind_ok, uncurry,
         slhdsa.sets.sha2_128f.params.PARAMS, scrub_returns, Option.isSome, Option.getD]
       all_goals exact Std.bind_pure _)
     (by cases rnd with | none => simp | some r => simpa using hr r (by simp))
-    (by rw [joined, _root_.slhdsa.sha2_128f.slack]; exact hm)
-  cases rnd <;> simpa only [_root_.slhdsa.Suite.view_sha2, _root_.slhdsa.sha2_128f.hP, joined, _root_.slhdsa.randS,
+    (by rw [_root_.slhdsa.sha2_128f.slack]; exact hm)
+  cases rnd <;> simpa only [_root_.slhdsa.Suite.view_sha2, _root_.slhdsa.sha2_128f.hP, _root_.slhdsa.randS,
     Option.isSome, Option.getD, Bool.false_eq_true, ↓reduceIte] using h
 #print axioms sha2_128f_sign_with_context
 
@@ -301,20 +273,17 @@ theorem sha2_192s_sign_with_context (sk : signing_key.SigningKey params.Sha2_192
          | some r => bytes r.val
          | none => Spec.block Spec.sha2_192s (bytes sk.bytes.val) 2) ⦄ := by
   unfold signing_key.SigningKey.try_sign_with_context
-  simp only [lift, bind_ok]
-  let parts := Array.to_slice (Array.make 1#usize [m])
   let empty := Array.to_slice (Std.Array.empty U8)
-  have joined : parts.val.flatMap (fun part => part.val) = m.val := by simp [parts, Array.make]
   have h := raw_sign_spec .sha2 params.Sha2_192s.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224 _ _root_.slhdsa.sha2_192s.pn
-    (by decide) (by rw [_root_.slhdsa.sha2_192s.hP]; decide) rfl rfl rfl sk parts ctx rnd rnd.isSome (rnd.getD empty)
+    (by decide) (by rw [_root_.slhdsa.sha2_192s.hP]; decide) rfl rfl rfl sk m ctx rnd rnd.isSome (rnd.getD empty)
     (by
       intro msg context key dest
       cases rnd <;> simp only [params.Sha2_192s.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224.sign, params.split, lift, bind_ok, uncurry,
         slhdsa.sets.sha2_192s.params.PARAMS, scrub_returns, Option.isSome, Option.getD]
       all_goals exact Std.bind_pure _)
     (by cases rnd with | none => simp | some r => simpa using hr r (by simp))
-    (by rw [joined, _root_.slhdsa.sha2_192s.slack]; exact hm)
-  cases rnd <;> simpa only [_root_.slhdsa.Suite.view_sha2, _root_.slhdsa.sha2_192s.hP, joined, _root_.slhdsa.randS,
+    (by rw [_root_.slhdsa.sha2_192s.slack]; exact hm)
+  cases rnd <;> simpa only [_root_.slhdsa.Suite.view_sha2, _root_.slhdsa.sha2_192s.hP, _root_.slhdsa.randS,
     Option.isSome, Option.getD, Bool.false_eq_true, ↓reduceIte] using h
 #print axioms sha2_192s_sign_with_context
 
@@ -327,20 +296,17 @@ theorem sha2_192f_sign_with_context (sk : signing_key.SigningKey params.Sha2_192
          | some r => bytes r.val
          | none => Spec.block Spec.sha2_192f (bytes sk.bytes.val) 2) ⦄ := by
   unfold signing_key.SigningKey.try_sign_with_context
-  simp only [lift, bind_ok]
-  let parts := Array.to_slice (Array.make 1#usize [m])
   let empty := Array.to_slice (Std.Array.empty U8)
-  have joined : parts.val.flatMap (fun part => part.val) = m.val := by simp [parts, Array.make]
   have h := raw_sign_spec .sha2 params.Sha2_192f.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664 _ _root_.slhdsa.sha2_192f.pn
-    (by decide) (by rw [_root_.slhdsa.sha2_192f.hP]; decide) rfl rfl rfl sk parts ctx rnd rnd.isSome (rnd.getD empty)
+    (by decide) (by rw [_root_.slhdsa.sha2_192f.hP]; decide) rfl rfl rfl sk m ctx rnd rnd.isSome (rnd.getD empty)
     (by
       intro msg context key dest
       cases rnd <;> simp only [params.Sha2_192f.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664.sign, params.split, lift, bind_ok, uncurry,
         slhdsa.sets.sha2_192f.params.PARAMS, scrub_returns, Option.isSome, Option.getD]
       all_goals exact Std.bind_pure _)
     (by cases rnd with | none => simp | some r => simpa using hr r (by simp))
-    (by rw [joined, _root_.slhdsa.sha2_192f.slack]; exact hm)
-  cases rnd <;> simpa only [_root_.slhdsa.Suite.view_sha2, _root_.slhdsa.sha2_192f.hP, joined, _root_.slhdsa.randS,
+    (by rw [_root_.slhdsa.sha2_192f.slack]; exact hm)
+  cases rnd <;> simpa only [_root_.slhdsa.Suite.view_sha2, _root_.slhdsa.sha2_192f.hP, _root_.slhdsa.randS,
     Option.isSome, Option.getD, Bool.false_eq_true, ↓reduceIte] using h
 #print axioms sha2_192f_sign_with_context
 
@@ -353,20 +319,17 @@ theorem sha2_256s_sign_with_context (sk : signing_key.SigningKey params.Sha2_256
          | some r => bytes r.val
          | none => Spec.block Spec.sha2_256s (bytes sk.bytes.val) 2) ⦄ := by
   unfold signing_key.SigningKey.try_sign_with_context
-  simp only [lift, bind_ok]
-  let parts := Array.to_slice (Array.make 1#usize [m])
   let empty := Array.to_slice (Std.Array.empty U8)
-  have joined : parts.val.flatMap (fun part => part.val) = m.val := by simp [parts, Array.make]
   have h := raw_sign_spec .sha2 params.Sha2_256s.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792 _ _root_.slhdsa.sha2_256s.pn
-    (by decide) (by rw [_root_.slhdsa.sha2_256s.hP]; decide) rfl rfl rfl sk parts ctx rnd rnd.isSome (rnd.getD empty)
+    (by decide) (by rw [_root_.slhdsa.sha2_256s.hP]; decide) rfl rfl rfl sk m ctx rnd rnd.isSome (rnd.getD empty)
     (by
       intro msg context key dest
       cases rnd <;> simp only [params.Sha2_256s.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792.sign, params.split, lift, bind_ok, uncurry,
         slhdsa.sets.sha2_256s.params.PARAMS, scrub_returns, Option.isSome, Option.getD]
       all_goals exact Std.bind_pure _)
     (by cases rnd with | none => simp | some r => simpa using hr r (by simp))
-    (by rw [joined, _root_.slhdsa.sha2_256s.slack]; exact hm)
-  cases rnd <;> simpa only [_root_.slhdsa.Suite.view_sha2, _root_.slhdsa.sha2_256s.hP, joined, _root_.slhdsa.randS,
+    (by rw [_root_.slhdsa.sha2_256s.slack]; exact hm)
+  cases rnd <;> simpa only [_root_.slhdsa.Suite.view_sha2, _root_.slhdsa.sha2_256s.hP, _root_.slhdsa.randS,
     Option.isSome, Option.getD, Bool.false_eq_true, ↓reduceIte] using h
 #print axioms sha2_256s_sign_with_context
 
@@ -379,20 +342,17 @@ theorem sha2_256f_sign_with_context (sk : signing_key.SigningKey params.Sha2_256
          | some r => bytes r.val
          | none => Spec.block Spec.sha2_256f (bytes sk.bytes.val) 2) ⦄ := by
   unfold signing_key.SigningKey.try_sign_with_context
-  simp only [lift, bind_ok]
-  let parts := Array.to_slice (Array.make 1#usize [m])
   let empty := Array.to_slice (Std.Array.empty U8)
-  have joined : parts.val.flatMap (fun part => part.val) = m.val := by simp [parts, Array.make]
   have h := raw_sign_spec .sha2 params.Sha2_256f.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856 _ _root_.slhdsa.sha2_256f.pn
-    (by decide) (by rw [_root_.slhdsa.sha2_256f.hP]; decide) rfl rfl rfl sk parts ctx rnd rnd.isSome (rnd.getD empty)
+    (by decide) (by rw [_root_.slhdsa.sha2_256f.hP]; decide) rfl rfl rfl sk m ctx rnd rnd.isSome (rnd.getD empty)
     (by
       intro msg context key dest
       cases rnd <;> simp only [params.Sha2_256f.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856.sign, params.split, lift, bind_ok, uncurry,
         slhdsa.sets.sha2_256f.params.PARAMS, scrub_returns, Option.isSome, Option.getD]
       all_goals exact Std.bind_pure _)
     (by cases rnd with | none => simp | some r => simpa using hr r (by simp))
-    (by rw [joined, _root_.slhdsa.sha2_256f.slack]; exact hm)
-  cases rnd <;> simpa only [_root_.slhdsa.Suite.view_sha2, _root_.slhdsa.sha2_256f.hP, joined, _root_.slhdsa.randS,
+    (by rw [_root_.slhdsa.sha2_256f.slack]; exact hm)
+  cases rnd <;> simpa only [_root_.slhdsa.Suite.view_sha2, _root_.slhdsa.sha2_256f.hP, _root_.slhdsa.randS,
     Option.isSome, Option.getD, Bool.false_eq_true, ↓reduceIte] using h
 #print axioms sha2_256f_sign_with_context
 theorem shake_128s_sign (sk : signing_key.SigningKey params.Shake128s (Array U8 64#usize) (Array U8 32#usize) (Array U8 7856#usize))
@@ -403,21 +363,18 @@ theorem shake_128s_sign (sk : signing_key.SigningKey params.Shake128s (Array U8 
       Spec.slhSign Spec.shake_128s (bytes m.val) [] (bytes sk.bytes.val)
         (Spec.block Spec.shake_128s (bytes sk.bytes.val) 2) ⦄ := by
   unfold signing_key.SigningKey.Insts.SignatureSignerSignerSignature.try_sign
-    signing_key.SigningKey.Insts.SignatureSignerMultipartSignerSignature.try_multipart_sign
-  let parts := Array.to_slice (Array.make 1#usize [m])
   let ctx := Array.to_slice (Std.Array.empty U8)
-  have joined : parts.val.flatMap (fun part => part.val) = m.val := by simp [parts, Array.make]
   have empty : bytes ctx.val = [] := by simp [ctx, Std.Array.empty, bytes]
   have h := raw_sign_spec .shake params.Shake128s.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856 _ _root_.slhdsa.shake_128s.pn
-    (by decide) (by rw [_root_.slhdsa.shake_128s.shape]; decide) rfl rfl rfl sk parts ctx none false ctx
+    (by decide) (by rw [_root_.slhdsa.shake_128s.shape]; decide) rfl rfl rfl sk m ctx none false ctx
     (by
       intro msg context key dest
       simp only [params.Shake128s.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856.sign, params.split, lift, bind_ok,
         uncurry, slhdsa.sets.shake_128s.params.PARAMS, scrub_returns]
       exact Std.bind_pure _)
-    (by simp) (by rw [joined, _root_.slhdsa.shake_128s.slack]; exact hm)
+    (by simp) (by rw [_root_.slhdsa.shake_128s.slack]; exact hm)
   simp only [lift, bind_ok]
-  simpa only [_root_.slhdsa.shake_128s.block_shape, _root_.slhdsa.shake_128s.hP, _root_.slhdsa.shake_128s.shape, joined, empty, _root_.slhdsa.randS, Bool.false_eq_true, ↓reduceIte] using h
+  simpa only [_root_.slhdsa.shake_128s.block_shape, _root_.slhdsa.shake_128s.hP, _root_.slhdsa.shake_128s.shape, empty, _root_.slhdsa.randS, Bool.false_eq_true, ↓reduceIte] using h
 #print axioms shake_128s_sign
 
 theorem shake_128f_sign (sk : signing_key.SigningKey params.Shake128f (Array U8 64#usize) (Array U8 32#usize) (Array U8 17088#usize))
@@ -428,21 +385,18 @@ theorem shake_128f_sign (sk : signing_key.SigningKey params.Shake128f (Array U8 
       Spec.slhSign Spec.shake_128f (bytes m.val) [] (bytes sk.bytes.val)
         (Spec.block Spec.shake_128f (bytes sk.bytes.val) 2) ⦄ := by
   unfold signing_key.SigningKey.Insts.SignatureSignerSignerSignature.try_sign
-    signing_key.SigningKey.Insts.SignatureSignerMultipartSignerSignature.try_multipart_sign
-  let parts := Array.to_slice (Array.make 1#usize [m])
   let ctx := Array.to_slice (Std.Array.empty U8)
-  have joined : parts.val.flatMap (fun part => part.val) = m.val := by simp [parts, Array.make]
   have empty : bytes ctx.val = [] := by simp [ctx, Std.Array.empty, bytes]
   have h := raw_sign_spec .shake params.Shake128f.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088 _ _root_.slhdsa.shake_128f.pn
-    (by decide) (by rw [_root_.slhdsa.shake_128f.shape]; decide) rfl rfl rfl sk parts ctx none false ctx
+    (by decide) (by rw [_root_.slhdsa.shake_128f.shape]; decide) rfl rfl rfl sk m ctx none false ctx
     (by
       intro msg context key dest
       simp only [params.Shake128f.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088.sign, params.split, lift, bind_ok,
         uncurry, slhdsa.sets.shake_128f.params.PARAMS, scrub_returns]
       exact Std.bind_pure _)
-    (by simp) (by rw [joined, _root_.slhdsa.shake_128f.slack]; exact hm)
+    (by simp) (by rw [_root_.slhdsa.shake_128f.slack]; exact hm)
   simp only [lift, bind_ok]
-  simpa only [_root_.slhdsa.shake_128f.block_shape, _root_.slhdsa.shake_128f.hP, _root_.slhdsa.shake_128f.shape, joined, empty, _root_.slhdsa.randS, Bool.false_eq_true, ↓reduceIte] using h
+  simpa only [_root_.slhdsa.shake_128f.block_shape, _root_.slhdsa.shake_128f.hP, _root_.slhdsa.shake_128f.shape, empty, _root_.slhdsa.randS, Bool.false_eq_true, ↓reduceIte] using h
 #print axioms shake_128f_sign
 
 theorem shake_192s_sign (sk : signing_key.SigningKey params.Shake192s (Array U8 96#usize) (Array U8 48#usize) (Array U8 16224#usize))
@@ -453,21 +407,18 @@ theorem shake_192s_sign (sk : signing_key.SigningKey params.Shake192s (Array U8 
       Spec.slhSign Spec.shake_192s (bytes m.val) [] (bytes sk.bytes.val)
         (Spec.block Spec.shake_192s (bytes sk.bytes.val) 2) ⦄ := by
   unfold signing_key.SigningKey.Insts.SignatureSignerSignerSignature.try_sign
-    signing_key.SigningKey.Insts.SignatureSignerMultipartSignerSignature.try_multipart_sign
-  let parts := Array.to_slice (Array.make 1#usize [m])
   let ctx := Array.to_slice (Std.Array.empty U8)
-  have joined : parts.val.flatMap (fun part => part.val) = m.val := by simp [parts, Array.make]
   have empty : bytes ctx.val = [] := by simp [ctx, Std.Array.empty, bytes]
   have h := raw_sign_spec .shake params.Shake192s.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224 _ _root_.slhdsa.shake_192s.pn
-    (by decide) (by rw [_root_.slhdsa.shake_192s.shape]; decide) rfl rfl rfl sk parts ctx none false ctx
+    (by decide) (by rw [_root_.slhdsa.shake_192s.shape]; decide) rfl rfl rfl sk m ctx none false ctx
     (by
       intro msg context key dest
       simp only [params.Shake192s.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224.sign, params.split, lift, bind_ok,
         uncurry, slhdsa.sets.shake_192s.params.PARAMS, scrub_returns]
       exact Std.bind_pure _)
-    (by simp) (by rw [joined, _root_.slhdsa.shake_192s.slack]; exact hm)
+    (by simp) (by rw [_root_.slhdsa.shake_192s.slack]; exact hm)
   simp only [lift, bind_ok]
-  simpa only [_root_.slhdsa.shake_192s.block_shape, _root_.slhdsa.shake_192s.hP, _root_.slhdsa.shake_192s.shape, joined, empty, _root_.slhdsa.randS, Bool.false_eq_true, ↓reduceIte] using h
+  simpa only [_root_.slhdsa.shake_192s.block_shape, _root_.slhdsa.shake_192s.hP, _root_.slhdsa.shake_192s.shape, empty, _root_.slhdsa.randS, Bool.false_eq_true, ↓reduceIte] using h
 #print axioms shake_192s_sign
 
 theorem shake_192f_sign (sk : signing_key.SigningKey params.Shake192f (Array U8 96#usize) (Array U8 48#usize) (Array U8 35664#usize))
@@ -478,21 +429,18 @@ theorem shake_192f_sign (sk : signing_key.SigningKey params.Shake192f (Array U8 
       Spec.slhSign Spec.shake_192f (bytes m.val) [] (bytes sk.bytes.val)
         (Spec.block Spec.shake_192f (bytes sk.bytes.val) 2) ⦄ := by
   unfold signing_key.SigningKey.Insts.SignatureSignerSignerSignature.try_sign
-    signing_key.SigningKey.Insts.SignatureSignerMultipartSignerSignature.try_multipart_sign
-  let parts := Array.to_slice (Array.make 1#usize [m])
   let ctx := Array.to_slice (Std.Array.empty U8)
-  have joined : parts.val.flatMap (fun part => part.val) = m.val := by simp [parts, Array.make]
   have empty : bytes ctx.val = [] := by simp [ctx, Std.Array.empty, bytes]
   have h := raw_sign_spec .shake params.Shake192f.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664 _ _root_.slhdsa.shake_192f.pn
-    (by decide) (by rw [_root_.slhdsa.shake_192f.shape]; decide) rfl rfl rfl sk parts ctx none false ctx
+    (by decide) (by rw [_root_.slhdsa.shake_192f.shape]; decide) rfl rfl rfl sk m ctx none false ctx
     (by
       intro msg context key dest
       simp only [params.Shake192f.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664.sign, params.split, lift, bind_ok,
         uncurry, slhdsa.sets.shake_192f.params.PARAMS, scrub_returns]
       exact Std.bind_pure _)
-    (by simp) (by rw [joined, _root_.slhdsa.shake_192f.slack]; exact hm)
+    (by simp) (by rw [_root_.slhdsa.shake_192f.slack]; exact hm)
   simp only [lift, bind_ok]
-  simpa only [_root_.slhdsa.shake_192f.block_shape, _root_.slhdsa.shake_192f.hP, _root_.slhdsa.shake_192f.shape, joined, empty, _root_.slhdsa.randS, Bool.false_eq_true, ↓reduceIte] using h
+  simpa only [_root_.slhdsa.shake_192f.block_shape, _root_.slhdsa.shake_192f.hP, _root_.slhdsa.shake_192f.shape, empty, _root_.slhdsa.randS, Bool.false_eq_true, ↓reduceIte] using h
 #print axioms shake_192f_sign
 
 theorem shake_256s_sign (sk : signing_key.SigningKey params.Shake256s (Array U8 128#usize) (Array U8 64#usize) (Array U8 29792#usize))
@@ -503,21 +451,18 @@ theorem shake_256s_sign (sk : signing_key.SigningKey params.Shake256s (Array U8 
       Spec.slhSign Spec.shake_256s (bytes m.val) [] (bytes sk.bytes.val)
         (Spec.block Spec.shake_256s (bytes sk.bytes.val) 2) ⦄ := by
   unfold signing_key.SigningKey.Insts.SignatureSignerSignerSignature.try_sign
-    signing_key.SigningKey.Insts.SignatureSignerMultipartSignerSignature.try_multipart_sign
-  let parts := Array.to_slice (Array.make 1#usize [m])
   let ctx := Array.to_slice (Std.Array.empty U8)
-  have joined : parts.val.flatMap (fun part => part.val) = m.val := by simp [parts, Array.make]
   have empty : bytes ctx.val = [] := by simp [ctx, Std.Array.empty, bytes]
   have h := raw_sign_spec .shake params.Shake256s.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792 _ _root_.slhdsa.shake_256s.pn
-    (by decide) (by rw [_root_.slhdsa.shake_256s.shape]; decide) rfl rfl rfl sk parts ctx none false ctx
+    (by decide) (by rw [_root_.slhdsa.shake_256s.shape]; decide) rfl rfl rfl sk m ctx none false ctx
     (by
       intro msg context key dest
       simp only [params.Shake256s.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792.sign, params.split, lift, bind_ok,
         uncurry, slhdsa.sets.shake_256s.params.PARAMS, scrub_returns]
       exact Std.bind_pure _)
-    (by simp) (by rw [joined, _root_.slhdsa.shake_256s.slack]; exact hm)
+    (by simp) (by rw [_root_.slhdsa.shake_256s.slack]; exact hm)
   simp only [lift, bind_ok]
-  simpa only [_root_.slhdsa.shake_256s.block_shape, _root_.slhdsa.shake_256s.hP, _root_.slhdsa.shake_256s.shape, joined, empty, _root_.slhdsa.randS, Bool.false_eq_true, ↓reduceIte] using h
+  simpa only [_root_.slhdsa.shake_256s.block_shape, _root_.slhdsa.shake_256s.hP, _root_.slhdsa.shake_256s.shape, empty, _root_.slhdsa.randS, Bool.false_eq_true, ↓reduceIte] using h
 #print axioms shake_256s_sign
 
 theorem shake_256f_sign (sk : signing_key.SigningKey params.Shake256f (Array U8 128#usize) (Array U8 64#usize) (Array U8 49856#usize))
@@ -528,21 +473,18 @@ theorem shake_256f_sign (sk : signing_key.SigningKey params.Shake256f (Array U8 
       Spec.slhSign Spec.shake_256f (bytes m.val) [] (bytes sk.bytes.val)
         (Spec.block Spec.shake_256f (bytes sk.bytes.val) 2) ⦄ := by
   unfold signing_key.SigningKey.Insts.SignatureSignerSignerSignature.try_sign
-    signing_key.SigningKey.Insts.SignatureSignerMultipartSignerSignature.try_multipart_sign
-  let parts := Array.to_slice (Array.make 1#usize [m])
   let ctx := Array.to_slice (Std.Array.empty U8)
-  have joined : parts.val.flatMap (fun part => part.val) = m.val := by simp [parts, Array.make]
   have empty : bytes ctx.val = [] := by simp [ctx, Std.Array.empty, bytes]
   have h := raw_sign_spec .shake params.Shake256f.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856 _ _root_.slhdsa.shake_256f.pn
-    (by decide) (by rw [_root_.slhdsa.shake_256f.shape]; decide) rfl rfl rfl sk parts ctx none false ctx
+    (by decide) (by rw [_root_.slhdsa.shake_256f.shape]; decide) rfl rfl rfl sk m ctx none false ctx
     (by
       intro msg context key dest
       simp only [params.Shake256f.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856.sign, params.split, lift, bind_ok,
         uncurry, slhdsa.sets.shake_256f.params.PARAMS, scrub_returns]
       exact Std.bind_pure _)
-    (by simp) (by rw [joined, _root_.slhdsa.shake_256f.slack]; exact hm)
+    (by simp) (by rw [_root_.slhdsa.shake_256f.slack]; exact hm)
   simp only [lift, bind_ok]
-  simpa only [_root_.slhdsa.shake_256f.block_shape, _root_.slhdsa.shake_256f.hP, _root_.slhdsa.shake_256f.shape, joined, empty, _root_.slhdsa.randS, Bool.false_eq_true, ↓reduceIte] using h
+  simpa only [_root_.slhdsa.shake_256f.block_shape, _root_.slhdsa.shake_256f.hP, _root_.slhdsa.shake_256f.shape, empty, _root_.slhdsa.randS, Bool.false_eq_true, ↓reduceIte] using h
 #print axioms shake_256f_sign
 -- Public context-string APIs.
 
@@ -555,20 +497,17 @@ theorem shake_128s_sign_with_context (sk : signing_key.SigningKey params.Shake12
          | some r => bytes r.val
          | none => Spec.block Spec.shake_128s (bytes sk.bytes.val) 2) ⦄ := by
   unfold signing_key.SigningKey.try_sign_with_context
-  simp only [lift, bind_ok]
-  let parts := Array.to_slice (Array.make 1#usize [m])
   let empty := Array.to_slice (Std.Array.empty U8)
-  have joined : parts.val.flatMap (fun part => part.val) = m.val := by simp [parts, Array.make]
   have h := raw_sign_spec .shake params.Shake128s.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856 _ _root_.slhdsa.shake_128s.pn
-    (by decide) (by rw [_root_.slhdsa.shake_128s.shape]; decide) rfl rfl rfl sk parts ctx rnd rnd.isSome (rnd.getD empty)
+    (by decide) (by rw [_root_.slhdsa.shake_128s.shape]; decide) rfl rfl rfl sk m ctx rnd rnd.isSome (rnd.getD empty)
     (by
       intro msg context key dest
       cases rnd <;> simp only [params.Shake128s.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856.sign, params.split, lift, bind_ok, uncurry,
         slhdsa.sets.shake_128s.params.PARAMS, scrub_returns, Option.isSome, Option.getD]
       all_goals exact Std.bind_pure _)
     (by cases rnd with | none => simp | some r => simpa using hr r (by simp))
-    (by rw [joined, _root_.slhdsa.shake_128s.slack]; exact hm)
-  cases rnd <;> simpa only [_root_.slhdsa.shake_128s.block_shape, _root_.slhdsa.shake_128s.hP, _root_.slhdsa.shake_128s.shape, joined, _root_.slhdsa.randS,
+    (by rw [_root_.slhdsa.shake_128s.slack]; exact hm)
+  cases rnd <;> simpa only [_root_.slhdsa.shake_128s.block_shape, _root_.slhdsa.shake_128s.hP, _root_.slhdsa.shake_128s.shape, _root_.slhdsa.randS,
     Option.isSome, Option.getD, Bool.false_eq_true, ↓reduceIte] using h
 #print axioms shake_128s_sign_with_context
 
@@ -581,20 +520,17 @@ theorem shake_128f_sign_with_context (sk : signing_key.SigningKey params.Shake12
          | some r => bytes r.val
          | none => Spec.block Spec.shake_128f (bytes sk.bytes.val) 2) ⦄ := by
   unfold signing_key.SigningKey.try_sign_with_context
-  simp only [lift, bind_ok]
-  let parts := Array.to_slice (Array.make 1#usize [m])
   let empty := Array.to_slice (Std.Array.empty U8)
-  have joined : parts.val.flatMap (fun part => part.val) = m.val := by simp [parts, Array.make]
   have h := raw_sign_spec .shake params.Shake128f.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088 _ _root_.slhdsa.shake_128f.pn
-    (by decide) (by rw [_root_.slhdsa.shake_128f.shape]; decide) rfl rfl rfl sk parts ctx rnd rnd.isSome (rnd.getD empty)
+    (by decide) (by rw [_root_.slhdsa.shake_128f.shape]; decide) rfl rfl rfl sk m ctx rnd rnd.isSome (rnd.getD empty)
     (by
       intro msg context key dest
       cases rnd <;> simp only [params.Shake128f.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088.sign, params.split, lift, bind_ok, uncurry,
         slhdsa.sets.shake_128f.params.PARAMS, scrub_returns, Option.isSome, Option.getD]
       all_goals exact Std.bind_pure _)
     (by cases rnd with | none => simp | some r => simpa using hr r (by simp))
-    (by rw [joined, _root_.slhdsa.shake_128f.slack]; exact hm)
-  cases rnd <;> simpa only [_root_.slhdsa.shake_128f.block_shape, _root_.slhdsa.shake_128f.hP, _root_.slhdsa.shake_128f.shape, joined, _root_.slhdsa.randS,
+    (by rw [_root_.slhdsa.shake_128f.slack]; exact hm)
+  cases rnd <;> simpa only [_root_.slhdsa.shake_128f.block_shape, _root_.slhdsa.shake_128f.hP, _root_.slhdsa.shake_128f.shape, _root_.slhdsa.randS,
     Option.isSome, Option.getD, Bool.false_eq_true, ↓reduceIte] using h
 #print axioms shake_128f_sign_with_context
 
@@ -607,20 +543,17 @@ theorem shake_192s_sign_with_context (sk : signing_key.SigningKey params.Shake19
          | some r => bytes r.val
          | none => Spec.block Spec.shake_192s (bytes sk.bytes.val) 2) ⦄ := by
   unfold signing_key.SigningKey.try_sign_with_context
-  simp only [lift, bind_ok]
-  let parts := Array.to_slice (Array.make 1#usize [m])
   let empty := Array.to_slice (Std.Array.empty U8)
-  have joined : parts.val.flatMap (fun part => part.val) = m.val := by simp [parts, Array.make]
   have h := raw_sign_spec .shake params.Shake192s.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224 _ _root_.slhdsa.shake_192s.pn
-    (by decide) (by rw [_root_.slhdsa.shake_192s.shape]; decide) rfl rfl rfl sk parts ctx rnd rnd.isSome (rnd.getD empty)
+    (by decide) (by rw [_root_.slhdsa.shake_192s.shape]; decide) rfl rfl rfl sk m ctx rnd rnd.isSome (rnd.getD empty)
     (by
       intro msg context key dest
       cases rnd <;> simp only [params.Shake192s.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224.sign, params.split, lift, bind_ok, uncurry,
         slhdsa.sets.shake_192s.params.PARAMS, scrub_returns, Option.isSome, Option.getD]
       all_goals exact Std.bind_pure _)
     (by cases rnd with | none => simp | some r => simpa using hr r (by simp))
-    (by rw [joined, _root_.slhdsa.shake_192s.slack]; exact hm)
-  cases rnd <;> simpa only [_root_.slhdsa.shake_192s.block_shape, _root_.slhdsa.shake_192s.hP, _root_.slhdsa.shake_192s.shape, joined, _root_.slhdsa.randS,
+    (by rw [_root_.slhdsa.shake_192s.slack]; exact hm)
+  cases rnd <;> simpa only [_root_.slhdsa.shake_192s.block_shape, _root_.slhdsa.shake_192s.hP, _root_.slhdsa.shake_192s.shape, _root_.slhdsa.randS,
     Option.isSome, Option.getD, Bool.false_eq_true, ↓reduceIte] using h
 #print axioms shake_192s_sign_with_context
 
@@ -633,20 +566,17 @@ theorem shake_192f_sign_with_context (sk : signing_key.SigningKey params.Shake19
          | some r => bytes r.val
          | none => Spec.block Spec.shake_192f (bytes sk.bytes.val) 2) ⦄ := by
   unfold signing_key.SigningKey.try_sign_with_context
-  simp only [lift, bind_ok]
-  let parts := Array.to_slice (Array.make 1#usize [m])
   let empty := Array.to_slice (Std.Array.empty U8)
-  have joined : parts.val.flatMap (fun part => part.val) = m.val := by simp [parts, Array.make]
   have h := raw_sign_spec .shake params.Shake192f.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664 _ _root_.slhdsa.shake_192f.pn
-    (by decide) (by rw [_root_.slhdsa.shake_192f.shape]; decide) rfl rfl rfl sk parts ctx rnd rnd.isSome (rnd.getD empty)
+    (by decide) (by rw [_root_.slhdsa.shake_192f.shape]; decide) rfl rfl rfl sk m ctx rnd rnd.isSome (rnd.getD empty)
     (by
       intro msg context key dest
       cases rnd <;> simp only [params.Shake192f.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664.sign, params.split, lift, bind_ok, uncurry,
         slhdsa.sets.shake_192f.params.PARAMS, scrub_returns, Option.isSome, Option.getD]
       all_goals exact Std.bind_pure _)
     (by cases rnd with | none => simp | some r => simpa using hr r (by simp))
-    (by rw [joined, _root_.slhdsa.shake_192f.slack]; exact hm)
-  cases rnd <;> simpa only [_root_.slhdsa.shake_192f.block_shape, _root_.slhdsa.shake_192f.hP, _root_.slhdsa.shake_192f.shape, joined, _root_.slhdsa.randS,
+    (by rw [_root_.slhdsa.shake_192f.slack]; exact hm)
+  cases rnd <;> simpa only [_root_.slhdsa.shake_192f.block_shape, _root_.slhdsa.shake_192f.hP, _root_.slhdsa.shake_192f.shape, _root_.slhdsa.randS,
     Option.isSome, Option.getD, Bool.false_eq_true, ↓reduceIte] using h
 #print axioms shake_192f_sign_with_context
 
@@ -659,20 +589,17 @@ theorem shake_256s_sign_with_context (sk : signing_key.SigningKey params.Shake25
          | some r => bytes r.val
          | none => Spec.block Spec.shake_256s (bytes sk.bytes.val) 2) ⦄ := by
   unfold signing_key.SigningKey.try_sign_with_context
-  simp only [lift, bind_ok]
-  let parts := Array.to_slice (Array.make 1#usize [m])
   let empty := Array.to_slice (Std.Array.empty U8)
-  have joined : parts.val.flatMap (fun part => part.val) = m.val := by simp [parts, Array.make]
   have h := raw_sign_spec .shake params.Shake256s.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792 _ _root_.slhdsa.shake_256s.pn
-    (by decide) (by rw [_root_.slhdsa.shake_256s.shape]; decide) rfl rfl rfl sk parts ctx rnd rnd.isSome (rnd.getD empty)
+    (by decide) (by rw [_root_.slhdsa.shake_256s.shape]; decide) rfl rfl rfl sk m ctx rnd rnd.isSome (rnd.getD empty)
     (by
       intro msg context key dest
       cases rnd <;> simp only [params.Shake256s.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792.sign, params.split, lift, bind_ok, uncurry,
         slhdsa.sets.shake_256s.params.PARAMS, scrub_returns, Option.isSome, Option.getD]
       all_goals exact Std.bind_pure _)
     (by cases rnd with | none => simp | some r => simpa using hr r (by simp))
-    (by rw [joined, _root_.slhdsa.shake_256s.slack]; exact hm)
-  cases rnd <;> simpa only [_root_.slhdsa.shake_256s.block_shape, _root_.slhdsa.shake_256s.hP, _root_.slhdsa.shake_256s.shape, joined, _root_.slhdsa.randS,
+    (by rw [_root_.slhdsa.shake_256s.slack]; exact hm)
+  cases rnd <;> simpa only [_root_.slhdsa.shake_256s.block_shape, _root_.slhdsa.shake_256s.hP, _root_.slhdsa.shake_256s.shape, _root_.slhdsa.randS,
     Option.isSome, Option.getD, Bool.false_eq_true, ↓reduceIte] using h
 #print axioms shake_256s_sign_with_context
 
@@ -685,20 +612,17 @@ theorem shake_256f_sign_with_context (sk : signing_key.SigningKey params.Shake25
          | some r => bytes r.val
          | none => Spec.block Spec.shake_256f (bytes sk.bytes.val) 2) ⦄ := by
   unfold signing_key.SigningKey.try_sign_with_context
-  simp only [lift, bind_ok]
-  let parts := Array.to_slice (Array.make 1#usize [m])
   let empty := Array.to_slice (Std.Array.empty U8)
-  have joined : parts.val.flatMap (fun part => part.val) = m.val := by simp [parts, Array.make]
   have h := raw_sign_spec .shake params.Shake256f.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856 _ _root_.slhdsa.shake_256f.pn
-    (by decide) (by rw [_root_.slhdsa.shake_256f.shape]; decide) rfl rfl rfl sk parts ctx rnd rnd.isSome (rnd.getD empty)
+    (by decide) (by rw [_root_.slhdsa.shake_256f.shape]; decide) rfl rfl rfl sk m ctx rnd rnd.isSome (rnd.getD empty)
     (by
       intro msg context key dest
       cases rnd <;> simp only [params.Shake256f.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856.sign, params.split, lift, bind_ok, uncurry,
         slhdsa.sets.shake_256f.params.PARAMS, scrub_returns, Option.isSome, Option.getD]
       all_goals exact Std.bind_pure _)
     (by cases rnd with | none => simp | some r => simpa using hr r (by simp))
-    (by rw [joined, _root_.slhdsa.shake_256f.slack]; exact hm)
-  cases rnd <;> simpa only [_root_.slhdsa.shake_256f.block_shape, _root_.slhdsa.shake_256f.hP, _root_.slhdsa.shake_256f.shape, joined, _root_.slhdsa.randS,
+    (by rw [_root_.slhdsa.shake_256f.slack]; exact hm)
+  cases rnd <;> simpa only [_root_.slhdsa.shake_256f.block_shape, _root_.slhdsa.shake_256f.hP, _root_.slhdsa.shake_256f.shape, _root_.slhdsa.randS,
     Option.isSome, Option.getD, Bool.false_eq_true, ↓reduceIte] using h
 #print axioms shake_256f_sign_with_context
 end slh_dsa

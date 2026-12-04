@@ -29,9 +29,9 @@ private theorem randomized_spec {P Vk : Type} {Sk Sig N : Usize}
     RandomizedSignCorrect C p slack := by
   intro R E rng r0 r1 status written sk m hm hw draw
   unfold signing_key.SigningKey.Insts.SignatureSignerRandomizedSignerSignature.try_sign_with_rng
-    signing_key.SigningKey.Insts.SignatureSignerRandomizedMultipartSignerSignature.try_multipart_sign_with_rng
     signing_key.SigningKey.raw_try_sign_with_rng
-  simp only [lift, cn, bind_ok]
+  simp only [lift, cn, bind_ok, zeroize.Zeroizing.new,
+    zeroize.Zeroizing.Insts.CoreOpsDerefDerefMut.deref_mut]
   let* ⟨s, back, es, _, _⟩ ← Array.index_mut_SliceIndexRangeToUsizeSlice
   have initial : (Array.repeat 32#usize 0#u8).val.slice 0 N = List.replicate p.n 0#u8 := by
     rw [← hn, Array.repeat_val]
@@ -42,16 +42,11 @@ private theorem randomized_spec {P Vk : Type} {Sk Sig N : Usize}
   simp only [bind_ok, uncurry]
   cases status with
   | Err err =>
-    simp only [signature.error.Error.new, bind_ok, uncurry]
-    step with wipe_bytes_spec
-    simp [signatureBytes]
+    simp [signature.error.Error.new, signatureBytes]
   | Ok u =>
     obtain ⟨sig, hs, hout⟩ := _root_.slhdsa.spec_imp_exists (signs sk m written hw hm)
     unfold signing_key.SigningKey.try_sign_with_context at hs
-    simp only [lift, bind_ok] at hs
     rw [hs]
-    simp only [bind_ok, uncurry]
-    step with wipe_bytes_spec
     simpa using hout
 
 theorem sha2_128s_randomized_sign : RandomizedSignCorrect

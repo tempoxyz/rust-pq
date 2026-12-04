@@ -14,6 +14,9 @@ abbrev core.str.error.Utf8Error := Unit
 -- The API theorem observes the ASN.1 error category, independent of its position.
 abbrev der.error.Error := Unit
 
+-- zeroize::Zeroizing<Z> wipes its contents on drop; functionally it is the value.
+abbrev zeroize.Zeroizing (Z : Type) := Z
+
 -- Type-only typenum indices in the sealed family implementations.
 structure typenum.uint.UInt (U B : Type) where
   marker : U × B

@@ -57,6 +57,14 @@ def Array.Insts.ZeroizeZeroize.zeroize {Z : Type} {N : Usize} (z : zeroize.Zeroi
   let xs ← List.mapM_with_length z.zeroize a.val
   ok (Std.Array.from xs.val (xs.property.trans a.property))
 
+/-- Zeroizing::new: a wrapper whose drop wipes the value; functionally the value. -/
+def zeroize.Zeroizing.new {Z : Type} (_ : zeroize.Zeroize Z) (z : Z) :
+    Result (zeroize.Zeroizing Z) := ok z
+
+/-- DerefMut for Zeroizing: mutable access to the wrapped value. -/
+def zeroize.Zeroizing.Insts.CoreOpsDerefDerefMut.deref_mut {Z : Type} (_ : zeroize.Zeroize Z)
+    (z : zeroize.Zeroizing Z) : Result (Z × (Z → zeroize.Zeroizing Z)) := ok (z, fun x => x)
+
 abbrev slhdsa.sets.sha2_128s.params.N := Result.ok _root_.slhdsa.sets.sha2_128s.params.N
 abbrev slhdsa.sets.sha2_128s.params.PARAMS := Result.ok _root_.slhdsa.sets.sha2_128s.params.PARAMS
 abbrev slhdsa.sets.sha2_128s.PKCS8_PREFIX := Result.ok _root_.slhdsa.sets.sha2_128s.PKCS8_PREFIX

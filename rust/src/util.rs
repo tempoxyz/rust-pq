@@ -61,12 +61,45 @@ pub fn bytes_eq(x: &[u8], y: &[u8]) -> bool {
 /// Runs `sign` twice, as run 0 and run 1, and returns its output only if both
 /// runs produce the same bytes. The run index is the only input that tells the
 /// two calls apart, so a fault model is any `sign` whose output depends on it.
-pub fn compute_twice<F: Fn(u8) -> Vec<u8>>(sign: &F) -> Option<Vec<u8>> {
+pub(crate) fn compute_twice<F: Fn(u8) -> Vec<u8>>(sign: &F) -> Option<Vec<u8>> {
     let a = sign(0);
     let b = sign(1);
     if bytes_eq(&a, &b) {
         Some(a)
     } else {
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::compute_twice;
+    use alloc::vec;
+    use alloc::vec::Vec;
+    use core::cell::RefCell;
+
+    #[test]
+    fn compute_twice_calls_run_0_then_run_1() {
+        let runs = RefCell::new(Vec::new());
+        let out = compute_twice(&|run: u8| {
+            runs.borrow_mut().push(run);
+            vec![1, 2, 3]
+        });
+        assert_eq!(out, Some(vec![1, 2, 3]));
+        assert_eq!(*runs.borrow(), [0, 1]);
+    }
+
+    #[test]
+    fn a_fault_in_either_run_releases_nothing() {
+        for faulted in [0u8, 1] {
+            let out = compute_twice(&|run: u8| {
+                let mut sig = vec![0u8; 64];
+                if run == faulted {
+                    sig[40] ^= 1;
+                }
+                sig
+            });
+            assert_eq!(out, None);
+        }
     }
 }

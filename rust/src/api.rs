@@ -41,6 +41,22 @@ pub fn sign<const N: usize>(p: &Params, m: &[u8], ctx: &[u8], sk: &[u8], addrnd:
     slh_sign::<N>(p, m, ctx, sk, addrnd)
 }
 
+/// Algorithm 22, `slh_sign`, hedged, computed twice: the signature is
+/// released only if both computations agree, so that a fault in one of them
+/// cannot make a WOTS+ key sign a second message. `None` if `ctx` is longer
+/// than 255 bytes or the two computations differ. Signing takes twice as long.
+// A `match` rather than `unwrap_or_default`, which the Lean translation has no model of.
+#[allow(clippy::manual_unwrap_or_default)]
+pub fn sign_checked<const N: usize>(p: &Params, m: &[u8], ctx: &[u8], sk: &[u8], addrnd: &[u8; N]) -> Option<Vec<u8>> {
+    if ctx.len() > 255 {
+        return None;
+    }
+    crate::util::compute_twice(&|_run: u8| match slh_sign::<N>(p, m, ctx, sk, addrnd) {
+        Some(sig) => sig,
+        None => Vec::new(),
+    })
+}
+
 /// Algorithm 22, `slh_sign`, deterministic variant: `PK.seed` takes the place
 /// of the random bytes.
 pub fn sign_deterministic<const N: usize>(p: &Params, m: &[u8], ctx: &[u8], sk: &[u8]) -> Option<Vec<u8>> {

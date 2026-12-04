@@ -51,11 +51,23 @@ structure hash.Seed (N : Std.Usize) where
   state : Array Std.U32 8#usize
   state512 : Array Std.U64 8#usize
 
+/-- [slhdsa::api::sign_checked::{closure}]
+    Source: 'src/api.rs', lines 54:32-57:5 -/
+def api.sign_checked.closure (N : Std.Usize) :=
+  params.Params × Slice Std.U8 × Slice Std.U8 × Slice Std.U8 × Array Std.U8
+  N
+
 /-- [slhdsa::shake256::Sponge]
     Source: 'src/shake256.rs', lines 183:0-186:1 -/
 structure shake256.Sponge where
   lanes : Array Std.U64 25#usize
   pos : Std.Usize
+
+/-- [slhdsa::shake::api::sign_checked::{closure}]
+    Source: 'src/shake/../api.rs', lines 54:32-57:5 -/
+def shake.api.sign_checked.closure (N : Std.Usize) :=
+  params.Params × Slice Std.U8 × Slice Std.U8 × Slice Std.U8 × Array Std.U8
+  N
 
 /-- [slhdsa::shake::slh::slh_sign_internal_checked::{closure}]
     Source: 'src/shake/../slh.rs', lines 110:32-110:83 -/

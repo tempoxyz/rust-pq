@@ -84,7 +84,9 @@ macro_rules
       -- source its own matcher, which `rfl` does not unfold)
       try (refine bind_congr_ok fun x _ => ?_; cases x <;> rfl)
       -- a closure's body, which first takes apart its tuple of captures
-      try (rename_i c _; obtain ⟨_, _, _, _⟩ := c; simp only [ct_erase])
+      try (rename_i c _; obtain ⟨_, _, _, _⟩ := c; simp only [ct_erase]; done)
+      try (rename_i c _; obtain ⟨_, _, _, _, _⟩ := c; simp only [ct_erase]
+           first | done | (refine bind_congr_ok fun x _ => ?_; cases x <;> rfl))
       -- a call of `compute_twice` on a closure: the closure's type of captures is an alias of
       -- the tuple its call passes, which `simp` does not unfold
       try (erw [$(mkIdent `slhdsa_leak.util.compute_twice.erase_eq):ident]; simp only [ct_erase])))

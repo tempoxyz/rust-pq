@@ -19,7 +19,11 @@ on it, as in `Spec.OneTime.run`.
 * `twice_runs`: the program calls the signer exactly twice, run 0 then run 1, whatever the
   monad. The translated program is this program at `Result` (`compute_twice_eq`).
 * `sign_internal_checked_spec`, `shake_sign_internal_checked_spec`: without faults, the checked
-  signers return the FIPS 205 signature, for every valid parameter set.
+  internal signers return the FIPS 205 signature, for every valid parameter set.
+* `api_sign_checked_spec`, `shake_api_sign_checked_spec`, and `sha2_<set>.sign_checked_spec`,
+  `shake_<set>.sign_checked_spec` for the twelve sets: `sign_checked` returns what `sign`
+  returns (Algorithm 22), and for a context of at most 255 bytes it is `Spec.OneTime.checked` on
+  `M' = 0 ‖ |ctx| ‖ ctx ‖ M`.
 -/
 
 namespace slhdsa.checked
@@ -150,6 +154,462 @@ theorem shake_sign_internal_checked_spec {N : Usize} (p : params.Params) (hp : P
   rw [compute_twice_ok _ _ sig sig (hc _) (hc _)]
   simp [Spec.OneTime.checked, Spec.OneTime.run, hsig]
 
+/-! ## The checked pure signer `api::sign_checked` -/
+
+/-- The checked pure signer returns what `api::sign` returns, and for a context of at most
+255 bytes it is the countermeasure on Algorithm 19 of `M' = 0 ‖ |ctx| ‖ ctx ‖ M`. -/
+theorem api_sign_checked_ok {N : Usize} (p : params.Params) (hp : PN p N)
+    (m ctx sk : Slice U8) (addrnd : Array U8 N) (hsk : sk.length = 4 * N.val)
+    (hm : Room m.length (msgSlack N.val + 257)) :
+    api.sign_checked p m ctx sk addrnd ⦃ r =>
+      r.map (bytes ·.val) =
+        Spec.slhSign (paramsS p) (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ∧
+      (ctx.length ≤ 255 → r.map (bytes ·.val) = Spec.OneTime.checked (paramsS p) (bytes sk.val)
+        { msg := Spec.withContext (bytes m.val) (bytes ctx.val), addrnd := bytes addrnd.val }) ⦄ := by
+  unfold api.sign_checked
+  by_cases hc : ctx.length > 255
+  · have : Slice.len ctx > 255#usize := by scalar_tac
+    simp only [this, ↓reduceIte, WP.spec_ok]
+    refine ⟨?_, fun h => absurd h (by omega)⟩
+    have hl : (bytes ctx.val).length > 255 := by simp only [bytes_length]; simpa [Slice.length] using hc
+    simp only [bytes_length] at hl
+    simp [Spec.slhSign, hl]
+  · have : ¬ Slice.len ctx > 255#usize := by scalar_tac
+    simp only [this, ↓reduceIte]
+    obtain ⟨r, h, hr⟩ := generic.sign_correct p hp m ctx sk addrnd hsk hm
+    have hs : Spec.slhSign (paramsS p) (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) =
+        some (Spec.slhSignInternal (paramsS p) (Spec.withContext (bytes m.val) (bytes ctx.val))
+          (bytes sk.val) (bytes addrnd.val)) := by
+      have hl : ¬ (bytes ctx.val).length > 255 := by simp only [bytes_length]; simpa [Slice.length] using hc
+      simp only [Spec.slhSign, hl, ↓reduceIte]
+    obtain ⟨sig, rfl, hsig⟩ : ∃ sig, r = some sig ∧ bytes sig.val = Spec.slhSignInternal (paramsS p)
+        (Spec.withContext (bytes m.val) (bytes ctx.val)) (bytes sk.val) (bytes addrnd.val) := by
+      rw [hs] at hr; cases r <;> simp_all
+    have hcall : ∀ i, (api.sign_checked.closure.Insts.CoreOpsFunctionFnTupleU8VecU8 N).call
+        (p, m, ctx, sk, addrnd) i = ok sig := by
+      intro i
+      show (do let o ← slh.slh_sign p m ctx sk addrnd
+               match o with
+               | none => ok (alloc.vec.Vec.new U8)
+               | some sig => ok sig) = ok sig
+      rw [h]; simp
+    rw [compute_twice_ok _ _ sig sig (hcall _) (hcall _)]
+    simp [hs, hsig, Spec.OneTime.checked, Spec.OneTime.run]
+
+/-- `api_sign_checked_ok` as a Std.Do triple. -/
+theorem api_sign_checked_spec {N : Usize} (p : params.Params) (hp : PN p N)
+    (m ctx sk : Slice U8) (addrnd : Array U8 N) (hsk : sk.length = 4 * N.val)
+    (hm : Room m.length (msgSlack N.val + 257)) :
+    ⦃ ⌜ True ⌝ ⦄ api.sign_checked p m ctx sk addrnd
+    ⦃ ⇓ r => ⌜ r.map (bytes ·.val) =
+        Spec.slhSign (paramsS p) (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ∧
+      (ctx.length ≤ 255 → r.map (bytes ·.val) = Spec.OneTime.checked (paramsS p) (bytes sk.val)
+        { msg := Spec.withContext (bytes m.val) (bytes ctx.val), addrnd := bytes addrnd.val }) ⌝ ⦄ :=
+  WP.spec_to_mvcgen (api_sign_checked_ok p hp m ctx sk addrnd hsk hm)
+
+/-- The same for the SHAKE family. -/
+theorem shake_api_sign_checked_ok {N : Usize} (p : params.Params) (hp : PN p N)
+    (m ctx sk : Slice U8) (addrnd : Array U8 N) (hsk : sk.length = 4 * N.val)
+    (hm : Room m.length (msgSlack N.val + 257)) :
+    shake.api.sign_checked p m ctx sk addrnd ⦃ r =>
+      r.map (bytes ·.val) =
+        Spec.slhSign (Shake.params p) (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ∧
+      (ctx.length ≤ 255 → r.map (bytes ·.val) = Spec.OneTime.checked (Shake.params p) (bytes sk.val)
+        { msg := Spec.withContext (bytes m.val) (bytes ctx.val), addrnd := bytes addrnd.val }) ⦄ := by
+  unfold shake.api.sign_checked
+  by_cases hc : ctx.length > 255
+  · have : Slice.len ctx > 255#usize := by scalar_tac
+    simp only [this, ↓reduceIte, WP.spec_ok]
+    refine ⟨?_, fun h => absurd h (by omega)⟩
+    have hl : (bytes ctx.val).length > 255 := by simp only [bytes_length]; simpa [Slice.length] using hc
+    simp only [bytes_length] at hl
+    simp [Spec.slhSign, hl]
+  · have : ¬ Slice.len ctx > 255#usize := by scalar_tac
+    simp only [this, ↓reduceIte]
+    obtain ⟨r, h, hr⟩ := spec_imp_exists (Shake.slh_sign_spec p hp m ctx sk addrnd hsk hm)
+    have hs : Spec.slhSign (Shake.params p) (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) =
+        some (Spec.slhSignInternal (Shake.params p) (Spec.withContext (bytes m.val) (bytes ctx.val))
+          (bytes sk.val) (bytes addrnd.val)) := by
+      have hl : ¬ (bytes ctx.val).length > 255 := by simp only [bytes_length]; simpa [Slice.length] using hc
+      simp only [Spec.slhSign, hl, ↓reduceIte]
+    obtain ⟨sig, rfl, hsig⟩ : ∃ sig, r = some sig ∧ bytes sig.val = Spec.slhSignInternal (Shake.params p)
+        (Spec.withContext (bytes m.val) (bytes ctx.val)) (bytes sk.val) (bytes addrnd.val) := by
+      rw [hs] at hr; cases r <;> simp_all
+    have hcall : ∀ i, (shake.api.sign_checked.closure.Insts.CoreOpsFunctionFnTupleU8VecU8 N).call
+        (p, m, ctx, sk, addrnd) i = ok sig := by
+      intro i
+      show (do let o ← shake.slh.slh_sign p m ctx sk addrnd
+               match o with
+               | none => ok (alloc.vec.Vec.new U8)
+               | some sig => ok sig) = ok sig
+      rw [h]; simp
+    rw [compute_twice_ok _ _ sig sig (hcall _) (hcall _)]
+    simp [hs, hsig, Spec.OneTime.checked, Spec.OneTime.run]
+
+/-- `shake_api_sign_checked_ok` as a Std.Do triple. -/
+theorem shake_api_sign_checked_spec {N : Usize} (p : params.Params) (hp : PN p N)
+    (m ctx sk : Slice U8) (addrnd : Array U8 N) (hsk : sk.length = 4 * N.val)
+    (hm : Room m.length (msgSlack N.val + 257)) :
+    ⦃ ⌜ True ⌝ ⦄ shake.api.sign_checked p m ctx sk addrnd
+    ⦃ ⇓ r => ⌜ r.map (bytes ·.val) =
+        Spec.slhSign (Shake.params p) (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ∧
+      (ctx.length ≤ 255 → r.map (bytes ·.val) = Spec.OneTime.checked (Shake.params p) (bytes sk.val)
+        { msg := Spec.withContext (bytes m.val) (bytes ctx.val), addrnd := bytes addrnd.val }) ⌝ ⦄ :=
+  WP.spec_to_mvcgen (shake_api_sign_checked_ok p hp m ctx sk addrnd hsk hm)
+
+/-! ## The per-set checked signers `sets::*::sign_checked`
+
+Each from the generic theorem at its `Params` value; one block per set, the same text with the
+set's sizes. The SHAKE sets use the SHA-2 sets' `Params` values with the SHAKE hash family. -/
+
+/-- `sets::sha2_128s::sign_checked`. -/
+theorem sha2_128s.sign_checked_ok (m ctx : Slice U8) (sk : Array U8 64#usize) (addrnd : Array U8 16#usize)
+    (hm : Room m.length 409) :
+    sets.sha2_128s.sign_checked m ctx sk addrnd ⦃ r =>
+      r.map (bytes ·.val) = Spec.slhSign Spec.sha2_128s (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ∧
+      (ctx.length ≤ 255 → r.map (bytes ·.val) = Spec.OneTime.checked Spec.sha2_128s (bytes sk.val)
+        { msg := Spec.withContext (bytes m.val) (bytes ctx.val), addrnd := bytes addrnd.val }) ⦄ := by
+  unfold sets.sha2_128s.sign_checked
+  let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
+  apply WP.spec_mono (api_sign_checked_ok _ _root_.slhdsa.sha2_128s.pn m ctx s addrnd (by simp [s_post])
+    (by simp only [msgSlack]; exact hm))
+  intro r ⟨h1, h2⟩
+  rw [s_post, Array.val_to_slice, _root_.slhdsa.sha2_128s.hP] at h1 h2
+  exact ⟨h1, h2⟩
+
+/-- `sha2_128s.sign_checked_ok` as a Std.Do triple. -/
+theorem sha2_128s.sign_checked_spec (m ctx : Slice U8) (sk : Array U8 64#usize) (addrnd : Array U8 16#usize)
+    (hm : Room m.length 409) :
+    ⦃ ⌜ True ⌝ ⦄ sets.sha2_128s.sign_checked m ctx sk addrnd
+    ⦃ ⇓ r => ⌜
+      r.map (bytes ·.val) = Spec.slhSign Spec.sha2_128s (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ∧
+      (ctx.length ≤ 255 → r.map (bytes ·.val) = Spec.OneTime.checked Spec.sha2_128s (bytes sk.val)
+        { msg := Spec.withContext (bytes m.val) (bytes ctx.val), addrnd := bytes addrnd.val }) ⌝ ⦄ :=
+  WP.spec_to_mvcgen (sha2_128s.sign_checked_ok m ctx sk addrnd hm)
+
+theorem shake_128s.pn : PN sets.shake_128s.params.PARAMS 16#usize := by
+  have h : sets.shake_128s.params.PARAMS = sets.sha2_128s.params.PARAMS := by
+    rw [_root_.slhdsa.sha2_128s.PARAMS_eq]; unfold sets.shake_128s.params.PARAMS; rfl
+  rw [h]; exact _root_.slhdsa.sha2_128s.pn
+
+theorem shake_128s.hP : Shake.params sets.shake_128s.params.PARAMS = Spec.shake_128s := by
+  unfold sets.shake_128s.params.PARAMS Shake.params; rw [paramsS_128s]; rfl
+
+/-- `sets::shake_128s::sign_checked`. -/
+theorem shake_128s.sign_checked_ok (m ctx : Slice U8) (sk : Array U8 64#usize) (addrnd : Array U8 16#usize)
+    (hm : Room m.length 409) :
+    sets.shake_128s.sign_checked m ctx sk addrnd ⦃ r =>
+      r.map (bytes ·.val) = Spec.slhSign Spec.shake_128s (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ∧
+      (ctx.length ≤ 255 → r.map (bytes ·.val) = Spec.OneTime.checked Spec.shake_128s (bytes sk.val)
+        { msg := Spec.withContext (bytes m.val) (bytes ctx.val), addrnd := bytes addrnd.val }) ⦄ := by
+  unfold sets.shake_128s.sign_checked
+  let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
+  apply WP.spec_mono (shake_api_sign_checked_ok _ shake_128s.pn m ctx s addrnd (by simp [s_post])
+    (by simp only [msgSlack]; exact hm))
+  intro r ⟨h1, h2⟩
+  rw [s_post, Array.val_to_slice, shake_128s.hP] at h1 h2
+  exact ⟨h1, h2⟩
+
+/-- `shake_128s.sign_checked_ok` as a Std.Do triple. -/
+theorem shake_128s.sign_checked_spec (m ctx : Slice U8) (sk : Array U8 64#usize) (addrnd : Array U8 16#usize)
+    (hm : Room m.length 409) :
+    ⦃ ⌜ True ⌝ ⦄ sets.shake_128s.sign_checked m ctx sk addrnd
+    ⦃ ⇓ r => ⌜
+      r.map (bytes ·.val) = Spec.slhSign Spec.shake_128s (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ∧
+      (ctx.length ≤ 255 → r.map (bytes ·.val) = Spec.OneTime.checked Spec.shake_128s (bytes sk.val)
+        { msg := Spec.withContext (bytes m.val) (bytes ctx.val), addrnd := bytes addrnd.val }) ⌝ ⦄ :=
+  WP.spec_to_mvcgen (shake_128s.sign_checked_ok m ctx sk addrnd hm)
+
+/-- `sets::sha2_128f::sign_checked`. -/
+theorem sha2_128f.sign_checked_ok (m ctx : Slice U8) (sk : Array U8 64#usize) (addrnd : Array U8 16#usize)
+    (hm : Room m.length 409) :
+    sets.sha2_128f.sign_checked m ctx sk addrnd ⦃ r =>
+      r.map (bytes ·.val) = Spec.slhSign Spec.sha2_128f (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ∧
+      (ctx.length ≤ 255 → r.map (bytes ·.val) = Spec.OneTime.checked Spec.sha2_128f (bytes sk.val)
+        { msg := Spec.withContext (bytes m.val) (bytes ctx.val), addrnd := bytes addrnd.val }) ⦄ := by
+  unfold sets.sha2_128f.sign_checked
+  let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
+  apply WP.spec_mono (api_sign_checked_ok _ _root_.slhdsa.sha2_128f.pn m ctx s addrnd (by simp [s_post])
+    (by simp only [msgSlack]; exact hm))
+  intro r ⟨h1, h2⟩
+  rw [s_post, Array.val_to_slice, _root_.slhdsa.sha2_128f.hP] at h1 h2
+  exact ⟨h1, h2⟩
+
+/-- `sha2_128f.sign_checked_ok` as a Std.Do triple. -/
+theorem sha2_128f.sign_checked_spec (m ctx : Slice U8) (sk : Array U8 64#usize) (addrnd : Array U8 16#usize)
+    (hm : Room m.length 409) :
+    ⦃ ⌜ True ⌝ ⦄ sets.sha2_128f.sign_checked m ctx sk addrnd
+    ⦃ ⇓ r => ⌜
+      r.map (bytes ·.val) = Spec.slhSign Spec.sha2_128f (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ∧
+      (ctx.length ≤ 255 → r.map (bytes ·.val) = Spec.OneTime.checked Spec.sha2_128f (bytes sk.val)
+        { msg := Spec.withContext (bytes m.val) (bytes ctx.val), addrnd := bytes addrnd.val }) ⌝ ⦄ :=
+  WP.spec_to_mvcgen (sha2_128f.sign_checked_ok m ctx sk addrnd hm)
+
+theorem shake_128f.pn : PN sets.shake_128f.params.PARAMS 16#usize := by
+  have h : sets.shake_128f.params.PARAMS = sets.sha2_128f.params.PARAMS := by
+    rw [_root_.slhdsa.sha2_128f.PARAMS_eq]; unfold sets.shake_128f.params.PARAMS; rfl
+  rw [h]; exact _root_.slhdsa.sha2_128f.pn
+
+theorem shake_128f.hP : Shake.params sets.shake_128f.params.PARAMS = Spec.shake_128f := by
+  unfold sets.shake_128f.params.PARAMS Shake.params; rw [paramsS_128f]; rfl
+
+/-- `sets::shake_128f::sign_checked`. -/
+theorem shake_128f.sign_checked_ok (m ctx : Slice U8) (sk : Array U8 64#usize) (addrnd : Array U8 16#usize)
+    (hm : Room m.length 409) :
+    sets.shake_128f.sign_checked m ctx sk addrnd ⦃ r =>
+      r.map (bytes ·.val) = Spec.slhSign Spec.shake_128f (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ∧
+      (ctx.length ≤ 255 → r.map (bytes ·.val) = Spec.OneTime.checked Spec.shake_128f (bytes sk.val)
+        { msg := Spec.withContext (bytes m.val) (bytes ctx.val), addrnd := bytes addrnd.val }) ⦄ := by
+  unfold sets.shake_128f.sign_checked
+  let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
+  apply WP.spec_mono (shake_api_sign_checked_ok _ shake_128f.pn m ctx s addrnd (by simp [s_post])
+    (by simp only [msgSlack]; exact hm))
+  intro r ⟨h1, h2⟩
+  rw [s_post, Array.val_to_slice, shake_128f.hP] at h1 h2
+  exact ⟨h1, h2⟩
+
+/-- `shake_128f.sign_checked_ok` as a Std.Do triple. -/
+theorem shake_128f.sign_checked_spec (m ctx : Slice U8) (sk : Array U8 64#usize) (addrnd : Array U8 16#usize)
+    (hm : Room m.length 409) :
+    ⦃ ⌜ True ⌝ ⦄ sets.shake_128f.sign_checked m ctx sk addrnd
+    ⦃ ⇓ r => ⌜
+      r.map (bytes ·.val) = Spec.slhSign Spec.shake_128f (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ∧
+      (ctx.length ≤ 255 → r.map (bytes ·.val) = Spec.OneTime.checked Spec.shake_128f (bytes sk.val)
+        { msg := Spec.withContext (bytes m.val) (bytes ctx.val), addrnd := bytes addrnd.val }) ⌝ ⦄ :=
+  WP.spec_to_mvcgen (shake_128f.sign_checked_ok m ctx sk addrnd hm)
+
+/-- `sets::sha2_192s::sign_checked`. -/
+theorem sha2_192s.sign_checked_ok (m ctx : Slice U8) (sk : Array U8 96#usize) (addrnd : Array U8 24#usize)
+    (hm : Room m.length 561) :
+    sets.sha2_192s.sign_checked m ctx sk addrnd ⦃ r =>
+      r.map (bytes ·.val) = Spec.slhSign Spec.sha2_192s (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ∧
+      (ctx.length ≤ 255 → r.map (bytes ·.val) = Spec.OneTime.checked Spec.sha2_192s (bytes sk.val)
+        { msg := Spec.withContext (bytes m.val) (bytes ctx.val), addrnd := bytes addrnd.val }) ⦄ := by
+  unfold sets.sha2_192s.sign_checked
+  let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
+  apply WP.spec_mono (api_sign_checked_ok _ _root_.slhdsa.sha2_192s.pn m ctx s addrnd (by simp [s_post])
+    (by simp only [msgSlack]; exact hm))
+  intro r ⟨h1, h2⟩
+  rw [s_post, Array.val_to_slice, _root_.slhdsa.sha2_192s.hP] at h1 h2
+  exact ⟨h1, h2⟩
+
+/-- `sha2_192s.sign_checked_ok` as a Std.Do triple. -/
+theorem sha2_192s.sign_checked_spec (m ctx : Slice U8) (sk : Array U8 96#usize) (addrnd : Array U8 24#usize)
+    (hm : Room m.length 561) :
+    ⦃ ⌜ True ⌝ ⦄ sets.sha2_192s.sign_checked m ctx sk addrnd
+    ⦃ ⇓ r => ⌜
+      r.map (bytes ·.val) = Spec.slhSign Spec.sha2_192s (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ∧
+      (ctx.length ≤ 255 → r.map (bytes ·.val) = Spec.OneTime.checked Spec.sha2_192s (bytes sk.val)
+        { msg := Spec.withContext (bytes m.val) (bytes ctx.val), addrnd := bytes addrnd.val }) ⌝ ⦄ :=
+  WP.spec_to_mvcgen (sha2_192s.sign_checked_ok m ctx sk addrnd hm)
+
+theorem shake_192s.pn : PN sets.shake_192s.params.PARAMS 24#usize := by
+  have h : sets.shake_192s.params.PARAMS = sets.sha2_192s.params.PARAMS := by
+    rw [_root_.slhdsa.sha2_192s.PARAMS_eq]; unfold sets.shake_192s.params.PARAMS; rfl
+  rw [h]; exact _root_.slhdsa.sha2_192s.pn
+
+theorem shake_192s.hP : Shake.params sets.shake_192s.params.PARAMS = Spec.shake_192s := by
+  unfold sets.shake_192s.params.PARAMS Shake.params; rw [paramsS_192s]; rfl
+
+/-- `sets::shake_192s::sign_checked`. -/
+theorem shake_192s.sign_checked_ok (m ctx : Slice U8) (sk : Array U8 96#usize) (addrnd : Array U8 24#usize)
+    (hm : Room m.length 561) :
+    sets.shake_192s.sign_checked m ctx sk addrnd ⦃ r =>
+      r.map (bytes ·.val) = Spec.slhSign Spec.shake_192s (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ∧
+      (ctx.length ≤ 255 → r.map (bytes ·.val) = Spec.OneTime.checked Spec.shake_192s (bytes sk.val)
+        { msg := Spec.withContext (bytes m.val) (bytes ctx.val), addrnd := bytes addrnd.val }) ⦄ := by
+  unfold sets.shake_192s.sign_checked
+  let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
+  apply WP.spec_mono (shake_api_sign_checked_ok _ shake_192s.pn m ctx s addrnd (by simp [s_post])
+    (by simp only [msgSlack]; exact hm))
+  intro r ⟨h1, h2⟩
+  rw [s_post, Array.val_to_slice, shake_192s.hP] at h1 h2
+  exact ⟨h1, h2⟩
+
+/-- `shake_192s.sign_checked_ok` as a Std.Do triple. -/
+theorem shake_192s.sign_checked_spec (m ctx : Slice U8) (sk : Array U8 96#usize) (addrnd : Array U8 24#usize)
+    (hm : Room m.length 561) :
+    ⦃ ⌜ True ⌝ ⦄ sets.shake_192s.sign_checked m ctx sk addrnd
+    ⦃ ⇓ r => ⌜
+      r.map (bytes ·.val) = Spec.slhSign Spec.shake_192s (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ∧
+      (ctx.length ≤ 255 → r.map (bytes ·.val) = Spec.OneTime.checked Spec.shake_192s (bytes sk.val)
+        { msg := Spec.withContext (bytes m.val) (bytes ctx.val), addrnd := bytes addrnd.val }) ⌝ ⦄ :=
+  WP.spec_to_mvcgen (shake_192s.sign_checked_ok m ctx sk addrnd hm)
+
+/-- `sets::sha2_192f::sign_checked`. -/
+theorem sha2_192f.sign_checked_ok (m ctx : Slice U8) (sk : Array U8 96#usize) (addrnd : Array U8 24#usize)
+    (hm : Room m.length 561) :
+    sets.sha2_192f.sign_checked m ctx sk addrnd ⦃ r =>
+      r.map (bytes ·.val) = Spec.slhSign Spec.sha2_192f (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ∧
+      (ctx.length ≤ 255 → r.map (bytes ·.val) = Spec.OneTime.checked Spec.sha2_192f (bytes sk.val)
+        { msg := Spec.withContext (bytes m.val) (bytes ctx.val), addrnd := bytes addrnd.val }) ⦄ := by
+  unfold sets.sha2_192f.sign_checked
+  let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
+  apply WP.spec_mono (api_sign_checked_ok _ _root_.slhdsa.sha2_192f.pn m ctx s addrnd (by simp [s_post])
+    (by simp only [msgSlack]; exact hm))
+  intro r ⟨h1, h2⟩
+  rw [s_post, Array.val_to_slice, _root_.slhdsa.sha2_192f.hP] at h1 h2
+  exact ⟨h1, h2⟩
+
+/-- `sha2_192f.sign_checked_ok` as a Std.Do triple. -/
+theorem sha2_192f.sign_checked_spec (m ctx : Slice U8) (sk : Array U8 96#usize) (addrnd : Array U8 24#usize)
+    (hm : Room m.length 561) :
+    ⦃ ⌜ True ⌝ ⦄ sets.sha2_192f.sign_checked m ctx sk addrnd
+    ⦃ ⇓ r => ⌜
+      r.map (bytes ·.val) = Spec.slhSign Spec.sha2_192f (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ∧
+      (ctx.length ≤ 255 → r.map (bytes ·.val) = Spec.OneTime.checked Spec.sha2_192f (bytes sk.val)
+        { msg := Spec.withContext (bytes m.val) (bytes ctx.val), addrnd := bytes addrnd.val }) ⌝ ⦄ :=
+  WP.spec_to_mvcgen (sha2_192f.sign_checked_ok m ctx sk addrnd hm)
+
+theorem shake_192f.pn : PN sets.shake_192f.params.PARAMS 24#usize := by
+  have h : sets.shake_192f.params.PARAMS = sets.sha2_192f.params.PARAMS := by
+    rw [_root_.slhdsa.sha2_192f.PARAMS_eq]; unfold sets.shake_192f.params.PARAMS; rfl
+  rw [h]; exact _root_.slhdsa.sha2_192f.pn
+
+theorem shake_192f.hP : Shake.params sets.shake_192f.params.PARAMS = Spec.shake_192f := by
+  unfold sets.shake_192f.params.PARAMS Shake.params; rw [paramsS_192f]; rfl
+
+/-- `sets::shake_192f::sign_checked`. -/
+theorem shake_192f.sign_checked_ok (m ctx : Slice U8) (sk : Array U8 96#usize) (addrnd : Array U8 24#usize)
+    (hm : Room m.length 561) :
+    sets.shake_192f.sign_checked m ctx sk addrnd ⦃ r =>
+      r.map (bytes ·.val) = Spec.slhSign Spec.shake_192f (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ∧
+      (ctx.length ≤ 255 → r.map (bytes ·.val) = Spec.OneTime.checked Spec.shake_192f (bytes sk.val)
+        { msg := Spec.withContext (bytes m.val) (bytes ctx.val), addrnd := bytes addrnd.val }) ⦄ := by
+  unfold sets.shake_192f.sign_checked
+  let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
+  apply WP.spec_mono (shake_api_sign_checked_ok _ shake_192f.pn m ctx s addrnd (by simp [s_post])
+    (by simp only [msgSlack]; exact hm))
+  intro r ⟨h1, h2⟩
+  rw [s_post, Array.val_to_slice, shake_192f.hP] at h1 h2
+  exact ⟨h1, h2⟩
+
+/-- `shake_192f.sign_checked_ok` as a Std.Do triple. -/
+theorem shake_192f.sign_checked_spec (m ctx : Slice U8) (sk : Array U8 96#usize) (addrnd : Array U8 24#usize)
+    (hm : Room m.length 561) :
+    ⦃ ⌜ True ⌝ ⦄ sets.shake_192f.sign_checked m ctx sk addrnd
+    ⦃ ⇓ r => ⌜
+      r.map (bytes ·.val) = Spec.slhSign Spec.shake_192f (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ∧
+      (ctx.length ≤ 255 → r.map (bytes ·.val) = Spec.OneTime.checked Spec.shake_192f (bytes sk.val)
+        { msg := Spec.withContext (bytes m.val) (bytes ctx.val), addrnd := bytes addrnd.val }) ⌝ ⦄ :=
+  WP.spec_to_mvcgen (shake_192f.sign_checked_ok m ctx sk addrnd hm)
+
+/-- `sets::sha2_256s::sign_checked`. -/
+theorem sha2_256s.sign_checked_ok (m ctx : Slice U8) (sk : Array U8 128#usize) (addrnd : Array U8 32#usize)
+    (hm : Room m.length 561) :
+    sets.sha2_256s.sign_checked m ctx sk addrnd ⦃ r =>
+      r.map (bytes ·.val) = Spec.slhSign Spec.sha2_256s (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ∧
+      (ctx.length ≤ 255 → r.map (bytes ·.val) = Spec.OneTime.checked Spec.sha2_256s (bytes sk.val)
+        { msg := Spec.withContext (bytes m.val) (bytes ctx.val), addrnd := bytes addrnd.val }) ⦄ := by
+  unfold sets.sha2_256s.sign_checked
+  let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
+  apply WP.spec_mono (api_sign_checked_ok _ _root_.slhdsa.sha2_256s.pn m ctx s addrnd (by simp [s_post])
+    (by simp only [msgSlack]; exact hm))
+  intro r ⟨h1, h2⟩
+  rw [s_post, Array.val_to_slice, _root_.slhdsa.sha2_256s.hP] at h1 h2
+  exact ⟨h1, h2⟩
+
+/-- `sha2_256s.sign_checked_ok` as a Std.Do triple. -/
+theorem sha2_256s.sign_checked_spec (m ctx : Slice U8) (sk : Array U8 128#usize) (addrnd : Array U8 32#usize)
+    (hm : Room m.length 561) :
+    ⦃ ⌜ True ⌝ ⦄ sets.sha2_256s.sign_checked m ctx sk addrnd
+    ⦃ ⇓ r => ⌜
+      r.map (bytes ·.val) = Spec.slhSign Spec.sha2_256s (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ∧
+      (ctx.length ≤ 255 → r.map (bytes ·.val) = Spec.OneTime.checked Spec.sha2_256s (bytes sk.val)
+        { msg := Spec.withContext (bytes m.val) (bytes ctx.val), addrnd := bytes addrnd.val }) ⌝ ⦄ :=
+  WP.spec_to_mvcgen (sha2_256s.sign_checked_ok m ctx sk addrnd hm)
+
+theorem shake_256s.pn : PN sets.shake_256s.params.PARAMS 32#usize := by
+  have h : sets.shake_256s.params.PARAMS = sets.sha2_256s.params.PARAMS := by
+    rw [_root_.slhdsa.sha2_256s.PARAMS_eq]; unfold sets.shake_256s.params.PARAMS; rfl
+  rw [h]; exact _root_.slhdsa.sha2_256s.pn
+
+theorem shake_256s.hP : Shake.params sets.shake_256s.params.PARAMS = Spec.shake_256s := by
+  unfold sets.shake_256s.params.PARAMS Shake.params; rw [paramsS_256s]; rfl
+
+/-- `sets::shake_256s::sign_checked`. -/
+theorem shake_256s.sign_checked_ok (m ctx : Slice U8) (sk : Array U8 128#usize) (addrnd : Array U8 32#usize)
+    (hm : Room m.length 561) :
+    sets.shake_256s.sign_checked m ctx sk addrnd ⦃ r =>
+      r.map (bytes ·.val) = Spec.slhSign Spec.shake_256s (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ∧
+      (ctx.length ≤ 255 → r.map (bytes ·.val) = Spec.OneTime.checked Spec.shake_256s (bytes sk.val)
+        { msg := Spec.withContext (bytes m.val) (bytes ctx.val), addrnd := bytes addrnd.val }) ⦄ := by
+  unfold sets.shake_256s.sign_checked
+  let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
+  apply WP.spec_mono (shake_api_sign_checked_ok _ shake_256s.pn m ctx s addrnd (by simp [s_post])
+    (by simp only [msgSlack]; exact hm))
+  intro r ⟨h1, h2⟩
+  rw [s_post, Array.val_to_slice, shake_256s.hP] at h1 h2
+  exact ⟨h1, h2⟩
+
+/-- `shake_256s.sign_checked_ok` as a Std.Do triple. -/
+theorem shake_256s.sign_checked_spec (m ctx : Slice U8) (sk : Array U8 128#usize) (addrnd : Array U8 32#usize)
+    (hm : Room m.length 561) :
+    ⦃ ⌜ True ⌝ ⦄ sets.shake_256s.sign_checked m ctx sk addrnd
+    ⦃ ⇓ r => ⌜
+      r.map (bytes ·.val) = Spec.slhSign Spec.shake_256s (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ∧
+      (ctx.length ≤ 255 → r.map (bytes ·.val) = Spec.OneTime.checked Spec.shake_256s (bytes sk.val)
+        { msg := Spec.withContext (bytes m.val) (bytes ctx.val), addrnd := bytes addrnd.val }) ⌝ ⦄ :=
+  WP.spec_to_mvcgen (shake_256s.sign_checked_ok m ctx sk addrnd hm)
+
+/-- `sets::sha2_256f::sign_checked`. -/
+theorem sha2_256f.sign_checked_ok (m ctx : Slice U8) (sk : Array U8 128#usize) (addrnd : Array U8 32#usize)
+    (hm : Room m.length 561) :
+    sets.sha2_256f.sign_checked m ctx sk addrnd ⦃ r =>
+      r.map (bytes ·.val) = Spec.slhSign Spec.sha2_256f (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ∧
+      (ctx.length ≤ 255 → r.map (bytes ·.val) = Spec.OneTime.checked Spec.sha2_256f (bytes sk.val)
+        { msg := Spec.withContext (bytes m.val) (bytes ctx.val), addrnd := bytes addrnd.val }) ⦄ := by
+  unfold sets.sha2_256f.sign_checked
+  let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
+  apply WP.spec_mono (api_sign_checked_ok _ _root_.slhdsa.sha2_256f.pn m ctx s addrnd (by simp [s_post])
+    (by simp only [msgSlack]; exact hm))
+  intro r ⟨h1, h2⟩
+  rw [s_post, Array.val_to_slice, _root_.slhdsa.sha2_256f.hP] at h1 h2
+  exact ⟨h1, h2⟩
+
+/-- `sha2_256f.sign_checked_ok` as a Std.Do triple. -/
+theorem sha2_256f.sign_checked_spec (m ctx : Slice U8) (sk : Array U8 128#usize) (addrnd : Array U8 32#usize)
+    (hm : Room m.length 561) :
+    ⦃ ⌜ True ⌝ ⦄ sets.sha2_256f.sign_checked m ctx sk addrnd
+    ⦃ ⇓ r => ⌜
+      r.map (bytes ·.val) = Spec.slhSign Spec.sha2_256f (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ∧
+      (ctx.length ≤ 255 → r.map (bytes ·.val) = Spec.OneTime.checked Spec.sha2_256f (bytes sk.val)
+        { msg := Spec.withContext (bytes m.val) (bytes ctx.val), addrnd := bytes addrnd.val }) ⌝ ⦄ :=
+  WP.spec_to_mvcgen (sha2_256f.sign_checked_ok m ctx sk addrnd hm)
+
+theorem shake_256f.pn : PN sets.shake_256f.params.PARAMS 32#usize := by
+  have h : sets.shake_256f.params.PARAMS = sets.sha2_256f.params.PARAMS := by
+    rw [_root_.slhdsa.sha2_256f.PARAMS_eq]; unfold sets.shake_256f.params.PARAMS; rfl
+  rw [h]; exact _root_.slhdsa.sha2_256f.pn
+
+theorem shake_256f.hP : Shake.params sets.shake_256f.params.PARAMS = Spec.shake_256f := by
+  unfold sets.shake_256f.params.PARAMS Shake.params; rw [paramsS_256f]; rfl
+
+/-- `sets::shake_256f::sign_checked`. -/
+theorem shake_256f.sign_checked_ok (m ctx : Slice U8) (sk : Array U8 128#usize) (addrnd : Array U8 32#usize)
+    (hm : Room m.length 561) :
+    sets.shake_256f.sign_checked m ctx sk addrnd ⦃ r =>
+      r.map (bytes ·.val) = Spec.slhSign Spec.shake_256f (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ∧
+      (ctx.length ≤ 255 → r.map (bytes ·.val) = Spec.OneTime.checked Spec.shake_256f (bytes sk.val)
+        { msg := Spec.withContext (bytes m.val) (bytes ctx.val), addrnd := bytes addrnd.val }) ⦄ := by
+  unfold sets.shake_256f.sign_checked
+  let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
+  apply WP.spec_mono (shake_api_sign_checked_ok _ shake_256f.pn m ctx s addrnd (by simp [s_post])
+    (by simp only [msgSlack]; exact hm))
+  intro r ⟨h1, h2⟩
+  rw [s_post, Array.val_to_slice, shake_256f.hP] at h1 h2
+  exact ⟨h1, h2⟩
+
+/-- `shake_256f.sign_checked_ok` as a Std.Do triple. -/
+theorem shake_256f.sign_checked_spec (m ctx : Slice U8) (sk : Array U8 128#usize) (addrnd : Array U8 32#usize)
+    (hm : Room m.length 561) :
+    ⦃ ⌜ True ⌝ ⦄ sets.shake_256f.sign_checked m ctx sk addrnd
+    ⦃ ⇓ r => ⌜
+      r.map (bytes ·.val) = Spec.slhSign Spec.shake_256f (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ∧
+      (ctx.length ≤ 255 → r.map (bytes ·.val) = Spec.OneTime.checked Spec.shake_256f (bytes sk.val)
+        { msg := Spec.withContext (bytes m.val) (bytes ctx.val), addrnd := bytes addrnd.val }) ⌝ ⦄ :=
+  WP.spec_to_mvcgen (shake_256f.sign_checked_ok m ctx sk addrnd hm)
+
 end slhdsa.checked
 
 #print axioms slhdsa.checked.compute_twice_spec
@@ -158,3 +618,17 @@ end slhdsa.checked
 #print axioms slhdsa.checked.twice_runs
 #print axioms slhdsa.checked.sign_internal_checked_spec
 #print axioms slhdsa.checked.shake_sign_internal_checked_spec
+#print axioms slhdsa.checked.api_sign_checked_spec
+#print axioms slhdsa.checked.shake_api_sign_checked_spec
+#print axioms slhdsa.checked.sha2_128s.sign_checked_spec
+#print axioms slhdsa.checked.shake_128s.sign_checked_spec
+#print axioms slhdsa.checked.sha2_128f.sign_checked_spec
+#print axioms slhdsa.checked.shake_128f.sign_checked_spec
+#print axioms slhdsa.checked.sha2_192s.sign_checked_spec
+#print axioms slhdsa.checked.shake_192s.sign_checked_spec
+#print axioms slhdsa.checked.sha2_192f.sign_checked_spec
+#print axioms slhdsa.checked.shake_192f.sign_checked_spec
+#print axioms slhdsa.checked.sha2_256s.sign_checked_spec
+#print axioms slhdsa.checked.shake_256s.sign_checked_spec
+#print axioms slhdsa.checked.sha2_256f.sign_checked_spec
+#print axioms slhdsa.checked.shake_256f.sign_checked_spec

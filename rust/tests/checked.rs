@@ -1,7 +1,5 @@
-use std::cell::RefCell;
-
 use slhdsa::params::SHA2_128F;
-use slhdsa::{shake, slh, util};
+use slhdsa::{sets, shake, slh};
 
 fn key() -> Vec<u8> {
     let mut sk = vec![0u8; 64];
@@ -11,7 +9,7 @@ fn key() -> Vec<u8> {
 }
 
 #[test]
-fn checked_signer_returns_the_signature() {
+fn checked_internal_signer_returns_the_signature() {
     let sk = key();
     let m = b"compute twice";
     let addrnd = [7u8; 16];
@@ -22,29 +20,14 @@ fn checked_signer_returns_the_signature() {
 }
 
 #[test]
-fn compute_twice_calls_run_0_then_run_1() {
-    let runs = RefCell::new(Vec::new());
-    let out = util::compute_twice(&|run: u8| {
-        runs.borrow_mut().push(run);
-        vec![1, 2, 3]
-    });
-    assert_eq!(out, Some(vec![1, 2, 3]));
-    assert_eq!(*runs.borrow(), [0, 1]);
-}
-
-#[test]
-fn a_fault_in_either_run_releases_nothing() {
-    let sk = key();
-    let honest = slh::slh_sign_internal::<16>(&SHA2_128F, b"m", &sk, &[0; 16]);
-    for faulted in [0u8, 1] {
-        let out = util::compute_twice(&|run: u8| {
-            let mut sig = honest.clone();
-            if run == faulted {
-                // a flipped bit in the layer-0 WOTS+ signature
-                sig[16 + 33 * 7 * 16] ^= 1;
-            }
-            sig
-        });
-        assert_eq!(out, None);
+fn sign_checked_is_sign() {
+    let (sk, _) = sets::sha2_128f::slh_keygen_internal(&[1; 16], &[2; 16], &[3; 16]);
+    for m in [&b""[..], b"short", &[5u8; 2000]] {
+        let sig = sets::sha2_128f::api::sign(m, b"ctx", &sk, &[9; 16]);
+        assert!(sig.is_some());
+        assert_eq!(sets::sha2_128f::api::sign_checked(m, b"ctx", &sk, &[9; 16]), sig);
+        let sig = sets::shake_128f::api::sign(m, b"ctx", &sk, &[9; 16]);
+        assert_eq!(sets::shake_128f::api::sign_checked(m, b"ctx", &sk, &[9; 16]), sig);
     }
+    assert_eq!(sets::sha2_128f::api::sign_checked(b"m", &[0; 256], &sk, &[9; 16]), None);
 }

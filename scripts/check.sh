@@ -141,6 +141,13 @@ out=$(cd lean-hw && printf 'import Slhdsa.Proofs.Compress512Top\n#print axioms s
 [ "$(echo "$out" | grep -c "depends on axioms: \[propext, Quot.sound\]$")" -eq 2 ] || { echo "$out"; echo "hw_active check FAILED"; exit 1; }
 echo "lean-hw hw_active theorems: 2, each depends on axioms: [propext, Quot.sound]"
 
+# Extended axiom audit across every headline theorem in lean-hw/.
+./scripts/audit-lean-hw-axioms.sh
+
+# Top-level driver theorem premise allowlist audit (lean/ Spec drivers and lean-hw/ SHA-2 drivers).
+(cd lean && lake build Spec.ArmKeygen Spec.ArmPublicKeygen Spec.ArmParallelKeygen   Spec.ArmInternalSigner Spec.ArmSha2InternalSigner Spec.ArmSegmentedSigner   Spec.ArmVerifyBody Spec.ArmSha2PublicVerify Spec.ArmPureWrapper   Spec.AppleNativeSession Spec.ApplePureNativeSession Spec.AppleSha2PureNativeSession   Spec.AppleSha2PublicSession Spec.AppleSignatureRoundTrip Spec.AppleSha2Composition   Spec.AppleEndToEnd Spec.AppleShakeDigest Spec.ArmRateBlocks Spec.AppleChainScheduler   && lake env lean --run ../scripts/check-driver-premises.lean --scope lean ../scripts/driver-premises.allowlist)
+(cd lean-hw && lake env lean --run ../scripts/check-driver-premises.lean --scope lean-hw ../scripts/driver-premises.allowlist)
+
 # Missing, empty and incomplete verification groups must fail before running any hash cases.
 tmp_vectors=$(mktemp)
 for invalid in '{}' '{"sigVer":[]}' '{"sigVer":[{},{}]}'; do

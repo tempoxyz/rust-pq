@@ -1,0 +1,368 @@
+# Checked-in allowlist of top-level driver theorem premises.
+#
+# Generated and audited by scripts/check-driver-premises.lean.
+# Format: <theorem> :: <premise> : <elaborated Lean type> # <contract description>
+#
+# Every entry represents an assumption or callee contract still to discharge
+# as binary verification moves onto Lean theorems over pinned release bytes.
+# Removing a discharged premise is allowed; adding any new premise fails CI
+# until explicitly reviewed and added here.
+
+# === lean/ Spec driver theorems ===
+
+# Spec.ArmKeygen.concreteKeyGeneration (6 premises)
+Spec.ArmKeygen.concreteKeyGeneration :: actual : Eq (Spec.ArmKeygen.run c path) (Option.some out) # symbolic/concrete machine-code interpreter run certificate
+Spec.ArmKeygen.concreteKeyGeneration :: checked : Eq (Spec.ArmKeygen.run c path) (Option.some { fst := Spec.ArmKeygen.secret p.n, snd := Spec.ArmKeygen.publicKey p.n }) # symbolic/concrete machine-code interpreter run certificate
+Spec.ArmKeygen.concreteKeyGeneration :: sizes : ∀ (i : Nat), instLTNat.lt i 4 → Eq (List.length (sources i)) p.n # input/output byte-length or alignment side condition
+Spec.ArmKeygen.concreteKeyGeneration :: multiple : Eq (instHMod.hMod p.n 4) 0 # input/output byte-length or alignment side condition
+Spec.ArmKeygen.concreteKeyGeneration :: bound : instLENat.le p.n 32 # input/output byte-length or alignment side condition
+Spec.ArmKeygen.concreteKeyGeneration :: tree : LinkedArm.Signer.Node p (sources 0) (sources 2) (have __src := Spec.Adrs.zero; { layer := instHSub.hSub p.d 1, tree := __src.tree, typ := __src.typ, keypair := __src.keypair, word2 := __src.word2, word3 := __src.word3 }) 0 p.hp (sources 3) # XMSS node / authentication-path node contract (Node)
+
+# Spec.ArmPublicKeygen.keyBytes (5 premises)
+Spec.ArmPublicKeygen.keyBytes :: checked : Eq (Spec.ArmKeygen.runWith Spec.ArmPublicKeygen.rootCall c path) (Option.some { fst := Spec.ArmKeygen.secret p.n, snd := Spec.ArmKeygen.publicKey p.n }) # symbolic/concrete machine-code interpreter run certificate
+Spec.ArmPublicKeygen.keyBytes :: size : ∀ (i : Nat), instLTNat.lt i 4 → Eq (List.length (sources i)) p.n # input/output byte-length or alignment side condition
+Spec.ArmPublicKeygen.keyBytes :: aligned : Eq (instHMod.hMod p.n 4) 0 # input/output byte-length or alignment side condition
+Spec.ArmPublicKeygen.keyBytes :: small : instLENat.le p.n 32 # input/output byte-length or alignment side condition
+Spec.ArmPublicKeygen.keyBytes :: tree : Eq (sources 3) (Spec.xmssNode p (sources 0) 0 p.hp (sources 2) (have __src := Spec.Adrs.zero; { layer := instHSub.hSub p.d 1, tree := __src.tree, typ := __src.typ, keypair := __src.keypair, word2 := __src.word2, word3 := __src.word3 })) # XMSS root node contract (xmssNode)
+
+# Spec.ArmPublicKeygen.execute_fips (7 premises)
+Spec.ArmPublicKeygen.execute_fips :: valid : p.Valid # SLH-DSA parameter-set validity / family side condition
+Spec.ArmPublicKeygen.execute_fips :: checked : Eq (Spec.ArmKeygen.runWith Spec.ArmPublicKeygen.rootCall c path) (Option.some { fst := Spec.ArmKeygen.secret p.n, snd := Spec.ArmKeygen.publicKey p.n }) # symbolic/concrete machine-code interpreter run certificate
+Spec.ArmPublicKeygen.execute_fips :: aligned : Eq (instHMod.hMod p.n 4) 0 # input/output byte-length or alignment side condition
+Spec.ArmPublicKeygen.execute_fips :: small : instLENat.le p.n 32 # input/output byte-length or alignment side condition
+Spec.ArmPublicKeygen.execute_fips :: hs : Eq (List.length sk) p.n # hardware kernel slice-bounds / hash-length side condition
+Spec.ArmPublicKeygen.execute_fips :: hr : Eq (List.length prf) p.n # input/output byte-length or alignment side condition
+Spec.ArmPublicKeygen.execute_fips :: hp : Eq (List.length pk) p.n # input/output byte-length or alignment side condition
+
+# Spec.ArmParallelKeygen.fips (7 premises)
+Spec.ArmParallelKeygen.fips :: v : p.Valid # SLH-DSA parameter-set validity / family side condition
+Spec.ArmParallelKeygen.fips :: checked : Eq (Spec.ArmParallelKeygen.run c worker used trace) (Option.some { fst := Spec.ArmKeygen.secret p.n, snd := Spec.ArmKeygen.publicKey p.n }) # symbolic/concrete machine-code interpreter run certificate
+Spec.ArmParallelKeygen.fips :: aligned : Eq (instHMod.hMod p.n 4) 0 # input/output byte-length or alignment side condition
+Spec.ArmParallelKeygen.fips :: small : instLENat.le p.n 32 # input/output byte-length or alignment side condition
+Spec.ArmParallelKeygen.fips :: hs : Eq (List.length s) p.n # hardware kernel slice-bounds / hash-length side condition
+Spec.ArmParallelKeygen.fips :: hr : Eq (List.length r) p.n # input/output byte-length or alignment side condition
+Spec.ArmParallelKeygen.fips :: hk : Eq (List.length k) p.n # input/output byte-length or alignment side condition
+
+# Spec.ArmInternalSigner.trace (25 premises)
+Spec.ArmInternalSigner.trace :: actual : Eq (Spec.ArmInternalSigner.run im profile) (Option.some o) # symbolic/concrete machine-code interpreter run certificate
+Spec.ArmInternalSigner.trace :: certificate : Eq (Spec.ArmInternalSigner.run im profile) (Option.some Spec.ArmInternalSigner.expected) # symbolic/concrete machine-code interpreter run certificate
+Spec.ArmInternalSigner.trace :: row : instLENat.le (instHAdd.hAdd (instHAdd.hAdd im.p.mdBytes im.p.treeBytes) im.p.leafBytes) im.p.m # SLH-DSA parameter-set validity / family side condition
+Spec.ArmInternalSigner.trace :: v.keySize : Eq (List.length key) (instHMul.hMul 4 p.n) # input/output byte-length or alignment side condition
+Spec.ArmInternalSigner.trace :: v.randomSize : Eq (List.length random) p.n # input/output byte-length or alignment side condition
+Spec.ArmInternalSigner.trace :: v.rSize : Eq (List.length self.r) p.n # input/output byte-length or alignment side condition
+Spec.ArmInternalSigner.trace :: v.dgSize : Eq (List.length self.dg) p.m # input/output byte-length or alignment side condition
+Spec.ArmInternalSigner.trace :: v.forestSize : Eq (List.length self.forest) p.forsSigBytes # input/output byte-length or alignment side condition
+Spec.ArmInternalSigner.trace :: v.rootSize : Eq (List.length self.root) p.n # input/output byte-length or alignment side condition
+Spec.ArmInternalSigner.trace :: v.absorbKey : Eq (self.absorbed 0) (List.foldl Spec.Keccak.feed Spec.Keccak.initial (Spec.block p key 1)) # SHAKE256 sponge absorb contract (Keccak.feed)
+Spec.ArmInternalSigner.trace :: v.absorbRandom : Eq (self.absorbed 1) (List.foldl Spec.Keccak.feed (self.absorbed 0) random) # SHAKE256 sponge absorb contract (Keccak.feed)
+Spec.ArmInternalSigner.trace :: v.absorbMessage : Eq (self.absorbed 2) (List.foldl Spec.Keccak.feed (self.absorbed 1) msg) # SHAKE256 sponge absorb contract (Keccak.feed)
+Spec.ArmInternalSigner.trace :: v.finish : Eq self.r (LinkedArm.Digest.finish self.scratch (self.absorbed 2) p.n) # SHAKE256 sponge finish / PRF_msg output contract
+Spec.ArmInternalSigner.trace :: v.digest : Eq self.dg (LinkedArm.Signer.sponge self.scratch (instHAppendOfAppend.hAppend (instHAppendOfAppend.hAppend (instHAppendOfAppend.hAppend self.r (Spec.block p key 2)) (Spec.block p key 3)) msg) p.m) # SHAKE256 sponge contract (PRF_msg / H_msg)
+Spec.ArmInternalSigner.trace :: v.decode : Eq self.digits (Spec.base2b (List.take p.mdBytes self.dg) p.a p.k) # FORS base_2^b digit decoding contract (base2b)
+Spec.ArmInternalSigner.trace :: v.fors : Eq self.forest (LinkedArm.Signer.forsRows p self.digits (Spec.block p key 0) (Spec.block p key 2) (Spec.ArmInternalSigner.nativeAddress p self.dg)) # FORS signature generation contract (forsRows)
+Spec.ArmInternalSigner.trace :: v.recover : Eq self.root (LinkedArm.Signer.forsRoots p self.digits self.forest (Spec.block p key 2) (Spec.ArmInternalSigner.nativeAddress p self.dg)) # FORS public-key recovery contract (forsRoots)
+Spec.ArmInternalSigner.trace :: v.ht.sign.wots_eq : Eq self.wots (Spec.wotsSign p msg sk pk (let __src := a.setTypeAndClear Spec.WOTS_HASH; { layer := __src.layer, tree := __src.tree, typ := __src.typ, keypair := i, word2 := __src.word2, word3 := __src.word3 })) # WOTS+ signature contract (wotsSign)
+Spec.ArmInternalSigner.trace :: v.ht.sign.auth_eq : LinkedArm.Signer.Node p sk pk a (instHXorOfXorOp.hXor (instHDiv.hDiv i (instHPow.hPow 2 j)) 1) j (self.auth j) # XMSS node / authentication-path node contract (Node)
+Spec.ArmInternalSigner.trace :: v.ht.sign.layout : Eq out (instHAppendOfAppend.hAppend self.wots (List.flatMap self.auth (List.range p.hp))) # output byte-layout / serialization concatenation contract
+Spec.ArmInternalSigner.trace :: v.ht.recover.wots_eq : Eq self.leaf (Spec.wotsPkFromSig p (List.take (instHMul.hMul p.len p.n) sig) msg pk (let __src := a.setTypeAndClear Spec.WOTS_HASH; { layer := __src.layer, tree := __src.tree, typ := __src.typ, keypair := i, word2 := __src.word2, word3 := __src.word3 })) # WOTS+ public-key recovery contract (wotsPkFromSig)
+Spec.ArmInternalSigner.trace :: v.ht.recover.path.initial : Eq (self.state 0) { fst := leaf, snd := i } # XMSS Merkle path-climbing initial leaf state contract
+Spec.ArmInternalSigner.trace :: v.ht.recover.path.step : Eq (self.state (instHAdd.hAdd j 1)) (LinkedArm.Signer.parent p pk auth i a (self.state j) j) # XMSS Merkle parent-hash step contract
+Spec.ArmInternalSigner.trace :: v.ht.recover.path.last : Eq out (self.state p.hp).fst # XMSS Merkle recovered root output contract
+Spec.ArmInternalSigner.trace :: v.htSize : Eq (List.length (LinkedArm.Signer.afterLayers p self.layers { fst := List.nil, snd := { fst := self.root, snd := { fst := Spec.ArmInternalSigner.nativeTree p self.dg, snd := Spec.ArmInternalSigner.nativeLeaf p self.dg } } } p.d).fst) (Spec.ArmInternalSigner.htLen p) # input/output byte-length or alignment side condition
+
+# Spec.ArmPureWrapper.sign_eq (4 premises)
+Spec.ArmPureWrapper.sign_eq :: normal : Eq (Spec.ArmPureWrapper.run a Bool.true) (Option.some Spec.ArmPureWrapper.Result.forwarded) # symbolic/concrete machine-code interpreter run certificate
+Spec.ArmPureWrapper.sign_eq :: long : Eq (Spec.ArmPureWrapper.run a Bool.false) (Option.some Spec.ArmPureWrapper.Result.rejected) # symbolic/concrete machine-code interpreter run certificate
+Spec.ArmPureWrapper.sign_eq :: actual : Eq (Spec.ArmPureWrapper.execute a ctx) (Option.some r) # symbolic/concrete machine-code interpreter run certificate
+Spec.ArmPureWrapper.sign_eq :: core : instLENat.le (List.length ctx) 255 → Eq sig (Spec.slhSignInternal p (Spec.withContext msg ctx) sk rand) # internal signer contract delegated by pure-mode wrapper
+
+# Spec.ArmPureWrapper.verify_eq (4 premises)
+Spec.ArmPureWrapper.verify_eq :: normal : Eq (Spec.ArmPureWrapper.run a Bool.true) (Option.some Spec.ArmPureWrapper.Result.forwarded) # symbolic/concrete machine-code interpreter run certificate
+Spec.ArmPureWrapper.verify_eq :: long : Eq (Spec.ArmPureWrapper.run a Bool.false) (Option.some Spec.ArmPureWrapper.Result.rejected) # symbolic/concrete machine-code interpreter run certificate
+Spec.ArmPureWrapper.verify_eq :: actual : Eq (Spec.ArmPureWrapper.execute a ctx) (Option.some r) # symbolic/concrete machine-code interpreter run certificate
+Spec.ArmPureWrapper.verify_eq :: core : instLENat.le (List.length ctx) 255 → Eq verdict (Spec.slhVerifyInternal p (Spec.withContext msg ctx) sig pk) # internal verifier contract delegated by pure-mode wrapper
+
+# Spec.ArmInternalSigner.Sha2.trace (25 premises)
+Spec.ArmInternalSigner.Sha2.trace :: actual : Eq (Spec.ArmInternalSigner.run im profile) (Option.some o) # symbolic/concrete machine-code interpreter run certificate
+Spec.ArmInternalSigner.Sha2.trace :: certificate : Eq (Spec.ArmInternalSigner.run im profile) (Option.some Spec.ArmInternalSigner.Sha2.expected) # symbolic/concrete machine-code interpreter run certificate
+Spec.ArmInternalSigner.Sha2.trace :: row : instLENat.le (instHAdd.hAdd (instHAdd.hAdd im.p.mdBytes im.p.treeBytes) im.p.leafBytes) im.p.m # SLH-DSA parameter-set validity / family side condition
+Spec.ArmInternalSigner.Sha2.trace :: v.keySize : Eq (List.length key) (instHMul.hMul 4 p.n) # input/output byte-length or alignment side condition
+Spec.ArmInternalSigner.Sha2.trace :: v.randomSize : Eq (List.length random) p.n # input/output byte-length or alignment side condition
+Spec.ArmInternalSigner.Sha2.trace :: v.rSize : Eq (List.length self.r) p.n # input/output byte-length or alignment side condition
+Spec.ArmInternalSigner.Sha2.trace :: v.dgSize : Eq (List.length self.dg) p.m # input/output byte-length or alignment side condition
+Spec.ArmInternalSigner.Sha2.trace :: v.forestSize : Eq (List.length self.forest) p.forsSigBytes # input/output byte-length or alignment side condition
+Spec.ArmInternalSigner.Sha2.trace :: v.rootSize : Eq (List.length self.root) p.n # input/output byte-length or alignment side condition
+Spec.ArmInternalSigner.Sha2.trace :: v.hashes.keySize : instLENat.le (List.length (Spec.block p sk 1)) (LinkedArm.Signer.Sha2.blockSize✝ p) # SHA-2 HMAC key length bound (<= hash block size)
+Spec.ArmInternalSigner.Sha2.trace :: v.hashes.ipad : Eq self.inner (LinkedArm.Signer.Sha2.sha✝ p (instHAppendOfAppend.hAppend (List.map (fun x ↦ instHXorOfXorOp.hXor x (BitVec.ofNat 8 54)) (LinkedArm.Signer.Sha2.keyPad✝ p (Spec.block p sk 1))) (instHAppendOfAppend.hAppend random msg))) # SHA-2 HMAC inner-pad hash contract (PRF_msg)
+Spec.ArmInternalSigner.Sha2.trace :: v.hashes.opad : Eq r (List.take p.n (LinkedArm.Signer.Sha2.sha✝ p (instHAppendOfAppend.hAppend (List.map (fun x ↦ instHXorOfXorOp.hXor x (BitVec.ofNat 8 92)) (LinkedArm.Signer.Sha2.keyPad✝ p (Spec.block p sk 1))) self.inner))) # SHA-2 HMAC outer-pad hash contract (PRF_msg)
+Spec.ArmInternalSigner.Sha2.trace :: v.hashes.firstHash : Eq self.first (LinkedArm.Signer.Sha2.sha✝ p (instHAppendOfAppend.hAppend (instHAppendOfAppend.hAppend (instHAppendOfAppend.hAppend r (Spec.block p sk 2)) (Spec.block p sk 3)) msg)) # SHA-2 H_msg initial digest contract
+Spec.ArmInternalSigner.Sha2.trace :: v.hashes.counter : Eq (self.counters i) (LinkedArm.Signer.Sha2.sha✝ p (instHAppendOfAppend.hAppend (instHAppendOfAppend.hAppend (instHAppendOfAppend.hAppend r (Spec.block p sk 2)) self.first) (Spec.toByte i 4))) # SHA-2 MGF1 counter block hash contract (H_msg)
+Spec.ArmInternalSigner.Sha2.trace :: v.hashes.output : Eq digest (List.take p.m (List.flatMap self.counters (List.range (instHDiv.hDiv (instHSub.hSub (instHAdd.hAdd p.m (instHDiv.hDiv (LinkedArm.Signer.Sha2.blockSize✝ p) 2)) 1) (instHDiv.hDiv (LinkedArm.Signer.Sha2.blockSize✝ p) 2))))) # SHA-2 MGF1 concatenated digest truncation contract (H_msg)
+Spec.ArmInternalSigner.Sha2.trace :: v.fors : Eq self.forest (LinkedArm.Signer.forsRows p (Spec.base2b (List.take p.mdBytes self.dg) p.a p.k) (Spec.block p key 0) (Spec.block p key 2) (Spec.ArmInternalSigner.nativeAddress p self.dg)) # FORS signature generation contract (forsRows)
+Spec.ArmInternalSigner.Sha2.trace :: v.recover : Eq self.root (LinkedArm.Signer.forsRoots p (Spec.base2b (List.take p.mdBytes self.dg) p.a p.k) self.forest (Spec.block p key 2) (Spec.ArmInternalSigner.nativeAddress p self.dg)) # FORS public-key recovery contract (forsRoots)
+Spec.ArmInternalSigner.Sha2.trace :: v.ht.sign.wots_eq : Eq self.wots (Spec.wotsSign p msg sk pk (let __src := a.setTypeAndClear Spec.WOTS_HASH; { layer := __src.layer, tree := __src.tree, typ := __src.typ, keypair := i, word2 := __src.word2, word3 := __src.word3 })) # WOTS+ signature contract (wotsSign)
+Spec.ArmInternalSigner.Sha2.trace :: v.ht.sign.auth_eq : LinkedArm.Signer.Node p sk pk a (instHXorOfXorOp.hXor (instHDiv.hDiv i (instHPow.hPow 2 j)) 1) j (self.auth j) # XMSS node / authentication-path node contract (Node)
+Spec.ArmInternalSigner.Sha2.trace :: v.ht.sign.layout : Eq out (instHAppendOfAppend.hAppend self.wots (List.flatMap self.auth (List.range p.hp))) # output byte-layout / serialization concatenation contract
+Spec.ArmInternalSigner.Sha2.trace :: v.ht.recover.wots_eq : Eq self.leaf (Spec.wotsPkFromSig p (List.take (instHMul.hMul p.len p.n) sig) msg pk (let __src := a.setTypeAndClear Spec.WOTS_HASH; { layer := __src.layer, tree := __src.tree, typ := __src.typ, keypair := i, word2 := __src.word2, word3 := __src.word3 })) # WOTS+ public-key recovery contract (wotsPkFromSig)
+Spec.ArmInternalSigner.Sha2.trace :: v.ht.recover.path.initial : Eq (self.state 0) { fst := leaf, snd := i } # XMSS Merkle path-climbing initial leaf state contract
+Spec.ArmInternalSigner.Sha2.trace :: v.ht.recover.path.step : Eq (self.state (instHAdd.hAdd j 1)) (LinkedArm.Signer.parent p pk auth i a (self.state j) j) # XMSS Merkle parent-hash step contract
+Spec.ArmInternalSigner.Sha2.trace :: v.ht.recover.path.last : Eq out (self.state p.hp).fst # XMSS Merkle recovered root output contract
+Spec.ArmInternalSigner.Sha2.trace :: v.htSize : Eq (List.length (LinkedArm.Signer.afterLayers p self.layers { fst := List.nil, snd := { fst := self.root, snd := { fst := Spec.ArmInternalSigner.nativeTree p self.dg, snd := Spec.ArmInternalSigner.nativeLeaf p self.dg } } } p.d).fst) (Spec.ArmInternalSigner.htLen p) # input/output byte-length or alignment side condition
+
+# Spec.ArmSegmentedSigner.signature (25 premises)
+Spec.ArmSegmentedSigner.signature :: actual : Eq (Spec.ArmSegmentedSigner.run im profile) (Option.some { fst := frame, snd := obs }) # symbolic/concrete machine-code interpreter run certificate
+Spec.ArmSegmentedSigner.signature :: cert : Eq (Spec.ArmSegmentedSigner.run im profile) (Option.some Spec.ArmSegmentedSigner.expected) # symbolic/concrete machine-code interpreter run certificate
+Spec.ArmSegmentedSigner.signature :: row : instLENat.le (instHAdd.hAdd (instHAdd.hAdd im.frame.p.mdBytes im.frame.p.treeBytes) im.frame.p.leafBytes) im.frame.p.m # SLH-DSA parameter-set validity / family side condition
+Spec.ArmSegmentedSigner.signature :: v.keySize : Eq (List.length key) (instHMul.hMul 4 p.n) # input/output byte-length or alignment side condition
+Spec.ArmSegmentedSigner.signature :: v.randomSize : Eq (List.length random) p.n # input/output byte-length or alignment side condition
+Spec.ArmSegmentedSigner.signature :: v.rSize : Eq (List.length self.r) p.n # input/output byte-length or alignment side condition
+Spec.ArmSegmentedSigner.signature :: v.dgSize : Eq (List.length self.dg) p.m # input/output byte-length or alignment side condition
+Spec.ArmSegmentedSigner.signature :: v.forestSize : Eq (List.length self.forest) p.forsSigBytes # input/output byte-length or alignment side condition
+Spec.ArmSegmentedSigner.signature :: v.rootSize : Eq (List.length self.root) p.n # input/output byte-length or alignment side condition
+Spec.ArmSegmentedSigner.signature :: v.hashes.keySize : instLENat.le (List.length (Spec.block p sk 1)) (LinkedArm.Signer.Sha2.blockSize✝ p) # SHA-2 HMAC key length bound (<= hash block size)
+Spec.ArmSegmentedSigner.signature :: v.hashes.ipad : Eq self.inner (LinkedArm.Signer.Sha2.sha✝ p (instHAppendOfAppend.hAppend (List.map (fun x ↦ instHXorOfXorOp.hXor x (BitVec.ofNat 8 54)) (LinkedArm.Signer.Sha2.keyPad✝ p (Spec.block p sk 1))) (instHAppendOfAppend.hAppend random msg))) # SHA-2 HMAC inner-pad hash contract (PRF_msg)
+Spec.ArmSegmentedSigner.signature :: v.hashes.opad : Eq r (List.take p.n (LinkedArm.Signer.Sha2.sha✝ p (instHAppendOfAppend.hAppend (List.map (fun x ↦ instHXorOfXorOp.hXor x (BitVec.ofNat 8 92)) (LinkedArm.Signer.Sha2.keyPad✝ p (Spec.block p sk 1))) self.inner))) # SHA-2 HMAC outer-pad hash contract (PRF_msg)
+Spec.ArmSegmentedSigner.signature :: v.hashes.firstHash : Eq self.first (LinkedArm.Signer.Sha2.sha✝ p (instHAppendOfAppend.hAppend (instHAppendOfAppend.hAppend (instHAppendOfAppend.hAppend r (Spec.block p sk 2)) (Spec.block p sk 3)) msg)) # SHA-2 H_msg initial digest contract
+Spec.ArmSegmentedSigner.signature :: v.hashes.counter : Eq (self.counters i) (LinkedArm.Signer.Sha2.sha✝ p (instHAppendOfAppend.hAppend (instHAppendOfAppend.hAppend (instHAppendOfAppend.hAppend r (Spec.block p sk 2)) self.first) (Spec.toByte i 4))) # SHA-2 MGF1 counter block hash contract (H_msg)
+Spec.ArmSegmentedSigner.signature :: v.hashes.output : Eq digest (List.take p.m (List.flatMap self.counters (List.range (instHDiv.hDiv (instHSub.hSub (instHAdd.hAdd p.m (instHDiv.hDiv (LinkedArm.Signer.Sha2.blockSize✝ p) 2)) 1) (instHDiv.hDiv (LinkedArm.Signer.Sha2.blockSize✝ p) 2))))) # SHA-2 MGF1 concatenated digest truncation contract (H_msg)
+Spec.ArmSegmentedSigner.signature :: v.fors : Eq self.forest (LinkedArm.Signer.forsRows p (Spec.base2b (List.take p.mdBytes self.dg) p.a p.k) (Spec.block p key 0) (Spec.block p key 2) (Spec.ArmInternalSigner.nativeAddress p self.dg)) # FORS signature generation contract (forsRows)
+Spec.ArmSegmentedSigner.signature :: v.recover : Eq self.root (LinkedArm.Signer.forsRoots p (Spec.base2b (List.take p.mdBytes self.dg) p.a p.k) self.forest (Spec.block p key 2) (Spec.ArmInternalSigner.nativeAddress p self.dg)) # FORS public-key recovery contract (forsRoots)
+Spec.ArmSegmentedSigner.signature :: v.ht.sign.wots_eq : Eq self.wots (Spec.wotsSign p msg sk pk (let __src := a.setTypeAndClear Spec.WOTS_HASH; { layer := __src.layer, tree := __src.tree, typ := __src.typ, keypair := i, word2 := __src.word2, word3 := __src.word3 })) # WOTS+ signature contract (wotsSign)
+Spec.ArmSegmentedSigner.signature :: v.ht.sign.auth_eq : LinkedArm.Signer.Node p sk pk a (instHXorOfXorOp.hXor (instHDiv.hDiv i (instHPow.hPow 2 j)) 1) j (self.auth j) # XMSS node / authentication-path node contract (Node)
+Spec.ArmSegmentedSigner.signature :: v.ht.sign.layout : Eq out (instHAppendOfAppend.hAppend self.wots (List.flatMap self.auth (List.range p.hp))) # output byte-layout / serialization concatenation contract
+Spec.ArmSegmentedSigner.signature :: v.ht.recover.wots_eq : Eq self.leaf (Spec.wotsPkFromSig p (List.take (instHMul.hMul p.len p.n) sig) msg pk (let __src := a.setTypeAndClear Spec.WOTS_HASH; { layer := __src.layer, tree := __src.tree, typ := __src.typ, keypair := i, word2 := __src.word2, word3 := __src.word3 })) # WOTS+ public-key recovery contract (wotsPkFromSig)
+Spec.ArmSegmentedSigner.signature :: v.ht.recover.path.initial : Eq (self.state 0) { fst := leaf, snd := i } # XMSS Merkle path-climbing initial leaf state contract
+Spec.ArmSegmentedSigner.signature :: v.ht.recover.path.step : Eq (self.state (instHAdd.hAdd j 1)) (LinkedArm.Signer.parent p pk auth i a (self.state j) j) # XMSS Merkle parent-hash step contract
+Spec.ArmSegmentedSigner.signature :: v.ht.recover.path.last : Eq out (self.state p.hp).fst # XMSS Merkle recovered root output contract
+Spec.ArmSegmentedSigner.signature :: v.htSize : Eq (List.length (LinkedArm.Signer.afterLayers p self.layers { fst := List.nil, snd := { fst := self.root, snd := { fst := Spec.ArmInternalSigner.nativeTree p self.dg, snd := Spec.ArmInternalSigner.nativeLeaf p self.dg } } } p.d).fst) (Spec.ArmInternalSigner.htLen p) # input/output byte-length or alignment side condition
+
+# Spec.ArmSegmentedSigner.referenceResult (6 premises)
+Spec.ArmSegmentedSigner.referenceResult :: cert : Eq (Spec.ArmSegmentedSigner.run im profile) (Option.some Spec.ArmSegmentedSigner.expected) # symbolic/concrete machine-code interpreter run certificate
+Spec.ArmSegmentedSigner.referenceResult :: row : List.instMembership.mem LinkedArm.NativeSession.sha2Sets im.frame.p # SLH-DSA parameter-set validity / family side condition
+Spec.ArmSegmentedSigner.referenceResult :: keySize : Eq (List.length sk) (instHMul.hMul 4 im.frame.p.n) # input/output byte-length or alignment side condition
+Spec.ArmSegmentedSigner.referenceResult :: randomSize : Eq (List.length random) im.frame.p.n # input/output byte-length or alignment side condition
+Spec.ArmSegmentedSigner.referenceResult :: validCtx : instLENat.le (List.length ctx) 255 # input/output byte-length or alignment side condition
+Spec.ArmSegmentedSigner.referenceResult :: _long : instLENat.le 1024 (List.length msg) # input/output byte-length or alignment side condition
+
+# Spec.ArmVerifyBody.trace (14 premises)
+Spec.ArmVerifyBody.trace :: actual : Eq (Spec.ArmVerifyBody.run im) (Option.some events) # symbolic/concrete machine-code interpreter run certificate
+Spec.ArmVerifyBody.trace :: checked : Eq (Spec.ArmVerifyBody.run im) (Option.some (Spec.ArmVerifyBody.expected im.p)) # symbolic/concrete machine-code interpreter run certificate
+Spec.ArmVerifyBody.trace :: row : instLENat.le (instHAdd.hAdd (instHAdd.hAdd im.p.mdBytes im.p.treeBytes) im.p.leafBytes) im.p.m # SLH-DSA parameter-set validity / family side condition
+Spec.ArmVerifyBody.trace :: v.sigSize : Eq (List.length sig) p.sigBytes # input/output byte-length or alignment side condition
+Spec.ArmVerifyBody.trace :: v.keySize : Eq (List.length pk) (instHMul.hMul 2 p.n) # input/output byte-length or alignment side condition
+Spec.ArmVerifyBody.trace :: v.digestSize : Eq (List.length self.digest) p.m # input/output byte-length or alignment side condition
+Spec.ArmVerifyBody.trace :: v.rootSize : Eq (List.length (self.roots j)) p.n # input/output byte-length or alignment side condition
+Spec.ArmVerifyBody.trace :: v.hash : Eq self.digest (Spec.Hmsg p (List.take p.n sig) (Spec.block p pk 0) (Spec.block p pk 1) msg) # H_msg message-digest contract (Spec.Hmsg)
+Spec.ArmVerifyBody.trace :: v.decode : Eq self.digits (Spec.base2b (List.take p.mdBytes self.digest) p.a p.k) # FORS base_2^b digit decoding contract (base2b)
+Spec.ArmVerifyBody.trace :: v.forest : Eq (self.roots 0) (LinkedArm.Signer.forsRoots p self.digits (List.take p.forsSigBytes (List.drop p.n sig)) (Spec.block p pk 0) (Spec.ArmVerifyBody.nativeAddress p self.digest)) # FORS public-key recovery contract (forsRoots)
+Spec.ArmVerifyBody.trace :: v.layer.wots_eq : Eq self.leaf (Spec.wotsPkFromSig p (List.take (instHMul.hMul p.len p.n) sig) msg pk (let __src := a.setTypeAndClear Spec.WOTS_HASH; { layer := __src.layer, tree := __src.tree, typ := __src.typ, keypair := i, word2 := __src.word2, word3 := __src.word3 })) # WOTS+ public-key recovery contract (wotsPkFromSig)
+Spec.ArmVerifyBody.trace :: v.layer.path.initial : Eq (self.state 0) { fst := leaf, snd := i } # XMSS Merkle path-climbing initial leaf state contract
+Spec.ArmVerifyBody.trace :: v.layer.path.step : Eq (self.state (instHAdd.hAdd j 1)) (LinkedArm.Signer.parent p pk auth i a (self.state j) j) # XMSS Merkle parent-hash step contract
+Spec.ArmVerifyBody.trace :: v.layer.path.last : Eq out (self.state p.hp).fst # XMSS Merkle recovered root output contract
+
+# Spec.ArmSha2PublicVerify.valid_eq (14 premises)
+Spec.ArmSha2PublicVerify.valid_eq :: paths : ∀ (c m s : Bool), Eq (Spec.ArmSha2PublicVerify.run a c m s) (Option.some (Spec.ArmSha2PublicVerify.route c m s)) # symbolic/concrete machine-code interpreter run certificate
+Spec.ArmSha2PublicVerify.valid_eq :: checked : Eq (Spec.ArmSha2Verify.run a.internal) (Option.some (Spec.ArmSha2Verify.expected a.internal.core.p)) # symbolic/concrete machine-code interpreter run certificate
+Spec.ArmSha2PublicVerify.valid_eq :: row : instLENat.le (instHAdd.hAdd (instHAdd.hAdd a.internal.core.p.mdBytes a.internal.core.p.treeBytes) a.internal.core.p.leafBytes) a.internal.core.p.m # SLH-DSA parameter-set validity / family side condition
+Spec.ArmSha2PublicVerify.valid_eq :: v.sigSize : Eq (List.length sig) p.sigBytes # input/output byte-length or alignment side condition
+Spec.ArmSha2PublicVerify.valid_eq :: v.keySize : Eq (List.length pk) (instHMul.hMul 2 p.n) # input/output byte-length or alignment side condition
+Spec.ArmSha2PublicVerify.valid_eq :: v.digestSize : Eq (List.length self.digest) p.m # input/output byte-length or alignment side condition
+Spec.ArmSha2PublicVerify.valid_eq :: v.rootSize : Eq (List.length (self.roots j)) p.n # input/output byte-length or alignment side condition
+Spec.ArmSha2PublicVerify.valid_eq :: v.hash : Eq self.digest (Spec.Hmsg p (List.take p.n sig) (Spec.block p pk 0) (Spec.block p pk 1) msg) # H_msg message-digest contract (Spec.Hmsg)
+Spec.ArmSha2PublicVerify.valid_eq :: v.decode : Eq self.digits (Spec.base2b (List.take p.mdBytes self.digest) p.a p.k) # FORS base_2^b digit decoding contract (base2b)
+Spec.ArmSha2PublicVerify.valid_eq :: v.forest : Eq (self.roots 0) (LinkedArm.Signer.forsRoots p self.digits (List.take p.forsSigBytes (List.drop p.n sig)) (Spec.block p pk 0) (Spec.ArmVerifyBody.nativeAddress p self.digest)) # FORS public-key recovery contract (forsRoots)
+Spec.ArmSha2PublicVerify.valid_eq :: v.layer.wots_eq : Eq self.leaf (Spec.wotsPkFromSig p (List.take (instHMul.hMul p.len p.n) sig) msg pk (let __src := a.setTypeAndClear Spec.WOTS_HASH; { layer := __src.layer, tree := __src.tree, typ := __src.typ, keypair := i, word2 := __src.word2, word3 := __src.word3 })) # WOTS+ public-key recovery contract (wotsPkFromSig)
+Spec.ArmSha2PublicVerify.valid_eq :: v.layer.path.initial : Eq (self.state 0) { fst := leaf, snd := i } # XMSS Merkle path-climbing initial leaf state contract
+Spec.ArmSha2PublicVerify.valid_eq :: v.layer.path.step : Eq (self.state (instHAdd.hAdd j 1)) (LinkedArm.Signer.parent p pk auth i a (self.state j) j) # XMSS Merkle parent-hash step contract
+Spec.ArmSha2PublicVerify.valid_eq :: v.layer.path.last : Eq out (self.state p.hp).fst # XMSS Merkle recovered root output contract
+
+# LinkedArm.NativeSession.internal (34 premises)
+LinkedArm.NativeSession.internal :: e.keyChecked : Eq (Spec.ArmKeygen.run self.kg self.path) (Option.some { fst := Spec.ArmKeygen.secret p.n, snd := Spec.ArmKeygen.publicKey p.n }) # symbolic/concrete machine-code interpreter run certificate
+LinkedArm.NativeSession.internal :: e.signChecked : Eq (Spec.ArmInternalSigner.run self.signing profile.val) (Option.some self.model.expected) # symbolic/concrete machine-code interpreter run certificate
+LinkedArm.NativeSession.internal :: e.verifyChecked : Eq self.verifyRun (Option.some self.verifyEvents) # symbolic/concrete machine-code interpreter run certificate
+LinkedArm.NativeSession.internal :: e.keyWidth : And (Eq (instHMod.hMod p.n 4) 0) (instLENat.le p.n 32) # input/output byte-length or alignment side condition
+LinkedArm.NativeSession.internal :: e.valid : p.Valid # SLH-DSA parameter-set validity / family side condition
+LinkedArm.NativeSession.internal :: e.signEq : Eq (self.model.result s out) (Spec.slhSignInternal p msg key rand) # native signer trace-to-slhSignInternal equality contract
+LinkedArm.NativeSession.internal :: e.verifyTrace : LinkedArm.Signer.VerifyTrace p msg sig key (Spec.ArmVerifyBody.returned v events) # verification trace contract (VerifyTrace)
+LinkedArm.NativeSession.internal :: e.verifyTrace.body.digest_eq : Eq self.digest (Spec.Hmsg p (List.take p.n sig) (Spec.block p pk 0) (Spec.block p pk 1) msg) # H_msg message-digest contract (Spec.Hmsg)
+LinkedArm.NativeSession.internal :: e.verifyTrace.body.indices : Eq self.digits (Spec.base2b (List.take p.mdBytes self.digest) p.a p.k) # FORS base_2^b digit decoding contract (base2b)
+LinkedArm.NativeSession.internal :: e.verifyTrace.body.forest : Eq self.forsRoot (LinkedArm.Signer.forsRoots p self.digits (List.take p.forsSigBytes (List.drop p.n sig)) (Spec.block p pk 0) (LinkedArm.Signer.forsAddress p self.digest)) # FORS public-key recovery contract (forsRoots)
+LinkedArm.NativeSession.internal :: e.verifyTrace.body.layers.start : Eq (self.states 0) initial # hypertree verification initial layer-state contract
+LinkedArm.NativeSession.internal :: e.verifyTrace.body.layers.recover.wots_eq : Eq self.leaf (Spec.wotsPkFromSig p (List.take (instHMul.hMul p.len p.n) sig) msg pk (let __src := a.setTypeAndClear Spec.WOTS_HASH; { layer := __src.layer, tree := __src.tree, typ := __src.typ, keypair := i, word2 := __src.word2, word3 := __src.word3 })) # WOTS+ public-key recovery contract (wotsPkFromSig)
+LinkedArm.NativeSession.internal :: e.verifyTrace.body.layers.recover.path.initial : Eq (self.state 0) { fst := leaf, snd := i } # XMSS Merkle path-climbing initial leaf state contract
+LinkedArm.NativeSession.internal :: e.verifyTrace.body.layers.recover.path.step : Eq (self.state (instHAdd.hAdd j 1)) (LinkedArm.Signer.parent p pk auth i a (self.state j) j) # XMSS Merkle parent-hash step contract
+LinkedArm.NativeSession.internal :: e.verifyTrace.body.layers.recover.path.last : Eq out (self.state p.hp).fst # XMSS Merkle recovered root output contract
+LinkedArm.NativeSession.internal :: e.verifyTrace.body.layers.coords : Eq (self.states (instHAdd.hAdd j 1)).snd { fst := instHShiftRightOfShiftRight.hShiftRight (self.states j).snd.fst p.hp, snd := instHMod.hMod (self.states j).snd.fst (instHPow.hPow 2 p.hp) } # hypertree layer tree/leaf coordinate shift contract
+LinkedArm.NativeSession.internal :: e.verifyTrace.body.result : Eq verdict (List.instBEq.beq (self.layers.states p.d).fst (Spec.block p pk 1)) # final public-root comparison verdict contract
+LinkedArm.NativeSession.internal :: kg : Eq (Spec.ArmKeygen.run e.kg e.path) (Option.some keys) # symbolic/concrete machine-code interpreter run certificate
+LinkedArm.NativeSession.internal :: sg : Eq (Spec.ArmInternalSigner.run e.signing profile.val) (Option.some signed) # symbolic/concrete machine-code interpreter run certificate
+LinkedArm.NativeSession.internal :: vr : Eq e.verifyRun (Option.some verified) # symbolic/concrete machine-code interpreter run certificate
+LinkedArm.NativeSession.internal :: sizes : ∀ (i : Nat), instLTNat.lt i 4 → Eq (List.length (sources i)) p.n # input/output byte-length or alignment side condition
+LinkedArm.NativeSession.internal :: subtree : LinkedArm.Signer.Node p (sources 0) (sources 2) (have __src := Spec.Adrs.zero; { layer := instHSub.hSub p.d 1, tree := __src.tree, typ := __src.typ, keypair := __src.keypair, word2 := __src.word2, word3 := __src.word3 }) 0 p.hp (sources 3) # XMSS node / authentication-path node contract (Node)
+LinkedArm.NativeSession.internal :: s : e.model.Calls msg (LinkedArm.NativeSession.readKey sources keys.fst) rand # driver theorem side condition
+LinkedArm.NativeSession.internal :: v.sigSize : Eq (List.length sig) p.sigBytes # input/output byte-length or alignment side condition
+LinkedArm.NativeSession.internal :: v.keySize : Eq (List.length pk) (instHMul.hMul 2 p.n) # input/output byte-length or alignment side condition
+LinkedArm.NativeSession.internal :: v.digestSize : Eq (List.length self.digest) p.m # input/output byte-length or alignment side condition
+LinkedArm.NativeSession.internal :: v.rootSize : Eq (List.length (self.roots j)) p.n # input/output byte-length or alignment side condition
+LinkedArm.NativeSession.internal :: v.hash : Eq self.digest (Spec.Hmsg p (List.take p.n sig) (Spec.block p pk 0) (Spec.block p pk 1) msg) # H_msg message-digest contract (Spec.Hmsg)
+LinkedArm.NativeSession.internal :: v.decode : Eq self.digits (Spec.base2b (List.take p.mdBytes self.digest) p.a p.k) # FORS base_2^b digit decoding contract (base2b)
+LinkedArm.NativeSession.internal :: v.forest : Eq (self.roots 0) (LinkedArm.Signer.forsRoots p self.digits (List.take p.forsSigBytes (List.drop p.n sig)) (Spec.block p pk 0) (Spec.ArmVerifyBody.nativeAddress p self.digest)) # FORS public-key recovery contract (forsRoots)
+LinkedArm.NativeSession.internal :: v.layer.wots_eq : Eq self.leaf (Spec.wotsPkFromSig p (List.take (instHMul.hMul p.len p.n) sig) msg pk (let __src := a.setTypeAndClear Spec.WOTS_HASH; { layer := __src.layer, tree := __src.tree, typ := __src.typ, keypair := i, word2 := __src.word2, word3 := __src.word3 })) # WOTS+ public-key recovery contract (wotsPkFromSig)
+LinkedArm.NativeSession.internal :: v.layer.path.initial : Eq (self.state 0) { fst := leaf, snd := i } # XMSS Merkle path-climbing initial leaf state contract
+LinkedArm.NativeSession.internal :: v.layer.path.step : Eq (self.state (instHAdd.hAdd j 1)) (LinkedArm.Signer.parent p pk auth i a (self.state j) j) # XMSS Merkle parent-hash step contract
+LinkedArm.NativeSession.internal :: v.layer.path.last : Eq out (self.state p.hp).fst # XMSS Merkle recovered root output contract
+
+# LinkedArm.PureNativeSession.run_eq (4 premises)
+LinkedArm.PureNativeSession.run_eq :: sizes : And (Eq (List.length sec) (LinkedArm.PureNativeSession.params set).n) (And (Eq (List.length prf) (LinkedArm.PureNativeSession.params set).n) (Eq (List.length seed) (LinkedArm.PureNativeSession.params set).n)) # input/output byte-length or alignment side condition
+LinkedArm.PureNativeSession.run_eq :: rnd : Ne m LinkedArm.PureNativeSession.Signing.deterministic → Eq (List.length supplied) (LinkedArm.PureNativeSession.params set).n # input/output byte-length or alignment side condition
+LinkedArm.PureNativeSession.run_eq :: short : instLENat.le (List.length ctx) 255 # input/output byte-length or alignment side condition
+LinkedArm.PureNativeSession.run_eq :: fits : instLTNat.lt (instHAdd.hAdd (instHAdd.hAdd 2 (List.length ctx)) (List.length msg)) (instHPow.hPow 2 63) # input/output byte-length or alignment side condition
+
+# LinkedArm.Sha2PureNativeSession.sign_eq (5 premises)
+LinkedArm.Sha2PureNativeSession.sign_eq :: calls.longEq : Eq (self.longSign prof msg ctx key rnd) (Spec.slhSign (LinkedArm.Sha2PureNativeSession.params s) msg ctx key rnd) # segmented long-message SHA-2 signer contract (OuterCalls.longEq)
+LinkedArm.Sha2PureNativeSession.sign_eq :: calls.verifyEq : Eq (self.verify useAlias prof msg ctx sig pk) (Option.some (Spec.slhVerify (LinkedArm.Sha2PureNativeSession.params s) msg sig ctx pk)) # SHA-2 public verifier contract (OuterCalls.verifyEq)
+LinkedArm.Sha2PureNativeSession.sign_eq :: valid : instLENat.le (List.length ctx) 255 # SLH-DSA parameter-set validity / family side condition
+LinkedArm.Sha2PureNativeSession.sign_eq :: size : Eq (List.length key) (instHMul.hMul 4 (LinkedArm.Sha2PureNativeSession.params s).n) # input/output byte-length or alignment side condition
+LinkedArm.Sha2PureNativeSession.sign_eq :: rnd : Eq (List.length (LinkedArm.PureNativeSession.randomness m (LinkedArm.Sha2PureNativeSession.params s) key supplied)) (LinkedArm.Sha2PureNativeSession.params s).n # input/output byte-length or alignment side condition
+
+# LinkedArm.Sha2PureNativeSession.run_eq (6 premises)
+LinkedArm.Sha2PureNativeSession.run_eq :: calls.longEq : Eq (self.longSign prof msg ctx key rnd) (Spec.slhSign (LinkedArm.Sha2PureNativeSession.params s) msg ctx key rnd) # segmented long-message SHA-2 signer contract (OuterCalls.longEq)
+LinkedArm.Sha2PureNativeSession.run_eq :: calls.verifyEq : Eq (self.verify useAlias prof msg ctx sig pk) (Option.some (Spec.slhVerify (LinkedArm.Sha2PureNativeSession.params s) msg sig ctx pk)) # SHA-2 public verifier contract (OuterCalls.verifyEq)
+LinkedArm.Sha2PureNativeSession.run_eq :: sizes : And (Eq (List.length sec) (LinkedArm.Sha2PureNativeSession.params s).n) (And (Eq (List.length prf) (LinkedArm.Sha2PureNativeSession.params s).n) (Eq (List.length seed) (LinkedArm.Sha2PureNativeSession.params s).n)) # input/output byte-length or alignment side condition
+LinkedArm.Sha2PureNativeSession.run_eq :: rnd : Ne m LinkedArm.PureNativeSession.Signing.deterministic → Eq (List.length supplied) (LinkedArm.Sha2PureNativeSession.params s).n # input/output byte-length or alignment side condition
+LinkedArm.Sha2PureNativeSession.run_eq :: valid : instLENat.le (List.length ctx) 255 # SLH-DSA parameter-set validity / family side condition
+LinkedArm.Sha2PureNativeSession.run_eq :: fits : instLTNat.lt (instHAdd.hAdd (instHAdd.hAdd 2 (List.length ctx)) (List.length msg)) (instHPow.hPow 2 63) # input/output byte-length or alignment side condition
+
+# LinkedArm.Sha2PureNativeSession.public_run_eq (4 premises)
+LinkedArm.Sha2PureNativeSession.public_run_eq :: sizes : And (Eq (List.length sec) (LinkedArm.Sha2PureNativeSession.params s).n) (And (Eq (List.length prf) (LinkedArm.Sha2PureNativeSession.params s).n) (Eq (List.length seed) (LinkedArm.Sha2PureNativeSession.params s).n)) # input/output byte-length or alignment side condition
+LinkedArm.Sha2PureNativeSession.public_run_eq :: rnd : Ne m LinkedArm.PureNativeSession.Signing.deterministic → Eq (List.length supplied) (LinkedArm.Sha2PureNativeSession.params s).n # input/output byte-length or alignment side condition
+LinkedArm.Sha2PureNativeSession.public_run_eq :: valid : instLENat.le (List.length ctx) 255 # SLH-DSA parameter-set validity / family side condition
+LinkedArm.Sha2PureNativeSession.public_run_eq :: fits : instLTNat.lt (instHAdd.hAdd (instHAdd.hAdd 2 (List.length ctx)) (List.length msg)) (instHPow.hPow 2 63) # input/output byte-length or alignment side condition
+
+# LinkedArm.Signer.successful_roundtrip (30 premises)
+LinkedArm.Signer.successful_roundtrip :: row : List.instMembership.mem LinkedArm.Signer.parameterSets p # SLH-DSA parameter-set validity / family side condition
+LinkedArm.Signer.successful_roundtrip :: sizes : And (Eq (List.length secret) p.n) (And (Eq (List.length prf) p.n) (Eq (List.length seed) p.n)) # input/output byte-length or alignment side condition
+LinkedArm.Signer.successful_roundtrip :: valid : instLENat.le (List.length ctx) 255 # SLH-DSA parameter-set validity / family side condition
+LinkedArm.Signer.successful_roundtrip :: key.tree : LinkedArm.Signer.Node p secret seed (let __src := Spec.Adrs.zero; { layer := instHSub.hSub p.d 1, tree := __src.tree, typ := __src.typ, keypair := __src.keypair, word2 := __src.word2, word3 := __src.word3 }) 0 p.hp self.root # XMSS node / authentication-path node contract (Node)
+LinkedArm.Signer.successful_roundtrip :: key.secretBytes : Eq sk (instHAppendOfAppend.hAppend (instHAppendOfAppend.hAppend (instHAppendOfAppend.hAppend secret prf) seed) self.root) # output byte-layout / serialization concatenation contract
+LinkedArm.Signer.successful_roundtrip :: key.publicBytes : Eq pk (instHAppendOfAppend.hAppend seed self.root) # output byte-layout / serialization concatenation contract
+LinkedArm.Signer.successful_roundtrip :: sign.randomness : Eq self.r (LinkedArm.Signer.sponge self.scratch (instHAppendOfAppend.hAppend (instHAppendOfAppend.hAppend (Spec.block p sk 1) random) msg) p.n) # SHAKE256 sponge contract (PRF_msg / H_msg)
+LinkedArm.Signer.successful_roundtrip :: sign.digest_eq : Eq self.digest (LinkedArm.Signer.sponge self.scratch (instHAppendOfAppend.hAppend (instHAppendOfAppend.hAppend (instHAppendOfAppend.hAppend self.r (Spec.block p sk 2)) (Spec.block p sk 3)) msg) p.m) # SHAKE256 sponge contract (PRF_msg / H_msg)
+LinkedArm.Signer.successful_roundtrip :: sign.decode : Eq self.digits (Spec.base2b (List.take p.mdBytes self.digest) p.a p.k) # FORS base_2^b digit decoding contract (base2b)
+LinkedArm.Signer.successful_roundtrip :: sign.forest_sig : Eq self.sigFors (LinkedArm.Signer.forsRows p self.digits (Spec.block p sk 0) (Spec.block p sk 2) (LinkedArm.Signer.forsAddress p self.digest)) # FORS signature generation contract (forsRows)
+LinkedArm.Signer.successful_roundtrip :: sign.forest_pk : Eq self.pkFors (LinkedArm.Signer.forsRoots p self.digits self.sigFors (Spec.block p sk 2) (LinkedArm.Signer.forsAddress p self.digest)) # FORS public-key recovery contract (forsRoots)
+LinkedArm.Signer.successful_roundtrip :: sign.layer_calls.sign.wots_eq : Eq self.wots (Spec.wotsSign p msg sk pk (let __src := a.setTypeAndClear Spec.WOTS_HASH; { layer := __src.layer, tree := __src.tree, typ := __src.typ, keypair := i, word2 := __src.word2, word3 := __src.word3 })) # WOTS+ signature contract (wotsSign)
+LinkedArm.Signer.successful_roundtrip :: sign.layer_calls.sign.auth_eq : LinkedArm.Signer.Node p sk pk a (instHXorOfXorOp.hXor (instHDiv.hDiv i (instHPow.hPow 2 j)) 1) j (self.auth j) # XMSS node / authentication-path node contract (Node)
+LinkedArm.Signer.successful_roundtrip :: sign.layer_calls.sign.layout : Eq out (instHAppendOfAppend.hAppend self.wots (List.flatMap self.auth (List.range p.hp))) # output byte-layout / serialization concatenation contract
+LinkedArm.Signer.successful_roundtrip :: sign.layer_calls.recover.wots_eq : Eq self.leaf (Spec.wotsPkFromSig p (List.take (instHMul.hMul p.len p.n) sig) msg pk (let __src := a.setTypeAndClear Spec.WOTS_HASH; { layer := __src.layer, tree := __src.tree, typ := __src.typ, keypair := i, word2 := __src.word2, word3 := __src.word3 })) # WOTS+ public-key recovery contract (wotsPkFromSig)
+LinkedArm.Signer.successful_roundtrip :: sign.layer_calls.recover.path.initial : Eq (self.state 0) { fst := leaf, snd := i } # XMSS Merkle path-climbing initial leaf state contract
+LinkedArm.Signer.successful_roundtrip :: sign.layer_calls.recover.path.step : Eq (self.state (instHAdd.hAdd j 1)) (LinkedArm.Signer.parent p pk auth i a (self.state j) j) # XMSS Merkle parent-hash step contract
+LinkedArm.Signer.successful_roundtrip :: sign.layer_calls.recover.path.last : Eq out (self.state p.hp).fst # XMSS Merkle recovered root output contract
+LinkedArm.Signer.successful_roundtrip :: sign.layout : Eq out (instHAppendOfAppend.hAppend (instHAppendOfAppend.hAppend self.r self.sigFors) (LinkedArm.Signer.afterLayers p self.layers { fst := List.nil, snd := { fst := self.pkFors, snd := { fst := Spec.digestTree p self.digest, snd := Spec.digestLeaf p self.digest } } } p.d).fst) # output byte-layout / serialization concatenation contract
+LinkedArm.Signer.successful_roundtrip :: verify : LinkedArm.Signer.VerifyTrace p (Spec.withContext msg ctx) sig pk verdict # verification trace contract (VerifyTrace)
+LinkedArm.Signer.successful_roundtrip :: verify.body.digest_eq : Eq self.digest (Spec.Hmsg p (List.take p.n sig) (Spec.block p pk 0) (Spec.block p pk 1) msg) # H_msg message-digest contract (Spec.Hmsg)
+LinkedArm.Signer.successful_roundtrip :: verify.body.indices : Eq self.digits (Spec.base2b (List.take p.mdBytes self.digest) p.a p.k) # FORS base_2^b digit decoding contract (base2b)
+LinkedArm.Signer.successful_roundtrip :: verify.body.forest : Eq self.forsRoot (LinkedArm.Signer.forsRoots p self.digits (List.take p.forsSigBytes (List.drop p.n sig)) (Spec.block p pk 0) (LinkedArm.Signer.forsAddress p self.digest)) # FORS public-key recovery contract (forsRoots)
+LinkedArm.Signer.successful_roundtrip :: verify.body.layers.start : Eq (self.states 0) initial # hypertree verification initial layer-state contract
+LinkedArm.Signer.successful_roundtrip :: verify.body.layers.recover.wots_eq : Eq self.leaf (Spec.wotsPkFromSig p (List.take (instHMul.hMul p.len p.n) sig) msg pk (let __src := a.setTypeAndClear Spec.WOTS_HASH; { layer := __src.layer, tree := __src.tree, typ := __src.typ, keypair := i, word2 := __src.word2, word3 := __src.word3 })) # WOTS+ public-key recovery contract (wotsPkFromSig)
+LinkedArm.Signer.successful_roundtrip :: verify.body.layers.recover.path.initial : Eq (self.state 0) { fst := leaf, snd := i } # XMSS Merkle path-climbing initial leaf state contract
+LinkedArm.Signer.successful_roundtrip :: verify.body.layers.recover.path.step : Eq (self.state (instHAdd.hAdd j 1)) (LinkedArm.Signer.parent p pk auth i a (self.state j) j) # XMSS Merkle parent-hash step contract
+LinkedArm.Signer.successful_roundtrip :: verify.body.layers.recover.path.last : Eq out (self.state p.hp).fst # XMSS Merkle recovered root output contract
+LinkedArm.Signer.successful_roundtrip :: verify.body.layers.coords : Eq (self.states (instHAdd.hAdd j 1)).snd { fst := instHShiftRightOfShiftRight.hShiftRight (self.states j).snd.fst p.hp, snd := instHMod.hMod (self.states j).snd.fst (instHPow.hPow 2 p.hp) } # hypertree layer tree/leaf coordinate shift contract
+LinkedArm.Signer.successful_roundtrip :: verify.body.result : Eq verdict (List.instBEq.beq (self.layers.states p.d).fst (Spec.block p pk 1)) # final public-root comparison verdict contract
+
+# LinkedArm.Signer.Sha2.successful_roundtrip (34 premises)
+LinkedArm.Signer.Sha2.successful_roundtrip :: row : List.instMembership.mem (List.cons Spec.sha2_128s (List.cons Spec.sha2_128f (List.cons Spec.sha2_192s (List.cons Spec.sha2_192f (List.cons Spec.sha2_256s (List.cons Spec.sha2_256f List.nil)))))) p # SLH-DSA parameter-set validity / family side condition
+LinkedArm.Signer.Sha2.successful_roundtrip :: sizes : And (Eq (List.length secret) p.n) (And (Eq (List.length prf) p.n) (Eq (List.length seed) p.n)) # input/output byte-length or alignment side condition
+LinkedArm.Signer.Sha2.successful_roundtrip :: valid : instLENat.le (List.length ctx) 255 # SLH-DSA parameter-set validity / family side condition
+LinkedArm.Signer.Sha2.successful_roundtrip :: key.tree : LinkedArm.Signer.Node p secret seed (let __src := Spec.Adrs.zero; { layer := instHSub.hSub p.d 1, tree := __src.tree, typ := __src.typ, keypair := __src.keypair, word2 := __src.word2, word3 := __src.word3 }) 0 p.hp self.root # XMSS node / authentication-path node contract (Node)
+LinkedArm.Signer.Sha2.successful_roundtrip :: key.secretBytes : Eq sk (instHAppendOfAppend.hAppend (instHAppendOfAppend.hAppend (instHAppendOfAppend.hAppend secret prf) seed) self.root) # output byte-layout / serialization concatenation contract
+LinkedArm.Signer.Sha2.successful_roundtrip :: key.publicBytes : Eq pk (instHAppendOfAppend.hAppend seed self.root) # output byte-layout / serialization concatenation contract
+LinkedArm.Signer.Sha2.successful_roundtrip :: sign.hashes.keySize : instLENat.le (List.length (Spec.block p sk 1)) (LinkedArm.Signer.Sha2.blockSize✝ p) # SHA-2 HMAC key length bound (<= hash block size)
+LinkedArm.Signer.Sha2.successful_roundtrip :: sign.hashes.ipad : Eq self.inner (LinkedArm.Signer.Sha2.sha✝ p (instHAppendOfAppend.hAppend (List.map (fun x ↦ instHXorOfXorOp.hXor x (BitVec.ofNat 8 54)) (LinkedArm.Signer.Sha2.keyPad✝ p (Spec.block p sk 1))) (instHAppendOfAppend.hAppend random msg))) # SHA-2 HMAC inner-pad hash contract (PRF_msg)
+LinkedArm.Signer.Sha2.successful_roundtrip :: sign.hashes.opad : Eq r (List.take p.n (LinkedArm.Signer.Sha2.sha✝ p (instHAppendOfAppend.hAppend (List.map (fun x ↦ instHXorOfXorOp.hXor x (BitVec.ofNat 8 92)) (LinkedArm.Signer.Sha2.keyPad✝ p (Spec.block p sk 1))) self.inner))) # SHA-2 HMAC outer-pad hash contract (PRF_msg)
+LinkedArm.Signer.Sha2.successful_roundtrip :: sign.hashes.firstHash : Eq self.first (LinkedArm.Signer.Sha2.sha✝ p (instHAppendOfAppend.hAppend (instHAppendOfAppend.hAppend (instHAppendOfAppend.hAppend r (Spec.block p sk 2)) (Spec.block p sk 3)) msg)) # SHA-2 H_msg initial digest contract
+LinkedArm.Signer.Sha2.successful_roundtrip :: sign.hashes.counter : Eq (self.counters i) (LinkedArm.Signer.Sha2.sha✝ p (instHAppendOfAppend.hAppend (instHAppendOfAppend.hAppend (instHAppendOfAppend.hAppend r (Spec.block p sk 2)) self.first) (Spec.toByte i 4))) # SHA-2 MGF1 counter block hash contract (H_msg)
+LinkedArm.Signer.Sha2.successful_roundtrip :: sign.hashes.output : Eq digest (List.take p.m (List.flatMap self.counters (List.range (instHDiv.hDiv (instHSub.hSub (instHAdd.hAdd p.m (instHDiv.hDiv (LinkedArm.Signer.Sha2.blockSize✝ p) 2)) 1) (instHDiv.hDiv (LinkedArm.Signer.Sha2.blockSize✝ p) 2))))) # SHA-2 MGF1 concatenated digest truncation contract (H_msg)
+LinkedArm.Signer.Sha2.successful_roundtrip :: sign.decode : Eq self.digits (Spec.base2b (List.take p.mdBytes self.digest) p.a p.k) # FORS base_2^b digit decoding contract (base2b)
+LinkedArm.Signer.Sha2.successful_roundtrip :: sign.forest : Eq self.forsSig (LinkedArm.Signer.forsRows p self.digits (Spec.block p sk 0) (Spec.block p sk 2) (LinkedArm.Signer.forsAddress p self.digest)) # FORS signature generation contract (forsRows)
+LinkedArm.Signer.Sha2.successful_roundtrip :: sign.recovery : Eq self.forsPk (LinkedArm.Signer.forsRoots p self.digits self.forsSig (Spec.block p sk 2) (LinkedArm.Signer.forsAddress p self.digest)) # FORS public-key recovery contract (forsRoots)
+LinkedArm.Signer.Sha2.successful_roundtrip :: sign.calls.sign.wots_eq : Eq self.wots (Spec.wotsSign p msg sk pk (let __src := a.setTypeAndClear Spec.WOTS_HASH; { layer := __src.layer, tree := __src.tree, typ := __src.typ, keypair := i, word2 := __src.word2, word3 := __src.word3 })) # WOTS+ signature contract (wotsSign)
+LinkedArm.Signer.Sha2.successful_roundtrip :: sign.calls.sign.auth_eq : LinkedArm.Signer.Node p sk pk a (instHXorOfXorOp.hXor (instHDiv.hDiv i (instHPow.hPow 2 j)) 1) j (self.auth j) # XMSS node / authentication-path node contract (Node)
+LinkedArm.Signer.Sha2.successful_roundtrip :: sign.calls.sign.layout : Eq out (instHAppendOfAppend.hAppend self.wots (List.flatMap self.auth (List.range p.hp))) # output byte-layout / serialization concatenation contract
+LinkedArm.Signer.Sha2.successful_roundtrip :: sign.calls.recover.wots_eq : Eq self.leaf (Spec.wotsPkFromSig p (List.take (instHMul.hMul p.len p.n) sig) msg pk (let __src := a.setTypeAndClear Spec.WOTS_HASH; { layer := __src.layer, tree := __src.tree, typ := __src.typ, keypair := i, word2 := __src.word2, word3 := __src.word3 })) # WOTS+ public-key recovery contract (wotsPkFromSig)
+LinkedArm.Signer.Sha2.successful_roundtrip :: sign.calls.recover.path.initial : Eq (self.state 0) { fst := leaf, snd := i } # XMSS Merkle path-climbing initial leaf state contract
+LinkedArm.Signer.Sha2.successful_roundtrip :: sign.calls.recover.path.step : Eq (self.state (instHAdd.hAdd j 1)) (LinkedArm.Signer.parent p pk auth i a (self.state j) j) # XMSS Merkle parent-hash step contract
+LinkedArm.Signer.Sha2.successful_roundtrip :: sign.calls.recover.path.last : Eq out (self.state p.hp).fst # XMSS Merkle recovered root output contract
+LinkedArm.Signer.Sha2.successful_roundtrip :: sign.output : Eq out (instHAppendOfAppend.hAppend (instHAppendOfAppend.hAppend self.r self.forsSig) (LinkedArm.Signer.afterLayers p self.layers { fst := List.nil, snd := { fst := self.forsPk, snd := { fst := Spec.digestTree p self.digest, snd := Spec.digestLeaf p self.digest } } } p.d).fst) # output byte-layout / serialization concatenation contract
+LinkedArm.Signer.Sha2.successful_roundtrip :: verify : LinkedArm.Signer.VerifyTrace p (Spec.withContext msg ctx) sig pk verdict # verification trace contract (VerifyTrace)
+LinkedArm.Signer.Sha2.successful_roundtrip :: verify.body.digest_eq : Eq self.digest (Spec.Hmsg p (List.take p.n sig) (Spec.block p pk 0) (Spec.block p pk 1) msg) # H_msg message-digest contract (Spec.Hmsg)
+LinkedArm.Signer.Sha2.successful_roundtrip :: verify.body.indices : Eq self.digits (Spec.base2b (List.take p.mdBytes self.digest) p.a p.k) # FORS base_2^b digit decoding contract (base2b)
+LinkedArm.Signer.Sha2.successful_roundtrip :: verify.body.forest : Eq self.forsRoot (LinkedArm.Signer.forsRoots p self.digits (List.take p.forsSigBytes (List.drop p.n sig)) (Spec.block p pk 0) (LinkedArm.Signer.forsAddress p self.digest)) # FORS public-key recovery contract (forsRoots)
+LinkedArm.Signer.Sha2.successful_roundtrip :: verify.body.layers.start : Eq (self.states 0) initial # hypertree verification initial layer-state contract
+LinkedArm.Signer.Sha2.successful_roundtrip :: verify.body.layers.recover.wots_eq : Eq self.leaf (Spec.wotsPkFromSig p (List.take (instHMul.hMul p.len p.n) sig) msg pk (let __src := a.setTypeAndClear Spec.WOTS_HASH; { layer := __src.layer, tree := __src.tree, typ := __src.typ, keypair := i, word2 := __src.word2, word3 := __src.word3 })) # WOTS+ public-key recovery contract (wotsPkFromSig)
+LinkedArm.Signer.Sha2.successful_roundtrip :: verify.body.layers.recover.path.initial : Eq (self.state 0) { fst := leaf, snd := i } # XMSS Merkle path-climbing initial leaf state contract
+LinkedArm.Signer.Sha2.successful_roundtrip :: verify.body.layers.recover.path.step : Eq (self.state (instHAdd.hAdd j 1)) (LinkedArm.Signer.parent p pk auth i a (self.state j) j) # XMSS Merkle parent-hash step contract
+LinkedArm.Signer.Sha2.successful_roundtrip :: verify.body.layers.recover.path.last : Eq out (self.state p.hp).fst # XMSS Merkle recovered root output contract
+LinkedArm.Signer.Sha2.successful_roundtrip :: verify.body.layers.coords : Eq (self.states (instHAdd.hAdd j 1)).snd { fst := instHShiftRightOfShiftRight.hShiftRight (self.states j).snd.fst p.hp, snd := instHMod.hMod (self.states j).snd.fst (instHPow.hPow 2 p.hp) } # hypertree layer tree/leaf coordinate shift contract
+LinkedArm.Signer.Sha2.successful_roundtrip :: verify.body.result : Eq verdict (List.instBEq.beq (self.layers.states p.d).fst (Spec.block p pk 1)) # final public-root comparison verdict contract
+
+# LinkedArm.Signer.session_iff (3 premises)
+LinkedArm.Signer.session_iff :: set : Or (List.instMembership.mem LinkedArm.Signer.parameterSets p) (List.instMembership.mem LinkedArm.Signer.sha2ParameterSets p) # SLH-DSA parameter-set validity / family side condition
+LinkedArm.Signer.session_iff :: sizes : And (Eq (List.length secret) p.n) (And (Eq (List.length prf) p.n) (Eq (List.length seed) p.n)) # input/output byte-length or alignment side condition
+LinkedArm.Signer.session_iff :: valid : instLENat.le (List.length ctx) 255 # SLH-DSA parameter-set validity / family side condition
+
+# LinkedArm.Digest.hashFields_eq (4 premises)
+LinkedArm.Digest.hashFields_eq :: correct : ∀ (a : Spec.Keccak.State), Eq (permutation a) (Spec.Keccak.permute a) # Keccak-f[1600] permutation contract (Keccak.permute)
+LinkedArm.Digest.hashFields_eq :: step : ∀ (pre field : Spec.Bytes), instLTNat.lt (List.length field) (instHPow.hPow 2 63) → Eq (Array.size (List.foldl Spec.Keccak.feed Spec.Keccak.initial pre).fst) 25 → instLTNat.lt (List.foldl Spec.Keccak.feed Spec.Keccak.initial pre).snd 136 → Eq (absorb (List.foldl Spec.Keccak.feed Spec.Keccak.initial pre) field) (List.foldl Spec.Keccak.feed Spec.Keccak.initial (instHAppendOfAppend.hAppend pre field)) # SHAKE256 sponge absorb contract (Keccak.feed)
+LinkedArm.Digest.hashFields_eq :: short : ∀ (field : Spec.Bytes), List.instMembership.mem fields field → instLTNat.lt (List.length field) (instHPow.hPow 2 63) # input/output byte-length or alignment side condition
+LinkedArm.Digest.hashFields_eq :: bound : instLENat.le n 136 # input/output byte-length or alignment side condition
+
+# LinkedArm.Digest.hmsg_eq (3 premises)
+LinkedArm.Digest.hmsg_eq :: habs : ∀ (pre b : Spec.Bytes), Eq (absorb (List.foldl Spec.Keccak.feed Spec.Keccak.initial pre) b) (List.foldl Spec.Keccak.feed Spec.Keccak.initial (instHAppendOfAppend.hAppend pre b)) # SHAKE256 sponge absorb contract (Keccak.feed)
+LinkedArm.Digest.hmsg_eq :: hf : Eq p.family Spec.HashFamily.shake # SLH-DSA parameter-set validity / family side condition
+LinkedArm.Digest.hmsg_eq :: hn : instLENat.le p.m 136 # input/output byte-length or alignment side condition
+
+# Spec.Keccak.ArmRateBlocks.foldWords (4 premises)
+Spec.Keccak.ArmRateBlocks.foldWords :: linked : ∀ (a : Spec.Keccak.State), Eq (keccak a) (Spec.Keccak.permute a) # Keccak-f[1600] permutation contract (Keccak.permute)
+Spec.Keccak.ArmRateBlocks.foldWords :: width : ∀ (w : Spec.Bytes), List.instMembership.mem words w → Eq (List.length w) 8 # input/output byte-length or alignment side condition
+Spec.Keccak.ArmRateBlocks.foldWords :: size : Eq (Array.size a) 25 # input/output byte-length or alignment side condition
+Spec.Keccak.ArmRateBlocks.foldWords :: hi : instLTNat.lt i 17 # input/output byte-length or alignment side condition
+
+# Spec.AppleChainScheduler.every_sha256_result (2 premises)
+Spec.AppleChainScheduler.every_sha256_result :: exec : Spec.AppleChainScheduler.Execution (Spec.AppleChainScheduler.sha256Round n seedState) input final # SHA-256 batch-chain scheduler execution trace contract
+Spec.AppleChainScheduler.every_sha256_result :: doneWork : Eq (Spec.AppleChainScheduler.budget final) 0 # SHA-256 batch-chain scheduler zero-remaining-work termination state
+
+# Spec.AppleChainScheduler.termination_and_outputs (1 premises)
+Spec.AppleChainScheduler.termination_and_outputs :: progress : ∀ (a : List (Spec.AppleChainScheduler.Job α)), instLTNat.lt 0 (Spec.AppleChainScheduler.budget a) → Exists fun b ↦ Spec.AppleChainScheduler.Sweep r Bool.true a b # SHA-256 batch-chain scheduler positive-work progress contract
+
+# === lean-hw/ hardware SHA-2 driver theorems ===
+
+# slhdsa.hw_compress_spec (1 premises)
+slhdsa.hw_compress_spec :: hoff : instLENat.le (instHAdd.hAdd (Aeneas.Std.UScalar.val off) 64) data.length # hardware kernel slice-bounds / hash-length side condition
+
+# slhdsa.compress_spec (1 premises)
+slhdsa.compress_spec :: hoff : instLENat.le (instHAdd.hAdd (Aeneas.Std.UScalar.val off) 64) data.length # hardware kernel slice-bounds / hash-length side condition
+
+# slhdsa.hw_compress_block_spec (1 premises)
+slhdsa.hw_compress_block_spec :: hw : Eq Arm.haveSha2 Bool.true # SHA-256 hardware instruction availability guard (modeled ARMv8 SHA2)
+
+# slhdsa.chain_blocks_spec (3 premises)
+slhdsa.chain_blocks_spec :: hN : instLENat.le (Aeneas.Std.UScalar.val N) 32 # hardware kernel slice-bounds / hash-length side condition
+slhdsa.chain_blocks_spec :: hs : instLENat.le blocks.length start.length # hardware kernel slice-bounds / hash-length side condition
+slhdsa.chain_blocks_spec :: he : instLENat.le blocks.length «end».length # hardware kernel slice-bounds / hash-length side condition
+
+# slhdsa.hw_chain_all_spec (4 premises)
+slhdsa.hw_chain_all_spec :: hw : Eq Arm.haveSha2 Bool.true # SHA-256 hardware instruction availability guard (modeled ARMv8 SHA2)
+slhdsa.hw_chain_all_spec :: hN : slhdsa.KN (Aeneas.Std.UScalar.val N) # hardware kernel slice-bounds / hash-length side condition
+slhdsa.hw_chain_all_spec :: hs : instLENat.le blocks.length start.length # hardware kernel slice-bounds / hash-length side condition
+slhdsa.hw_chain_all_spec :: he : instLENat.le blocks.length «end».length # hardware kernel slice-bounds / hash-length side condition
+
+# slhdsa.hw_compress512_spec (1 premises)
+slhdsa.hw_compress512_spec :: hoff : instLENat.le (instHAdd.hAdd (Aeneas.Std.UScalar.val off) 128) data.length # hardware kernel slice-bounds / hash-length side condition
+
+# slhdsa.S512.compress_spec (1 premises)
+slhdsa.S512.compress_spec :: hoff : instLENat.le (instHAdd.hAdd (Aeneas.Std.UScalar.val off) 128) data.length # hardware kernel slice-bounds / hash-length side condition
+
+# slhdsa.hw_compress_block512_spec (1 premises)
+slhdsa.hw_compress_block512_spec :: hw : Eq Arm.haveSha512 Bool.true # SHA-512 hardware instruction availability guard (modeled ARMv8 SHA512)

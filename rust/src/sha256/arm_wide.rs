@@ -45,7 +45,7 @@ kernel! {
         let xb = if N == 16 {
             vdupq_n_u32(0)
         } else if N == 24 {
-            let lo = vld1_u8(src.as_ptr().add(16));
+            let lo = vld1_u8(src[16..24].as_ptr());
             vreinterpretq_u32_u8(vrev32q_u8(vcombine_u8(lo, vdup_n_u8(0))))
         } else {
             arm::load_be(src, 16)

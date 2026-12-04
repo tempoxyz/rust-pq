@@ -33,3 +33,16 @@ python3 gen/start_lean.py $E 24     # and 32
   seed length. The script regenerates each instance's `Code` and `Loops` modules, then copies
   `Start16{,Mid,Top,Ok}.lean` with every address in the function moved and the seed length set
   to N.
+
+## `hash::thash::<N>` (N = 24, 32)
+
+```sh
+python3 gen/thash_lean.py $E 24     # and 32
+```
+
+`thash_lean.py` writes `ThashN{Code,Loops,Sq,,Ok}.lean`. The `<24>` and `<32>` instances share
+one layout (a 496-byte frame: saved registers, the output buffer, the sponge copy, the sponge,
+for `<24>` an 8-byte pad), so the whole proof is one template. Their differences are parameters:
+the sponge offset, the buffer offset, and how the buffer is zeroed (three `xzr` word stores for
+`<24>`; two `stp q0, q0` for `<32>`, which the stepper splits into 64-bit cells). The squeeze
+starts at rate position 0 with N < 136, so it is unrolled: every branch is decided by the stepper.

@@ -16,3 +16,5 @@ import Harness.Shake.Start24Ok
 import Harness.Shake.Start32Ok
 import Harness.Shake.Thash16
 import Harness.Shake.Thash16Ok
+import Harness.Shake.Thash24Ok
+import Harness.Shake.Thash32Ok

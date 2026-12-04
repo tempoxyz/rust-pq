@@ -226,7 +226,7 @@ def sha512.K : Array Std.U64 80#usize :=
     ]
 
 /-- [slhdsa::sha512::hw::compress_block]: loop body 0:
-    Source: 'src/sha512.rs', lines 380:12-400:13 -/
+    Source: 'src/sha512.rs', lines 381:12-401:13 -/
 @[rust_loop_body]
 def sha512.hw.compress_block_loop.body
   (m : Array core.core_arch.arm_shared.neon.uint64x2_t 8#usize)
@@ -284,7 +284,7 @@ def sha512.hw.compress_block_loop.body
   else ok (done (ab, cd, ef, gh))
 
 /-- [slhdsa::sha512::hw::compress_block]: loop 0:
-    Source: 'src/sha512.rs', lines 380:12-400:13 -/
+    Source: 'src/sha512.rs', lines 381:12-401:13 -/
 @[rust_loop]
 def sha512.hw.compress_block_loop
   (m : Array core.core_arch.arm_shared.neon.uint64x2_t 8#usize)
@@ -303,7 +303,7 @@ def sha512.hw.compress_block_loop
     (m, ab, cd, ef, gh, i)
 
 /-- [slhdsa::sha512::hw::compress_block]:
-    Source: 'src/sha512.rs', lines 360:8-404:9 -/
+    Source: 'src/sha512.rs', lines 361:8-405:9 -/
 def sha512.hw.compress_block
   (state : Array Std.U64 8#usize) (block : Array Std.U8 128#usize) :
   Result (Array Std.U64 8#usize)
@@ -353,7 +353,7 @@ def sha512.hw.compress_block
   ok (Array.make 8#usize [ i, i1, i2, i3, i4, i5, i6, i7 ])
 
 /-- [slhdsa::sha512::hw::compress]:
-    Source: 'src/sha512.rs', lines 346:4-355:5
+    Source: 'src/sha512.rs', lines 347:4-356:5
     Visibility: public -/
 def sha512.hw.compress
   (state : Array Std.U64 8#usize) (data : Slice Std.U8) (off : Std.Usize) :
@@ -638,7 +638,7 @@ def sha256.K : Array Std.U32 64#usize :=
     ]
 
 /-- [slhdsa::sha256::hw::compress_block]: loop body 0:
-    Source: 'src/sha256.rs', lines 417:12-428:13 -/
+    Source: 'src/sha256.rs', lines 419:12-430:13 -/
 @[rust_loop_body]
 def sha256.hw.compress_block_loop.body
   (abcd : core.core_arch.arm_shared.neon.uint32x4_t)
@@ -682,7 +682,7 @@ def sha256.hw.compress_block_loop.body
   else ok (done (abcd, efgh))
 
 /-- [slhdsa::sha256::hw::compress_block]: loop 0:
-    Source: 'src/sha256.rs', lines 417:12-428:13 -/
+    Source: 'src/sha256.rs', lines 419:12-430:13 -/
 @[rust_loop]
 def sha256.hw.compress_block_loop
   (abcd : core.core_arch.arm_shared.neon.uint32x4_t)
@@ -698,7 +698,7 @@ def sha256.hw.compress_block_loop
     (abcd, efgh, m, i)
 
 /-- [slhdsa::sha256::hw::compress_block]:
-    Source: 'src/sha256.rs', lines 406:8-430:9 -/
+    Source: 'src/sha256.rs', lines 408:8-432:9 -/
 def sha256.hw.compress_block
   (state : Array Std.U32 8#usize) (block : Array Std.U8 64#usize) :
   Result (Array Std.U32 8#usize)
@@ -723,7 +723,7 @@ def sha256.hw.compress_block
   sha256.hw.arm.store_words uxt uxt1
 
 /-- [slhdsa::sha256::hw::compress]:
-    Source: 'src/sha256.rs', lines 391:4-400:5
+    Source: 'src/sha256.rs', lines 393:4-402:5
     Visibility: public -/
 def sha256.hw.compress
   (state : Array Std.U32 8#usize) (data : Slice Std.U8) (off : Std.Usize) :
@@ -1058,7 +1058,7 @@ def hash.pair_block
   Array.update blk5 63#usize i7
 
 /-- [slhdsa::sha512::digest]: loop body 0:
-    Source: 'src/sha512.rs', lines 152:4-163:5
+    Source: 'src/sha512.rs', lines 153:4-164:5
     Visibility: public -/
 @[rust_loop_body]
 def sha512.digest_loop.body
@@ -1106,7 +1106,7 @@ def sha512.digest_loop.body
   else ok (done out)
 
 /-- [slhdsa::sha512::digest]: loop 0:
-    Source: 'src/sha512.rs', lines 152:4-163:5
+    Source: 'src/sha512.rs', lines 153:4-164:5
     Visibility: public -/
 @[rust_loop]
 def sha512.digest_loop
@@ -1119,7 +1119,7 @@ def sha512.digest_loop
     (out, i)
 
 /-- [slhdsa::sha512::digest]:
-    Source: 'src/sha512.rs', lines 149:0-165:1
+    Source: 'src/sha512.rs', lines 150:0-166:1
     Visibility: public -/
 def sha512.digest
   (state : Array Std.U64 8#usize) : Result (Array Std.U8 64#usize) := do
@@ -1142,7 +1142,7 @@ def hash.trunc512
   ok (to_slice_mut_back s2)
 
 /-- [slhdsa::sha256::digest]: loop body 0:
-    Source: 'src/sha256.rs', lines 132:4-139:5
+    Source: 'src/sha256.rs', lines 134:4-141:5
     Visibility: public -/
 @[rust_loop_body]
 def sha256.digest_loop.body
@@ -1174,7 +1174,7 @@ def sha256.digest_loop.body
   else ok (done out)
 
 /-- [slhdsa::sha256::digest]: loop 0:
-    Source: 'src/sha256.rs', lines 132:4-139:5
+    Source: 'src/sha256.rs', lines 134:4-141:5
     Visibility: public -/
 @[rust_loop]
 def sha256.digest_loop
@@ -1187,7 +1187,7 @@ def sha256.digest_loop
     (out, i)
 
 /-- [slhdsa::sha256::digest]:
-    Source: 'src/sha256.rs', lines 129:0-141:1
+    Source: 'src/sha256.rs', lines 131:0-143:1
     Visibility: public -/
 def sha256.digest
   (state : Array Std.U32 8#usize) : Result (Array Std.U8 32#usize) := do
@@ -1284,7 +1284,7 @@ def xmss.hash2
 @[global_simps, irreducible] def params.LEN2 : Std.Usize := 3#usize
 
 /-- [slhdsa::sha256::hw::advanced]:
-    Source: 'src/sha256.rs', lines 814:4-816:5 -/
+    Source: 'src/sha256.rs', lines 816:4-818:5 -/
 def sha256.hw.advanced
   (slot : sha256.hw.Slot) (x : core.core_arch.arm_shared.neon.uint32x4_t)
   (xb : core.core_arch.arm_shared.neon.uint32x4_t) (steps : Std.U32) :
@@ -1294,13 +1294,13 @@ def sha256.hw.advanced
   ok { slot with x, xb, t := i }
 
 /-- [slhdsa::sha256::hw::LOW2]
-    Source: 'src/sha256.rs', lines 496:4-496:60 -/
+    Source: 'src/sha256.rs', lines 498:4-498:60 -/
 @[global_simps, irreducible]
 def sha256.hw.LOW2 : Array Std.U32 4#usize :=
   Array.make 4#usize [ 4294967295#u32, 4294967295#u32, 0#u32, 0#u32 ]
 
 /-- [slhdsa::sha256::hw::lane_step]:
-    Source: 'src/sha256.rs', lines 663:8-725:9 -/
+    Source: 'src/sha256.rs', lines 665:8-727:9 -/
 def sha256.hw.lane_step
   (N : Std.Usize) (L : Std.Usize) (J : Std.Usize) (LANE : Std.Usize)
   (abcd0 : core.core_arch.arm_shared.neon.uint32x4_t)
@@ -1482,7 +1482,7 @@ def sha256.hw.lane_step
          ok { s1 with abcd := a2, efgh := a1 }
 
 /-- [slhdsa::sha256::hw::lane_tick]:
-    Source: 'src/sha256.rs', lines 638:8-657:9 -/
+    Source: 'src/sha256.rs', lines 640:8-659:9 -/
 def sha256.hw.lane_tick
   (N : Std.Usize) (L : Std.Usize) (PHASE : Std.Usize) (J : Std.Usize) (LANE :
   Std.Usize) (abcd0 : core.core_arch.arm_shared.neon.uint32x4_t)
@@ -1509,7 +1509,7 @@ def sha256.hw.lane_tick
   else ok s
 
 /-- [slhdsa::sha256::hw::tick]:
-    Source: 'src/sha256.rs', lines 728:8-739:9 -/
+    Source: 'src/sha256.rs', lines 730:8-741:9 -/
 def sha256.hw.tick
   (N : Std.Usize) (L : Std.Usize) (PHASE : Std.Usize) (J : Std.Usize)
   (abcd0 : core.core_arch.arm_shared.neon.uint32x4_t)
@@ -1523,7 +1523,7 @@ def sha256.hw.tick
   sha256.hw.lane_tick N L PHASE J 3#usize abcd0 efgh0 slots p s3
 
 /-- [slhdsa::sha256::hw::period]:
-    Source: 'src/sha256.rs', lines 742:8-764:9 -/
+    Source: 'src/sha256.rs', lines 744:8-766:9 -/
 def sha256.hw.period
   (N : Std.Usize) (L : Std.Usize) (PHASE : Std.Usize)
   (abcd0 : core.core_arch.arm_shared.neon.uint32x4_t)
@@ -1548,7 +1548,7 @@ def sha256.hw.period
   sha256.hw.tick N L PHASE 14#usize abcd0 efgh0 slots p s14
 
 /-- [slhdsa::sha256::hw::run]: loop body 0:
-    Source: 'src/sha256.rs', lines 793:8-796:9 -/
+    Source: 'src/sha256.rs', lines 795:8-798:9 -/
 @[rust_loop_body]
 def sha256.hw.run_loop.body
   (N : Std.Usize) (L : Std.Usize) (slots : Array sha256.hw.Slot 4#usize)
@@ -1566,7 +1566,7 @@ def sha256.hw.run_loop.body
   else ok (done (s, p))
 
 /-- [slhdsa::sha256::hw::run]: loop 0:
-    Source: 'src/sha256.rs', lines 793:8-796:9 -/
+    Source: 'src/sha256.rs', lines 795:8-798:9 -/
 @[rust_loop]
 def sha256.hw.run_loop
   (N : Std.Usize) (L : Std.Usize) (slots : Array sha256.hw.Slot 4#usize)
@@ -1580,7 +1580,7 @@ def sha256.hw.run_loop
     (s, p)
 
 /-- [slhdsa::sha256::hw::run]:
-    Source: 'src/sha256.rs', lines 780:4-810:5 -/
+    Source: 'src/sha256.rs', lines 782:4-812:5 -/
 def sha256.hw.run
   (N : Std.Usize) (L : Std.Usize) (state : Array Std.U32 8#usize)
   (slots : Array sha256.hw.Slot 4#usize) (steps : Std.U32) :
@@ -1701,7 +1701,7 @@ def sha256.hw.run
         else ok slots
 
 /-- [slhdsa::sha256::hw::leave]:
-    Source: 'src/sha256.rs', lines 622:8-632:9 -/
+    Source: 'src/sha256.rs', lines 624:8-634:9 -/
 def sha256.hw.leave
   (N : Std.Usize) (slot : sha256.hw.Slot) (block : Array Std.U8 64#usize) :
   Result (Array Std.U8 64#usize)
@@ -1733,37 +1733,37 @@ def sha256.hw.leave
   ok (to_slice_mut_back s1)
 
 /-- [slhdsa::sha256::hw::MASK1]
-    Source: 'src/sha256.rs', lines 490:4-490:51 -/
+    Source: 'src/sha256.rs', lines 492:4-492:51 -/
 @[global_simps, irreducible]
 def sha256.hw.MASK1 : Array Std.U32 4#usize :=
   Array.make 4#usize [ 4294901760#u32, 0#u32, 0#u32, 0#u32 ]
 
 /-- [slhdsa::sha256::hw::HIGH2]
-    Source: 'src/sha256.rs', lines 497:4-497:61 -/
+    Source: 'src/sha256.rs', lines 499:4-499:61 -/
 @[global_simps, irreducible]
 def sha256.hw.HIGH2 : Array Std.U32 4#usize :=
   Array.make 4#usize [ 0#u32, 0#u32, 4294967295#u32, 4294967295#u32 ]
 
 /-- [slhdsa::sha256::hw::ALL]
-    Source: 'src/sha256.rs', lines 495:4-495:43 -/
+    Source: 'src/sha256.rs', lines 497:4-497:43 -/
 @[global_simps, irreducible]
 def sha256.hw.ALL : Array Std.U32 4#usize :=
   Array.repeat 4#usize 4294967295#u32
 
 /-- [slhdsa::sha256::hw::MASK2_24]
-    Source: 'src/sha256.rs', lines 494:4-494:54 -/
+    Source: 'src/sha256.rs', lines 496:4-496:54 -/
 @[global_simps, irreducible]
 def sha256.hw.MASK2_24 : Array Std.U32 4#usize :=
   Array.make 4#usize [ 0#u32, 0#u32, 0#u32, 65535#u32 ]
 
 /-- [slhdsa::sha256::hw::MASK2]
-    Source: 'src/sha256.rs', lines 492:4-492:71 -/
+    Source: 'src/sha256.rs', lines 494:4-494:71 -/
 @[global_simps, irreducible]
 def sha256.hw.MASK2 : Array Std.U32 4#usize :=
   Array.make 4#usize [ 0#u32, 65535#u32, 4294967295#u32, 4294967295#u32 ]
 
 /-- [slhdsa::sha256::hw::enter]:
-    Source: 'src/sha256.rs', lines 574:8-617:9 -/
+    Source: 'src/sha256.rs', lines 576:8-619:9 -/
 def sha256.hw.enter
   (N : Std.Usize) (state : Array Std.U32 8#usize)
   (block : Array Std.U8 64#usize) (t : Std.U32) («end» : Std.U32)
@@ -1876,21 +1876,21 @@ def sha256.hw.enter
      }, { known := b, head := a, a1 := uxt, e1 := uxt1 })
 
 /-- [slhdsa::sha256::hw::{impl core::clone::Clone for slhdsa::sha256::hw::Slot}::clone]:
-    Source: 'src/sha256.rs', lines 440:13-440:18
+    Source: 'src/sha256.rs', lines 442:13-442:18
     Visibility: public -/
 def sha256.hw.Slot.Insts.CoreCloneClone.clone
   (self : sha256.hw.Slot) : Result sha256.hw.Slot := do
   ok self
 
 /-- Trait implementation: [slhdsa::sha256::hw::{impl core::clone::Clone for slhdsa::sha256::hw::Slot}]
-    Source: 'src/sha256.rs', lines 440:13-440:18 -/
+    Source: 'src/sha256.rs', lines 442:13-442:18 -/
 @[reducible]
 def sha256.hw.Slot.Insts.CoreCloneClone : core.clone.Clone sha256.hw.Slot := {
   clone := sha256.hw.Slot.Insts.CoreCloneClone.clone
 }
 
 /-- [slhdsa::sha256::hw::chain_all]: loop body 1:
-    Source: 'src/sha256.rs', lines 539:16-545:17 -/
+    Source: 'src/sha256.rs', lines 541:16-547:17 -/
 @[rust_loop_body]
 def sha256.hw.chain_all_loop0_loop0.body
   (slots : Array sha256.hw.Slot 4#usize) (n : Std.Usize) (r : Std.U32)
@@ -1909,7 +1909,7 @@ def sha256.hw.chain_all_loop0_loop0.body
   else ok (done r)
 
 /-- [slhdsa::sha256::hw::chain_all]: loop 1:
-    Source: 'src/sha256.rs', lines 539:16-545:17 -/
+    Source: 'src/sha256.rs', lines 541:16-547:17 -/
 @[rust_loop]
 def sha256.hw.chain_all_loop0_loop0
   (slots : Array sha256.hw.Slot 4#usize) (n : Std.Usize) (r : Std.U32)
@@ -1921,7 +1921,7 @@ def sha256.hw.chain_all_loop0_loop0
     (r, j)
 
 /-- [slhdsa::sha256::hw::chain_all]: loop body 2:
-    Source: 'src/sha256.rs', lines 558:16-566:17 -/
+    Source: 'src/sha256.rs', lines 560:16-568:17 -/
 @[rust_loop_body]
 def sha256.hw.chain_all_loop0_loop1.body
   (N : Std.Usize) (n : Std.Usize) (blocks : Slice (Array Std.U8 64#usize))
@@ -1948,7 +1948,7 @@ def sha256.hw.chain_all_loop0_loop1.body
   else ok (done (blocks, slots, k))
 
 /-- [slhdsa::sha256::hw::chain_all]: loop 2:
-    Source: 'src/sha256.rs', lines 558:16-566:17 -/
+    Source: 'src/sha256.rs', lines 560:16-568:17 -/
 @[rust_loop]
 def sha256.hw.chain_all_loop0_loop1
   (N : Std.Usize) (blocks : Slice (Array Std.U8 64#usize))
@@ -1963,7 +1963,7 @@ def sha256.hw.chain_all_loop0_loop1
     (blocks, slots, k, j)
 
 /-- [slhdsa::sha256::hw::chain_all]: loop body 3:
-    Source: 'src/sha256.rs', lines 539:16-545:17 -/
+    Source: 'src/sha256.rs', lines 541:16-547:17 -/
 @[rust_loop_body]
 def sha256.hw.chain_all_loop0_loop2.body
   (slots : Array sha256.hw.Slot 4#usize) (n : Std.Usize) (r : Std.U32)
@@ -1982,7 +1982,7 @@ def sha256.hw.chain_all_loop0_loop2.body
   else ok (done r)
 
 /-- [slhdsa::sha256::hw::chain_all]: loop 3:
-    Source: 'src/sha256.rs', lines 539:16-545:17 -/
+    Source: 'src/sha256.rs', lines 541:16-547:17 -/
 @[rust_loop]
 def sha256.hw.chain_all_loop0_loop2
   (slots : Array sha256.hw.Slot 4#usize) (n : Std.Usize) (r : Std.U32)
@@ -1994,7 +1994,7 @@ def sha256.hw.chain_all_loop0_loop2
     (r, j)
 
 /-- [slhdsa::sha256::hw::chain_all]: loop body 4:
-    Source: 'src/sha256.rs', lines 558:16-566:17 -/
+    Source: 'src/sha256.rs', lines 560:16-568:17 -/
 @[rust_loop_body]
 def sha256.hw.chain_all_loop0_loop3.body
   (N : Std.Usize) (n : Std.Usize) (blocks : Slice (Array Std.U8 64#usize))
@@ -2021,7 +2021,7 @@ def sha256.hw.chain_all_loop0_loop3.body
   else ok (done (blocks, slots, k))
 
 /-- [slhdsa::sha256::hw::chain_all]: loop 4:
-    Source: 'src/sha256.rs', lines 558:16-566:17 -/
+    Source: 'src/sha256.rs', lines 560:16-568:17 -/
 @[rust_loop]
 def sha256.hw.chain_all_loop0_loop3
   (N : Std.Usize) (blocks : Slice (Array Std.U8 64#usize))
@@ -2036,7 +2036,7 @@ def sha256.hw.chain_all_loop0_loop3
     (blocks, slots, k, j)
 
 /-- [slhdsa::sha256::hw::chain_all]: loop body 0:
-    Source: 'src/sha256.rs', lines 524:12-568:13 -/
+    Source: 'src/sha256.rs', lines 526:12-570:13 -/
 @[rust_loop_body]
 def sha256.hw.chain_all_loop0.body
   (N : Std.Usize) (state : Array Std.U32 8#usize) (start : Slice Std.U32)
@@ -2108,7 +2108,7 @@ def sha256.hw.chain_all_loop0.body
       ok (cont (blocks1, slots2, first, k, next))
 
 /-- [slhdsa::sha256::hw::chain_all]: loop 0:
-    Source: 'src/sha256.rs', lines 524:12-568:13 -/
+    Source: 'src/sha256.rs', lines 526:12-570:13 -/
 @[rust_loop]
 def sha256.hw.chain_all_loop0
   (N : Std.Usize) (state : Array Std.U32 8#usize)
@@ -2123,7 +2123,7 @@ def sha256.hw.chain_all_loop0
     (blocks, slots, first, n, next)
 
 /-- [slhdsa::sha256::hw::chain_all]:
-    Source: 'src/sha256.rs', lines 518:8-569:9 -/
+    Source: 'src/sha256.rs', lines 520:8-571:9 -/
 def sha256.hw.chain_all
   (N : Std.Usize) (state : Array Std.U32 8#usize)
   (blocks : Slice (Array Std.U8 64#usize)) (start : Slice Std.U32)
@@ -2152,7 +2152,7 @@ def sha256.hw.chain_all
     { known := false, head := a, a1 := z, e1 := z } 0#usize 0#usize
 
 /-- [slhdsa::sha256::hw::chain_blocks]:
-    Source: 'src/sha256.rs', lines 505:4-512:5
+    Source: 'src/sha256.rs', lines 507:4-514:5
     Visibility: public -/
 def sha256.hw.chain_blocks
   (N : Std.Usize) (state : Array Std.U32 8#usize)
@@ -3300,7 +3300,7 @@ def sha512.H0 : Array Std.U64 8#usize :=
     ]
 
 /-- [slhdsa::sha512::pad]: loop body 0:
-    Source: 'src/sha512.rs', lines 136:4-138:5 -/
+    Source: 'src/sha512.rs', lines 137:4-139:5 -/
 @[rust_loop_body]
 def sha512.pad_loop0.body
   (p : alloc.vec.Vec Std.U8) :
@@ -3314,7 +3314,7 @@ def sha512.pad_loop0.body
   else ok (done p)
 
 /-- [slhdsa::sha512::pad]: loop 0:
-    Source: 'src/sha512.rs', lines 136:4-138:5 -/
+    Source: 'src/sha512.rs', lines 137:4-139:5 -/
 @[rust_loop]
 def sha512.pad_loop0
   (p : alloc.vec.Vec Std.U8) : Result (alloc.vec.Vec Std.U8) := do
@@ -3323,7 +3323,7 @@ def sha512.pad_loop0
     p
 
 /-- [slhdsa::sha512::pad]: loop body 1:
-    Source: 'src/sha512.rs', lines 141:4-144:5 -/
+    Source: 'src/sha512.rs', lines 142:4-145:5 -/
 @[rust_loop_body]
 def sha512.pad_loop1.body
   (bitlen : Std.U128) (p : alloc.vec.Vec Std.U8) (i : Std.U32) :
@@ -3342,7 +3342,7 @@ def sha512.pad_loop1.body
   else ok (done p)
 
 /-- [slhdsa::sha512::pad]: loop 1:
-    Source: 'src/sha512.rs', lines 141:4-144:5 -/
+    Source: 'src/sha512.rs', lines 142:4-145:5 -/
 @[rust_loop]
 def sha512.pad_loop1
   (p : alloc.vec.Vec Std.U8) (bitlen : Std.U128) (i : Std.U32) :
@@ -3353,22 +3353,22 @@ def sha512.pad_loop1
     (p, i)
 
 /-- [slhdsa::sha512::pad]:
-    Source: 'src/sha512.rs', lines 132:0-146:1 -/
+    Source: 'src/sha512.rs', lines 133:0-147:1 -/
 def sha512.pad
-  (msg : Slice Std.U8) (pre : Std.Usize) : Result (alloc.vec.Vec Std.U8) := do
+  (msg : Slice Std.U8) (pre : Std.U128) : Result (alloc.vec.Vec Std.U8) := do
   let p ←
     alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
       Std.U8) msg
   let p1 ← alloc.vec.Vec.push p 128#u8
   let p2 ← sha512.pad_loop0 p1
   let i := Slice.len msg
-  let i1 ← pre + i
-  let i2 ← lift (UScalar.cast .U128 i1)
+  let i1 ← lift (UScalar.cast .U128 i)
+  let i2 ← pre + i1
   let bitlen ← i2 * 8#u128
   sha512.pad_loop1 p2 bitlen 0#u32
 
 /-- [slhdsa::sha512::sha512_from]: loop body 0:
-    Source: 'src/sha512.rs', lines 175:4-178:5
+    Source: 'src/sha512.rs', lines 176:4-179:5
     Visibility: public -/
 @[rust_loop_body]
 def sha512.sha512_from_loop0.body
@@ -3384,7 +3384,7 @@ def sha512.sha512_from_loop0.body
   else ok (done (st, off))
 
 /-- [slhdsa::sha512::sha512_from]: loop 0:
-    Source: 'src/sha512.rs', lines 175:4-178:5
+    Source: 'src/sha512.rs', lines 176:4-179:5
     Visibility: public -/
 @[rust_loop]
 def sha512.sha512_from_loop0
@@ -3396,7 +3396,7 @@ def sha512.sha512_from_loop0
     (st, off)
 
 /-- [slhdsa::sha512::sha512_from]: loop body 1:
-    Source: 'src/sha512.rs', lines 181:4-184:5
+    Source: 'src/sha512.rs', lines 182:4-185:5
     Visibility: public -/
 @[rust_loop_body]
 def sha512.sha512_from_loop1.body
@@ -3414,7 +3414,7 @@ def sha512.sha512_from_loop1.body
   else ok (done st)
 
 /-- [slhdsa::sha512::sha512_from]: loop 1:
-    Source: 'src/sha512.rs', lines 181:4-184:5
+    Source: 'src/sha512.rs', lines 182:4-185:5
     Visibility: public -/
 @[rust_loop]
 def sha512.sha512_from_loop1
@@ -3426,7 +3426,7 @@ def sha512.sha512_from_loop1
     (st, o)
 
 /-- [slhdsa::sha512::sha512_from]:
-    Source: 'src/sha512.rs', lines 172:0-186:1
+    Source: 'src/sha512.rs', lines 173:0-187:1
     Visibility: public -/
 def sha512.sha512_from
   (state : Array Std.U64 8#usize) (pre : Std.Usize) (msg : Slice Std.U8) :
@@ -3437,19 +3437,27 @@ def sha512.sha512_from
   let s ←
     core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
       Std.U8) msg { start := off, «end» := i }
-  let i1 ← pre + off
-  let p ← sha512.pad s i1
+  let i1 ← lift (UScalar.cast .U128 pre)
+  let i2 ← lift (UScalar.cast .U128 off)
+  let i3 ← i1 + i2
+  let p ← sha512.pad s i3
   let st1 ← sha512.sha512_from_loop1 st p 0#usize
   sha512.digest st1
 
 /-- [slhdsa::sha512::sha512]:
-    Source: 'src/sha512.rs', lines 188:0-190:1
+    Source: 'src/sha512.rs', lines 189:0-191:1
     Visibility: public -/
 def sha512.sha512 (msg : Slice Std.U8) : Result (Array Std.U8 64#usize) := do
   sha512.sha512_from sha512.H0 0#usize msg
 
+/-- [slhdsa::hash::MGF1_SHA512_MAX_LEN]
+    Source: 'src/hash.rs', lines 356:0-356:46
+    Visibility: public -/
+@[global_simps, irreducible]
+def hash.MGF1_SHA512_MAX_LEN : Result Std.U64 := 64#u64 <<< 32#i32
+
 /-- [slhdsa::hash::mgf1_sha512]: loop body 0:
-    Source: 'src/hash.rs', lines 375:4-382:5
+    Source: 'src/hash.rs', lines 390:4-399:5
     Visibility: public -/
 @[rust_loop_body]
 def hash.mgf1_sha512_loop.body
@@ -3477,12 +3485,12 @@ def hash.mgf1_sha512_loop.body
     let d ← sha512.sha512 s1
     let s2 ← lift (Array.to_slice d)
     let t1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 t s2
-    let c1 ← c + 1#u32
+    let c1 ← lift (core.num.U32.wrapping_add c 1#u32)
     ok (cont (t1, c1))
   else ok (done t)
 
 /-- [slhdsa::hash::mgf1_sha512]: loop 0:
-    Source: 'src/hash.rs', lines 375:4-382:5
+    Source: 'src/hash.rs', lines 390:4-399:5
     Visibility: public -/
 @[rust_loop]
 def hash.mgf1_sha512_loop
@@ -3495,10 +3503,13 @@ def hash.mgf1_sha512_loop
     (t, c)
 
 /-- [slhdsa::hash::mgf1_sha512]:
-    Source: 'src/hash.rs', lines 372:0-386:1
+    Source: 'src/hash.rs', lines 386:0-403:1
     Visibility: public -/
 def hash.mgf1_sha512
   (seed : Slice Std.U8) (len : Std.Usize) : Result (alloc.vec.Vec Std.U8) := do
+  let i ← lift (UScalar.cast .U64 len)
+  let i1 ← hash.MGF1_SHA512_MAX_LEN
+  massert (i <= i1)
   let t ← hash.mgf1_sha512_loop seed len (alloc.vec.Vec.new Std.U8) 0#u32
   let s ←
     alloc.vec.Vec.index (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) t
@@ -3517,7 +3528,7 @@ def sha256.H0 : Array Std.U32 8#usize :=
     ]
 
 /-- [slhdsa::sha256::pad]: loop body 0:
-    Source: 'src/sha256.rs', lines 113:4-115:5 -/
+    Source: 'src/sha256.rs', lines 115:4-117:5 -/
 @[rust_loop_body]
 def sha256.pad_loop.body
   (p : alloc.vec.Vec Std.U8) :
@@ -3531,7 +3542,7 @@ def sha256.pad_loop.body
   else ok (done p)
 
 /-- [slhdsa::sha256::pad]: loop 0:
-    Source: 'src/sha256.rs', lines 113:4-115:5 -/
+    Source: 'src/sha256.rs', lines 115:4-117:5 -/
 @[rust_loop]
 def sha256.pad_loop
   (p : alloc.vec.Vec Std.U8) : Result (alloc.vec.Vec Std.U8) := do
@@ -3540,18 +3551,18 @@ def sha256.pad_loop
     p
 
 /-- [slhdsa::sha256::pad]:
-    Source: 'src/sha256.rs', lines 109:0-126:1 -/
+    Source: 'src/sha256.rs', lines 111:0-128:1 -/
 def sha256.pad
-  (msg : Slice Std.U8) (pre : Std.Usize) : Result (alloc.vec.Vec Std.U8) := do
+  (msg : Slice Std.U8) (pre : Std.U64) : Result (alloc.vec.Vec Std.U8) := do
   let p ←
     alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
       Std.U8) msg
   let p1 ← alloc.vec.Vec.push p 128#u8
   let p2 ← sha256.pad_loop p1
   let i := Slice.len msg
-  let i1 ← pre + i
-  let i2 ← lift (UScalar.cast .U64 i1)
-  let bitlen ← i2 * 8#u64
+  let i1 ← lift (UScalar.cast .U64 i)
+  let i2 ← lift (core.num.U64.wrapping_add pre i1)
+  let bitlen ← lift (core.num.U64.wrapping_mul i2 8#u64)
   let i3 ← bitlen >>> 56#i32
   let i4 ← lift (UScalar.cast .U8 i3)
   let p3 ← alloc.vec.Vec.push p2 i4
@@ -3577,7 +3588,7 @@ def sha256.pad
   alloc.vec.Vec.push p9 i17
 
 /-- [slhdsa::sha256::sha256_from]: loop body 0:
-    Source: 'src/sha256.rs', lines 151:4-154:5
+    Source: 'src/sha256.rs', lines 153:4-156:5
     Visibility: public -/
 @[rust_loop_body]
 def sha256.sha256_from_loop0.body
@@ -3593,7 +3604,7 @@ def sha256.sha256_from_loop0.body
   else ok (done (st, off))
 
 /-- [slhdsa::sha256::sha256_from]: loop 0:
-    Source: 'src/sha256.rs', lines 151:4-154:5
+    Source: 'src/sha256.rs', lines 153:4-156:5
     Visibility: public -/
 @[rust_loop]
 def sha256.sha256_from_loop0
@@ -3605,7 +3616,7 @@ def sha256.sha256_from_loop0
     (st, off)
 
 /-- [slhdsa::sha256::sha256_from]: loop body 1:
-    Source: 'src/sha256.rs', lines 157:4-160:5
+    Source: 'src/sha256.rs', lines 159:4-162:5
     Visibility: public -/
 @[rust_loop_body]
 def sha256.sha256_from_loop1.body
@@ -3623,7 +3634,7 @@ def sha256.sha256_from_loop1.body
   else ok (done st)
 
 /-- [slhdsa::sha256::sha256_from]: loop 1:
-    Source: 'src/sha256.rs', lines 157:4-160:5
+    Source: 'src/sha256.rs', lines 159:4-162:5
     Visibility: public -/
 @[rust_loop]
 def sha256.sha256_from_loop1
@@ -3635,7 +3646,7 @@ def sha256.sha256_from_loop1
     (st, o)
 
 /-- [slhdsa::sha256::sha256_from]:
-    Source: 'src/sha256.rs', lines 148:0-162:1
+    Source: 'src/sha256.rs', lines 150:0-164:1
     Visibility: public -/
 def sha256.sha256_from
   (state : Array Std.U32 8#usize) (pre : Std.Usize) (msg : Slice Std.U8) :
@@ -3646,19 +3657,27 @@ def sha256.sha256_from
   let s ←
     core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
       Std.U8) msg { start := off, «end» := i }
-  let i1 ← pre + off
-  let p ← sha256.pad s i1
+  let i1 ← lift (UScalar.cast .U64 pre)
+  let i2 ← lift (UScalar.cast .U64 off)
+  let i3 ← lift (core.num.U64.wrapping_add i1 i2)
+  let p ← sha256.pad s i3
   let st1 ← sha256.sha256_from_loop1 st p 0#usize
   sha256.digest st1
 
 /-- [slhdsa::sha256::sha256]:
-    Source: 'src/sha256.rs', lines 164:0-166:1
+    Source: 'src/sha256.rs', lines 166:0-168:1
     Visibility: public -/
 def sha256.sha256 (msg : Slice Std.U8) : Result (Array Std.U8 32#usize) := do
   sha256.sha256_from sha256.H0 0#usize msg
 
+/-- [slhdsa::hash::MGF1_SHA256_MAX_LEN]
+    Source: 'src/hash.rs', lines 354:0-354:46
+    Visibility: public -/
+@[global_simps, irreducible]
+def hash.MGF1_SHA256_MAX_LEN : Result Std.U64 := 32#u64 <<< 32#i32
+
 /-- [slhdsa::hash::mgf1_sha256]: loop body 0:
-    Source: 'src/hash.rs', lines 358:4-365:5
+    Source: 'src/hash.rs', lines 367:4-376:5
     Visibility: public -/
 @[rust_loop_body]
 def hash.mgf1_sha256_loop.body
@@ -3686,12 +3705,12 @@ def hash.mgf1_sha256_loop.body
     let d ← sha256.sha256 s1
     let s2 ← lift (Array.to_slice d)
     let t1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 t s2
-    let c1 ← c + 1#u32
+    let c1 ← lift (core.num.U32.wrapping_add c 1#u32)
     ok (cont (t1, c1))
   else ok (done t)
 
 /-- [slhdsa::hash::mgf1_sha256]: loop 0:
-    Source: 'src/hash.rs', lines 358:4-365:5
+    Source: 'src/hash.rs', lines 367:4-376:5
     Visibility: public -/
 @[rust_loop]
 def hash.mgf1_sha256_loop
@@ -3704,10 +3723,13 @@ def hash.mgf1_sha256_loop
     (t, c)
 
 /-- [slhdsa::hash::mgf1_sha256]:
-    Source: 'src/hash.rs', lines 355:0-369:1
+    Source: 'src/hash.rs', lines 363:0-380:1
     Visibility: public -/
 def hash.mgf1_sha256
   (seed : Slice Std.U8) (len : Std.Usize) : Result (alloc.vec.Vec Std.U8) := do
+  let i ← lift (UScalar.cast .U64 len)
+  let i1 ← hash.MGF1_SHA256_MAX_LEN
+  massert (i <= i1)
   let t ← hash.mgf1_sha256_loop seed len (alloc.vec.Vec.new Std.U8) 0#u32
   let s ←
     alloc.vec.Vec.index (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) t
@@ -3844,7 +3866,7 @@ def hash.h_msg_inner256
     sha256.sha256 s3
 
 /-- [slhdsa::hash::h_msg]:
-    Source: 'src/hash.rs', lines 391:0-404:1
+    Source: 'src/hash.rs', lines 408:0-421:1
     Visibility: public -/
 def hash.h_msg
   {N : Std.Usize} (p : params.Params) (r : Array Std.U8 N)
@@ -11073,7 +11095,7 @@ def sets.shake_256f.params.SPKI_BYTES : Result Std.Usize := do
   i + i1
 
 /-- [slhdsa::sha256::hmac_sha256]: loop body 0:
-    Source: 'src/sha256.rs', lines 173:4-178:5
+    Source: 'src/sha256.rs', lines 175:4-180:5
     Visibility: public -/
 @[rust_loop_body]
 def sha256.hmac_sha256_loop.body
@@ -11097,7 +11119,7 @@ def sha256.hmac_sha256_loop.body
   else ok (done (inner, outer))
 
 /-- [slhdsa::sha256::hmac_sha256]: loop 0:
-    Source: 'src/sha256.rs', lines 173:4-178:5
+    Source: 'src/sha256.rs', lines 175:4-180:5
     Visibility: public -/
 @[rust_loop]
 def sha256.hmac_sha256_loop
@@ -11111,7 +11133,7 @@ def sha256.hmac_sha256_loop
     (inner, outer, i)
 
 /-- [slhdsa::sha256::hmac_sha256]:
-    Source: 'src/sha256.rs', lines 169:0-183:1
+    Source: 'src/sha256.rs', lines 171:0-185:1
     Visibility: public -/
 def sha256.hmac_sha256
   (key : Slice Std.U8) (msg : Slice Std.U8) :
@@ -11129,27 +11151,27 @@ def sha256.hmac_sha256
   sha256.sha256 s2
 
 /-- [slhdsa::sha256::hw_active]:
-    Source: 'src/sha256.rs', lines 191:0-200:1
+    Source: 'src/sha256.rs', lines 193:0-202:1
     Visibility: public -/
 def sha256.hw_active : Result Bool := do
   sha256.hw.arm.available
 
 /-- Trait implementation: [slhdsa::sha256::hw::{impl core::marker::Copy for slhdsa::sha256::hw::Slot}]
-    Source: 'src/sha256.rs', lines 440:20-440:24 -/
+    Source: 'src/sha256.rs', lines 442:20-442:24 -/
 @[reducible]
 def sha256.hw.Slot.Insts.CoreMarkerCopy : core.marker.Copy sha256.hw.Slot := {
   cloneInst := sha256.hw.Slot.Insts.CoreCloneClone
 }
 
 /-- [slhdsa::sha256::hw::{impl core::clone::Clone for slhdsa::sha256::hw::First}::clone]:
-    Source: 'src/sha256.rs', lines 470:13-470:18
+    Source: 'src/sha256.rs', lines 472:13-472:18
     Visibility: public -/
 def sha256.hw.First.Insts.CoreCloneClone.clone
   (self : sha256.hw.First) : Result sha256.hw.First := do
   ok self
 
 /-- Trait implementation: [slhdsa::sha256::hw::{impl core::clone::Clone for slhdsa::sha256::hw::First}]
-    Source: 'src/sha256.rs', lines 470:13-470:18 -/
+    Source: 'src/sha256.rs', lines 472:13-472:18 -/
 @[reducible]
 def sha256.hw.First.Insts.CoreCloneClone : core.clone.Clone sha256.hw.First
   := {
@@ -11157,7 +11179,7 @@ def sha256.hw.First.Insts.CoreCloneClone : core.clone.Clone sha256.hw.First
 }
 
 /-- Trait implementation: [slhdsa::sha256::hw::{impl core::marker::Copy for slhdsa::sha256::hw::First}]
-    Source: 'src/sha256.rs', lines 470:20-470:24 -/
+    Source: 'src/sha256.rs', lines 472:20-472:24 -/
 @[reducible]
 def sha256.hw.First.Insts.CoreMarkerCopy : core.marker.Copy sha256.hw.First
   := {
@@ -11165,7 +11187,7 @@ def sha256.hw.First.Insts.CoreMarkerCopy : core.marker.Copy sha256.hw.First
 }
 
 /-- [slhdsa::sha512::hmac_sha512]: loop body 0:
-    Source: 'src/sha512.rs', lines 197:4-202:5
+    Source: 'src/sha512.rs', lines 198:4-203:5
     Visibility: public -/
 @[rust_loop_body]
 def sha512.hmac_sha512_loop.body
@@ -11189,7 +11211,7 @@ def sha512.hmac_sha512_loop.body
   else ok (done (inner, outer))
 
 /-- [slhdsa::sha512::hmac_sha512]: loop 0:
-    Source: 'src/sha512.rs', lines 197:4-202:5
+    Source: 'src/sha512.rs', lines 198:4-203:5
     Visibility: public -/
 @[rust_loop]
 def sha512.hmac_sha512_loop
@@ -11203,7 +11225,7 @@ def sha512.hmac_sha512_loop
     (inner, outer, i)
 
 /-- [slhdsa::sha512::hmac_sha512]:
-    Source: 'src/sha512.rs', lines 193:0-207:1
+    Source: 'src/sha512.rs', lines 194:0-208:1
     Visibility: public -/
 def sha512.hmac_sha512
   (key : Slice Std.U8) (msg : Slice Std.U8) :
@@ -11221,7 +11243,7 @@ def sha512.hmac_sha512
   sha512.sha512 s2
 
 /-- [slhdsa::sha512::hw_active]:
-    Source: 'src/sha512.rs', lines 215:0-224:1
+    Source: 'src/sha512.rs', lines 216:0-225:1
     Visibility: public -/
 def sha512.hw_active : Result Bool := do
   sha512.hw.arm.available

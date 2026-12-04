@@ -1,9 +1,9 @@
-import ShakeLink.Sponge
+import ShakeVCVio.Sponge
 import MLink.ShakePrimitives
 import HashSig.SLHDSA.Security.ByteConformance
 
 /-! rust-pq's SHAKE primitive bundle is VCVio's. -/
-namespace ShakeLink
+namespace ShakeVCVio
 open SLHDSA SLHDSA.Concrete MLink
 
 theorem cv_shake256 (P : ByteArray) (n : Nat) :
@@ -61,5 +61,5 @@ theorem primitives_eq (p : Params) : ShakeSecurity.primitives p = shakePrimitive
 theorem prims_eq (S : Sha2Set) : ShakeSecurity.prims S = shakePrimitives S.vp.params :=
   primitives_eq _
 
-end ShakeLink
+end ShakeVCVio
 

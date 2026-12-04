@@ -18,7 +18,7 @@ input and output length, with bytes and lanes related by 'UInt8.toBitVec' and 'U
 4. 'SpecSponge.sq_blocks', 'sfb_V', 'squeeze_V': the byte-wise squeeze is VCVio's block squeeze.
 -/
 
-namespace ShakeLink
+namespace ShakeVCVio
 open VCVio.Algorithms
 
 /-- VCVio's lanes as rust-pq's lanes. -/
@@ -415,7 +415,7 @@ theorem shake256_eq (x : ByteArray) (n : Nat) :
   obtain ⟨h1, h2⟩ := sfb_V (Keccak.absorb x 136 0x1f) (n / 136)
   rw [ByteArray.data_append, Array.toList_append, List.map_append, h2, squeeze_V, h1]
 
-end ShakeLink
+end ShakeVCVio
 
 
 

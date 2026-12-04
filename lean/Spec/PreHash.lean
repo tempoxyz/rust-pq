@@ -8,7 +8,8 @@ An independent transcription of:
 - FIPS 202 §6.2 `SHAKE128` (rate = 168 bytes / 1344 bits, domain byte `0x1f`,
   final pad bit `0x80` at rate byte 167, reusing `Spec.Keccak.permute`).
 - FIPS 205 §10.2.2 / §10.3.2 (`PreHash`, DER OIDs, `prehashDigest`, `prehashFrame`,
-  `hashSlhSignPrehashed`, `hashSlhVerifyPrehashed`, `hashSlhSign`, `hashSlhVerify`).
+  `hashSlhSignPrehashed`, `hashSlhVerifyPrehashed`, `hashSlhSign`, `hashSlhVerify`), with the
+  §10.2 strength rule that the digest be at least `2n` bytes (`PreHash.TooWeak`).
 - Specification-level completeness for every valid parameter set (`Params.Valid`,
   all 12 SHA-2 and SHAKE parameter sets of Table 2).
 -/
@@ -146,6 +147,15 @@ def PreHash.digestLen : PreHash → Nat
 @[simp] theorem PreHash.oid_length (ph : PreHash) : ph.oid.length = 11 := by
   cases ph <;> rfl
 
+/-- FIPS 205 §10.2: the pre-hash must give at least `8n` bits of classical collision resistance,
+which "requires that the digest to be signed is at least `2n` bytes in length" (footnote 18).
+SHA-256 and SHAKE128 (32-byte digests) are therefore allowed only for `n = 16` (security
+category 1); SHA-512 and SHAKE256 (64-byte digests) for every parameter set. -/
+def PreHash.TooWeak (p : Params) (ph : PreHash) : Prop := ph.digestLen < 2 * p.n
+
+instance (p : Params) (ph : PreHash) : Decidable (ph.TooWeak p) :=
+  inferInstanceAs (Decidable (ph.digestLen < 2 * p.n))
+
 /-- Computes `PH(M)` according to FIPS 205 §10.2.2. -/
 def prehashDigest (ph : PreHash) (m : Bytes) : Bytes :=
   match ph with
@@ -169,17 +179,19 @@ theorem prehashFrame_eq_cons (ctx : Bytes) (ph : PreHash) (phm : Bytes) :
   rfl
 
 /-- Algorithm 23 (`hash_slh_sign`) on a pre-computed digest `phm = PH(M)`.
-Returns `none` if `|ctx| > 255` or `|phm| ≠ ph.digestLen`. -/
+Returns `none` if `|ctx| > 255`, `|phm| ≠ ph.digestLen`, or `ph` is too weak for `p`
+(`PreHash.TooWeak`). -/
 def hashSlhSignPrehashed (p : Params) (phm ctx : Bytes) (ph : PreHash)
     (sk addrnd : Bytes) : Option Bytes :=
-  if ctx.length > 255 ∨ phm.length ≠ ph.digestLen then none
+  if ctx.length > 255 ∨ phm.length ≠ ph.digestLen ∨ ph.TooWeak p then none
   else some (slhSignInternal p (prehashFrame ctx ph phm) sk addrnd)
 
 /-- Algorithm 25 (`hash_slh_verify`) on a pre-computed digest `phm = PH(M)`.
-Returns `false` if `|ctx| > 255` or `|phm| ≠ ph.digestLen`. -/
+Returns `false` if `|ctx| > 255`, `|phm| ≠ ph.digestLen`, or `ph` is too weak for `p`
+(`PreHash.TooWeak`). -/
 def hashSlhVerifyPrehashed (p : Params) (phm sig ctx : Bytes) (ph : PreHash)
     (pk : Bytes) : Bool :=
-  if ctx.length > 255 ∨ phm.length ≠ ph.digestLen then false
+  if ctx.length > 255 ∨ phm.length ≠ ph.digestLen ∨ ph.TooWeak p then false
   else slhVerifyInternal p (prehashFrame ctx ph phm) sig pk
 
 /-- Algorithm 23 (`hash_slh_sign`): hashes `m` with `ph` and signs the framed digest. -/
@@ -207,25 +219,27 @@ theorem shake_256f_valid : shake_256f.Valid := by constructor <;> decide
 
 /-- Completeness of Algorithms 23 & 25 in pre-hashed mode. -/
 theorem hashSlh_complete_prehashed (p : Params) (hv : p.Valid) (phm ctx sk addrnd : Bytes)
-    (ph : PreHash) (hc : ctx.length ≤ 255) (hd : phm.length = ph.digestLen) (hk : KeyOk p sk) :
+    (ph : PreHash) (hc : ctx.length ≤ 255) (hd : phm.length = ph.digestLen)
+    (hs : ¬ ph.TooWeak p) (hk : KeyOk p sk) :
     ∃ sig, hashSlhSignPrehashed p phm ctx ph sk addrnd = some sig ∧
       hashSlhVerifyPrehashed p phm sig ctx ph (skPk p sk) = true := by
-  have hok : ¬ (ctx.length > 255 ∨ phm.length ≠ ph.digestLen) := by omega
+  have hok : ¬ (ctx.length > 255 ∨ phm.length ≠ ph.digestLen ∨ ph.TooWeak p) := by
+    simp only [not_or]; exact ⟨by omega, by omega, hs⟩
   refine ⟨slhSignInternal p (prehashFrame ctx ph phm) sk addrnd, ?_, ?_⟩
   · simp [hashSlhSignPrehashed, hok]
   · simp only [hashSlhVerifyPrehashed, hok, ↓reduceIte]
     exact slh_complete_internal p hv _ _ _ hk
 
 /-- Completeness of Algorithms 23 & 25: for any valid parameter set, well-formed key,
-context `|ctx| ≤ 255`, message `m`, and approved `PreHash` algorithm, `hashSlhVerify`
-accepts the signature produced by `hashSlhSign`. -/
+context `|ctx| ≤ 255`, message `m`, and `PreHash` algorithm strong enough for the parameter set,
+`hashSlhVerify` accepts the signature produced by `hashSlhSign`. -/
 theorem hashSlh_complete (p : Params) (hv : p.Valid) (m ctx sk addrnd : Bytes)
-    (ph : PreHash) (hc : ctx.length ≤ 255) (hk : KeyOk p sk) :
+    (ph : PreHash) (hc : ctx.length ≤ 255) (hs : ¬ ph.TooWeak p) (hk : KeyOk p sk) :
     ∃ sig, hashSlhSign p m ctx ph sk addrnd = some sig ∧
       hashSlhVerify p m sig ctx ph (skPk p sk) = true := by
   have hc' : ¬ ctx.length > 255 := by omega
   obtain ⟨sig, hsign, hver⟩ := hashSlh_complete_prehashed p hv (prehashDigest ph m) ctx sk addrnd ph
-    hc (prehashDigest_length ph m) hk
+    hc (prehashDigest_length ph m) hs hk
   exact ⟨sig, by simp [hashSlhSign, hc', hsign], by simp [hashSlhVerify, hc', hver]⟩
 
 theorem hashSlhSign_ctx_gt_255 (p : Params) (m ctx sk addrnd : Bytes) (ph : PreHash)
@@ -239,13 +253,27 @@ theorem hashSlhVerify_ctx_gt_255 (p : Params) (m sig ctx pk : Bytes) (ph : PreHa
   simp [hashSlhVerify, hc]
 
 theorem hashSlhSignPrehashed_bad_len (p : Params) (phm ctx sk addrnd : Bytes) (ph : PreHash)
-    (h : ctx.length > 255 ∨ phm.length ≠ ph.digestLen) :
+    (h : ctx.length > 255 ∨ phm.length ≠ ph.digestLen ∨ ph.TooWeak p) :
     hashSlhSignPrehashed p phm ctx ph sk addrnd = none := by
   simp [hashSlhSignPrehashed, h]
 
 theorem hashSlhVerifyPrehashed_bad_len (p : Params) (phm sig ctx pk : Bytes) (ph : PreHash)
-    (h : ctx.length > 255 ∨ phm.length ≠ ph.digestLen) :
+    (h : ctx.length > 255 ∨ phm.length ≠ ph.digestLen ∨ ph.TooWeak p) :
     hashSlhVerifyPrehashed p phm sig ctx ph pk = false := by
   simp [hashSlhVerifyPrehashed, h]
+
+/-- A 32-byte pre-hash is too weak for every parameter set with `n > 16`. -/
+theorem PreHash.tooWeak_iff (p : Params) (ph : PreHash) :
+    ph.TooWeak p ↔ ph.digestLen / 2 < p.n := by
+  unfold PreHash.TooWeak; cases ph <;> simp [PreHash.digestLen] <;> omega
+
+/-- SHA-256 and SHAKE128 are rejected for the category 3 and 5 parameter sets (`n = 24, 32`). -/
+theorem hashSlhSign_weak (p : Params) (m ctx sk addrnd : Bytes) (ph : PreHash)
+    (h : ph.TooWeak p) : hashSlhSign p m ctx ph sk addrnd = none := by
+  simp [hashSlhSign, hashSlhSignPrehashed, h]
+
+theorem hashSlhVerify_weak (p : Params) (m sig ctx pk : Bytes) (ph : PreHash)
+    (h : ph.TooWeak p) : hashSlhVerify p m sig ctx ph pk = false := by
+  simp [hashSlhVerify, hashSlhVerifyPrehashed, h]
 
 end Spec.PreHash

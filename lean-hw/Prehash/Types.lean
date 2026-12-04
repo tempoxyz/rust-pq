@@ -21,7 +21,7 @@ set_option maxRecDepth 2048
 namespace slhdsa
 
 /-- [slhdsa::prehash::PreHash]
-    Source: 'src/prehash.rs', lines 40:0-49:1
+    Source: 'src/prehash.rs', lines 44:0-53:1
     Visibility: public -/
 @[discriminant isize]
 inductive prehash.PreHash where

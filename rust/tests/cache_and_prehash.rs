@@ -240,6 +240,42 @@ macro_rules! test_all_twelve {
                         .slh_sign_internal(&[&domain, &ctx, oid, &digest], None)
                         .to_bytes();
 
+                    // FIPS 205 §10.2: a 32-byte pre-hash is too weak for n = 24 and n = 32.
+                    // Every entry point refuses to sign, and verification rejects even a
+                    // signature produced with the same framing by the upstream crate.
+                    assert_eq!(mode.is_allowed_for(N), N <= mode.digest_len() / 2);
+                    if !mode.is_allowed_for(N) {
+                        assert!(ph::hash_slh_sign(&msg, &ctx, mode, &sk, &rand).is_none());
+                        assert!(ph::hash_slh_sign_deterministic(&msg, &ctx, mode, &sk).is_none());
+                        assert!(
+                            ph::hash_slh_sign_prehashed(&digest, &ctx, mode, &sk, &rand).is_none()
+                        );
+                        assert!(ph::hash_slh_sign_prehashed_deterministic(&digest, &ctx, mode, &sk)
+                            .is_none());
+                        assert!(ph::hash_slh_sign_cached(&msg, &ctx, mode, &sk, &rand, &cache)
+                            .is_none());
+                        assert!(ph::hash_slh_sign_deterministic_cached(&msg, &ctx, mode, &sk, &cache)
+                            .is_none());
+                        assert!(ph::hash_slh_sign_prehashed_cached(
+                            &digest, &ctx, mode, &sk, &rand, &cache,
+                        )
+                        .is_none());
+                        assert!(ph::hash_slh_sign_prehashed_deterministic_cached(
+                            &digest, &ctx, mode, &sk, &cache,
+                        )
+                        .is_none());
+                        assert!(up_vk
+                            .slh_verify_internal(
+                                &[&domain, &ctx, oid, &digest],
+                                &upstream::Signature::<Up>::try_from(&up_sig[..]).unwrap(),
+                            )
+                            .is_ok());
+                        assert!(!ph::hash_slh_verify(&msg, &up_sig, &ctx, mode, &pk));
+                        assert!(!ph::hash_slh_verify(&msg, &up_det, &ctx, mode, &pk));
+                        assert!(!ph::hash_slh_verify_prehashed(&digest, &up_sig, &ctx, mode, &pk));
+                        continue;
+                    }
+
                     // Our HashSLH-DSA hedged & deterministic
                     let sig = ph::hash_slh_sign(&msg, &ctx, mode, &sk, &rand).unwrap();
                     let sig_det = ph::hash_slh_sign_deterministic(&msg, &ctx, mode, &sk).unwrap();

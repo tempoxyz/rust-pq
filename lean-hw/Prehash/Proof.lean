@@ -15,6 +15,10 @@ def oidBytes (ph : PreHash) : List U8 :=
 @[step] theorem digest_size_spec (ph : PreHash) : ph.digest_len ⦃ n => n.val = digestSize ph ⦄ := by
   cases ph <;> simp [PreHash.digest_len, digestSize]
 
+@[step] theorem collision_strength_spec (ph : PreHash) :
+    ph.collision_strength ⦃ k => k.val = digestSize ph / 2 ⦄ := by
+  cases ph <;> simp [PreHash.collision_strength, digestSize]
+
 @[step] theorem oid_spec (ph : PreHash) : ph.oid_der ⦃ a => a.val = oidBytes ph ⦄ := by
   cases ph <;> simp [PreHash.oid_der, oidBytes, global_simps, Array.make_val]
 
@@ -26,9 +30,9 @@ private theorem writeTail (headBytes data : List U8) (space start : Nat)
   simp [List.setSlice!, fits, List.append_assoc]
 
 set_option maxRecDepth 4096 in
-theorem framing (ctx digest : Slice U8) (ph : PreHash) :
-    format_prehash_message ctx ph digest ⦃ out =>
-      if ctx.length ≤ 255 ∧ digest.length = digestSize ph then
+theorem framing (ctx digest : Slice U8) (ph : PreHash) (n : Usize) :
+    format_prehash_message ctx ph digest n ⦃ out =>
+      if ctx.length ≤ 255 ∧ digest.length = digestSize ph ∧ n.val ≤ digestSize ph / 2 then
         ∃ buf n, out = some (buf,n) ∧
           buf.val.take n.val = [1#u8, UScalar.cast .U8 ctx.len] ++
             ctx.val ++ oidBytes ph ++ digest.val ∧
@@ -40,7 +44,8 @@ theorem framing (ctx digest : Slice U8) (ph : PreHash) :
     first | scalar_tac | skip
   have hc : ctx.length ≤ 255 := by scalar_tac
   have hd : digest.length = digestSize ph := by scalar_tac
-  rw [ite_eq_left ⟨hc,hd⟩]
+  have hn : n.val ≤ digestSize ph / 2 := by scalar_tac
+  rw [ite_eq_left ⟨hc,hd,hn⟩]
   refine ⟨_,_,rfl,?_,by scalar_tac⟩
   rw [s8_post2, Array.val_to_slice, oid_post]
   have init : (((Array.repeat 332#usize 0#u8).set 0#usize 1#u8).set 1#usize

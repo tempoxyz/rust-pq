@@ -1148,7 +1148,7 @@ def cachedSlhSign (p : Spec.Params) (msg ctx sk addrnd : Spec.Bytes)
 def cachedHashSlhSignPrehashed (p : Spec.Params) (phm ctx : Spec.Bytes)
     (ph : Spec.PreHash.PreHash) (sk addrnd : Spec.Bytes)
     (topTree : List Spec.Bytes) (d2Hit : Option (List Spec.Bytes)) : Option Spec.Bytes :=
-  if ctx.length > 255 ∨ phm.length ≠ ph.digestLen then none
+  if ctx.length > 255 ∨ phm.length ≠ ph.digestLen ∨ ph.TooWeak p then none
   else some (cachedSlhSignInternal p (Spec.PreHash.prehashFrame ctx ph phm) sk addrnd topTree d2Hit)
 
 def cachedHashSlhSign (p : Spec.Params) (msg ctx : Spec.Bytes)

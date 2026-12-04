@@ -29,4 +29,9 @@ theorem KeepRegs.of_calleeSaved {rs : List (BitVec 5)} {a b : State}
     omega
   rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> assumption
 
+/-- Keeping more registers keeps fewer. -/
+theorem KeepRegs.mono {rs rs' : List (BitVec 5)} {a b : State} (hsub : ∀ r ∈ rs', r ∈ rs)
+    (h : KeepRegs rs a b) : KeepRegs rs' a b :=
+  ⟨fun r hr => h.1 r (hsub r hr), h.2.1, h.2.2⟩
+
 end Harness

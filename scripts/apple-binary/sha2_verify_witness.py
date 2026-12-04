@@ -100,6 +100,29 @@ def body(image):
                 )
         raise ValueError("missing constants")
 
+    def page(pc, w):
+        require(w & 0x9F000000 == 0x90000000, "expected ADRP")
+        imm = sign_extend(((w >> 5) & 0x7FFFF) << 2 | (w >> 29) & 3, 21)
+        return (pc & ~0xFFF) + 4096 * imm
+
+    def offset(w):
+        if w & 0xFFC00000 == 0x3DC00000:
+            return 16 * (w >> 10 & 0xFFF)
+        require(w & 0xFFC00000 == 0x91000000, "expected page offset")
+        return w >> 10 & 0xFFF
+
+    def doubles(start, words):
+        found = {}
+        for j, w in enumerate(words):
+            if w & 0xFFC00000 != 0xFD400000:
+                continue
+            base = w >> 5 & 31
+            k = max(i for i in range(j) if words[i] & 0x9F00001F == 0x90000000 | base)
+            address = page(start + 4 * k, words[k]) + 8 * (w >> 10 & 0xFFF)
+            lo, hi = literals(address, 2)
+            found[address] = lo | hi << 32
+        return found
+
     def array(name, words):
         return (
             "def "
@@ -113,6 +136,7 @@ def body(image):
         )
 
     free = image.function(b"___rust_dealloc", b"___rustc")[0]
+    bodies, hts, targets = {}, {}, {}
     for n in (16, 24, 32):
 
         def fn(stem):
@@ -121,6 +145,7 @@ def body(image):
             )
 
         pc, ops = fn(b"3slh19slh_verify_internal")
+        bodies[n] = (pc, ops)
         wordname = f"body{n}"
         lines.append(array(wordname, ops))
         calls = [
@@ -130,16 +155,24 @@ def body(image):
             fn(b"4xmss16xmss_pk_from_sig")[0],
             free,
         ]
+        lits = doubles(pc, ops)
+        targets[n] = calls
         if n == 16:
-            ht, htwords, seed = 0, "#[]", pc + 92 * 4
-            tables = f"{literals(0x1000D5F30, 8)},{literals(0x1000DC470, 64)}"
+            j = next(i for i in range(len(ops)) if ops[i : i + 2] == [0x6E200800, 0x6F00E401])
+            ht, htwords, seed = 0, "#[]", pc + 4 * j
+            iv = page(seed + 16, ops[j + 4]) + offset(ops[j + 5])
+            k = page(seed + 36, ops[j + 9]) + offset(ops[j + 10])
+            tables = f"{literals(iv, 8)},{literals(k, 64)},(0x{iv:x},0x{k:x})"
             words = ops
         else:
             ht, hw = fn(b"2ht9ht_verify")
             htwords = f"ht{n}"
             lines.append(array(htwords, hw))
+            hts[n] = hw
+            lits.update(doubles(ht, hw))
             seed = fn(b"4hash8seed_ctx")[0]
-            tables = "[],[]"
+            tables = "[],[],(0,0)"
+        tables += ",[" + ",".join(f"(0x{a:x},0x{v:x})" for a, v in sorted(lits.items())) + "]"
         for v in "sf":
             label = f"sha2_{8 * n}{v}"
             lines += [
@@ -153,19 +186,37 @@ def body(image):
                 f"    (v : Callees Spec.{label} msg sig pk) : returned v events = Spec.slhVerifyInternal Spec.{label} msg sig pk :=",
                 f"  ({label}_trace actual v).eq_spec",
             ]
+    def call(start, words, target):
+        return next(
+            j
+            for j, w in enumerate(words)
+            if w >> 26 == 0x25 and start + 4 * j + 4 * sign_extend(w & 0x3FFFFFF, 26) == target
+        )
+
+    def setter(words, j, rd, opcode):
+        return max(i for i in range(j) if words[i] & 0xFF00001F == opcode | rd)
+
+    def find(words, pattern):
+        return next(j for j in range(len(words)) if words[j : j + len(pattern)] == pattern)
+
+    pc16, words = bodies[16]
+    _, _, forsAt, xmssAt, _ = targets[16]
+    seedAt = find(words, [0x6E200800, 0x6F00E401])
     for name, j, mask in [
-        ("wrongSeedRound", 107, 0x1000),
-        ("wrongForestInput", 150, 0x400),
-        ("wrongLayerSlice", 175, 0x10000),
-        ("wrongRoot", 195, 0x10000),
+        ("wrongSeedRound", seedAt + words[seedAt:].index(0x5E034002), 0x1000),
+        ("wrongForestInput", setter(words, call(pc16, words, forsAt), 1, 0x91000000), 0x400),
+        ("wrongLayerSlice", setter(words, call(pc16, words, xmssAt), 2, 0x8B000000), 0x10000),
+        ("wrongRoot", find(words, [0xA97623A9, 0xA9442BEB]) + 2, 0x10000),
     ]:
         lines += [
             f"theorem {name} : run {{sha2_128s_image with core := {{sha2_128s_image.core with words := body16.set! {j} 0x{words[j] ^ mask:08x}}}}} ≠",
             "    some (expected Spec.sha2_128s) := by decide +kernel",
         ]
+    pc24, words24 = bodies[24]
+    seed24 = image.function(b"6slhdsa4hash8seed_ctxKj18_EB4_", b"6slhdsa")[0]
     for name, label, field, arr, j, mask in [
-        ("wrongWideSeed", "sha2_192s", "words", "body24", 92, 1),
-        ("wrongWideKeyWord", "sha2_256s", "htWords", "ht32", 60, 32),
+        ("wrongWideSeed", "sha2_192s", "words", "body24", call(pc24, words24, seed24), 1),
+        ("wrongWideKeyWord", "sha2_256s", "htWords", "ht32", find(hts[32], [0xFA4E0180, 0xFA4F01A0]) + 1, 32),
     ]:
         lines += [
             f"theorem {name} : run {{{label}_image with core := {{{label}_image.core with {field} := {arr}.set! {j} (({arr}[{j}]!) ^^^ {mask})}}}} ≠",

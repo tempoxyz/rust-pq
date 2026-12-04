@@ -99,6 +99,10 @@ def exec (p : Params) (s : CState) (w : Nat) (segmented : Bool := false) : Optio
     let v ← number s m
     guard (p.hp ≤ 32 && v%radix == radix - 2^p.hp)
     return dst s d (.low (← octets s n) p.hp)
+  else if mask 0xffe0fc00 == 0x0a000000 then
+    let v ← number s m
+    guard (p.hp ≤ 32 && v%radix == 2^p.hp - 1)
+    return dst s d (.low (← octets s n) p.hp)
   else none
 
 def result (p : Params) (words : Array Nat) (sha2 : Bool := false) (segmented : Bool := false) : Option (V × V) := do

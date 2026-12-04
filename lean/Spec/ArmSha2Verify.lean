@@ -11,32 +11,18 @@ structure Image where
   seedStart : Nat
   iv : List Nat
   constants : List Nat
+  /-- Addresses of the literal SHA-256 tables `iv` and `constants`. -/
+  tables : Nat × Nat
+  /-- 64-bit literals read by LDR D, by address. -/
+  literals : List (Nat × Nat)
 
 def seedCells (n : Nat) := if n == 16 then
   List.replicate 16 0 ++ ArmKeygen.block 32 4 ++ ArmKeygen.block n 1 else ArmKeygen.block (96+n) 4
 
-def wideWords (n : Nat) : List Nat :=
-  if n == 24 then [0xa94127e8,0xf94003ed,0xa9402daa,0xf94013ec,0xf94009ad,0xeb0a011f,0xfa4b0120,0xfa4d0180,0x1a9f17e0]
-  else [0xa94127e8,0xf94003ef,0xa9402dea,0xa94237ec,0xa9413dee,0xeb0a011f,0xfa4b0120,0xfa4e0180,0xfa4f01a0,0x1a9f17e0]
-
-theorem compareWide (n : Nat) (width : n = 24 ∨ n = 32)
-    (m : LinkedArm.RootComparison.ByteMemory) (s : LinkedArm.RootComparison.State) :
-    LinkedArm.RootComparison.verdict (wideWords n) (LinkedArm.RootComparison.load64 m) s =
-      some (if LinkedArm.RootComparison.byteSlice m (s.sp+16) n =
-        LinkedArm.RootComparison.byteSlice m (LinkedArm.RootComparison.load64 m s.sp) n then 1 else 0) := by
-  rcases width with rfl | rfl <;>
-    simp [wideWords,LinkedArm.RootComparison.verdict,LinkedArm.RootComparison.step,
-      LinkedArm.RootComparison.base,LinkedArm.RootComparison.operand,LinkedArm.RootComparison.write,
-      LinkedArm.RootComparison.load64_eq,LinkedArm.RootComparison.byteSlice,
-      List.range_succ,List.foldlM,Bool.and_assoc,Bool.and_eq_true,and_assoc,
-      BitVec.add_assoc]
-
-def certifiedWide (n : Nat) (w : n = 24 ∨ n = 32) : ArmVerifyBody.CertifiedComparison n :=
-  ⟨wideWords n,fun s => s.sp+16,fun m s => LinkedArm.RootComparison.load64 m s.sp,compareWide n w⟩
-
 /-- The SHA-256 prefix circuit has the same SHA operations and schedule as
-the checked keygen seed circuit, with a different stack offset, literal page
-relocations and an exit branch around the verifier's rejection stub. -/
+the checked keygen seed circuit, with a different stack offset, an exit branch
+around the verifier's rejection stub, and IV and round-table loads that address
+the recorded tables. -/
 def seedPrefix (im : Image) (c : Control) : Option Control := do
   let s := c.machine
   guard (im.core.p.n == 16 && s.pc == im.seedStart && !s.seeded &&
@@ -44,10 +30,13 @@ def seedPrefix (im : Image) (c : Control) : Option Control := do
   let h0 := SHA256.H0.map BitVec.toNat
   guard (im.iv == h0.drop 4 ++ h0.take 4 && im.constants == SHA256.K.map BitVec.toNat)
   let mapIndex := fun (i : Nat) => if i < 38 then i else i+2
-  let actual ← (List.range 42).mapM (fun i => ArmVerifyBody.code im.core (s.pc+4*mapIndex i))
-  let changes : List (Nat × Nat) := [(2,0xad0507e0),(3,0xad0607e1),(4,0xd00002c9),
-    (6,0xd00002ca),(8,0x910283eb),(9,0xb000030c),(20,0x54000280)]
-  guard (s.pc == 0x10007b3c8 && actual == (inlineWords.zipIdx.map (fun (w,i) => (changes.lookup i).getD w)))
+  let actual ← (List.range 42).mapM (fun i => do
+    let a := s.pc+4*mapIndex i
+    return (a, ← ArmVerifyBody.code im.core a))
+  let changes : List (Nat × Nat) := [(2,0xad0507e0),(3,0xad0607e1),(8,0x910283eb),(20,0x54000280)]
+  let template := inlineWords.zipIdx.map (fun (w,i) => (changes.lookup i).getD w)
+  let (iv,k) := im.tables
+  guard ((← relocated template actual [(5,4),(7,6),(10,9),(38,6),(40,4)]) == [iv,iv+16,k,iv+16,iv])
   let regs := (List.range 9).foldl (fun t i => t.insert (8+i) (unknown (512+i) 2)) s.g
   let simd := (List.range 6).foldl (fun t i => t.insert i (unknown (576+i) 4)) s.q
   let digest := ArmKeygen.block 32 4
@@ -87,13 +76,13 @@ def tick (im : Image) (c : Control) : Option Control := do
     else do
       let j := c.layers
       guard (j < p.d && c.actions == [.hash,.fors] ++ (List.range j).map Action.layer &&
-        (← a 1) == p.hp && g s 2 == leaf j &&
-        (← a 3) == sk+n+p.forsSigBytes+j*p.xmssSigBytes && (← a 4) == p.xmssSigBytes &&
-        cellBuffer s (← a 5) (root n j) && cellBuffer s (← a 6) (seedCells n) &&
-        cellBuffer s (← a 7) (tree j ++ [j,0,0,0,0]))
-      let out ← a 0
-      guard (frame s out n && disjoint out n (← a 5) n && disjoint out n (← a 6) (96+n) &&
-        disjoint out n (← a 7) 28)
+        (← a 0) == i.gate.param && g s 1 == leaf j &&
+        (← a 2) == sk+n+p.forsSigBytes+j*p.xmssSigBytes && (← a 3) == p.xmssSigBytes &&
+        cellBuffer s (← a 4) (root n j) && cellBuffer s (← a 5) (seedCells n) &&
+        cellBuffer s (← a 6) (tree j ++ [j,0,0,0,0]))
+      let out ← a 8
+      guard (frame s out n && disjoint out n (← a 4) n && disjoint out n (← a 5) (96+n) &&
+        disjoint out n (← a 6) 28)
       pure (c.actions ++ [.layer j],j+1,out,root n (j+1))
     let ret ← a 30
     return {c with
@@ -102,15 +91,23 @@ def tick (im : Image) (c : Control) : Option Control := do
   let w ← ArmVerifyBody.code i pc
   let d := w%32
   let next := {s with pc := pc+4}
-  if n != 16 && w == 0xa94127e8 then
-    let seq := if n == 24 then (certifiedWide 24 (Or.inl rfl)).words else (certifiedWide 32 (Or.inr rfl)).words
+  if n != 16 && w == 0xa94227e8 then
+    let seq := if n == 24 then ArmVerifyBody.cmp24.words else ArmVerifyBody.cmp32.words
     guard ((← (List.range seq.length).mapM (fun j => ArmVerifyBody.code i (pc+4*j))) == seq &&
-      c.layers == p.d && cellBuffer s (s.sp+16) (root n c.layers))
-    let pkRoot ← natVal (← read s.m s.sp 8)
+      c.layers == p.d && cellBuffer s (s.sp+32) (root n c.layers))
+    let pkRoot ← natVal (← read s.m (s.sp+8) 8)
     guard (pkRoot == base+n && has s pkRoot (ArmKeygen.block n 2))
     let next := (List.range 8).foldl (fun t j => put t (8+j) (unknown (9100+j) 2)) next
     return {c with machine := {put next 0 verdict with pc := pc+4*seq.length},
                    actions := c.actions ++ [.compare], flags := none}
+  if w &&& 0xffc00000 == 0xfd400000 then
+    let v ← im.literals.lookup ((← a (w/32%32)) + 8*(w/1024%4096))
+    return {c with machine := {next with q := next.q.insert d (num v ++ [0,0])}}
+  if w &&& 0xffc00000 == 0xfd000000 then
+    let regions := some ([(i.gate.param,36),(base,2*n),(sk,n)],[])
+    let t ← transfer (ArmVerifyBody.config i) next false true d
+      ((← baseVal s (w/32%32)) + 8*(w/1024%4096)) 8 regions
+    return {c with machine := t}
   if w &&& 0xffffffe0 == 0x92800000 then return {c with machine := put next d (num (2^64-1))}
   if w &&& 0xffffffe0 == 0xd2c00060 then return {c with machine := put next d (num (3*radix))}
   if w == 0x924016a8 then return {c with machine := put next d (num ((← a 21)%64))}

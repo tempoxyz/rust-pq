@@ -225,13 +225,15 @@ def tick (im : Image) (c : Control) : Option Control := do
     let ptr ← a n
     guard (c.liveHash && digestPtr ≤ ptr && ptr < digestPtr+im.p.m && n != d)
     return assign im {cont with machine := put next n (num (ptr+1))} d (.byte (ptr-digestPtr))
-  if mask 0xffe0fc00 == 0x0a200000 && c.layers > 0 then
-    guard (g s n == tree (c.layers-1) && (← a m)%radix == radix-2^im.p.hp)
+  if [0x0a200000,0x0a000000].contains (mask 0xffe0fc00) && c.layers > 0 then
+    let low := if mask 0xffe0fc00 == 0x0a200000 then radix-2^im.p.hp else 2^im.p.hp-1
+    guard (g s n == tree (c.layers-1) && (← a m)%radix == low)
     return {cont with machine := put next d (leaf c.layers)}
   if mask 0xffe0fc00 == 0x9ac02400 && c.layers > 0 then
     guard (g s n == tree (c.layers-1) && (← a m)%64 == im.p.hp)
     return {cont with machine := put next d (tree c.layers)}
-  if [0xaa002000,0x9ac02000,0x9ac02400,0x0a200000].contains (mask 0xffe0fc00) then
+  if mask 0xffe0ffe0 == 0xaa2003e0 then return set d (2^64-1-(← a m)%2^64)
+  if [0xaa002000,0x9ac02000,0x9ac02400,0x0a200000,0x0a000000].contains (mask 0xffe0fc00) then
     return ← coordOp im cont w
   if w == 0x92800009 then return set 9 (2^64-1)
   if w == 0xd2c00068 then return set 8 (3*radix)

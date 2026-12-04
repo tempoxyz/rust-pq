@@ -212,6 +212,33 @@ def inlineWords : List Nat := [0x6e200800, 0x6f00e401, 0xad0107e0, 0xad0207e1, 0
   0x5100050f, 0xd27f01d0, 0x3cf07963, 0x924005ef, 0x3cef7965, 0x5e056064,
   0x3cae7964, 0x17ffffe7, 0x3dc3d141, 0x4ea18441, 0x3dc3cd22, 0x4ea28400]
 
+def adrpPage (pc w : Nat) : Option Nat := do
+  guard (w &&& 0x9f000000 == 0x90000000)
+  return addr (pc/4096*4096) (4096*signExt (((w/32)%2^19)*4 + (w/2^29)%4) 21)
+
+/-- Page offset of an LDR Q (unsigned offset) or an ADD X (immediate, unshifted). -/
+def pageOffset (w : Nat) : Option Nat :=
+  if w &&& 0xffc00000 == 0x3dc00000 then some (16*(w/1024%4096))
+  else if w &&& 0xffc00000 == 0x91000000 then some (w/1024%4096)
+  else none
+
+/-- `actual` lists each word with its address. It must equal `template` except
+that each `(use,page)` pair may relocate: the ADRP at `page` keeps its destination
+register, the use keeps its opcode and registers, and the use's base is that ADRP.
+Returns the address each use forms. -/
+def relocated (template : List Nat) (actual : List (Nat × Nat)) (uses : List (Nat × Nat)) :
+    Option (List Nat) := do
+  guard (template.length == actual.length)
+  guard ((template.zip actual).zipIdx.all fun ((t,(_,w)),i) =>
+    if uses.any (·.2 == i) then (adrpPage 0 w).isSome && w &&& 0x9f00001f == t &&& 0x9f00001f
+    else if uses.any (·.1 == i) then (pageOffset w).isSome && w &&& 0xffc003ff == t &&& 0xffc003ff
+    else w == t)
+  uses.mapM fun (u,p) => do
+    let (_,w) ← actual[u]?
+    let (pc,a) ← actual[p]?
+    guard (w/32%32 == a%32)
+    return (← adrpPage pc a) + (← pageOffset w)
+
 /-- The current keygen image has the same register program with relocated
 IV and round-table loads. The witness generator resolves their linked addresses
 and reads both literal tables from the supplied image. -/

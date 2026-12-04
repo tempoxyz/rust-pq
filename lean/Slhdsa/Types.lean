@@ -57,4 +57,14 @@ structure shake256.Sponge where
   lanes : Array Std.U64 25#usize
   pos : Std.Usize
 
+/-- [slhdsa::shake::slh::slh_sign_internal_checked::{closure}]
+    Source: 'src/shake/../slh.rs', lines 110:32-110:83 -/
+def shake.slh.slh_sign_internal_checked.closure (N : Std.Usize) :=
+  params.Params × Slice Std.U8 × Slice Std.U8 × Array Std.U8 N
+
+/-- [slhdsa::slh::slh_sign_internal_checked::{closure}]
+    Source: 'src/slh.rs', lines 110:32-110:83 -/
+def slh.slh_sign_internal_checked.closure (N : Std.Usize) :=
+  params.Params × Slice Std.U8 × Slice Std.U8 × Array Std.U8 N
+
 end slhdsa

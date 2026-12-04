@@ -102,6 +102,14 @@ pub fn slh_sign_internal<const N: usize>(p: &Params, m: &[u8], sk: &[u8], addrnd
     sign_digest!(N, p, sk_seed, pk_seed, r, digest)
 }
 
+/// Algorithm 19 computed twice; the signature is released only if both
+/// computations agree. A fault that perturbs one computation then yields
+/// `None` rather than a signature in which a WOTS+ key signs a second message.
+#[inline(never)]
+pub fn slh_sign_internal_checked<const N: usize>(p: &Params, m: &[u8], sk: &[u8], addrnd: &[u8; N]) -> Option<Vec<u8>> {
+    crate::util::compute_twice(&|_run: u8| slh_sign_internal::<N>(p, m, sk, addrnd))
+}
+
 /// Algorithm 20, `slh_verify_internal`.
 pub fn slh_verify_internal<const N: usize>(p: &Params, m: &[u8], sig: &[u8], pk: &[u8]) -> bool {
     let sig_bytes = p.sig_bytes();

@@ -57,3 +57,16 @@ pub fn bytes_eq(x: &[u8], y: &[u8]) -> bool {
     }
     diff == 0
 }
+
+/// Runs `sign` twice, as run 0 and run 1, and returns its output only if both
+/// runs produce the same bytes. The run index is the only input that tells the
+/// two calls apart, so a fault model is any `sign` whose output depends on it.
+pub fn compute_twice<F: Fn(u8) -> Vec<u8>>(sign: &F) -> Option<Vec<u8>> {
+    let a = sign(0);
+    let b = sign(1);
+    if bytes_eq(&a, &b) {
+        Some(a)
+    } else {
+        None
+    }
+}

@@ -42,7 +42,8 @@ Non-leaking plumbing: `Result` is `Ct.Leak`, `ok` is `Ct.Leak.pure`, `lift` is `
 by Lean's automatic monad lift `MonadLift Result Leak`, which emits nothing (and still fails on
 overflow, as before). The trait-dictionary types `core.clone.Clone` and `core.marker.Copy` are
 redefined with `Leak`-valued methods (they only occur in the two `Clone`/`Copy` instances of the
-crate, which are never called).
+crate, which are never called), and so are the closure traits `core.ops.function.FnOnce`,
+`FnMut` and `Fn` (a closure's call then emits the events of its body).
 -/
 
 open Aeneas Aeneas.Std
@@ -227,6 +228,40 @@ def core.clone.Clone.erase {Self : Type _} (c : core.clone.Clone Self) :
     Aeneas.Std.core.clone.Clone Self where
   clone x := (c.clone x).erase
   clone_from x y := (c.clone_from x y).erase
+
+/-- `FnOnce`, with a `Leak`-valued method. -/
+structure core.ops.function.FnOnce (Self : Type u) (Args : Type v) (Output : Type w) where
+  call_once : Self → Args → Ct.Leak Output
+
+/-- `FnMut`. -/
+structure core.ops.function.FnMut (Self : Type u) (Args : Type v) (Output : Type w) where
+  FnOnceInst : core.ops.function.FnOnce Self Args Output
+  call_mut : Self → Args → Ct.Leak (Output × Self)
+
+/-- `Fn`. -/
+structure core.ops.function.Fn (Self : Type u) (Args : Type v) (Output : Type w) where
+  FnMutInst : core.ops.function.FnMut Self Args Output
+  call : Self → Args → Ct.Leak Output
+
+/-- Erasure of an instrumented `FnOnce` dictionary. -/
+def core.ops.function.FnOnce.erase {Self : Type u} {Args : Type v} {Output : Type w}
+    (c : core.ops.function.FnOnce Self Args Output) :
+    Aeneas.Std.core.ops.function.FnOnce Self Args Output where
+  call_once s a := (c.call_once s a).erase
+
+/-- Erasure of an instrumented `FnMut` dictionary. -/
+def core.ops.function.FnMut.erase {Self : Type u} {Args : Type v} {Output : Type w}
+    (c : core.ops.function.FnMut Self Args Output) :
+    Aeneas.Std.core.ops.function.FnMut Self Args Output where
+  FnOnceInst := c.FnOnceInst.erase
+  call_mut s a := (c.call_mut s a).erase
+
+/-- Erasure of an instrumented `Fn` dictionary. -/
+def core.ops.function.Fn.erase {Self : Type u} {Args : Type v} {Output : Type w}
+    (c : core.ops.function.Fn Self Args Output) :
+    Aeneas.Std.core.ops.function.Fn Self Args Output where
+  FnMutInst := c.FnMutInst.erase
+  call s a := (c.call s a).erase
 
 /-- Erasure of an instrumented `Copy` dictionary. -/
 def core.marker.Copy.erase {Self : Type _} (c : core.marker.Copy Self) :

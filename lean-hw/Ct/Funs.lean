@@ -75,7 +75,7 @@ def adapter.randomizer
   else util.block N sk 2#usize
 
 /-- [slhdsa::slh::with_context]:
-    Source: 'src/slh.rs', lines 120:0-127:1 -/
+    Source: 'src/slh.rs', lines 128:0-135:1 -/
 def slh.with_context
   (m : Slice Std.U8) (ctx : Slice Std.U8) : Result (alloc.vec.Vec Std.U8) := do
   let mp ← alloc.vec.Vec.push (alloc.vec.Vec.new Std.U8) 0#u8
@@ -5419,7 +5419,7 @@ def api.keygen
   slh.slh_keygen_internal p sk_seed sk_prf pk_seed sk pk
 
 /-- [slhdsa::slh::slh_sign]:
-    Source: 'src/slh.rs', lines 131:0-149:1
+    Source: 'src/slh.rs', lines 139:0-157:1
     Visibility: public -/
 def slh.slh_sign
   {N : Std.Usize} (p : params.Params) (m : Slice Std.U8) (ctx : Slice Std.U8)
@@ -5517,7 +5517,7 @@ def ht.ht_verify
   core.array.equality.PartialEqArray.eq core.cmp.PartialEqU8 node pk_root
 
 /-- [slhdsa::slh::slh_verify_internal]:
-    Source: 'src/slh.rs', lines 106:0-117:1
+    Source: 'src/slh.rs', lines 114:0-125:1
     Visibility: public -/
 def slh.slh_verify_internal
   (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
@@ -5558,7 +5558,7 @@ def slh.slh_verify_internal
     ht.ht_verify p pk_fors s4 seed idx_tree idx_leaf pk_root
 
 /-- [slhdsa::slh::slh_verify]:
-    Source: 'src/slh.rs', lines 152:0-170:1
+    Source: 'src/slh.rs', lines 160:0-178:1
     Visibility: public -/
 def slh.slh_verify
   (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
@@ -9119,7 +9119,7 @@ def shake.ht.ht_verify
   core.array.equality.PartialEqArray.eq core.cmp.PartialEqU8 node pk_root
 
 /-- [slhdsa::shake::slh::slh_verify_internal]:
-    Source: 'src/shake/../slh.rs', lines 106:0-117:1
+    Source: 'src/shake/../slh.rs', lines 114:0-125:1
     Visibility: public -/
 def shake.slh.slh_verify_internal
   (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
@@ -9170,7 +9170,7 @@ def sets.shake_128s.slh_verify_internal
   shake.slh.slh_verify_internal 16#usize sets.shake_128s.params.PARAMS m sig s
 
 /-- [slhdsa::shake::slh::with_context]:
-    Source: 'src/shake/../slh.rs', lines 120:0-127:1 -/
+    Source: 'src/shake/../slh.rs', lines 128:0-135:1 -/
 def shake.slh.with_context
   (m : Slice Std.U8) (ctx : Slice Std.U8) : Result (alloc.vec.Vec Std.U8) := do
   let mp ← alloc.vec.Vec.push (alloc.vec.Vec.new Std.U8) 0#u8
@@ -9181,7 +9181,7 @@ def shake.slh.with_context
   alloc.vec.Vec.extend_from_slice core.clone.CloneU8 mp2 m
 
 /-- [slhdsa::shake::slh::slh_sign]:
-    Source: 'src/shake/../slh.rs', lines 131:0-149:1
+    Source: 'src/shake/../slh.rs', lines 139:0-157:1
     Visibility: public -/
 def shake.slh.slh_sign
   {N : Std.Usize} (p : params.Params) (m : Slice Std.U8) (ctx : Slice Std.U8)
@@ -9209,7 +9209,7 @@ def sets.shake_128s.slh_sign
   shake.slh.slh_sign sets.shake_128s.params.PARAMS m ctx s addrnd
 
 /-- [slhdsa::shake::slh::slh_verify]:
-    Source: 'src/shake/../slh.rs', lines 152:0-170:1
+    Source: 'src/shake/../slh.rs', lines 160:0-178:1
     Visibility: public -/
 def shake.slh.slh_verify
   (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
@@ -11341,15 +11341,6 @@ def shake.adapter.bytes_equal
   then ok false
   else encoding.secret_keys_equal a b
 
-/-- [slhdsa::shake256::shake256]:
-    Source: 'src/shake256.rs', lines 285:0-289:1
-    Visibility: public -/
-def shake256.shake256
-  (input : Slice Std.U8) (output : Slice Std.U8) : Result (Slice Std.U8) := do
-  let sponge ← shake256.Sponge.new
-  let sponge1 ← shake256.Sponge.absorb sponge input
-  shake256.Sponge.finish sponge1 output
-
 /-- [slhdsa::util::bytes_eq]: loop body 0:
     Source: 'src/util.rs', lines 54:4-57:5
     Visibility: public -/
@@ -11391,5 +11382,209 @@ def util.bytes_eq (x : Slice Std.U8) (y : Slice Std.U8) : Result Bool := do
   then ok false
   else let diff ← util.bytes_eq_loop x y 0#u8 0#usize
        ok (diff = 0#u8)
+
+/-- [slhdsa::util::compute_twice]:
+    Source: 'src/util.rs', lines 64:0-72:1
+    Visibility: public -/
+def util.compute_twice
+  {F : Type _} (coreopsfunctionFnFTupleU8VecU8Inst : core.ops.function.Fn F
+  Std.U8 (alloc.vec.Vec Std.U8)) (sign : F) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  let a ← coreopsfunctionFnFTupleU8VecU8Inst.call sign 0#u8
+  let b ← coreopsfunctionFnFTupleU8VecU8Inst.call sign 1#u8
+  let s := alloc.vec.Vec.deref a
+  let s1 := alloc.vec.Vec.deref b
+  let b1 ← util.bytes_eq s s1
+  if b1
+  then ok (some a)
+  else ok none
+
+/-- [slhdsa::shake::slh::slh_sign_internal_checked::{impl core::ops::function::Fn<(u8,), alloc::vec::Vec<u8>> for slhdsa::shake::slh::slh_sign_internal_checked::{closure}<'_0, '_1, '_2, '_3, N>}::call]:
+    Source: 'src/shake/../slh.rs', lines 110:32-110:83 -/
+def
+  shake.slh.slh_sign_internal_checked.closure.Insts.CoreOpsFunctionFnTupleU8VecU8.call
+  {N : Std.Usize} (c : shake.slh.slh_sign_internal_checked.closure N)
+  (tupled_args : Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let (p, s, s1, a) := c
+  shake.slh.slh_sign_internal p s s1 a
+
+/-- [slhdsa::shake::slh::slh_sign_internal_checked::{impl core::ops::function::FnMut<(u8,), alloc::vec::Vec<u8>> for slhdsa::shake::slh::slh_sign_internal_checked::{closure}<'_0, '_1, '_2, '_3, N>}::call_mut]:
+    Source: 'src/shake/../slh.rs', lines 110:32-110:83 -/
+def
+  shake.slh.slh_sign_internal_checked.closure.Insts.CoreOpsFunctionFnMutTupleU8VecU8.call_mut
+  {N : Std.Usize} (state : shake.slh.slh_sign_internal_checked.closure N)
+  (args : Std.U8) :
+  Result ((alloc.vec.Vec Std.U8) ×
+    (shake.slh.slh_sign_internal_checked.closure N))
+  := do
+  let v ←
+    shake.slh.slh_sign_internal_checked.closure.Insts.CoreOpsFunctionFnTupleU8VecU8.call
+      state args
+  ok (v, state)
+
+/-- [slhdsa::shake::slh::slh_sign_internal_checked::{impl core::ops::function::FnOnce<(u8,), alloc::vec::Vec<u8>> for slhdsa::shake::slh::slh_sign_internal_checked::{closure}<'_0, '_1, '_2, '_3, N>}::call_once]:
+    Source: 'src/shake/../slh.rs', lines 110:32-110:83 -/
+def
+  shake.slh.slh_sign_internal_checked.closure.Insts.CoreOpsFunctionFnOnceTupleU8VecU8.call_once
+  {N : Std.Usize} (c : shake.slh.slh_sign_internal_checked.closure N)
+  (i : Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let (v, _) ←
+    shake.slh.slh_sign_internal_checked.closure.Insts.CoreOpsFunctionFnMutTupleU8VecU8.call_mut
+      c i
+  ok v
+
+/-- Trait implementation: [slhdsa::shake::slh::slh_sign_internal_checked::{impl core::ops::function::FnOnce<(u8,), alloc::vec::Vec<u8>> for slhdsa::shake::slh::slh_sign_internal_checked::{closure}<'_0, '_1, '_2, '_3, N>}]
+    Source: 'src/shake/../slh.rs', lines 110:32-110:83 -/
+@[reducible]
+def
+  shake.slh.slh_sign_internal_checked.closure.Insts.CoreOpsFunctionFnOnceTupleU8VecU8
+  (N : Std.Usize) : core.ops.function.FnOnce
+  (shake.slh.slh_sign_internal_checked.closure N) Std.U8 (alloc.vec.Vec Std.U8)
+  := {
+  call_once :=
+    shake.slh.slh_sign_internal_checked.closure.Insts.CoreOpsFunctionFnOnceTupleU8VecU8.call_once
+}
+
+/-- Trait implementation: [slhdsa::shake::slh::slh_sign_internal_checked::{impl core::ops::function::FnMut<(u8,), alloc::vec::Vec<u8>> for slhdsa::shake::slh::slh_sign_internal_checked::{closure}<'_0, '_1, '_2, '_3, N>}]
+    Source: 'src/shake/../slh.rs', lines 110:32-110:83 -/
+@[reducible]
+def
+  shake.slh.slh_sign_internal_checked.closure.Insts.CoreOpsFunctionFnMutTupleU8VecU8
+  (N : Std.Usize) : core.ops.function.FnMut
+  (shake.slh.slh_sign_internal_checked.closure N) Std.U8 (alloc.vec.Vec Std.U8)
+  := {
+  FnOnceInst :=
+    shake.slh.slh_sign_internal_checked.closure.Insts.CoreOpsFunctionFnOnceTupleU8VecU8
+    N
+  call_mut :=
+    shake.slh.slh_sign_internal_checked.closure.Insts.CoreOpsFunctionFnMutTupleU8VecU8.call_mut
+}
+
+/-- Trait implementation: [slhdsa::shake::slh::slh_sign_internal_checked::{impl core::ops::function::Fn<(u8,), alloc::vec::Vec<u8>> for slhdsa::shake::slh::slh_sign_internal_checked::{closure}<'_0, '_1, '_2, '_3, N>}]
+    Source: 'src/shake/../slh.rs', lines 110:32-110:83 -/
+@[reducible]
+def
+  shake.slh.slh_sign_internal_checked.closure.Insts.CoreOpsFunctionFnTupleU8VecU8
+  (N : Std.Usize) : core.ops.function.Fn
+  (shake.slh.slh_sign_internal_checked.closure N) Std.U8 (alloc.vec.Vec Std.U8)
+  := {
+  FnMutInst :=
+    shake.slh.slh_sign_internal_checked.closure.Insts.CoreOpsFunctionFnMutTupleU8VecU8
+    N
+  call :=
+    shake.slh.slh_sign_internal_checked.closure.Insts.CoreOpsFunctionFnTupleU8VecU8.call
+}
+
+/-- [slhdsa::shake::slh::slh_sign_internal_checked]:
+    Source: 'src/shake/../slh.rs', lines 109:0-111:1
+    Visibility: public -/
+def shake.slh.slh_sign_internal_checked
+  {N : Std.Usize} (p : params.Params) (m : Slice Std.U8) (sk : Slice Std.U8)
+  (addrnd : Array Std.U8 N) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  util.compute_twice
+    (shake.slh.slh_sign_internal_checked.closure.Insts.CoreOpsFunctionFnTupleU8VecU8
+    N) (p, m, sk, addrnd)
+
+/-- [slhdsa::shake256::shake256]:
+    Source: 'src/shake256.rs', lines 285:0-289:1
+    Visibility: public -/
+def shake256.shake256
+  (input : Slice Std.U8) (output : Slice Std.U8) : Result (Slice Std.U8) := do
+  let sponge ← shake256.Sponge.new
+  let sponge1 ← shake256.Sponge.absorb sponge input
+  shake256.Sponge.finish sponge1 output
+
+/-- [slhdsa::slh::slh_sign_internal_checked::{impl core::ops::function::Fn<(u8,), alloc::vec::Vec<u8>> for slhdsa::slh::slh_sign_internal_checked::{closure}<'_0, '_1, '_2, '_3, N>}::call]:
+    Source: 'src/slh.rs', lines 110:32-110:83 -/
+def
+  slh.slh_sign_internal_checked.closure.Insts.CoreOpsFunctionFnTupleU8VecU8.call
+  {N : Std.Usize} (c : slh.slh_sign_internal_checked.closure N)
+  (tupled_args : Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let (p, s, s1, a) := c
+  slh.slh_sign_internal p s s1 a
+
+/-- [slhdsa::slh::slh_sign_internal_checked::{impl core::ops::function::FnMut<(u8,), alloc::vec::Vec<u8>> for slhdsa::slh::slh_sign_internal_checked::{closure}<'_0, '_1, '_2, '_3, N>}::call_mut]:
+    Source: 'src/slh.rs', lines 110:32-110:83 -/
+def
+  slh.slh_sign_internal_checked.closure.Insts.CoreOpsFunctionFnMutTupleU8VecU8.call_mut
+  {N : Std.Usize} (state : slh.slh_sign_internal_checked.closure N)
+  (args : Std.U8) :
+  Result ((alloc.vec.Vec Std.U8) × (slh.slh_sign_internal_checked.closure N))
+  := do
+  let v ←
+    slh.slh_sign_internal_checked.closure.Insts.CoreOpsFunctionFnTupleU8VecU8.call
+      state args
+  ok (v, state)
+
+/-- [slhdsa::slh::slh_sign_internal_checked::{impl core::ops::function::FnOnce<(u8,), alloc::vec::Vec<u8>> for slhdsa::slh::slh_sign_internal_checked::{closure}<'_0, '_1, '_2, '_3, N>}::call_once]:
+    Source: 'src/slh.rs', lines 110:32-110:83 -/
+def
+  slh.slh_sign_internal_checked.closure.Insts.CoreOpsFunctionFnOnceTupleU8VecU8.call_once
+  {N : Std.Usize} (c : slh.slh_sign_internal_checked.closure N) (i : Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let (v, _) ←
+    slh.slh_sign_internal_checked.closure.Insts.CoreOpsFunctionFnMutTupleU8VecU8.call_mut
+      c i
+  ok v
+
+/-- Trait implementation: [slhdsa::slh::slh_sign_internal_checked::{impl core::ops::function::FnOnce<(u8,), alloc::vec::Vec<u8>> for slhdsa::slh::slh_sign_internal_checked::{closure}<'_0, '_1, '_2, '_3, N>}]
+    Source: 'src/slh.rs', lines 110:32-110:83 -/
+@[reducible]
+def
+  slh.slh_sign_internal_checked.closure.Insts.CoreOpsFunctionFnOnceTupleU8VecU8
+  (N : Std.Usize) : core.ops.function.FnOnce
+  (slh.slh_sign_internal_checked.closure N) Std.U8 (alloc.vec.Vec Std.U8) := {
+  call_once :=
+    slh.slh_sign_internal_checked.closure.Insts.CoreOpsFunctionFnOnceTupleU8VecU8.call_once
+}
+
+/-- Trait implementation: [slhdsa::slh::slh_sign_internal_checked::{impl core::ops::function::FnMut<(u8,), alloc::vec::Vec<u8>> for slhdsa::slh::slh_sign_internal_checked::{closure}<'_0, '_1, '_2, '_3, N>}]
+    Source: 'src/slh.rs', lines 110:32-110:83 -/
+@[reducible]
+def
+  slh.slh_sign_internal_checked.closure.Insts.CoreOpsFunctionFnMutTupleU8VecU8
+  (N : Std.Usize) : core.ops.function.FnMut
+  (slh.slh_sign_internal_checked.closure N) Std.U8 (alloc.vec.Vec Std.U8) := {
+  FnOnceInst :=
+    slh.slh_sign_internal_checked.closure.Insts.CoreOpsFunctionFnOnceTupleU8VecU8
+    N
+  call_mut :=
+    slh.slh_sign_internal_checked.closure.Insts.CoreOpsFunctionFnMutTupleU8VecU8.call_mut
+}
+
+/-- Trait implementation: [slhdsa::slh::slh_sign_internal_checked::{impl core::ops::function::Fn<(u8,), alloc::vec::Vec<u8>> for slhdsa::slh::slh_sign_internal_checked::{closure}<'_0, '_1, '_2, '_3, N>}]
+    Source: 'src/slh.rs', lines 110:32-110:83 -/
+@[reducible]
+def slh.slh_sign_internal_checked.closure.Insts.CoreOpsFunctionFnTupleU8VecU8
+  (N : Std.Usize) : core.ops.function.Fn (slh.slh_sign_internal_checked.closure
+  N) Std.U8 (alloc.vec.Vec Std.U8) := {
+  FnMutInst :=
+    slh.slh_sign_internal_checked.closure.Insts.CoreOpsFunctionFnMutTupleU8VecU8
+    N
+  call :=
+    slh.slh_sign_internal_checked.closure.Insts.CoreOpsFunctionFnTupleU8VecU8.call
+}
+
+/-- [slhdsa::slh::slh_sign_internal_checked]:
+    Source: 'src/slh.rs', lines 109:0-111:1
+    Visibility: public -/
+def slh.slh_sign_internal_checked
+  {N : Std.Usize} (p : params.Params) (m : Slice Std.U8) (sk : Slice Std.U8)
+  (addrnd : Array Std.U8 N) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  util.compute_twice
+    (slh.slh_sign_internal_checked.closure.Insts.CoreOpsFunctionFnTupleU8VecU8
+    N) (p, m, sk, addrnd)
 
 end slhdsa_leak

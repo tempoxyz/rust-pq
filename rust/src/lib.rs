@@ -21,9 +21,12 @@
 //!
 //! Off by default. With it on, SHA-256 runs on the ARMv8 SHA-256 instructions
 //! and the SHA-512 compression function on the ARMv8.2 SHA-512 instructions,
-//! each where the CPU has them (tested separately; AArch64 only so far;
-//! elsewhere the feature changes nothing), and the hash chains that make up
-//! nearly all of SLH-DSA are computed four at a time. That is two modules,
+//! each where the CPU has them (tested separately), and the hash chains that
+//! make up nearly all of SLH-DSA are computed four at a time. On x86-64,
+//! SHA-256 compression and message hashing run on the SHA extensions where the
+//! CPU has them (module `sha256::hw_x86`, checked by differential tests, not
+//! by the proofs); SHA-512 and the chains stay portable there. Elsewhere the
+//! feature changes nothing. On AArch64 that is two modules,
 //! [`sha256`]'s `hw` and [`sha512`]'s `hw`, written in the Aeneas subset like
 //! the rest except for small functions that wrap the intrinsics. SHA-512 is
 //! used by the sets with n = 24 and 32.
@@ -52,6 +55,15 @@ extern crate alloc;
         target_arch = "aarch64",
         not(target_os = "none"),
         not(all(target_feature = "neon", target_feature = "sha3"))
+    ),
+    all(
+        feature = "hw-sha2",
+        not(feature = "platform-sha2"),
+        target_arch = "x86_64",
+        target_feature = "sse2",
+        not(target_os = "none"),
+        not(slhdsa_portable_sha256),
+        not(all(target_feature = "sha", target_feature = "ssse3", target_feature = "sse4.1"))
     )
 ))]
 extern crate std;

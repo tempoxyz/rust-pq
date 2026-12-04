@@ -83,4 +83,68 @@ theorem finishRef_eq_spec (L : Lanes) (hL : L.length = 25) (pos n : Nat) :
   dsimp only
   rw [h80, h1f, h16]; rfl
 
+/-! ## Absorbing -/
+
+/-- Absorb one byte at rate position `k`, permuting when the block fills (`Spec.Keccak.feed`). -/
+def feedL (st : Lanes × Nat) (b : BitVec 8) : Lanes × Nat :=
+  let L := xorLane st.1 (st.2 / 8) (b.zeroExtend 64 <<< (8 * (st.2 % 8)))
+  if st.2 + 1 = 136 then (Ref.keccakF L, 0) else (L, st.2 + 1)
+
+def absorbL (st : Lanes × Nat) (bs : List (BitVec 8)) : Lanes × Nat := bs.foldl feedL st
+
+def zeroLanes : Lanes := List.replicate 25 0
+
+theorem feedL_length (st : Lanes × Nat) (b : BitVec 8) (h : st.1.length = 25) :
+    (feedL st b).1.length = 25 := by
+  unfold feedL
+  split
+  · exact keccakF_length _ (by rw [xorLane_length, h])
+  · simp only; rw [xorLane_length, h]
+
+theorem absorbL_length (st : Lanes × Nat) (bs : List (BitVec 8)) (h : st.1.length = 25) :
+    (absorbL st bs).1.length = 25 := by
+  induction bs generalizing st with
+  | nil => exact h
+  | cons b bs ih => exact ih _ (feedL_length st b h)
+
+theorem feedL_pos (st : Lanes × Nat) (b : BitVec 8) (h : st.2 < 136) : (feedL st b).2 < 136 := by
+  unfold feedL; split <;> simp only <;> omega
+
+theorem absorbL_pos (st : Lanes × Nat) (bs : List (BitVec 8)) (h : st.2 < 136) :
+    (absorbL st bs).2 < 136 := by
+  induction bs generalizing st with
+  | nil => exact h
+  | cons b bs ih => exact ih _ (feedL_pos st b h)
+
+theorem absorbL_append (st : Lanes × Nat) (xs ys : List (BitVec 8)) :
+    absorbL st (xs ++ ys) = absorbL (absorbL st xs) ys := by
+  unfold absorbL; rw [List.foldl_append]
+
+theorem feed_toArray (L : Lanes) (hL : L.length = 25) (k : Nat) (b : BitVec 8) :
+    Spec.Keccak.feed (L.toArray, k) b = ((feedL (L, k) b).1.toArray, (feedL (L, k) b).2) := by
+  unfold Spec.Keccak.feed feedL
+  dsimp only
+  rw [xorByte_toArray]
+  split
+  · rw [keccakF_toArray _ (by rw [xorLane_length, hL])]
+  · rfl
+
+theorem absorb_toArray (L : Lanes) (hL : L.length = 25) (k : Nat) (bs : List (BitVec 8)) :
+    bs.foldl Spec.Keccak.feed (L.toArray, k) =
+      ((absorbL (L, k) bs).1.toArray, (absorbL (L, k) bs).2) := by
+  induction bs generalizing L k with
+  | nil => rfl
+  | cons b bs ih =>
+    simp only [List.foldl_cons, absorbL]
+    rw [feed_toArray L hL k b]
+    exact ih _ (feedL_length (L, k) b hL) _
+
+/-- SHAKE256 is absorb, then `finishRef`. -/
+theorem shake256_eq (m : List (BitVec 8)) (n : Nat) :
+    Spec.shake256 m n = finishRef (absorbL (zeroLanes, 0) m).1 (absorbL (zeroLanes, 0) m).2 n := by
+  have h0 : Spec.Keccak.initial = (zeroLanes.toArray, 0) := rfl
+  unfold Spec.shake256
+  rw [h0, absorb_toArray zeroLanes rfl 0 m,
+    finishRef_eq_spec _ (absorbL_length _ m rfl)]
+
 end Harness.Sponge

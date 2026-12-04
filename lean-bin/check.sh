@@ -7,7 +7,7 @@ if grep -rnwE "sorry|admit|native_decide|bv_decide" KeccakBin KeccakBin.lean Har
    || grep -rnE "^[[:space:]]*(axiom|opaque) " KeccakBin Harness; then
   echo "FOUND sorry/axiom/native_decide/bv_decide"; exit 1
 fi
-out=$(lake env lean Audit.lean 2>&1)
+out=$(lake env lean Audit.lean 2>&1) || { echo "$out"; echo "Audit.lean failed to elaborate"; exit 1; }
 n=$(grep -c "^#print axioms" Audit.lean)
 seen=$(echo "$out" | grep -c "depends on axioms\|does not depend on any axioms" || true)
 bad=$(echo "$out" | grep -o "depends on axioms: \[[^]]*\]" | sed 's/.*\[//; s/\]//' | tr ',' '\n' \

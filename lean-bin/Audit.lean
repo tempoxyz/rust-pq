@@ -3,6 +3,7 @@ import Harness.Permute.Proof
 import Harness.Sponge.Ref
 import Harness.Sponge.Code
 import Harness.Sponge.Finish
+import Harness.Shake.Start16
 #print axioms KeccakBin.Code.permuteCode_eq_elf
 #print axioms KeccakBin.Code.permute_fetch_0x22e624
 #print axioms KeccakBin.Rot.rotl_rotl
@@ -23,3 +24,7 @@ import Harness.Sponge.Finish
 #print axioms Harness.Sponge.finishRef_eq_spec
 #print axioms Harness.Sponge.Code.finish_hasCode
 #print axioms Harness.Sponge.Finish.finish_ok
+#print axioms Harness.Sponge.absorb_toArray
+#print axioms Harness.Sponge.shake256_eq
+#print axioms Harness.Shake.Start16.start16_hasCode
+#print axioms Harness.Shake.Start16.seed_loop

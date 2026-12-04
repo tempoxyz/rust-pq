@@ -82,7 +82,7 @@ def hashFrom (st : List Word) (p : Spec.Bytes) : List Word :=
   (List.range (p.length / 64)).foldl (fun st k => compress st (blockAt p k)) st
 
 @[step]
-theorem pad_spec (msg : Slice U8) (pre : Usize) (hpre : pre.val % 64 = 0)
+theorem pad_spec (msg : Slice U8) (pre : U64) (hpre : pre.val % 64 = 0)
     (h : Room (pre.val + msg.length) 72) :
     sha256.pad msg pre ⦃ r => bytes r.val = padFrom pre.val (bytes msg.val) ⦄ := by
   unfold sha256.pad
@@ -105,8 +105,14 @@ theorem pad_spec (msg : Slice U8) (pre : Usize) (hpre : pre.val % 64 = 0)
   clear hp2 hp1 hp hp1l hp2l hz
   step*
   all_goals try (simp only [List.length_append, List.length_cons, List.length_nil, *]; scalar_tac)
+  have hi1v : i1.val = msg.length := by simp [i1_post]
+  have hi2v : i2.val = pre.val + msg.length := by
+    rw [i2_post, core.num.U64.wrapping_add_val_eq, hi1v]
+    apply Nat.mod_eq_of_lt; scalar_tac
   have hb : bitlen.bv.toNat = 8 * (pre.val + msg.length) := by
-    have : bitlen.val = 8 * (pre.val + msg.length) := by simp [*]; scalar_tac
+    have : bitlen.val = 8 * (pre.val + msg.length) := by
+      rw [bitlen_post, core.num.U64.wrapping_mul_val_eq, hi2v, Nat.mod_eq_of_lt (by scalar_tac)]
+      simp; ring
     exact this
   have ht : Spec.toByte (8 * (pre.val + msg.length)) 8 =
       [i4.bv, i6.bv, i8.bv, i10.bv, i12.bv, i14.bv, i16.bv, i17.bv] := by
@@ -258,19 +264,26 @@ theorem sha256_from_spec (state : Array U32 8#usize) (pre : Usize) (msg : Slice 
     (by scalar_tac) (by simp) (by simp) (by simp) as ⟨st, off, hmod, hle, hinv⟩
   step as ⟨s, hs⟩
   step as ⟨i1, hi1⟩
+  step as ⟨i2, hi2⟩
+  step as ⟨i3, hi3⟩
+  have hi3v : i3.val = pre.val + off.val := by
+    have e1 : i1.val = pre.val := by simp [hi1]
+    have e2 : i2.val = off.val := by simp [hi2]
+    rw [hi3, core.num.U64.wrapping_add_val_eq, e1, e2]
+    apply Nat.mod_eq_of_lt; scalar_tac
   have hsv : bytes s.val = (bytes msg.val).drop off.val := by
     simp [hs, List.slice]
   have hsl : s.length = msg.length - off.val := by
     simp [Slice.length, hs, List.slice]
   step as ⟨p, hp⟩
   have hpl : p.length % 64 = 0 := by
-    have := padFrom_length i1.val (bytes s.val)
+    have := padFrom_length i3.val (bytes s.val)
     rw [← hp] at this
     simpa [alloc.vec.Vec.length] using this
   step with sha256_from_loop1_spec p (wv st.val) as ⟨st1, hst⟩
   · simp
   step as ⟨r, hr⟩
-  rw [hr, hst, hinv, hashFrom, ← hsv, ← hi1, ← hp]
+  rw [hr, hst, hinv, hashFrom, ← hsv, ← hi3v, ← hp]
   simp [alloc.vec.Vec.length]
 
 @[step]

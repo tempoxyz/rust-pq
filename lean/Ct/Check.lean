@@ -88,6 +88,10 @@ def nonLeaking : List Name := [
   -- total and pure, the 64-bit counterparts of the 32-bit entries above. As for those, the
   -- operand values are not recorded (the model has no operand events for `+` or rotations).
   ``Aeneas.Std.core.num.U64.wrapping_add, ``Aeneas.Std.core.num.U64.rotate_right, ``Aeneas.Std.core.num.U64.rotate_left,
+  -- [2026-12-04] Multiplication modulo 2^64: SHA-256's padding computes the bit length of the
+  -- message (a public length) as `pre.wrapping_add(len).wrapping_mul(8)` in `u64`. Total and
+  -- pure, the wrapping counterpart of the checked `*` above; operand values are not recorded.
+  ``Aeneas.Std.core.num.U64.wrapping_mul,
   -- Comparisons producing a `Prop`/`Bool` (the branch on them is instrumented by `Leak.cond`).
   ``Aeneas.Std.instLTUScalar, ``Aeneas.Std.UScalar.decLt, ``Aeneas.Std.instLEUScalar,
   ``Aeneas.Std.UScalarDecidableLE, ``Aeneas.Std.instDecidableEqUScalar_1, ``bne,

@@ -52,7 +52,7 @@ theorem pad_loop_body (p p' : alloc.vec.Vec U8) (h : p.length = p'.length) :
   unfold sha256.pad_loop
   exact Rel.loop (fun q q' => q.length = q'.length) (fun q q' hq => pad_loop_body q q' hq) h
 
-@[ct_rel] theorem pad (msg msg' : Slice U8) (pre : Usize) (h : msg.length = msg'.length) :
+@[ct_rel] theorem pad (msg msg' : Slice U8) (pre : U64) (h : msg.length = msg'.length) :
     Rel (sha256.pad msg pre) (sha256.pad msg' pre) (fun q q' => q.length = q'.length) := by
   unfold sha256.pad
   simp only [(Facts.slice_len_congr h).symm]

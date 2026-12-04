@@ -32,7 +32,7 @@ def hashFrom (st : List Word) (p : Spec.Bytes) : List Word :=
   (List.range (p.length / 128)).foldl (fun st k => compress st (blockAt p k)) st
 
 @[step]
-theorem pad_spec (msg : Slice U8) (pre : Usize) (h : pre.val + msg.length + 144 ≤ Usize.max) :
+theorem pad_spec (msg : Slice U8) (pre : U128) (h : pre.val + msg.length + 144 ≤ Usize.max) :
     sha512.pad msg pre ⦃ r => bytes r.val = padFrom pre.val (bytes msg.val) ⦄ := by
   unfold sha512.pad
   step as ⟨p, hp⟩
@@ -207,19 +207,23 @@ theorem sha512_from_spec (state : Array U64 8#usize) (pre : Usize) (msg : Slice 
     (by scalar_tac) (by simp) (by simp) (by simp) as ⟨st, off, hmod, hle, hinv⟩
   step as ⟨s, hs⟩
   step as ⟨i1, hi1⟩
+  step as ⟨i2, hi2⟩
+  have hmax : Usize.max ≤ 18446744073709551615 := usize_max_le
+  step as ⟨i3, hi3⟩
+  have hi3v : i3.val = pre.val + off.val := by simp [hi3, hi1, hi2]; scalar_tac
   have hsv : bytes s.val = (bytes msg.val).drop off.val := by
     simp [hs, List.slice]
   have hsl : s.length = msg.length - off.val := by
     simp [Slice.length, hs, List.slice]
   step as ⟨p, hp⟩
   have hpl : p.length % 128 = 0 := by
-    have := padFrom_length i1.val (bytes s.val)
+    have := padFrom_length i3.val (bytes s.val)
     rw [← hp] at this
     simpa [alloc.vec.Vec.length] using this
   step with sha512_from_loop1_spec p (wv st.val) as ⟨st1, hst⟩
   · simp
   step as ⟨r, hr⟩
-  rw [hr, hst, hinv, hashFrom, ← hsv, ← hi1, ← hp]
+  rw [hr, hst, hinv, hashFrom, ← hsv, ← hi3v, ← hp]
   simp [alloc.vec.Vec.length]
 
 theorem sha512_spec (msg : Slice U8) (h : msg.length + 144 ≤ Usize.max) :

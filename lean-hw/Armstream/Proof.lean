@@ -22,6 +22,42 @@ theorem bulk256 (st : Array U32 8#usize) (blocks : Slice (Array U8 64#usize)) :
     simpa only [fold256,List.foldl_cons,hash,Array.val_to_slice,show (0#usize).val=0 by rfl,List.drop_zero,
       List.take_of_length_le (show (bytes b.val).length ≤ 64 by simp)] using eq
 
+/-- The padding function of the extracted Arm stream driver, which receives the
+length of the already-compressed prefix as a `usize`. -/
+theorem arm_pad256 (msg : Slice U8) (pre : Usize) (h : Room (pre.val + msg.length) 72) :
+    ArmStreamRust.sha256.pad msg pre ⦃ r =>
+      bytes r.val = slhdsa.padFrom pre.val (bytes msg.val) ⦄ := by
+  unfold ArmStreamRust.sha256.pad
+  rw [show ArmStreamRust.sha256.pad_loop = slhdsa.sha256.pad_loop from rfl]
+  obtain ⟨h1, h2⟩ := h
+  step with slhdsa.extend_from_slice_u8_spec as ⟨p, hp⟩
+  step as ⟨p1, hp1⟩
+  have hp1l : p1.length = msg.length + 1 := by
+    simp [alloc.vec.Vec.length, hp1, hp]
+  step with slhdsa.pad_loop_spec as ⟨p2, hp2⟩
+  have hp2l : p2.length = msg.length + 1 + (120 - (msg.length + 1) % 64) % 64 := by
+    simp only [alloc.vec.Vec.length] at hp1l ⊢
+    simp [hp2, hp1l]
+  have hp2v : p2.val.length ≤ msg.length + 64 := by
+    simp only [alloc.vec.Vec.length] at hp2l; omega
+  have hz : (120 - p1.length % 64) % 64 = (119 - msg.length % 64) % 64 := by omega
+  have hval : bytes p2.val = bytes msg.val ++ [0x80#8] ++
+      List.replicate ((119 - msg.length % 64) % 64) 0#8 := by
+    rw [hp2, hp1, hp, hz]
+    simp [bytes]
+  clear hp2 hp1 hp hp1l hp2l hz
+  step*
+  all_goals try (simp only [List.length_append, List.length_cons, List.length_nil, *]; scalar_tac)
+  have hb : bitlen.bv.toNat = 8 * (pre.val + msg.length) := by
+    have : bitlen.val = 8 * (pre.val + msg.length) := by simp [*]; scalar_tac
+    exact this
+  have ht : Spec.toByte (8 * (pre.val + msg.length)) 8 =
+      [i4.bv, i6.bv, i8.bv, i10.bv, i12.bv, i14.bv, i16.bv, i17.bv] := by
+    rw [← hb, slhdsa.toByte8]
+    simp [*]
+  simp only [slhdsa.padFrom, bytes_length, ht, ← hval]
+  simp [*, bytes]
+
 /-- The extracted Arm stream driver, including the actual padding and digest functions,
 matches the FIPS continued hash under the external compression contract. -/
 theorem arm256_from (st : Array U32 8#usize) (pre : Usize) (msg : Slice U8)
@@ -40,10 +76,9 @@ theorem arm256_from (st : Array U32 8#usize) (pre : Usize) (msg : Slice U8)
   have offsetEq : offset.val = msg.length/64*64 := by rw [hOff]; change (fullChunks 64#usize msg).length * 64 = _; rw [count]
   step as ⟨pos,hPos⟩
   all_goals try omega
-  have pad := slhdsa.pad_spec (remainder 64#usize msg) pos (by omega) (by obtain ⟨h₁,h₂⟩ := space; constructor <;> omega)
-  have padEq : ArmStreamRust.sha256.pad = slhdsa.sha256.pad := rfl
+  have pad := arm_pad256 (remainder 64#usize msg) pos (by obtain ⟨h₁,h₂⟩ := space; constructor <;> omega)
   have digestEq : ArmStreamRust.sha256.digest = slhdsa.sha256.digest := rfl
-  rw [padEq,digestEq]
+  rw [digestEq]
   step with bulk256 st _ as ⟨inter,hinter⟩
   step with pad as ⟨padding,hpad⟩
   let padded := alloc.vec.Vec.deref padding
@@ -79,6 +114,39 @@ theorem bulk512 (st : Array U64 8#usize) (blocks : Slice (Array U8 128#usize)) :
     simpa only [fold512,List.foldl_cons,hash,Array.val_to_slice,show (0#usize).val=0 by rfl,List.drop_zero,
       List.take_of_length_le (show (bytes b.val).length ≤ 128 by simp)] using eq
 
+/-- The SHA-512 padding function of the extracted Arm stream driver (prefix length
+as a `usize`). -/
+theorem arm_pad512 (msg : Slice U8) (pre : Usize) (h : pre.val + msg.length + 144 ≤ Usize.max) :
+    ArmStreamRust.sha512.pad msg pre ⦃ r =>
+      bytes r.val = slhdsa.S512.padFrom pre.val (bytes msg.val) ⦄ := by
+  unfold ArmStreamRust.sha512.pad
+  rw [show ArmStreamRust.sha512.pad_loop0 = slhdsa.sha512.pad_loop0 from rfl,
+    show ArmStreamRust.sha512.pad_loop1 = slhdsa.sha512.pad_loop1 from rfl]
+  step with slhdsa.extend_from_slice_u8_spec as ⟨p, hp⟩
+  step as ⟨p1, hp1⟩
+  have hp1l : p1.length = msg.length + 1 := by
+    simp [alloc.vec.Vec.length, hp1, hp]
+  step with slhdsa.S512.pad_loop0_spec as ⟨p2, hp2⟩
+  have hp2l : p2.length = msg.length + 1 + (240 - (msg.length + 1) % 128) % 128 := by
+    simp only [alloc.vec.Vec.length] at hp1l ⊢
+    simp [hp2, hp1l]
+  have hp2v : p2.length ≤ msg.length + 128 := by omega
+  have hz : (240 - p1.length % 128) % 128 = (239 - msg.length % 128) % 128 := by omega
+  have hval : bytes p2.val = bytes msg.val ++ [0x80#8] ++
+      List.replicate ((239 - msg.length % 128) % 128) 0#8 := by
+    rw [hp2, hp1, hp, hz]
+    simp [bytes]
+  clear hp2 hp1 hp hp1l hp2l hz
+  have hmax : Usize.max ≤ 18446744073709551615 := slhdsa.S512.usize_max_le
+  step as ⟨i1, hi1⟩
+  step as ⟨i2, hi2⟩
+  have hi2v : i2.val = pre.val + msg.length := by simp [hi2, hi1]; scalar_tac
+  step as ⟨bitlen, hb⟩
+  have hbv : bitlen.val = 8 * (pre.val + msg.length) := by scalar_tac
+  have hfin := slhdsa.S512.pad_loop1_spec p2 p2 bitlen 0#u32 (by scalar_tac) (by simp) (by simp)
+  step with hfin as ⟨r, hr⟩
+  simp only [slhdsa.S512.padFrom, bytes_length, hr, hval, hbv]
+
 /-- The extracted Arm stream driver, including the actual padding and digest functions,
 matches the FIPS continued hash under the external compression contract. -/
 theorem arm512_from (st : Array U64 8#usize) (pre : Usize) (msg : Slice U8)
@@ -97,10 +165,9 @@ theorem arm512_from (st : Array U64 8#usize) (pre : Usize) (msg : Slice U8)
   have offsetEq : offset.val = msg.length/128*128 := by rw [hOff]; change (fullChunks 128#usize msg).length * 128 = _; rw [count]
   step as ⟨pos,hPos⟩
   all_goals try omega
-  have pad := slhdsa.S512.pad_spec (remainder 128#usize msg) pos (by omega)
-  have padEq : ArmStreamRust.sha512.pad = slhdsa.sha512.pad := rfl
+  have pad := arm_pad512 (remainder 128#usize msg) pos (by omega)
   have digestEq : ArmStreamRust.sha512.digest = slhdsa.sha512.digest := rfl
-  rw [padEq,digestEq]
+  rw [digestEq]
   step with bulk512 st _ as ⟨inter,hinter⟩
   step with pad as ⟨padding,hpad⟩
   let padded := alloc.vec.Vec.deref padding

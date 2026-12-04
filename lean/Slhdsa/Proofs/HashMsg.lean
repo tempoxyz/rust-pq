@@ -17,6 +17,16 @@ theorem counter_bytes (c : U32) (i1 i3 i5 : U32) (i2 i4 i6 i7 : U8)
   rw [← U32.bv_toNat, toByte4]
   simp [bytes, *]
 
+/-- The bound of `mgf1_sha256`'s length check, 2^32 · 32 bytes. -/
+theorem MGF1_SHA256_MAX_LEN_spec : hash.MGF1_SHA256_MAX_LEN ⦃ r => r.val = 32 * 2 ^ 32 ⦄ := by
+  unfold hash.MGF1_SHA256_MAX_LEN
+  step*
+
+/-- The bound of `mgf1_sha512`'s length check, 2^32 · 64 bytes. -/
+theorem MGF1_SHA512_MAX_LEN_spec : hash.MGF1_SHA512_MAX_LEN ⦃ r => r.val = 64 * 2 ^ 32 ⦄ := by
+  unfold hash.MGF1_SHA512_MAX_LEN
+  step*
+
 theorem mgf1_sha256_loop_spec (seed : Slice U8) (len : Usize) (t : alloc.vec.Vec U8) (c : U32)
     (hs : Room seed.length 76) (hlen : len.val ≤ 65536)
     (hinv : bytes t.val = (List.range c.val).flatMap
@@ -56,12 +66,15 @@ theorem mgf1_sha256_loop_spec (seed : Slice U8) (len : Usize) (t : alloc.vec.Vec
       · simp only [Room, vec_deref_length]; scalar_tac
       let* ⟨ s2, s2_post ⟩ ← Array.to_slice.step_spec
       let* ⟨ t1, t1_post, t1_len ⟩ ← hash_extend_from_slice_u8_spec
-      let* ⟨ c1, c1_post ⟩ ← U32.add_spec
+      step as ⟨ c1, c1_post ⟩
+      have hc1 : c1.val = c.val + 1 := by
+        rw [c1_post, core.num.U32.wrapping_add_val_eq]
+        apply Nat.mod_eq_of_lt; scalar_tac
       have hcb := counter_bytes c i1 i3 i5 i2 i4 i6 i7 i1_bv i2_post i3_bv i4_post i5_bv i6_post
         i7_post
       have hd : s2.length = 32 := by scalar_tac
       refine ⟨?_, by scalar_tac, by scalar_tac, by scalar_tac⟩
-      rw [c1_post, List.range_succ, List.flatMap_append, ← hinv, t1_post, bytes_append, s2_post]
+      rw [hc1, List.range_succ, List.flatMap_append, ← hinv, t1_post, bytes_append, s2_post]
       simp [← hcb, d_post, buf1_post, buf_post, s_post]
     · rename_i hge
       simp only [WP.spec_ok]
@@ -77,6 +90,9 @@ theorem mgf1_sha256_spec (seed : Slice U8) (len : Usize)
     hash.mgf1_sha256 seed len ⦃ r =>
       bytes r.val = Spec.mgf1 Spec.sha256 32 (bytes seed.val) len.val ∧ r.length = len.val ⦄ := by
   unfold hash.mgf1_sha256
+  step as ⟨ i, i_post ⟩
+  let* ⟨ i1, i1_post ⟩ ← MGF1_SHA256_MAX_LEN_spec
+  step
   let* ⟨ t, t_post, t_len ⟩ ← mgf1_sha256_loop_spec
   · simp
   let* ⟨ s, s_post, s_len ⟩ ← alloc.vec.Vec.index_Range_spec
@@ -121,12 +137,15 @@ theorem mgf1_sha512_loop_spec (seed : Slice U8) (len : Usize) (t : alloc.vec.Vec
       let* ⟨ d, d_post ⟩ ← sha512_spec
       let* ⟨ s2, s2_post ⟩ ← Array.to_slice.step_spec
       let* ⟨ t1, t1_post, t1_len ⟩ ← hash_extend_from_slice_u8_spec
-      let* ⟨ c1, c1_post ⟩ ← U32.add_spec
+      step as ⟨ c1, c1_post ⟩
+      have hc1 : c1.val = c.val + 1 := by
+        rw [c1_post, core.num.U32.wrapping_add_val_eq]
+        apply Nat.mod_eq_of_lt; scalar_tac
       have hcb := counter_bytes c i1 i3 i5 i2 i4 i6 i7 i1_bv i2_post i3_bv i4_post i5_bv i6_post
         i7_post
       have hd : s2.length = 64 := by scalar_tac
       refine ⟨?_, by scalar_tac, by scalar_tac, by scalar_tac⟩
-      rw [c1_post, List.range_succ, List.flatMap_append, ← hinv, t1_post, bytes_append, s2_post]
+      rw [hc1, List.range_succ, List.flatMap_append, ← hinv, t1_post, bytes_append, s2_post]
       simp [← hcb, d_post, buf1_post, buf_post, s_post]
     · rename_i hge
       simp only [WP.spec_ok]
@@ -142,6 +161,9 @@ theorem mgf1_sha512_spec (seed : Slice U8) (len : Usize)
     hash.mgf1_sha512 seed len ⦃ r =>
       bytes r.val = Spec.mgf1 Spec.sha512 64 (bytes seed.val) len.val ∧ r.length = len.val ⦄ := by
   unfold hash.mgf1_sha512
+  step as ⟨ i, i_post ⟩
+  let* ⟨ i1, i1_post ⟩ ← MGF1_SHA512_MAX_LEN_spec
+  step
   let* ⟨ t, t_post, t_len ⟩ ← mgf1_sha512_loop_spec
   · simp
   let* ⟨ s, s_post, s_len ⟩ ← alloc.vec.Vec.index_Range_spec

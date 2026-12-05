@@ -57,19 +57,17 @@ private theorem xmss_node_aux {N : Usize} (p : params.Params) (hp : PN p N) (sk 
     have h0 : (2 * i.val + 1) * 2 ^ n ≤ 2 ^ 32 :=
       le_trans (Nat.mul_le_mul_right _ (by omega)) h1
     have hb : 2 * i.val + 2 ≤ 2 ^ 32 := le_trans (Nat.le_mul_of_pos_right _ hpos) h1
-    let* ⟨ i1, i1_post ⟩ ← lift_u32_wrapping_mul_spec
-    let* ⟨ i2, i2_post ⟩ ← lift_u32_saturating_sub_spec
+    let* ⟨ i1, i1_post ⟩ ← U32.mul_spec
+    let* ⟨ i2, i2_post, _ ⟩ ← U32.sub_spec
     let* ⟨ lnode, lnode_post ⟩ ← ih
-    let* ⟨ i3', i3'_post ⟩ ← lift_u32_wrapping_mul_spec
-    let* ⟨ i3, i3_post ⟩ ← lift_u32_saturating_add_spec
-    let* ⟨ i5, i5_post ⟩ ← lift_u32_saturating_sub_spec
+    let* ⟨ i3, i3_post ⟩ ← U32.add_spec
     let* ⟨ rnode, rnode_post ⟩ ← ih
     let* ⟨ a1, a1_post, a1_post1 ⟩ ← with_type_spec
     let* ⟨ a2, a2_post ⟩ ← with_word2_spec
     let* ⟨ a3, a3_post ⟩ ← with_word3_spec
     let* ⟨ r, r_post ⟩ ← hash2_spec p hp
-    have e1 : i1.val = 2 * i.val := by rw [i1_post]; ring
-    have e3 : i3.val = 2 * i.val + 1 := by rw [i3_post, i3'_post]; ring
+    have e1 : i1.val = 2 * i.val := by rw [i1_post]
+    have e3 : i3.val = 2 * i.val + 1 := by rw [i3_post, i1_post]
     rw [r_post]
     simp [lnode_post, rnode_post, e1, e3, a3_post, a2_post, a1_post1, hz,
       Spec.xmssNode, adrsS, Spec.Adrs.setTypeAndClear, Spec.TREE, address.TREE]
@@ -139,7 +137,7 @@ private theorem xmss_sign_loop_spec {N : Usize} (p : params.Params) (hp : PN p N
       have hb2 : N.val * j.val ≤ 32 * 9 := Nat.mul_le_mul hn32 (by omega)
       let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
       let* ⟨ sig1, sig1_post, sig1_len ⟩ ← xmss_extend_u8_spec
-      let* ⟨ j1, j1_post ⟩ ← lift_u32_saturating_add_spec
+      let* ⟨ j1, j1_post ⟩ ← U32.add_spec
       refine ⟨by scalar_tac, ?_, ?_, by scalar_tac⟩
       · rw [sig1_len, hlen, s_post, j1_post]; simp; ring
       · simp [sig1_post, s_post, hinv, j1_post, List.range_succ, node_post, hk]
@@ -238,10 +236,12 @@ private theorem climb_loop_spec {N : Usize} (p : params.Params) (hp : PN p N) (a
         le_trans (Nat.le_mul_of_pos_right _ hnpos) hfk
       let* ⟨ i, i_post ⟩ ← UScalar.cast.step_spec
       have hi : i.val = k.val := by rw [i_post]; scalar_tac
-      let* ⟨ i1, i1_post ⟩ ← lift_usize_saturating_add_spec
+      let* ⟨ i1, i1_post ⟩ ← Usize.add_spec
       let* ⟨ sibling, sibling_post ⟩ ← block_spec
       let* ⟨ parent, parent_post, parent_post1 ⟩ ← U32.ShiftRight_IScalar_spec
-      let* ⟨ i2, i2_post ⟩ ← lift_u32_saturating_add_spec
+      step as ⟨ o_k, r_k, ho_k, hr_k ⟩
+      step as ⟨ i2, i2_post_eq ⟩
+      have i2_post : i2.val = k.val + 1 := by rw [i2_post_eq, hr_k]
       let* ⟨ a1, a1_post ⟩ ← with_word2_spec
       let* ⟨ a2, a2_post ⟩ ← with_word3_spec
       let* ⟨ i3, i3_post, i3_post1 ⟩ ← UScalar.and_spec
@@ -270,7 +270,7 @@ private theorem climb_loop_spec {N : Usize} (p : params.Params) (hp : PN p N) (a
         have heven : (leaf / 2 ^ k.val) % 2 = 0 := by
           rw [← hmod, ← hi3, h3]; rfl
         let* ⟨ node1, node1_post ⟩ ← hash2_spec p hp
-        let* ⟨ k1, k1_post ⟩ ← lift_u32_saturating_add_spec
+        let* ⟨ k1, k1_post ⟩ ← U32.add_spec
         refine ⟨by scalar_tac, ?_, ?_, by scalar_tac⟩
         · rw [k1_post, hpar, hdiv]
         · rw [k1_post, List.range_succ, List.foldl_append, ← hinv]
@@ -280,7 +280,7 @@ private theorem climb_loop_spec {N : Usize} (p : params.Params) (hp : PN p N) (a
           rw [← hmod, ← hi3]; intro h0; apply h3; scalar_tac
         have hsub : (index.val - 1) / 2 = index.val / 2 := by omega
         let* ⟨ node1, node1_post ⟩ ← hash2_spec p hp
-        let* ⟨ k1, k1_post ⟩ ← lift_u32_saturating_add_spec
+        let* ⟨ k1, k1_post ⟩ ← U32.add_spec
         refine ⟨by scalar_tac, ?_, ?_, by scalar_tac⟩
         · rw [k1_post, hpar, hdiv]
         · rw [k1_post, List.range_succ, List.foldl_append, ← hinv]
@@ -349,8 +349,8 @@ theorem xmss_pk_from_sig_spec {N : Usize} (p : params.Params) (hp : PN p N) (idx
     rw [h]; have := Nat.mul_le_mul_right N.val (show 2 * N.val + 3 ≤ 2 * N.val + 3 + p.hp.val by omega)
     rw [Nat.mul_comm] at this; exact this
   let* ⟨ node, node_post ⟩ ← wots_pk_from_sig_spec p hp
-  let* ⟨ i, i_post ⟩ ← lift_usize_saturating_mul_spec
-  let* ⟨ i1, i1_post ⟩ ← lift_usize_saturating_add_spec
+  let* ⟨ i, i_post ⟩ ← Usize.mul_spec
+  let* ⟨ i1, i1_post ⟩ ← Usize.add_spec
   let* ⟨ a3, a3_post, a3_post1 ⟩ ← with_type_spec
   apply WP.spec_mono
   · exact climb_spec p hp node idx sig i1 p.hp seed hs a3 0 idx.val

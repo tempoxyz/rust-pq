@@ -182,7 +182,9 @@ theorem slh_keygen_internal_spec {N : Usize} (p : params.Params) (hp : PN p N)
   simp only [paramsS_d] at hd
   unfold slh.slh_keygen_internal
   let* ⟨ a, a_post ⟩ ← adrs_new_spec
-  let* ⟨ i, i_post ⟩ ← lift_u32_saturating_sub_spec
+  step as ⟨ o_d, r_d, ho_d, hr_d ⟩
+  step as ⟨ i, i_post_eq ⟩
+  have i_post : i.val = p.d.val - 1 := by rw [i_post_eq, hr_d]
   let* ⟨ adrs, adrs_post ⟩ ← with_layer_spec
   let* ⟨ seed, seed_pk, seed_ok ⟩ ← seed_ctx_spec hp.nok
   let* ⟨ pk_root, pk_root_post ⟩ ← xmss_tree_node_spec p hp sk_seed 0#u32 p.hp seed seed_ok adrs
@@ -324,7 +326,7 @@ theorem slh_verify_internal_spec {N : Usize} (p : params.Params) (hp : PN p N) (
         p.d.val * ((2 * N.val + 3 + p.hp.val) * N.val) := by
       rw [sigBytes_eq p hv, hfe, hxe]; simp [hp.n_eq]
     let* ⟨ i1, i1_post, i1_post1 ⟩ ← fors_sig_bytes_spec
-    let* ⟨ fors_end, fors_end_post ⟩ ← lift_usize_saturating_add_spec
+    let* ⟨ fors_end, fors_end_post ⟩ ← Usize.add_spec
     let* ⟨ pk_seed, pk_seed_post ⟩ ← block_spec
     let* ⟨ pk_root, pk_root_post ⟩ ← block_spec
     let* ⟨ r, r_post ⟩ ← block_spec

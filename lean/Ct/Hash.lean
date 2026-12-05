@@ -59,10 +59,11 @@ theorem head_from_set {b : Block} {s : Slice U8} {i : Nat} {v : U8} (hi : 16 ≤
     exact Heads.head_set _ hi
   · rfl
 
-theorem le_saturating_add (a b : Usize) : b.val ≤ (core.num.Usize.saturating_add a b).val := by
-  have := UScalar.saturating_add_val a b
-  simp only [core.num.Usize.saturating_add] at *
-  rw [this]; simp only [UScalar.max]; scalar_tac
+theorem le_add_ok {a b c : Usize} (h : a + b = Result.ok c) : b.val ≤ c.val := by
+  by_cases hle : a.val + b.val ≤ Usize.max
+  · have hsp := Usize.add_spec (x := a) (y := b) hle
+    rw [h, WP.spec_ok] at hsp; scalar_tac
+  · simp [HAdd.hAdd, UScalar.add, UScalar.tryMk, UScalar.tryMkOpt] at h; split at h <;> simp_all; rcases ‹∃ _, _› with ⟨_, rfl⟩; simp [Add.add]
 
 theorem head_update {b c : Block} {i : Usize} {x : U8} (h : Std.Array.update b i x = Result.ok c)
     (hi : 16 ≤ i.val) : head c = head b := by
@@ -79,12 +80,12 @@ have the same head (the first 16 bytes of the compressed address). -/
   rw [(Ct.Facts.slice_len_congr h).symm]
   ct_steps
   all_goals first | (ct_facts; simp_all; done) | skip
-  rename_i _ hp _ _ hc hc' _ hsat _ _ hs hs' _ _ _ _ _ _ _ _ hu62 hu62' _ _ _ _ hu63 hu63'
+  rename_i _ hp _ _ hc hc' i22 hi22 _ _ hs hs' _ _ _ _ _ _ _ _ hu62 hu62' _ _ _ _ hu63 hu63'
   simp only [slhdsa_leak.lift, Ct.Leak.erase_pure, Array.to_slice_mut,
-    Result.ok.injEq, Prod.mk.injEq] at hp hsat
+    Result.ok.injEq, Prod.mk.injEq] at hp
   obtain ⟨rfl, rfl⟩ := hp
-  have h22 := (le_saturating_add m.len 22#usize).trans' (by scalar_tac : 16 ≤ (22#usize).val)
-  subst hsat
+  simp only [Ct.Facts.erase_liftM] at hi22
+  have h22 : 16 ≤ i22.val := (le_add_ok hi22).trans' (by scalar_tac : 16 ≤ (22#usize).val)
   simp only [Array.val_to_slice] at hc hc' hs hs'
   unfold HeadEq
   rw [head_update hu63 (by scalar_tac), head_update hu63' (by scalar_tac),
@@ -288,19 +289,19 @@ theorem thash_values_loop3_body (buf buf' : Array U8 2304#usize) (total : Usize)
   unfold hash.pair_block
   ct_steps
   all_goals first | (ct_facts; simp_all; done) | skip
-  rename_i _ hp _ _ hc1 hc1' _ hsat2 _ _ hc2 hc2' _ _ _ hsat3 _ _ hs hs' _ _ _ _ _ _ _ _ _ _ hu62 hu62'
+  rename_i _ hp _ _ hc1 hc1' i1 hi1 _ _ hc2 hc2' _ _ i2 hi2 _ _ hs hs' _ _ _ _ _ _ _ _ hu62 hu62'
     _ _ _ _ hu63 hu63'
   simp only [slhdsa_leak.lift, Ct.Leak.erase_pure, Array.to_slice_mut, Result.ok.injEq,
-    Prod.mk.injEq] at hp hsat2 hsat3
+    Prod.mk.injEq] at hp
   obtain ⟨rfl, rfl⟩ := hp
-  subst hsat2 hsat3
-  have h1 := (le_saturating_add N 22#usize).trans' (by scalar_tac : 16 ≤ (22#usize).val)
+  simp only [Ct.Facts.erase_liftM] at hi1 hi2
+  have h1 : 16 ≤ i1.val := (le_add_ok hi1).trans' (by scalar_tac : 16 ≤ (22#usize).val)
+  have h2 : 16 ≤ i2.val := (le_add_ok hi2).trans' (by scalar_tac : 16 ≤ (22#usize).val)
   simp only [Array.val_to_slice] at hc1 hc1' hc2 hc2' hs hs'
   unfold HeadEq
   rw [head_update hu63 (by scalar_tac), head_update hu63' (by scalar_tac),
     head_update hu62 (by scalar_tac), head_update hu62' (by scalar_tac),
-    head_from_set ((le_saturating_add _ 22#usize).trans' (by scalar_tac)) hs,
-    head_from_set ((le_saturating_add _ 22#usize).trans' (by scalar_tac)) hs', head_from_copy h1 hc2, head_from_copy h1 hc2',
+    head_from_set h2 hs, head_from_set h2 hs', head_from_copy h1 hc2, head_from_copy h1 hc2',
     head_from_copy (by scalar_tac) hc1, head_from_copy (by scalar_tac) hc1']
 
 @[ct_rel] theorem thash_pair {N : Usize} (seed seed' : slhdsa.hash.Seed N)

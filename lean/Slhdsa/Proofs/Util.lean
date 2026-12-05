@@ -26,14 +26,14 @@ theorem set_block_spec {N : Usize} (dst : Slice U8) (i : Usize) (src : Array U8 
   unfold util.set_block
   have hmul : (i.val + 1) * N.val = i.val * N.val + N.val := by rw [Nat.add_mul, Nat.one_mul]
   have hs : dst.length ≤ Usize.max := by scalar_tac
-  have hv := usize_saturating_mul_val i N (by omega)
+  let* ⟨ off, off_post ⟩ ← Usize.mul_spec
   simp only [lift, bind_ok]
-  have := copy_at_spec dst (core.num.Usize.saturating_mul i N) (Array.to_slice src)
-    (by rw [hv]; have : (Array.to_slice src).length = N.val := by simp
+  have := copy_at_spec dst off (Array.to_slice src)
+    (by rw [off_post]; have : (Array.to_slice src).length = N.val := by simp
         omega)
   apply WP.spec_mono this
   intro r ⟨h1, h2⟩
-  exact ⟨by rw [h1, hv]; simp, h2⟩
+  exact ⟨by rw [h1, off_post]; simp, h2⟩
 
 @[step]
 theorem block_spec (N : Usize) (s : Slice U8) (i : Usize) (h : (i.val + 1) * N.val ≤ s.length) :
@@ -41,12 +41,11 @@ theorem block_spec (N : Usize) (s : Slice U8) (i : Usize) (h : (i.val + 1) * N.v
   unfold util.block
   have hmul : (i.val + 1) * N.val = i.val * N.val + N.val := by rw [Nat.add_mul, Nat.one_mul]
   have hs : s.length ≤ Usize.max := by scalar_tac
-  have hv := usize_saturating_mul_val i N (by omega)
-  simp only [lift, bind_ok]
-  have := array_at_spec N s (core.num.Usize.saturating_mul i N) (by rw [hv]; omega)
+  let* ⟨ off, off_post ⟩ ← Usize.mul_spec
+  have := array_at_spec N s off (by rw [off_post]; omega)
   apply WP.spec_mono this
   intro r hr
-  rw [hr, hv]
+  rw [hr, off_post]
   simp [List.slice]
 
 /-- `block_spec` in the specification's terms. -/
@@ -289,7 +288,7 @@ theorem base_2b_loop_spec (x : Slice U8) (b : U32) (out_len input : Usize) (bits
       have hin := base_2b_inner_spec x b input bits total T' (i'.val * b.val) hb
         (by scalar_tac) ht hc hroom
       step with hin
-      let* ⟨ bits2, bits2_post ⟩ ← lift_u32_saturating_sub_spec
+      let* ⟨ bits2, bits2_post, bits2_post1 ⟩ ← U32.sub_spec
       let* ⟨ i1, i1_post, i1_post1 ⟩ ← U32.ShiftRight_spec
       let* ⟨ i2, i2_post1, i2_post ⟩ ← U32.ShiftLeft_spec
       have hpow : 2 ^ b.val ≤ 2 ^ 16 := Nat.pow_le_pow_right (by omega) hb.2
@@ -298,10 +297,10 @@ theorem base_2b_loop_spec (x : Slice U8) (b : U32) (out_len input : Usize) (bits
         rw [i2_post1, Nat.shiftLeft_eq, Nat.one_mul]
         apply Nat.mod_eq_of_lt
         scalar_tac
-      let* ⟨ i3, i3_post ⟩ ← lift_u32_wrapping_sub_spec
+      let* ⟨ i3, i3_post, i3_post1 ⟩ ← U32.sub_spec
       let* ⟨ i4, i4_post, i4_post1 ⟩ ← UScalar.and_spec
       let* ⟨ out1, out1_post ⟩ ← alloc.vec.Vec.push_spec
-      let* ⟨ i5, i5_post ⟩ ← lift_usize_saturating_add_spec
+      let* ⟨ i5, i5_post ⟩ ← Usize.add_spec
       have hd : i4.val = (T' >>> bits2.val) % 2 ^ b.val := by
         rw [i4_post, UScalar.val_and, i1_post, i3_post, hi2]
         exact digit_eq T' bits2.val b.val total1.val input1_post1 (by scalar_tac)

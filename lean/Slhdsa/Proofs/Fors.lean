@@ -69,31 +69,38 @@ theorem fors_batch_loop0_spec {N : Usize} (sk : Array U8 N) (hN : N.val ≤ 32) 
     · rename_i hlt
       have hjv : j.val < n.val := by scalar_tac
       have hj128 : j.val < (128#usize).val := by simp; omega
-      simp only [lift, Array.to_slice_mut, bind_ok, try_from_u32_usize_ok j (by scalar_tac),
-        result_expect_Ok]
-      step*
-      simp only [array_get_mut_usize blocks j hj128, array_get_mut_usize start j hj128,
-        array_get_mut_usize «end» j hj128, bind_ok]
-      step*
-      rename_i adr _ hadr
       have hjc : (UScalar.cast .U32 j).val = j.val := cast_val_of_le .U32 j (by scalar_tac)
-      have hidx : (core.num.U32.saturating_add i1 (UScalar.cast .U32 j)).val = i.val * 2 ^ z.val + j.val := by
-        rw [u32_saturating_add_val _ _ (by rw [i1_post, hsh, hjc]; scalar_tac), i1_post, hsh, hjc]
-      have hj1 : (core.num.Usize.saturating_add j 1#usize).val = j.val + 1 :=
-        by rw [usize_saturating_add_val _ _ (by scalar_tac)]; simp
-      simp only [array_from_slice_set_opt, Array.set_val_eq, hj1]
-      refine ⟨by omega, ?_, by omega⟩
+      step as ⟨i1, i1_post⟩
+      simp only [try_from_u32_usize_ok j (by scalar_tac), result_expect_Ok, bind_ok]
+      step as ⟨o_idx, r_idx, ho_idx, hr_idx⟩
+      step as ⟨idx, idx_post⟩
+      have hidx : idx.val = i.val * 2 ^ z.val + j.val := by rw [idx_post, hr_idx, i1_post, hsh, hjc]
+      step*
+      rw [slice_get_mut_usize_some s j (by simp [Slice.length, s_post]; omega)]
+      simp only [bind_ok]
+      step*
+      rw [slice_get_mut_usize_some s1 j (by simp [Slice.length, s1_post]; omega)]
+      simp only [bind_ok]
+      step*
+      rw [slice_get_mut_usize_some s2 j (by simp [Slice.length, s2_post]; omega)]
+      simp only [bind_ok]
+      step*
+      rw [to_slice_mut_back_post, array_from_slice_set_opt' _ _ s_post,
+        to_slice_mut_back1_post, array_from_slice_set_opt' _ _ s1_post,
+        to_slice_mut_back2_post, array_from_slice_set_opt' _ _ s2_post,
+        Array.set_val_eq, Array.set_val_eq, Array.set_val_eq]
+      refine ⟨by scalar_tac, ?_, by scalar_tac⟩
       intro k hk
-      rcases Nat.lt_succ_iff_lt_or_eq.mp hk with hk | hk
+      have hlt_k : k < j.val + 1 := by scalar_tac
+      rcases Nat.lt_succ_iff_lt_or_eq.mp hlt_k with hk | hk
       · rw [getElem!_set_ne' _ _ _ _ (by omega), getElem!_set_ne' _ _ _ _ (by omega),
           getElem!_set_ne' _ _ _ _ (by omega)]
         exact h2 k hk
       · subst hk
         rw [getElem!_set_self' _ _ _ (by simp; omega), getElem!_set_self' _ _ _ (by simp; omega),
           getElem!_set_self' _ _ _ (by simp; omega)]
-        refine ⟨?_, hidx, by rw [u32_saturating_add_val _ _ (by rw [hidx]; scalar_tac), hidx]; simp⟩
-        rw [x_post, hadr, Array.val_to_slice]
-        simp [adrsS, hidx]
+        refine ⟨?_, hidx, by scalar_tac⟩
+        simp [*, Array.val_to_slice, adrsS, hidx]
     · simp only [step_simps]
       have : j.val = n.val := by scalar_tac
       rw [this] at h2; exact h2
@@ -239,13 +246,13 @@ theorem fors_batch_loop2_loop0_spec (i z i1 : U32) (i2 : U64) (i3 i4 i5 i6 : U32
       subst s_post s1_post
       have hjc : (UScalar.cast .U32 j).val = j.val := cast_val_of_le .U32 j (by scalar_tac)
       have hidx : idx.val = i.val * 2 ^ (z.val - lvl.val) + j.val := by
-        rw [idx_post, i8_post, i7_post, hsh, hjc]
+        simp [*, hsh, hjc]
       have hl : left = vals.val[2 * j.val]! := by
         rw [left_post, ← getElem!_eq _ _ (by simp [Array.to_slice]; scalar_tac), Array.val_to_slice,
-          i10_post, Nat.mul_comm]
+          i10_post]
       have hr : right = vals.val[2 * j.val + 1]! := by
         rw [right_post, ← getElem!_eq _ _ (by simp [Array.to_slice]; scalar_tac), Array.val_to_slice,
-          i12_post, i11_post, Nat.mul_comm]
+          i11_post, i10_post]
       rw [to_slice_mut_back_post, array_from_slice_set_opt' _ _ s2_post,
         to_slice_mut_back1_post, array_from_slice_set_opt' _ _ s3_post,
         to_slice_mut_back2_post, array_from_slice_set_opt' _ _ s4_post,
@@ -324,13 +331,13 @@ theorem fors_batch_loop2_loop1_spec {N : Usize} (p : params.Params) (hp : PN p N
       subst s_post s1_post
       have hjc : (UScalar.cast .U32 j).val = j.val := cast_val_of_le .U32 j (by scalar_tac)
       have hidx : idx.val = i.val * 2 ^ (z.val - lvl.val) + j.val := by
-        rw [idx_post, i8_post, i7_post, hsh, hjc]
+        simp [*, hsh, hjc]
       have hv5 : left = vals0.val[2 * j.val]! := by
         rw [left_post, ← getElem!_eq _ _ (by simp [Array.to_slice]; scalar_tac), Array.val_to_slice,
-          i10_post, Nat.mul_comm, h3 _ (by omega)]
+          i10_post, h3 _ (by omega)]
       have hv6 : right = vals0.val[2 * j.val + 1]! := by
         rw [right_post, ← getElem!_eq _ _ (by simp [Array.to_slice]; scalar_tac), Array.val_to_slice,
-          i12_post, i11_post, Nat.mul_comm, h3 _ (by omega)]
+          i11_post, i10_post, h3 _ (by omega)]
       rw [to_slice_mut_back_post, array_from_slice_set_opt' _ _ s2_post, Array.set_val_eq]
       refine ⟨by scalar_tac, ?_, ?_, by scalar_tac⟩
       · intro k hk
@@ -619,14 +626,11 @@ theorem fors_node_spec_aux {N : Usize} (p : params.Params) (hp : PN p N) (sk : A
       step as ⟨i2, i2_post⟩
       step with ih i1 i2 (by scalar_tac) (by rw [i1_post]; ring_nf; ring_nf at h2; omega)
       step as ⟨i3, i3_post⟩
-      step as ⟨i4, i4_post⟩
-      step as ⟨i5, i5_post⟩
-      step with ih i4 i5 (by scalar_tac) (by rw [i4_post, i3_post]; ring_nf; ring_nf at h1; omega)
+      step with ih i3 i2 (by scalar_tac) (by rw [i3_post, i1_post]; ring_nf; ring_nf at h1; omega)
       step
       step
       step with hash2_spec p hp as ⟨r, r_post⟩
-      rw [r_post, fors_forsNode_succ, lnode_post, rnode_post, a1_post, a_post, i4_post, i3_post, i1_post,
-        Nat.mul_comm]
+      rw [r_post, fors_forsNode_succ, lnode_post, rnode_post, a1_post, a_post, i3_post, i1_post]
       simp [adrsS, hz]
 
 @[step]
@@ -724,9 +728,10 @@ theorem fors_sign_inner_spec {N : Usize} (p : params.Params) (hp : PN p N) (sk :
         rw [s_post, UScalar.val_xor, i1_post, Nat.shiftRight_eq_div_pow]; rfl
       have hi3 : i3.val = i.val * 2 ^ (p.a.val - j.val) := by
         rw [i3_post, i2_post]; simpa [U32.size, U32.numBits] using ha1
+      step as ⟨o4, r4, ho4, hr4⟩
       step as ⟨i4, i4_post⟩
       have hi4 : i4.val = i.val * 2 ^ (p.a.val - j.val) + ((idx.val / 2 ^ j.val) ^^^ 1) := by
-        rw [i4_post, hi3, hs]
+        rw [i4_post, hr4, hi3, hs]
       step with fors_node_spec p hp sk i4 j seed hseed a (by rw [hi4]; exact ha3)
         as ⟨node, node_post⟩
       step as ⟨s1, s1_post⟩
@@ -797,7 +802,9 @@ theorem fors_sign_loop_spec {N : Usize} (p : params.Params) (hp : PN p N) (sk : 
       step as ⟨i2, i2_post⟩
       have hi2 : i2.val = i.val * 2 ^ p.a.val := by
         rw [i2_post]; simpa [U32.size, U32.numBits] using hs1
+      step as ⟨o3, r3, ho3, hr3⟩
       step as ⟨i3, i3_post⟩
+      have hi3 : i3.val = i.val * 2 ^ p.a.val + idx.val := by rw [i3_post, hr3, hi2]
       step with fors_sk_gen_spec p hp sk seed hs a i3 as ⟨sk1, sk1_post⟩
       step as ⟨s, s_post⟩
       step as ⟨sig1, sig1_post, sig1_len⟩
@@ -810,7 +817,7 @@ theorem fors_sign_loop_spec {N : Usize} (p : params.Params) (hp : PN p N) (sk : 
       refine ⟨by scalar_tac, ?_, ?_, by scalar_tac⟩
       · rw [sig2_len, hl1, hlen, i4_post]; ring
       · rw [sig2_post, sig1_post, bytes_append, hinv, i4_post, fors_flatMap_range_succ _ i.val]
-        simp [forsSignTree, hind, sk1_post, i3_post, hi2, s_post]
+        simp [forsSignTree, hind, sk1_post, hi3, s_post]
     · simp only [hiK, ↓reduceIte]
       have hieq : i.val = p.k.val := by scalar_tac
       rw [hieq] at hlen hinv
@@ -919,6 +926,7 @@ theorem fors_pk_from_sig_loop0_spec {N : Usize} (p : params.Params) (hp : PN p N
         rw [i3_post]; exact hbd _ (by simp [alloc.vec.Vec.deref])
       have hind : (nats indices.val)[i.val]! = i3.val := by
         rw [fors_nats_getElem! _ _ (by scalar_tac)]; simp [i3_post, alloc.vec.Vec.deref]
+      step as ⟨o_leaf, r_leaf, ho_leaf, hr_leaf⟩
       step as ⟨leaf, leaf_post⟩
       have hmul : i.val * stride.val ≤ 35 * 15 := by rw [hst]; exact Nat.mul_le_mul (by omega) (by omega)
       step as ⟨i4, i4_post⟩
@@ -936,7 +944,7 @@ theorem fors_pk_from_sig_loop0_spec {N : Usize} (p : params.Params) (hp : PN p N
       step*
       rename_i a0 _ ha0 a1 _ ha1 skl _ hskl blk _ hblk _ _ _
       have hleaf : leaf.val = forsLeaf p.a.val (nats indices.val) i.val := by
-        rw [leaf_post, hi2, forsLeaf, hind]
+        rw [leaf_post, hr_leaf, hi2, forsLeaf, hind]
       rw [to_slice_mut_back_post, array_from_slice_set_opt' _ _ s1_post,
         to_slice_mut_back1_post, array_from_slice_set_opt' _ _ s2_post,
         to_slice_mut_back2_post, array_from_slice_set_opt' _ _ s3_post,
@@ -1063,7 +1071,7 @@ theorem fors_pk_from_sig_loop1_loop0_spec (p : params.Params) (hp : PN p 16#usiz
       have hpar : parent.val = (idx0.val[i.val]!).val / 2 := by
         rw [parent_post, ← hcur]; simp [Nat.shiftRight_eq_div_pow]
       have hadrs : adrsS adr = { adrsS adrs with word2 := h.val + 1, word3 := parent.val } := by
-        simp [adrsS, adr_post, a_post, i5_post]
+        simp [adrsS, adr_post, a_post, *]
       have hsib : bytes sibling.val =
           Spec.block (paramsS p) (bytes sig.val) (i.val * (p.a.val + 1) + 1 + h.val) := by
         rw [bytes_block (paramsS p) sig.val sibling.val i4.val (by rw [sibling_post, hp.n]; rfl), hi4]
@@ -1195,7 +1203,7 @@ theorem fors_pk_from_sig_loop1_loop1_spec {N : Usize} (p : params.Params) (hp : 
       have hpar : parent.val = (idx0.val[i.val]!).val / 2 := by
         rw [parent_post, ← hcur]; simp [Nat.shiftRight_eq_div_pow]
       have hadrs : adrsS adr = { adrsS adrs with word2 := h.val + 1, word3 := parent.val } := by
-        simp [adrsS, adr_post, a_post, i5_post]
+        simp [adrsS, adr_post, a_post, *]
       have hsib : bytes sibling.val =
           Spec.block (paramsS p) (bytes sig.val) (i.val * (p.a.val + 1) + 1 + h.val) := by
         rw [bytes_block (paramsS p) sig.val sibling.val i4.val (by rw [sibling_post, hp.n]), hi4]

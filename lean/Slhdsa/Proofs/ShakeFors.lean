@@ -55,14 +55,11 @@ theorem fors_node_spec_aux {N : Usize} (p : _root_.slhdsa.params.Params) (hp : P
     step as ⟨i2, i2_post⟩
     step with ih i1 i2 (by scalar_tac) (by rw [i1_post]; ring_nf; ring_nf at h2; omega)
     step as ⟨i3, i3_post⟩
-    step as ⟨i4, i4_post⟩
-    step as ⟨i5, i5_post⟩
-    step with ih i4 i5 (by scalar_tac) (by rw [i4_post, i3_post]; ring_nf; ring_nf at h1; omega)
+    step with ih i3 i2 (by scalar_tac) (by rw [i3_post, i1_post]; ring_nf; ring_nf at h1; omega)
     step with pair_spec as ⟨r, hr⟩
-    rw [i4_post, i3_post] at right_post
+    rw [i3_post, i1_post] at right_post
     rw [i1_post] at left_post
-    simpa only [Spec.forsNode, Spec.H, params, hp.n_eq, paramsS_n, adrsS, ha1, ha, hz, left_post, right_post,
-      Nat.mul_comm i.val 2] using hr
+    simpa only [Spec.forsNode, Spec.H, params, hp.n_eq, paramsS_n, adrsS, ha1, ha, hz, left_post, right_post] using hr
 
 @[step]
 theorem fors_node_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N) (sk : Array U8 N) (i z : U32)
@@ -111,9 +108,10 @@ theorem fors_sign_inner_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp :
         rw [s_post, UScalar.val_xor, i1_post, Nat.shiftRight_eq_div_pow]; rfl
       have hi3 : i3.val = i.val * 2 ^ (p.a.val - j.val) := by
         rw [i3_post, i2_post]; simpa [U32.size, U32.numBits] using ha1
+      step as ⟨o4, r4, ho4, hr4⟩
       step as ⟨i4, i4_post⟩
       have hi4 : i4.val = i.val * 2 ^ (p.a.val - j.val) + ((idx.val / 2 ^ j.val) ^^^ 1) := by
-        rw [i4_post, hi3, hs]
+        rw [i4_post, hr4, hi3, hs]
       step with fors_node_spec p hp sk i4 j seed a (by rw [hi4]; exact ha3)
         as ⟨node, node_post⟩
       step as ⟨s1, s1_post⟩
@@ -169,7 +167,9 @@ theorem fors_sign_loop_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : 
       step as ⟨i2, i2_post⟩
       have hi2 : i2.val = i.val * 2 ^ p.a.val := by
         rw [i2_post]; simpa [U32.size, U32.numBits] using hs1
+      step as ⟨o3, r3, ho3, hr3⟩
       step as ⟨i3, i3_post⟩
+      have hi3 : i3.val = i.val * 2 ^ p.a.val + idx.val := by rw [i3_post, hr3, hi2]
       step with fors_sk_gen_spec p hp sk seed a i3 as ⟨sk1, sk1_post⟩
       step as ⟨s, s_post⟩
       step as ⟨sig1, sig1_post, sig1_len⟩
@@ -182,7 +182,7 @@ theorem fors_sign_loop_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : 
       refine ⟨by scalar_tac, ?_, ?_, by scalar_tac⟩
       · rw [sig2_len, hl1, hlen, i4_post]; ring
       · rw [sig2_post, sig1_post, bytes_append, hinv, i4_post, fors_flatMap_range_succ _ i.val]
-        simp [show (params p).a = p.a.val from rfl, forsSignTree, hind, sk1_post, i3_post, hi2, s_post]
+        simp [show (params p).a = p.a.val from rfl, forsSignTree, hind, sk1_post, hi3, s_post]
     · simp only [hiK, ↓reduceIte]
       have hieq : i.val = p.k.val := by scalar_tac
       rw [hieq] at hlen hinv
@@ -266,7 +266,9 @@ theorem fors_sign_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p 
         have hDigit : digit.val < 2^p.a.val := by rw [hidx]; exact hbd _ (by simp [alloc.vec.Vec.deref])
         have hNat : (nats indices.val)[i.val]! = digit.val := by
           rw [fors_nats_getElem! _ _ hlt, hidx]; simp [alloc.vec.Vec.deref]
-        step as ⟨idx, hleaf⟩
+        step as ⟨o_idx, r_idx, ho_idx, hr_idx⟩
+        step as ⟨idx, idx_eq⟩
+        have hleaf : idx.val = base.val + digit.val := by rw [idx_eq, hr_idx]
         step as ⟨ad, had⟩
         step as ⟨ad1, had1⟩
         let* ⟨v, hv⟩ ← block_spec N sig off (by rw [hOff]; exact le_trans (Nat.mul_le_mul_right _ (by omega)) hspan)
@@ -276,8 +278,7 @@ theorem fors_sign_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p 
           (by simpa [hfirst, hOff] using hspan) (by omega) (by rw [hleaf, hBase]) hDigit
         simp only [lift, bind_ok]
         let* ⟨s', hs'⟩ ← append_spec s _ inv
-        have hnext : (core.num.Usize.saturating_add i 1#usize).val = i.val + 1 := by
-          rw [usize_saturating_add_val _ _ (by scalar_tac)]; simp
+        let* ⟨i', hnext⟩ ← Usize.add_spec
         refine ⟨by rw [hnext]; omega, ?_, by rw [hnext]; omega⟩
         rw [hnext, List.range_succ, List.flatMap_append]
         simpa only [x, f, forsRoot, List.flatMap_cons, List.flatMap_nil, List.append_nil, List.append_assoc,

@@ -164,7 +164,7 @@ theorem sha256_from_loop0_spec (msg : Slice U8) (pre : Nat) (S0 : List Word)
           ((bytes msg.val).drop off.val).take 64 ++ (bytes msg.val).drop (off.val + 64) := by
         rw [← List.drop_drop, List.take_append_drop]
       rw [hinv, hsplit, padFrom_append64 _ _ _ hB, hashFrom_append64 _ _ _ hB]
-      rw [st1_post, off1_post, ← Nat.add_assoc]
+      rw [st1_post, i_post, ← Nat.add_assoc]
   · exact ⟨hmod, hle, hinv⟩
 
 theorem sha256_from_loop1_spec (p : alloc.vec.Vec U8) (S0 : List Word) (state : Array U32 8#usize)

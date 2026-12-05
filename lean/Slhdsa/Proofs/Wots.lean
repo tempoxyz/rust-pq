@@ -77,14 +77,19 @@ theorem wots_digits_loop_spec (len1 : Usize) (msg : alloc.vec.Vec U32) (csum : U
       have hd : (msg.val[i.val]).val < 16 := hdig _ (List.getElem_mem hil)
       let* ⟨ i1, i1_post, i1_post1 ⟩ ← U32.sub_spec
       let* ⟨ i2, i2_post ⟩ ← u32_at_spec
-      let* ⟨ i3, i3_post ⟩ ← lift_u32_saturating_sub_spec
+      step as ⟨ o1, r1, ho1, hr1 ⟩
+      · rw [i1_post, i2_post]; simp [W_eq]; omega
+      step as ⟨ i3, i3_post ⟩
+      have hi3v : i3.val = 15 - i2.val := by simp [i3_post, hr1, i1_post, W_eq]
       have hi3 : csum.val + i3.val ≤ U32.max := by scalar_tac
-      let* ⟨ csum1, csum1_post ⟩ ← lift_u32_saturating_add_spec
-      let* ⟨ i4, i4_post ⟩ ← lift_usize_saturating_add_spec
+      step as ⟨ o2, r2, ho2, hr2 ⟩
+      step as ⟨ csum1, csum1_post ⟩
+      have hcs1 : csum1.val = csum.val + i3.val := by rw [csum1_post, hr2]
+      let* ⟨ i4, i4_post ⟩ ← Usize.add_spec
       refine ⟨by scalar_tac, ?_, by scalar_tac, by scalar_tac⟩
       have hn : i.val < (nats msg.val).length := by simp [nats]; scalar_tac
       rw [i4_post, List.take_add_one, List.foldl_append, ← h2, List.getElem?_eq_getElem hn]
-      simp [nats, csum1_post, i3_post, i1_post, i2_post]
+      simp [nats, hcs1, hi3v, i2_post]
     · simp only [step_simps]
       have hi32 : i.val = len1.val := by scalar_tac
       have : List.take i.val (nats msg.val) = nats msg.val := by
@@ -101,12 +106,12 @@ theorem wots_digits_spec {N : Usize} (p : params.Params) (hp : PN p N) (m : Arra
   have hn32 := hp.le32
   unfold wots.wots_digits
   simp only [LG_W_eq, LEN2_eq]
-  let* ⟨ len1, len1_post ⟩ ← lift_usize_saturating_mul_spec
+  let* ⟨ len1, len1_post ⟩ ← Usize.mul_spec
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   let* ⟨ msg, msg_post, msg_post1, msg_post2 ⟩ ← base_2b_spec
   let* ⟨ csum, csum_post, csum_le ⟩ ← wots_digits_loop_spec
   · simp
-  let* ⟨ csum1, csum1_post ⟩ ← lift_u32_wrapping_shl_spec
+  let* ⟨ csum1, csum1_post, csum1_post1 ⟩ ← U32.ShiftLeft_IScalar_spec
   let* ⟨ a, a_post ⟩ ← core.num.U32.to_be_bytes.step_spec
   let* ⟨ c_hi, c_hi_post ⟩ ← Array.index_usize_spec
   let* ⟨ c_lo, c_lo_post ⟩ ← Array.index_usize_spec
@@ -130,10 +135,12 @@ theorem wots_digits_spec {N : Usize} (p : params.Params) (hp : PN p N) (m : Arra
     constructor
     · apply BitVec.eq_of_toNat_eq
       have : c_hi.bv.toNat = c_hi.val := rfl
-      simp [this, hhi, csum1_post, Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow]
+      have hcs : csum1.val = csum.val * 16 := by rw [csum1_post, Nat.shiftLeft_eq]; exact Nat.mod_eq_of_lt (by scalar_tac)
+      simp [this, hhi, hcs, Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow]
     · apply BitVec.eq_of_toNat_eq
       have : c_lo.bv.toNat = c_lo.val := rfl
-      simp [this, hlo, csum1_post, Nat.shiftLeft_eq]
+      have hcs : csum1.val = csum.val * 16 := by rw [csum1_post, Nat.shiftLeft_eq]; exact Nat.mod_eq_of_lt (by scalar_tac)
+      simp [this, hlo, hcs, Nat.shiftLeft_eq]
   let* ⟨ r, r_post ⟩ ← extend_u32_spec
   rw [vec_deref_val] at r_post
   refine ⟨?_, ?_, ?_⟩
@@ -200,12 +207,11 @@ theorem sk_blocks_loop0_spec {N : Usize} (sk_seed : Array U8 N) (hN : N.val ≤ 
       step as ⟨ a, a_post ⟩
       step as ⟨ x, x_post ⟩
       step*
-      rw [usize_saturating_add_val _ _ (by scalar_tac)]
       refine ⟨by scalar_tac, ?_, by scalar_tac⟩
       have hv : (to_slice_mut_back (s.set_opt i (some x))).val = blocks.val.set i.val x := by
         rw [to_slice_mut_back_post, Array.from_slice_val _ _ (by simp [s_post]), slice_set_opt_some_val,
           s_post]
-      rw [hv]
+      rw [hv, i1_post]
       refine forall_set_succ blocks.val i.val x (fun j (b : Array U8 64#usize) => bytes b.val =
         padFrom 64 ({ adrsS sk_adrs with word2 := j }.compress ++ bytes sk_seed.val)) hil' h2 ?_
       rw [x_post, a_post]
@@ -316,8 +322,8 @@ theorem sk_blocks_spec {N : Usize} (p : params.Params) (hp : PN p N) (sk : Array
   have hN32 := hp.le32
   unfold wots.sk_blocks
   simp only [LEN2_eq]
-  let* ⟨ i, i_post ⟩ ← lift_usize_saturating_mul_spec
-  let* ⟨ len, len_post ⟩ ← lift_usize_saturating_add_spec
+  let* ⟨ i, i_post ⟩ ← Usize.mul_spec
+  let* ⟨ len, len_post ⟩ ← Usize.add_spec
   let* ⟨ a, a_post, a_post1 ⟩ ← with_type_spec
   let* ⟨ sk_adrs, sk_adrs_post ⟩ ← with_keypair_spec
   let* ⟨ blocks1, blocks1_post ⟩ ← sk_blocks_loop0_spec
@@ -399,8 +405,8 @@ theorem wots_pk_gen_spec {N : Usize} (p : params.Params) (hp : PN p N) (sk : Arr
   have hN32 := hp.le32
   unfold wots.wots_pk_gen
   simp only [LEN2_eq]
-  let* ⟨ i, i_post ⟩ ← lift_usize_saturating_mul_spec
-  let* ⟨ len, len_post ⟩ ← lift_usize_saturating_add_spec
+  let* ⟨ i, i_post ⟩ ← Usize.mul_spec
+  let* ⟨ len, len_post ⟩ ← Usize.add_spec
   have hl : len.val = 2 * N.val + 3 := by rw [len_post, i_post]
   let* ⟨ blocks, blocks_post ⟩ ← sk_blocks_spec
   step as ⟨ s, tsb, s_post, tsb_post ⟩
@@ -515,7 +521,7 @@ theorem wots_sign_loop_spec (N : Usize) (hN : N.val ≤ 32) (len : Usize) (hlen 
         have := Nat.mul_le_mul hN (show i.val + 1 ≤ 67 by omega); rw [Nat.mul_succ] at this; omega
       step as ⟨ s, s_post ⟩
       let* ⟨ sig1, sig1_post, sig1_post1 ⟩ ← push_chain_value_spec
-      let* ⟨ i2, i2_post ⟩ ← lift_usize_saturating_add_spec
+      let* ⟨ i2, i2_post ⟩ ← Usize.add_spec
       refine ⟨by scalar_tac, ?_, ?_, by scalar_tac⟩
       · rw [sig1_post1, h2, i2_post, Nat.mul_succ]
       · rw [i2_post, List.range_succ, List.flatMap_append, ← h3, sig1_post, s_post]
@@ -536,8 +542,8 @@ theorem wots_sign_spec {N : Usize} (p : params.Params) (hp : PN p N) (m sk : Arr
   have hN32 := hp.le32
   unfold wots.wots_sign
   simp only [LEN2_eq]
-  let* ⟨ i, i_post ⟩ ← lift_usize_saturating_mul_spec
-  let* ⟨ len, len_post ⟩ ← lift_usize_saturating_add_spec
+  let* ⟨ i, i_post ⟩ ← Usize.mul_spec
+  let* ⟨ len, len_post ⟩ ← Usize.add_spec
   have hl : len.val = 2 * N.val + 3 := by rw [len_post, i_post]
   let* ⟨ msg, msg_post, msg_len, msg_dig ⟩ ← wots_digits_spec
   let* ⟨ blocks, blocks_post ⟩ ← sk_blocks_spec
@@ -612,11 +618,10 @@ theorem wots_pk_from_sig_loop_spec (N : Usize) (hN : N.val ≤ 32) (sig : Slice 
       step as ⟨ a, a_post ⟩
       step as ⟨ a1, a1_post ⟩
       step*
-      rw [usize_saturating_add_val _ _ (by scalar_tac)]
       refine ⟨by scalar_tac, ?_, by scalar_tac⟩
       have hv : (tsb (s.set_opt i (some x))).val = blocks.val.set i.val x := by
         rw [tsb_post, Array.from_slice_val _ _ (by simp [s_post]), slice_set_opt_some_val, s_post]
-      rw [hv]
+      rw [hv, i1_post]
       refine forall_set_succ blocks.val i.val x (fun j (b : Array U8 64#usize) => bytes b.val =
         padFrom 64 ({ adrsS adrs with word2 := j }.compress ++ ((bytes sig.val).drop (j * N.val)).take N.val))
         hil' h2 ?_
@@ -638,8 +643,8 @@ theorem wots_pk_from_sig_spec {N : Usize} (p : params.Params) (hp : PN p N) (sig
   have hN32 := hp.le32
   unfold wots.wots_pk_from_sig
   simp only [LEN2_eq]
-  let* ⟨ i, i_post ⟩ ← lift_usize_saturating_mul_spec
-  let* ⟨ len, len_post ⟩ ← lift_usize_saturating_add_spec
+  let* ⟨ i, i_post ⟩ ← Usize.mul_spec
+  let* ⟨ len, len_post ⟩ ← Usize.add_spec
   have hl : len.val = 2 * N.val + 3 := by rw [len_post, i_post]
   let* ⟨ msg, msg_post, msg_len, msg_dig ⟩ ← wots_digits_spec
   let* ⟨ blocks1, blocks1_post ⟩ ← wots_pk_from_sig_loop_spec N hN32 sig adrs len (by omega)

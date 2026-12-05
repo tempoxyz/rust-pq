@@ -104,6 +104,7 @@ macro_rules
       intros
       simp only [$l:term, $o:term, ct_erase]
       simp only [bind_ok, uncurry_apply_pair, Aeneas.Std.bind_assoc, Array.to_slice_mut]
+      refine bind_congr_ok fun _ _ => bind_congr_ok fun _ _ => ?_
       split_ifs <;> try rfl
       refine bind_congr_ok fun _ _ => bind_congr_ok fun _ _ => bind_congr_ok fun _ _ => ?_
       refine bind_congr_ok fun x _ => ?_
@@ -240,6 +241,6 @@ end Ct.Erase
 
 -- The FORS climb bodies (three `get_mut` writes after an `Option` match each) need more than
 -- the default budget under the uniform tactic.
-set_option maxHeartbeats 1000000 in
+set_option maxHeartbeats 2500000 in
 set_option maxRecDepth 16000 in
 #ct_derive_erasure

@@ -90,7 +90,7 @@ theorem delta_spec (state : Spec.Keccak.State) (c d : Array U64 5#usize) (i : Us
       simp only [bind_ok]
       step*
       refine ⟨by scalar_tac, ?_, by scalar_tac⟩
-      rw [x1_post]
+      rw [i3_post]
       apply advance d _ v x.val _ (by scalar_tac)
         (set_back d s2 to_slice_mut_back x v s2_post to_slice_mut_back_post) inv
       rw [lane_of c s i1 ((x.val + 4) % 5) s_post (by scalar_tac)] at i2_post

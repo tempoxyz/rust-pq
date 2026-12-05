@@ -4,7 +4,7 @@ open Aeneas Aeneas.Std Result
 /-! Specifications of the panic-free operations the crate uses in place of
 indexing, narrowing casts and unchecked arithmetic (`clippy::indexing_slicing`,
 `cast_possible_truncation`, `arithmetic_side_effects`): `util::byte_at`, `From`
-widenings and saturating / wrapping / checked arithmetic. Each states the
+widenings and checked arithmetic. Each states the
 result under the bound the old operation needed, so a proof that discharged
 that bound before discharges it again. -/
 
@@ -28,106 +28,6 @@ theorem lift_from_u64_u8_spec (x : U8) :
 theorem lift_from_u32_u8_spec (x : U8) :
     lift (core.convert.num.FromU32U8.from x) ⦃ r => r.val = x.val ∧ r.bv = x.bv.setWidth 32 ⦄ := by
   simp [lift, core.convert.num.FromU32U8.from_val_eq]
-
-theorem usize_saturating_sub_val (x y : Usize) :
-    (core.num.Usize.saturating_sub x y).val = x.val - y.val := by
-  have hx : x.val ≤ Usize.max := by scalar_tac
-  simp only [core.num.Usize.saturating_sub, UScalar.saturating_sub, UScalar.val, BitVec.toNat_ofNat,
-    Nat.zero_max]
-  apply Nat.mod_eq_of_lt
-  have := x.bv.isLt
-  simp only [UScalar.val] at hx
-  omega
-
-theorem usize_saturating_add_val (x y : Usize) (h : x.val + y.val ≤ Usize.max) :
-    (core.num.Usize.saturating_add x y).val = x.val + y.val := by
-  have hlt : x.val + y.val < 2 ^ UScalarTy.Usize.numBits := by
-    have e : Usize.max = 2 ^ UScalarTy.Usize.numBits - 1 := by simp [Usize.max, Usize.numBits]
-    have : 0 < 2 ^ UScalarTy.Usize.numBits := Nat.two_pow_pos _
-    omega
-  simp only [core.num.Usize.saturating_add, UScalar.saturating_add, UScalar.max_USize_eq]
-  rw [Nat.min_eq_right h]
-  simp only [UScalar.val, BitVec.toNat_ofNat]
-  exact Nat.mod_eq_of_lt hlt
-
-theorem u32_saturating_sub_val (x y : U32) :
-    (core.num.U32.saturating_sub x y).val = x.val - y.val := by
-  have hx : x.val ≤ U32.max := by scalar_tac
-  simp only [core.num.U32.saturating_sub, UScalar.saturating_sub, UScalar.val, BitVec.toNat_ofNat,
-    Nat.zero_max]
-  apply Nat.mod_eq_of_lt
-  have := x.bv.isLt
-  simp only [UScalar.val] at hx
-  omega
-
-theorem u32_saturating_add_val (x y : U32) (h : x.val + y.val ≤ U32.max) :
-    (core.num.U32.saturating_add x y).val = x.val + y.val := by
-  have hlt : x.val + y.val < 2 ^ UScalarTy.U32.numBits := by
-    have e : UScalarTy.U32.numBits = 32 := rfl
-    rw [e]; have : U32.max = 4294967295 := by simp [U32.max, U32.numBits]
-    omega
-  simp only [core.num.U32.saturating_add, UScalar.saturating_add]
-  rw [Nat.min_eq_right (by simpa [U32.max, UScalar.max] using h)]
-  simp only [UScalar.val, BitVec.toNat_ofNat]
-  exact Nat.mod_eq_of_lt hlt
-
-@[step]
-theorem lift_usize_saturating_add_spec (x y : Usize) (h : x.val + y.val ≤ Usize.max) :
-    lift (core.num.Usize.saturating_add x y) ⦃ r => r.val = x.val + y.val ⦄ := by
-  simp only [lift, WP.spec_ok]; exact usize_saturating_add_val x y h
-
-@[step]
-theorem lift_usize_saturating_sub_spec (x y : Usize) :
-    lift (core.num.Usize.saturating_sub x y) ⦃ r => r.val = x.val - y.val ⦄ := by
-  simp only [lift, WP.spec_ok]; exact usize_saturating_sub_val x y
-
-@[step]
-theorem lift_u32_saturating_add_spec (x y : U32) (h : x.val + y.val ≤ U32.max) :
-    lift (core.num.U32.saturating_add x y) ⦃ r => r.val = x.val + y.val ⦄ := by
-  simp only [lift, WP.spec_ok]; exact u32_saturating_add_val x y h
-
-@[step]
-theorem lift_u32_saturating_sub_spec (x y : U32) :
-    lift (core.num.U32.saturating_sub x y) ⦃ r => r.val = x.val - y.val ⦄ := by
-  simp only [lift, WP.spec_ok]; exact u32_saturating_sub_val x y
-
-@[step]
-theorem lift_u32_wrapping_sub_spec (x y : U32) (h : y.val ≤ x.val) :
-    lift (core.num.U32.wrapping_sub x y) ⦃ r => r.val = x.val - y.val ⦄ := by
-  simp only [lift, WP.spec_ok, core.num.U32.wrapping_sub, UScalar.wrapping_sub, UScalar.val]
-  exact BitVec.toNat_sub_of_le (BitVec.le_def.mpr h)
-
-@[step]
-theorem lift_u32_wrapping_shl_spec (x s : U32) (hs : s.val < 32) (h : x.val * 2 ^ s.val ≤ U32.max) :
-    lift (core.num.U32.wrapping_shl x s) ⦃ r => r.val = x.val * 2 ^ s.val ⦄ := by
-  have hm : U32.max = 2 ^ 32 - 1 := by simp [U32.max, U32.numBits]
-  have h2 : x.val * 2 ^ s.val < 2 ^ 32 := by omega
-  simp only [lift, WP.spec_ok, UScalar.val, core.num.U32.wrapping_shl_bv_eq, BitVec.shiftLeft_eq,
-    BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
-  simp only [UScalar.val] at hs h2
-  rw [Nat.mod_eq_of_lt hs]
-  exact Nat.mod_eq_of_lt h2
-
-@[step]
-theorem lift_u32_wrapping_mul_spec (x y : U32) (h : x.val * y.val ≤ U32.max) :
-    lift (core.num.U32.wrapping_mul x y) ⦃ r => r.val = x.val * y.val ⦄ := by
-  have hm : U32.max = 2 ^ 32 - 1 := by simp [U32.max, U32.numBits]
-  simp only [lift, WP.spec_ok, core.num.U32.wrapping_mul_val_eq]
-  exact Nat.mod_eq_of_lt (by simp [U32.size, U32.numBits]; omega)
-
-@[step]
-theorem lift_u64_wrapping_sub_spec (x y : U64) (h : y.val ≤ x.val) :
-    lift (core.num.U64.wrapping_sub x y) ⦃ r => r.val = x.val - y.val ⦄ := by
-  simp only [lift, WP.spec_ok, core.num.U64.wrapping_sub, UScalar.wrapping_sub, UScalar.val]
-  exact BitVec.toNat_sub_of_le (BitVec.le_def.mpr h)
-
-@[step]
-theorem lift_u64_wrapping_shr_spec (x : U64) (s' : U32) (hs : s'.val < 64) :
-    lift (core.num.U64.wrapping_shr x s') ⦃ r => r.val = x.val >>> s'.val ⦄ := by
-  simp only [lift, WP.spec_ok, UScalar.val, core.num.U64.wrapping_shr_bv_eq, BitVec.ushiftRight_eq,
-    BitVec.toNat_ushiftRight]
-  simp only [UScalar.val] at hs
-  rw [Nat.mod_eq_of_lt hs]
 
 /-- `s.get(a..b)` in bounds. -/
 theorem slice_get_range_some {α : Type} (s : Slice α) (a b : Usize) (h0 : a ≤ b) (h1 : b.val ≤ s.length) :
@@ -184,9 +84,8 @@ theorem bytes_at_spec (s : Slice U8) (lo len : Usize) (h : lo.val + len.val ≤ 
     util.bytes_at s lo len ⦃ r => r.val = s.val.slice lo.val (lo.val + len.val) ⦄ := by
   unfold util.bytes_at
   have hm : lo.val + len.val ≤ Usize.max := by scalar_tac
-  have hv := usize_saturating_add_val lo len hm
-  simp only [lift, bind_ok]
-  rw [slice_get_range_some s lo _ (by rw [UScalar.le_equiv, hv]; omega) (by rw [hv]; exact h)]
+  step as ⟨ hi, hv ⟩
+  rw [slice_get_range_some s lo hi (by rw [UScalar.le_equiv]; omega) (by omega)]
   simp [hv, core.option.Option.expect, Result.ofOption]
 
 /-- `s.get_mut(i)` in bounds. -/
@@ -453,16 +352,6 @@ theorem u64_from_be_bytes_bv (a : Array U8 8#usize) :
 
 /-! ## Saturating multiplication and fallible narrowing -/
 
-theorem usize_saturating_mul_val (x y : Usize) (h : x.val * y.val ≤ Usize.max) :
-    (core.num.Usize.saturating_mul x y).val = x.val * y.val := by
-  simp only [core.num.Usize.saturating_mul, UScalar.saturating_mul_val, UScalar.max_USize_eq]
-  exact Nat.min_eq_right h
-
-@[step]
-theorem lift_usize_saturating_mul_spec (x y : Usize) (h : x.val * y.val ≤ Usize.max) :
-    lift (core.num.Usize.saturating_mul x y) ⦃ r => r.val = x.val * y.val ⦄ := by
-  simp only [lift, WP.spec_ok]; exact usize_saturating_mul_val x y h
-
 /-- `r.unwrap_or(d)` once `r` is known to be `Ok y`. -/
 @[simp]
 theorem unwrap_or_Ok {α ε : Type} (y d : α) :
@@ -510,17 +399,16 @@ theorem copy_at_spec (dst : Slice U8) (lo : Usize) (src : Slice U8)
     util.copy_at dst lo src ⦃ r => r.val = dst.val.setSlice! lo.val src.val ∧ r.length = dst.length ⦄ := by
   unfold util.copy_at
   have hs : dst.length ≤ Usize.max := by scalar_tac
-  have hv := usize_saturating_add_val lo (Slice.len src) (by scalar_tac)
-  have hc : core.num.Usize.saturating_add lo (Slice.len src) ≤ Slice.len dst := by
-    rw [UScalar.le_equiv, hv]; simpa using h
-  simp only [lift, bind_ok, massert, hc, decide_true, ↓reduceIte]
-  rw [slice_get_mut_range_some dst _ _ (by rw [UScalar.le_equiv, hv]; simp) (by rw [hv]; simpa using h)]
+  step as ⟨ hi, hv ⟩
+  have hhi : hi.val = lo.val + src.length := by simpa [Slice.length] using hv
+  have hc : hi ≤ Slice.len dst := by rw [UScalar.le_equiv]; simpa [Slice.length] using (show hi.val ≤ dst.length by omega)
+  simp only [massert, hc, ↓reduceIte, bind_ok]
+  rw [slice_get_mut_range_some dst lo hi (by rw [UScalar.le_equiv]; omega) (by omega)]
   simp only [bind_ok]
-  have hl : (Slice.from (dst.val.slice lo.val (core.num.Usize.saturating_add lo (Slice.len src)).val)
-      (by scalar_tac)).length = src.length := by
+  have hl : (Slice.from (dst.val.slice lo.val hi.val) (by scalar_tac)).length = src.length := by
     simp [Slice.length, List.slice, hv]; simp only [Slice.length] at h; omega
   let* ⟨ d1, d1_post ⟩ ← core.slice.Slice.copy_from_slice.step_spec
-  have hd1 : d1.length = (core.num.Usize.saturating_add lo (Slice.len src)).val - lo.val := by
+  have hd1 : d1.length = hi.val - lo.val := by
     rw [d1_post]; simp [Slice.length, hv]
   simp only [hd1, if_true, Slice.from_val]
   refine ⟨by rw [d1_post], ?_⟩
@@ -532,12 +420,12 @@ theorem array_at_spec (N : Usize) (s : Slice U8) (lo : Usize) (h : lo.val + N.va
     util.array_at N s lo ⦃ r => r.val = s.val.slice lo.val (lo.val + N.val) ⦄ := by
   unfold util.array_at
   have hs : s.length ≤ Usize.max := by scalar_tac
-  have hv := usize_saturating_add_val lo N (by omega)
   simp only [lift, bind_ok, Array.to_slice_mut]
-  rw [slice_get_range_some s lo _ (by rw [UScalar.le_equiv, hv]; omega) (by rw [hv]; exact h)]
+  step as ⟨ hi, hv ⟩
+  rw [slice_get_range_some s lo hi (by rw [UScalar.le_equiv]; omega) (by omega)]
   simp only [bind_ok, core.option.Option.expect, Result.ofOption]
   have hlen : (Array.repeat N 0#u8).to_slice.length =
-      (Slice.from (s.val.slice lo.val (core.num.Usize.saturating_add lo N).val) (by scalar_tac) : Slice U8).length := by
+      (Slice.from (s.val.slice lo.val hi.val) (by scalar_tac) : Slice U8).length := by
     simp [Slice.length, Array.repeat_val, List.slice, hv]; simp only [Slice.length] at h; omega
   step*
   subst_vars
@@ -585,5 +473,85 @@ theorem array_from_slice_set_opt' {α : Type} {n : Usize} (a : Array α n) (s : 
   apply Std.Array.ext
   rw [Array.from_slice_val _ _ (by simp [hs]), slice_set_opt_some_val, hs]
   simp
+
+/-! ### Checked arithmetic and Option::expect specs -/
+
+@[step]
+theorem option_expect_eq_some_spec {α : Type} (o : Option α) (x : α) (msg : Str) (h : o = some x) :
+    core.option.Option.expect o msg ⦃ r => r = x ⦄ := by
+  subst h
+  simp [core.option.Option.expect, Result.ofOption]
+
+@[step]
+theorem lift_u32_checked_add_spec (x y : U32) (h : x.val + y.val ≤ U32.max) :
+    lift (U32.checked_add x y) ⦃ o => ∃ r : U32, o = some r ∧ r.val = x.val + y.val ⦄ := by
+  simp only [lift, WP.spec_ok]
+  have hb := U32.checked_add_bv_spec x y
+  cases ho : U32.checked_add x y with
+  | none => simp [ho] at hb; omega
+  | some r => simp [ho] at hb; exact ⟨r, rfl, hb.2.1⟩
+
+@[step]
+theorem lift_u32_checked_sub_spec (x y : U32) (h : y.val ≤ x.val) :
+    lift (U32.checked_sub x y) ⦃ o => ∃ r : U32, o = some r ∧ r.val = x.val - y.val ⦄ := by
+  simp only [lift, WP.spec_ok]
+  have hb := U32.checked_sub_bv_spec x y
+  cases ho : U32.checked_sub x y with
+  | none => simp [ho] at hb; omega
+  | some r => simp [ho] at hb; exact ⟨r, rfl, hb.2.1⟩
+
+@[step]
+theorem lift_usize_checked_add_spec (x y : Usize) (h : x.val + y.val ≤ Usize.max) :
+    lift (Usize.checked_add x y) ⦃ o => ∃ r : Usize, o = some r ∧ r.val = x.val + y.val ⦄ := by
+  simp only [lift, WP.spec_ok]
+  have hb := Usize.checked_add_bv_spec x y
+  cases ho : Usize.checked_add x y with
+  | none => simp [ho] at hb; omega
+  | some r => simp [ho] at hb; exact ⟨r, rfl, hb.2.1⟩
+
+@[step]
+theorem lift_u64_checked_mul_spec (x y : U64) (h : x.val * y.val ≤ U64.max) :
+    lift (U64.checked_mul x y) ⦃ o => ∃ r : U64, o = some r ∧ r.val = x.val * y.val ⦄ := by
+  simp only [lift, WP.spec_ok]
+  have hb := U64.checked_mul_bv_spec x y
+  cases ho : U64.checked_mul x y with
+  | none => simp [ho] at hb; omega
+  | some r => simp [ho] at hb; exact ⟨r, rfl, hb.2.1⟩
+
+@[step]
+theorem lift_u64_checked_add_spec (x y : U64) (h : x.val + y.val ≤ U64.max) :
+    lift (U64.checked_add x y) ⦃ o => ∃ r : U64, o = some r ∧ r.val = x.val + y.val ⦄ := by
+  simp only [lift, WP.spec_ok]
+  have hb := U64.checked_add_bv_spec x y
+  cases ho : U64.checked_add x y with
+  | none => simp [ho] at hb; omega
+  | some r => simp [ho] at hb; exact ⟨r, rfl, hb.2.1⟩
+
+@[step]
+theorem lift_u128_checked_mul_spec (x y : U128) (h : x.val * y.val ≤ U128.max) :
+    lift (U128.checked_mul x y) ⦃ o => ∃ r : U128, o = some r ∧ r.val = x.val * y.val ⦄ := by
+  simp only [lift, WP.spec_ok]
+  have hb := U128.checked_mul_bv_spec x y
+  cases ho : U128.checked_mul x y with
+  | none => simp [ho] at hb; omega
+  | some r => simp [ho] at hb; exact ⟨r, rfl, hb.2.1⟩
+
+@[step]
+theorem lift_u128_checked_add_spec (x y : U128) (h : x.val + y.val ≤ U128.max) :
+    lift (U128.checked_add x y) ⦃ o => ∃ r : U128, o = some r ∧ r.val = x.val + y.val ⦄ := by
+  simp only [lift, WP.spec_ok]
+  have hb := U128.checked_add_bv_spec x y
+  cases ho : U128.checked_add x y with
+  | none => simp [ho] at hb; omega
+  | some r => simp [ho] at hb; exact ⟨r, rfl, hb.2.1⟩
+
+@[step]
+theorem lift_usize_checked_mul_spec (x y : Usize) (h : x.val * y.val ≤ Usize.max) :
+    lift (Usize.checked_mul x y) ⦃ o => ∃ r : Usize, o = some r ∧ r.val = x.val * y.val ⦄ := by
+  simp only [lift, WP.spec_ok]
+  have hb := Usize.checked_mul_bv_spec x y
+  cases ho : Usize.checked_mul x y with
+  | none => simp [ho] at hb; omega
+  | some r => simp [ho] at hb; exact ⟨r, rfl, hb.2.1⟩
 
 end slhdsa

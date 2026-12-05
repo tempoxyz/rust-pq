@@ -265,10 +265,10 @@ theorem adapter_signing_key_from_spec {N : Usize} (p : _root_.slhdsa.params.Para
       (r.1 = false → r.2.1 = sk ∧ r.2.2 = pk) ⦄ := by
   unfold shake.adapter.signing_key_from
   have := hp.le32
-  let* ⟨ i1, i1_post ⟩ ← lift_usize_saturating_mul_spec
+  let* ⟨ i1, i1_post ⟩ ← Usize.mul_spec
   have e1 : (Slice.len sk != i1) = false := by simp [len_eq_iff, hsk, i1_post]
   simp only [e1, Bool.false_eq_true, ↓reduceIte]
-  let* ⟨ i3, i3_post ⟩ ← lift_usize_saturating_mul_spec
+  let* ⟨ i3, i3_post ⟩ ← Usize.mul_spec
   have e2 : (Slice.len pk != i3) = false := by simp [len_eq_iff, hpk, i3_post]
   simp only [e2, Bool.false_eq_true, ↓reduceIte]
   let* ⟨ ok1, sk1, h1, h2, h3 ⟩ ← enc_secret_key_from_spec
@@ -327,8 +327,8 @@ theorem adapter_signing_key_from_checked_spec {N : Usize} (p : _root_.slhdsa.par
     have h := hp.valid
     exact ⟨h.n_cases, h.lgw_eq, h.d_ge, h.d_le, h.hp_pos, h.hp_le, h.h_eq, h.tree_le, h.a_pos, h.a_le,
       h.k_pos, h.k_le, h.m_eq⟩
-  let* ⟨ i1, i1_post ⟩ ← lift_usize_saturating_mul_spec
-  let* ⟨ i4, i4_post ⟩ ← lift_usize_saturating_mul_spec
+  let* ⟨ i1, i1_post ⟩ ← Usize.mul_spec
+  let* ⟨ i4, i4_post ⟩ ← Usize.mul_spec
   have hn : (N != p.n) = false := by simp [hp.n_eq]
   simp only [hn, Bool.false_eq_true, ↓reduceIte]
   by_cases hb : b.length = 4 * N.val
@@ -458,7 +458,7 @@ theorem adapter_der_encode_into_spec («prefix» key out : Slice U8)
       (r.1 = true ↔ out.length = «prefix».length + key.length) ∧
       (r.1 = true → r.2.val = «prefix».val ++ key.val) ∧ (r.1 = false → r.2 = out) ⦄ := by
   unfold shake.adapter.der_encode_into
-  let* ⟨ i3, i3_post ⟩ ← lift_usize_saturating_add_spec
+  let* ⟨ i3, i3_post ⟩ ← Usize.add_spec
   by_cases hl : out.length = «prefix».length + key.length
   · have e : (Slice.len out != i3) = false := by simp [len_eq_iff, hl, i3_post]
     simp only [e, Bool.false_eq_true, ↓reduceIte]

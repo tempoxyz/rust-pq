@@ -54,10 +54,12 @@ theorem mgf1_sha256_loop_spec (seed : Slice U8) (len : Usize) (t : alloc.vec.Vec
       · simp only [Room, vec_deref_length]; scalar_tac
       let* ⟨ s2, s2_post ⟩ ← Array.to_slice.step_spec
       let* ⟨ t1, t1_post, t1_len ⟩ ← hash_extend_from_slice_u8_spec
+      step as ⟨ o, rc, ho, hrc ⟩
       step as ⟨ c1, c1_post ⟩
+      have hc1 : c1.val = c.val + 1 := by rw [c1_post, hrc]
       have hd : s2.length = 32 := by scalar_tac
       refine ⟨?_, by scalar_tac, by scalar_tac, by scalar_tac⟩
-      rw [c1_post, List.range_succ, List.flatMap_append, ← hinv, t1_post, bytes_append, s2_post]
+      rw [hc1, List.range_succ, List.flatMap_append, ← hinv, t1_post, bytes_append, s2_post]
       simp [hcb, d_post, buf1_post, buf_post, bytes_append]
     · rename_i hge
       simp only [WP.spec_ok]
@@ -115,10 +117,12 @@ theorem mgf1_sha512_loop_spec (seed : Slice U8) (len : Usize) (t : alloc.vec.Vec
       let* ⟨ d, d_post ⟩ ← sha512_spec
       let* ⟨ s2, s2_post ⟩ ← Array.to_slice.step_spec
       let* ⟨ t1, t1_post, t1_len ⟩ ← hash_extend_from_slice_u8_spec
+      step as ⟨ o, rc, ho, hrc ⟩
       step as ⟨ c1, c1_post ⟩
+      have hc1 : c1.val = c.val + 1 := by rw [c1_post, hrc]
       have hd : s2.length = 64 := by scalar_tac
       refine ⟨?_, by scalar_tac, by scalar_tac, by scalar_tac⟩
-      rw [c1_post, List.range_succ, List.flatMap_append, ← hinv, t1_post, bytes_append, s2_post]
+      rw [hc1, List.range_succ, List.flatMap_append, ← hinv, t1_post, bytes_append, s2_post]
       simp [hcb, d_post, buf1_post, buf_post, bytes_append]
     · rename_i hge
       simp only [WP.spec_ok]
@@ -412,7 +416,7 @@ theorem h_msg_inner256_spec {N : Usize} (hN : 3 * N.val ≤ 64) (r pk_seed pk_ro
     step*
     all_goals try (subst_vars; scalar_tac)
     all_goals try (simp only [Room]
-                   have : head.val + i5.val = m.val.length := by scalar_tac
+                   have : head.val + i4.val = m.val.length := by scalar_tac
                    simp [Slice.length, s13_post, List.slice, this]; scalar_tac; done)
     have hb4 : (to_slice_mut_back3 s11).val = r.val ++ pk_seed.val ++ pk_root.val ++ m.val.take head.val := by
       rw [to_slice_mut_back3_post, from_slice_setSlice _ _ _ _ _ s9_post s11_post,
@@ -421,12 +425,12 @@ theorem h_msg_inner256_spec {N : Usize} (hN : 3 * N.val ≤ 64) (r pk_seed pk_ro
         to_slice_mut_back_post, from_slice_setSlice _ _ _ _ _ s_post s2_post,
         s1_post, s4_post, s7_post, s10_post, Array.val_to_slice, Array.val_to_slice, Array.val_to_slice,
         Array.repeat_val, build4 _ _ _ _ _ _ _ _ _ (by simp [hrl]) (by simp [hrl, hsl, i2_post]; omega)
-          (by simp [hrl, hsl, i3_post]; omega) (by simp [hrl, hsl, hol, List.slice]; scalar_tac)]
+          (by simp [hrl, hsl, i_post]; omega) (by simp [hrl, hsl, hol, List.slice]; scalar_tac)]
       simp [List.slice]
     have hBl : (bytes (to_slice_mut_back3 s11).val).length = 64 := by simp
     rw [s12_post, Array.val_to_slice, take_drop0 _ _ hBl, H0_eq] at st_post
     have hs13 : bytes s13.val = (bytes m.val).drop head.val := by
-      have : head.val + i5.val = m.val.length := by scalar_tac
+      have : head.val + i4.val = m.val.length := by scalar_tac
       simp [s13_post, List.slice, this]
     rw [d_post, st_post, hs13, ← sha256_prefix64 _ _ hBl, hb4]
     simp only [bytes_append, bytes_take, List.append_assoc, List.take_append_drop]
@@ -453,7 +457,7 @@ theorem h_msg_inner512_spec {N : Usize} (hN : 3 * N.val ≤ 128) (r pk_seed pk_r
     step*
     all_goals try (scalar_tac; done)
     all_goals try (simp only [Room]
-                   have : head.val + i5.val = m.val.length := by scalar_tac
+                   have : head.val + i4.val = m.val.length := by scalar_tac
                    simp [Slice.length, s13_post, List.slice, this]; scalar_tac; done)
     have hb4 : (to_slice_mut_back3 s11).val = r.val ++ pk_seed.val ++ pk_root.val ++ m.val.take head.val := by
       rw [to_slice_mut_back3_post, from_slice_setSlice _ _ _ _ _ s9_post s11_post,
@@ -462,12 +466,12 @@ theorem h_msg_inner512_spec {N : Usize} (hN : 3 * N.val ≤ 128) (r pk_seed pk_r
         to_slice_mut_back_post, from_slice_setSlice _ _ _ _ _ s_post s2_post,
         s1_post, s4_post, s7_post, s10_post, Array.val_to_slice, Array.val_to_slice, Array.val_to_slice,
         Array.repeat_val, build4 _ _ _ _ _ _ _ _ _ (by simp [hrl]) (by simp [hrl, hsl, i2_post]; omega)
-          (by simp [hrl, hsl, i3_post]; omega) (by simp [hrl, hsl, hol, List.slice]; scalar_tac)]
+          (by simp [hrl, hsl, i_post]; omega) (by simp [hrl, hsl, hol, List.slice]; scalar_tac)]
       simp [List.slice]
     have hBl : (bytes (to_slice_mut_back3 s11).val).length = 128 := by simp
     rw [s12_post, Array.val_to_slice, take_drop0 _ _ hBl, S512.H0_eq] at st_post
     have hs13 : bytes s13.val = (bytes m.val).drop head.val := by
-      have : head.val + i5.val = m.val.length := by scalar_tac
+      have : head.val + i4.val = m.val.length := by scalar_tac
       simp [s13_post, List.slice, this]
     rw [d_post, st_post, hs13, ← S512.sha512_prefix128 _ _ hBl, hb4]
     simp only [bytes_append, bytes_take, List.append_assoc, List.take_append_drop]

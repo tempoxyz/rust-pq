@@ -74,12 +74,9 @@ set_option maxHeartbeats 1000000 in
   have hsh' : sh.val = 2 ^ p.hp.val := by
     rw [hs.1, show (1#u64).val = 1 from rfl, Nat.one_shiftLeft]
     apply Nat.mod_eq_of_lt; simp [U64.size, U64.numBits]; omega
-  have hm : m.val = 2 ^ p.hp.val - 1 := by
-    rw [← hsub, core.num.U64.wrapping_sub_val_eq, hsh']
-    simp only [UScalar.size, UScalarTy.numBits]
-    rw [show (1#u64).val = 1 from rfl]
-    have : 2 ^ p.hp.val + (2 ^ 64 - 1) = (2 ^ p.hp.val - 1) + 2 ^ 64 := by omega
-    rw [this, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
+  have hsub_s := U64.sub_spec (x := sh) (y := 1#u64) (by scalar_tac)
+  rw [hsub, WP.spec_ok] at hsub_s
+  have hm : m.val = 2 ^ p.hp.val - 1 := by rw [hsub_s.1, hsh']; simp
   have key : ∀ y : U64, (y &&& m).val ≤ UScalar.max .U32 := fun y => by
     rw [UScalar.val_and]
     have := Nat.and_le_right (n := y.val) (m := m.val)

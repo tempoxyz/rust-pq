@@ -85,7 +85,7 @@ def multipart.append_range
   (out : alloc.vec.Vec Std.U8) :
   Result (alloc.vec.Vec Std.U8)
   := do
-  let count ← lift (core.num.Usize.saturating_sub «end» start)
+  let count ← «end» - start
   if count = 1#usize
   then
     let o ←
@@ -98,7 +98,7 @@ def multipart.append_range
     if count > 1#usize
     then
       let i ← count / 2#usize
-      let middle ← lift (core.num.Usize.saturating_add start i)
+      let middle ← start + i
       let out1 ← multipart.append_range parts start middle out
       multipart.append_range parts middle «end» out1
     else ok out

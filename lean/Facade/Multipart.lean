@@ -22,35 +22,13 @@ private theorem prefix_len (parts : Slice (Slice U8)) (i : Nat) :
   unfold prefixBytes
   omega
 
-private theorem sat_sub_val (x y : Usize) : (core.num.Usize.saturating_sub x y).val = x.val - y.val := by
-  have hx : x.val ≤ Usize.max := by scalar_tac
-  simp only [core.num.Usize.saturating_sub, UScalar.saturating_sub, UScalar.val, BitVec.toNat_ofNat,
-    Nat.zero_max]
-  apply Nat.mod_eq_of_lt
-  have := x.bv.isLt
-  simp only [UScalar.val] at hx
-  omega
-
-private theorem sat_add_val (x y : Usize) (h : x.val + y.val ≤ Usize.max) :
-    (core.num.Usize.saturating_add x y).val = x.val + y.val := by
-  have hlt : x.val + y.val < 2 ^ UScalarTy.Usize.numBits := by
-    have e : Usize.max = 2 ^ UScalarTy.Usize.numBits - 1 := by simp [Usize.max, Usize.numBits]
-    have : 0 < 2 ^ UScalarTy.Usize.numBits := Nat.two_pow_pos _
-    omega
-  simp only [core.num.Usize.saturating_add, UScalar.saturating_add, UScalar.max_USize_eq]
-  rw [Nat.min_eq_right h]
-  simp only [UScalar.val, BitVec.toNat_ofNat]
-  exact Nat.mod_eq_of_lt hlt
-
 private theorem append_range_spec (parts : Slice (Slice U8)) (lo hi : Usize)
     (out : alloc.vec.Vec U8) (order : lo.val ≤ hi.val) (bound : hi.val ≤ parts.length)
     (fits : (parts.val.flatMap (fun (s : Slice U8) => s.val)).length ≤ Usize.max)
     (init : out.val = prefixBytes parts lo.val) :
     append_range parts lo hi out ⦃ r => r.val = prefixBytes parts hi.val ⦄ := by
   rw [append_range]
-  simp only [lift, bind_ok]
-  have hc := sat_sub_val hi lo
-  generalize core.num.Usize.saturating_sub hi lo = count at hc
+  step as ⟨count, hc⟩
   split
   · rename_i one
     have he : hi.val = lo.val + 1 := by scalar_tac
@@ -66,9 +44,7 @@ private theorem append_range_spec (parts : Slice (Slice U8)) (lo hi : Usize)
   · split
     · rename_i _ gt
       step as ⟨half, hh⟩
-      have hfit : lo.val + half.val ≤ Usize.max := by scalar_tac
-      have hm := sat_add_val lo half hfit
-      generalize core.num.Usize.saturating_add lo half = mid at hm
+      step as ⟨mid, hm⟩
       have left : lo.val < mid.val := by scalar_tac
       have right : mid.val < hi.val := by scalar_tac
       apply WP.spec_bind (append_range_spec parts lo mid out (by omega) (by omega) fits init)

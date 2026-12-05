@@ -97,12 +97,11 @@ def nonLeaking : List Name := [
   -- flag-setting arithmetic and a conditional move, not a branch). `From` widenings: the
   -- lossless form of `UScalar.cast`.
   ``Aeneas.Std.Usize.checked_add, ``Aeneas.Std.Usize.checked_mul,
-  ``Aeneas.Std.core.num.Usize.saturating_add, ``Aeneas.Std.core.num.U32.saturating_add,
-  ``Aeneas.Std.core.num.U32.saturating_sub, ``Aeneas.Std.core.num.U32.wrapping_sub,
+  ``Aeneas.Std.U32.checked_add, ``Aeneas.Std.U32.checked_sub,
+  ``Aeneas.Std.U64.checked_mul, ``Aeneas.Std.U128.checked_mul,
+  ``Aeneas.Std.core.num.Usize.div_ceil,
   ``Aeneas.Std.core.convert.num.FromU64U8.from, ``Aeneas.Std.core.convert.num.FromU32U8.from,
-  ``Aeneas.Std.core.num.Usize.saturating_mul, ``Aeneas.Std.core.num.U32.wrapping_mul,
-  ``Aeneas.Std.core.num.U32.wrapping_shl, ``Aeneas.Std.core.num.U64.wrapping_sub,
-  ``Aeneas.Std.core.num.U64.wrapping_shr, ``Aeneas.Std.core.num.U32.to_be_bytes,
+  ``Aeneas.Std.core.num.U32.to_be_bytes,
   ``Aeneas.Std.core.num.U64.to_be_bytes,
   -- [api-hardening] Narrowing as `T::try_from(x).unwrap_or(T::MAX)`: a comparison with the
   -- target's maximum and a select, pure and total (no `Result` failure reaches the monad). As
@@ -122,8 +121,6 @@ def nonLeaking : List Name := [
   ``Aeneas.Std.core.num.U32.from_be_bytes, ``Aeneas.Std.core.num.U64.from_be_bytes,
   ``Aeneas.Std.core.num.U64.to_le_bytes, ``Aeneas.Std.core.num.U16.to_be_bytes,
   ``Aeneas.Std.core.num.U128.to_be_bytes,
-  ``Aeneas.Std.core.num.U64.wrapping_mul, ``Aeneas.Std.core.num.U128.wrapping_mul,
-  ``Aeneas.Std.core.num.Usize.saturating_sub,
   -- [api-hardening] `u16::try_from(len)` before `expect` in `hash::bit_len`: a comparison with
   -- `u16::MAX` producing a `Result` value, pure and total; the branch on it is the instrumented
   -- `expect`. The operand is a public length.

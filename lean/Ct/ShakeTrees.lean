@@ -67,10 +67,12 @@ set_option maxHeartbeats 1000000
   | _ n ih =>
     rw [shake.xmss.xmss_node, shake.xmss.xmss_node]
     ct_steps
-    -- the recursive calls at height `z.saturating_sub(1)`, which is `z - 1` since `z ≠ 0`
-    all_goals (try (ct_facts; simp_all))
-    all_goals (refine ih _ ?_ _ _ rfl; subst_vars
-               simp only [core.num.U32.saturating_sub, UScalar.saturating_sub_val]; scalar_tac)
+    all_goals first
+      | (simp only [Ct.Facts.erase_liftM] at *
+         ct_facts
+         refine ih _ ?_ _ _ rfl
+         simp_all; omega)
+      | (ct_facts; simp_all)
 
 /-- `fors_node`, by strong induction on the height. -/
 @[ct_rel] theorem fors_node {N : Usize} (sk sk' : Array U8 N) (i z : U32)
@@ -81,9 +83,12 @@ set_option maxHeartbeats 1000000
   | _ n ih =>
     rw [shake.fors.fors_node, shake.fors.fors_node]
     ct_steps
-    all_goals (simp only [slhdsa_leak.lift, Ct.Leak.erase_pure, Result.ok.injEq] at *
-               refine ih _ ?_ _ _ rfl; subst_vars
-               simp only [core.num.U32.saturating_sub, UScalar.saturating_sub_val]; scalar_tac)
+    all_goals first
+      | (simp only [Ct.Facts.erase_liftM] at *
+         ct_facts
+         refine ih _ ?_ _ _ rfl
+         simp_all; omega)
+      | (ct_facts; simp_all)
 
 theorem climb_loop_body {N : Usize} (auth auth' : Slice U8) (first : Usize) (height : U32)
     (seed seed' : Array U8 N) (adrs : slhdsa.address.Adrs) (node node' : Array U8 N)

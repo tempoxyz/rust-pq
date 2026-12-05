@@ -30,8 +30,8 @@ theorem api_public_key_spec {N : Usize} (p : params.Params) (hp : PN p N) (sk pk
       r.length = 2 * N.val ⦄ := by
   have hN := hp.le32
   unfold api.public_key
-  let* ⟨ i, i_post ⟩ ← lift_usize_saturating_mul_spec
-  let* ⟨ i1, i1_post ⟩ ← lift_usize_saturating_mul_spec
+  let* ⟨ i, i_post ⟩ ← Usize.mul_spec
+  let* ⟨ i1, i1_post ⟩ ← Usize.mul_spec
   rw [slice_get_range_some sk i i1 (by scalar_tac) (by scalar_tac)]
   simp only [bind_ok]
   let* ⟨ r, r_post ⟩ ← core.slice.Slice.copy_from_slice.step_spec

@@ -51,12 +51,8 @@ theorem pad_spec (msg : Slice U8) (pre : Usize) (h : pre.val + msg.length + 144 
     simp [bytes]
   clear hp2 hp1 hp hp1l hp2l hz
   have hmax : Usize.max ≤ 18446744073709551615 := usize_max_le
-  step as ⟨i1, hi1⟩
-  step as ⟨i2, hi2⟩
-  have hi2v : i2.val = pre.val + msg.length := by simp [hi2, hi1]; scalar_tac
-  step as ⟨bitlen, hb⟩
-  have hbv : bitlen.val = 8 * (pre.val + msg.length) := by simp [hb, hi2v]; scalar_tac
   step*
+  have hbv : bitlen.val = 8 * (pre.val + msg.length) := by simp [*]; scalar_tac
   have ht : Spec.toByte (8 * (pre.val + msg.length)) 16 = bytes s.val := by
     have hu := u128_to_be_bytes_bytes bitlen
     simp only [core.num.U128.to_be_bytes, Array.from_val] at hu
@@ -111,7 +107,7 @@ theorem sha512_from_loop0_spec (msg : Slice U8) (pre : Nat) (S0 : List Word)
           ((bytes msg.val).drop off.val).take 128 ++ (bytes msg.val).drop (off.val + 128) := by
         rw [← List.drop_drop, List.take_append_drop]
       rw [hinv, hsplit, padFrom_append128 _ _ _ hB, hashFrom_append128 _ _ _ hB]
-      rw [st1_post, off1_post, ← Nat.add_assoc]
+      rw [st1_post, i_post, ← Nat.add_assoc]
   · exact ⟨hmod, hle, hinv⟩
 
 theorem sha512_from_loop1_spec (p : alloc.vec.Vec U8) (S0 : List Word) (state : Array U64 8#usize)

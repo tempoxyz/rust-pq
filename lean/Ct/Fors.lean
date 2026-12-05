@@ -195,10 +195,11 @@ theorem fors_batch_loop2_body {N : Usize} (i z i1 : U32) (i2 : U64) (i3 i4 i5 i6
     rw [fors.fors_node, fors.fors_node]
     ct_steps
     all_goals first
-      | (ct_facts; simp_all; done)
-      | (simp only [slhdsa_leak.lift, Ct.Leak.erase_pure, Result.ok.injEq] at *
-         refine ih _ ?_ _ _ rfl; subst_vars
-         simp only [core.num.U32.saturating_sub, UScalar.saturating_sub_val]; scalar_tac)
+      | (simp only [Ct.Facts.erase_liftM] at *
+         ct_facts
+         refine ih _ ?_ _ _ rfl
+         simp_all; omega)
+      | (ct_facts; simp_all)
 
 abbrev KBlocks := Array (Array U8 64#usize) 35#usize
 abbrev KVals (N : Usize) := Array (Array U8 N) 35#usize

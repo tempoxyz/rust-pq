@@ -119,29 +119,10 @@ theorem bytes_eq_loop_body (x y x' y' : Slice U8) (hx : x.length = x'.length)
 
 /-! ## `wots.rs` -/
 
-theorem wots_digits_loop_body (len1 : Usize) (msg msg' : alloc.vec.Vec U32) (c c' : U32)
-    (i : Usize) (h : msg.length = msg'.length) :
-    Rel (wots.wots_digits_loop.body len1 msg c i) (wots.wots_digits_loop.body len1 msg' c' i)
-      (CFRel (fun p q => p.2 = q.2) (fun _ _ => True)) := by
-  unfold wots.wots_digits_loop.body
-  ct_steps
-  all_goals simp_all
-
-@[ct_rel] theorem wots_digits_loop (len1 : Usize) (msg msg' : alloc.vec.Vec U32) (c c' : U32)
-    (i : Usize) (h : msg.length = msg'.length) :
-    Rel (wots.wots_digits_loop len1 msg c i) (wots.wots_digits_loop len1 msg' c' i)
-      (fun _ _ => True) := by
-  unfold wots.wots_digits_loop
-  refine Rel.loop (fun p q => p.2 = q.2) ?_ rfl
-  rintro ⟨a, j⟩ ⟨a', j'⟩ (rfl : j = j')
-  exact wots_digits_loop_body len1 msg msg' a a' j h
-
-/-- The digits' trace does not depend on the message. -/
-@[ct_rel] theorem wots_digits {N : Usize} (m m' : Array U8 N) :
-    Rel (wots.wots_digits m) (wots.wots_digits m') (fun p q => p.length = q.length) := by
-  unfold wots.wots_digits
-  ct_steps
-  all_goals (ct_facts; simp_all)
+/-- The digits of a public message have identical traces (used by `wots_sign` and `wots_pk_from_sig`). -/
+@[ct_rel] theorem wots_digits {N : Usize} (m : Array U8 N) :
+    Rel (wots.wots_digits m) (wots.wots_digits m) (fun p q => p = q) :=
+  (Rel.refl _).mono fun _ _ h => h.1
 
 /-! The block arrays below are secret except for their heads (`Ct/Heads.lean`), which are
 built from the public address and are the same in the two runs: the precondition of

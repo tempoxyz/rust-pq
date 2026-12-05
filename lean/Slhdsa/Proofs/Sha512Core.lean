@@ -136,19 +136,16 @@ theorem schedule_loop1_spec (B : List Word) (w : Array U64 80#usize) (i : Usize)
     split
     · rename_i hlt
       have hil : i.val < 80 := by scalar_tac
-      have e15 := usize_saturating_sub_val i 15#usize
-      have e2 := usize_saturating_sub_val i 2#usize
-      have e16 := usize_saturating_sub_val i 16#usize
-      have e7 := usize_saturating_sub_val i 7#usize
       step*
       rw [slice_get_mut_usize_some s4 i (by simp [Slice.length, s4_post]; omega)]
       simp only [bind_ok]
-      step*
+      step as ⟨i_next, i_next_post⟩
+      refine ⟨by scalar_tac, by scalar_tac, ?_, by scalar_tac⟩
       have hv : (to_slice_mut_back (s4.set_opt i (some word))).val = w.val.set i.val word := by
         rw [to_slice_mut_back_post, Array.from_slice_val _ _ (by simp [s4_post]),
           slice_set_opt_some_val, s4_post]
-      have e : i17.val - 16 = (i.val - 16) + 1 := by omega
-      rw [e, repeat_succ, ← hinv, hv, i17_post]
+      have e : i_next.val - 16 = (i.val - 16) + 1 := by omega
+      rw [e, repeat_succ, ← hinv, hv, i_next_post]
       rw [take_set_succ _ _ _ (by simp; omega)]
       simp only [scheduleStep, wv_length, List.length_take]
       have hl : min i.val w.val.length = i.val := by scalar_tac
@@ -158,7 +155,7 @@ theorem schedule_loop1_spec (B : List Word) (w : Array U64 80#usize) (i : Usize)
       simp only [wv, List.map_append, List.map_cons, List.map_nil, List.getElem_take]
       congr 2
       simp [*, ssig0, ssig1]
-      exact ⟨by omega, by ac_rfl, by omega⟩
+      ac_rfl
     · simp only [WP.spec_ok]
       have h1 : i.val = 80 := by scalar_tac
       have h2 : w.val.length = 80 := by scalar_tac

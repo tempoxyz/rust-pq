@@ -223,16 +223,17 @@ theorem bit_len_spec (b : Usize) (h : 8 * b.val < 65536) :
     hash.bit_len b ⦃ r => r.val[0]!.bv = BitVec.ofNat 8 ((8 * b.val) >>> 8) ∧
       r.val[1]!.bv = BitVec.ofNat 8 (8 * b.val) ⦄ := by
   unfold hash.bit_len
-  have hv := usize_saturating_mul_val b 8#usize (by scalar_tac)
-  have hle : (core.num.Usize.saturating_mul b 8#usize).val ≤ UScalar.max .U16 := by
-    rw [hv]; simp; scalar_tac
-  simp only [lift, bind_ok, core.convert.num.ptr_try_from_impls.TryFromU16Usize.try_from,
-    tryFromUScalar_ok .U16 _ hle, result_expect_Ok]
-  have hc : (UScalar.cast .U16 (core.num.Usize.saturating_mul b 8#usize)).bv.toNat = 8 * b.val := by
+  step as ⟨o, r, ho_eq, hr_val⟩
+  step as ⟨i, hi⟩
+  have hi_val : i.val = b.val * 8 := by rw [hi, hr_val]
+  have hle : i.val ≤ UScalar.max .U16 := by scalar_tac
+  simp only [core.convert.num.ptr_try_from_impls.TryFromU16Usize.try_from,
+    tryFromUScalar_ok .U16 _ hle, result_expect_Ok, bind_ok]
+  have hc : (UScalar.cast .U16 i).bv.toNat = 8 * b.val := by
     have := cast_val_of_le .U16 _ hle
     simp only [UScalar.val] at this
-    rw [this, ← UScalar.val, hv]; simp [Nat.mul_comm]
-  have hl : (UScalar.cast .U16 (core.num.Usize.saturating_mul b 8#usize)).bv.toBEBytes.length = 2 := by
+    rw [this, ← UScalar.val, hi_val]; ring
+  have hl : (UScalar.cast .U16 i).bv.toBEBytes.length = 2 := by
     simp [BitVec.toBEBytes_length]
   simp only [WP.spec_ok, core.num.U16.to_be_bytes, Array.from_val]
   rw [List.getElem!_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem (by rw [hl]; omega),
@@ -450,15 +451,15 @@ theorem pair_block_spec (adrs : address.Adrs) (l r : Array U8 16#usize) :
     simp
   have hb4 : (to_slice_mut_back2 s10).val = (to_slice_mut_back1 s8).val.set i2.val 128#u8 := by
     rw [to_slice_mut_back2_post, from_slice_set _ _ _ _ _ s9_post s10_post]
-  have hfin : b.val = (a.val ++ l.val ++ r.val) ++ 128#u8 :: (List.replicate 7 0#u8 ++ [i5, i6]) := by
+  have hfin : b.val = (a.val ++ l.val ++ r.val) ++ 128#u8 :: (List.replicate 7 0#u8 ++ [i4, i5]) := by
     rw [b_post, Array.set_val_eq, blk5_post, Array.set_val_eq, hb4, hb3,
       show List.replicate 10 0#u8 = List.replicate (7 + 3) 0#u8 from rfl]
     exact set3_tail _ 7 0#u8 _ _ _ _ _ _ (by simp [i2_post, i1_post]) (by simp) (by simp)
-  have hi4 : i4.val = 86 + 32 := by simp [i4_post, i3_post]
-  have h6 : i5.bv = BitVec.ofNat 8 ((8 * (86 + 32)) >>> 8) := by
-    rw [i5_post, ← getElem!_eq _ _ (by simp), bits_post, hi4]
-  have h7 : i6.bv = BitVec.ofNat 8 (8 * (86 + 32)) := by
-    rw [i6_post, ← getElem!_eq _ _ (by simp), bits_post1, hi4]
+  have hi3 : i3.val = 86 + 32 := by simp [i3_post, i1_post]
+  have h6 : i4.bv = BitVec.ofNat 8 ((8 * (86 + 32)) >>> 8) := by
+    rw [i4_post, ← getElem!_eq _ _ (by simp), bits_post, hi3]
+  have h7 : i5.bv = BitVec.ofNat 8 (8 * (86 + 32)) := by
+    rw [i5_post, ← getElem!_eq _ _ (by simp), bits_post1, hi3]
   rw [hfin, padFrom_short' _ _ (adrs_compress_length _) (by simp), ← a_post]
   simp [bytes, h6, h7]
 
@@ -521,16 +522,16 @@ theorem thash_pair_spec {N : Usize} (P : Spec.Params) [family : Fact (P.family =
     have hb4 : (to_slice_mut_back2 s10).val = (to_slice_mut_back1 s8).val.set i2.val 128#u8 := by
       rw [to_slice_mut_back2_post, from_slice_set _ _ _ _ _ s9_post s10_post]
     have hfin : blk6.val = (a.val ++ l.val ++ r.val) ++ 128#u8 ::
-        (List.replicate (103 - 2 * N.val) 0#u8 ++ [i5, i6]) := by
+        (List.replicate (103 - 2 * N.val) 0#u8 ++ [i4, i5]) := by
       rw [blk6_post, Array.set_val_eq, blk5_post, Array.set_val_eq, hb4, hb3,
         show 128 - 22 - N.val - N.val = (103 - 2 * N.val) + 3 by omega]
       exact set3_tail _ _ 0#u8 _ _ _ _ _ _ (by simp [i2_post, i1_post, hl, hr]; omega)
         (by simp [hl, hr]; omega) (by simp [hl, hr]; omega)
-    have hi4 : i4.val = 150 + 2 * N.val := by simp [i4_post, i3_post]; omega
-    have h6 : i5.bv = BitVec.ofNat 8 ((8 * (150 + 2 * N.val)) >>> 8) := by
-      rw [i5_post, ← getElem!_eq _ _ (by simp), bits_post, hi4]
-    have h7 : i6.bv = BitVec.ofNat 8 (8 * (150 + 2 * N.val)) := by
-      rw [i6_post, ← getElem!_eq _ _ (by simp), bits_post1, hi4]
+    have hi3 : i3.val = 150 + 2 * N.val := by simp [i3_post, i1_post]; omega
+    have h6 : i4.bv = BitVec.ofNat 8 ((8 * (150 + 2 * N.val)) >>> 8) := by
+      rw [i4_post, ← getElem!_eq _ _ (by simp), bits_post, hi3]
+    have h7 : i5.bv = BitVec.ofNat 8 (8 * (150 + 2 * N.val)) := by
+      rw [i5_post, ← getElem!_eq _ _ (by simp), bits_post1, hi3]
     have hblk : bytes blk6.val = S512.padFrom 128 ((adrsS adrs).compress ++ (bytes l.val ++ bytes r.val)) := by
       rw [hfin, padFrom512_short _ _ (adrs_compress_length _) (by simp; omega), ← a_post]
       simp [bytes, h6, h7, hl, hr, two_mul]

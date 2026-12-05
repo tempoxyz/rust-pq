@@ -65,8 +65,8 @@ private theorem pk_loop_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp :
   · rintro ⟨s,k⟩ ⟨hk, inv⟩
     simp only at hk inv
     simp only [shake.wots.wots_pk_gen_loop.body, LEN2_eq]
-    let* ⟨two, htwo⟩ ← lift_usize_saturating_mul_spec
-    let* ⟨len, hlen⟩ ← lift_usize_saturating_add_spec
+    let* ⟨two, htwo⟩ ← Usize.mul_spec
+    let* ⟨len, hlen⟩ ← Usize.add_spec
     spec_split
     · have small : k.val < 2^32 := by scalar_tac
       let* ⟨start, hstart⟩ ← secret_spec p hp sk seed adrs k small
@@ -76,8 +76,7 @@ private theorem pk_loop_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp :
       let* ⟨lastStep, lastPost⟩ ← U32.sub_spec
       let* ⟨endVal, hend⟩ ← chain_spec p hp start seed a1 0#u32 lastStep (by simp)
       let* ⟨s', hs'⟩ ← append_spec s _ inv
-      have hk' : (core.num.Usize.saturating_add k 1#usize).val = k.val + 1 :=
-        usize_saturating_add_val k 1#usize (by scalar_tac)
+      let* ⟨ k', hk' ⟩ ← Usize.add_spec
       refine ⟨by scalar_tac, ?_, by scalar_tac⟩
       have digit : (UScalar.cast .U32 k).val = k.val := by
         simp [UScalar.cast_val_eq, Nat.mod_eq_of_lt (show k.val < 4294967296 from small)]
@@ -138,8 +137,7 @@ private theorem pk_loop_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp :
       let* ⟨d, hidx⟩ ← u32_at_spec
       let* ⟨v, hv⟩ ← chain_spec p hp a seed a1 0#u32 d (by simp)
       let* ⟨sig', hs⟩ ← extend_from_slice_u8_spec
-      have he : (core.num.Usize.saturating_add i 1#usize).val = i.val + 1 :=
-        usize_saturating_add_val i 1#usize (by scalar_tac)
+      let* ⟨ i', he ⟩ ← Usize.add_spec
       have castEq : (UScalar.cast .U32 i).val = i.val := by
         simp [UScalar.cast_val_eq, Nat.mod_eq_of_lt (show i.val < 4294967296 from small)]
       refine ⟨by scalar_tac, ?_, ?_, by scalar_tac⟩
@@ -200,8 +198,7 @@ private theorem pk_loop_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp :
           omega
         let* ⟨v, hv⟩ ← chain_spec p hp start seed addr d last hd15
         let* ⟨s', hs'⟩ ← append_spec s _ inv
-        have hnext : (core.num.Usize.saturating_add i 1#usize).val = i.val + 1 :=
-          usize_saturating_add_val i 1#usize (by scalar_tac)
+        let* ⟨ i', hnext ⟩ ← Usize.add_spec
         have castEq : (UScalar.cast .U32 i).val = i.val := by
           simp [UScalar.cast_val_eq, Nat.mod_eq_of_lt (show i.val < 4294967296 from small)]
         have hdig : (nats digits.val)[i.val]! = d.val := by

@@ -190,6 +190,6 @@ theorem enc_der_decode_spec («prefix» der key : Slice U8)
   unfold encoding.der_decode
   step*
   exact der_decode_loop_spec «prefix» der key _ 0#usize (by simp [Slice.length])
-    (by simp [UScalar.eq_equiv] at *; scalar_tac) (by simp) (by simp)
+    (by simp_all [UScalar.eq_equiv]) (by simp) (by simp)
 
 end slhdsa

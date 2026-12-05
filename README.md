@@ -329,6 +329,9 @@ and, without the instructions (`Hw512/Guard.lean`), `compress_block512_undef`:
   ([lean-hw/Slhdsa/Proofs/Hw/Guard.lean](lean-hw/Slhdsa/Proofs/Hw/Guard.lean),
   [lean-hw/Slhdsa/Proofs/Hw512/Guard.lean](lean-hw/Slhdsa/Proofs/Hw512/Guard.lean)). What stays
   trusted is that `std`'s feature detection answers truthfully.
+- *The instructions' timing.* The constant-time proof of this build also assumes that the
+  register-only vector, SHA-256 and SHA-512 instructions take operand-independent time (Arm's
+  `PSTATE.DIT`).
 
 An independent review of these trusted pieces and of the context-string security statements of
 the single-set tree is in [reports/Trusted statements review.md](<reports/Trusted statements review.md>).
@@ -489,7 +492,7 @@ Machine-checked points, messages up to 2^26 bytes:
 
 A tighter bound (about 2^-67, 2^-63, 2^-62 at these points) is under way in
 `security/Ideal/Direct` and is **not proved**: its statements are conditional on one remaining
-hypothesis. See [HANDOFF.md](HANDOFF.md) and [security/status/DIRECT.md](security/status/DIRECT.md).
+hypothesis. See [security/status/DIRECT.md](security/status/DIRECT.md).
 
 Limits: the subset-resilience leg is vacuous once `qf + 4·qs + 2` (compression queries plus four
 times the signatures) reaches about 2^70; the statement averages over random tables and says

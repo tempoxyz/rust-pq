@@ -58,6 +58,7 @@ import Reduction.SufChosenRandResources
 import Reduction.SufChosenRandLazy
 import Reduction.SufChosenRandSparse
 import Reduction.SufChosenRandLinear
+import Reduction.SufChosenRandLazyResources
 import Reduction.Headline
 import Reduction.HeadlineSplit
 import Reduction.Resources2Wots

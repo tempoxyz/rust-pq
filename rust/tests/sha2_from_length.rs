@@ -4,6 +4,7 @@
 //! integer for SHA-512, for every `pre` up to `usize::MAX`. The reference
 //! pads by hand and compresses with the `sha2` crate.
 
+use proptest::prelude::*;
 use sha2::digest::generic_array::GenericArray;
 use sha2::{Digest, Sha256, Sha512};
 use slhdsa::{sha256, sha512};
@@ -97,3 +98,27 @@ macro_rules! test_sha2_from {
 
 test_sha2_from!(sha256_from_tests, sha256::sha256_from, sha256::H0, reference256, Sha256, 64usize);
 test_sha2_from!(sha512_from_tests, sha512::sha512_from, sha512::H0, reference512, Sha512, 128usize);
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(64))]
+
+    #[test]
+    fn sha256_from_arbitrary_state_prefix_and_msg(
+        state in prop::array::uniform8(any::<u32>()),
+        raw_pre in any::<usize>(),
+        msg in prop::collection::vec(any::<u8>(), 0..=512),
+    ) {
+        let pre = raw_pre & !63usize;
+        prop_assert_eq!(sha256::sha256_from(&state, pre, &msg), reference256(&state, pre, &msg));
+    }
+
+    #[test]
+    fn sha512_from_arbitrary_state_prefix_and_msg(
+        state in prop::array::uniform8(any::<u64>()),
+        raw_pre in any::<usize>(),
+        msg in prop::collection::vec(any::<u8>(), 0..=512),
+    ) {
+        let pre = raw_pre & !127usize;
+        prop_assert_eq!(sha512::sha512_from(&state, pre, &msg), reference512(&state, pre, &msg));
+    }
+}

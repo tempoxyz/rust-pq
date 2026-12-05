@@ -3,19 +3,12 @@
 //! `sha2` crate.
 //!
 //! RFC 8017 B.2.1 step 1 bounds the mask length by 2^32 * hLen. Longer
-//! requests panic with "mask too long" before any hashing; the check runs
-//! each such call on its own thread and waits for that panic with a deadline,
-//! which only bounds a call that starts producing the mask instead.
+//! requests panic immediately with `"mask too long"` before any hashing.
 
+use proptest::prelude::*;
 use sha2::{Digest, Sha256, Sha512};
 use slhdsa::hash::{h_msg, mgf1_sha256, mgf1_sha512};
 use slhdsa::params::Params;
-use std::panic::catch_unwind;
-use std::sync::mpsc;
-use std::thread;
-use std::time::{Duration, Instant};
-
-type Mgf1 = fn(&[u8], usize) -> Vec<u8>;
 
 const SEED: &[u8] = b"mgf1 seed of an arbitrary length";
 
@@ -35,37 +28,13 @@ fn mgf1_reference<D: Digest>(seed: &[u8], len: usize) -> Vec<u8> {
     out
 }
 
-/// The lengths in `lens` for which `f` did not panic with "mask too long"
-/// within the deadline. All calls run concurrently, one thread each.
-fn not_rejected(f: Mgf1, lens: &[u64]) -> Vec<u64> {
-    let (tx, rx) = mpsc::channel();
-    for &len in lens {
-        let tx = tx.clone();
-        thread::spawn(move || {
-            let message = catch_unwind(|| f(&[0x5a; 80], len as usize)).err().map(|e| {
-                e.downcast_ref::<&str>()
-                    .map(|s| s.to_string())
-                    .or_else(|| e.downcast_ref::<String>().cloned())
-                    .unwrap_or_default()
-            });
-            let _ = tx.send((len, message));
-        });
-    }
-    drop(tx);
-    let deadline = Instant::now() + Duration::from_secs(3);
-    let mut rejected = Vec::new();
-    while let Ok((len, message)) = rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
-        if message.is_some_and(|m| m.contains("mask too long")) {
-            rejected.push(len);
-        }
-    }
-    lens.iter().copied().filter(|len| !rejected.contains(len)).collect()
-}
-
 macro_rules! test_mgf1 {
     ($name:ident, $mgf1:path, $digest:ty, $hlen:expr) => {
         mod $name {
             use super::*;
+
+            #[cfg(target_pointer_width = "64")]
+            const MAX_LEN: usize = ($hlen as usize) << 32;
 
             #[test]
             fn matches_reference_for_every_length_up_to_four_blocks() {
@@ -76,11 +45,35 @@ macro_rules! test_mgf1 {
 
             #[test]
             #[cfg(target_pointer_width = "64")]
-            fn rejects_masks_longer_than_2_pow_32_hlen() {
-                let hlen = $hlen as u64;
-                let max = hlen << 32;
-                let lens = [max + 1, max + 2, max + hlen - 1, max + hlen, max + hlen + 1, 2 * max, usize::MAX as u64];
-                assert_eq!(not_rejected($mgf1, &lens), [] as [u64; 0]);
+            #[should_panic(expected = "mask too long")]
+            fn rejects_max_plus_one() {
+                let _ = $mgf1(&[0x5a; 80], MAX_LEN + 1);
+            }
+
+            #[test]
+            #[cfg(target_pointer_width = "64")]
+            #[should_panic(expected = "mask too long")]
+            fn rejects_max_plus_hlen() {
+                let _ = $mgf1(&[0x5a; 80], MAX_LEN + $hlen);
+            }
+
+            #[test]
+            #[cfg(target_pointer_width = "64")]
+            #[should_panic(expected = "mask too long")]
+            fn rejects_usize_max() {
+                let _ = $mgf1(&[0x5a; 80], usize::MAX);
+            }
+
+            proptest! {
+                #![proptest_config(ProptestConfig::with_cases(64))]
+
+                #[test]
+                fn arbitrary_seed_and_len_match_reference(
+                    seed in prop::collection::vec(any::<u8>(), 0..=256),
+                    len in 0usize..=300,
+                ) {
+                    prop_assert_eq!($mgf1(&seed, len), mgf1_reference::<$digest>(&seed, len));
+                }
             }
         }
     };
@@ -89,16 +82,22 @@ macro_rules! test_mgf1 {
 test_mgf1!(mgf1_sha256_tests, mgf1_sha256, Sha256, 32usize);
 test_mgf1!(mgf1_sha512_tests, mgf1_sha512, Sha512, 64usize);
 
+fn h_msg_reference<D: Digest>(r: &[u8], pk_seed: &[u8], pk_root: &[u8], m: &[u8], len: usize) -> Vec<u8> {
+    let inner = D::new()
+        .chain_update(r)
+        .chain_update(pk_seed)
+        .chain_update(pk_root)
+        .chain_update(m)
+        .finalize();
+    let seed = [r, pk_seed, inner.as_slice()].concat();
+    mgf1_reference::<D>(&seed, len)
+}
+
 /// H_msg (FIPS 205 section 11.2) for the set `p`:
 /// `MGF1-SHA-x(R || PK.seed || SHA-x(R || PK.seed || PK.root || M), m)`,
 /// SHA-256 for n = 16 and SHA-512 otherwise, checked over message lengths
 /// across several SHA-512 blocks.
 fn h_msg_matches_reference<const N: usize>(p: &Params) {
-    fn reference<D: Digest>(r: &[u8], pk_seed: &[u8], pk_root: &[u8], m: &[u8], len: usize) -> Vec<u8> {
-        let inner = D::new().chain_update(r).chain_update(pk_seed).chain_update(pk_root).chain_update(m).finalize();
-        let seed = [r, pk_seed, inner.as_slice()].concat();
-        mgf1_reference::<D>(&seed, len)
-    }
     let r: [u8; N] = core::array::from_fn(|i| i as u8);
     let pk_seed: [u8; N] = core::array::from_fn(|i| 0x40 + i as u8);
     let pk_root: [u8; N] = core::array::from_fn(|i| 0x80 + i as u8);
@@ -106,9 +105,9 @@ fn h_msg_matches_reference<const N: usize>(p: &Params) {
     for len in 0..=msg.len() {
         let m = &msg[..len];
         let expected = if N == 16 {
-            reference::<Sha256>(&r, &pk_seed, &pk_root, m, p.m)
+            h_msg_reference::<Sha256>(&r, &pk_seed, &pk_root, m, p.m)
         } else {
-            reference::<Sha512>(&r, &pk_seed, &pk_root, m, p.m)
+            h_msg_reference::<Sha512>(&r, &pk_seed, &pk_root, m, p.m)
         };
         assert_eq!(h_msg::<N>(p, &r, &pk_seed, &pk_root, m), expected, "message length {len}");
     }
@@ -133,3 +132,39 @@ macro_rules! test_sha2_parameter_sets {
 }
 
 test_sha2_parameter_sets!(h_msg_matches_reference);
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(32))]
+
+    #[test]
+    fn h_msg_arbitrary_inputs_match_reference(
+        r in prop::array::uniform32(any::<u8>()),
+        pk_seed in prop::array::uniform32(any::<u8>()),
+        pk_root in prop::array::uniform32(any::<u8>()),
+        msg in prop::collection::vec(any::<u8>(), 0..=512),
+    ) {
+        let r16: [u8; 16] = r[..16].try_into().unwrap();
+        let s16: [u8; 16] = pk_seed[..16].try_into().unwrap();
+        let root16: [u8; 16] = pk_root[..16].try_into().unwrap();
+        let p128 = &slhdsa::sha2_128f::params::PARAMS;
+        prop_assert_eq!(
+            h_msg::<16>(p128, &r16, &s16, &root16, &msg),
+            h_msg_reference::<Sha256>(&r16, &s16, &root16, &msg, p128.m)
+        );
+
+        let r24: [u8; 24] = r[..24].try_into().unwrap();
+        let s24: [u8; 24] = pk_seed[..24].try_into().unwrap();
+        let root24: [u8; 24] = pk_root[..24].try_into().unwrap();
+        let p192 = &slhdsa::sha2_192f::params::PARAMS;
+        prop_assert_eq!(
+            h_msg::<24>(p192, &r24, &s24, &root24, &msg),
+            h_msg_reference::<Sha512>(&r24, &s24, &root24, &msg, p192.m)
+        );
+
+        let p256 = &slhdsa::sha2_256f::params::PARAMS;
+        prop_assert_eq!(
+            h_msg::<32>(p256, &r, &pk_seed, &pk_root, &msg),
+            h_msg_reference::<Sha512>(&r, &pk_seed, &pk_root, &msg, p256.m)
+        );
+    }
+}

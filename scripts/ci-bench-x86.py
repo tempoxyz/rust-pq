@@ -56,6 +56,7 @@ SHAKE_SETS = tuple(s for s in ALL_SETS if s.startswith("shake_"))
 
 # Statistically significant change band: paired 95% bootstrap CI must stay outside +-2%.
 NOISE_BAND_PCT = 2.0
+MIN_CI_ROUNDS = 3
 
 
 @dataclass(frozen=True)
@@ -249,15 +250,20 @@ def paired_delta_stats(
     med_pct = (statistics.median(ratios) - 1.0) * 100.0
     rng = random.Random(seed)
     k = len(ratios)
-    if k == 1:
-        ci_lo = ci_hi = med_pct
-    else:
-        boots = sorted(
-            (statistics.median(rng.choices(ratios, k=k)) - 1.0) * 100.0
-            for _ in range(resamples)
-        )
-        ci_lo = percentile(boots, 0.025)
-        ci_hi = percentile(boots, 0.975)
+    if k < MIN_CI_ROUNDS:
+        return {
+            "pairs": k,
+            "delta_pct": med_pct,
+            "ci_lo_pct": None,
+            "ci_hi_pct": None,
+            "verdict": "inconclusive",
+        }
+    boots = sorted(
+        (statistics.median(rng.choices(ratios, k=k)) - 1.0) * 100.0
+        for _ in range(resamples)
+    )
+    ci_lo = percentile(boots, 0.025)
+    ci_hi = percentile(boots, 0.975)
 
     if ci_hi < -NOISE_BAND_PCT:
         verdict = "faster"
@@ -284,11 +290,36 @@ def fmt_time(ns: float) -> str:
 
 def fmt_delta(d: dict[str, object]) -> str:
     pct = float(d["delta_pct"])
+    verdict = str(d["verdict"])
+    if d["ci_lo_pct"] is None or d["ci_hi_pct"] is None:
+        return f"{pct:+.1f}% (n={int(d['pairs'])}, {verdict})"
     lo = float(d["ci_lo_pct"])
     hi = float(d["ci_hi_pct"])
-    verdict = str(d["verdict"])
     tag = {"faster": "FASTER", "slower": "SLOWER", "same": "same"}[verdict]
     return f"{pct:+.1f}% [{lo:+.1f}%, {hi:+.1f}%] ({tag})"
+
+
+def resolve_git_ref(ref: str) -> tuple[str, str]:
+    """Resolve a git ref or SHA to (full_sha, short_sha), trying origin/<ref> as fallback."""
+    candidates = [ref]
+    if not ref.startswith("origin/") and not ref.startswith("refs/"):
+        candidates.append(f"origin/{ref}")
+    for cand in candidates:
+        proc = subprocess.run(
+            ["git", "rev-parse", "--verify", "--quiet", f"{cand}^{{commit}}"],
+            cwd=ROOT,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+        )
+        if proc.returncode == 0:
+            full_sha = proc.stdout.strip()
+            short_sha = subprocess.check_output(
+                ["git", "rev-parse", "--short", full_sha], cwd=ROOT, text=True
+            ).strip()
+            return full_sha, short_sha
+    tried = ", ".join(candidates)
+    raise ValueError(f"Could not resolve --base-ref '{ref}' (tried: {tried})")
 
 
 def build_all_modes(
@@ -378,13 +409,11 @@ def main() -> int:
         base_bins: dict[str, Path] | None = None
         base_wt: Path | None = None
         if args.base_ref:
+            base_full_sha, base_sha = resolve_git_ref(args.base_ref)
             try:
-                base_sha = subprocess.check_output(
-                    ["git", "rev-parse", "--short", args.base_ref], cwd=ROOT, text=True
-                ).strip()
                 base_wt = tmp_path / "base-wt"
                 subprocess.run(
-                    ["git", "worktree", "add", "--detach", str(base_wt), args.base_ref],
+                    ["git", "worktree", "add", "--detach", str(base_wt), base_full_sha],
                     cwd=ROOT,
                     check=True,
                     stdout=subprocess.DEVNULL,
@@ -529,6 +558,11 @@ def main() -> int:
                     f"| `{m}` | `{s}` | `{op}` | {fmt_time(base_med)} | {fmt_time(head_med)} | {fmt_delta(delta)} |"
                 )
             lines.append("")
+        elif rounds < MIN_CI_ROUNDS:
+            lines.append(
+                f"### Paired Changes: inconclusive ({rounds} round(s); need >= {MIN_CI_ROUNDS} for 95% CI)"
+            )
+            lines.append("")
         else:
             lines.append("### Paired Changes: none outside +-2% noise band")
             lines.append("")
@@ -553,7 +587,7 @@ def main() -> int:
                 if st:
                     cell = f"{fmt_time(float(st['median_ns']))} ({float(st['mad_pct']):.1f}%)"
                     d = paired.get(m, {}).get(s, {}).get(op)
-                    if d and d["verdict"] != "same":
+                    if d and d["verdict"] in ("faster", "slower"):
                         cell += f" **{float(d['delta_pct']):+.1f}%**"
                     row.append(cell)
                 else:
@@ -586,7 +620,7 @@ def main() -> int:
                     if st:
                         cell = f"{fmt_time(float(st['median_ns']))} ({float(st['mad_pct']):.1f}%)"
                         d = paired.get(m, {}).get(s, {}).get(op)
-                        if d and d["verdict"] != "same":
+                        if d and d["verdict"] in ("faster", "slower"):
                             cell += f" **{float(d['delta_pct']):+.1f}%**"
                         row.append(cell)
                     else:

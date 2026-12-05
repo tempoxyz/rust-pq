@@ -30,7 +30,7 @@ on:
           - shake
         default: all
       rounds:
-        description: 'Measured rounds (1-250; default 7 fast / 9 full)'
+        description: 'Measured rounds (1-250; >=3 for 95% CI; default 7 fast / 9 full)'
         type: string
         default: ''
       compare_ref:

@@ -21,6 +21,7 @@ import Harness.Shake.ThashPair32Ok
 import Harness.Shake.HMsg16Ok
 import Harness.Shake.HMsg24Ok
 import Harness.Shake.HMsg32Ok
+import Harness.Alloc.GrowOne
 #print axioms KeccakBin.Code.permuteCode_eq_elf
 #print axioms KeccakBin.Code.permute_fetch_0x22e624
 #print axioms KeccakBin.Rot.rotl_rotl
@@ -211,3 +212,12 @@ import Harness.Shake.HMsg32Ok
 #print axioms Harness.Shake.Fors32.fors32_ok
 #print axioms Harness.Shake.Fors32.forsH_eq_spec
 #print axioms Harness.Shake.Fors32.fors32_eq_spec
+#print axioms Harness.Alloc.align4
+#print axioms Harness.Alloc.heap_ptr
+#print axioms Harness.Alloc.fg_copy
+#print axioms Harness.Alloc.fg_fresh
+#print axioms Harness.Alloc.fg_ok
+#print axioms Harness.Alloc.call_fg
+#print axioms Harness.Alloc.heap_alloc
+#print axioms Harness.Alloc.go_ok
+#print axioms Harness.Alloc.call_go

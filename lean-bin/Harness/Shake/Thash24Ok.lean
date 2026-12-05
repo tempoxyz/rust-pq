@@ -31,7 +31,7 @@ def thash24Spec : Spec (BitVec 64 × BitVec 64 × BitVec 64 × BitVec 64 × List
 def Thash24Ok : Prop :=
   MemsetOk → MemcpyOk → subroutine_ok Harness.Text.textProg 0x226720#64 thash24Spec
 
-/-- `thash`'s 496 bytes (saved registers, buffer, copy, sponge, pad) over `start`'s 512. -/
+/-- The 496-byte frame (saved registers, buffer, copy, sponge, pad) over `start`'s 512. -/
 theorem tframe (sp : BitVec 64) :
     stackFrameAt sp 1008 =
       stackFrameAt sp 48 ∗ stackFrameAt (sp - 48#64) 24 ∗ memRegion (sp - 496#64 + 216#64) 208 ∗
@@ -50,7 +50,7 @@ theorem tframe (sp : BitVec 64) :
   have h3 : sp - 496#64 + 8#64 - BitVec.ofNat 64 8 = sp - 496#64 := by bv_omega
   rw [h3]
 
-theorem tframe48 (a : BitVec 64) :
+theorem tframeSave (a : BitVec 64) :
     stackFrameAt a 48 = ∃∗ ws : List (BitVec 64), ⌜ws.length = 6⌝ ∗ ((a - 48#64) ↦₆₄* ws) :=
   stackFrameAt_eq_exists_pointsToWords64 a 6
 
@@ -59,15 +59,12 @@ theorem tframeBuf (a : BitVec 64) :
   stackFrameAt_eq_exists_pointsToWords64 a 3
 
 theorem taddrs (x : BitVec 64) :
-    x - 48#64 + 8#64 = x - 40#64 ∧ x - 48#64 + 16#64 = x - 32#64 ∧
-    x - 48#64 + 24#64 = x - 24#64 ∧ x - 48#64 + 32#64 = x - 16#64 ∧
-    x - 48#64 + 40#64 = x - 8#64 ∧ x - 48#64 - 24#64 = x - 496#64 + 424#64 := by
+    x - 48#64 + 8#64 = x - 40#64 ∧ x - 48#64 + 16#64 = x - 32#64 ∧ x - 48#64 + 24#64 = x - 24#64 ∧ x - 48#64 + 32#64 = x - 16#64 ∧ x - 48#64 + 40#64 = x - 8#64 ∧
+    x - 48#64 - 24#64 = x - 496#64 + 424#64 := by
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> bv_omega
 
 theorem taddrs2 (x : BitVec 64) :
-    x - 48#64 = x - 496#64 + 448#64 ∧ x - 40#64 = x - 496#64 + 456#64 ∧
-    x - 32#64 = x - 496#64 + 464#64 ∧ x - 24#64 = x - 496#64 + 472#64 ∧
-    x - 16#64 = x - 496#64 + 480#64 ∧ x - 8#64 = x - 496#64 + 488#64 := by
+    x - 48#64 = x - 496#64 + 448#64 ∧ x - 40#64 = x - 496#64 + 456#64 ∧ x - 32#64 = x - 496#64 + 464#64 ∧ x - 24#64 = x - 496#64 + 472#64 ∧ x - 16#64 = x - 496#64 + 480#64 ∧ x - 8#64 = x - 496#64 + 488#64 := by
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> bv_omega
 
 /-- The output bytes as a list. -/
@@ -100,35 +97,6 @@ theorem tbytes (b : BitVec 64) (d0 d1 d2 d3 d4 d5 d6 d7 d8 d9 d10 d11 d12 d13 d1
   simp only [pointsToBytes_cons, pointsToBytes_nil, sepConj_emp, BitVec.add_assoc,
     BitVec.reduceAdd]
 
-/-- The buffer's words as the bytes the squeeze overwrites. -/
-theorem tbuf (x w0 w1 w2 : BitVec 64) :
-    (((x + 424#64) ↦₆₄ w0) ∗ ((x + 432#64) ↦₆₄ w1) ∗ ((x + 440#64) ↦₆₄ w2)) =
-     (((x + 424#64) ↦₈ (w0).extractLsb' 0 8) ∗
-      ((x + 424#64 + 1#64) ↦₈ (w0).extractLsb' 8 8) ∗
-      ((x + 424#64 + 2#64) ↦₈ (w0).extractLsb' 16 8) ∗
-      ((x + 424#64 + 3#64) ↦₈ (w0).extractLsb' 24 8) ∗
-      ((x + 424#64 + 4#64) ↦₈ (w0).extractLsb' 32 8) ∗
-      ((x + 424#64 + 5#64) ↦₈ (w0).extractLsb' 40 8) ∗
-      ((x + 424#64 + 6#64) ↦₈ (w0).extractLsb' 48 8) ∗
-      ((x + 424#64 + 7#64) ↦₈ (w0).extractLsb' 56 8) ∗
-      ((x + 424#64 + 8#64) ↦₈ (w1).extractLsb' 0 8) ∗
-      ((x + 424#64 + 9#64) ↦₈ (w1).extractLsb' 8 8) ∗
-      ((x + 424#64 + 10#64) ↦₈ (w1).extractLsb' 16 8) ∗
-      ((x + 424#64 + 11#64) ↦₈ (w1).extractLsb' 24 8) ∗
-      ((x + 424#64 + 12#64) ↦₈ (w1).extractLsb' 32 8) ∗
-      ((x + 424#64 + 13#64) ↦₈ (w1).extractLsb' 40 8) ∗
-      ((x + 424#64 + 14#64) ↦₈ (w1).extractLsb' 48 8) ∗
-      ((x + 424#64 + 15#64) ↦₈ (w1).extractLsb' 56 8) ∗
-      ((x + 424#64 + 16#64) ↦₈ (w2).extractLsb' 0 8) ∗
-      ((x + 424#64 + 17#64) ↦₈ (w2).extractLsb' 8 8) ∗
-      ((x + 424#64 + 18#64) ↦₈ (w2).extractLsb' 16 8) ∗
-      ((x + 424#64 + 19#64) ↦₈ (w2).extractLsb' 24 8) ∗
-      ((x + 424#64 + 20#64) ↦₈ (w2).extractLsb' 32 8) ∗
-      ((x + 424#64 + 21#64) ↦₈ (w2).extractLsb' 40 8) ∗
-      ((x + 424#64 + 22#64) ↦₈ (w2).extractLsb' 48 8) ∗
-      ((x + 424#64 + 23#64) ↦₈ (w2).extractLsb' 56 8)) := by
-  simp only [pointsTo64, BitVec.add_assoc, BitVec.reduceAdd, BitVec.add_zero, sepConj_assoc]
-
 theorem tsponge (x : BitVec 64) (L : Sponge.Lanes) (hL : L.length = 25) (v : BitVec 64) :
     ((x + 8#64) ↦₆₄* L) ∗ ((x + 208#64) ↦₆₄ v) = ((x + 8#64) ↦ₛ unpackL (L ++ [v])) := by
   rw [← sponge_bytes _ L hL v, BitVec.add_assoc]; rfl
@@ -145,7 +113,7 @@ theorem tbyte0 (y : BitVec 64) : y.setWidth 8 = y.extractLsb' 0 8 := by
 theorem tshift_ext (y : BitVec 64) (n : Nat) : (y >>> n).extractLsb' 0 8 = y.extractLsb' n 8 := by
   apply BitVec.eq_of_getLsbD_eq
   intro i hi
-  simp [BitVec.getLsbD_ushiftRight, BitVec.getLsbD_extractLsb', hi, Nat.add_comm]
+  simp [BitVec.getLsbD_ushiftRight, hi, Nat.add_comm]
 
 theorem tword (a w : BitVec 64) :
     (a ↦₆₄ w) = ((a ↦₈ w.extractLsb' 0 8) ∗ ((a + 1#64) ↦₈ w.extractLsb' 8 8) ∗
@@ -154,7 +122,7 @@ theorem tword (a w : BitVec 64) :
       ((a + 6#64) ↦₈ w.extractLsb' 48 8) ∗ ((a + 7#64) ↦₈ w.extractLsb' 56 8)) := by
   unfold pointsTo64; rw [BitVec.add_zero]
 
-/-- `thash`'s frame back from its pieces. -/
+/-- The frame back from its pieces. -/
 theorem tclose (x v0 v1 v2 v3 v4 v5 l0 l1 l2 p : BitVec 64)
     (t : List (BitVec 64)) (ht : t.length = 22) (bs ob : List (BitVec 8)) (hbs : bs.length = 208)
     (hob : ob.length = 24) :
@@ -195,7 +163,7 @@ theorem thash24_ok : Thash24Ok := by
   simp only [thash24Spec] at hpre
   rw [sepConj_assoc, satisfies_pure_sepConj] at hpre
   obtain ⟨⟨hx0, hx1, hx2, hx3, hseed, hv⟩, hm⟩ := hpre
-  rw [tframe, tframe48, tframeBuf] at hm
+  rw [tframe, tframeSave, tframeBuf] at hm
   simp only [sepExists_sepConj_left, sepExists_sepConj_right, satisfies_sepExists] at hm
   obtain ⟨zb, sv, hm⟩ := hm
   have hm2 : s0.mem ⊨ ⌜sv.length = 6⌝ ∗ ⌜zb.length = 3⌝ ∗
@@ -297,8 +265,7 @@ theorem thash24_ok : Thash24Ok := by
   have hx19' : s3.readReg64 (.gpr 19#5) = out := by rw [hk3.1 19#5 (by decide), hx19]
   -- copy the buffer out, restore, return
   refine sepWP_of_pre_eq ?_ (epi hmc s3 out [l0.extractLsb' 0 8, l0.extractLsb' 8 8, l0.extractLsb' 16 8, l0.extractLsb' 24 8, l0.extractLsb' 32 8, l0.extractLsb' 40 8, l0.extractLsb' 48 8, l0.extractLsb' 56 8, l1.extractLsb' 0 8, l1.extractLsb' 8 8, l1.extractLsb' 16 8, l1.extractLsb' 24 8, l1.extractLsb' 32 8, l1.extractLsb' 40 8, l1.extractLsb' 48 8, l1.extractLsb' 56 8, l2.extractLsb' 0 8, l2.extractLsb' 8 8, l2.extractLsb' 16 8, l2.extractLsb' 24 8, l2.extractLsb' 32 8, l2.extractLsb' 40 8, l2.extractLsb' 48 8, l2.extractLsb' 56 8] rfl
-    (s0.readReg64 (.gpr 29#5)) (s0.readReg64 (.gpr 30#5)) (s0.readReg64 (.gpr 22#5))
-    (s0.readReg64 (.gpr 21#5)) (s0.readReg64 (.gpr 20#5)) (s0.readReg64 (.gpr 19#5))
+    (s0.readReg64 (.gpr 29#5)) (s0.readReg64 (.gpr 30#5)) (s0.readReg64 (.gpr 22#5)) (s0.readReg64 (.gpr 21#5)) (s0.readReg64 (.gpr 20#5)) (s0.readReg64 (.gpr 19#5))
     ((((s1.sp + 216#64) ↦₆₄ l0) ∗ ((s1.sp + 216#64 + 8#64) ↦₆₄ l1) ∗ ((s1.sp + 216#64 + 16#64) ↦₆₄ l2)) ∗
       ((s1.sp + 240#64) ↦₆₄* t) ∗ ((s1.sp + 416#64) ↦₆₄ BitVec.ofNat 64 fs.2) ∗
       ((s1.sp + 8#64) ↦ₛ unpackL (fs.1 ++ [BitVec.ofNat 64 fs.2])) ∗ rc ∗ stackFrameAt s1.sp 176 ∗
@@ -323,12 +290,9 @@ theorem thash24_ok : Thash24Ok := by
       (src ↦ₛ seed) ∗ At a layer tree typ kp w2 w3 ∗ (vp ↦ₛ v) ∗ Tables ∗ rc ∗
       stackFrameAt s0.sp 1008
     rw [hs0, hbytes, hsp3, hs2]
-    refine Entails.trans (Entails.of_eq ?_) (sepConj_mono_right (sepConj_mono_right
-      (sepConj_mono_right (sepConj_mono_right (sepConj_mono_right (sepConj_mono_right
-        (tclose s1.sp (s0.readReg64 (.gpr 29#5)) (s0.readReg64 (.gpr 30#5))
-          (s0.readReg64 (.gpr 22#5)) (s0.readReg64 (.gpr 21#5)) (s0.readReg64 (.gpr 20#5))
-          (s0.readReg64 (.gpr 19#5)) l0 l1 l2 (BitVec.ofNat 64 fs.2) t ht
-          (unpackL (fs.1 ++ [BitVec.ofNat 64 fs.2])) [l0.extractLsb' 0 8, l0.extractLsb' 8 8, l0.extractLsb' 16 8, l0.extractLsb' 24 8, l0.extractLsb' 32 8, l0.extractLsb' 40 8, l0.extractLsb' 48 8, l0.extractLsb' 56 8, l1.extractLsb' 0 8, l1.extractLsb' 8 8, l1.extractLsb' 16 8, l1.extractLsb' 24 8, l1.extractLsb' 32 8, l1.extractLsb' 40 8, l1.extractLsb' 48 8, l1.extractLsb' 56 8, l2.extractLsb' 0 8, l2.extractLsb' 8 8, l2.extractLsb' 16 8, l2.extractLsb' 24 8, l2.extractLsb' 32 8, l2.extractLsb' 40 8, l2.extractLsb' 48 8, l2.extractLsb' 56 8] (by simp [unpackL_length, hA1]) rfl)))))))
+    refine Entails.trans (Entails.of_eq ?_) ((sepConj_mono_right (sepConj_mono_right (sepConj_mono_right (sepConj_mono_right (sepConj_mono_right (sepConj_mono_right 
+        (tclose s1.sp (s0.readReg64 (.gpr 29#5)) (s0.readReg64 (.gpr 30#5)) (s0.readReg64 (.gpr 22#5)) (s0.readReg64 (.gpr 21#5)) (s0.readReg64 (.gpr 20#5)) (s0.readReg64 (.gpr 19#5)) l0 l1 l2 (BitVec.ofNat 64 fs.2) t ht
+          (unpackL (fs.1 ++ [BitVec.ofNat 64 fs.2])) [l0.extractLsb' 0 8, l0.extractLsb' 8 8, l0.extractLsb' 16 8, l0.extractLsb' 24 8, l0.extractLsb' 32 8, l0.extractLsb' 40 8, l0.extractLsb' 48 8, l0.extractLsb' 56 8, l1.extractLsb' 0 8, l1.extractLsb' 8 8, l1.extractLsb' 16 8, l1.extractLsb' 24 8, l1.extractLsb' 32 8, l1.extractLsb' 40 8, l1.extractLsb' 48 8, l1.extractLsb' 56 8, l2.extractLsb' 0 8, l2.extractLsb' 8 8, l2.extractLsb' 16 8, l2.extractLsb' 24 8, l2.extractLsb' 32 8, l2.extractLsb' 40 8, l2.extractLsb' 48 8, l2.extractLsb' 56 8] (by simp [unpackL_length, hA1]) rfl))))))))
     ac_rfl
   · rw [hsp4, hsp3, hs2, hs0]
   · have kk : ∀ r ∈ [23#5, 24#5, 25#5, 26#5, 27#5, 28#5],
@@ -347,7 +311,6 @@ theorem thash24_ok : Thash24Ok := by
       have := hkf.2.2
       simp only [wp_norm] at this
       rw [rv, hk3.2.2, h2v, this, hk1.2.2]
-    exact ⟨r19, r20, r21, r22, kk 23#5 (by decide), kk 24#5 (by decide), kk 25#5 (by decide),
-      kk 26#5 (by decide), kk 27#5 (by decide), kk 28#5 (by decide), rfp, v3⟩
+    exact ⟨r19, r20, r21, r22, kk 23#5 (by decide), kk 24#5 (by decide), kk 25#5 (by decide), kk 26#5 (by decide), kk 27#5 (by decide), kk 28#5 (by decide), rfp, v3⟩
 
 end Harness.Shake.Thash24

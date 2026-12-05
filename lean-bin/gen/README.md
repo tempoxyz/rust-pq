@@ -46,3 +46,17 @@ for `<24>` an 8-byte pad), so the whole proof is one template. Their differences
 the sponge offset, the buffer offset, and how the buffer is zeroed (three `xzr` word stores for
 `<24>`; two `stp q0, q0` for `<32>`, which the stepper splits into 64-bit cells). The squeeze
 starts at rate position 0 with N < 136, so it is unrolled: every branch is decided by the stepper.
+
+## `hash::thash_pair::<N>`
+
+```sh
+python3 gen/thash_lean.py $E 24 pair     # and 32
+python3 gen/pair16_lean.py $E
+```
+
+`thash_pair` is `thash` with a second inlined absorb. From the copy of the sponge on, it is the
+same instructions at the same stack offsets, 0x6c bytes further in, apart from the register
+restores. `thash_lean.py`'s `pair` mode adds the second loop, the 512-byte frame and its 64-byte
+saved area (x23 too, and a pad word that is carried through unchanged). `pair16_lean.py` derives
+`<16>` from the `thash::<16>` proofs: `out_raw` with the saved words where this frame keeps them,
+x23 restored and one more step; `fin` relocated; the contract with both loops.

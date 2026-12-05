@@ -48,6 +48,7 @@ theorem call_start (h : subroutine_ok Harness.Text.textProg 0x22650c#64 start24S
     refine sepWP_of_pre_eq ?_ (hnext sf hpc' hrun' hal' hsp' hcs)
     simp only [start24Spec, sepConj_assoc]
 
+
 set_option maxHeartbeats 8000000 in
 /-- Entry to the return from `start::<24>`. -/
 theorem pro (h : subroutine_ok Harness.Text.textProg 0x22650c#64 start24Spec)
@@ -76,15 +77,17 @@ theorem pro (h : subroutine_ok Harness.Text.textProg 0x22650c#64 start24Spec)
     SepWP Harness.Text.textProg target s
       (memRegion (s.sp - 496#64 + 8#64) 208 ∗ (src ↦ₛ seed) ∗ At a layer tree typ kp w2 w3 ∗
        Tables ∗ rc ∗ stackFrameAt (s.sp - 496#64) 512 ∗
-       ((s.sp - 48#64) ↦₆₄ c0) ∗ ((s.sp - 40#64) ↦₆₄ c1) ∗ ((s.sp - 32#64) ↦₆₄ c2) ∗
-       ((s.sp - 24#64) ↦₆₄ c3) ∗ ((s.sp - 16#64) ↦₆₄ c4) ∗ ((s.sp - 8#64) ↦₆₄ c5) ∗ F) post := by
+       ((s.sp - 48#64) ↦₆₄ c0) ∗ ((s.sp - 40#64) ↦₆₄ c1) ∗ ((s.sp - 32#64) ↦₆₄ c2) ∗ ((s.sp - 24#64) ↦₆₄ c3) ∗ ((s.sp - 16#64) ↦₆₄ c4) ∗ ((s.sp - 8#64) ↦₆₄ c5) ∗ F) post := by
   have hcode := thash24_hasCode
   wp_sym_steps 9
   refine sepWP_of_pre_eq ?_ (call_start h _ (s.sp - 496#64 + 8#64) src a seed hseed layer tree
     typ kp w2 w3
-    (((s.sp - 48#64) ↦₆₄ s.readReg64 (.gpr 29#5)) ∗ ((s.sp - 40#64) ↦₆₄ s.readReg64 (.gpr 30#5)) ∗
-     ((s.sp - 32#64) ↦₆₄ s.readReg64 (.gpr 22#5)) ∗ ((s.sp - 24#64) ↦₆₄ s.readReg64 (.gpr 21#5)) ∗
-     ((s.sp - 16#64) ↦₆₄ s.readReg64 (.gpr 20#5)) ∗ ((s.sp - 8#64) ↦₆₄ s.readReg64 (.gpr 19#5)) ∗ F)
+    (((s.sp - 48#64) ↦₆₄ s.readReg64 (.gpr 29#5)) ∗
+         ((s.sp - 40#64) ↦₆₄ s.readReg64 (.gpr 30#5)) ∗
+         ((s.sp - 32#64) ↦₆₄ s.readReg64 (.gpr 22#5)) ∗
+         ((s.sp - 24#64) ↦₆₄ s.readReg64 (.gpr 21#5)) ∗
+         ((s.sp - 16#64) ↦₆₄ s.readReg64 (.gpr 20#5)) ∗
+         ((s.sp - 8#64) ↦₆₄ s.readReg64 (.gpr 19#5)) ∗ F)
     0x226744#64 target post ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_)
   · simp only [wp_norm]
   · simp [wp_norm]
@@ -200,24 +203,34 @@ theorem fin (hmc : MemcpyOk) (s : State) (A : Sponge.Lanes) (hA : A.length = 25)
 set_option maxHeartbeats 8000000 in
 /-- Copy the buffer out, restore the saved registers, return. -/
 theorem epi (hmc : MemcpyOk) (s : State) (out : BitVec 64) (bs : List (BitVec 8))
-    (hbs : bs.length = 24) (v29 v30 v22 v21 v20 v19 : BitVec 64) (F : SepProp) (target : BitVec 64)
-    (post : State → SepProp → Prop)
+    (hbs : bs.length = 24) (v29 v30 v22 v21 v20 v19 : BitVec 64) (F : SepProp)
+    (target : BitVec 64) (post : State → SepProp → Prop)
     (hpc : s.pc = 0x22685c#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
     (hx19 : s.readReg64 (.gpr 19#5) = out)
     (hnext : ∀ s' : State, s'.pc = v30 → s'.status = .Running → s'.sp = s.sp + 496#64 →
-      s'.readReg64 (.gpr 19#5) = v19 → s'.readReg64 (.gpr 20#5) = v20 →
-      s'.readReg64 (.gpr 21#5) = v21 → s'.readReg64 (.gpr 22#5) = v22 →
+      s'.readReg64 (.gpr 19#5) = v19 →
+      s'.readReg64 (.gpr 20#5) = v20 →
+      s'.readReg64 (.gpr 21#5) = v21 →
+      s'.readReg64 (.gpr 22#5) = v22 →
       s'.readReg64 Reg.fp = v29 →
       (∀ r ∈ [23#5, 24#5, 25#5, 26#5, 27#5, 28#5], s'.readReg64 (.gpr r) = s.readReg64 (.gpr r)) →
       calleeSavedVRegs s' = calleeSavedVRegs s →
       SepWP Harness.Text.textProg target s'
         ((out ↦ₛ bs) ∗ ((s.sp + 424#64) ↦ₛ bs) ∗
-       ((s.sp + 448#64) ↦₆₄ v29) ∗ ((s.sp + 456#64) ↦₆₄ v30) ∗ ((s.sp + 464#64) ↦₆₄ v22) ∗
-       ((s.sp + 472#64) ↦₆₄ v21) ∗ ((s.sp + 480#64) ↦₆₄ v20) ∗ ((s.sp + 488#64) ↦₆₄ v19) ∗ F) post) :
+       ((s.sp + 448#64) ↦₆₄ v29) ∗
+       ((s.sp + 456#64) ↦₆₄ v30) ∗
+       ((s.sp + 464#64) ↦₆₄ v22) ∗
+       ((s.sp + 472#64) ↦₆₄ v21) ∗
+       ((s.sp + 480#64) ↦₆₄ v20) ∗
+       ((s.sp + 488#64) ↦₆₄ v19) ∗ F) post) :
     SepWP Harness.Text.textProg target s
       (memRegion out 24 ∗ ((s.sp + 424#64) ↦ₛ bs) ∗
-       ((s.sp + 448#64) ↦₆₄ v29) ∗ ((s.sp + 456#64) ↦₆₄ v30) ∗ ((s.sp + 464#64) ↦₆₄ v22) ∗
-       ((s.sp + 472#64) ↦₆₄ v21) ∗ ((s.sp + 480#64) ↦₆₄ v20) ∗ ((s.sp + 488#64) ↦₆₄ v19) ∗ F) post := by
+       ((s.sp + 448#64) ↦₆₄ v29) ∗
+       ((s.sp + 456#64) ↦₆₄ v30) ∗
+       ((s.sp + 464#64) ↦₆₄ v22) ∗
+       ((s.sp + 472#64) ↦₆₄ v21) ∗
+       ((s.sp + 480#64) ↦₆₄ v20) ∗
+       ((s.sp + 488#64) ↦₆₄ v19) ∗ F) post := by
   have hcode := thash24_hasCode
   rw [← hbs]
   wp_sym_steps 4
@@ -227,7 +240,7 @@ theorem epi (hmc : MemcpyOk) (s : State) (out : BitVec 64) (bs : List (BitVec 8)
   · simp [wp_norm, hrun]
   · unfold State.spAligned at *; simpa [wp_norm] using hal
   · simp [wp_norm]
-  · simp [wp_norm, hx19]
+  · simp [wp_norm]
   · simp [wp_norm]
   · simp [wp_norm, hbs]
   intro sf hpcf hrunf half hspf hcs _

@@ -14,10 +14,15 @@ byte counts, and how the buffer is zeroed. This script writes, for one N:
 
 Lean checks every generated file; the script is not trusted.
 
-usage: thash_lean.py ELF N"""
+With `pair`, the same for `hash::thash_pair::<N>` (ThashPairN*.lean): two inlined absorbs (the
+two N-byte values), a 512-byte frame that also saves x23, and otherwise the same instructions
+from the copy on, 0x6c bytes further in.
+
+usage: thash_lean.py ELF N [pair]"""
 import os, struct, subprocess, sys
 
 elf, N = sys.argv[1], int(sys.argv[2])
+PAIR = len(sys.argv) > 3 and sys.argv[3] == "pair"
 here = os.path.dirname(os.path.abspath(__file__))
 shake = os.path.join(os.path.dirname(here), "Harness", "Shake")
 
@@ -25,7 +30,14 @@ MANGLE = {24: "18", 32: "20"}
 P = {24: dict(lo=8, buf=424), 32: dict(lo=0, buf=416)}[N]
 lo, buf = P["lo"], P["buf"]
 po, cp = lo + 200, lo + 208
-FRAME = 496
+FRAME = 512 if PAIR else 496
+SAVE = 64 if PAIR else 48              # the saved-register area at the top of the frame
+# the saved area from `sp + FRAME - SAVE` up: the register each word holds (None: untouched pad)
+SAVED = [29, None, 30, 23, 22, 21, 20, 19] if PAIR else [29, 30, 22, 21, 20, 19]
+DF = 0x6c if PAIR else 0               # where the copy/pad/squeeze/epilogue start, past thash's
+KEPT = [24, 25, 26, 27, 28] if PAIR else [23, 24, 25, 26, 27, 28]   # never touched
+Fn = f"ThashPair{N}" if PAIR else f"Thash{N}"
+fname = f"thash_pair::<{N}>" if PAIR else f"thash::<{N}>"
 W = N // 8                         # output lanes, and 64-bit buffer cells
 
 # --- addresses ------------------------------------------------------------------------------
@@ -44,21 +56,25 @@ def sym(sub):
             out.append((st_value, st_size))
     assert len(out) == 1, (sub, out)
     return out[0]
-base, size = sym(f"shake4hash5thashKj{MANGLE[N]}_")
-assert size == 88 * 4
+mang = f"shake4hash10thash_pairKj{MANGLE[N]}_" if PAIR else f"shake4hash5thashKj{MANGLE[N]}_"
+base, size = sym(mang)
+assert size == (116 if PAIR else 88) * 4
 start_base, _ = sym(f"shake4hash5startKj{MANGLE[N]}_")
 A = lambda off: f"0x{base + off:x}#64"
 H = lambda off: f"{base + off:x}"
+AF = lambda off: A(off + DF)
 
-ns = f"Harness.Shake.Thash{N}"
-nm = f"thash{N}"
+ns = f"Harness.Shake.{Fn}"
+nm = f"thashPair{N}" if PAIR else f"thash{N}"
 subprocess.check_call([sys.executable, os.path.join(here, "fn_code.py"), elf,
-                       f"shake4hash5thashKj{MANGLE[N]}_", ns, nm,
-                       os.path.join(shake, f"Thash{N}Code.lean")])
+                       mang, ns, nm, os.path.join(shake, f"{Fn}Code.lean")])
 subprocess.check_call([sys.executable, os.path.join(here, "absorb_lean.py"),
-                       os.path.join(shake, f"Thash{N}Loops.lean"), ns, f"Harness.Shake.Thash{N}Code",
+                       os.path.join(shake, f"{Fn}Loops.lean"), ns, f"Harness.Shake.{Fn}Code",
                        f"{nm}_hasCode",
-                       f"val:value loop:{H(0x3c)}:{H(0x74)}:{H(0x30)}:{H(0x88)}:20:22:21:{N}:{lo}"])
+                       *([f"va:first value loop:{H(0x44)}:{H(0x7c)}:{H(0x38)}:{H(0x90)}:21:23:22:{N}:{lo}",
+                          f"vb:second value loop:{H(0xa8)}:{H(0xe0)}:{H(0x9c)}:{H(0xf4)}:20:21:22:{N}:{lo}"]
+                         if PAIR else
+                         [f"val:value loop:{H(0x3c)}:{H(0x74)}:{H(0x30)}:{H(0x88)}:20:22:21:{N}:{lo}"])])
 
 def plus(x, k):
     return x if k == 0 else f"{x} + {k}#64"
@@ -88,9 +104,9 @@ ds = " ".join(f"d{i}" for i in range(N))
 hyps = " →\n      ".join(f"d{i} = l{i // 8}.extractLsb' {8 * (i % 8)} 8" for i in range(N))
 sqsteps = 4 + 13 * N
 bufb = f"s.sp + {buf}#64"
-sq = header(f"`thash::<{N}>`'s squeeze: {N} bytes of the permuted copy into the buffer at `sp + {buf}`,\n"
+sq = header(f"`{fname}`'s squeeze: {N} bytes of the permuted copy into the buffer at `sp + {buf}`,\n"
             f"unrolled (the rate position starts at 0 and stays below 136).",
-            f"import Harness.Shake.Thash{N}Code\nimport Harness.Shake.Start{N}Ok") + f"""
+            f"import Harness.Shake.{Fn}Code\nimport Harness.Shake.Start{N}Ok") + f"""
 theorem sw_ext (y : BitVec 64) (n : Nat) : BitVec.setWidth 8 (y >>> n) = y.extractLsb' n 8 := by
   apply BitVec.eq_of_getLsbD_eq
   intro i hi
@@ -105,11 +121,11 @@ theorem sw0 (y : BitVec 64) : BitVec.setWidth 8 y = y.extractLsb' 0 8 := by
 set_option maxHeartbeats 400000000 in
 theorem sq_raw (s : State) (p {lv} : BitVec 64) ({cs} : BitVec 8)
     (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop)
-    (hpc : s.pc = {A(0xe0)}) (hrun : s.status = .Running) (hal : s.spAligned = true)
+    (hpc : s.pc = {AF(0xe0)}) (hrun : s.status = .Running) (hal : s.spAligned = true)
     (hx20 : s.readReg64 (.gpr 20#5) = p)
     (hnext : ∀ (s' : State) ({ds} : BitVec 8),
       {hyps} →
-      s'.pc = {A(0x13c)} → s'.status = .Running → s'.spAligned = true → s'.sp = s.sp →
+      s'.pc = {AF(0x13c)} → s'.status = .Running → s'.spAligned = true → s'.sp = s.sp →
       KeepRegs [19#5, 20#5, 23#5, 24#5, 25#5, 26#5, 27#5, 28#5] s s' →
       SepWP Harness.Text.textProg target s'
         ({lanes} ∗
@@ -131,8 +147,8 @@ theorem sq_raw (s : State) (p {lv} : BitVec 64) ({cs} : BitVec 8)
 
 end {ns}
 """
-open(os.path.join(shake, f"Thash{N}Sq.lean"), "w").write(sq)
-print(f"thash::<{N}> at 0x{base:x}: wrote Code, Loops, Sq")
+open(os.path.join(shake, f"{Fn}Sq.lean"), "w").write(sq)
+print(f"{fname} at 0x{base:x}: wrote Code, Loops, Sq")
 
 # --- ThashN.lean ----------------------------------------------------------------------------
 SB = f"s.sp - {FRAME}#64"
@@ -141,9 +157,9 @@ saved_off = [448, 456, 464, 472, 480, 488]          # x29, x30, x22, x21, x20, x
 saved_top = [FRAME - o for o in saved_off]           # as s.sp - k at entry
 bufc = lambda x, pre: " ∗ ".join(f"(({plus(x, buf + 8 * i)}) ↦₆₄ {pre}{i})" for i in range(W))
 zero_steps_before_bhi = 5
-th = header(f"`hash::thash::<{N}>`: `start::<{N}>`, the inlined absorb of the {N}-byte value, then the inlined\n"
+th = header(f"`hash::{fname}`: `start::<{N}>`, the inlined absorb of the {N}-byte value{'s' if PAIR else ''}, then the inlined\n"
             f"`finish` (copy, pad, permute, squeeze to a buffer, `memcpy` out).",
-            f"import Harness.Shake.Thash{N}Loops\nimport Harness.Shake.Thash{N}Sq") + f"""
+            f"import Harness.Shake.{Fn}Loops\nimport Harness.Shake.{Fn}Sq") + f"""
 /-- A call to `start::<{N}>`, by its contract. -/
 theorem call_start (h : subroutine_ok Harness.Text.textProg 0x{start_base:x}#64 start{N}Spec)
     (s : State) (out src a : BitVec 64) (seed : List (BitVec 8)) (hseed : seed.length = {N})
@@ -180,44 +196,57 @@ theorem call_start (h : subroutine_ok Harness.Text.textProg 0x{start_base:x}#64 
     refine sepWP_of_pre_eq ?_ (hnext sf hpc' hrun' hal' hsp' hcs)
     simp only [start{N}Spec, sepConj_assoc]
 
+"""
+
+NS = len(SAVED)
+vreg = lambda i, st="s": f"{st}.readReg64 (.gpr {SAVED[i]}#5)" if SAVED[i] else f"c{i}"
+ent = lambda i: f"(s.sp - {SAVE - 8 * i}#64)"
+saved_new = " ∗\n         ".join(f"({ent(i)} ↦₆₄ {vreg(i)})" for i in range(NS))
+saved_old = " ∗ ".join(f"({ent(i)} ↦₆₄ c{i})" for i in range(NS))
+cs_all = " ".join(f"c{i}" for i in range(NS))
+if PAIR:
+    vparams, vhyps = "ap bp", "(hx3 : s.readReg64 (.gpr 3#5) = ap) (hx4 : s.readReg64 (.gpr 4#5) = bp)"
+    regfacts = (f"s1.readReg64 (.gpr 19#5) = out →\n      s1.readReg64 (.gpr 20#5) = bp → "
+                f"s1.readReg64 (.gpr 21#5) = ap →\n      s1.readReg64 (.gpr 22#5) = {sponge} →")
+    regproofs = "(by rw [c19]) (by rw [c20]) (by rw [c21])\n    (by rw [c22]; try bv_omega)"
+    pkeep, psteps, pret = [23, 24, 25, 26, 27, 28], 11, 0x2c
+else:
+    vparams, vhyps = "vp", "(hx3 : s.readReg64 (.gpr 3#5) = vp)"
+    regfacts = (f"s1.readReg64 (.gpr 19#5) = out →\n      s1.readReg64 (.gpr 20#5) = vp → "
+                f"s1.readReg64 (.gpr 21#5) = {sponge} →")
+    regproofs = "(by rw [c19]) (by rw [c20])\n    (by rw [c21]; try bv_omega)"
+    pkeep, psteps, pret = [22, 23, 24, 25, 26, 27, 28], 9, 0x24
+klist = lambda l: "[" + ", ".join(f"{r}#5" for r in l) + "]"
+th += f"""
 set_option maxHeartbeats 8000000 in
 /-- Entry to the return from `start::<{N}>`. -/
 theorem pro (h : subroutine_ok Harness.Text.textProg 0x{start_base:x}#64 start{N}Spec)
-    (s : State) (out src a vp : BitVec 64) (seed : List (BitVec 8)) (hseed : seed.length = {N})
+    (s : State) (out src a {vparams} : BitVec 64) (seed : List (BitVec 8)) (hseed : seed.length = {N})
     (layer : BitVec 32) (tree : BitVec 64) (typ kp w2 w3 : BitVec 32)
-    (c0 c1 c2 c3 c4 c5 : BitVec 64) (F : SepProp) (target : BitVec 64)
+    ({cs_all} : BitVec 64) (F : SepProp) (target : BitVec 64)
     (post : State → SepProp → Prop)
     (hpc : s.pc = {A(0)}) (hrun : s.status = .Running) (hal : s.spAligned = true)
     (hx0 : s.readReg64 (.gpr 0#5) = out) (hx1 : s.readReg64 (.gpr 1#5) = src)
-    (hx2 : s.readReg64 (.gpr 2#5) = a) (hx3 : s.readReg64 (.gpr 3#5) = vp)
-    (hnext : ∀ s1 : State, s1.pc = {A(0x24)} → s1.status = .Running → s1.spAligned = true →
-      s1.sp = {SB} → s1.readReg64 (.gpr 19#5) = out →
-      s1.readReg64 (.gpr 20#5) = vp → s1.readReg64 (.gpr 21#5) = {sponge} →
-      KeepRegs [22#5, 23#5, 24#5, 25#5, 26#5, 27#5, 28#5] s s1 →
+    (hx2 : s.readReg64 (.gpr 2#5) = a) {vhyps}
+    (hnext : ∀ s1 : State, s1.pc = {A(pret)} → s1.status = .Running → s1.spAligned = true →
+      s1.sp = {SB} → {regfacts}
+      KeepRegs {klist(pkeep)} s s1 →
       SepWP Harness.Text.textProg target s1
         ((({sponge}) ↦₆₄* (result seed layer tree typ kp w2 w3).1) ∗
          (({sponge} + 200#64) ↦₆₄ BitVec.ofNat 64 (result seed layer tree typ kp w2 w3).2) ∗
          (src ↦ₛ seed) ∗ At a layer tree typ kp w2 w3 ∗ Tables ∗ rc ∗
          stackFrameAt ({SB}) 512 ∗
-         ((s.sp - 48#64) ↦₆₄ s.readReg64 (.gpr 29#5)) ∗
-         ((s.sp - 40#64) ↦₆₄ s.readReg64 (.gpr 30#5)) ∗
-         ((s.sp - 32#64) ↦₆₄ s.readReg64 (.gpr 22#5)) ∗
-         ((s.sp - 24#64) ↦₆₄ s.readReg64 (.gpr 21#5)) ∗
-         ((s.sp - 16#64) ↦₆₄ s.readReg64 (.gpr 20#5)) ∗
-         ((s.sp - 8#64) ↦₆₄ s.readReg64 (.gpr 19#5)) ∗ F) post) :
+         {saved_new} ∗ F) post) :
     SepWP Harness.Text.textProg target s
       (memRegion ({sponge}) 208 ∗ (src ↦ₛ seed) ∗ At a layer tree typ kp w2 w3 ∗
        Tables ∗ rc ∗ stackFrameAt ({SB}) 512 ∗
-       ((s.sp - 48#64) ↦₆₄ c0) ∗ ((s.sp - 40#64) ↦₆₄ c1) ∗ ((s.sp - 32#64) ↦₆₄ c2) ∗
-       ((s.sp - 24#64) ↦₆₄ c3) ∗ ((s.sp - 16#64) ↦₆₄ c4) ∗ ((s.sp - 8#64) ↦₆₄ c5) ∗ F) post := by
+       {saved_old} ∗ F) post := by
   have hcode := {nm}_hasCode
-  wp_sym_steps 9
+  wp_sym_steps {psteps}
   refine sepWP_of_pre_eq ?_ (call_start h _ ({sponge}) src a seed hseed layer tree
     typ kp w2 w3
-    (((s.sp - 48#64) ↦₆₄ s.readReg64 (.gpr 29#5)) ∗ ((s.sp - 40#64) ↦₆₄ s.readReg64 (.gpr 30#5)) ∗
-     ((s.sp - 32#64) ↦₆₄ s.readReg64 (.gpr 22#5)) ∗ ((s.sp - 24#64) ↦₆₄ s.readReg64 (.gpr 21#5)) ∗
-     ((s.sp - 16#64) ↦₆₄ s.readReg64 (.gpr 20#5)) ∗ ((s.sp - 8#64) ↦₆₄ s.readReg64 (.gpr 19#5)) ∗ F)
-    {A(0x24)} target post ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_)
+    ({saved_new} ∗ F)
+    {A(pret)} target post ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_)
   · simp only [wp_norm]
   · simp [wp_norm]
   · simp [wp_norm, hrun]
@@ -229,11 +258,10 @@ theorem pro (h : subroutine_ok Harness.Text.textProg 0x{start_base:x}#64 start{N
   intro sf hpcf hrunf half hspf hcs
   obtain ⟨c19, c20, c21, c22, c23, c24, c25, c26, c27, c28, cfp, cv⟩ := hcs
   simp only [wp_norm] at hspf c19 c20 c21 c22 c23 c24 c25 c26 c27 c28 cfp cv
-  refine sepWP_of_pre_eq ?_ (hnext sf hpcf hrunf half hspf (by rw [c19]) (by rw [c20])
-    (by rw [c21]; try bv_omega) ⟨fun r hr => ?_, cfp, cv⟩)
+  refine sepWP_of_pre_eq ?_ (hnext sf hpcf hrunf half hspf {regproofs} ⟨fun r hr => ?_, cfp, cv⟩)
   · simp only [wp_norm]
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-    rcases hr with h | h | h | h | h | h | h <;> subst h <;> assumption
+    rcases hr with {" | ".join(["h"] * len(pkeep))} <;> subst h <;> assumption
 """
 
 # Buffer zeroing done between the copy and the pad: 24 -> three xzr word stores, 32 -> two q stores.
@@ -252,8 +280,8 @@ set_option maxHeartbeats 8000000 in
 theorem fin (hmc : MemcpyOk) (s : State) (A : Sponge.Lanes) (hA : A.length = 25) (pos : BitVec 64)
     (hpos : pos.toNat < 136) {zvars} (F : SepProp) (target : BitVec 64)
     (post : State → SepProp → Prop)
-    (hpc : s.pc = {A(0x88)}) (hrun : s.status = .Running) (hal : s.spAligned = true)
-    (hnext : ∀ s' : State, s'.pc = {A(0xe0)} → s'.status = .Running → s'.spAligned = true →
+    (hpc : s.pc = {AF(0x88)}) (hrun : s.status = .Running) (hal : s.spAligned = true)
+    (hnext : ∀ s' : State, s'.pc = {AF(0xe0)} → s'.status = .Running → s'.spAligned = true →
       s'.sp = s.sp → s'.readReg64 (.gpr 19#5) = s.readReg64 (.gpr 19#5) →
       s'.readReg64 (.gpr 20#5) = s.sp + {cp}#64 →
       (∀ r ∈ [21#5, 22#5, 23#5, 24#5, 25#5, 26#5, 27#5, 28#5],
@@ -271,7 +299,7 @@ theorem fin (hmc : MemcpyOk) (s : State) (A : Sponge.Lanes) (hA : A.length = 25)
   rw [show memRegion (s.sp + {cp}#64) 208 = memRegion (s.sp + {cp}#64) (unpackL (A ++ [pos])).length
     by rw [hbs]]
   wp_sym_steps 5
-  refine call_memcpy hmc _ (s.sp + {cp}#64) ({plus('s.sp', lo)}) _ (by omega) _ {A(0x9c)} target post
+  refine call_memcpy hmc _ (s.sp + {cp}#64) ({plus('s.sp', lo)}) _ (by omega) _ {AF(0x9c)} target post
     ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
   · simp [wp_norm]
   · simp [wp_norm, hrun]
@@ -314,7 +342,7 @@ theorem fin (hmc : MemcpyOk) (s : State) (A : Sponge.Lanes) (hA : A.length = 25)
   refine sepWP_of_pre_eq ?_ (call_permute _ (sf.sp + {cp}#64) (Sponge.pad A pos.toNat)
     (by rw [Sponge.pad_length, hA])
     (((sf.sp + {cp + 200}#64) ↦₆₄ pos) ∗ (({plus('sf.sp', lo)}) ↦ₛ unpackL (A ++ [pos])) ∗
-      {zpost_sf} ∗ F) {A(0xe0)}
+      {zpost_sf} ∗ F) {AF(0xe0)}
     target post ?_ ?_ ?_ ?_ ?_ ?_)
   · simp only [wp_norm]; ac_rfl
   · simp [wp_norm]
@@ -342,21 +370,22 @@ theorem fin (hmc : MemcpyOk) (s : State) (A : Sponge.Lanes) (hA : A.length = 25)
     · exact d28.trans c28
 """
 
-saved = (f"((s.sp + 448#64) ↦₆₄ v29) ∗ ((s.sp + 456#64) ↦₆₄ v30) ∗ ((s.sp + 464#64) ↦₆₄ v22) ∗\n"
-         f"       ((s.sp + 472#64) ↦₆₄ v21) ∗ ((s.sp + 480#64) ↦₆₄ v20) ∗ ((s.sp + 488#64) ↦₆₄ v19)")
+vname = lambda i: f"v{SAVED[i]}" if SAVED[i] else "u"
+saved = " ∗\n       ".join(f"((s.sp + {FRAME - SAVE + 8 * i}#64) ↦₆₄ {vname(i)})" for i in range(NS))
+restored = [r for r in SAVED if r and r not in (29, 30)]
+rfacts = " →\n      ".join(f"s'.readReg64 (.gpr {r}#5) = v{r}" for r in sorted(restored))
 th += f"""
 set_option maxHeartbeats 8000000 in
 /-- Copy the buffer out, restore the saved registers, return. -/
 theorem epi (hmc : MemcpyOk) (s : State) (out : BitVec 64) (bs : List (BitVec 8))
-    (hbs : bs.length = {N}) (v29 v30 v22 v21 v20 v19 : BitVec 64) (F : SepProp) (target : BitVec 64)
-    (post : State → SepProp → Prop)
-    (hpc : s.pc = {A(0x13c)}) (hrun : s.status = .Running) (hal : s.spAligned = true)
+    (hbs : bs.length = {N}) ({" ".join(vname(i) for i in range(NS))} : BitVec 64) (F : SepProp)
+    (target : BitVec 64) (post : State → SepProp → Prop)
+    (hpc : s.pc = {AF(0x13c)}) (hrun : s.status = .Running) (hal : s.spAligned = true)
     (hx19 : s.readReg64 (.gpr 19#5) = out)
     (hnext : ∀ s' : State, s'.pc = v30 → s'.status = .Running → s'.sp = s.sp + {FRAME}#64 →
-      s'.readReg64 (.gpr 19#5) = v19 → s'.readReg64 (.gpr 20#5) = v20 →
-      s'.readReg64 (.gpr 21#5) = v21 → s'.readReg64 (.gpr 22#5) = v22 →
+      {rfacts} →
       s'.readReg64 Reg.fp = v29 →
-      (∀ r ∈ [23#5, 24#5, 25#5, 26#5, 27#5, 28#5], s'.readReg64 (.gpr r) = s.readReg64 (.gpr r)) →
+      (∀ r ∈ {klist(KEPT)}, s'.readReg64 (.gpr r) = s.readReg64 (.gpr r)) →
       calleeSavedVRegs s' = calleeSavedVRegs s →
       SepWP Harness.Text.textProg target s'
         ((out ↦ₛ bs) ∗ ((s.sp + {buf}#64) ↦ₛ bs) ∗
@@ -367,13 +396,13 @@ theorem epi (hmc : MemcpyOk) (s : State) (out : BitVec 64) (bs : List (BitVec 8)
   have hcode := {nm}_hasCode
   rw [← hbs]
   wp_sym_steps 4
-  refine call_memcpy hmc _ out (s.sp + {buf}#64) bs (by omega) _ {A(0x14c)} target post
+  refine call_memcpy hmc _ out (s.sp + {buf}#64) bs (by omega) _ {AF(0x14c)} target post
     ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
   · simp [wp_norm]
   · simp [wp_norm, hrun]
   · unfold State.spAligned at *; simpa [wp_norm] using hal
   · simp [wp_norm]
-  · simp [wp_norm, hx19]
+  · simp [wp_norm]
   · simp [wp_norm]
   · simp [wp_norm, hbs]
   intro sf hpcf hrunf half hspf hcs _
@@ -381,96 +410,99 @@ theorem epi (hmc : MemcpyOk) (s : State) (out : BitVec 64) (bs : List (BitVec 8)
   simp only [wp_norm] at hspf c19 c20 c21 c22 c23 c24 c25 c26 c27 c28 cfp cv
   have hspf' := hspf
   rw [← hspf]
-  wp_sym_steps 5
-  refine sepWP_of_pre_eq ?_ (hnext _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_)
+  wp_sym_steps {6 if PAIR else 5}
+  refine sepWP_of_pre_eq ?_ (hnext _ {" ".join(["?_"] * (len(restored) + 6))})
   · simp only [wp_norm, hspf']
   all_goals first
     | (simp [wp_norm, hrunf, hspf']; done)
-    | (simp [wp_norm]; exact ⟨c23, c24, c25, c26, c27, c28⟩)
+    | (simp [wp_norm]; exact ⟨{", ".join(f"c{r}" for r in KEPT)}⟩)
     | (simp [wp_norm, cv]; done)
 """
-open(os.path.join(shake, f"Thash{N}.lean"), "w").write(th + f"\nend {ns}\n")
+open(os.path.join(shake, f"{Fn}.lean"), "w").write(th + f"\nend {ns}\n")
 print("wrote ThashN (pro)")
 
 
 # --- ThashNOk.lean --------------------------------------------------------------------------
 TOT = FRAME + 512
-X = "sp - 496#64"
-pieces = [48, N, 208, 208] + ([lo] if lo else []) + [512]
+X = f"sp - {FRAME}#64"
+SV = FRAME - SAVE                      # the saved area is at `x + SV` (x the body's sp)
+NSw = SAVE // 8
+pieces = [SAVE, N, 208, 208] + ([lo] if lo else []) + [512]
 def frame_lemma():
-    # split chain: stackFrameAt sp TOT = sf 48 ∗ sf (sp-48) N ∗ mem copy ∗ mem sponge ∗ [sf pad] ∗ sf x 512
     rem = TOT
     tac = []
-    cur = "sp"
     for i, k in enumerate(pieces[:-1]):
         tac.append(f"show ({rem} : Nat) = {k} + {rem - k} from rfl, stackFrameAt_split {'_' if i else 'sp'} {k} {rem - k}")
         rem -= k
     return ",\n    ".join(tac)
-pad = f"stackFrameAt (sp - 496#64 + {lo}#64) {lo} ∗ " if lo else ""
-frame_rhs = (f"stackFrameAt sp 48 ∗ stackFrameAt (sp - 48#64) {N} ∗ memRegion (sp - 496#64 + {cp}#64) 208 ∗\n"
-             f"        memRegion ({plus(X, lo)}) 208 ∗ {pad}stackFrameAt (sp - 496#64) 512")
-words = lambda base, vs: " ∗ ".join(f"(({plus(base, 8 * i)}) ↦₆₄ {v})" for i, v in enumerate(vs))
+pad = f"stackFrameAt ({X} + {lo}#64) {lo} ∗ " if lo else ""
+frame_rhs = (f"stackFrameAt sp {SAVE} ∗ stackFrameAt (sp - {SAVE}#64) {N} ∗ memRegion ({X} + {cp}#64) 208 ∗\n"
+             f"        memRegion ({plus(X, lo)}) 208 ∗ {pad}stackFrameAt ({X}) 512")
 bytes_rhs = lambda b: " ∗\n      ".join(f"(({b} + {i}#64) ↦₈ d{i})" if i else f"({b} ↦₈ d0)" for i in range(N))
 dl = ", ".join(f"d{i}" for i in range(N))
-wbytes = " ∗\n      ".join(
-    f"((x + {buf}#64 + {i}#64) ↦₈ (w{i // 8}).extractLsb' {8 * (i % 8)} 8)" if i else
-    f"((x + {buf}#64) ↦₈ (w0).extractLsb' 0 8)" for i in range(N))
-wv = " ".join(f"w{i}" for i in range(W))
-wcells = " ∗ ".join(f"((x + {buf + 8 * i}#64) ↦₆₄ w{i})" for i in range(W))
-okf = header(f"`thash{N}_ok`: `hash::thash::<{N}>` writes `SHAKE256(PK.seed ‖ ADRS ‖ M, {8 * N})` to its output,\n"
+# the value pointers and values: `thash` has one, `thash_pair` two
+VALS = [("ap", "va"), ("bp", "vb")] if PAIR else [("vp", "v")]
+vptrs = " ".join(p for p, _ in VALS)
+vvals = " ".join(v for _, v in VALS)
+valpt = " ∗ ".join(f"({p} ↦ₛ {v})" for p, v in VALS)
+msg = "seed ++ (toSpec layer tree typ kp w2 w3).bytes ++ " + " ++ ".join(v for _, v in VALS)
+tup = f"out, src, a, {', '.join(p for p, _ in VALS)}, seed, layer, tree, typ, kp, w2, w3, {', '.join(v for _, v in VALS)}"
+ttyp = ("BitVec 64 × BitVec 64 × BitVec 64 × " + "BitVec 64 × " * len(VALS) + "List (BitVec 8) ×\n    "
+        "BitVec 32 × BitVec 64 × BitVec 32 × BitVec 32 × BitVec 32 × BitVec 32" + " × List (BitVec 8)" * len(VALS))
+regpre = " ∧ ".join(f"s0.readReg64 (.gpr {3 + i}#5) = {p}" for i, (p, _) in enumerate(VALS))
+lenpre = " ∧ ".join(f"{v}.length = {N}" for _, v in VALS)
+Spec_ = f"{nm}Spec"
+OkN = f"{Fn}Ok"
+okf = header(f"`{nm}_ok`: `hash::{fname}` writes `SHAKE256(PK.seed ‖ ADRS ‖ M, {8 * N})` to its output,\n"
              f"given the `memset` and `memcpy` contracts.",
-             f"import Harness.Shake.Thash{N}\nimport Harness.Shake.Start{N}Ok") + f"""
-/-- `thash::<{N}>`: `x0` points to the {N}-byte output, `x1` to `PK.seed`, `x2` to the address,
-`x3` to the {N}-byte input. -/
-def thash{N}Spec : Spec (BitVec 64 × BitVec 64 × BitVec 64 × BitVec 64 × List (BitVec 8) ×
-    BitVec 32 × BitVec 64 × BitVec 32 × BitVec 32 × BitVec 32 × BitVec 32 × List (BitVec 8)) where
-  pre := fun (out, src, a, vp, seed, layer, tree, typ, kp, w2, w3, v) s0 =>
+             f"import Harness.Shake.{Fn}\nimport Harness.Shake.Start{N}Ok") + f"""
+/-- `{fname}`: `x0` points to the {N}-byte output, `x1` to `PK.seed`, `x2` to the address,
+{' and '.join(f'`x{3 + i}`' for i in range(len(VALS)))} to the {N}-byte input{'s' if PAIR else ''}. -/
+def {Spec_} : Spec ({ttyp}) where
+  pre := fun ({tup}) s0 =>
     ⌜s0.readReg64 (.gpr 0#5) = out ∧ s0.readReg64 (.gpr 1#5) = src ∧
-      s0.readReg64 (.gpr 2#5) = a ∧ s0.readReg64 (.gpr 3#5) = vp ∧ seed.length = {N} ∧
-      v.length = {N}⌝ ∗
-    memRegion out {N} ∗ (src ↦ₛ seed) ∗ At a layer tree typ kp w2 w3 ∗ (vp ↦ₛ v) ∗ Tables ∗ rc ∗
+      s0.readReg64 (.gpr 2#5) = a ∧ {regpre} ∧ seed.length = {N} ∧
+      {lenpre}⌝ ∗
+    memRegion out {N} ∗ (src ↦ₛ seed) ∗ At a layer tree typ kp w2 w3 ∗ {valpt} ∗ Tables ∗ rc ∗
     stackFrameAt s0.sp {TOT}
-  post := fun (out, src, a, vp, seed, layer, tree, typ, kp, w2, w3, v) s0 _ =>
-    (out ↦ₛ Spec.shake256 (seed ++ (toSpec layer tree typ kp w2 w3).bytes ++ v) {N}) ∗
-    (src ↦ₛ seed) ∗ At a layer tree typ kp w2 w3 ∗ (vp ↦ₛ v) ∗ Tables ∗ rc ∗
+  post := fun ({tup}) s0 _ =>
+    (out ↦ₛ Spec.shake256 ({msg}) {N}) ∗
+    (src ↦ₛ seed) ∗ At a layer tree typ kp w2 w3 ∗ {valpt} ∗ Tables ∗ rc ∗
     stackFrameAt s0.sp {TOT}
 
 /-- Given the `memset` and `memcpy` contracts. -/
-def Thash{N}Ok : Prop :=
-  MemsetOk → MemcpyOk → subroutine_ok Harness.Text.textProg {A(0)} thash{N}Spec
+def {OkN} : Prop :=
+  MemsetOk → MemcpyOk → subroutine_ok Harness.Text.textProg {A(0)} {Spec_}
 
-/-- `thash`'s {FRAME} bytes (saved registers, buffer, copy, sponge{', pad' if lo else ''}) over `start`'s 512. -/
+/-- The {FRAME}-byte frame (saved registers, buffer, copy, sponge{', pad' if lo else ''}) over `start`'s 512. -/
 theorem tframe (sp : BitVec 64) :
     stackFrameAt sp {TOT} =
       {frame_rhs} := by
   rw [{frame_lemma()}]
-  rw [stackFrameAt_eq_memRegion (sp - BitVec.ofNat 64 48 - BitVec.ofNat 64 {N}) 208,
-    stackFrameAt_eq_memRegion (sp - BitVec.ofNat 64 48 - BitVec.ofNat 64 {N} - BitVec.ofNat 64 208) 208]
-  have h1 : sp - BitVec.ofNat 64 48 - BitVec.ofNat 64 {N} - BitVec.ofNat 64 208 = sp - 496#64 + {cp}#64 := by
+  rw [stackFrameAt_eq_memRegion (sp - BitVec.ofNat 64 {SAVE} - BitVec.ofNat 64 {N}) 208,
+    stackFrameAt_eq_memRegion (sp - BitVec.ofNat 64 {SAVE} - BitVec.ofNat 64 {N} - BitVec.ofNat 64 208) 208]
+  have h1 : sp - BitVec.ofNat 64 {SAVE} - BitVec.ofNat 64 {N} - BitVec.ofNat 64 208 = {X} + {cp}#64 := by
     bv_omega
-  have h2 : sp - 496#64 + {cp}#64 - BitVec.ofNat 64 208 = {plus(X, lo)} := by bv_omega
+  have h2 : {X} + {cp}#64 - BitVec.ofNat 64 208 = {plus(X, lo)} := by bv_omega
   rw [h1, h2]
-{"  have h3 : sp - 496#64 + " + str(lo) + "#64 - BitVec.ofNat 64 " + str(lo) + " = sp - 496#64 := by bv_omega" + chr(10) + "  rw [h3]" if lo else ""}
+{"  have h3 : " + X + " + " + str(lo) + "#64 - BitVec.ofNat 64 " + str(lo) + " = " + X + " := by bv_omega" + chr(10) + "  rw [h3]" if lo else ""}
 
-theorem tframe48 (a : BitVec 64) :
-    stackFrameAt a 48 = ∃∗ ws : List (BitVec 64), ⌜ws.length = 6⌝ ∗ ((a - 48#64) ↦₆₄* ws) :=
-  stackFrameAt_eq_exists_pointsToWords64 a 6
+theorem tframeSave (a : BitVec 64) :
+    stackFrameAt a {SAVE} = ∃∗ ws : List (BitVec 64), ⌜ws.length = {NSw}⌝ ∗ ((a - {SAVE}#64) ↦₆₄* ws) :=
+  stackFrameAt_eq_exists_pointsToWords64 a {NSw}
 
 theorem tframeBuf (a : BitVec 64) :
     stackFrameAt a {N} = ∃∗ ws : List (BitVec 64), ⌜ws.length = {W}⌝ ∗ ((a - {N}#64) ↦₆₄* ws) :=
   stackFrameAt_eq_exists_pointsToWords64 a {W}
 
 theorem taddrs (x : BitVec 64) :
-    x - 48#64 + 8#64 = x - 40#64 ∧ x - 48#64 + 16#64 = x - 32#64 ∧
-    x - 48#64 + 24#64 = x - 24#64 ∧ x - 48#64 + 32#64 = x - 16#64 ∧
-    x - 48#64 + 40#64 = x - 8#64 ∧ x - 48#64 - {N}#64 = x - 496#64 + {buf}#64 := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> bv_omega
+    {" ∧ ".join(f"x - {SAVE}#64 + {8 * k}#64 = x - {SAVE - 8 * k}#64" for k in range(1, NSw))} ∧
+    x - {SAVE}#64 - {N}#64 = x - {FRAME}#64 + {buf}#64 := by
+  refine ⟨{", ".join(["?_"] * NSw)}⟩ <;> bv_omega
 
 theorem taddrs2 (x : BitVec 64) :
-    x - 48#64 = x - 496#64 + 448#64 ∧ x - 40#64 = x - 496#64 + 456#64 ∧
-    x - 32#64 = x - 496#64 + 464#64 ∧ x - 24#64 = x - 496#64 + 472#64 ∧
-    x - 16#64 = x - 496#64 + 480#64 ∧ x - 8#64 = x - 496#64 + 488#64 := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> bv_omega
+    {" ∧ ".join(f"x - {SAVE - 8 * k}#64 = x - {FRAME}#64 + {SV + 8 * k}#64" for k in range(NSw))} := by
+  refine ⟨{", ".join(["?_"] * NSw)}⟩ <;> bv_omega
 
 /-- The output bytes as a list. -/
 theorem tbytes (b : BitVec 64) ({' '.join(f'd{i}' for i in range(N))} : BitVec 8) :
@@ -478,12 +510,6 @@ theorem tbytes (b : BitVec 64) ({' '.join(f'd{i}' for i in range(N))} : BitVec 8
      ({bytes_rhs('b')}) := by
   simp only [pointsToBytes_cons, pointsToBytes_nil, sepConj_emp, BitVec.add_assoc,
     BitVec.reduceAdd]
-
-/-- The buffer's words as the bytes the squeeze overwrites. -/
-theorem tbuf (x {wv} : BitVec 64) :
-    ({wcells}) =
-     ({wbytes}) := by
-  simp only [pointsTo64, BitVec.add_assoc, BitVec.reduceAdd, BitVec.add_zero, sepConj_assoc]
 
 theorem tsponge (x : BitVec 64) (L : Sponge.Lanes) (hL : L.length = 25) (v : BitVec 64) :
     (({plus('x', lo)}) ↦₆₄* L) ∗ ((x + {po}#64) ↦₆₄ v) = (({plus('x', lo)}) ↦ₛ unpackL (L ++ [v])) := by
@@ -501,7 +527,7 @@ theorem tbyte0 (y : BitVec 64) : y.setWidth 8 = y.extractLsb' 0 8 := by
 theorem tshift_ext (y : BitVec 64) (n : Nat) : (y >>> n).extractLsb' 0 8 = y.extractLsb' n 8 := by
   apply BitVec.eq_of_getLsbD_eq
   intro i hi
-  simp [BitVec.getLsbD_ushiftRight, BitVec.getLsbD_extractLsb', hi, Nat.add_comm]
+  simp [BitVec.getLsbD_ushiftRight, hi, Nat.add_comm]
 """
 
 L = [f"l{i}" for i in range(W)]
@@ -522,7 +548,8 @@ t128s = lambda x, a, b: (f"t128 ({x} + {buf}#64) ({x} + {buf + 8}#64) {a[0]} {a[
 lcons = " :: ".join(L) + " :: t"
 bl = ", ".join(f"l{i // 8}.extractLsb' {8 * (i % 8)} 8" for i in range(N))
 cterms = " ".join(f"((0#64).extractLsb' {8 * (i % 8)} 8)" for i in range(N))
-savedx = lambda x: " ∗ ".join(f"(({x} + {448 + 8 * i}#64) ↦₆₄ v{i})" for i in range(6))
+vs = " ".join(f"v{i}" for i in range(NSw))
+savedx = lambda x: " ∗ ".join(f"(({x} + {SV + 8 * i}#64) ↦₆₄ v{i})" for i in range(NSw))
 lanes_p = lambda x: " ∗ ".join(f"(({x} + {cp}#64{'' if i == 0 else f' + {8 * i}#64'}) ↦₆₄ l{i})" for i in range(W))
 padx = lambda x: f"stackFrameAt ({x} + {lo}#64) {lo} ∗ " if lo else ""
 okf += f"""
@@ -533,115 +560,139 @@ theorem tword (a w : BitVec 64) :
       ((a + 6#64) ↦₈ w.extractLsb' 48 8) ∗ ((a + 7#64) ↦₈ w.extractLsb' 56 8)) := by
   unfold pointsTo64; rw [BitVec.add_zero]
 
-/-- `thash`'s frame back from its pieces. -/
-theorem tclose (x v0 v1 v2 v3 v4 v5 {' '.join(L)} p : BitVec 64)
+/-- The frame back from its pieces. -/
+theorem tclose (x {vs} {' '.join(L)} p : BitVec 64)
     (t : List (BitVec 64)) (ht : t.length = {25 - W}) (bs ob : List (BitVec 8)) (hbs : bs.length = 208)
     (hob : ob.length = {N}) :
     ({savedx('x')}) ∗ ((x + {buf}#64) ↦ₛ ob) ∗
     ({lanes_p('x')} ∗ ((x + {cp + 8 * W}#64) ↦₆₄* t) ∗ ((x + {po + 208}#64) ↦₆₄ p)) ∗
     (({plus('x', lo)}) ↦ₛ bs) ∗ {padx('x')}(stackFrameAt x 176 ∗ stackFrameAt (x - 176#64) 336) ⊢
-      stackFrameAt (x + 496#64) {TOT} := by
-  have h6 : ((x + 448#64) ↦₆₄* [v0, v1, v2, v3, v4, v5]) = ({savedx('x')}) := by
+      stackFrameAt (x + {FRAME}#64) {TOT} := by
+  have h6 : ((x + {SV}#64) ↦₆₄* [{", ".join(f"v{i}" for i in range(NSw))}]) = ({savedx('x')}) := by
     simp only [pointsToWords64_cons, pointsToWords64_nil, sepConj_emp, BitVec.add_assoc,
       BitVec.reduceAdd]
   have hc : ((x + {cp}#64) ↦₆₄* ({lcons} ++ [p])) =
       ({lanes_p('x')} ∗ ((x + {cp + 8 * W}#64) ↦₆₄* t) ∗ ((x + {po + 208}#64) ↦₆₄ p)) := by
     simp only [List.cons_append, pointsToWords64_cons, pointsToWords64_append, ht,
       pointsToWords64_nil, sepConj_emp, BitVec.add_assoc, BitVec.reduceAdd, Nat.reduceMul]
-  have hx : x + 496#64 - 496#64 = x := by bv_omega
-  have e1 : stackFrameAt (x + 496#64) 48 = memRegion (x + 448#64) 48 := by
+  have hx : x + {FRAME}#64 - {FRAME}#64 = x := by bv_omega
+  have e1 : stackFrameAt (x + {FRAME}#64) {SAVE} = memRegion (x + {SV}#64) {SAVE} := by
     rw [stackFrameAt_eq_memRegion _ _ (by decide)]
-    rw [show x + 496#64 - BitVec.ofNat 64 48 = x + 448#64 by bv_omega]
-  have e2 : stackFrameAt (x + 496#64 - 48#64) {N} = memRegion (x + {buf}#64) {N} := by
+    rw [show x + {FRAME}#64 - BitVec.ofNat 64 {SAVE} = x + {SV}#64 by bv_omega]
+  have e2 : stackFrameAt (x + {FRAME}#64 - {SAVE}#64) {N} = memRegion (x + {buf}#64) {N} := by
     rw [stackFrameAt_eq_memRegion _ _ (by decide)]
-    rw [show x + 496#64 - 48#64 - BitVec.ofNat 64 {N} = x + {buf}#64 by bv_omega]
+    rw [show x + {FRAME}#64 - {SAVE}#64 - BitVec.ofNat 64 {N} = x + {buf}#64 by bv_omega]
   have e3 : stackFrameAt x 512 = stackFrameAt x 176 ∗ stackFrameAt (x - 176#64) 336 := by
     rw [show (512 : Nat) = 176 + 336 from rfl, stackFrameAt_split x 176 336]
   rw [tframe, hx, e1, e2, e3, ← h6, ← hc]
-  refine sepConj_mono (twords_mem _ _ 48 (by simp) (by decide)) ?_
+  refine sepConj_mono (twords_mem _ _ {SAVE} (by simp) (by decide)) ?_
   refine sepConj_mono (pointsToBytes_entails_memRegion_of_length hob) ?_
   refine sepConj_mono (twords_mem _ _ 208 (by simp [ht]) (by decide)) ?_
   refine sepConj_mono (pointsToBytes_entails_memRegion_of_length hbs) ?_
   exact Entails.refl _
 """
 
-S0 = "s0.sp - 496#64"
-sv_saved0 = " ∗ ".join(f"((s0.sp - {48 - 8 * i}#64) ↦₆₄ c{i})" for i in range(6))
-regs = ["29", "30", "22", "21", "20", "19"]
-saved_s1 = " ∗ ".join(f"((s1.sp + {448 + 8 * i}#64) ↦₆₄ s0.readReg64 (.gpr {r}#5))" for i, r in enumerate(regs))
+S0 = f"s0.sp - {FRAME}#64"
+cs_ = [f"c{i}" for i in range(NSw)]
+sv_saved0 = " ∗ ".join(f"((s0.sp - {SAVE - 8 * i}#64) ↦₆₄ c{i})" for i in range(NSw))
+sval = lambda i: f"s0.readReg64 (.gpr {SAVED[i]}#5)" if SAVED[i] else f"c{i}"
+svals = " ".join(f"({sval(i)})" for i in range(NSw))
+saved_s1 = " ∗ ".join(f"((s1.sp + {SV + 8 * i}#64) ↦₆₄ {sval(i)})" for i in range(NSw))
 zs = [f"z{i}" for i in range(W)]
 zcells0 = " ∗ ".join(f"(({S0} + {buf + 8 * i}#64) ↦₆₄ z{i})" for i in range(W))
 zcells1 = zcells0.replace(S0, "s1.sp")
 padS0 = f"stackFrameAt ({S0} + {lo}#64) {lo} ∗ " if lo else ""
 pad1 = padS0.replace(S0, "s1.sp")
+padF = (" ∗ " + pad1[:-3]) if lo else ""
 spon1 = plus("s1.sp", lo)
-zcellsz = " ∗ ".join(f"((s1.sp + {buf + 8 * i}#64) ↦₆₄ 0#64)" for i in range(W))
+bsp = plus("s1.sp", lo) if lo else "s1.sp + 0#64"
 twords = ", ".join(f"tword (s1.sp + {buf + 8 * i}#64) 0#64" for i in range(W))
 lcons_rw = ", ".join(["pointsToWords64_cons"] * W)
 lsq = " ".join(L)
 ehs = " ".join(f"e{i}" for i in range(N))
 hes = " ".join(f"he{i}" for i in range(N))
-match_l = " :: ".join(L) + " :: t"
+addz = ", BitVec.add_zero" if not lo else ""
+ab = lambda l: ", ".join(f"a{i}" for i in range(l))
+abs_ = lambda l: " ".join(f"a{i}" for i in range(l))
+if PAIR:
+    proregs = "h19 h20 h21 h22 hk1"
+    hx_extra = " hx4"
+    ctrA = 23
+else:
+    proregs = "h19 h20 h21 hk1"
+    hx_extra = ""
+
+def loop_call(pfx, vlen, ptr, val, A_, k_, Fstr, srcpf, lanespf, step_hs):
+    return f"""  refine sepWP_of_pre_eq ?_ ({pfx}_loop {val} {vlen} {N - 1} _ ({bsp}) {ptr}
+    {A_} {k_} 0
+    ({Fstr})
+    _ _ {step_hs} rfl ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_)
+"""
+
+common_F = (f"(src ↦ₛ seed) ∗ At a layer tree typ kp w2 w3 ∗ Tables ∗\n"
+            f"      stackFrameAt (s1.sp - BitVec.ofNat 64 176) 336 ∗ ({saved_s1}) ∗\n"
+            f"      memRegion out {N} ∗ memRegion (s1.sp + {cp}#64) 208 ∗ {pad1}({zcells1})")
+res = "(result seed layer tree typ kp w2 w3)"
 okf += f"""
 set_option maxHeartbeats 32000000 in
-theorem thash{N}_ok : Thash{N}Ok := by
-  unfold Thash{N}Ok
+theorem {nm}_ok : {OkN} := by
+  unfold {OkN}
   intro hms hmc
   have hst := start{N}_ok hms hmc
   apply subroutine_ok_of_sepWP_init
-  rintro ⟨out, src, a, vp, seed, layer, tree, typ, kp, w2, w3, v⟩ R s0 hpc hrun hpre hal
-  simp only [thash{N}Spec] at hpre
+  rintro ⟨{tup}⟩ R s0 hpc hrun hpre hal
+  simp only [{Spec_}] at hpre
   rw [sepConj_assoc, satisfies_pure_sepConj] at hpre
-  obtain ⟨⟨hx0, hx1, hx2, hx3, hseed, hv⟩, hm⟩ := hpre
-  rw [tframe, tframe48, tframeBuf] at hm
+  obtain ⟨⟨hx0, hx1, hx2, hx3,{' hx4,' if PAIR else ''} hseed, {', '.join('h' + v for _, v in VALS)}⟩, hm⟩ := hpre
+  rw [tframe, tframeSave, tframeBuf] at hm
   simp only [sepExists_sepConj_left, sepExists_sepConj_right, satisfies_sepExists] at hm
   obtain ⟨zb, sv, hm⟩ := hm
-  have hm2 : s0.mem ⊨ ⌜sv.length = 6⌝ ∗ ⌜zb.length = {W}⌝ ∗
-      (((s0.sp - 48#64) ↦₆₄* sv) ∗ ((s0.sp - 48#64 - {N}#64) ↦₆₄* zb) ∗ memRegion out {N} ∗
-       (src ↦ₛ seed) ∗ At a layer tree typ kp w2 w3 ∗ (vp ↦ₛ v) ∗ Tables ∗ rc ∗
+  have hm2 : s0.mem ⊨ ⌜sv.length = {NSw}⌝ ∗ ⌜zb.length = {W}⌝ ∗
+      (((s0.sp - {SAVE}#64) ↦₆₄* sv) ∗ ((s0.sp - {SAVE}#64 - {N}#64) ↦₆₄* zb) ∗ memRegion out {N} ∗
+       (src ↦ₛ seed) ∗ At a layer tree typ kp w2 w3 ∗ {valpt} ∗ Tables ∗ rc ∗
        memRegion ({S0} + {cp}#64) 208 ∗ memRegion ({plus(S0, lo)}) 208 ∗
        {padS0}stackFrameAt ({S0}) 512 ∗ R) :=
     Satisfies.mono (Entails.of_eq (by ac_rfl)) hm
   clear hm
   rw [satisfies_pure_sepConj, satisfies_pure_sepConj] at hm2
   obtain ⟨hsv, hzb, hm⟩ := hm2
-  obtain ⟨c0, c1, c2, c3, c4, c5, rfl⟩ : ∃ a0 a1 a2 a3 a4 a5, sv = [a0, a1, a2, a3, a4, a5] := by
+  obtain ⟨{', '.join(cs_)}, rfl⟩ : ∃ {abs_(NSw)}, sv = [{ab(NSw)}] := by
     match sv, hsv with
-    | [a0, a1, a2, a3, a4, a5], _ => exact ⟨a0, a1, a2, a3, a4, a5, rfl⟩
-  obtain ⟨{', '.join(zs)}, rfl⟩ : ∃ {' '.join(f'a{i}' for i in range(W))}, zb = [{', '.join(f'a{i}' for i in range(W))}] := by
+    | [{ab(NSw)}], _ => exact ⟨{ab(NSw)}, rfl⟩
+  obtain ⟨{', '.join(zs)}, rfl⟩ : ∃ {abs_(W)}, zb = [{ab(W)}] := by
     match zb, hzb with
-    | [{', '.join(f'a{i}' for i in range(W))}], _ => exact ⟨{', '.join(f'a{i}' for i in range(W))}, rfl⟩
-  obtain ⟨e1, e2, e3, e4, e5, e6⟩ := taddrs s0.sp
-  rw [e6] at hm
+    | [{ab(W)}], _ => exact ⟨{ab(W)}, rfl⟩
+  obtain ⟨{', '.join(f'e{k}' for k in range(1, NSw + 1))}⟩ := taddrs s0.sp
+  rw [e{NSw}] at hm
   simp only [pointsToWords64_cons, pointsToWords64_nil, sepConj_emp, BitVec.add_assoc,
     BitVec.reduceAdd] at hm
-  rw [e1, e2, e3, e4, e5] at hm
+  rw [{', '.join(f'e{k}' for k in range(1, NSw))}] at hm
   -- `pro`: open the frame, call `start::<{N}>`.
   refine ⟨memRegion ({plus(S0, lo)}) 208 ∗ (src ↦ₛ seed) ∗ At a layer tree typ kp w2 w3 ∗
       Tables ∗ rc ∗ stackFrameAt ({S0}) 512 ∗ {sv_saved0} ∗
-      (memRegion out {N} ∗ (vp ↦ₛ v) ∗ memRegion ({S0} + {cp}#64) 208 ∗ {padS0}{zcells0}),
+      (memRegion out {N} ∗ {valpt} ∗ memRegion ({S0} + {cp}#64) 208 ∗ {padS0}{zcells0}),
     Satisfies.mono (Entails.of_eq (by ac_rfl)) hm, ?_⟩
   clear hm
-  refine pro hst s0 out src a vp seed hseed layer tree typ kp w2 w3 c0 c1 c2 c3 c4 c5 _ _ _
-    hpc hrun hal hx0 hx1 hx2 hx3 ?_
-  intro s1 h1pc h1run h1al h1sp h19 h20 h21 hk1
-  obtain ⟨f0, f1, f2, f3, f4, f5⟩ := taddrs2 s0.sp
-  rw [f0, f1, f2, f3, f4, f5, ← h1sp]
+  refine pro hst s0 out src a {vptrs} seed hseed layer tree typ kp w2 w3 {' '.join(cs_)} _ _ _
+    hpc hrun hal hx0 hx1 hx2 hx3{hx_extra} ?_
+  intro s1 h1pc h1run h1al h1sp {proregs}
+  obtain ⟨{', '.join(f'f{k}' for k in range(NSw))}⟩ := taddrs2 s0.sp
+  rw [{', '.join(f'f{k}' for k in range(NSw))}, ← h1sp]
   rw [{f"show s1.sp + {lo}#64 + 200#64 = s1.sp + {po}#64 from by rw [BitVec.add_assoc]; rfl," if lo else ""}
     show (512 : Nat) = 176 + 336 from rfl, stackFrameAt_split s1.sp 176 336]
   have hcode := {nm}_hasCode
   wp_sym_steps 3
   have hA0 := result_length seed layer tree typ kp w2 w3
-  have hk0 : (result seed layer tree typ kp w2 w3).2 < 136 :=
+  have hk0 : {res}.2 < 136 :=
     Sponge.absorbL_pos _ _ (by decide)
-  -- the value loop
-  refine sepWP_of_pre_eq ?_ (val_loop v hv {N - 1} _ ({plus('s1.sp', lo) if lo else 's1.sp + 0#64'}) vp
-    (result seed layer tree typ kp w2 w3).1 (result seed layer tree typ kp w2 w3).2 0
-    ((src ↦ₛ seed) ∗ At a layer tree typ kp w2 w3 ∗ Tables ∗
-      stackFrameAt (s1.sp - BitVec.ofNat 64 176) 336 ∗ ({saved_s1}) ∗
-      memRegion out {N} ∗ memRegion (s1.sp + {cp}#64) 208 ∗ {pad1}({zcells1}))
+"""
+if not PAIR:
+    okf += f"""  -- the value loop
+  refine sepWP_of_pre_eq ?_ (val_loop v hv {N - 1} _ ({bsp}) vp
+    {res}.1 {res}.2 0
+    ({common_F})
     _ _ hA0 hk0 rfl ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_)
-  · simp only [Inv_val, wp_norm{', BitVec.add_zero' if not lo else ''}]; ac_rfl
+  · simp only [Inv_val, wp_norm{addz}]; ac_rfl
   · simp [wp_norm]
   · simp [wp_norm]
   · simp [wp_norm, h1run]
@@ -659,35 +710,92 @@ theorem thash{N}_ok : Thash{N}Ok := by
   generalize hfin : Sponge.absorbL (res.1, res.2) v = fs at *
   have hA1 : fs.1.length = 25 := by rw [← hfin]; exact Sponge.absorbL_length _ _ hA0
   have hfp : fs.2 < 136 := by rw [← hfin]; exact Sponge.absorbL_pos _ _ hk0
-  have hkk : (BitVec.ofNat 64 fs.2).toNat = fs.2 := by
+"""
+    Inv = "Inv_val"
+else:
+    okf += f"""  -- the first value loop
+  refine sepWP_of_pre_eq ?_ (va_loop va hva {N - 1} _ ({bsp}) ap
+    {res}.1 {res}.2 0
+    ((bp ↦ₛ vb) ∗ {common_F})
+    _ _ hA0 hk0 rfl ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_)
+  · simp only [Inv_va, wp_norm{addz}]; ac_rfl
+  · simp [wp_norm]
+  · simp [wp_norm]
+  · simp [wp_norm, h1run]
+  · unfold State.spAligned at *; simpa [wp_norm] using h1al
+  · simp [wp_norm]
+  · simp [wp_norm]
+  · simp [wp_norm, h21]
+  · simp only [wp_norm, h22, h1sp]
+  intro sa hpca hruna hala hspa hx8a hx21a hx22a hka
+  have hspa' := hspa
+  simp only [wp_norm, List.drop_zero] at hspa hx8a
+  have hsta := hspa'.symm.trans hspa
+  simp only [List.drop_zero]
+  generalize hres : result seed layer tree typ kp w2 w3 = res at *
+  generalize hfa : Sponge.absorbL (res.1, res.2) va = fa at *
+  have hAa : fa.1.length = 25 := by rw [← hfa]; exact Sponge.absorbL_length _ _ hA0
+  have hka' : fa.2 < 136 := by rw [← hfa]; exact Sponge.absorbL_pos _ _ hk0
+  wp_sym_steps 3
+  -- the second value loop
+  refine sepWP_of_pre_eq ?_ (vb_loop vb hvb {N - 1} _ ({bsp}) bp
+    fa.1 fa.2 0
+    ((ap ↦ₛ va) ∗ {common_F})
+    _ _ hAa hka' rfl ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_)
+  · simp only [Inv_va, Inv_vb, wp_norm{addz}, hspa]; ac_rfl
+  · simp [wp_norm, hspa]
+  · simp [wp_norm]
+  · simp [wp_norm, hruna]
+  · unfold State.spAligned at *; simpa [wp_norm] using hala
+  · simp [wp_norm, hx8a]
+  · simp [wp_norm]
+  · have := hka.1 20#5 (by decide); simp only [wp_norm] at this ⊢; rw [this, h20]
+  · first | (simp [wp_norm, hspa]; done) | (simp only [wp_norm, hspa, h1sp]; try bv_omega)
+  intro sf hpcf hrunf half hspf hx8f hx20f hx21f hkf
+  have hspf' := hspf
+  simp only [wp_norm, List.drop_zero] at hspf hx8f
+  rw [hspa] at hspf
+  have hst := hspf'.symm.trans hspf
+  simp only [List.drop_zero]
+  generalize hfin : Sponge.absorbL (fa.1, fa.2) vb = fs at *
+  have hA1 : fs.1.length = 25 := by rw [← hfin]; exact Sponge.absorbL_length _ _ hAa
+  have hfp : fs.2 < 136 := by rw [← hfin]; exact Sponge.absorbL_pos _ _ hka'
+"""
+    Inv = "Inv_vb"
+x19chain = ("rw [h2x19, hkf.1 19#5 (by decide)]; simp only [wp_norm]; exact h19" if not PAIR else
+            "rw [h2x19, hkf.1 19#5 (by decide)]; simp only [wp_norm]\n"
+            "    rw [hka.1 19#5 (by decide)]; simp only [wp_norm]; exact h19")
+restored = sorted(r for r in SAVED if r and r not in (29, 30))
+rnames = " ".join(f"r{r}" for r in restored)
+okf += f"""  have hkk : (BitVec.ofNat 64 fs.2).toNat = fs.2 := by
     rw [BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt (by omega)
   -- the inlined `finish`: copy, zero the buffer, pad, permute
   refine sepWP_of_pre_eq ?_ (fin hmc sf fs.1 hA1 (BitVec.ofNat 64 fs.2) (by rw [hkk]; exact hfp)
     {' '.join(zs) if N == 24 else '(z1 ++ z0) (z3 ++ z2)'}
-    ((vp ↦ₛ v) ∗ (src ↦ₛ seed) ∗ At a layer tree typ kp w2 w3 ∗ Tables ∗
+    ({valpt} ∗ (src ↦ₛ seed) ∗ At a layer tree typ kp w2 w3 ∗ Tables ∗
       stackFrameAt (s1.sp - BitVec.ofNat 64 176) 336 ∗ ({saved_s1}) ∗
-      memRegion out {N}{(' ∗ ' + pad1[:-3]) if lo else ''})
+      memRegion out {N}{padF})
     _ _ hpcf hrunf half ?_)
-  · rw [hspf]; simp only [Inv_val]; rw [hst, ← tsponge s1.sp fs.1 hA1{(', ' + t128s('s1.sp', ('z0', 'z1'), ('z2', 'z3'))) if N == 32 else ''}]{'; simp only [BitVec.add_zero]' if not lo else ''}; ac_rfl
+  · rw [hspf]; simp only [{Inv}]; rw [hst, ← tsponge s1.sp fs.1 hA1{(', ' + t128s('s1.sp', ('z0', 'z1'), ('z2', 'z3'))) if N == 32 else ''}]{'; simp only [BitVec.add_zero]' if not lo else ''}; ac_rfl
   intro s2 hpc2 hrun2 hal2 hsp2 h2x19 h2x20 h2regs h2fp h2v
   rw [hkk, hspf]
   have hA2 : (Ref.keccakF (Sponge.pad fs.1 fs.2)).length = 25 :=
     Sponge.keccakF_length _ (by rw [Sponge.pad_length, hA1])
   obtain ⟨{', '.join(L)}, t, hlt⟩ : ∃ {' '.join(L)} t, Ref.keccakF (Sponge.pad fs.1 fs.2) = {lcons} := by
     match Ref.keccakF (Sponge.pad fs.1 fs.2), hA2 with
-    | {match_l}, _ => exact ⟨{', '.join(L)}, t, rfl⟩
+    | {lcons}, _ => exact ⟨{', '.join(L)}, t, rfl⟩
   have ht : t.length = {25 - W} := by rw [hlt] at hA2; simpa using hA2
   rw [hlt, {lcons_rw}, {twords}]
   have hs2 : s2.sp = s1.sp := by rw [hsp2, hspf]
   have hx19 : s2.readReg64 (.gpr 19#5) = out := by
-    rw [h2x19, hkf.1 19#5 (by decide)]; simp only [wp_norm]; exact h19
+    {x19chain}
   -- the squeeze: {N} bytes into the buffer
   refine sepWP_of_pre_eq ?_ (sq_raw s2 (s1.sp + {cp}#64) {lsq} {cterms}
     (((s1.sp + {cp + 8 * W}#64) ↦₆₄* t) ∗ ((s1.sp + {po + 208}#64) ↦₆₄ BitVec.ofNat 64 fs.2) ∗
       (({spon1}) ↦ₛ unpackL (fs.1 ++ [BitVec.ofNat 64 fs.2])) ∗ rc ∗ stackFrameAt s1.sp 176 ∗
-      (vp ↦ₛ v) ∗ (src ↦ₛ seed) ∗ At a layer tree typ kp w2 w3 ∗ Tables ∗
+      {valpt} ∗ (src ↦ₛ seed) ∗ At a layer tree typ kp w2 w3 ∗ Tables ∗
       stackFrameAt (s1.sp - BitVec.ofNat 64 176) 336 ∗ ({saved_s1}) ∗
-      memRegion out {N}{(' ∗ ' + pad1[:-3]) if lo else ''})
+      memRegion out {N}{padF})
     _ _ hpc2 hrun2 hal2 (by rw [h2x20, hspf]) ?_)
   · rw [hs2]; simp only [BitVec.add_assoc, BitVec.reduceAdd]; ac_rfl
   intro s3 {ehs} {hes} hpc3 hrun3 hal3 hsp3 hk3
@@ -695,58 +803,52 @@ theorem thash{N}_ok : Thash{N}Ok := by
   have hx19' : s3.readReg64 (.gpr 19#5) = out := by rw [hk3.1 19#5 (by decide), hx19]
   -- copy the buffer out, restore, return
   refine sepWP_of_pre_eq ?_ (epi hmc s3 out [{bl}] rfl
-    (s0.readReg64 (.gpr 29#5)) (s0.readReg64 (.gpr 30#5)) (s0.readReg64 (.gpr 22#5))
-    (s0.readReg64 (.gpr 21#5)) (s0.readReg64 (.gpr 20#5)) (s0.readReg64 (.gpr 19#5))
+    {svals}
     (({lanes_p('s1.sp')}) ∗
       ((s1.sp + {cp + 8 * W}#64) ↦₆₄* t) ∗ ((s1.sp + {po + 208}#64) ↦₆₄ BitVec.ofNat 64 fs.2) ∗
       (({spon1}) ↦ₛ unpackL (fs.1 ++ [BitVec.ofNat 64 fs.2])) ∗ rc ∗ stackFrameAt s1.sp 176 ∗
-      (vp ↦ₛ v) ∗ (src ↦ₛ seed) ∗ At a layer tree typ kp w2 w3 ∗ Tables ∗
-      stackFrameAt (s1.sp - BitVec.ofNat 64 176) 336{(' ∗ ' + pad1[:-3]) if lo else ''})
+      {valpt} ∗ (src ↦ₛ seed) ∗ At a layer tree typ kp w2 w3 ∗ Tables ∗
+      stackFrameAt (s1.sp - BitVec.ofNat 64 176) 336{padF})
     _ _ hpc3 hrun3 hal3 hx19' ?_)
   · rw [tbytes, hsp3, hs2]; ac_rfl
-  intro s4 hpc4 hrun4 hsp4 r19 r20 r21 r22 rfp rregs rv
-  have hs0 : s0.sp = s1.sp + 496#64 := by rw [h1sp, BitVec.sub_add_cancel]
+  intro s4 hpc4 hrun4 hsp4 {rnames} rfp rregs rv
+  have hs0 : s0.sp = s1.sp + {FRAME}#64 := by rw [h1sp, BitVec.sub_add_cancel]
   refine SepWP.done hpc4 hrun4 ⟨fun hmf => Satisfies.mono (sepConj_mono_left ?_) hmf, ?_, ?_⟩
-  · have hbytes : Spec.shake256 (seed ++ (toSpec layer tree typ kp w2 w3).bytes ++ v) {N} =
+  · have hbytes : Spec.shake256 ({msg}) {N} =
         [{bl}] := by
-      rw [Sponge.shake256_eq, Sponge.absorbL_append]
+      rw [Sponge.shake256_eq{', Sponge.absorbL_append' * len(VALS)}]
       have hr : Sponge.absorbL (Sponge.zeroLanes, 0) (seed ++ (toSpec layer tree typ kp w2 w3).bytes) = res :=
         hres
       rw [hr, show (res.1, res.2) = res from rfl] at *
-      rw [hfin]
+{"      rw [hfa, show (fa.1, fa.2) = fa from rfl] at *" + chr(10) if PAIR else ""}      rw [hfin]
       unfold Sponge.finishRef
       rw [hlt]
       simp [Sponge.sqz, Sponge.byteAt, tbyte0, tshift_ext]
-    show _ ⊢ (out ↦ₛ Spec.shake256 (seed ++ (toSpec layer tree typ kp w2 w3).bytes ++ v) {N}) ∗
-      (src ↦ₛ seed) ∗ At a layer tree typ kp w2 w3 ∗ (vp ↦ₛ v) ∗ Tables ∗ rc ∗
+    show _ ⊢ (out ↦ₛ Spec.shake256 ({msg}) {N}) ∗
+      (src ↦ₛ seed) ∗ At a layer tree typ kp w2 w3 ∗ {valpt} ∗ Tables ∗ rc ∗
       stackFrameAt s0.sp {TOT}
     rw [hs0, hbytes, hsp3, hs2]
-    refine Entails.trans (Entails.of_eq ?_) (sepConj_mono_right (sepConj_mono_right
-      (sepConj_mono_right (sepConj_mono_right (sepConj_mono_right (sepConj_mono_right
-        (tclose s1.sp (s0.readReg64 (.gpr 29#5)) (s0.readReg64 (.gpr 30#5))
-          (s0.readReg64 (.gpr 22#5)) (s0.readReg64 (.gpr 21#5)) (s0.readReg64 (.gpr 20#5))
-          (s0.readReg64 (.gpr 19#5)) {lsq} (BitVec.ofNat 64 fs.2) t ht
-          (unpackL (fs.1 ++ [BitVec.ofNat 64 fs.2])) [{bl}] (by simp [unpackL_length, hA1]) rfl)))))))
+    refine Entails.trans (Entails.of_eq ?_) ({"(sepConj_mono_right " * (5 + len(VALS))}
+        (tclose s1.sp {svals} {lsq} (BitVec.ofNat 64 fs.2) t ht
+          (unpackL (fs.1 ++ [BitVec.ofNat 64 fs.2])) [{bl}] (by simp [unpackL_length, hA1]) rfl){")" * (5 + len(VALS))})
     ac_rfl
   · rw [hsp4, hsp3, hs2, hs0]
-  · have kk : ∀ r ∈ [23#5, 24#5, 25#5, 26#5, 27#5, 28#5],
+  · have kk : ∀ r ∈ {klist(KEPT)},
         s4.readReg64 (.gpr r) = s0.readReg64 (.gpr r) := by
       intro r hr
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-      have hm : ∀ l : List (BitVec 5), (∀ q ∈ [23#5, 24#5, 25#5, 26#5, 27#5, 28#5], q ∈ l) →
+      have hm : ∀ l : List (BitVec 5), (∀ q ∈ {klist(KEPT)}, q ∈ l) →
           r ∈ l := fun l hl => hl r (by simp only [List.mem_cons, List.not_mem_nil, or_false]; exact hr)
       have h3 := hkf.1 r (hm _ (by decide))
-      have h4 := hk1.1 r (hm _ (by decide))
+{"      have h3a := hka.1 r (hm _ (by decide))" + chr(10) if PAIR else ""}      have h4 := hk1.1 r (hm _ (by decide))
       try simp only [wp_norm] at h3
-      rw [rregs r (hm _ (by decide)), hk3.1 r (hm _ (by decide)), h2regs r (hm _ (by decide)), h3,
-        ← h4]
-      rcases hr with h | h | h | h | h | h <;> subst h <;> simp [wp_norm]
+{"      try simp only [wp_norm] at h3a" + chr(10) if PAIR else ""}      rw [rregs r (hm _ (by decide)), hk3.1 r (hm _ (by decide)), h2regs r (hm _ (by decide)), h3{"" if PAIR else ", ← h4"}]
+      {"rcases hr with " + " | ".join(["h"] * len(KEPT)) + " <;> subst h <;> simp only [wp_norm] at h3a ⊢ <;> rw [h3a] <;> (try simp only [wp_norm]) <;> exact h4" if PAIR else "rcases hr with " + " | ".join(["h"] * len(KEPT)) + " <;> subst h <;> simp [wp_norm]"}
     have v3 : calleeSavedVRegs s4 = calleeSavedVRegs s0 := by
       have := hkf.2.2
       simp only [wp_norm] at this
-      rw [rv, hk3.2.2, h2v, this, hk1.2.2]
-    exact ⟨r19, r20, r21, r22, kk 23#5 (by decide), kk 24#5 (by decide), kk 25#5 (by decide),
-      kk 26#5 (by decide), kk 27#5 (by decide), kk 28#5 (by decide), rfp, v3⟩
+{"      have tha := hka.2.2" + chr(10) + "      simp only [wp_norm] at tha" + chr(10) if PAIR else ""}      rw [rv, hk3.2.2, h2v, this, {"tha, " if PAIR else ""}hk1.2.2]
+    exact ⟨{", ".join(f"r{r}" for r in restored)}, {", ".join(f"kk {r}#5 (by decide)" for r in KEPT)}, rfp, v3⟩
 """
-open(os.path.join(shake, f"Thash{N}Ok.lean"), "w").write(okf + f"\nend {ns}\n")
-print("wrote ThashNOk (lemmas)")
+open(os.path.join(shake, f"{Fn}Ok.lean"), "w").write(okf + f"\nend {ns}\n")
+print(f"wrote {Fn}Ok")

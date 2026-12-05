@@ -20,6 +20,7 @@ import Harness.Shake.Thash24Ok
 import Harness.Shake.Thash32Ok
 import Harness.Shake.ThashPair16Ok
 import Harness.Shake.Xmss16Node
+import Harness.Shake.Xmss16Spec
 import Harness.Shake.ThashPair24Ok
 import Harness.Shake.ThashPair32Ok
 import Harness.Shake.HMsg16Ok

@@ -12,6 +12,7 @@ import Harness.Shake.Thash24Ok
 import Harness.Shake.Thash32Ok
 import Harness.Shake.ThashPair16Ok
 import Harness.Shake.Xmss16Node
+import Harness.Shake.Xmss16Spec
 import Harness.Shake.ThashPair24Ok
 import Harness.Shake.ThashPair32Ok
 import Harness.Shake.HMsg16Ok
@@ -150,3 +151,8 @@ import Harness.Shake.HMsg32Ok
 #print axioms Harness.Shake.Xmss16.saved_frame
 #print axioms Harness.Shake.Xmss16.node_ok
 #print axioms Harness.Shake.Xmss16.xmss16_ok
+#print axioms Harness.Shake.Xmss16.len35
+#print axioms Harness.Shake.Xmss16.chainH_foldl
+#print axioms Harness.Shake.Xmss16.wotsH_eq_spec
+#print axioms Harness.Shake.Xmss16.xmssH_eq_spec
+#print axioms Harness.Shake.Xmss16.xmss16_eq_spec

@@ -97,6 +97,17 @@ All four Lake workspaces (`lean/`, `lean-hw/`, `security/`, and `security-hw/`) 
   - `hw`: checked in `lean-hw` only (for `hw-sha2` / platform-specific headlines) against `[propext, Classical.choice, Quot.sound]`.
   - `hw-constructive`: checked in `lean-hw` against `[propext, Quot.sound]` only (for theorems proved constructively without `Classical.choice`).
 - **Register every new `security/` headline theorem** in the `#print axioms` list of both `security/scripts/check.sh` and `security-hw/scripts/check.sh` (which enforces identical theorem lists across both builds).
+- **Known elaboration traps.**
+  - Equalities between programs over different worlds or bundles are closed by kernel-only `rfl`
+    tactics (`krfl`/`kexact`, `qm_kernel_rfl`, `qtcr_kernel_rfl`). The elaborator's own `rfl` times
+    out or overflows on these.
+  - Statements whose type mentions an `IsQueryBoundP` of a closed key-structure program can make
+    `whnf` evaluate the structure walk; the fixes used are `irreducible` wrappers and stating lemmas
+    over a variable program with an equation hypothesis.
+  - Changing a line count in `rust/src` before translated items changes the generated Lean (source
+    positions) and forces a rebuild of all of `lean/`; comment edits that keep line counts do not.
+  - `lean-hw` and `security-hw` compile files of `lean/` and `security/` in place; editing a shared
+    file rebuilds three packages.
 - **Build every module, not just default targets.** CI runs `./scripts/build-all-lean.sh lean` and `./scripts/build-all-lean.sh lean-hw`, followed by `./scripts/check-lean-axioms.sh lean` and `./scripts/check-lean-axioms.sh lean-hw`.
 
 ## Local verification and CI gates

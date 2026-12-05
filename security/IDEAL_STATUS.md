@@ -37,7 +37,7 @@
 > `qf ≤ 2^64`: `2^-44 + 2^-43 + 2^-31`. Rust level: `rust_ideal_security_closed`
 > (`Ideal/RustFinalClosed.lean:36`). `lake build` green (8035 jobs), standard axioms. The theorem
 > is about the internal interface (Algorithms 18–20). State, file map, caveats and the
-> statement-level audit: `../HANDOFF.md`, `status/AUDIT-closed.md`, `status/R-final.md`.
+> statement-level audit: `../README.md`, `status/AUDIT-closed.md`, `status/R-final.md`.
 
 
 > **Update after the audit (2026-11-20, later). Read this first; it answers audit items 1–4.**

@@ -10,7 +10,7 @@ definitions that do not depend on the parameter set are not copied: `toInt`,
 `base2b` and its loops, the address type and its functions, and SHA-256 /
 HMAC-SHA-256, which are taken from `Spec` (where they are character-for-character
 the same definitions). Definitions of that tree for functions this crate no longer has are
-left out (since 2026-11-22; see `HANDOFF.md`). `Spec/Compat128.lean` proves that the generic
+left out (since 2026-11-22; see `security/STATUS.md`). `Spec/Compat128.lean` proves that the generic
 specification at `Spec.sha2_128s` is this one.
 -/
 

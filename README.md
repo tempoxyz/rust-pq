@@ -604,8 +604,9 @@ signatures. The scheme in it is `Reduction.pureBytesAlg Link.vp (randPrims ω) �
 definition whose real-SHA-2 instance the Rust functions compute (`MIdeal.sha2_128s.pure_bytes_end_to_end`),
 but transferring this numerical bound to concrete SHA-2 remains open. The
 reduction's own hash evaluations are charged as quantum queries, so the bound exceeds 1 from
-about 2^28 signatures; equivalence with unbounded random oracles is informal; an independent
-statement-level review is in [quantum/AUDIT-closed.md](quantum/AUDIT-closed.md).
+about 2^28 signatures; the oracle is additive rather than XOR; the subset-resilience term keeps
+the reprogramming loss `2q'√(qs/2^128)`, which dominates; equivalence with unbounded random
+oracles is informal; an independent statement-level review is in [quantum/AUDIT-closed.md](quantum/AUDIT-closed.md).
 
 ### Not covered
 

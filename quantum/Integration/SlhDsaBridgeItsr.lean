@@ -6,8 +6,7 @@ import HashSig.SLHDSA.Security.DigestTransport
 
 NOT part of the default target; compiled like the other `Integration/*.lean` files.
 
-`itsr_term`: under ONE named hypothesis `hModel` (the machine side, see below and
-`quantum/HANDOFF-qprf.md`, "Part C — hypothesis consumed"),
+`itsr_term`: under ONE named hypothesis `hModel` (the machine side, see below),
 
   `avΩ c (fun ω ↦ qItsrAdvantage (itsrProblem Link.vp (primsΩ ω)) (qbItsrL (B ω)) (B ω).ρ₀)
      ≤ epsItsr Link.vp.params q' qs`,   `B = internalΩ c optRand₀ pkSeedDist₀ encΩ F`,

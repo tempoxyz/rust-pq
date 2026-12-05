@@ -833,7 +833,7 @@ def prehash.hash_slh_sign
     prehash.hash_slh_sign_prehashed family p s ctx ph sk addrnd
 
 /-- [slhdsa::prehash::hash_slh_verify_prehashed]:
-    Source: 'src/prehash.rs', lines 341:0-357:1
+    Source: 'src/prehash.rs', lines 341:0-360:1
     Visibility: public -/
 def prehash.hash_slh_verify_prehashed
   (N : Std.Usize) (family : cache.HashFamily) (p : params.Params)
@@ -841,27 +841,37 @@ def prehash.hash_slh_verify_prehashed
   (ph : prehash.PreHash) (pk : Slice Std.U8) :
   Result Bool
   := do
-  let o ← prehash.format_prehash_message ctx ph digest
-  match o with
-  | none => ok false
-  | some p1 =>
-    let (mp, len) := p1
-    match family with
-    | cache.HashFamily.Sha2 =>
-      let s ←
-        core.array.Array.index (core.ops.index.IndexSlice
-          (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) mp
-          { «end» := len }
-      slh.slh_verify_internal N p s sig pk
-    | cache.HashFamily.Shake =>
-      let s ←
-        core.array.Array.index (core.ops.index.IndexSlice
-          (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) mp
-          { «end» := len }
-      shake.slh.slh_verify_internal N p s sig pk
+  let i := Slice.len pk
+  let i1 ← 2#usize * N
+  if i != i1
+  then ok false
+  else
+    let i2 := Slice.len sig
+    let i3 ← params.Params.sig_bytes p
+    if i2 != i3
+    then ok false
+    else
+      let o ← prehash.format_prehash_message ctx ph digest
+      match o with
+      | none => ok false
+      | some p1 =>
+        let (mp, len) := p1
+        match family with
+        | cache.HashFamily.Sha2 =>
+          let s ←
+            core.array.Array.index (core.ops.index.IndexSlice
+              (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) mp
+              { «end» := len }
+          slh.slh_verify_internal N p s sig pk
+        | cache.HashFamily.Shake =>
+          let s ←
+            core.array.Array.index (core.ops.index.IndexSlice
+              (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) mp
+              { «end» := len }
+          shake.slh.slh_verify_internal N p s sig pk
 
 /-- [slhdsa::prehash::hash_slh_verify]:
-    Source: 'src/prehash.rs', lines 362:0-376:1
+    Source: 'src/prehash.rs', lines 365:0-379:1
     Visibility: public -/
 def prehash.hash_slh_verify
   (N : Std.Usize) (family : cache.HashFamily) (p : params.Params)
@@ -873,16 +883,21 @@ def prehash.hash_slh_verify
   if i > 255#usize
   then ok false
   else
-    let i1 := Slice.len sig
-    let i2 ← params.Params.sig_bytes p
+    let i1 := Slice.len pk
+    let i2 ← 2#usize * N
     if i1 != i2
     then ok false
     else
-      let (digest, dlen) ← prehash.PreHash.hash_stack ph m
-      let s ←
-        core.array.Array.index (core.ops.index.IndexSlice
-          (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) digest
-          { «end» := dlen }
-      prehash.hash_slh_verify_prehashed N family p s sig ctx ph pk
+      let i3 := Slice.len sig
+      let i4 ← params.Params.sig_bytes p
+      if i3 != i4
+      then ok false
+      else
+        let (digest, dlen) ← prehash.PreHash.hash_stack ph m
+        let s ←
+          core.array.Array.index (core.ops.index.IndexSlice
+            (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) digest
+            { «end» := dlen }
+        prehash.hash_slh_verify_prehashed N family p s sig ctx ph pk
 
 end PrehashDigestRust

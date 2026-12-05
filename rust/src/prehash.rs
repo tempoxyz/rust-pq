@@ -468,7 +468,7 @@ mod generic {
         ph: PreHash,
         pk: &[u8],
     ) -> bool {
-        if !pk_ok::<N>(p, pk) {
+        if !pk_ok::<N>(p, pk) || sig.len() != p.sig_bytes() {
             return false;
         }
         let Some((mp, len)) = format_prehash_message(ctx, ph, digest) else {
@@ -493,7 +493,7 @@ mod generic {
         ph: PreHash,
         pk: &[u8],
     ) -> bool {
-        if ctx.len() > 255 || sig.len() != p.sig_bytes() {
+        if ctx.len() > 255 || !pk_ok::<N>(p, pk) || sig.len() != p.sig_bytes() {
             return false;
         }
         let (digest, dlen) = ph.hash_stack(m);

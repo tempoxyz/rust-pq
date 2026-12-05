@@ -555,3 +555,57 @@ fn typed_signers_reject_a_cache_from_the_other_hash_family() {
             b"message", b"", PreHash::Sha256, &sk, &cache,
         ).is_none());
 }
+
+#[cfg(feature = "hazmat")]
+#[test]
+fn hash_slh_verify_rejects_wrong_pk_length() {
+    use slhdsa::prehash::{hash_slh_sign, hash_slh_verify, hash_slh_verify_prehashed};
+    use slhdsa::{HashFamily, PreHash};
+
+    let seeds = [0x11u8; 48];
+    let addrnd = [0x44u8; 16];
+    let msg = b"pk length regression test";
+    let ctx = b"ctx";
+
+    let mut sk_sha2 = [0u8; 64];
+    let mut pk_sha2 = [0u8; 32];
+    slhdsa::sha2_128f::keygen(&seeds, &mut sk_sha2, &mut pk_sha2);
+
+    let mut sk_shake = [0u8; 64];
+    let mut pk_shake = [0u8; 32];
+    slhdsa::shake_128f::keygen(&seeds, &mut sk_shake, &mut pk_shake);
+
+    for (family, sk, pk) in [
+        (HashFamily::Sha2, &sk_sha2, &pk_sha2),
+        (HashFamily::Shake, &sk_shake, &pk_shake),
+    ] {
+        let params = &slhdsa::params::SHA2_128F;
+        let sig = hash_slh_sign::<16>(family, params, msg, ctx, PreHash::Sha256, sk, &addrnd)
+            .expect("sign");
+        let digest = PreHash::Sha256.hash(msg);
+
+        assert!(hash_slh_verify::<16>(family, params, msg, &sig, ctx, PreHash::Sha256, pk));
+        assert!(hash_slh_verify_prehashed::<16>(
+            family, params, &digest, &sig, ctx, PreHash::Sha256, pk
+        ));
+
+        for short_len in [0usize, 1, 15, 16, 31] {
+            let short_pk = &pk[..short_len];
+            assert!(!hash_slh_verify::<16>(
+                family, params, msg, &sig, ctx, PreHash::Sha256, short_pk
+            ));
+            assert!(!hash_slh_verify_prehashed::<16>(
+                family, params, &digest, &sig, ctx, PreHash::Sha256, short_pk
+            ));
+        }
+
+        let mut long_pk = pk.to_vec();
+        long_pk.push(0x00);
+        assert!(!hash_slh_verify::<16>(
+            family, params, msg, &sig, ctx, PreHash::Sha256, &long_pk
+        ));
+        assert!(!hash_slh_verify_prehashed::<16>(
+            family, params, &digest, &sig, ctx, PreHash::Sha256, &long_pk
+        ));
+    }
+}

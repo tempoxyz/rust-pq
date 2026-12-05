@@ -160,12 +160,12 @@ mod sha2_ops {
     ) -> ([u8; N], Vec<u8>) {
         if m.len() < 1024 {
             let mp = with_pure_context(m, ctx);
-            let r = prf_msg::<N>(sk_prf, addrnd, &mp);
+            let r = prf_msg::<N>(sk_prf, addrnd, &mp); #[cfg(all(feature = "ct-declassify", not(target_os = "none")))] crate::ct_declassify::public(&r);
             let digest = h_msg::<N>(p, &r, pk_seed, pk_root, &mp);
             return (r, digest);
         }
 
-        let r = crate::slh::message::randomizer(sk_prf, addrnd, ctx, m);
+        let r = crate::slh::message::randomizer(sk_prf, addrnd, ctx, m); #[cfg(all(feature = "ct-declassify", not(target_os = "none")))] crate::ct_declassify::public(&r);
         let digest = crate::slh::message::digest(p, &r, pk_seed, pk_root, ctx, m);
         (r, digest)
     }
@@ -226,7 +226,7 @@ mod sha2_ops {
         nodes
     }
 
-    #[cfg(all(feature = "parallel", not(target_os = "none")))]
+    #[cfg(all(feature = "parallel", not(target_os = "none")))] #[inline(never)]
     fn build_leaves_parallel<const N: usize>(
         num_leaves: usize,
         sk_seed: &[u8; N],
@@ -244,8 +244,8 @@ mod sha2_ops {
             return false;
         }
         // Chunk into small contiguous slices so each worker writes disjoint memory cleanly.
-        let (chunk, num_chunks) =
-            crate::pool::leaf_chunk_layout(num_leaves, workers);
+        let chunk = (num_leaves / (workers * 4)).max(4);
+        let num_chunks = (num_leaves + chunk - 1) / chunk;
         let slots: Vec<std::sync::OnceLock<Vec<[u8; N]>>> =
             (0..num_chunks).map(|_| std::sync::OnceLock::new()).collect();
         let next = AtomicUsize::new(0);
@@ -485,7 +485,7 @@ mod sha2_ops {
             } else if j + 2 == p.d as usize {
                 if let Some(d2_tree) = layer_d2_hit {
                     append_auth_path(d2_tree, p.hp, index, &mut sig);
-                    root = tree_root(d2_tree);
+                    root = tree_root(d2_tree); #[cfg(all(feature = "ct-declassify", not(target_os = "none")))] crate::ct_declassify::public(&root);
                     continue;
                 }
                 for height in 0..p.hp {
@@ -1418,7 +1418,7 @@ mod shake_ops {
         nodes
     }
 
-    #[cfg(all(feature = "parallel", not(target_os = "none")))]
+    #[cfg(all(feature = "parallel", not(target_os = "none")))] #[inline(never)]
     fn build_leaves_parallel<const N: usize>(
         num_leaves: usize,
         sk_seed: &[u8; N],
@@ -1435,8 +1435,8 @@ mod shake_ops {
         if workers < 2 {
             return false;
         }
-        let (chunk, num_chunks) =
-            crate::pool::leaf_chunk_layout(num_leaves, workers);
+        let chunk = (num_leaves / (workers * 4)).max(4);
+        let num_chunks = (num_leaves + chunk - 1) / chunk;
         let slots: Vec<std::sync::OnceLock<Vec<[u8; N]>>> =
             (0..num_chunks).map(|_| std::sync::OnceLock::new()).collect();
         let next = AtomicUsize::new(0);
@@ -1769,7 +1769,7 @@ mod shake_ops {
             } else if j + 2 == p.d as usize {
                 if let Some(d2_tree) = layer_d2_hit {
                     append_auth_path(d2_tree, p.hp, index, &mut sig);
-                    root = tree_root(d2_tree);
+                    root = tree_root(d2_tree); #[cfg(all(feature = "ct-declassify", not(target_os = "none")))] crate::ct_declassify::public(&root);
                     continue;
                 }
                 for height in 0..p.hp {

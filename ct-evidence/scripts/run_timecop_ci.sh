@@ -36,46 +36,81 @@ emit_ci_error() {
     echo "::error title=Timecop failure [$label]::$reason | $excerpt"
 }
 
+check_vg_error_record() {
+    local vg_log="$1" expected_diag="$2" require_origin="$3"
+    shift 3
+    python3 - "$vg_log" "$expected_diag" "$require_origin" "$@" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+vg_log = Path(sys.argv[1]).read_text(errors="replace")
+expected_diag = sys.argv[2]
+require_origin = sys.argv[3] == "yes"
+expected_frames = [f for f in sys.argv[4:] if f]
+
+prefix_re = re.compile(r"^==\d+== ?")
+frame_re = re.compile(r"^(at|by)\s+0x[0-9A-Fa-f]+:\s+(.*)$")
+
+# Split Valgrind's own --log-file output into stanzas separated by blank ==PID== lines.
+records: list[list[str]] = []
+cur: list[str] = []
+for raw in vg_log.splitlines():
+    if not prefix_re.match(raw):
+        continue
+    body = prefix_re.sub("", raw, count=1).strip()
+    if not body:
+        if cur:
+            records.append(cur)
+            cur = []
+    else:
+        cur.append(body)
+if cur:
+    records.append(cur)
+
+for rec in records:
+    if not any(expected_diag in line for line in rec):
+        continue
+    frame_lines = [m.group(2) for line in rec if (m := frame_re.match(line))]
+    if not all(any(f in fl for fl in frame_lines) for f in expected_frames):
+        continue
+    if require_origin and not any(
+        "Uninitialised value was created by a client request" in line for line in rec
+    ):
+        continue
+    sys.exit(0)
+
+sys.stderr.write(
+    f"no single Valgrind error record matched diag={expected_diag!r}, "
+    f"frames={expected_frames!r}, require_origin={require_origin}\n"
+)
+sys.exit(1)
+PY
+}
+
 run_vg_expect_fail() {
     local label="$1" bin="$2" mode="$3" log="$4" expected_diag="$5" expected_frame="$6" require_origin="${7:-yes}" extra_frame="${8:-}" extra_frame2="${9:-}"
+    local vg_log="${log%.log}.vg.log"
     set +e
-    valgrind "${VG_ARGS[@]}" "$bin" "$mode" >"$log" 2>&1
+    valgrind "${VG_ARGS[@]}" "--log-file=$vg_log" "$bin" "$mode" >"$log" 2>&1
     local rc=$?
     set -e
     if [ "$rc" -ne 42 ]; then
         echo "FAIL: [$label] expected Valgrind exit 42, got $rc" >&2
-        emit_ci_error "$label" "expected Valgrind exit 42, got $rc" "$log"
+        emit_ci_error "$label" "expected Valgrind exit 42, got $rc" "$vg_log"
         cat "$log" >&2
+        cat "$vg_log" >&2
         exit 1
     fi
-    if ! grep -Fq "$expected_diag" "$log"; then
-        echo "FAIL: [$label] missing expected diagnostic: $expected_diag" >&2
-        emit_ci_error "$label" "missing expected diagnostic ($expected_diag)" "$log"
-        cat "$log" >&2
-        exit 1
+    local check_origin="no"
+    if [ "$require_origin" = "yes" ] && [ "$VG_TRACK_ORIGINS" = "yes" ]; then
+        check_origin="yes"
     fi
-    if ! grep -Fq "$expected_frame" "$log"; then
-        echo "FAIL: [$label] missing expected stack frame: $expected_frame" >&2
-        emit_ci_error "$label" "missing expected stack frame ($expected_frame)" "$log"
+    if ! check_vg_error_record "$vg_log" "$expected_diag" "$check_origin" "$expected_frame" "$extra_frame" "$extra_frame2"; then
+        echo "FAIL: [$label] Valgrind error record did not match expected diagnostic/frames/origin" >&2
+        emit_ci_error "$label" "Valgrind error record mismatch ($expected_diag @ $expected_frame)" "$vg_log"
         cat "$log" >&2
-        exit 1
-    fi
-    if [ -n "$extra_frame" ] && ! grep -Fq "$extra_frame" "$log"; then
-        echo "FAIL: [$label] missing expected stack frame: $extra_frame" >&2
-        emit_ci_error "$label" "missing expected stack frame ($extra_frame)" "$log"
-        cat "$log" >&2
-        exit 1
-    fi
-    if [ -n "$extra_frame2" ] && ! grep -Fq "$extra_frame2" "$log"; then
-        echo "FAIL: [$label] missing expected stack frame: $extra_frame2" >&2
-        emit_ci_error "$label" "missing expected stack frame ($extra_frame2)" "$log"
-        cat "$log" >&2
-        exit 1
-    fi
-    if [ "$require_origin" = "yes" ] && [ "$VG_TRACK_ORIGINS" = "yes" ] && ! grep -Fq "Uninitialised value was created by a client request" "$log"; then
-        echo "FAIL: [$label] missing client-request taint origin" >&2
-        emit_ci_error "$label" "missing client-request taint origin" "$log"
-        cat "$log" >&2
+        cat "$vg_log" >&2
         exit 1
     fi
     echo "PASS: [$label] detected expected taint diagnostic at $expected_frame (exit 42)"
@@ -83,26 +118,30 @@ run_vg_expect_fail() {
 
 run_vg_expect_clean() {
     local label="$1" bin="$2" log="$3" required_backend="${4:-}"
+    local vg_log="${log%.log}.vg.log"
     set +e
-    valgrind "${VG_ARGS[@]}" "$bin" all >"$log" 2>&1
+    valgrind "${VG_ARGS[@]}" "--log-file=$vg_log" "$bin" all >"$log" 2>&1
     local rc=$?
     set -e
     if [ "$rc" -ne 0 ]; then
         echo "FAIL: [$label] Valgrind exited with $rc" >&2
-        emit_ci_error "$label" "Valgrind exited with $rc" "$log"
+        emit_ci_error "$label" "Valgrind exited with $rc" "$vg_log"
         cat "$log" >&2
+        cat "$vg_log" >&2
         exit 1
     fi
-    if ! grep -q "ERROR SUMMARY: 0 errors from 0 contexts" "$log"; then
+    if ! grep -q "ERROR SUMMARY: 0 errors from 0 contexts" "$vg_log"; then
         echo "FAIL: [$label] missing clean Valgrind error summary" >&2
-        emit_ci_error "$label" "missing clean Valgrind error summary" "$log"
+        emit_ci_error "$label" "missing clean Valgrind error summary" "$vg_log"
         cat "$log" >&2
+        cat "$vg_log" >&2
         exit 1
     fi
     if [ -n "$required_backend" ] && ! grep -Fq "$required_backend" "$log"; then
         echo "FAIL: [$label] required hardware backend did not run ($required_backend)" >&2
         emit_ci_error "$label" "required hardware backend did not run ($required_backend)" "$log"
         cat "$log" >&2
+        cat "$vg_log" >&2
         exit 1
     fi
     grep -E "^timecop: (mode=|hw-features|backend-check|note:)" "$log" || true

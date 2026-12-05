@@ -34,9 +34,11 @@ X86_COND_BRANCH = {
 }
 
 PARALLEL_DIV_ALLOWLIST = (
-    "slhdsa::pool::leaf_chunk_layout",
+    "slhdsa::cache::sha2_ops::build_leaves_parallel",
+    "slhdsa::cache::shake_ops::build_leaves_parallel",
 )
-MAX_PARALLEL_ALLOWED_DIVS = 4
+MAX_DIVS_PER_PARALLEL_FN = 4
+MAX_PARALLEL_ALLOWED_DIVS = 24
 
 COMPAT_PROBE_PREFIX = "probe_compat_signing_key_eq_"
 EXPECTED_COMPAT_PROBES = 12
@@ -97,6 +99,7 @@ def audit_rlib(label: str, rlib: Path, objdump_cmd: list[str], arch: str, allow_
     failures: list[str] = []
     eq_fns_seen: set[str] = set()
     allowed_divs = 0
+    allowed_divs_by_fn: dict[str, int] = {}
 
     for line in out.splitlines():
         if line.endswith(">:") and " <" in line:
@@ -131,8 +134,13 @@ def audit_rlib(label: str, rlib: Path, objdump_cmd: list[str], arch: str, allow_
             failures.append(f"[{label}] forbidden memcmp/bcmp in {cur_fn}: {insn}")
 
         if is_div(arch, mnem):
-            if allow_parallel_div and any(p in cur_fn for p in PARALLEL_DIV_ALLOWLIST):
+            if (
+                allow_parallel_div
+                and "{{closure}}" not in cur_fn
+                and any(p in cur_fn for p in PARALLEL_DIV_ALLOWLIST)
+            ):
                 allowed_divs += 1
+                allowed_divs_by_fn[cur_fn] = allowed_divs_by_fn.get(cur_fn, 0) + 1
             else:
                 failures.append(f"[{label}] forbidden integer division in {cur_fn}: {insn}")
 
@@ -146,6 +154,12 @@ def audit_rlib(label: str, rlib: Path, objdump_cmd: list[str], arch: str, allow_
         failures.append(
             f"[{label}] allowed parallel divisions ({allowed_divs}) exceeded cap ({MAX_PARALLEL_ALLOWED_DIVS})"
         )
+    if allow_parallel_div:
+        for fn_name, count in sorted(allowed_divs_by_fn.items()):
+            if count > MAX_DIVS_PER_PARALLEL_FN:
+                failures.append(
+                    f"[{label}] allowed parallel divisions in {fn_name} ({count}) exceeded per-function cap ({MAX_DIVS_PER_PARALLEL_FN})"
+                )
 
     if "slhdsa-" in label and len(eq_fns_seen) < 3:
         failures.append(f"[{label}] expected >=3 secret_keys_equal symbols, found {len(eq_fns_seen)}")

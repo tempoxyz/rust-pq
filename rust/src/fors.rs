@@ -110,6 +110,10 @@ pub fn fors_node<const N: usize>(sk_seed: &[u8; N], i: u32, z: u32, seed: &Seed<
 
 /// Algorithm 16, `fors_sign`. `md` holds at least ceil(k·a/8) bytes.
 pub fn fors_sign<const N: usize>(p: &Params, md: &[u8], sk_seed: &[u8; N], seed: &Seed<N>, adrs: Adrs) -> Vec<u8> {
+    #[cfg(all(feature = "platform-sha2", target_arch = "x86_64", target_feature = "sse2"))]
+    if matches!(N, 24 | 32) && crate::sha256::x86::avx512_available() {
+        return wide::sign(p, md, sk_seed, seed, adrs);
+    }
     let a = p.a;
     let indices = base_2b(md, a, p.k as usize);
     let mut sig: Vec<u8> = Vec::new();

@@ -75,3 +75,34 @@ fn prepare_message<const L: usize>(
     m[size] = 0x80;
     m[L - 2..].copy_from_slice(&(((block + size) * 8) as u16).to_be_bytes());
 }
+
+/// Signs with a whole small tree: all `2^hp` leaves fill the SHA-256 lanes in
+/// one fused pass, and the authentication path and the root are read from the
+/// tree, so the caller need not recompute the root from the signature.
+pub(crate) fn sign_tree<const N: usize>(
+    p: &Params,
+    m: &[u8; N],
+    sk_seed: &[u8; N],
+    idx: u32,
+    seed: &Seed<N>,
+    adrs: Adrs,
+) -> (Vec<u8>, [u8; N]) {
+    let count = 1usize << p.hp;
+    let mut nodes = [[0u8; N]; 16];
+    if N == 16 {
+        keys::<N, 16, 640>(seed, sk_seed, adrs, 0, &mut nodes[..count]);
+    } else if N == 24 {
+        keys::<N, 8, 1280>(seed, sk_seed, adrs, 0, &mut nodes[..count]);
+    } else {
+        keys::<N, 8, 2304>(seed, sk_seed, adrs, 0, &mut nodes[..count]);
+    }
+    let mut sig = wots_sign::<N>(m, sk_seed, seed, adrs.with_type(WOTS_HASH).with_keypair(idx));
+    for level in 0..p.hp {
+        sig.extend_from_slice(&nodes[((idx >> level) ^ 1) as usize]);
+        let adr = adrs.with_type(TREE).with_word2(level + 1);
+        for j in 0..count >> (level + 1) {
+            nodes[j] = hash2(seed, &adr.with_word3(j as u32), &nodes[2 * j], &nodes[2 * j + 1]);
+        }
+    }
+    (sig, nodes[0])
+}

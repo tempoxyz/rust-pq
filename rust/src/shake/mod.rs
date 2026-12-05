@@ -17,7 +17,7 @@ macro_rules! shake_only {
 mod wots;
 mod fors;
 #[path = "../xmss.rs"]
-mod xmss;
+pub(crate) mod xmss;
 #[path = "../ht.rs"]
 mod ht;
 #[path = "../slh.rs"]

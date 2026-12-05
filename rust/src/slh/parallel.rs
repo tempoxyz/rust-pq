@@ -151,6 +151,13 @@ shake_only! {
     }
 }
 
+/// Node `index` at `height` of a stored tree of height `hp`, whose levels are
+/// consecutive from the leaves to the root.
+#[inline]
+fn stored_node<const N: usize>(tree: &[[u8; N]], hp: u32, height: u32, index: u32) -> [u8; N] {
+    tree[(1usize << (hp + 1)) - (1usize << (hp + 1 - height)) + index as usize]
+}
+
 struct XmssAuthMeta {
     slot_start: usize,
     split: u32,
@@ -226,6 +233,7 @@ pub(super) fn sign<const N: usize>(
     r: &[u8; N],
     mut tree: u64,
     mut leaf: u32,
+    cached: &[&[[u8; N]]],
 ) -> Option<Vec<u8>> {
     let threads = crate::pool::available_threads();
     if threads < 2 || p.hp == 0 {
@@ -233,6 +241,8 @@ pub(super) fn sign<const N: usize>(
     }
 
     let d = p.d as usize;
+    // The top `cached.len()` layers come from stored trees: no jobs build them.
+    let active = d.saturating_sub(cached.len());
     let hp = p.hp as usize;
     let k = p.k as usize;
     let a = p.a;
@@ -252,7 +262,7 @@ pub(super) fn sign<const N: usize>(
     let mut xmss_meta: Vec<XmssAuthMeta> = Vec::with_capacity(d * hp);
     let mut xmss_slot_count = 0usize;
 
-    for (j, &(_, index)) in layers.iter().enumerate() {
+    for (j, &(_, index)) in layers.iter().enumerate().take(active) {
         for h in 0..p.hp {
             let root_idx = (index >> h) ^ 1;
             let split = h.saturating_sub(xmss_target);
@@ -283,7 +293,7 @@ pub(super) fn sign<const N: usize>(
 
     // Signing leaf WOTS+ public keys for layers 0..d-1 so all layer roots can be
     // climbed immediately after Phase 1 and all `d` WOTS+ signatures run in parallel.
-    let leaf_pk_count = d.saturating_sub(1);
+    let leaf_pk_count = d.saturating_sub(1).min(active);
     for j in 0..leaf_pk_count {
         jobs.push(WorkItem {
             weight: 256,
@@ -717,7 +727,7 @@ pub(super) fn sign<const N: usize>(
                 }
 
                 let mut xmss_auth: Vec<[u8; N]> = Vec::with_capacity(d * hp);
-                for j in 0..d {
+                for j in 0..active {
                     let (addr, _) = layers[j];
                     let tree_addr = addr.with_type(TREE);
                     for h in 0..hp {
@@ -740,6 +750,12 @@ pub(super) fn sign<const N: usize>(
                         xmss_auth.push(node);
                     }
                 }
+                for j in active..d {
+                    let (_, index) = layers[j];
+                    for h in 0..p.hp {
+                        xmss_auth.push(stored_node(cached[j - active], p.hp, h, (index >> h) ^ 1));
+                    }
+                }
 
                 let mut roots: Vec<[u8; N]> = Vec::with_capacity(d);
                 roots.push(fors_pk_from_sig(p, &sig_fors, md, seed, fors_addr));
@@ -760,6 +776,10 @@ pub(super) fn sign<const N: usize>(
                         index = parent;
                     }
                     roots.push(node);
+                }
+                // A stored tree's root is the message of the layer above it.
+                for j in active..d.saturating_sub(1) {
+                    roots.push(stored_node(cached[j - active], p.hp, p.hp, 0));
                 }
 
                 let _ = sig_fors_cell.set(sig_fors);

@@ -22,6 +22,17 @@ pub fn ht_sign<const N: usize>(
     let mut j: u32 = 0;
     while j < p.d {
         let adrs = Adrs::new().with_layer(j).with_tree(tree);
+        sha2_only! {
+            #[cfg(all(feature = "platform-sha2", target_arch = "x86_64", target_feature = "sse2"))]
+            if let Some((s, next)) = super::xmss::sign_tree::<N>(p, &root, sk_seed, leaf, seed, adrs) {
+                root = next;
+                sig.extend_from_slice(&s);
+                leaf = (tree & ((1u64 << p.hp) - 1)) as u32;
+                tree >>= p.hp;
+                j += 1;
+                continue;
+            }
+        }
         let s = xmss_sign::<N>(p, &root, sk_seed, leaf, seed, adrs);
         root = next_message(p, j, leaf, &s, &root, seed, adrs);
         sig.extend_from_slice(&s);

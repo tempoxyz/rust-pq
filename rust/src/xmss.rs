@@ -46,6 +46,21 @@ pub fn xmss_node<const N: usize>(sk_seed: &[u8; N], i: u32, z: u32, seed: &Seed<
     }
 }
 
+sha2_only! {
+    /// A whole-tree signature and its root, where the 16-lane kernel is present
+    /// and the tree has at most 16 leaves.
+    #[cfg(all(feature = "platform-sha2", target_arch = "x86_64", target_feature = "sse2"))]
+    pub(crate) fn sign_tree<const N: usize>(
+        p: &Params, m: &[u8; N], sk_seed: &[u8; N], idx: u32, seed: &Seed<N>, adrs: Adrs,
+    ) -> Option<(Vec<u8>, [u8; N])> {
+        if matches!(N, 16 | 24 | 32) && (1..=4).contains(&p.hp) && crate::sha256::x86::avx512_available() {
+            Some(wide::sign_tree(p, m, sk_seed, idx, seed, adrs))
+        } else {
+            None
+        }
+    }
+}
+
 /// Algorithm 10, `xmss_sign`: WOTS+ signature followed by the authentication path.
 pub fn xmss_sign<const N: usize>(
     p: &Params,

@@ -215,5 +215,13 @@ done
 echo "-- ideal-compression theorems (closed signature bounds for SHA2-128s and SHA2-128f): $(grep -c "'MIdeal\." "$out/axioms.txt") checked:"
 grep -o "'MIdeal\.[A-Za-z0-9_.]*'" "$out/axioms.txt" | tr '\n' ' '; echo
 
+echo "== 5. axiom sweep: every declaration of every library, not only the headlines =="
+../scripts/axiom-sweep.sh security .:Link .:Reduction .:E2E .:Ideal .:MLink .:MReduction .:ME2E .:MIdeal \
+  ../lean:Spec ../lean:Slhdsa || { echo "FAIL: axiom sweep"; fail=1; }
+
+echo "== 6. no kernel bypass or trusted-compiler escape in any source =="
+../scripts/kernel-bypass-ban.sh Link Reduction E2E Ideal MLink MReduction ME2E MIdeal ../lean/Spec ../lean/Slhdsa \
+  || fail=1
+
 if [ $fail -eq 0 ]; then echo "CHECK PASSED"; else echo "CHECK FAILED"; fi
 exit $fail

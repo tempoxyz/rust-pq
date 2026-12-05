@@ -232,5 +232,12 @@ done
 echo "-- ideal-compression bound (SLH-DSA-SHA2-128s and SHA2-128f): $(grep -c "'MIdeal\." "$out/axioms.only") checked:"
 grep -o "'MIdeal\.[A-Za-z0-9_.]*'" "$out/axioms.only" | tr '\n' ' '; echo
 
+echo "== 5. axiom sweep: every declaration of the ../security libraries, over the hw-sha2 translation =="
+../scripts/axiom-sweep.sh security-hw ../security:Link ../security:Reduction ../security:E2E ../security:Ideal \
+  ../security:MLink ../security:MReduction ../security:ME2E ../security:MIdeal || { echo "FAIL: axiom sweep"; fail=1; }
+
+echo "== 6. no kernel bypass or trusted-compiler escape in any source =="
+../scripts/kernel-bypass-ban.sh ../security ../lean/Spec ../lean-hw || fail=1
+
 if [ $fail -eq 0 ]; then echo "CHECK PASSED"; else echo "CHECK FAILED"; fi
 exit $fail

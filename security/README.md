@@ -65,8 +65,11 @@ git -C VCVio-upstream checkout a10530a59390442437f3c69db11015c4dd437839
 (cd VCVio-upstream && lake exe cache get)      # Mathlib cache
 cd ../security
 lake build                                     # everything
-scripts/check.sh                               # generators, build, placeholder grep, 232 axiom reports
+scripts/check.sh                               # generators, build, placeholder grep, 232 axiom reports,
+                                               # axiom sweep, kernel-bypass ban
 ```
+
+Besides the headline reports, `scripts/check.sh` runs [`../scripts/axiom-sweep.sh`](../scripts/axiom-sweep.sh). It imports every module of the eight libraries and of `Spec` and `Slhdsa`, about 30,000 declarations, and fails if any of them depends on an axiom other than `propext`, `Classical.choice` or `Quot.sound`. It also runs [`../scripts/kernel-bypass-ban.sh`](../scripts/kernel-bypass-ban.sh), which rejects `debug.skipKernelTC`, `addDeclWithoutChecking`/`addDeclCore`, `ofReduceBool`/`ofReduceNat`, `implemented_by`, `extern` and `unsafe` outside comments.
 
 `scripts/check.sh` reads the single-set tree's statements from git commit `26aa3d8` (the templates of the
 ME2E generators and of the MIdeal textual check), so it needs the repository's history.

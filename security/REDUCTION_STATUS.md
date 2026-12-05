@@ -252,6 +252,7 @@ earlier version.
 | `SufChosenRandG2`, `SufChosenRand`, `SufChosenRandExternal` | SUF-CMA with the forger choosing `opt_rand` per query (phase-1 games): `CForger`, `chosenOf` (the old handler at the point mass `pure addrnd`), `g2SufC_le`, hops `stepPRFC`/`stepPRFmsgC`, `slhdsa_suf_cma_chosenRand` (same 8 terms as `slhdsa_suf_cma`); external `ext_chosen_advantage_le`, `slhdsa_pure_suf_cma_chosenRand` |
 | `SufChosenRandBytes`, `SufChosenRandEmbed`, `ME2E/ChosenRand` | chosen `opt_rand` on byte strings: games `bytesExpC` (`byteSign`/`byteVerify`) and `pureBytesExpC` (`byteSignPure`/`byteVerifyPure`), transfers `bytes_chosen_advantage_le`, `pure_bytes_chosen_advantage_le`; `bPrfCC`, `prfAdvantageC_bPrfCC`, `boundC` (PRF term in `skPrfC`), `slhdsa_suf_cma_chosenRandC`, `slhdsa_(pure_)bytes_suf_cma_chosenRand(_128s)`; resources `toInternalC_queryBound`, `bytesToTypedC_queryBound`, `pureBytesToTypedC_queryBound`, `embedC_queryBound`; the standard game as a special case, `strongAdvantage_eq_embedC` (equality); Rust `rust_security_chosenRand`, `rust_pure_security_chosenRand` at the six SHA-2 sets |
 | `SufChosenRandFinal`, `SufChosenRandResources`, `ME2E/ChosenRandFinal` | chosen `opt_rand` at the final twelve-term bounds: `bTcrArC n B` (`bTcrC` restricted to arity `n`), `brC_coll_split`, `g2SufC_le_final` (OpenPRE by `forsOpenPre_le`), `slhdsa_suf_cma_chosenRand_final_split` (`boundFinalSplitC` = `boundFinalSplit` at the `…C` adversaries), tight caps `bTcrArCT`, `bTcrArCT_advantage_eq`, `slhdsa_suf_cma_chosenRand_final` (`boundFinalC` = `boundFinalTight`), `slhdsa_pure_suf_cma_chosenRand_final`, `slhdsa_(pure_)bytes_suf_cma_chosenRand_final`, `slhdsa_sha2_128s_(pure_)bytes_suf_cma_chosenRand_final`, standard game via `embedC`: `slhdsa_suf_cma_final_via_chosenRand`; query bounds `bPrfCC_queryBound`, `bPrfMsgC_queryBound`, `bItsrC_queryBound`, `bOpenPreC_pick/find_queryBound`, `bTcrArCT_targets_eq_cap`, `bWotsC_choose_signed`, bundle `FinalResourcesC`, `final_resources_chosenRand(_128s)`; Rust `rust_(pure_)security_chosenRand_final` at the six SHA-2 sets and (`ShakeSecurity.Rust`, all six rows) the six SHAKE sets |
+| `MReduction/ShakeChosenRand` | chosen `opt_rand` over one SHAKE256 random oracle (VCVio's `shakeRomScheme` model): game `chosenScheme`/`CForger`/`chosenExp`/`chosenAdvantage` (freshness on `(M, σ)`, ignoring `opt_rand`), `CForger.RomQueryBound`; VCVio's game as the special case `shakeStrongAdvantage_eq_chosenAdvantage_embed` (equality, every `optRand`), `embed_romQueryBound`; VCVio's bounds for embedded forgers `chosenAdvantage_embed_le_securityBound(_hedged)_validatedParams`; the open target `ChosenRandRomBound` (`byteBound` for every chosen forger) and `shakeStrongAdvantage_le_of_chosenRandRomBound` |
 | `Headline` | `boundFinal`, the final theorems, `Counts`, `FinalResources`, `final_resources` |
 | `E2E/External`, `E2E/Final`, `E2E/FinalSplit` | `PureEndToEnd`; final attachments to the Rust code (unsplit; headline with split TCR terms and `tcr_split_targets_128s`) |
 
@@ -304,8 +305,17 @@ earlier version.
    own-work statements of `ResourcesFinal`/`Resources2`/`Open` (hash evaluations, draws, no eager
    table) do not cover the `…C` adversaries and the eager-table / infeasible-adversary caveat
    (item 2) applies; the linear form; a separate EUF-CMA statement; the ideal-oracle SHAKE bounds (`MReduction/ShakeIdeal.lean`, VCVio's
-   `shakeStrongAdvantage_le_securityBound(_hedged)`) are for a scheme-drawn `opt_rand` (fixed or
-   fresh uniform), not a chosen one. Query bounds (`SufChosenRandResources.lean`,
+   `shakeStrongAdvantage_le_securityBound(_hedged)`) are for a scheme-drawn `opt_rand` (any
+   distribution fixed by the public key), not a chosen one. `MReduction/ShakeChosenRand.lean`
+   states the chosen-`opt_rand` single-oracle game, proves that VCVio's game is its special case
+   (equal advantages) and that VCVio's bounds hold for chosen forgers that draw `opt_rand` from a
+   distribution fixed by `pk`. The bound for every chosen forger (`ChosenRandRomBound`, target
+   `byteBound`: the hedged improvement fails because the forger can pick `opt_rand = PK.seed`)
+   is open. It needs either VCVio's proof redone for a signer whose `opt_rand` comes from the
+   query, or a random-oracle coupling to the hedged game. That coupling costs
+   about `2 (qh + qs + 2) / 256^n` plus `qs² / 2^(8n+1)` for repeated hedged draws on one message,
+   which is not small at `n = 16`, `qs = 2^64`. Its statements are at VCVio's `shakePrimitives`, not
+   replayed at `ShakeSecurity.primitives`, and are not attached to the Rust functions. Query bounds (`SufChosenRandResources.lean`,
    `final_resources_chosenRand`): PRF `2^h'·len + qs·signReads`, `PRF_msg` `qs`, ITSR `qs`,
    openings `qs·k`, and the forger-independent first phases as in `FinalResources`.
 8. `Tables.writeBlock` uses `Exists.choose`; it occurs only in lemmas, not in any adversary.

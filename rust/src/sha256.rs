@@ -26,23 +26,32 @@ fn load_be32(data: &[u8], off: usize) -> u32 {
         | (data[off + 3] as u32)
 }
 
-/// The message schedule W[0..64] for the block at `data[off..off + 64]`.
-fn schedule(data: &[u8], off: usize) -> [u32; 64] {
+/// The first sixteen words of the message schedule, `W[0..16]`: the block at
+/// `data[off..off + 64]` read big-endian. The other words are filled by [`expand`].
+fn load_block(data: &[u8], off: usize) -> [u32; 64] {
+    // One bounds check for the block instead of one per byte.
+    let block = &data[off..off + 64];
     let mut w = [0u32; 64];
     let mut i = 0;
     while i < 16 {
-        w[i] = load_be32(data, off + 4 * i);
-        i += 1;
-    }
-    while i < 64 {
-        let x = w[i - 15];
-        let y = w[i - 2];
-        let s0 = x.rotate_right(7) ^ x.rotate_right(18) ^ (x >> 3);
-        let s1 = y.rotate_right(17) ^ y.rotate_right(19) ^ (y >> 10);
-        w[i] = w[i - 16].wrapping_add(s0).wrapping_add(w[i - 7]).wrapping_add(s1);
+        w[i] = load_be32(block, 4 * i);
         i += 1;
     }
     w
+}
+
+/// Extend the message schedule: `W[i]` for `from <= i < to`, given `W[0..from]`.
+fn expand(w: &mut [u32; 64], from: usize, to: usize) {
+    let mut i = from;
+    while i < to {
+        let x = w[i - 15];
+        let y = w[i - 2];
+        // sigma0 and sigma1, factored so that x and y need fewer register copies.
+        let s0 = (x.rotate_right(11) ^ x).rotate_right(7) ^ (x >> 3);
+        let s1 = (y.rotate_right(2) ^ y).rotate_right(17) ^ (y >> 10);
+        w[i] = w[i - 16].wrapping_add(s0).wrapping_add(w[i - 7]).wrapping_add(s1);
+        i += 1;
+    }
 }
 
 /// The SHA-256 compression function on the block at `data[off..off + 64]`.
@@ -61,10 +70,31 @@ pub fn compress(state: &[u32; 8], data: &[u8], off: usize) -> [u32; 8] {
     compress_portable(state, data, off)
 }
 
-/// The compression function in portable code, as FIPS 180-4 writes it.
+/// One round of the compression function on the working variables
+/// `(a, b, c, d, e, f, g, h)`: returns the new `e` (`d + T1`) and the new `a`
+/// (`T1 + T2`). The other six variables just shift by one place.
+#[inline(always)]
+#[allow(clippy::too_many_arguments)]
+fn round(a: u32, b: u32, c: u32, d: u32, e: u32, f: u32, g: u32, h: u32, k: u32, w: u32) -> (u32, u32) {
+    let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
+    // Ch, Sigma0 and Maj in equivalent forms with fewer operations or register
+    // copies; `a ^ b` is the next round's `b ^ c`, so it is computed once.
+    let ch = g ^ (e & (f ^ g));
+    let t1 = h.wrapping_add(s1).wrapping_add(ch).wrapping_add(k).wrapping_add(w);
+    let s0 = ((a.rotate_right(9) ^ a).rotate_right(11) ^ a).rotate_right(2);
+    let maj = b ^ ((a ^ b) & (b ^ c));
+    let t2 = s0.wrapping_add(maj);
+    (d.wrapping_add(t1), t1.wrapping_add(t2))
+}
+
+/// The compression function in portable code, as FIPS 180-4 writes it, eight
+/// rounds per iteration so that the working variables rotate by renaming
+/// instead of by moves. The message schedule is extended as the rounds go,
+/// sixteen words ahead of the rounds that read them, so that its work
+/// overlaps with theirs.
 #[inline]
 pub fn compress_portable(state: &[u32; 8], data: &[u8], off: usize) -> [u32; 8] {
-    let w = schedule(data, off);
+    let mut w = load_block(data, off);
     let mut a = state[0];
     let mut b = state[1];
     let mut c = state[2];
@@ -75,21 +105,26 @@ pub fn compress_portable(state: &[u32; 8], data: &[u8], off: usize) -> [u32; 8] 
     let mut h = state[7];
     let mut i = 0;
     while i < 64 {
-        let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
-        let ch = (e & f) ^ (!e & g);
-        let t1 = h.wrapping_add(s1).wrapping_add(ch).wrapping_add(K[i]).wrapping_add(w[i]);
-        let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
-        let maj = (a & b) ^ (a & c) ^ (b & c);
-        let t2 = s0.wrapping_add(maj);
-        h = g;
-        g = f;
-        f = e;
-        e = d.wrapping_add(t1);
-        d = c;
-        c = b;
-        b = a;
-        a = t1.wrapping_add(t2);
-        i += 1;
+        let (e1, a1) = round(a, b, c, d, e, f, g, h, K[i], w[i]);
+        let (e2, a2) = round(a1, a, b, c, e1, e, f, g, K[i + 1], w[i + 1]);
+        let (e3, a3) = round(a2, a1, a, b, e2, e1, e, f, K[i + 2], w[i + 2]);
+        let (e4, a4) = round(a3, a2, a1, a, e3, e2, e1, e, K[i + 3], w[i + 3]);
+        let (e5, a5) = round(a4, a3, a2, a1, e4, e3, e2, e1, K[i + 4], w[i + 4]);
+        let (e6, a6) = round(a5, a4, a3, a2, e5, e4, e3, e2, K[i + 5], w[i + 5]);
+        let (e7, a7) = round(a6, a5, a4, a3, e6, e5, e4, e3, K[i + 6], w[i + 6]);
+        let (e8, a8) = round(a7, a6, a5, a4, e7, e6, e5, e4, K[i + 7], w[i + 7]);
+        a = a8;
+        b = a7;
+        c = a6;
+        d = a5;
+        e = e8;
+        f = e7;
+        g = e6;
+        h = e5;
+        if i + 16 < 64 {
+            expand(&mut w, i + 16, i + 24);
+        }
+        i += 8;
     }
     [
         state[0].wrapping_add(a),

@@ -1,5 +1,6 @@
 import Ct.Funs
 import Ct.Tactic
+import Ct.Util
 
 /-! Equal branch and memory-access traces for arbitrary Keccak-f[1600] inputs. -/
 

@@ -43,20 +43,6 @@ abbrev const_oid.db.generated.fips205.ID_SLH_DSA_SHAKE_192_F := Result.ok (slhOi
 abbrev const_oid.db.generated.fips205.ID_SLH_DSA_SHAKE_256_S := Result.ok (slhOid 30#u8)
 abbrev const_oid.db.generated.fips205.ID_SLH_DSA_SHAKE_256_F := Result.ok (slhOid 31#u8)
 
-/-- Functional effect of overwriting a value in the zeroize crate. -/
-def zeroize.Zeroize.Blanket.zeroize {Z : Type} (z : zeroize.DefaultIsZeroes Z) (_ : Z) :
-    Result Z := z.coredefaultDefaultInst.default
-
-def Slice.Insts.ZeroizeZeroize.zeroize {Z : Type} (z : zeroize.DefaultIsZeroes Z)
-    (s : Slice Z) : Result (Slice Z) := do
-  let value ← z.coredefaultDefaultInst.default
-  ok (Slice.from (List.replicate s.val.length value) (by simpa using s.property))
-
-def Array.Insts.ZeroizeZeroize.zeroize {Z : Type} {N : Usize} (z : zeroize.Zeroize Z)
-    (a : Std.Array Z N) : Result (Std.Array Z N) := do
-  let xs ← List.mapM_with_length z.zeroize a.val
-  ok (Std.Array.from xs.val (xs.property.trans a.property))
-
 abbrev slhdsa.sets.sha2_128s.params.N := Result.ok _root_.slhdsa.sets.sha2_128s.params.N
 abbrev slhdsa.sets.sha2_128s.params.PARAMS := Result.ok _root_.slhdsa.sets.sha2_128s.params.PARAMS
 abbrev slhdsa.sets.sha2_128s.PKCS8_PREFIX := Result.ok _root_.slhdsa.sets.sha2_128s.PKCS8_PREFIX

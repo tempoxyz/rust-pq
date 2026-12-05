@@ -66,6 +66,24 @@ elab "ct_facts" : tactic => withMainContext do
       catch _ => pure ()
   replaceMainGoal [g]
 
+/-- [api-hardening] The facts of `get` / `get_mut` results (whether `some`, lengths), added
+only where a `match` on an `Option` is stepped (kept out of `ct_facts`, which every side
+condition runs). -/
+elab "ct_facts_get" : tactic => withMainContext do
+  let facts := [``Ct.Facts.get_usize_ok, ``Ct.Facts.get_range_ok, ``Ct.Facts.get_range_from_ok,
+    ``Ct.Facts.get_mut_range_ok, ``Ct.Facts.get_mut_usize_ok]
+  let mut g ← getMainGoal
+  for ld in ← getLCtx do
+    if ld.isImplementationDetail then continue
+    for F in facts do
+      try
+        let e ← mkAppM F #[ld.toExpr]
+        let t ← inferType e
+        let (_, g') ← (← g.assert (← mkFreshUserName `fact) t e).intro1P
+        g := g'
+      catch _ => pure ()
+  replaceMainGoal [g]
+
 /-- Discharge a side condition (equality of public values, of traces, of tests). -/
 macro "ct_side" : tactic => `(tactic| first
   | rfl
@@ -180,6 +198,10 @@ macro "ct_step" : tactic => `(tactic| first
   | (with_reducible refine Rel.bind_pure ?_)
   | (with_reducible refine Rel.cond (by ct_side) (fun _ _ => ?_) (fun _ _ => ?_))
   | (with_reducible refine Rel.cond ?_ (fun _ _ => ?_) (fun _ _ => ?_))
+  -- [api-hardening] a `match` on an `Option` (the results of `get`, `checked_*`)
+  | (with_reducible refine Rel.matchOpt ?_ (fun _ _ => ?_) (fun _ _ _ _ => ?_)
+     on_goal 1 => (ct_facts_get; (first | (simp_all; done) | (simp_all [Aeneas.Std.Array.to_slice_mut]; done) | skip))
+     all_goals try ct_clean)
   | (with_reducible refine Rel.pure ?_)
   | (with_reducible refine Rel.mono (Rel.prim (by ct_side)) (fun _ _ _ => ?_); try ct_clean)
   | (with_reducible refine Rel.mono (Rel.prim ?_) (fun _ _ _ => ?_); try ct_clean)
@@ -190,5 +212,13 @@ macro "ct_step" : tactic => `(tactic| first
 
 /-- Repeat `ct_step` on all goals. -/
 macro "ct_steps" : tactic => `(tactic| repeat' ct_step)
+
+/-- [api-hardening] `ct_steps`, except that a `match` on an `Option` whose result is bound
+(`let x ← match o with …`, e.g. writing through a `get_mut` window) is related by `R` rather than
+by the trivial relation: its arms are stepped with postcondition `R`, and the continuation gets
+`R` on the two results. -/
+macro "ct_steps_rel" R:term : tactic => `(tactic| repeat' (first
+  | (with_reducible refine Rel.bind (m := Leak.matchOpt _ _ _) (R := $R) ?_ (fun _ _ _ => ?_))
+  | ct_step))
 
 end Ct

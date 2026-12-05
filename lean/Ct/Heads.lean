@@ -218,6 +218,49 @@ theorem array_range_index_mut_ok {α : Type} {N : Usize} {a : Array α N}
     simp [Array.to_slice]
   · simp at h
 
+/-- [api-hardening] `s.get_mut(i)`: the element, and the back function (unchanged on `none`,
+a write at `i` on `some`). -/
+theorem slice_get_mut_usize_ok {α : Type} [Inhabited α] {s : Slice α} {i : Usize}
+    {p : Option α × (Option α → Slice α)}
+    (h : core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice α) s i = .ok p) :
+    (∀ x, p.1 = some x → x = s.val[i.val]! ∧ i.val < s.length) ∧ (p.2 none).val = s.val ∧
+      ∀ y, (p.2 (some y)).val = s.val.set i.val y := by
+  simp only [core.slice.Slice.get_mut, core.slice.index.SliceIndexUsizeSlice, Result.ok.injEq] at h
+  subst h
+  refine ⟨fun x hx => ?_, ?_, fun y => ?_⟩
+  rotate_left
+  · simp only [Slice.set_opt_val_eq]
+    generalize s.val = l; generalize i.val = n
+    induction l generalizing n with
+    | nil => simp
+    | cons hd tl ih => cases n <;> simp_all [List.set_opt]
+  · simp only [Slice.set_opt_val_eq]
+    generalize s.val = l; generalize i.val = n
+    induction l generalizing n with
+    | nil => simp
+    | cons hd tl ih => cases n <;> simp_all [List.set_opt]
+  simp only [Slice.getElem?_Usize_eq, List.getElem?_eq_some_iff] at hx
+  obtain ⟨hi, rfl⟩ := hx
+  exact ⟨by rw [List.getElem!_eq_getElem?_getD, List.getElem?_eq_getElem hi]; rfl, hi⟩
+
+/-- [api-hardening] `s.get_mut(a..b)`: the window, and the back function (unchanged on `none`,
+the window written back on `some` of the right length). -/
+theorem slice_get_mut_range_ok {α : Type} {s : Slice α} {r : core.ops.range.Range Usize}
+    {p : Option (Slice α) × (Option (Slice α) → Slice α)}
+    (h : core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice α) s r = .ok p) :
+    (∀ x, p.1 = some x → x.val = s.val.slice r.start.val r.end.val) ∧ (p.2 none).val = s.val ∧
+      ∀ x y, p.1 = some x → (p.2 (some y)).val =
+        if y.length = r.end.val - r.start.val then s.val.setSlice! r.start.val y.val else s.val := by
+  simp only [core.slice.Slice.get_mut, core.slice.index.SliceIndexRangeUsizeSlice,
+    core.slice.index.SliceIndexRangeUsizeSlice.get_mut] at h
+  split at h
+  · simp only [Result.ok.injEq] at h; subst h
+    refine ⟨fun x hx => ?_, rfl, fun _ y _ => ?_⟩
+    · simp only [Option.some.injEq] at hx; subst hx; simp
+    · dsimp only; split <;> simp_all
+  · simp only [Result.ok.injEq] at h; subst h
+    exact ⟨fun x hx => by simp at hx, rfl, fun _ _ hx => by simp at hx⟩
+
 theorem from_slice_val {α : Type} {n : Usize} (a : Array α n) (s : Slice α) :
     (Array.from_slice a s).val = if s.val.length = n.val then s.val else a.val := by
   unfold Array.from_slice
@@ -234,13 +277,87 @@ theorem from_slice {n : Usize} {a a' : Array Block n}
   · exact hs
   · exact h
 
+/-- [api-hardening] Writing back through `get_mut(i)` on `to_slice_mut` of two block arrays with
+the same heads: nothing written, a block with the same head written, or the borrowed block
+with the same byte set (`j`, any position) written. -/
+theorem get_mut_back {n : Usize} {a a' : Array Block n} {i : Usize} {o o' : Option Block}
+    {back back' : Option Block → Slice Block} (h : HeadsEq a.val a'.val)
+    (hp : core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Block)
+      (Array.to_slice_mut a).1 i = .ok (o, back))
+    (hp' : core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Block)
+      (Array.to_slice_mut a').1 i = .ok (o', back')) :
+    HeadsEq (Array.from_slice a (back none)).val (Array.from_slice a' (back' none)).val ∧
+    (∀ x x', HeadEq x x' →
+      HeadsEq (Array.from_slice a (back (some x))).val (Array.from_slice a' (back' (some x'))).val) ∧
+    (∀ x x' y y' (j : Nat) (z : U8), o = some y → o' = some y' → x.val = y.val.set j z →
+      x'.val = y'.val.set j z →
+      HeadsEq (Array.from_slice a (back (some x))).val (Array.from_slice a' (back' (some x'))).val) := by
+  obtain ⟨h1, h2, h3⟩ := slice_get_mut_usize_ok hp
+  obtain ⟨h1', h2', h3'⟩ := slice_get_mut_usize_ok hp'
+  have hs : (Array.to_slice_mut a).1.val = a.val := by simp [Array.to_slice_mut]
+  have hs' : (Array.to_slice_mut a').1.val = a'.val := by simp [Array.to_slice_mut]
+  simp only [hs, hs'] at h1 h2 h3 h1' h2' h3'
+  refine ⟨from_slice h ?_, fun x x' hx => from_slice h ?_, fun x x' y y' j z hy hy' hx hx' =>
+    from_slice h ?_⟩
+  · unfold HeadsEq; rw [h2, h2']; exact h
+  · unfold HeadsEq; rw [h3, h3']; exact set _ h hx
+  · unfold HeadsEq; rw [h3, h3']
+    obtain ⟨e, -⟩ := h1 y hy
+    obtain ⟨e', -⟩ := h1' y' hy'
+    exact set_byte h i.val j z (by rw [hx, e]) (by rw [hx', e'])
+
+/-- [api-hardening] Writing back through `get_mut(a..b)` on `to_slice_mut` of two block arrays
+with the same heads: nothing written, or windows with the same heads written. -/
+theorem get_mut_range_back {n : Usize} {a a' : Array Block n} {r : core.ops.range.Range Usize}
+    {o o' : Option (Slice Block)} {back back' : Option (Slice Block) → Slice Block}
+    (h : HeadsEq a.val a'.val)
+    (hp : core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice Block)
+      (Array.to_slice_mut a).1 r = .ok (o, back))
+    (hp' : core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice Block)
+      (Array.to_slice_mut a').1 r = .ok (o', back')) :
+    HeadsEq (Array.from_slice a (back none)).val (Array.from_slice a' (back' none)).val ∧
+    (∀ x x' y y', o = some y → o' = some y' → HeadsEq x.val x'.val →
+      HeadsEq (Array.from_slice a (back (some x))).val (Array.from_slice a' (back' (some x'))).val) := by
+  obtain ⟨-, h2, h3⟩ := slice_get_mut_range_ok hp
+  obtain ⟨-, h2', h3'⟩ := slice_get_mut_range_ok hp'
+  have hs : (Array.to_slice_mut a).1.val = a.val := by simp [Array.to_slice_mut]
+  have hs' : (Array.to_slice_mut a').1.val = a'.val := by simp [Array.to_slice_mut]
+  simp only [hs, hs'] at h2 h3 h2' h3'
+  refine ⟨from_slice h ?_, fun x x' y y' hy hy' hx => from_slice h ?_⟩
+  · unfold HeadsEq; rw [h2, h2']; exact h
+  · unfold HeadsEq at hx ⊢
+    rw [h3 y x hy, h3' y' x' hy']
+    have hl : x.length = x'.length := slice_length_eq hx
+    rw [hl]
+    split
+    · exact setSlice _ h hx
+    · exact h
+
+/-- [api-hardening] The windows borrowed by `get_mut(a..b)` from two block arrays with the same
+heads have the same heads. -/
+theorem get_mut_range_window {n : Usize} {a a' : Array Block n} {r : core.ops.range.Range Usize}
+    {x x' : Slice Block} {back back' : Option (Slice Block) → Slice Block}
+    (h : HeadsEq a.val a'.val)
+    (hp : core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice Block)
+      (Array.to_slice_mut a).1 r = .ok (some x, back))
+    (hp' : core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice Block)
+      (Array.to_slice_mut a').1 r = .ok (some x', back')) :
+    HeadsEq x.val x'.val := by
+  obtain ⟨h1, -, -⟩ := slice_get_mut_range_ok hp
+  obtain ⟨h1', -, -⟩ := slice_get_mut_range_ok hp'
+  have hs : (Array.to_slice_mut a).1.val = a.val := by simp [Array.to_slice_mut]
+  have hs' : (Array.to_slice_mut a').1.val = a'.val := by simp [Array.to_slice_mut]
+  rw [h1 x rfl, h1' x' rfl, hs, hs']
+  exact slice _ _ h
+
 /-- Forward facts on the values of successful primitives: for each hypothesis
 `prim args = ok r` about an update, an indexing or a range borrow, add the equation for the
 value of `r` (and of its back function). -/
 elab "heads_facts" : tactic => Lean.Elab.Tactic.withMainContext do
   let facts := [``Ct.Heads.array_update_ok, ``Ct.Heads.array_range_index_mut_ok,
     ``Ct.Heads.array_index_mut_ok, ``Ct.Heads.slice_index_mut_ok, ``Ct.Heads.slice_index_ok,
-    ``Ct.Heads.array_index_ok, ``Ct.Facts.copy_ok]
+    ``Ct.Heads.array_index_ok, ``Ct.Facts.copy_ok,
+    ``Ct.Heads.slice_get_mut_usize_ok, ``Ct.Heads.slice_get_mut_range_ok]
   let mut g ← Lean.Elab.Tactic.getMainGoal
   for ld in ← Lean.getLCtx do
     if ld.isImplementationDetail then continue
@@ -270,6 +387,7 @@ macro "heads_core" : tactic => `(tactic| (
   heads_facts
   ct_facts
   try simp only [Aeneas.Std.Slice.set_val_eq, Aeneas.Std.Array.set_val_eq, *]
+  try simp only [Aeneas.Std.Array.to_slice_mut, Aeneas.Std.Array.val_to_slice] at *
   try simp (disch := heads_disch) only
     [Ct.head, List.set_set, Ct.Heads.heads_set, Ct.Heads.set_head_self, Ct.Heads.head_set,
       Ct.Heads.head_setSlice, List.set_getElem!_eq, List.length_set, Aeneas.Std.Array.set_val_eq,
@@ -287,10 +405,20 @@ theorem setSlice' {l l' m m' : List Block} (i : Nat) (h : HeadsEq l l') (hm : He
 macro "heads_range" : tactic => `(tactic| (
   try simp only [Ct.Leak.erase_prim, Ct.Facts.erase_liftM] at *
   heads_facts
+  try simp only [Aeneas.Std.Array.to_slice_mut, Aeneas.Std.Array.val_to_slice] at *
   simp only [*]
   first
     | (apply Ct.Heads.slice'; assumption)
     | (apply Ct.Heads.setSlice' <;> assumption)))
+
+/-- [api-hardening] Close `HeadsEq` after writing back through `get_mut(i)` (`get_mut_back`). -/
+macro "heads_getmut" : tactic => `(tactic| first
+  | exact (Ct.Heads.get_mut_back ‹_› ‹_› ‹_›).1
+  | exact (Ct.Heads.get_mut_range_back ‹_› ‹_› ‹_›).1
+  | exact Ct.Heads.get_mut_range_window ‹_› ‹_› ‹_›
+  | exact (Ct.Heads.get_mut_range_back ‹_› ‹_› ‹_›).2 _ _ _ _ rfl rfl ‹_›
+  | exact (Ct.Heads.get_mut_back ‹_› ‹_› ‹_›).2.1 _ _ ‹_›
+  | (heads_facts; exact (Ct.Heads.get_mut_back ‹_› ‹_› ‹_›).2.2 _ _ _ _ _ _ rfl rfl ‹_› ‹_›))
 
 /-- Close a goal `HeadsEq _ _` or `HeadEq _ _` (see `heads_core`), also through the back
 function of `to_slice_mut`. -/
@@ -308,6 +436,8 @@ intermediate relation `HeadsEq` (instead of the trivial one), so that the heads 
 macro "ct_step_h" : tactic => `(tactic| first
   | (with_reducible refine Rel.bind_refl (fun _ _ => ?_))
   | (with_reducible refine Rel.bind (m := Ct.Leak.cond _ _ _) (R := fun (x y : Aeneas.Std.Array Ct.Block _) => Ct.HeadsEq x.val y.val) ?_ (fun _ _ _ => ?_))
+  | (with_reducible refine Rel.bind (m := Ct.Leak.matchOpt _ _ _) (R := fun (x y : Aeneas.Std.Array Ct.Block _) => Ct.HeadsEq x.val y.val) ?_ (fun _ _ _ => ?_))
+  | (with_reducible refine Rel.bind (m := Ct.Leak.matchOpt _ _ _) (R := fun (x y : _ × Aeneas.Std.Array Ct.Block _) => Ct.HeadsEq x.2.val y.2.val) ?_ (fun _ _ _ => ?_))
   | ct_step)
 
 macro "ct_steps_h" : tactic => `(tactic| repeat' ct_step_h)

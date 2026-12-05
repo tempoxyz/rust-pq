@@ -14,11 +14,17 @@ of arrays mutably). It is instrumented exactly like its read-only counterpart
 |---------------------------------------------|----------------------------------------|
 | `core.slice.index.Slice.index_mut inst s r` | `inst`'s event on `s` (`range`/`index`)|
 | `massert c` (Aeneas's `assert!`)            | `branch (decide c)`                    |
+| `core.result.Result.expect inst r msg`      | `branch` (whether `r` is `Ok`)         |
+| `core.option.Option.expect o msg`           | `branch o.isSome`                      |
 
 `massert` (added 2026-11-22, for the `assert!`s of `rust/src/adapter.rs`, which check the
 lengths of a randomizer and of seeds) is the entry of the `hw-sha2` build's model
 (`../lean-hw/Ct/ModelBuild.lean`, from the single-set tree), unchanged: an `if` that panics,
 recorded as a branch.
+
+`Result::expect` and `Option::expect` (added for the api-hardening branch, which replaced
+`unwrap_or` fallbacks by `expect` where a precondition makes the failure unreachable) are
+recorded the same way: a match that panics on `Err`/`None`, whose outcome is a branch event.
 -/
 
 open Aeneas Aeneas.Std
@@ -36,12 +42,23 @@ abbrev core.slice.index.Slice.index_mut {T I Output : Type _}
 abbrev massert (c : Prop) [Decidable c] : Ct.Leak Unit :=
   Leak.prim [.branch (decide c)] (Aeneas.Std.massert c)
 
+/-- `r.expect(msg)`: panics on `Err`; whether `r` is `Ok` is recorded as a branch. -/
+abbrev core.result.Result.expect {T E : Type} (inst : Aeneas.Std.core.fmt.Debug E)
+    (r : Aeneas.Std.core.result.Result T E) (msg : Aeneas.Std.Str) : Ct.Leak T :=
+  Leak.prim [.branch (match r with | .Ok _ => true | .Err _ => false)]
+    (Aeneas.Std.core.result.Result.expect inst r msg)
+
+/-- `o.expect(msg)`: panics on `None`; whether `o` is `Some` is recorded as a branch. -/
+abbrev core.option.Option.expect {T : Type} (o : Option T) (msg : Aeneas.Std.Str) : Ct.Leak T :=
+  Leak.prim [.branch o.isSome] (Aeneas.Std.core.option.Option.expect o msg)
+
 end slhdsa_leak
 
 namespace Ct.Build
 
 /-- The instrumented primitives of this build beyond those of `Ct/Model.lean`. -/
 def modelConsts : List Lean.Name :=
-  [``slhdsa_leak.core.slice.index.Slice.index_mut, ``slhdsa_leak.massert]
+  [``slhdsa_leak.core.slice.index.Slice.index_mut, ``slhdsa_leak.massert,
+   ``slhdsa_leak.core.result.Result.expect, ``slhdsa_leak.core.option.Option.expect]
 
 end Ct.Build

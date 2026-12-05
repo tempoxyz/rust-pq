@@ -30,6 +30,7 @@ import Ct.Sim
 import Ct.SignFacts
 import Ct.Sign
 import Ct.Theorems
+import Ct.Util
 import Ct.Encoding
 import Ct.ShakeEncoding
 import Ct.ShakeSets

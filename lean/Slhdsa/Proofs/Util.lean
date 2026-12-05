@@ -17,19 +17,36 @@ theorem util_extend_from_slice_u8_spec (v : alloc.vec.Vec U8) (s : Slice U8)
   intro l hl
   simp [hl]
 
+/-- `set_block dst i src` writes `src` as the `i`-th `N`-byte block of `dst`. -/
+@[step]
+theorem set_block_spec {N : Usize} (dst : Slice U8) (i : Usize) (src : Array U8 N)
+    (h : (i.val + 1) * N.val ≤ dst.length) :
+    util.set_block dst i src ⦃ r => r.val = dst.val.setSlice! (i.val * N.val) src.val ∧
+      r.length = dst.length ⦄ := by
+  unfold util.set_block
+  have hmul : (i.val + 1) * N.val = i.val * N.val + N.val := by rw [Nat.add_mul, Nat.one_mul]
+  have hs : dst.length ≤ Usize.max := by scalar_tac
+  let* ⟨ off, off_post ⟩ ← Usize.mul_spec
+  simp only [lift, bind_ok]
+  have := copy_at_spec dst off (Array.to_slice src)
+    (by rw [off_post]; have : (Array.to_slice src).length = N.val := by simp
+        omega)
+  apply WP.spec_mono this
+  intro r ⟨h1, h2⟩
+  exact ⟨by rw [h1, off_post]; simp, h2⟩
+
 @[step]
 theorem block_spec (N : Usize) (s : Slice U8) (i : Usize) (h : (i.val + 1) * N.val ≤ s.length) :
     util.block N s i ⦃ r => r.val = (s.val.drop (i.val * N.val)).take N.val ⦄ := by
   unfold util.block
-  have hmul : (i.val + 1) * N.val = i.val * N.val + N.val := by
-    rw [Nat.add_mul, Nat.one_mul]
+  have hmul : (i.val + 1) * N.val = i.val * N.val + N.val := by rw [Nat.add_mul, Nat.one_mul]
   have hs : s.length ≤ Usize.max := by scalar_tac
-  step*
-  · simp only [Slice.length, s1_post, Array.repeat_val, List.length_replicate]; scalar_tac
-  · have hv : (Array.from_slice (Array.repeat N 0#u8) s2).val = s2.val :=
-      Array.from_slice_val _ _ (by scalar_tac)
-    simp only [to_slice_mut_back_post, s3_post, hv, s2_post, i2_post, i1_post]
-    simp [List.slice]
+  let* ⟨ off, off_post ⟩ ← Usize.mul_spec
+  have := array_at_spec N s off (by rw [off_post]; omega)
+  apply WP.spec_mono this
+  intro r hr
+  rw [hr, off_post]
+  simp [List.slice]
 
 /-- `block_spec` in the specification's terms. -/
 theorem bytes_block (p : Spec.Params) (s r : List U8) (i : Nat)
@@ -46,60 +63,15 @@ theorem bytes_inj (l l' : List U8) : bytes l = bytes l' ↔ l = l' := by
     exact U8.bv_eq_imp_eq _ _ hab
   · rintro rfl; rfl
 
-theorem bytes_eq_loop_spec (x y : Slice U8) (hlen : x.length = y.length) :
-    util.bytes_eq_loop x y 0#u8 0#usize ⦃ r => (r = 0#u8 ↔ x.val = y.val) ⦄ := by
-  unfold util.bytes_eq_loop
-  apply loop.spec_decr_nat (measure := fun (p : U8 × Usize) => x.length - p.2.val)
-    (inv := fun p => p.2.val ≤ x.length ∧
-      (p.1.bv = 0#8 ↔ x.val.take p.2.val = y.val.take p.2.val))
-  · rintro ⟨diff, i⟩ ⟨hi, hinv⟩
-    simp only [util.bytes_eq_loop.body]
-    simp only at hi hinv
-    step*
-    · have hx : i.val < x.val.length := by scalar_tac
-      have hy : i.val < y.val.length := by scalar_tac
-      refine ⟨by scalar_tac, ?_, by scalar_tac⟩
-      have hd : diff1.bv = diff.bv ||| ((x.val)[i.val].bv ^^^ (y.val)[i.val].bv) := by
-        simp [diff1_post1, i4_post1, i2_post, i3_post]
-      rw [hd, i5_post, List.take_succ_eq_append_getElem hx, List.take_succ_eq_append_getElem hy,
-        BitVec.or_eq_zero_iff, BitVec.xor_eq_zero_iff, hinv]
-      constructor
-      · rintro ⟨h1, h2⟩
-        rw [h1, U8.bv_eq_imp_eq _ _ h2]
-      · intro h
-        have h' := List.append_inj h (by simp; omega)
-        exact ⟨h'.1, by simpa using congrArg UScalar.bv (List.singleton_inj.1 h'.2)⟩
-    · have h1 : x.val.take i.val = x.val := List.take_of_length_le (by scalar_tac)
-      have h2 : y.val.take i.val = y.val := List.take_of_length_le (by scalar_tac)
-      rw [h1, h2] at hinv
-      rw [← hinv]
-      constructor
-      · rintro rfl; rfl
-      · intro h; exact U8.bv_eq_imp_eq _ _ h
-  · exact ⟨by scalar_tac, by simp⟩
-
 @[step]
 theorem bytes_eq_spec (x y : Slice U8) :
     util.bytes_eq x y ⦃ r => r = (bytes x.val == bytes y.val) ⦄ := by
   unfold util.bytes_eq
-  by_cases hlen : x.length = y.length
-  · have hl := bytes_eq_loop_spec x y hlen
-    have hne : ¬ (Slice.len x != Slice.len y) = true := by
-      simp; scalar_tac
-    simp only [hne, Bool.false_eq_true, ↓reduceIte]
-    step with hl
-    by_cases hxy : x.val = y.val
-    · simp [diff_post.2 hxy, hxy]
-    · have h1 : ¬ diff = 0#u8 := fun h => hxy (diff_post.1 h)
-      have h2 : ¬ bytes x.val = bytes y.val := fun h => hxy ((bytes_inj _ _).1 h)
-      simp [h1, h2]
-  · have hne : (Slice.len x != Slice.len y) = true := by
-      simp; scalar_tac
-    simp only [hne, ↓reduceIte]
-    have h2 : ¬ bytes x.val = bytes y.val := fun h => hlen (by
-      have := congrArg List.length h
-      simpa using this)
-    simp [h2]
+  simp [Slice.Insts.CtutilsTraitsCt_eqCtEqSlice.ct_eq_u8_eq, ctutils.choice.Choice.to_bool_eq]
+  by_cases h : x.val = y.val
+  · simp [h]
+  · have hb : bytes x.val ≠ bytes y.val := fun heq => h ((bytes_inj _ _).1 heq)
+    simp [h, hb]
 
 theorem toInt_snoc (l : Spec.Bytes) (b : Spec.Byte) :
     Spec.toInt (l ++ [b]) = 256 * Spec.toInt l + b.toNat := by
@@ -141,7 +113,7 @@ theorem to_int_loop_spec (x : Slice U8) (total : U64) (i : Usize) (h : x.length 
       have key : total1.val = 256 * total.val + ((x.val)[i.val]).val := by
         have e1 := shl8_or_eq total.bv ((x.val)[i.val]).bv htt
         have h2 : total1.bv = total.bv <<< 8 ||| BitVec.setWidth 64 ((x.val)[i.val]).bv := by
-          simp [total1_post1, i2_post1, i4_post, i3_post]
+          simp [total1_post1, i2_post1, i4_post1, i3_post]
         rw [← h2] at e1
         simpa using e1
       have hb : ((x.val)[i.val]).val < 256 := by scalar_tac
@@ -231,7 +203,7 @@ theorem base_2b_inner_spec (x : Slice U8) (b : U32) (input : Usize) (bits total 
       · rw [hf, fill_step _ _ _ _ _ hbl, bytes_getElem! _ _ hlt, input1_post, bits1_post]
       · have e1 := shl8_or_eq32 total.bv ((x.val)[input.val]).bv T' (by simpa using ht)
         have h2 : total1.bv = total.bv <<< 8 ||| BitVec.setWidth 32 ((x.val)[input.val]).bv := by
-          simp [total1_post1, i_post1, i2_post, i1_post]
+          simp [total1_post1, i_post1, i2_post1, i1_post]
         rw [← h2] at e1
         simpa using e1
     · have hbl : ¬ bits.val < b.val := by scalar_tac

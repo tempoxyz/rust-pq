@@ -44,7 +44,18 @@ attribute [ct_erase] Aeneas.Std.lift
     (@HMod.hMod _ _ _ slhdsa_leak.instHModUScalarLeak x y).erase =
       @HMod.hMod _ _ _ Aeneas.Std.instHModUScalarResult x y :=
   Leak.erase_prim _ _
-attribute [ct_erase] slhdsa_leak.core.clone.Clone.erase slhdsa_leak.core.marker.Copy.erase
+attribute [ct_erase] slhdsa_leak.core.clone.Clone.erase slhdsa_leak.core.marker.Copy.erase slhdsa_leak.core.ops.drop.Drop.erase
+
+/-- Close `leak = source` once both sides are `bind` chains differing only in how they match on
+an `Option` (the leak side has `Option.rec` from `Leak.erase_matchOpt`, the source its own
+matcher): case on each bound value and on each source `match`, down the chain. -/
+syntax "ct_opt_close" : tactic
+macro_rules
+  | `(tactic| ct_opt_close) => `(tactic| first
+      | rfl
+      | (refine bind_congr_ok fun x _ => ?_; (try cases x) <;> (try dsimp only) <;> ct_opt_close)
+      | (split <;> (try dsimp only) <;> ct_opt_close)
+      | ((cases ‹Option _›) <;> (try dsimp only) <;> ct_opt_close))
 
 /-- The uniform erasure tactic: unfold both definitions, push `erase` inwards, and use the
 erasure theorems of the callees. -/
@@ -56,10 +67,10 @@ macro_rules
       try rfl
       -- a `match` on the `Option` just bound (`Leak.erase_matchOpt` gives `Option.rec`, the
       -- source its own matcher, which `rfl` does not unfold)
-      try (refine bind_congr_ok fun x _ => ?_; cases x <;> rfl)))
+      try ct_opt_close))
 
 /-- Erasure of the two recursive functions (`fors_node`, `xmss_node`, recursion on the height `z`,
-which decreases by the checked `z - 1`): strong induction on `z.val`. (In this tree both take the
+which decreases by `z - 1`, checked or saturating): strong induction on `z.val`. (In this tree both take the
 hash length `N` first.) -/
 syntax "ct_erase_rec_tac" ident ident : tactic
 macro_rules
@@ -73,9 +84,55 @@ macro_rules
         try (refine bind_congr_ok fun _ _ => bind_congr_ok fun _ _ => ?_)
         split_ifs
         · rfl
-        · refine bind_congr_ok fun i1 _ => bind_congr_ok fun i2 h2 => ?_
-          have h2' := Ct.Arith.sub_ok h2
-          simp only [ih i2.val (by simp at h2'; omega) _ i2 rfl]))
+        · first
+          -- checked `z - 1`
+          | (refine bind_congr_ok fun i1 _ => bind_congr_ok fun i2 h2 => ?_
+             have h2' := Ct.Arith.sub_ok h2
+             simp only [ih i2.val (by simp at h2'; omega) _ i2 rfl])
+          -- `z.saturating_sub(1)`, which is `z - 1` since `z ≠ 0`
+          | (simp only [bind_ok, bind_tc_ok]
+             have hlt : (core.num.U32.saturating_sub z 1#u32).val < n := by
+               simp only [core.num.U32.saturating_sub, UScalar.saturating_sub_val]; scalar_tac
+             simp only [ih _ hlt _ _ rfl])))
+
+/-- Erasure of `signing_key_from_checked`: two nested `get_mut` windows, each matched on its
+`Option`, with the key generation inside. Inline the `Result.ok` binds and tuple patterns, then
+case on each window and on the generated pair. -/
+syntax "ct_erase_getmut_tac" ident ident : tactic
+macro_rules
+  | `(tactic| ct_erase_getmut_tac $l $o) => `(tactic| (
+      intros
+      simp only [$l:term, $o:term, ct_erase]
+      simp only [bind_ok, uncurry_apply_pair, Aeneas.Std.bind_assoc, Array.to_slice_mut]
+      refine bind_congr_ok fun _ _ => bind_congr_ok fun _ _ => ?_
+      split_ifs <;> try rfl
+      refine bind_congr_ok fun _ _ => bind_congr_ok fun _ _ => bind_congr_ok fun _ _ => ?_
+      refine bind_congr_ok fun x _ => ?_
+      obtain ⟨o, g⟩ := x
+      cases o <;> simp only [bind_ok, uncurry_apply_pair, Aeneas.Std.bind_assoc] <;> try rfl
+      refine bind_congr_ok fun y _ => ?_
+      obtain ⟨o1, g1⟩ := y
+      cases o1 <;> simp only [bind_ok, uncurry_apply_pair, Aeneas.Std.bind_assoc] <;> try rfl))
+
+/-- Erasure of a loop body that reads words through `u32_at`/`u64_at` and writes one back
+through `get_mut` (the SHA-2 message schedules and the Keccak θ parities): split the loop test,
+inline the `Result.ok` binds and tuple patterns, go down the bind chain with reducible `rfl`
+only (full `rfl` unfolds the word operations and times out), then case on the `get_mut`
+window. -/
+syntax "ct_erase_wordmut_tac" ident ident : tactic
+macro_rules
+  | `(tactic| ct_erase_wordmut_tac $l $o) => `(tactic| (
+      intros
+      simp only [$l:term, $o:term, ct_erase]
+      split_ifs <;> try with_reducible rfl
+      simp only [bind_ok, uncurry_apply_pair, Array.to_slice_mut]
+      repeat' (first | with_reducible rfl | refine bind_congr_ok fun _ _ => ?_)
+      all_goals (rename_i x _; obtain ⟨o, g⟩ := x; cases o <;> (try simp only [bind_ok]) <;> rfl)))
+
+/-- The loop bodies proved by `ct_erase_wordmut_tac`. -/
+def wordmutBodies : List Name :=
+  [`slhdsa.sha256.schedule_loop1.body, `slhdsa.sha512.schedule_loop1.body,
+   `slhdsa.shake256.round_loop0.body]
 
 /-- The definitions of `Slhdsa.Funs` (except the `partial_fixpoint` auxiliaries), in
 dependency order. -/
@@ -132,6 +189,7 @@ def statement (n : Name) : MetaM Expr := do
       | some ``Aeneas.Std.Result => mkEq (← mkAppM ``Ct.Leak.erase #[l]) o
       | some ``Aeneas.Std.core.clone.Clone => mkEq (← mkAppM ``slhdsa_leak.core.clone.Clone.erase #[l]) o
       | some ``Aeneas.Std.core.marker.Copy => mkEq (← mkAppM ``slhdsa_leak.core.marker.Copy.erase #[l]) o
+      | some ``Aeneas.Std.core.ops.drop.Drop => mkEq (← mkAppM ``slhdsa_leak.core.ops.drop.Drop.erase #[l]) o
       | _ => mkEq l o
     mkForallFVars xs eq
 
@@ -166,6 +224,10 @@ elab "#ct_derive_erasure" : command => do
     let o := mkIdent n
     let tac ← if ← liftTermElabM (isRecursive n) then
         `(term| by ct_erase_rec_tac $l $o)
+      else if n.components.getLast! == `signing_key_from_checked then
+        `(term| by ct_erase_getmut_tac $l $o)
+      else if wordmutBodies.contains n then
+        `(term| by ct_erase_wordmut_tac $l $o)
       else `(term| by ct_erase_tac $l $o)
     try
       liftTermElabM do
@@ -178,5 +240,8 @@ elab "#ct_derive_erasure" : command => do
 
 end Ct.Erase
 
+-- The FORS climb bodies (three `get_mut` writes after an `Option` match each) need more than
+-- the default budget under the uniform tactic.
+set_option maxHeartbeats 2500000 in
 set_option maxRecDepth 16000 in
 #ct_derive_erasure

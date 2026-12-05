@@ -1,5 +1,6 @@
 import Ct.Sha512
 import Ct.Heads
+import Ct.Util
 
 /-!
 # Constant time: the `hash.rs` layer (and `xmss::hash2`)
@@ -24,7 +25,7 @@ set_option linter.unreachableTactic false
 
 namespace Ct.Hash
 
-open slhdsa_leak
+open slhdsa_leak Ct.Util
 
 @[ct_rel] theorem trunc (N : Usize) (st st' : Array U32 8#usize) :
     Rel (hash.trunc N st) (hash.trunc N st') (fun _ _ => True) := by
@@ -36,15 +37,61 @@ open slhdsa_leak
   unfold hash.trunc512
   ct_steps
 
+/-- Writing back through `to_slice_mut` after a `copy_at` at a position `≥ 16`. -/
+theorem head_from_copy {b : Block} {s : Slice U8} {lo : Nat} {src : List U8} (hlo : 16 ≤ lo)
+    (hs : s.val = b.val ∨ s.val = b.val.setSlice! lo src) :
+    head (Array.from_slice b s) = head b := by
+  unfold head
+  rw [Heads.from_slice_val]
+  split
+  · rcases hs with hs | hs <;> rw [hs]
+    exact Heads.head_setSlice _ hlo
+  · rfl
+
+/-- Writing back through `to_slice_mut` after a `set_byte` at a position `≥ 16`. -/
+theorem head_from_set {b : Block} {s : Slice U8} {i : Nat} {v : U8} (hi : 16 ≤ i)
+    (hs : s.val = b.val ∨ s.val = b.val.set i v) :
+    head (Array.from_slice b s) = head b := by
+  unfold head
+  rw [Heads.from_slice_val]
+  split
+  · rcases hs with hs | hs <;> rw [hs]
+    exact Heads.head_set _ hi
+  · rfl
+
+theorem le_add_ok {a b c : Usize} (h : a + b = Result.ok c) : b.val ≤ c.val := by
+  by_cases hle : a.val + b.val ≤ Usize.max
+  · have hsp := Usize.add_spec (x := a) (y := b) hle
+    rw [h, WP.spec_ok] at hsp; scalar_tac
+  · simp [HAdd.hAdd, UScalar.add, UScalar.tryMk, UScalar.tryMkOpt] at h; split at h <;> simp_all; rcases ‹∃ _, _› with ⟨_, rfl⟩; simp [Add.add]
+
+theorem head_update {b c : Block} {i : Usize} {x : U8} (h : Std.Array.update b i x = Result.ok c)
+    (hi : 16 ≤ i.val) : head c = head b := by
+  unfold head
+  rw [Heads.array_update_ok h]
+  exact Heads.head_set _ hi
+
 /-- The address is public; the message is secret (only its length matters). The two blocks
 have the same head (the first 16 bytes of the compressed address). -/
 @[ct_rel] theorem short_block (adrs : slhdsa.address.Adrs) (m m' : Slice U8)
     (h : m.length = m'.length) :
     Rel (hash.short_block adrs m) (hash.short_block adrs m') (fun b b' => HeadEq b b') := by
   unfold hash.short_block
-  simp only [(Ct.Facts.slice_len_congr h).symm]
+  rw [(Ct.Facts.slice_len_congr h).symm]
   ct_steps
-  heads_tac
+  all_goals first | (ct_facts; simp_all; done) | skip
+  rename_i _ hp _ _ hc hc' i22 hi22 _ _ hs hs' _ _ _ _ _ _ _ _ hu62 hu62' _ _ _ _ hu63 hu63'
+  simp only [slhdsa_leak.lift, Ct.Leak.erase_pure, Array.to_slice_mut,
+    Result.ok.injEq, Prod.mk.injEq] at hp
+  obtain ⟨rfl, rfl⟩ := hp
+  simp only [Ct.Facts.erase_liftM] at hi22
+  have h22 : 16 ≤ i22.val := (le_add_ok hi22).trans' (by scalar_tac : 16 ≤ (22#usize).val)
+  simp only [Array.val_to_slice] at hc hc' hs hs'
+  unfold HeadEq
+  rw [head_update hu63 (by scalar_tac), head_update hu63' (by scalar_tac),
+    head_update hu62 (by scalar_tac), head_update hu62' (by scalar_tac),
+    head_from_set h22 hs, head_from_set h22 hs', head_from_copy (by scalar_tac) hc,
+    head_from_copy (by scalar_tac) hc']
 
 /-- The seed (midstate) may be secret too. -/
 @[ct_rel] theorem thash_short {N : Usize} (seed seed' : slhdsa.hash.Seed N)
@@ -53,35 +100,49 @@ have the same head (the first 16 bytes of the compressed address). -/
   unfold hash.thash_short
   ct_steps
 
-set_option maxHeartbeats 1000000 in
-/-- The inner loop body of `chain_blocks_portable`: the chain bound `end[i]` and the position
-`t` are public (they are WOTS digits / chain lengths, declassified through the signature), the
-blocks are secret except for their heads, which the loop does not change (it writes bytes
-18..22 + N). -/
-theorem chain_blocks_portable_loop0_loop0_body (N : Usize) (state state' : Array U32 8#usize)
-    (e : Slice U32) (i : Usize) (blocks blocks' : Slice (Array U8 64#usize)) (t : U32)
-    (h : HeadsEq blocks.val blocks'.val) :
-    Rel (hash.chain_blocks_portable_loop0_loop0.body N state e i blocks t)
-      (hash.chain_blocks_portable_loop0_loop0.body N state' e i blocks' t)
-      (CFRel (fun p q => HeadsEq p.1.val q.1.val ∧ p.2 = q.2)
-        (fun p q => HeadsEq p.val q.val)) := by
+/-- `blocks[i]` of two block slices with the same heads: blocks with the same head. -/
+theorem node_at_heads (s s' : Slice Block) (i : Usize) (h : HeadsEq s.val s'.val) :
+    Rel (util.node_at s i) (util.node_at s' i) (fun x y => HeadEq x y) := by
   have hl := Heads.slice_length_eq h
+  unfold util.node_at
+  ct_steps
+  · ct_get_index hl
+  · rename_i ho ho' _ _ he
+    obtain ⟨he1, he2⟩ := he
+    simp only [Std.core.slice.Slice.get, Std.core.slice.index.Usize.get, Result.ok.injEq] at ho ho'
+    subst ho ho'
+    simp only [Util.expect_ok, Slice.getElem?_Usize_eq] at he1 he2
+    have := congrArg (fun l => l[i.val]?) h
+    simp only [heads, List.getElem?_map, he1, he2, Option.map_some, Option.some.injEq] at this
+    exact this
+
+set_option maxHeartbeats 1000000 in
+/-- The inner loop body of `chain_blocks_portable`: the chain bound `stop` and the position `t`
+are public (WOTS digits / chain lengths, declassified through the signature), the block is
+secret except for its head, which the loop does not change (it writes bytes 18..22 + N). -/
+theorem chain_blocks_portable_loop0_loop0_body (N : Usize) (state state' : Array U32 8#usize)
+    (stop : U32) (blk blk' : Block) (t : U32) (h : HeadEq blk blk') :
+    Rel (hash.chain_blocks_portable_loop0_loop0.body N state stop blk t)
+      (hash.chain_blocks_portable_loop0_loop0.body N state' stop blk' t)
+      (CFRel (fun p q => HeadEq p.1 q.1 ∧ p.2 = q.2) (fun p q => HeadEq p q)) := by
   unfold hash.chain_blocks_portable_loop0_loop0.body
   ct_steps
   all_goals first | (ct_facts; simp_all; done) | skip
-  · simp only [CFRel_cont_cont, and_true]
-    heads_tac
+  rename_i hc _ _
+  simp only [CFRel_cont_cont, and_true, HeadEq]
+  simp only [Array.to_slice_mut, Array.val_to_slice] at hc
+  rw [head_from_copy (by scalar_tac) hc.1, head_from_copy (by scalar_tac) hc.2]
+  heads_tac
 
 @[ct_rel] theorem chain_blocks_portable_loop0_loop0 (N : Usize) (state state' : Array U32 8#usize)
-    (blocks blocks' : Slice (Array U8 64#usize)) (e : Slice U32) (i : Usize) (t : U32)
-    (h : HeadsEq blocks.val blocks'.val) :
-    Rel (hash.chain_blocks_portable_loop0_loop0 N state blocks e i t)
-      (hash.chain_blocks_portable_loop0_loop0 N state' blocks' e i t)
-      (fun p q => HeadsEq p.val q.val) := by
+    (blk blk' : Block) (t stop : U32) (h : HeadEq blk blk') :
+    Rel (hash.chain_blocks_portable_loop0_loop0 N state blk t stop)
+      (hash.chain_blocks_portable_loop0_loop0 N state' blk' t stop)
+      (fun p q => HeadEq p q) := by
   unfold hash.chain_blocks_portable_loop0_loop0
-  refine Rel.loop (fun p q => HeadsEq p.1.val q.1.val ∧ p.2 = q.2) ?_ ⟨h, rfl⟩
+  refine Rel.loop (fun p q => HeadEq p.1 q.1 ∧ p.2 = q.2) ?_ ⟨h, rfl⟩
   rintro ⟨b, t1⟩ ⟨b', t1'⟩ ⟨hb, (rfl : t1 = t1')⟩
-  exact chain_blocks_portable_loop0_loop0_body N state state' e i b b' t1 hb
+  exact chain_blocks_portable_loop0_loop0_body N state state' stop b b' t1 hb
 
 theorem chain_blocks_portable_loop0_body (N : Usize) (state state' : Array U32 8#usize)
     (start e : Slice U32) (blocks blocks' : Slice (Array U8 64#usize)) (i : Usize)
@@ -90,10 +151,21 @@ theorem chain_blocks_portable_loop0_body (N : Usize) (state state' : Array U32 8
       (hash.chain_blocks_portable_loop0.body N state' start e blocks' i)
       (CFRel (fun p q => HeadsEq p.1.val q.1.val ∧ p.2 = q.2)
         (fun p q => HeadsEq p.val q.val)) := by
+  have hl := Heads.slice_length_eq h
   unfold hash.chain_blocks_portable_loop0.body
-  simp only [(Ct.Facts.slice_len_congr (Heads.slice_length_eq h)).symm]
-  ct_steps
-  all_goals (ct_facts; simp_all)
+  simp only [(Ct.Facts.slice_len_congr hl).symm]
+  refine Rel.cond rfl (fun _ _ => ?_) (fun _ _ => Rel.pure h)
+  refine Rel.bind (node_at_heads blocks blocks' i h) (fun b b' hb => ?_)
+  repeat' (first
+    | (with_reducible refine Rel.bind (m := Ct.Leak.matchOpt _ _ _) (R := fun (x y : Slice Block) => HeadsEq x.val y.val) ?_ (fun _ _ _ => ?_))
+    | ct_step)
+  all_goals first | (ct_facts; simp_all; done) | skip
+  · rename_i hp hp'
+    rw [HeadsEq, (Heads.slice_get_mut_usize_ok hp).2.1, (Heads.slice_get_mut_usize_ok hp').2.1]
+    exact h
+  · rename_i _ _ hp hp'
+    rw [HeadsEq, (Heads.slice_get_mut_usize_ok hp).2.2, (Heads.slice_get_mut_usize_ok hp').2.2]
+    exact Heads.set _ h ‹HeadEq _ _›
 
 @[ct_rel] theorem chain_blocks_portable_loop0 (N : Usize) (state state' : Array U32 8#usize)
     (blocks blocks' : Slice (Array U8 64#usize)) (start e : Slice U32) (i : Usize)
@@ -114,8 +186,15 @@ heads; the chain bounds are public. -/
     Rel (hash.chain_blocks_portable N state blocks start e)
       (hash.chain_blocks_portable N state' blocks' start e)
       (fun p q => HeadsEq p.val q.val) := by
+  have hl := Heads.slice_length_eq h
   unfold hash.chain_blocks_portable
-  exact chain_blocks_portable_loop0 N state state' blocks blocks' start e 0#usize h
+  simp only [(Ct.Facts.slice_len_congr hl).symm]
+  ct_steps
+
+@[ct_rel] theorem value (N : Usize) (b b' : Array U8 64#usize) :
+    Rel (hash.value N b) (hash.value N b') (fun _ _ => True) := by
+  unfold hash.value
+  ct_steps
 
 theorem thash_values_loop0_body (N : Usize) (blocks blocks' : Slice (Array U8 64#usize))
     (buf buf' : Array U8 640#usize) (i : Usize) (h : blocks.length = blocks'.length) :
@@ -205,16 +284,25 @@ theorem thash_values_loop3_body (buf buf' : Array U8 2304#usize) (total : Usize)
   ct_steps
   all_goals (ct_facts; simp_all)
 
-@[ct_rel] theorem value (N : Usize) (b b' : Array U8 64#usize) :
-    Rel (hash.value N b) (hash.value N b') (fun _ _ => True) := by
-  unfold hash.value
-  ct_steps
-
 @[ct_rel] theorem pair_block {N : Usize} (adrs : slhdsa.address.Adrs) (l l' r r' : Array U8 N) :
     Rel (hash.pair_block adrs l r) (hash.pair_block adrs l' r') (fun b b' => HeadEq b b') := by
   unfold hash.pair_block
   ct_steps
-  all_goals first | (ct_facts; simp_all; done) | heads_tac
+  all_goals first | (ct_facts; simp_all; done) | skip
+  rename_i _ hp _ _ hc1 hc1' i1 hi1 _ _ hc2 hc2' _ _ i2 hi2 _ _ hs hs' _ _ _ _ _ _ _ _ hu62 hu62'
+    _ _ _ _ hu63 hu63'
+  simp only [slhdsa_leak.lift, Ct.Leak.erase_pure, Array.to_slice_mut, Result.ok.injEq,
+    Prod.mk.injEq] at hp
+  obtain ⟨rfl, rfl⟩ := hp
+  simp only [Ct.Facts.erase_liftM] at hi1 hi2
+  have h1 : 16 ≤ i1.val := (le_add_ok hi1).trans' (by scalar_tac : 16 ≤ (22#usize).val)
+  have h2 : 16 ≤ i2.val := (le_add_ok hi2).trans' (by scalar_tac : 16 ≤ (22#usize).val)
+  simp only [Array.val_to_slice] at hc1 hc1' hc2 hc2' hs hs'
+  unfold HeadEq
+  rw [head_update hu63 (by scalar_tac), head_update hu63' (by scalar_tac),
+    head_update hu62 (by scalar_tac), head_update hu62' (by scalar_tac),
+    head_from_set h2 hs, head_from_set h2 hs', head_from_copy h1 hc2, head_from_copy h1 hc2',
+    head_from_copy (by scalar_tac) hc1, head_from_copy (by scalar_tac) hc1']
 
 @[ct_rel] theorem thash_pair {N : Usize} (seed seed' : slhdsa.hash.Seed N)
     (adrs : slhdsa.address.Adrs) (l l' r r' : Array U8 N) :

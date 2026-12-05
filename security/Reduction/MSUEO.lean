@@ -36,7 +36,9 @@ recomputes a root from `σ` and the digest `H_msg(R, PK.seed, PK.root, M)` and c
 
 `msueo_bound` is the union bound over an adversary's output: the winning probability is at most
 the probability of a cross-seed `Thash` collision plus the probability of winning with two
-different roots. The second term is left open (see `security/REDUCTION_STATUS.md`).
+different roots. With `H_msg` a random oracle, `Reduction.MSUEORom` bounds the second term by
+the advantage of a named reduction against a named game on the root recomputation (the two-root
+binding game).
 -/
 
 open OracleComp OracleSpec SLHDSA SLHDSA.Security
@@ -125,6 +127,39 @@ section Main
 
 variable [DecidableEq prims.Y]
 
+/-- The tweakable-hash calls of verification at digest parts `q` under seed `pkSeed`. -/
+def msueo_partsCalls (pkSeed : prims.PkSeed) (sig : GeneralScheme.SignatureCore vp prims.core)
+    (q : DigestParts vp.params) : List (prims.AdrsKey × List prims.Y) :=
+  col_calls (forsPkFromSigM prims.core sig.fors q.md.toList pkSeed q.forsAdrs :
+      OracleComp (publicHashSpec prims.core) prims.Y) ++
+    col_calls (GeneralHypertree.pkFromSigM vp prims.core
+      (forsPkFromSig prims sig.fors q.md.toList pkSeed q.forsAdrs) sig.hypertree pkSeed q :
+        OracleComp (publicHashSpec prims.core) prims.Y)
+
+omit [DecidableEq prims.Y] in
+/-- A root recomputed at digest parts `q` is the output of one of the recomputation's calls. -/
+theorem msueo_root_out_parts (pkSeed : prims.PkSeed) (root : prims.Y)
+    (sig : GeneralScheme.SignatureCore vp prims.core) (q : DigestParts vp.params)
+    (h1 : GeneralHypertree.pkFromSig vp prims (forsPkFromSig prims sig.fors q.md.toList pkSeed
+      q.forsAdrs) sig.hypertree pkSeed q = root) :
+    ∃ c ∈ msueo_partsCalls pkSeed sig q, prims.Thash pkSeed c.1 c.2 = root := by
+  set M := forsPkFromSig prims sig.fors q.md.toList pkSeed q.forsAdrs
+  obtain ⟨hroot, hsub⟩ := col_pkFromSig pkSeed q sig.hypertree M
+  rw [hroot] at h1
+  have hd := vp.valid.d_pos
+  obtain ⟨d0, hd0⟩ : ∃ d0, vp.params.d = d0 + 1 := ⟨vp.params.d - 1, by omega⟩
+  let j : Fin vp.params.d := ⟨d0, by omega⟩
+  have e : layerMsg pkSeed q sig.hypertree M vp.params.d =
+      layerMsg pkSeed q sig.hypertree M (j.val + 1) :=
+    congrArg (layerMsg pkSeed q sig.hypertree M) hd0
+  rw [e, col_layerMsg_succ] at h1
+  obtain ⟨c, hc, he⟩ := msueo_xmss_out pkSeed (LayerPosition.atLayer vp q j).leaf.val
+    sig.hypertree[j.val] (layerMsg pkSeed q sig.hypertree M j.val) (LayerPosition.atLayer vp q j).toAdrs
+  have hc' : c ∈ col_calls (col_layerProg pkSeed q sig.hypertree M j) := hc
+  have he' : prims.Thash pkSeed c.1 c.2 =
+      simulateQ (PublicHash.impl prims) (col_layerProg pkSeed q sig.hypertree M j) := he
+  exact ⟨c, List.mem_append_right _ (hsub j c hc'), he'.trans h1⟩
+
 /-- An accepting verification recomputes `PK.root` as the output of one of its calls. -/
 theorem msueo_root_out (pk : PublicKeyCore prims.core) (msg : List Byte)
     (sig : GeneralScheme.SignatureCore vp prims.core)
@@ -137,23 +172,7 @@ theorem msueo_root_out (pk : PublicKeyCore prims.core) (msg : List Byte)
       (digestParts pk sig.randomness msg).forsAdrs) sig.hypertree pk.pkSeed
       (digestParts pk sig.randomness msg) = pk.pkRoot at h1
   rw [col_verifyCalls_eq]
-  generalize digestParts pk sig.randomness msg = q at h1 ⊢
-  set M := forsPkFromSig prims sig.fors q.md.toList pk.pkSeed q.forsAdrs
-  obtain ⟨hroot, hsub⟩ := col_pkFromSig pk.pkSeed q sig.hypertree M
-  rw [hroot] at h1
-  have hd := vp.valid.d_pos
-  obtain ⟨d0, hd0⟩ : ∃ d0, vp.params.d = d0 + 1 := ⟨vp.params.d - 1, by omega⟩
-  let j : Fin vp.params.d := ⟨d0, by omega⟩
-  have e : layerMsg pk.pkSeed q sig.hypertree M vp.params.d =
-      layerMsg pk.pkSeed q sig.hypertree M (j.val + 1) :=
-    congrArg (layerMsg pk.pkSeed q sig.hypertree M) hd0
-  rw [e, col_layerMsg_succ] at h1
-  obtain ⟨c, hc, he⟩ := msueo_xmss_out pk.pkSeed (LayerPosition.atLayer vp q j).leaf.val
-    sig.hypertree[j.val] (layerMsg pk.pkSeed q sig.hypertree M j.val) (LayerPosition.atLayer vp q j).toAdrs
-  have hc' : c ∈ col_calls (col_layerProg pk.pkSeed q sig.hypertree M j) := hc
-  have he' : prims.Thash pk.pkSeed c.1 c.2 =
-      simulateQ (PublicHash.impl prims) (col_layerProg pk.pkSeed q sig.hypertree M j) := he
-  exact ⟨c, List.mem_append_right _ (hsub j c hc'), he'.trans h1⟩
+  exact msueo_root_out_parts pk.pkSeed pk.pkRoot sig _ h1
 
 /-- **M-S-UEO, equal roots.** If one signature verifies under two different keys with the same
 root, the seeds differ and the two verifications contain a `Thash` collision across seeds. -/

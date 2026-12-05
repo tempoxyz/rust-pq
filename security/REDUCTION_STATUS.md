@@ -247,8 +247,9 @@ earlier version.
 | `MultiUser`, `MultiUserPrf`, `MultiUserPrfHop`, `MultiUserPrfMsgHop` | multi-user SUF-CMA by guessing the forged user; `listPrf`; the two PRF hops for `n` users with one multi-user PRF term each (`stepPRF_mu`, `stepPRFmsg_mu`, `mu_prf_hops`); the hops after `g2MU` are not formalized |
 | `MessageBinding` | BUFF message binding with an adversarial key: `messageBinding_extract` (deterministic: an `H_msg` collision on the bits verification reads, a `Thash` collision across tweaks, or a WOTS+ chain cycle) and `messageBinding_bound` (the union bound over an adversary's output) |
 | `ExclusiveOwnership` | BUFF S-CEO with `H_msg` a random oracle and `Thash` fixed: `exclusiveOwnership_bound` (at most `(q + 2) · verifyUnpredictability` for every key and every adversary with `q` queries); `signD_eq`, `verD_eq` (the game's signer and verifier are the scheme's after the digest); `signingAnswer_honest`. M-S-UEO (both keys adversarial) is in `MSUEO` |
-| `MSUEO` | BUFF M-S-UEO (two adversarial keys `pk₁ ≠ pk₂`, one signature valid under both): `msueo_extract` (deterministic: with equal roots the seeds differ and the two verifications contain a `Thash` collision across seeds, `msueo_Coll`); `msueo_sameSeed` (with equal seeds and different roots the two digests differ on the bits verification reads); `msueo_bound` (win ≤ cross-seed collision + win with different roots). The different-roots term is not bounded (limit 5) |
-| `NonResignability` | BUFF non-resignability in the `NR^{H,⊥}` form of Don–Fehr–Huang–Struck (message and side information drawn without `H_msg`), `H_msg` a random oracle and `Thash` fixed: `nonResignability_bound` (win ≤ Pr[the adversary queries `H_msg` on the hidden message] + `(q + 2) · verifyUnpredictability`, for every key, every distribution and every adversary with `q` queries); `nonResignability_fixed` (the same per fixed message, without the first term); `evalWithAnswerFn_run_loggingOracle`, `evalWithAnswerFn_update_of_not_mem`. The first term is not bounded by min-entropy (limit 5) |
+| `MSUEO` | BUFF M-S-UEO (two adversarial keys `pk₁ ≠ pk₂`, one signature valid under both): `msueo_extract` (deterministic: with equal roots the seeds differ and the two verifications contain a `Thash` collision across seeds, `msueo_Coll`); `msueo_sameSeed` (with equal seeds and different roots the two digests differ on the bits verification reads); `msueo_bound` (win ≤ cross-seed collision + win with different roots); `msueo_root_out_parts`, `msueo_partsCalls`. The different-roots term is bounded in `MSUEORom` |
+| `MSUEORom` | M-S-UEO with `H_msg` a random oracle and `Thash` fixed: `msueoRom_bound` (win ≤ cross-seed `Thash` collision + `twoRootAdvantage (msueoToTwoRoot A)`); `msueoRom_roots_eq` (the reduction is exact: winning with different roots has exactly the two-root advantage). The two-root binding game (`twoRootExp`, `twoRootWin`, `twoRootAdvantage`): commit keys `(seed, root, nonce)` to fresh random digests, then open two commitments with different roots by one signature. `msueo_verD_extract`, `verD_eq_decide`, `relabel_run` (a lazy random oracle is invariant under relabeling its domain) |
+| `NonResignability` | BUFF non-resignability in the `NR^{H,⊥}` form of Don–Fehr–Huang–Struck (message and side information drawn without `H_msg`), `H_msg` a random oracle and `Thash` fixed: `nonResignability_bound` (win ≤ Pr[the adversary queries `H_msg` on the hidden message] + `(q + 2) · verifyUnpredictability`, for every key, every distribution and every adversary with `q` queries); `nonResignability_fixed` (the same per fixed message, without the first term); `nonResignability_entropy` (win ≤ `q · nrGuess + (q + 2) · verifyUnpredictability`, with `nrGuess = 2^{-H̃∞(m | aux, R)}`); `nrHit_le_guess` (identical until bad, then a union bound over the `q` logged queries with the named guessers `nrGuesser i`); `clImpl_bad_le`, `clImpl_run`, `clImpl_length`; `evalWithAnswerFn_run_loggingOracle`, `evalWithAnswerFn_update_of_not_mem` |
 | `MessageBindingBytes`, `ME2E/Buff` | message binding for `byteVerify` / `byteVerifyPure` (decoded key and signature, `M ≠ M'` for distinct `(m, ctx)`), and for the Rust `slh_verify` / `slh_verify_internal` at the six SHA-2 and six SHAKE sets |
 | `External`, `ExternalSuf` | `Guarded.scheme/reduce/reduceS`, `externalAlg`, `toInternal(S)`, advantage transfers |
 | `Headline` | `boundFinal`, the final theorems, `Counts`, `FinalResources`, `final_resources` |
@@ -282,24 +283,25 @@ earlier version.
      `g2MU`, through the two PRF hops (`MultiUserPrf*`).
    - BUFF message binding and S-CEO (`MessageBinding.lean`, `ExclusiveOwnership.lean`), with message
      binding attached to the Rust verifiers (`MessageBindingBytes.lean`, `ME2E/Buff.lean`).
-     - M-S-UEO (`MSUEO.lean`) is covered only when the two keys have equal roots: then a
-       `Thash` collision across seeds is extracted deterministically. With different roots,
-       `σ` must satisfy `root_i = Root_{seed_i}(σ, H_msg(R, seed_i, root_i, m_i))` for both keys.
-       In S-CEO `σ` is honest, so the fixed point is a random-oracle event. Here `σ` is
+     - M-S-UEO (`MSUEO.lean`, `MSUEORom.lean`). With equal roots, a `Thash` collision across
+       seeds is extracted deterministically. With different roots, `σ` must satisfy
+       `root_i = Root_{seed_i}(σ, H_msg(R, seed_i, root_i, m_i))` for both keys, and `σ` is
        chosen after both digests are known. For a random-looking `Thash` such signatures almost
-       always exist, so no statistical bound holds against unbounded adversaries in this model
-       (not formalized). Closing this case needs a computational assumption on `Thash` across
-       seeds, or `Thash` modeled ideally. We know of no attack.
+       always exist, so no statistical bound holds with only `H_msg` random (not formalized).
+       With `H_msg` a random oracle, this case is reduced exactly (`msueoRom_roots_eq`) to the
+       named **two-root binding game**: commit keys to fresh random digests and open two with
+       different roots by one signature. The game is an assumption on the root recomputation:
+       a multi-target, adaptive cousin of SM-DT-PRE/TCR, with no proof from those and no known
+       attack. Its advantage is not bounded here; an ideal-`Thash` analysis would need a
+       two-seed hypertree extraction that `Ideal/` does not have.
      - Non-resignability (`NonResignability.lean`) is in the `NR^{H,⊥}` form (Don, Fehr, Huang,
        Struck, CRYPTO 2024, Fig. 10). With side information computed using `H`, NR fails for
        every scheme whose message keeps entropy given the signature, SLH-DSA included (their
-       Thm. 7). It is reduced to the event that the adversary queries `H_msg` on the hidden
-       message `m`. Still open: bounding that event by `q · 2^{-H∞(m | aux, R)}`. That needs an
-       identical-until-bad step (before the first such query the oracle's answers are
-       independent of `m`) and a treatment of `R = PRF_msg(SK.prf, addrnd, m)`, which `σ`
-       reveals and which is a fixed function of `m` here (either condition the entropy on `R`,
-       or model `PRF_msg`). Düzlü–Fiedler–Fischlin's computational variant (SAC 2024, Def. 9)
-       is not formalized.
+       Thm. 7). Proved, per key: win ≤ `q · 2^{-H̃∞(m | aux, R)} + (q + 2) · verifyUnpredictability`
+       (`nonResignability_entropy`). The entropy is conditioned on the randomizer
+       `R = PRF_msg(SK.prf, addrnd, m)` that `σ` reveals. A `PRF_msg` hop would reduce this to
+       `H̃∞(m | aux)` at the cost of `q` `PRF_msg` advantages; it is not formalized.
+       Düzlü–Fiedler–Fischlin's computational variant (SAC 2024, Def. 9) is not formalized.
 6. `skPrfC`'s domain is a superset of the honest secret-key addresses. For a degenerate
    `pkSeedDist` the theorems are true inequalities whose SM assumptions are false.
 7. Sampling of seeds and `opt_rand` is the caller's obligation; Rust compiler, Aeneas

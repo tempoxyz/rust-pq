@@ -115,5 +115,6 @@ import Reduction.MultiUserPrfMsgHop
 import Reduction.MessageBinding
 import Reduction.ExclusiveOwnership
 import Reduction.MSUEO
+import Reduction.MSUEORom
 import Reduction.NonResignability
 import Reduction.MessageBindingBytes

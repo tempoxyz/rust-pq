@@ -37,16 +37,30 @@ output does not depend on its answer. A fresh uniform digest makes verification 
 probability at most `verifyUnpredictability`, the S-CEO quantity of
 `Reduction.ExclusiveOwnership`.
 
-**Not proved: bounding the first term by min-entropy.** The intended bound is
-`q · 2^{-H∞(m | aux, …)}`, which needs two more steps.
-1. An identical-until-bad argument: until `A` first queries a message-`m` cell, its view
-   (the signature and the oracle answers) is distributed as if the oracle were independent of
-   `m`.
-2. A model for the randomizer `R = PRF_msg(SK.prf, addrnd, m)`. `R` is part of `σ` and is a
-   deterministic function of `m` here, since `PRF_msg` is a fixed function of `prims`. So the
-   entropy condition has to be on `m` given `(aux, R)`, or `PRF_msg` has to be modeled as a
-   PRF or random oracle.
-Both are open and recorded in `security/REDUCTION_STATUS.md`.
+**Bounding the first term** (`nrHit_le_guess`, `nonResignability_entropy`):
+
+  `Pr[A wins] ≤ q · nrGuess prims sk D + (q + 2) · verifyUnpredictability`,
+
+where `nrGuess prims sk D` is the probability of guessing `m` from `(aux, R)`, over all
+randomized guessers. This is `2^{-H̃∞(m | aux, R)}`, the average conditional min-entropy of Dodis
+et al.
+1. **Identical until bad** (`clImpl_bad_le`, built on VCVio's
+   `QueryImpl.DominatedUntilBad`). `clImpl` is the lazy oracle with the adversary's log in its
+   state, and `bad` means the log holds a message-`m` query. The real run starts with the honest
+   cell `(R, pk, m) ↦ d0` cached. The ideal run starts from an empty cache. While no
+   message-`m` cell has been queried, every step agrees, because the two caches differ only at
+   a message-`m` cell. So the real run raises `bad` at most as often as the ideal run.
+2. **Union bound and guessing.** In the ideal run the digest `d0` behind `σ` is uniform and
+   independent of `m`, so the adversary sees `m` only through `aux` and `R`. At most `q` queries
+   are logged (`clImpl_length`). The `i`-th of them is a guess of `m` from `(aux, R)`
+   (`nrGuesser`), so the probability of a hit is at most `q · nrGuess`.
+
+**Why condition on `R`.** `σ` contains `R = PRF_msg(SK.prf, addrnd, m)`. For a fixed key, `R`
+is a deterministic function of `(m, addrnd)`, so any per-key statistical statement has to count
+what `R` reveals about `m`. Conditioning on `(aux, R)` is exact, and needs no assumption on
+`PRF_msg`. With `SK.prf` uniform and `PRF_msg` a PRF, `R` is computationally independent of `m`.
+A `PRF_msg` hop would then replace `H̃∞(m | aux, R)` by `H̃∞(m | aux)`, at the cost of one
+`PRF_msg` advantage per guesser `nrGuesser i`. That hop is not formalized.
 -/
 
 open OracleComp OracleSpec SLHDSA SLHDSA.Security
@@ -285,6 +299,327 @@ theorem nonResignability_bound [DecidableEq prims.PkSeed] [SampleableType (Bytes
         rw [prEvent_map]
         exact nonResignability_fixed prims sk x.1 x.2.1 (A x.2.2) q (hA x.2.2)
     _ = _ := add_comm _ _
+
+
+/-! ## Bounding the prediction event by the guessing probability -/
+
+section Guess
+
+variable [DecidableEq prims.PkSeed]
+
+/-- The lazy random oracle for `H_msg` with the adversary's queries logged in the state. -/
+def clImpl : QueryImpl (hSpec prims)
+    (StateT ((hSpec prims).QueryCache × QueryLog (hSpec prims)) ProbComp) := fun t =>
+  StateT.mk fun s => (fun p => (p.1, (p.2, s.2 ++ [⟨t, p.1⟩]))) <$>
+    ((randomOracle : QueryImpl (hSpec prims) (StateT (hSpec prims).QueryCache ProbComp)) t).run s.1
+
+/-- Running `clImpl` is running `loggingOracle` under the lazy random oracle. -/
+theorem clImpl_run {α : Type} (oa : OracleComp (hSpec prims) α)
+    (c : (hSpec prims).QueryCache) (l : QueryLog (hSpec prims)) :
+    (simulateQ (clImpl prims) oa).run (c, l) =
+      (fun x => (x.1.1, (x.2, l ++ x.1.2))) <$>
+        (simulateQ randomOracle (simulateQ loggingOracle oa).run).run c := by
+  induction oa using OracleComp.inductionOn generalizing c l with
+  | pure a => simp
+  | query_bind t k ih =>
+    rw [run_simulateQ_loggingOracle_query_bind]
+    simp only [simulateQ_bind, simulateQ_spec_query, StateT.run_bind, simulateQ_map,
+      StateT.run_map, map_bind]
+    change ((fun p => (p.1, (p.2, l ++ [⟨t, p.1⟩]))) <$>
+        ((randomOracle : QueryImpl (hSpec prims) (StateT (hSpec prims).QueryCache ProbComp)) t).run
+          c) >>= _ = _
+    rw [bind_map_left]
+    refine bind_congr fun p => ?_
+    rw [ih]
+    simp only [Functor.map_map, List.append_assoc, List.singleton_append]
+
+/-- The adversary's log contains a query on message `m`. -/
+def nrBadLog (m : List Byte) (l : QueryLog (hSpec prims)) : Prop :=
+  ∃ e ∈ l, e.1.2.2.2 = m
+
+theorem ro_run_support (t : HIn prims) (c : (hSpec prims).QueryCache)
+    (z : Bytes vp.params.m × (hSpec prims).QueryCache)
+    (hz : z ∈ support (((randomOracle : QueryImpl (hSpec prims)
+      (StateT (hSpec prims).QueryCache ProbComp)) t).run c)) :
+    z.2 = c ∨ z.2 = c.cacheQuery t z.1 := by
+  rw [randomOracle.run_eq] at hz
+  cases h : c t with
+  | some u =>
+    rw [h] at hz
+    simp only [support_pure, Set.mem_singleton_iff] at hz
+    exact Or.inl (by rw [hz])
+  | none =>
+    rw [h] at hz
+    simp only [support_bind, support_pure, Set.mem_iUnion, Set.mem_singleton_iff] at hz
+    obtain ⟨u, -, rfl⟩ := hz
+    exact Or.inr rfl
+
+theorem clImpl_support (t : HIn prims) (s : (hSpec prims).QueryCache × QueryLog (hSpec prims))
+    (z : Bytes vp.params.m × ((hSpec prims).QueryCache × QueryLog (hSpec prims)))
+    (hz : z ∈ support (((clImpl prims) t).run s)) :
+    (z.2.1 = s.1 ∨ z.2.1 = s.1.cacheQuery t z.1) ∧ z.2.2 = s.2 ++ [⟨t, z.1⟩] := by
+  change z ∈ support ((fun p => (p.1, (p.2, s.2 ++ [⟨t, p.1⟩]))) <$>
+    ((randomOracle : QueryImpl (hSpec prims) (StateT (hSpec prims).QueryCache ProbComp)) t).run
+      s.1) at hz
+  rw [support_map] at hz
+  obtain ⟨p, hp, rfl⟩ := hz
+  exact ⟨ro_run_support prims t s.1 p hp, rfl⟩
+
+/-- Identical until the adversary queries a message-`m` cell: the run from an empty cache
+dominates the run whose cache already holds the honest cell `hc ↦ d0`. -/
+theorem clImpl_dominated (m : List Byte) (hc : HIn prims) (hcm : hc.2.2.2 = m)
+    (d0 : Bytes vp.params.m) :
+    QueryImpl.DominatedUntilBad (clImpl prims) (clImpl prims)
+      (fun s => (s.1.cacheQuery hc d0, s.2))
+      (fun s => nrBadLog prims m s.2 ∨ s.1 hc = none) (fun s => nrBadLog prims m s.2) := by
+  intro t s hinv hbad Q
+  have hs : s.1 hc = none := hinv.resolve_left hbad
+  by_cases ht : t.2.2.2 = m
+  · rw [prEvent_eq_zero_of_forall_mem_support _ _ fun z hz h => h.2 ⟨⟨t, z.1⟩,
+      by rw [(clImpl_support prims t s z hz).2]; exact List.mem_append_right _ (List.mem_singleton_self _),
+      ht⟩]
+    exact bot_le
+  have hne : t ≠ hc := fun h => ht (h ▸ hcm)
+  have hmap : (fun z => (z.1, (z.2.1.cacheQuery hc d0, z.2.2))) <$> ((clImpl prims) t).run s =
+      ((clImpl prims) t).run (s.1.cacheQuery hc d0, s.2) := by
+    change (fun z => (z.1, (z.2.1.cacheQuery hc d0, z.2.2))) <$>
+        ((fun p => (p.1, (p.2, s.2 ++ [⟨t, p.1⟩]))) <$>
+          ((randomOracle : QueryImpl (hSpec prims) (StateT (hSpec prims).QueryCache ProbComp)) t).run
+            s.1) =
+      (fun p => (p.1, (p.2, s.2 ++ [⟨t, p.1⟩]))) <$>
+          ((randomOracle : QueryImpl (hSpec prims) (StateT (hSpec prims).QueryCache ProbComp)) t).run
+            (s.1.cacheQuery hc d0)
+    rw [randomOracle.run_eq, randomOracle.run_eq, QueryCache.cacheQuery_of_ne _ _ hne]
+    cases h : s.1 t with
+    | some u => simp
+    | none =>
+      simp only [map_bind, map_pure]
+      refine bind_congr fun u => ?_
+      congr 3
+      ext x
+      by_cases hx : x = t
+      · subst hx
+        rw [QueryCache.cacheQuery_of_ne _ _ hne, QueryCache.cacheQuery_self,
+          QueryCache.cacheQuery_self]
+      · by_cases hx' : x = hc
+        · subst hx'
+          rw [QueryCache.cacheQuery_self, QueryCache.cacheQuery_of_ne _ _ hx,
+            QueryCache.cacheQuery_self]
+        · rw [QueryCache.cacheQuery_of_ne _ _ hx', QueryCache.cacheQuery_of_ne _ _ hx,
+            QueryCache.cacheQuery_of_ne _ _ hx, QueryCache.cacheQuery_of_ne _ _ hx']
+  rw [← hmap, prEvent_map]
+  exact prEvent_mono _ _ _ fun z hz => hz.1
+
+theorem clImpl_preserves_bad (m : List Byte) :
+    QueryImpl.PreservesInv (clImpl prims) (fun s => nrBadLog prims m s.2) := by
+  intro t s hs z hz
+  obtain ⟨e, he, hem⟩ := hs
+  exact ⟨e, by rw [(clImpl_support prims t s z hz).2]; exact List.mem_append_left _ he, hem⟩
+
+theorem clImpl_preserves_inv (m : List Byte) (hc : HIn prims) (hcm : hc.2.2.2 = m) :
+    QueryImpl.PreservesInv (clImpl prims)
+      (fun s => nrBadLog prims m s.2 ∨ s.1 hc = none) := by
+  intro t s hs z hz
+  obtain ⟨hcache, hlog⟩ := clImpl_support prims t s z hz
+  by_cases ht : t.2.2.2 = m
+  · exact Or.inl ⟨⟨t, z.1⟩, by rw [hlog]; exact List.mem_append_right _ (List.mem_singleton_self _),
+      ht⟩
+  rcases hs with ⟨e, he, hem⟩ | hn
+  · exact Or.inl ⟨e, by rw [hlog]; exact List.mem_append_left _ he, hem⟩
+  · right
+    have hne : hc ≠ t := fun h => ht (h ▸ hcm)
+    rcases hcache with h | h <;> rw [h]
+    · exact hn
+    · rw [QueryCache.cacheQuery_of_ne _ _ hne]; exact hn
+
+/-- The cache holding only `hc ↦ d0`. -/
+def cache1 (hc : HIn prims) (d0 : Bytes vp.params.m) : (hSpec prims).QueryCache :=
+  (∅ : (hSpec prims).QueryCache).cacheQuery hc d0
+
+/-- The run with the honest cell cached raises the flag at most as often as the run from an
+empty cache. -/
+theorem clImpl_bad_le {α : Type} (oa : OracleComp (hSpec prims) α) (m : List Byte)
+    (hc : HIn prims) (hcm : hc.2.2.2 = m) (d0 : Bytes vp.params.m) :
+    Pr{let w ← (simulateQ (clImpl prims) oa).run (cache1 prims hc d0, [])}[nrBadLog prims m w.2.2] ≤
+      Pr{let w ← (simulateQ (clImpl prims) oa).run (∅, [])}[nrBadLog prims m w.2.2] := by
+  have hcore := (clImpl_dominated prims m hc hcm d0).prEvent_simulateQ_run_map_and_not_bad_le
+    (clImpl_preserves_inv prims m hc hcm) (clImpl_preserves_bad prims m) oa (∅, [])
+    (Or.inr rfl) (fun z => ¬ nrBadLog prims m z.2.2)
+  change Pr{let z ← (simulateQ (clImpl prims) oa).run (∅, [])}[¬ nrBadLog prims m z.2.2 ∧
+      ¬ nrBadLog prims m z.2.2] ≤
+    Pr{let z ← (simulateQ (clImpl prims) oa).run (cache1 prims hc d0, [])}[¬ nrBadLog prims m z.2.2]
+    at hcore
+  have hcore' : Pr{let w ← (simulateQ (clImpl prims) oa).run (∅, [])}[¬ nrBadLog prims m w.2.2] ≤
+      Pr{let w ← (simulateQ (clImpl prims) oa).run (cache1 prims hc d0, [])}[¬ nrBadLog prims m w.2.2] :=
+    le_trans (prEvent_mono _ _ _ fun z hz => ⟨hz, hz⟩) hcore
+  have e₁ := prEvent_add_prEvent_not_eq_prEvent_true
+    ((simulateQ (clImpl prims) oa).run (∅, [])) fun w => nrBadLog prims m w.2.2
+  have e₂ := prEvent_add_prEvent_not_eq_prEvent_true
+    ((simulateQ (clImpl prims) oa).run (cache1 prims hc d0, []))
+    fun w => nrBadLog prims m w.2.2
+  rw [prEvent_true_eq_one] at e₁ e₂
+  refine ENNReal.le_of_add_le_add_right (prEvent_ne_top
+    ((fun w => ¬ nrBadLog prims m w.2.2) <$>
+      (simulateQ (clImpl prims) oa).run (cache1 prims hc d0, []))) ?_
+  rw [e₂]
+  calc (1 : ℝ≥0∞) = _ := e₁.symm
+    _ ≤ _ := add_le_add le_rfl hcore'
+
+/-- A logged run of a computation with at most `q` queries adds at most `q` log entries. -/
+theorem clImpl_length {α : Type} (oa : OracleComp (hSpec prims) α) (q : ℕ)
+    (hq : IsTotalQueryBound oa q) (s : (hSpec prims).QueryCache × QueryLog (hSpec prims))
+    (w : α × ((hSpec prims).QueryCache × QueryLog (hSpec prims)))
+    (hw : w ∈ support ((simulateQ (clImpl prims) oa).run s)) :
+    w.2.2.length ≤ s.2.length + q := by
+  induction oa using OracleComp.inductionOn generalizing q s with
+  | pure a =>
+    simp only [simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hw
+    subst hw
+    exact Nat.le_add_right _ _
+  | query_bind t k ih =>
+    rw [isTotalQueryBound_query_bind_iff] at hq
+    simp only [simulateQ_bind, simulateQ_spec_query, StateT.run_bind, support_bind,
+      Set.mem_iUnion] at hw
+    obtain ⟨z, hz, hw⟩ := hw
+    have h1 := ih z.1 (q - 1) (hq.2 z.1) z.2 hw
+    rw [(clImpl_support prims t s z hz).2, List.length_append, List.length_singleton] at h1
+    omega
+
+/-- The honest run until `B` returns, with the honest cell cached. -/
+theorem nrHit_le_cl (sk : SecretKeyCore prims.core) (m : List Byte) (a : prims.Y)
+    (B : GeneralScheme.SignatureCore vp prims.core → OracleComp (hSpec prims) (NrOut prims)) :
+    Pr{let r ← (simulateQ randomOracle (nrExp prims sk m a B)).run' ∅}[nrHit prims m r] ≤
+      Pr{let w ← ($ᵗ (Bytes vp.params.m) >>= fun d0 =>
+          (simulateQ (clImpl prims) (B (signD prims sk.skSeed sk.pkSeed (nrR prims sk m a) d0))).run
+            (cache1 prims (nrR prims sk m a, sk.pkSeed, sk.pkRoot, m) d0, []))}[nrBadLog prims m w.2.2] := by
+  rw [nrExp_eq, StateT.run'_eq, prEvent_map]
+  simp only [simulateQ_bind, simulateQ_spec_query, StateT.run_bind]
+  rw [randomOracle.run_eq, QueryCache.empty_apply]
+  simp only [bind_assoc, pure_bind]
+  refine prEvent_bind_mono_of_forall_le _ _ _ _ _ fun d0 => ?_
+  rw [clImpl_run, prEvent_map]
+  simp only [List.nil_append]
+  unfold cache1
+  conv_rhs => rw [← bind_pure ((simulateQ randomOracle (simulateQ loggingOracle (B (signD prims
+    sk.skSeed sk.pkSeed (nrR prims sk m a) d0))).run).run _)]
+  refine prEvent_bind_mono_of_forall_le (m := ProbComp) _ _ (fun p => (pure p : ProbComp _)) _ _
+    fun p => ?_
+  by_cases hz : nrBadLog prims m p.1.2
+  · rw [show Pr{let y ← (pure p : ProbComp _)}[nrBadLog prims m y.1.2] = 1 by simp [hz]]
+    exact prEvent_le_one _
+  · refine le_trans (le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ ?_)) bot_le
+    intro y hy hy'
+    apply hz
+    simp only [simulateQ_pure, StateT.run_pure, support_bind, support_pure, Set.mem_iUnion,
+      Set.mem_singleton_iff] at hy
+    obtain ⟨_, _, rfl⟩ := hy
+    exact hy'
+
+/-- The guessing probability of the message from the side information and the randomizer:
+`2^{-H̃∞(m | aux, R)}` (average min-entropy), over randomized guessers. -/
+noncomputable def nrGuess {Aux : Type} (sk : SecretKeyCore prims.core)
+    (D : ProbComp (List Byte × prims.Y × Aux)) : ℝ≥0∞ :=
+  ⨆ G : Aux → prims.Y → ProbComp (List Byte),
+    Pr{let x ← D; let m' ← G x.2.2 (nrR prims sk x.1 x.2.1)}[m' = x.1]
+
+
+/-- The ideal run: the honest digest is not in the cache, so the adversary's view depends on
+the message only through `aux` and the randomizer `R`. -/
+def nrIdeal {Aux : Type} (sk : SecretKeyCore prims.core)
+    (A : Aux → GeneralScheme.SignatureCore vp prims.core → OracleComp (hSpec prims) (NrOut prims))
+    (aux : Aux) (R : prims.Y) :
+    ProbComp (NrOut prims × ((hSpec prims).QueryCache × QueryLog (hSpec prims))) :=
+  $ᵗ (Bytes vp.params.m) >>= fun d0 =>
+    (simulateQ (clImpl prims) (A aux (signD prims sk.skSeed sk.pkSeed R d0))).run (∅, [])
+
+/-- The `i`-th guesser: run the ideal experiment and output the message of the `i`-th logged
+query. -/
+def nrGuesser {Aux : Type} (sk : SecretKeyCore prims.core)
+    (A : Aux → GeneralScheme.SignatureCore vp prims.core → OracleComp (hSpec prims) (NrOut prims))
+    (i : ℕ) (aux : Aux) (R : prims.Y) : ProbComp (List Byte) :=
+  (fun w => ((w.2.2[i]?).map (fun e => e.1.2.2.2)).getD []) <$> nrIdeal prims sk A aux R
+
+/-- **Prediction is bounded by guessing.** For every distribution `D` drawn without `H_msg`
+and every adversary with at most `q` queries, the probability that the adversary queries
+`H_msg` on the hidden message is at most `q · nrGuess prims sk D`. The proof is an
+identical-until-bad step (`clImpl_bad_le`: until such a query the honest digest is
+independent of everything the adversary sees), then a union bound over the `q` logged queries,
+each of which is a guess of `m` from `(aux, R)` (`nrGuesser`). -/
+theorem nrHit_le_guess {Aux : Type} (sk : SecretKeyCore prims.core)
+    (D : ProbComp (List Byte × prims.Y × Aux))
+    (A : Aux → GeneralScheme.SignatureCore vp prims.core → OracleComp (hSpec prims) (NrOut prims))
+    (q : ℕ) (hA : ∀ x σ, IsTotalQueryBound (A x σ) q) :
+    Pr{let x ← D; let r ← (simulateQ randomOracle (nrExp prims sk x.1 x.2.1 (A x.2.2))).run' ∅}[nrHit prims x.1 r] ≤
+      q * nrGuess prims sk D := by
+  set E := D >>= fun x => (fun r => (x, r)) <$>
+    (simulateQ randomOracle (nrExp prims sk x.1 x.2.1 (A x.2.2))).run' ∅ with hE
+  set J := D >>= fun x => (fun w => (x, w)) <$> nrIdeal prims sk A x.2.2 (nrR prims sk x.1 x.2.1)
+    with hJ
+  have h1 : Pr{let x ← D; let r ← (simulateQ randomOracle (nrExp prims sk x.1 x.2.1 (A x.2.2))).run' ∅}[nrHit prims x.1 r] =
+      Pr{let y ← E}[nrHit prims y.1.1 y.2] := by
+    rw [hE]; simp only [prEvent_norm]
+  rw [h1]
+  have h2 : Pr{let y ← E}[nrHit prims y.1.1 y.2] ≤ Pr{let y ← J}[nrBadLog prims y.1.1 y.2.2.2] := by
+    rw [hE, hJ]
+    refine prEvent_bind_mono_of_forall_le _ _ _ _ _ fun x => ?_
+    rw [prEvent_map, prEvent_map]
+    refine le_trans (nrHit_le_cl prims sk x.1 x.2.1 (A x.2.2)) ?_
+    unfold nrIdeal
+    refine prEvent_bind_mono_of_forall_le _ _ _ _ _ fun d0 => ?_
+    exact clImpl_bad_le prims _ x.1 _ rfl d0
+  refine le_trans h2 ?_
+  have h3 : Pr{let y ← J}[nrBadLog prims y.1.1 y.2.2.2] ≤
+      Pr{let y ← J}[∃ i ∈ Finset.range q,
+        (y.2.2.2[i]?).map (fun e => e.1.2.2.2) = some y.1.1] := by
+    refine prEvent_mono_of_support _ _ _ fun y hy hbad => ?_
+    rw [hJ] at hy
+    simp only [support_bind, support_map, Set.mem_iUnion, Set.mem_image] at hy
+    obtain ⟨x, -, w, hw, rfl⟩ := hy
+    unfold nrIdeal at hw
+    simp only [support_bind, Set.mem_iUnion] at hw
+    obtain ⟨d0, -, hw⟩ := hw
+    have hlen := clImpl_length prims _ q (hA _ _) _ w hw
+    simp only [List.length_nil, Nat.zero_add] at hlen
+    obtain ⟨e, he, hem⟩ := hbad
+    obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp he
+    exact ⟨i, Finset.mem_range.mpr (lt_of_lt_of_le hi hlen), by
+      rw [List.getElem?_eq_getElem hi]; simp [hem]⟩
+  refine le_trans h3 ?_
+  have h4 := prEvent_exists_finset_le_card_mul (Finset.range q) J
+    (fun i y => (y.2.2.2[i]?).map (fun e => e.1.2.2.2) = some y.1.1) (ε := nrGuess prims sk D)
+    (fun i _ => ?_)
+  · simpa using h4
+  refine le_trans ?_ (le_iSup _ (nrGuesser prims sk A i))
+  have h5 : Pr{let x ← D; let m' ← nrGuesser prims sk A i x.2.2 (nrR prims sk x.1 x.2.1)}[m' = x.1] =
+      Pr{let y ← D >>= fun x => (fun m' => (x, m')) <$>
+        nrGuesser prims sk A i x.2.2 (nrR prims sk x.1 x.2.1)}[y.2 = y.1.1] := by
+    simp only [prEvent_norm]
+  rw [h5, hJ]
+  refine prEvent_bind_mono_of_forall_le _ _ _ _ _ fun x => ?_
+  rw [prEvent_map, prEvent_map]
+  unfold nrGuesser
+  rw [prEvent_map]
+  refine prEvent_mono _ _ _ fun w hw => ?_
+  simp only at hw ⊢
+  rw [hw]
+  rfl
+
+/-- **Non-resignability (`NR^{H,⊥}`) with `H_msg` a random oracle.** For every secret key,
+every distribution `D` over `(m, addrnd, aux)` drawn without access to `H_msg`, and every
+adversary making at most `q` queries to `H_msg`, the probability of outputting another key under
+which a signature verifies on `m` is at most `q · nrGuess prims sk D + (q + 2) ·
+verifyUnpredictability prims`. Here `nrGuess prims sk D = 2^{-H̃∞(m | aux, R)}` is the guessing
+probability of `m` from `aux` and the randomizer `R` that the signature reveals. -/
+theorem nonResignability_entropy {Aux : Type}
+    (sk : SecretKeyCore prims.core) (D : ProbComp (List Byte × prims.Y × Aux))
+    (A : Aux → GeneralScheme.SignatureCore vp prims.core → OracleComp (hSpec prims) (NrOut prims))
+    (q : ℕ) (hA : ∀ x σ, IsTotalQueryBound (A x σ) q) :
+    Pr{let x ← D; let r ← (simulateQ randomOracle (nrExp prims sk x.1 x.2.1 (A x.2.2))).run' ∅}[nrWin prims sk r] ≤
+      q * nrGuess prims sk D + (q + 2 : ℕ) * verifyUnpredictability prims :=
+  le_trans (nonResignability_bound prims sk D A q hA)
+    (add_le_add (nrHit_le_guess prims sk D A q hA) le_rfl)
+
+end Guess
 
 end Game
 

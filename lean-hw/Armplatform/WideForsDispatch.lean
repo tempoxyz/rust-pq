@@ -7,8 +7,8 @@ open Lean Elab Command
 set_option maxHeartbeats 0 in
 run_cmd liftCoreM do
   PlatformProof.replay `WideForsFallback [
-    (`slhdsa.fors.fors_pk_from_sig_loop2,`ArmForsReplay.slhdsa.fors.fors_pk_from_sig_loop2),
-    (`slhdsa.fors_pk_from_sig_loop2_spec,`ArmForsReplay.slhdsa.fors_pk_from_sig_loop2_spec)]
+    (`slhdsa.fors.fors_pk_from_sig_loop1,`ArmForsReplay.slhdsa.fors.fors_pk_from_sig_loop1),
+    (`slhdsa.fors_pk_from_sig_loop1_spec,`ArmForsReplay.slhdsa.fors_pk_from_sig_loop1_spec)]
     #[`slhdsa.fors_pk_from_sig_spec]
 
 namespace slhdsa.WideFors

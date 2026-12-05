@@ -9,10 +9,10 @@ run_cmd liftCoreM do
     #[`slhdsa.PlatformFors.x86TreeLoopSpec, `slhdsa.PlatformFors.x86PathLoopSpec]
 
 def X86Platform.forsLoops : List (Name × Name) :=
-  [(`slhdsa.fors.fors_batch_loop3, `X86NativeLoops.slhdsa.PlatformFors.x86TreeLoop),
-   (`slhdsa.fors_batch_loop3_spec, `X86NativeLoops.slhdsa.PlatformFors.x86TreeLoopSpec),
-   (`slhdsa.fors.fors_pk_from_sig_loop2, `X86NativeLoops.slhdsa.PlatformFors.x86PathLoop),
-   (`slhdsa.fors_pk_from_sig_loop2_spec, `X86NativeLoops.slhdsa.PlatformFors.x86PathLoopSpec)]
+  [(`slhdsa.fors.fors_batch_loop2, `X86NativeLoops.slhdsa.PlatformFors.x86TreeLoop),
+   (`slhdsa.fors_batch_loop2_spec, `X86NativeLoops.slhdsa.PlatformFors.x86TreeLoopSpec),
+   (`slhdsa.fors.fors_pk_from_sig_loop1, `X86NativeLoops.slhdsa.PlatformFors.x86PathLoop),
+   (`slhdsa.fors_pk_from_sig_loop1_spec, `X86NativeLoops.slhdsa.PlatformFors.x86PathLoopSpec)]
 
 set_option maxHeartbeats 0 in
 run_cmd liftCoreM do

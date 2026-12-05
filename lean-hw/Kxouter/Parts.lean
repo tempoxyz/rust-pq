@@ -6,12 +6,31 @@ open Aeneas Aeneas.Std Result
 namespace slhdsa.PlatformShake.X86
 open Keccak (words)
 
+/-- The pinned x86 driver still indexes the round constants directly; the scalar
+permutation reads them through `u64_at` instead. -/
 theorem permuteEq : KxouterRust.shake256.permute = ShakeAbsRust.shake256.permute := by
+  have rc : KxouterRust.shake256.RC = KeccakScalarRust.shake256.RC := by
+    unfold KxouterRust.shake256.RC KeccakScalarRust.shake256.RC; rfl
+  have body : KxouterRust.shake256.permute_loop.body = KeccakScalarRust.shake256.permute_loop.body := by
+    funext state i
+    unfold KxouterRust.shake256.permute_loop.body KeccakScalarRust.shake256.permute_loop.body
+    rw [rc]
+    split
+    · have hi : i.val < 24 := by scalar_tac
+      have read : KeccakScalarRust.util.u64_at (Array.to_slice KeccakScalarRust.shake256.RC) i =
+          Array.index_usize KeccakScalarRust.shake256.RC i := by
+        obtain ⟨x,hx,vx⟩ := spec_imp_exists
+          (u64_at_spec (Array.to_slice KeccakScalarRust.shake256.RC) i (by simp [Slice.length]; omega))
+        change _root_.slhdsa.util.u64_at _ i = _
+        rw [hx, vx]
+        unfold Array.index_usize
+        rw [Array.getElem?_Usize_eq, getElem?_pos _ i.val (by simp; omega)]
+        simp [Array.to_slice]
+      simp only [lift, bind_ok, read]
+    · rfl
   unfold ShakeAbsRust.shake256.permute KxouterRust.shake256.permute KeccakScalarRust.shake256.permute
     KxouterRust.shake256.permute_loop KeccakScalarRust.shake256.permute_loop
-    KxouterRust.shake256.permute_loop.body KeccakScalarRust.shake256.permute_loop.body
-    KxouterRust.shake256.RC KeccakScalarRust.shake256.RC
-  rfl
+  simp only [body]
 
 theorem initialBytes (data : Slice U8) (s : KxouterRust.shake256.Sponge) (i : Usize)
     (idx : i.val≤data.length) (rate : s.pos.val<136) :

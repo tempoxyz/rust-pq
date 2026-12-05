@@ -31,24 +31,36 @@ def wots.wots_pk_from_sig
       let a := Array.repeat 64#usize 0#u8
       let blocks := Array.repeat 67#usize a
       let blocks1 ← wots.wots_pk_from_sig_loop0 N sig adrs len blocks 0#usize
-      let (s, index_mut_back) ←
-        core.array.Array.index_mut (core.ops.index.IndexMutSlice
-          (core.slice.index.SliceIndexRangeUsizeSlice (Array Std.U8 64#usize)))
-          blocks1 { start := 0#usize, «end» := len }
-      let s1 := alloc.vec.Vec.deref msg
-      let _ ← params.W - 1#u32
-      let i1 ← lift (Std.U32.wrapping_sub params.W 1#u32)
-      let a1 := Array.repeat 67#usize i1
-      let s2 ← lift (Array.to_slice a1)
-      let s3 ← hash.chain_blocks N seed.state s s1 s2
-      let a2 ← address.Adrs.with_type adrs address.WOTS_PK
-      let pk_adrs ← address.Adrs.with_keypair a2 adrs.keypair
-      let blocks2 := index_mut_back s3
-      let s4 ←
-        core.array.Array.index (core.ops.index.IndexSlice
-          (core.slice.index.SliceIndexRangeUsizeSlice (Array Std.U8 64#usize)))
-          blocks2 { start := 0#usize, «end» := len }
-      hash.thash_values seed pk_adrs s4
+      let (s, to_slice_mut_back) ← lift (Array.to_slice_mut blocks1)
+      let (o, get_mut_back) ←
+        core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+          (Array Std.U8 64#usize)) s { start := 0#usize, «end» := len }
+      let (seed1, blocks2) ←
+        match o with
+        | none =>
+          let s1 := get_mut_back none
+          let blocks3 := to_slice_mut_back s1
+          ok (seed, blocks3)
+        | some bs =>
+          do
+          let s1 := alloc.vec.Vec.deref msg
+          let _ ← params.W - 1#u32
+          let i1 ← lift (Std.U32.wrapping_sub params.W 1#u32)
+          let a1 := Array.repeat 67#usize i1
+          let s2 ← lift (Array.to_slice a1)
+          let bs1 ← hash.chain_blocks N seed.state bs s1 s2
+          let s3 := get_mut_back (some bs1)
+          let blocks3 := to_slice_mut_back s3
+          ok (seed, blocks3)
+      let a1 ← address.Adrs.with_type adrs address.WOTS_PK
+      let pk_adrs ← address.Adrs.with_keypair a1 adrs.keypair
+      let s1 ← lift (Array.to_slice blocks2)
+      let o1 ←
+        core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice (Array
+          Std.U8 64#usize)) s1 { start := 0#usize, «end» := len }
+      match o1 with
+      | none => ok (Array.repeat N 0#u8)
+      | some bs => hash.thash_values seed1 pk_adrs bs
   else
     let i ← 2#usize * N
     let len ← i + params.LEN2
@@ -56,24 +68,36 @@ def wots.wots_pk_from_sig
     let a := Array.repeat 64#usize 0#u8
     let blocks := Array.repeat 67#usize a
     let blocks1 ← wots.wots_pk_from_sig_loop1 N sig adrs len blocks 0#usize
-    let (s, index_mut_back) ←
-      core.array.Array.index_mut (core.ops.index.IndexMutSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice (Array Std.U8 64#usize)))
-        blocks1 { start := 0#usize, «end» := len }
-    let s1 := alloc.vec.Vec.deref msg
-    let _ ← params.W - 1#u32
-    let i1 ← lift (Std.U32.wrapping_sub params.W 1#u32)
-    let a1 := Array.repeat 67#usize i1
-    let s2 ← lift (Array.to_slice a1)
-    let s3 ← hash.chain_blocks N seed.state s s1 s2
-    let a2 ← address.Adrs.with_type adrs address.WOTS_PK
-    let pk_adrs ← address.Adrs.with_keypair a2 adrs.keypair
-    let blocks2 := index_mut_back s3
-    let s4 ←
-      core.array.Array.index (core.ops.index.IndexSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice (Array Std.U8 64#usize)))
-        blocks2 { start := 0#usize, «end» := len }
-    hash.thash_values seed pk_adrs s4
+    let (s, to_slice_mut_back) ← lift (Array.to_slice_mut blocks1)
+    let (o, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+        (Array Std.U8 64#usize)) s { start := 0#usize, «end» := len }
+    let (seed1, blocks2) ←
+      match o with
+      | none =>
+        let s1 := get_mut_back none
+        let blocks3 := to_slice_mut_back s1
+        ok (seed, blocks3)
+      | some bs =>
+        do
+        let s1 := alloc.vec.Vec.deref msg
+        let _ ← params.W - 1#u32
+        let i1 ← lift (Std.U32.wrapping_sub params.W 1#u32)
+        let a1 := Array.repeat 67#usize i1
+        let s2 ← lift (Array.to_slice a1)
+        let bs1 ← hash.chain_blocks N seed.state bs s1 s2
+        let s3 := get_mut_back (some bs1)
+        let blocks3 := to_slice_mut_back s3
+        ok (seed, blocks3)
+    let a1 ← address.Adrs.with_type adrs address.WOTS_PK
+    let pk_adrs ← address.Adrs.with_keypair a1 adrs.keypair
+    let s1 ← lift (Array.to_slice blocks2)
+    let o1 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice (Array
+        Std.U8 64#usize)) s1 { start := 0#usize, «end» := len }
+    match o1 with
+    | none => ok (Array.repeat N 0#u8)
+    | some bs => hash.thash_values seed1 pk_adrs bs
 
 end
 

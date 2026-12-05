@@ -4,7 +4,7 @@ open Aeneas Aeneas.Std Result slhdsa slhdsa.cache slhdsa.cache.endtoend
 namespace CacheopsRust.Public
 
 /-- The FIPS hash family selected when creating the cache. -/
-def familyParams (p : CacheopsRust.params.Params) : CacheopsRust.cache.HashFamily → Spec.Params
+def familyParams (p : CacheopsRust.params.Params) : CacheopsRust.family.HashFamily → Spec.Params
   | .Sha2 => paramsS (toSlhParams p)
   | .Shake => Shake.params (toSlhParams p)
 
@@ -47,14 +47,14 @@ theorem layer_lookup {N : Usize} (p : CacheopsRust.params.Params) (hp : PN (toSl
     rw [eq] at hh
     cases hf : c.family <;> simp only [hf,familyParams,hi] at hh ⊢ <;> exact hh
 
-def digestFor {N : Usize} (f : CacheopsRust.cache.HashFamily) :=
+def digestFor {N : Usize} (f : CacheopsRust.family.HashFamily) :=
   match f with
   | .Sha2 => @cache.sha2_ops.pure_digest N
   | .Shake => @cache.shake_ops.pure_digest N
 
 variable [backend : Closed.Backend]
 
-def signFor {N : Usize} (f : CacheopsRust.cache.HashFamily) :=
+def signFor {N : Usize} (f : CacheopsRust.family.HashFamily) :=
   match f with
   | .Sha2 => @CacheopsRust.cache.sha2_ops.sign_from_digest N
   | .Shake => @Closed.cache.shake_ops.sign_from_digest backend N

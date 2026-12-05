@@ -172,18 +172,18 @@ private def miss {N : Usize} (sha2 shake : Builder N) (self : TopTreeCache N)
     else
       let (hf, nodes) ←
         match self.family with
-        | cache.HashFamily.Sha2 =>
+        | family.HashFamily.Sha2 =>
           do
           let i ← p.d - 2#u32
           let nodes1 ←
             sha2 p.hp i tree_d2 sk_seed pk_seed
-          ok (cache.HashFamily.Sha2, nodes1)
-        | cache.HashFamily.Shake =>
+          ok (family.HashFamily.Sha2, nodes1)
+        | family.HashFamily.Shake =>
           do
           let i ← p.d - 2#u32
           let nodes1 ←
             shake p.hp i tree_d2 sk_seed pk_seed
-          ok (cache.HashFamily.Shake, nodes1)
+          ok (family.HashFamily.Shake, nodes1)
       let i := alloc.vec.Vec.len self.layer_d2
       let v ←
         if i >= self.layer_d2_capacity

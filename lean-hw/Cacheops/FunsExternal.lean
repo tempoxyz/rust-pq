@@ -8,18 +8,6 @@ public import Slhdsa.Funs
 open Aeneas Aeneas.Std Result ControlFlow Error
 set_option linter.dupNamespace false
 
-/-- Rust `Vec::truncate`: keeps at most `len` elements without reallocation. -/
-@[reducible]
-def alloc.vec.Vec.truncate {T : Type _} (_A : Type _)
-    (v : alloc.vec.Vec T) (len : Std.Usize) : Result (alloc.vec.Vec T) :=
-  ok (alloc.vec.Vec.from (v.val.take len.val) (by simp [v.property]))
-
-/-- Rust `Vec::as_slice`: views the vector's backing buffer as a slice. -/
-@[reducible]
-def alloc.vec.Vec.as_slice {T : Type _} (_A : Type _)
-    (v : alloc.vec.Vec T) : Result (Slice T) :=
-  ok (alloc.vec.Vec.deref v)
-
 namespace CacheopsRust
 
 @[reducible]

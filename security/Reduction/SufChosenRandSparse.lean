@@ -280,7 +280,7 @@ noncomputable def bTcrArSCT (n : ℕ) (B : CForger vp prims) :
   TightCaps.retype (prob := thashArityProblem vp prims pkSeedDist n) (arityTargets vp n)
     (bTcrArSC pkSeedDist n B)
 
-set_option maxHeartbeats 1000000 in
+attribute [local irreducible] bTcrArSC bTcrSC in
 theorem bTcrArSCT_advantage_eq (hS : Structural vp prims) (n : ℕ) (B : CForger vp prims) :
     SM_DT_TCR_Advantage (bTcrArSCT pkSeedDist n B) =
       SM_DT_TCR_Advantage (bTcrArSC pkSeedDist n B) := by
@@ -335,7 +335,7 @@ theorem bTcrArMC_choose_run (hS : Structural vp prims) (n : ℕ) (B : CForger vp
   rw [bTcrArMC_choose]
   exact bTcrArM_choose_run hS n (dummyForger (pkSeedDist := pkSeedDist)) pk
 
-set_option maxHeartbeats 1000000 in
+attribute [local irreducible] bTcrArSC bTcrSC in
 theorem bTcrArSC_within (hS : Structural vp prims) (n : ℕ) (B : CForger vp prims)
     (pk : prims.PkSeed) :
     ∀ z ∈ support ((simulateQ (SM_DT_TCR_oracles (thashArityProblem vp prims pkSeedDist n) pk)
@@ -343,7 +343,7 @@ theorem bTcrArSC_within (hS : Structural vp prims) (n : ℕ) (B : CForger vp pri
   intro z hz
   exact Nat.le_of_eq (bTcrArSC_targets_eq hS n B pk z hz)
 
-set_option maxHeartbeats 1000000 in
+attribute [local irreducible] bTcrArSC bTcrSC in
 theorem bTcrArSCT_run_eq (hS : Structural vp prims) (n : ℕ) (B : CForger vp prims)
     (pk : prims.PkSeed) :
     (simulateQ (SM_DT_TCR_oracles (thashArityProblemT vp prims pkSeedDist n) pk)

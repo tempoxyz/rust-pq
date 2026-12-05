@@ -10,6 +10,24 @@ export PATH="$HOME/.elan/bin:$PATH"
 tmpdir=$(mktemp -d)
 trap 'rm -rf "$tmpdir"' EXIT
 
+emit_ci_error() {
+  title=$1
+  log_file=$2
+  if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+    python3 -I - "$title" "$log_file" <<'PY'
+import sys
+
+title, path = sys.argv[1], sys.argv[2]
+with open(path, encoding="utf-8", errors="replace") as fh:
+    text = fh.read().strip()
+if len(text) > 3500:
+    text = text[:1500] + "\n...[truncated]...\n" + text[-1500:]
+esc = text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+print(f"::error title={title}::{esc}")
+PY
+  fi
+}
+
 # Export every expected headline theorem with leanexport (reading built .oleans without
 # elaborating code in the audited environment), verify the manifest theorems and constructive
 # axiom bounds directly from the NDJSON export, and replay the export through all bundled
@@ -19,12 +37,27 @@ verify_headline_axioms() {
   manifest="scripts/lean-headline-theorems.txt"
   export_file="$tmpdir/export-$dir.ndjson"
   constructive_export="$tmpdir/export-$dir-constructive.ndjson"
+  py_log="$tmpdir/export-$dir.log"
+  check_log="$tmpdir/check-$dir.log"
 
-  python3 -I - "$dir" "$manifest" "$export_file" "$constructive_export" <<'PY'
+  py_rc=0
+  python3 -I - "$dir" "$manifest" "$export_file" "$constructive_export" >"$py_log" 2>&1 <<'PY' || py_rc=$?
 import json, os, re, subprocess, sys
 
 ws, manifest_path, export_path, constructive_path = sys.argv[1:5]
-name_re = re.compile(r"^[A-Za-z_][A-Za-z0-9_'.]*$")
+name_re = re.compile(r"^[A-Za-z_][A-Za-z0-9_']*(\.[A-Za-z_][A-Za-z0-9_']*)*$")
+
+def name_tuple(dotted):
+    return tuple(("str", part) for part in dotted.split("."))
+
+def format_name(parts):
+    out = []
+    for kind, val in parts:
+        if kind == "str":
+            out.append(f"«{val}»" if "." in val else val)
+        else:
+            out.append(str(val))
+    return ".".join(out)
 
 imports = [
     "Slhdsa.Theorems",
@@ -82,7 +115,7 @@ def run_export(decls, out_path):
         sys.exit(f"leanexport FAILED for {ws} (rc={res.returncode})")
 
 def verify_export(path, expected_theorems, allowed_axioms):
-    names = {0: ""}
+    names = {0: ()}
     theorems = set()
     axioms = set()
     with open(path, encoding="utf-8") as fh:
@@ -93,22 +126,19 @@ def verify_export(path, expected_theorems, allowed_axioms):
             if "in" in obj:
                 idx = obj["in"]
                 if "str" in obj:
-                    pre = names[obj["str"]["pre"]]
-                    part = obj["str"]["str"]
-                    names[idx] = f"{pre}.{part}" if pre else part
+                    names[idx] = names[obj["str"]["pre"]] + (("str", obj["str"]["str"]),)
                 elif "num" in obj:
-                    pre = names[obj["num"]["pre"]]
-                    part = str(obj["num"]["i"])
-                    names[idx] = f"{pre}.{part}" if pre else part
+                    names[idx] = names[obj["num"]["pre"]] + (("num", obj["num"]["i"]),)
             elif "thm" in obj:
                 theorems.add(names[obj["thm"]["name"]])
             elif "axiom" in obj:
                 axioms.add(names[obj["axiom"]["name"]])
 
-    missing = [t for t in expected_theorems if t not in theorems]
+    missing = [t for t in expected_theorems if name_tuple(t) not in theorems]
     if missing:
         sys.exit(f"{ws}: missing or non-theorem headline declarations in export: {missing[:10]}")
-    unexpected = sorted(axioms - allowed_axioms)
+    allowed = {name_tuple(a) for a in allowed_axioms}
+    unexpected = sorted(format_name(a) for a in axioms - allowed)
     if unexpected:
         sys.exit(f"{ws}: unexpected axioms in export ({path}): {unexpected}")
 
@@ -121,8 +151,19 @@ if constructive:
     run_export(constructive, constructive_path)
     verify_export(constructive_path, constructive, {"propext", "Quot.sound"})
 PY
+  cat "$py_log"
+  if [ "$py_rc" -ne 0 ]; then
+    emit_ci_error "leanexport/verify_export ($dir, rc=$py_rc)" "$py_log"
+    exit "$py_rc"
+  fi
 
-  (cd "$dir" && lake check --from-export "$export_file" --paranoid)
+  check_rc=0
+  (cd "$dir" && lake check --from-export "$export_file" --paranoid) >"$check_log" 2>&1 || check_rc=$?
+  cat "$check_log"
+  if [ "$check_rc" -ne 0 ]; then
+    emit_ci_error "lake check --from-export --paranoid ($dir, rc=$check_rc)" "$check_log"
+    exit "$check_rc"
+  fi
   echo "$dir: all headline theorems verified ok (lake check --from-export --paranoid)"
 }
 
@@ -134,10 +175,10 @@ case "$ws" in
     if grep -nE "^(axiom|opaque|noncomputable opaque)|sorry" lean/Slhdsa/Funs.lean lean/Slhdsa/Types.lean; then
       echo "FOUND an axiom or opaque declaration in the extraction" >&2; exit 1
     fi
-    if grep -rnwE "sorry|sorryAx|admit|native_decide|bv_decide|ofReduceBool|skipKernelTC" lean/Slhdsa lean/Spec lean/Spec.lean lean/Slhdsa.lean        || grep -rnE "^[[:space:]]*(axiom|opaque) " lean/Slhdsa lean/Spec; then
+    if grep -rnwE "sorry|sorryAx|admit|native_decide|bv_decide|ofReduceBool|skipKernelTC" lean/Slhdsa lean/Spec lean/Spec.lean lean/Slhdsa.lean       || grep -rnE "^[[:space:]]*(axiom|opaque) " lean/Slhdsa lean/Spec; then
       echo "FOUND forbidden token in lean proofs" >&2; exit 1
     fi
-    if grep -RnwE "sorry|sorryAx|admit|native_decide|bv_decide|ofReduceBool|skipKernelTC" lean/Ct lean/Ct.lean        || grep -RnE "^[[:space:]]*(axiom|opaque) " lean/Ct lean/Ct.lean; then
+    if grep -RnwE "sorry|sorryAx|admit|native_decide|bv_decide|ofReduceBool|skipKernelTC" lean/Ct lean/Ct.lean       || grep -RnE "^[[:space:]]*(axiom|opaque) " lean/Ct lean/Ct.lean; then
       echo "FOUND forbidden token in lean/Ct proofs" >&2; exit 1
     fi
 
@@ -146,8 +187,7 @@ case "$ws" in
     (cd lean && lake build spectest)
     tmp_vectors="$tmpdir/vectors.json"
     for invalid in '{}' '{"sigVer":[]}' '{"sigVer":[{},{}]}'; do
-      printf '%s
-' "$invalid" > "$tmp_vectors"
+      printf '%s\n' "$invalid" > "$tmp_vectors"
       if (cd lean && .lake/build/bin/spectest 128f ver "$tmp_vectors") >/dev/null 2>&1; then
         echo "spec test accepted malformed vectors" >&2; exit 1
       fi
@@ -168,10 +208,10 @@ case "$ws" in
     fi
     hwsrc=$(find -L lean-hw/Slhdsa lean-hw/Slhdsa.lean lean-hw/ArmTest.lean -name '*.lean')
     # shellcheck disable=SC2086
-    if grep -nwE "sorry|sorryAx|admit|native_decide|bv_decide|ofReduceBool|skipKernelTC" $hwsrc lean-hw/Arm.lean        || grep -nE "^[[:space:]]*(axiom|opaque) " $hwsrc        || grep -nE "^[[:space:]]*axiom " lean-hw/Arm.lean; then
+    if grep -nwE "sorry|sorryAx|admit|native_decide|bv_decide|ofReduceBool|skipKernelTC" $hwsrc lean-hw/Arm.lean       || grep -nE "^[[:space:]]*(axiom|opaque) " $hwsrc       || grep -nE "^[[:space:]]*axiom " lean-hw/Arm.lean; then
       echo "FOUND forbidden token in lean-hw proofs" >&2; exit 1
     fi
-    if grep -RnwE "sorry|sorryAx|admit|native_decide|bv_decide|ofReduceBool|skipKernelTC" lean-hw/Ct lean-hw/Ct.lean        || grep -RnE "^[[:space:]]*(axiom|opaque) " lean-hw/Ct lean-hw/Ct.lean; then
+    if grep -RnwE "sorry|sorryAx|admit|native_decide|bv_decide|ofReduceBool|skipKernelTC" lean-hw/Ct lean-hw/Ct.lean       || grep -RnE "^[[:space:]]*(axiom|opaque) " lean-hw/Ct lean-hw/Ct.lean; then
       echo "FOUND forbidden token in lean-hw/Ct proofs" >&2; exit 1
     fi
 

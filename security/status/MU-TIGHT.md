@@ -72,3 +72,4 @@ Pieces 3 and 4 are small. If 6 stalls, piece 7 can still state the bound with th
 - [x] 7 headline (`MultiUserTight.lean`, `suf_mu_tight`)
 - [x] 8 byte level and 128s numbers (`MultiUserBytes.lean`); open: the external pure interface, the per-function TCR split
   - [x] lazy `bItsrMUL` with `Adv^ITSR(bItsrMUL) = Adv^ITSR(bItsrMU)` and its resources (`MultiUserItsrLazy.lean`); the ITSR term `≤ 2^-50 + 2^-86` at `2^64` signatures in total over all users, from a `RealizesItsr` realiser (`Ideal/ComposeItsrMU.lean`, `itsrMU_le_2_64`)
+  - [x] the `n`-user ITSR realiser, proved (`Ideal/Realize/ItsrMU*.lean`, `Ideal/Transport/AdvItsrMU.lean`, `realizesItsrMU`): the ITSR term with forger caps only, `≤ 2^-45 + 2^-45` at `qf, qs ≤ 2^64` (signatures in total), `ℓ ≤ 2^26`, `n ≤ 2^64` (`Ideal/ComposeItsrMU.lean`, `itsrMU_le_closed_2_64`); extra cap: the number of users, which enters the chain-query count `itsrQcMU n qs = n·269824 + qs·2007386`

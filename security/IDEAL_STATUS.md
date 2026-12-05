@@ -393,6 +393,15 @@ New modules `Ideal/Inst/ItsrNumeric.lean`, `Ideal/ComposeItsr.lean`, `Ideal/Comp
   For `n` users (`Ideal/ComposeItsrMU.lean`): `itsrMU_le`, `itsrMU_le_2_64` bound the
   `g`-average of `Adv^ITSR(bItsrMU n (A g))` the same way, from a `RealizesItsr` realiser of the
   lazy `bItsrMUL n (A g)`, with `qs = 2^64` the signatures of all users together.
+  **Update (2026-12-04): the `n`-user realiser is proved** in the fine form
+  (`Ideal/Realize/ItsrMU.lean`, `realizesItsrMU`, for an ideal-model `n`-user forger
+  `S : MUForgerI`): parameters `qf, 2·qs, qf, itsrQcMU n qs, itsrLc ℓ, qs, ℓ` with
+  `itsrQcMU n qs = n·269824 + qs·2007386`. `itsrMU_le_closed`, `itsrMU_le_closed_2_64` have
+  hypotheses on the forger only; at `qf, qs ≤ 2^64` (signatures in total), `ℓ ≤ 2^26`,
+  `n ≤ 2^64`: `≤ 2^-45 + 2^-45`. Proof: the single-user one with key generation and signing
+  reindexed to user `j`'s row (`reidx`), the open-program fusion `itsrOpenMUP_fusion`, the
+  core transport `Ideal.Transport.bItsrMUL_setPrf`, and the counts through `predR`
+  (`Ideal/Realize/ItsrMUCount.lean`).
 * **Closed headlines** (uniform seed, SUF; conditional on `SufRealizers` + `RealizesItsr` with the
   stated parameters; `N = 2^81`, messages ≤ 2^20 blocks):
 

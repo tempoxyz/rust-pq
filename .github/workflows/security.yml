@@ -64,9 +64,9 @@ jobs:
             ${{ matrix.workspace }}/.lake/build
             .tools/VCVio-upstream/.lake/build
             .tools/aeneas/backends/lean/.lake/build
-          key: sec-build-${{ matrix.workspace }}-${{ runner.arch }}-${{ hashFiles('security/lake-manifest.json', 'security/lean-toolchain') }}-${{ github.sha }}
+          key: sec-build-${{ matrix.workspace }}-${{ runner.arch }}-${{ hashFiles('security/lake-manifest.json', 'security/lean-toolchain', 'aeneas-patches/**') }}-${{ github.sha }}
           restore-keys: |
-            sec-build-${{ matrix.workspace }}-${{ runner.arch }}-${{ hashFiles('security/lake-manifest.json', 'security/lean-toolchain') }}-
+            sec-build-${{ matrix.workspace }}-${{ runner.arch }}-${{ hashFiles('security/lake-manifest.json', 'security/lean-toolchain', 'aeneas-patches/**') }}-
 
       - name: Fetch Mathlib build cache
         working-directory: .tools/VCVio-upstream
@@ -89,4 +89,4 @@ jobs:
             ${{ matrix.workspace }}/.lake/build
             .tools/VCVio-upstream/.lake/build
             .tools/aeneas/backends/lean/.lake/build
-          key: sec-build-${{ matrix.workspace }}-${{ runner.arch }}-${{ hashFiles('security/lake-manifest.json', 'security/lean-toolchain') }}-${{ github.sha }}
+          key: sec-build-${{ matrix.workspace }}-${{ runner.arch }}-${{ hashFiles('security/lake-manifest.json', 'security/lean-toolchain', 'aeneas-patches/**') }}-${{ github.sha }}

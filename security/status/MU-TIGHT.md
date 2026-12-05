@@ -69,4 +69,4 @@ Pieces 3 and 4 are small. If 6 stalls, piece 7 can still state the bound with th
   - [x] 6a steps 8 and 9 over an instance list and caps (`WotsUDOn.lean`, `WotsFinalOn.lean`)
   - [x] 6b multi-user primitives: the `n` users' instances as one instance list, the hash as `thN` (`MultiUserWots.lean`, `wots_mu`)
   - [x] 6c embedding `bWotsMU` of `g2MUW … (atUser evWots)` into the WOTS game (`MultiUserWotsEmbed.lean`, `wots_embed_mu`, `wotsBranch_mu`)
-- [ ] 7 headline
+- [x] 7 headline (`MultiUserTight.lean`, `suf_mu_tight`)

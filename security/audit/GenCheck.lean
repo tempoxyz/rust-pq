@@ -3,8 +3,8 @@ import E2E
 open Lean Elab Command
 
 /-!
-Definition-level check for the general-spec (GEN) adversaries; same checker as scratch/Final/FinalCheck.lean, (not part of the build; run with
-`lake env lean scratch/Final/FinalCheck.lean` after `lake build Link E2E Reduction`).
+Definition-level check for the general-spec (GEN) adversaries; same checker as audit/FinalCheck.lean, (not part of the build; run with
+`lake env lean audit/GenCheck.lean` after `lake build Link E2E Reduction`).
 
 For each named constant it follows definition BODIES transitively (never theorem proofs, never
 the types of theorems) and reports which of the following constants are reached:

@@ -5,7 +5,7 @@ open Lean Elab Command
 
 /-!
 Definition-level check for package W1 (byte-level transfer) (not part of the build; run with
-`lake env lean scratch/W1/BytesCheck.lean`).
+`lake env lean audit/BytesCheck.lean`).
 
 For each named constant it follows definition BODIES transitively (never theorem proofs, never
 the types of theorems) and reports which of the following constants are reached:

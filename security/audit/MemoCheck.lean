@@ -3,7 +3,7 @@ open Lean Elab Command
 
 /-!
 Definition-level check for package W5 (not part of the build; run with
-`lake env lean scratch/W5/MemoCheck.lean`).  Same checker as `scratch/Final/FinalCheck.lean`:
+`lake env lean audit/MemoCheck.lean`).  Same checker as `audit/FinalCheck.lean`:
 for each named constant it follows definition BODIES transitively (never theorem proofs, never
 the types of theorems) and reports which choice principles / eager objects are reached.
 The last line is a control that must be flagged.

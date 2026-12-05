@@ -218,12 +218,12 @@ plus an argued tail. List work (sparse tables read by list lookup) and the size 
 state are not formalised; phase-1 "own hashing = 0" is by inspection, not a theorem. Bundle:
 `final_resources_final` (`ResourcesFinal.lean`).
 
-Definition-level check: `scratch/Final/FinalCheck.lean` (not in the build; follows definition
-bodies, never proofs; output in `scratch/Final/FinalCheck.out`). All adversaries above and the
+Definition-level check: `audit/FinalCheck.lean` (not in the build; follows definition
+bodies, never proofs; expected output in `audit/FinalCheck.out`, compared by step 8 of
+`scripts/check.sh`). All adversaries above and the
 wrappers reach no choice principle and no eager object; the phase-1 `bPrfMsg`, `bPrfMsgW`, `bTcr`
 are flagged for `sampleTable`/`Fin.mOfFn` (control); `bTcrArS`, `TcrSplit.restrict`, `TcrSplit.route`
-are checked and clean, the eager `bTcrAr` is flagged (control). `scratch/A/EagerCheck.lean` is package A's
-earlier version.
+are checked and clean, the eager `bTcrAr` is flagged (control).
 
 ## 6. Files (`Reduction/` unless noted)
 
@@ -350,7 +350,7 @@ compression) + (w−2)·UD(F) + TCR(F, chains) + PRE(F) + TCR(WOTS pk compressio
 ```
 cd security && export PATH=$HOME/.elan/bin:$PATH
 lake build                                   # Link, E2E, Reduction
-lake env lean scratch/Final/FinalCheck.lean  # definition-level check of the adversaries
+lake env lean audit/FinalCheck.lean          # definition-level check of the adversaries
 ```
 
 Modules: 16 `Link`, 8 `E2E`, 66 `Reduction` (roots included); 7702 jobs. Build times on a
@@ -391,7 +391,7 @@ Added after phase 3; nothing above is changed (only imports were appended to `Re
   bounds; query bounds), for a forger with at most `qs` signing queries.
 - **Also.** `slhdsa_{euf,suf}_cma_resolved`: the general advantage is at most the EXISTING bound
   (VCVio's games) at a classical forger obtained by fixing the `ds`-coins (non-constructive).
-- **Check.** `lake env lean scratch/Gen/GenCheck.lean` (76 definitions, no choice / eager tables);
+- **Check.** `lake env lean audit/GenCheck.lean` (76 definitions, no choice / eager tables);
   build: 7750 jobs. Not done: `ds` with infinite answer types; see `status/GEN.md` §9.
 
 ## Work package OPEN — hash evaluations as oracle queries (names for the quantum and ideal leads)

@@ -15,3 +15,5 @@ import MLink.Sign
 import MLink.Security
 import MLink.Replay
 import MLink.ShakePrimitives
+import MLink.KeccakEq
+import MLink.ShakeVCVio

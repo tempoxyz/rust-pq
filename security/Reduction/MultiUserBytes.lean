@@ -24,9 +24,7 @@ Not here:
 * The ITSR term at concrete query counts. The single-user value (`Ideal/ComposeItsr.lean`) is for
   the lazy adversary `Lazy.bItsrL`; `bItsrMU` samples every user's full table, so its query count is
   not that of a realistic adversary, and a lazy `bItsrMU` is still to be written.
-* The external pure interface (message and context) for `n` keys: `Guarded.scheme` does not commute
-  with `muAlg` on the nose (the signature types are `Option (Except ε S)` against
-  `Except ε (Option S)`).
+* The external pure interface (message and context) for `n` keys: `MultiUserExternal.lean`.
 -/
 
 open OracleComp OracleSpec SLHDSA SLHDSA.Security ENNReal TweakableHash

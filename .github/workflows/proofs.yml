@@ -60,9 +60,9 @@ jobs:
           path: |
             ${{ matrix.workspace }}/.lake/build
             .tools/aeneas/backends/lean/.lake/build
-          key: lake-build-${{ matrix.workspace }}-${{ runner.arch }}-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}-${{ github.sha }}
+          key: lake-build-${{ matrix.workspace }}-${{ runner.arch }}-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain', 'aeneas-patches/**') }}-${{ github.sha }}
           restore-keys: |
-            lake-build-${{ matrix.workspace }}-${{ runner.arch }}-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}-
+            lake-build-${{ matrix.workspace }}-${{ runner.arch }}-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain', 'aeneas-patches/**') }}-
 
       - name: Fetch Mathlib build cache
         working-directory: lean
@@ -113,4 +113,4 @@ jobs:
           path: |
             ${{ matrix.workspace }}/.lake/build
             .tools/aeneas/backends/lean/.lake/build
-          key: lake-build-${{ matrix.workspace }}-${{ runner.arch }}-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}-${{ github.sha }}
+          key: lake-build-${{ matrix.workspace }}-${{ runner.arch }}-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain', 'aeneas-patches/**') }}-${{ github.sha }}

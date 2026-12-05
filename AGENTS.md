@@ -26,11 +26,11 @@ Engineering, testing, and proof conventions for `rust-pq`, a Rust implementation
 | `ct-evidence/` | Empirical constant-time harnesses and CI gates: static disassembly checks (`scripts/ci_disasm_gate.py`), Valgrind Timecop taint checks (`scripts/run_timecop_ci.sh`), and `dudect` timing suites (`ct-evidence/ci-ct/`). |
 | `metal/`, `quantum/` | Apple Metal GPU kernels (proved in `lean-hw/Metal/`) and quantum-adversary bound integration checks. |
 | `scripts/` | Extraction, proof-build, axiom-audit, and pinned per-component verification scripts (`check-*.py`, `check-*.sh`), plus `scripts/lean-headline-theorems.txt`. |
+| `aeneas-patches/` | Local patches applied by `scripts/setup-aeneas.sh` and `scripts/setup-aeneas-lean.sh` on top of pinned upstream Aeneas (`rust-pq-fixes.patch`). |
 
 ## Rust code and Aeneas boundaries
 
-- **Keep `rust/`'s `default` build safe and Aeneas-translatable.** The `default` build must translate with zero opaque functions, zero custom axioms, and no `External` Lean files. Do not introduce `unsafe` into the portable `default` path.
-- **Avoid Rust patterns Aeneas cannot translate in extracted code.** Keep indexed loops rather than applying `clippy` suggestions such as `iter().zip()`, `iter_mut().enumerate()`, `as_chunks`, or `first_chunk`.
+- **Keep `rust/`'s `default` build safe and Aeneas-translatable.** The `default` build must translate with zero opaque functions, zero custom axioms, and no `External` Lean files. Do not introduce `unsafe` into the portable `default` path. When idiomatic Rust hits a missing Aeneas stdlib model, prefer adding it to `aeneas-patches/rust-pq-fixes.patch` rather than working around it in `rust/`.
 - **Feature tiers are nested, and end-to-end proof coverage follows the tier:**
   - `default`: portable pure Rust, fully proved in `lean/` and `security/`.
   - `hw-sha2`: opt-in AArch64 SHA-256 and SHA-512 intrinsic wrappers (`sha256::hw::arm`, `sha512::hw::arm`), left opaque during extraction and proved in `lean-hw/` and `security-hw/` against executable Lean `def` models in `lean-hw/Arm.lean` and `lean-hw/Slhdsa/{Types,Funs}External.lean`.
@@ -44,14 +44,14 @@ Engineering, testing, and proof conventions for `rust-pq`, a Rust implementation
 
 ## Rust testing standard
 
-Target four layers for new and updated tests in `rust/` and `compat/`:
+Tests in `rust/` and `compat/` cover four layers:
 
 1. **Known-answer and standard vectors.** Verify every parameter set against NIST ACVP vectors (`vectors/`, `rust/tests/acvp.rs`) and inline `hex!` KATs for low-level primitives (hash compression, WOTS+, FORS, and XMSS).
 2. **Differential tests against the real oracle.**
    - Compare every accelerated backend (`hw-sha2`, `platform-sha2`, `parallel`, and SIMD/Arm/x86 kernels) directly against the crate's **actual portable function** (expose a `pub(crate)` portable entry point when needed). Never copy-paste portable logic into a `#[cfg(test)]` module to serve as an oracle.
    - Compare `compat/` call-for-call against upstream RustCrypto `slh-dsa` (`compat/tests/dropin.rs`, `compat/tests/base_api.rs`) and verify byte-for-byte agreement in `rust/tests/rustcrypto.rs`.
 3. **Property-based tests and minimized regressions.**
-   - Add `proptest` to crate `[dev-dependencies]` when introducing property-based differential checks and algebraic/encoding invariants — for example, arbitrary FIPS 205 address (`Adrs`) fields (`layer`, `tree`, `type`, `keypair`, `word2`, `word3`), seeds, messages, and lengths across hash byte sizes `N ∈ {16, 24, 32}` (128-, 192-, and 256-bit parameter sets).
+   - Use `proptest` (`rust/tests/proptest.rs`, `compat/tests/proptest.rs`) for arbitrary-input differential checks and algebraic/encoding invariants — including arbitrary FIPS 205 address (`Adrs`) fields (`layer`, `tree`, `type`, `keypair`, `word2`, `word3`), seeds, messages, contexts, and lengths across hash byte sizes `N ∈ {16, 24, 32}` (128-, 192-, and 256-bit parameter sets).
    - Pair every bug fix with a fast, deterministic regression test covering the exact boundary or counterexample that failed.
    - Keep heavy or experimental coverage-guided property/fuzzing harnesses (such as Datadog's `ephyra` or `cargo-fuzz`) in a standalone test crate outside `rust/Cargo.toml` so Charon/Aeneas extraction and crate manifests stay unaffected; port any counterexample they find back into a deterministic unit test.
 4. **Negative, boundary, and zeroization checks.**

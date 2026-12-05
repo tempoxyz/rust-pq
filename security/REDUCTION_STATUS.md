@@ -250,6 +250,7 @@ earlier version.
 | `MessageBindingBytes`, `ME2E/Buff` | message binding for `byteVerify` / `byteVerifyPure` (decoded key and signature, `M ≠ M'` for distinct `(m, ctx)`), and for the Rust `slh_verify` / `slh_verify_internal` at the six SHA-2 and six SHAKE sets |
 | `External`, `ExternalSuf` | `Guarded.scheme/reduce/reduceS`, `externalAlg`, `toInternal(S)`, advantage transfers |
 | `SufChosenRandG2`, `SufChosenRand`, `SufChosenRandExternal` | SUF-CMA with the forger choosing `opt_rand` per query (phase-1 games): `CForger`, `chosenOf` (the old handler at the point mass `pure addrnd`), `g2SufC_le`, hops `stepPRFC`/`stepPRFmsgC`, `slhdsa_suf_cma_chosenRand` (same 8 terms as `slhdsa_suf_cma`); external `ext_chosen_advantage_le`, `slhdsa_pure_suf_cma_chosenRand` |
+| `SufChosenRandBytes`, `SufChosenRandEmbed`, `ME2E/ChosenRand` | chosen `opt_rand` on byte strings: games `bytesExpC` (`byteSign`/`byteVerify`) and `pureBytesExpC` (`byteSignPure`/`byteVerifyPure`), transfers `bytes_chosen_advantage_le`, `pure_bytes_chosen_advantage_le`; `bPrfCC`, `prfAdvantageC_bPrfCC`, `boundC` (PRF term in `skPrfC`), `slhdsa_suf_cma_chosenRandC`, `slhdsa_(pure_)bytes_suf_cma_chosenRand(_128s)`; resources `toInternalC_queryBound`, `bytesToTypedC_queryBound`, `pureBytesToTypedC_queryBound`, `embedC_queryBound`; the standard game as a special case, `strongAdvantage_eq_embedC` (equality); Rust `rust_security_chosenRand`, `rust_pure_security_chosenRand` at the six SHA-2 sets |
 | `Headline` | `boundFinal`, the final theorems, `Counts`, `FinalResources`, `final_resources` |
 | `E2E/External`, `E2E/Final`, `E2E/FinalSplit` | `PureEndToEnd`; final attachments to the Rust code (unsplit; headline with split TCR terms and `tcr_split_targets_128s`) |
 
@@ -286,12 +287,18 @@ earlier version.
    `pkSeedDist` the theorems are true inequalities whose SM assumptions are false.
 7. Sampling of seeds and `opt_rand` is the caller's obligation; Rust compiler, Aeneas
    extraction, side channels are outside; Rust statements under the `Room` length bounds.
-   Exception for SUF at the phase-1 bound: `SufChosenRand.lean` lets the forger choose
-   `opt_rand` on every signing query (freshness ignores it), typed and external pure interface,
-   with the same 8 terms as `slhdsa_suf_cma` (the adversaries are the `…C` ports). Not carried
-   to the phase-2/3 headlines (`boundFinal(Split)`, `skPrfC`, DSPR + 3·TCR, lazy/sparse
-   adversaries), to the byte-level or Rust attachments, or to query-bound lemmas; no lemma that
-   the standard game is a special case.
+   Exception for SUF at the phase-1 bound: the forger may choose `opt_rand` on every signing
+   query (freshness ignores it): typed and external pure games (`SufChosenRand*.lean`), byte
+   games (`SufChosenRandBytes.lean`) and the Rust `slh_sign_internal` / `slh_verify_internal` and
+   `slh_sign` / `slh_verify` at the six SHA-2 sets (`ME2E/ChosenRand.lean`), with the 8 terms
+   of `slhdsa_suf_cma` at the `…C` adversaries; at the byte/Rust level the `PRF` term is in
+   `skPrfC` (`boundC`, same advantage). The standard game is the special case
+   `strongAdvantage_eq_embedC` (equal advantages; `embedC` samples `optRand pk` itself, one
+   signing query per query). Not carried to the phase-2/3 headlines (`boundFinal(Split)`,
+   DSPR + 3·TCR, lazy/sparse adversaries, twelve-term split), nor to the SHAKE sets; the eager
+   table / infeasible-adversary caveat (item 2) applies. Query bounds hold for the wrappers
+   (`toInternalC`, `bytesToTypedC`, `pureBytesToTypedC`, `embedC`), not for the eight
+   `…C` reduction adversaries.
 8. `Tables.writeBlock` uses `Exists.choose`; it occurs only in lemmas, not in any adversary.
 
 ## 8. Headline: per-function TCR terms (`Reduction/HeadlineSplit.lean`, `E2E/FinalSplit.lean`)

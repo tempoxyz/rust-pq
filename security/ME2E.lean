@@ -24,3 +24,4 @@ import ME2E.RomBounds
 import ME2E.Shake
 import ME2E.ShakeRust
 import ME2E.Buff
+import ME2E.ChosenRand

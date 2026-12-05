@@ -51,6 +51,8 @@ import Reduction.ExternalSuf
 import Reduction.SufChosenRandG2
 import Reduction.SufChosenRand
 import Reduction.SufChosenRandExternal
+import Reduction.SufChosenRandBytes
+import Reduction.SufChosenRandEmbed
 import Reduction.Headline
 import Reduction.HeadlineSplit
 import Reduction.Resources2Wots

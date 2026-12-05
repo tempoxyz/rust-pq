@@ -15,6 +15,7 @@ class Documents where
   publicDoc : Slice U8 → Result (core.result.Result Public DecodeError)
   pkcsError : DecodeError → Result PkcsError
   spkiError : DecodeError → Result SpkiError
+  kindError : _root_.slh_dsa.der.error.ErrorKind → Result DecodeError
 
 variable [doc : Documents]
 abbrev der.document.Document := doc.Public
@@ -26,27 +27,39 @@ abbrev der.document.Document.Insts.CoreConvertTryFromShared0SliceU8Error.try_fro
 abbrev der.document.SecretDocument.Insts.CoreConvertTryFromShared0SliceU8Error.try_from := doc.secret
 abbrev pkcs8.error.Error.Insts.CoreConvertFromError.from := doc.pkcsError
 abbrev spki.error.Error.Insts.CoreConvertFromError.from := doc.spkiError
+abbrev der.error.ErrorKind.to_error := doc.kindError
 
-/-- [slh_dsa::signing_key::{impl pkcs8::traits::EncodePrivateKey for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::to_pkcs8_der::{closure}]
-    Source: 'src/signing_key.rs', lines 338:45-338:100 -/
+/-- `Option::unwrap_or_else`: the value, or the closure's result when there is none. -/
+def core.option.Option.unwrap_or_else {T F : Type _} (inst : core.ops.function.FnOnce F Unit T)
+    (o : Option T) (f : F) : Result T :=
+  match o with
+  | some x => ok x
+  | none => inst.call_once f ()
+
+@[reducible]
+def signing_key.EncodePrivateKeySigningKey.to_pkcs8_der.closure_1 (P : Type _)
+  (Clause0_Clause0_Sk : Type _) (Clause0_Clause1_Vk : Type _)
+  (Clause0_Clause2_Sig : Type _) (Clause0_Clause3_Rand : Type _) :=
+Unit
+
 @[reducible]
 def signing_key.EncodePrivateKeySigningKey.to_pkcs8_der.closure (P : Type _)
   (Clause0_Clause0_Sk : Type _) (Clause0_Clause1_Vk : Type _)
-  (Clause0_Clause2_Sig : Type _) :=
+  (Clause0_Clause2_Sig : Type _) (Clause0_Clause3_Rand : Type _) :=
 Unit
 
-/-- [slh_dsa::verifying_key::{impl spki::traits::EncodePublicKey for slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::to_public_key_der::{closure}]
-    Source: 'src/verifying_key.rs', lines 152:44-152:93 -/
+@[reducible]
+def verifying_key.EncodePublicKeyVerifyingKey.to_public_key_der.closure_1 (P :
+  Type _) (Clause0_Clause0_Sk : Type _) (Clause0_Clause1_Vk : Type _)
+  (Clause0_Clause2_Sig : Type _) (Clause0_Clause3_Rand : Type _) :=
+Unit
+
 @[reducible]
 def verifying_key.EncodePublicKeyVerifyingKey.to_public_key_der.closure (P :
   Type _) (Clause0_Clause0_Sk : Type _) (Clause0_Clause1_Vk : Type _)
-  (Clause0_Clause2_Sig : Type _) :=
+  (Clause0_Clause2_Sig : Type _) (Clause0_Clause3_Rand : Type _) :=
 Unit
 
-
-/-- Trait implementation: [pkcs8::error::{impl core::convert::From<der::error::Error> for pkcs8::error::Error}]
-    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/pkcs8-0.11.0/src/error.rs', lines 69:0-69:31
-    Name pattern: [core::convert::From<pkcs8::error::Error, der::error::Error>] -/
 @[reducible, rust_trait_impl
   "core::convert::From<pkcs8::error::Error, der::error::Error>"]
 def pkcs8.error.Error.Insts.CoreConvertFromError : core.convert.From
@@ -54,9 +67,6 @@ def pkcs8.error.Error.Insts.CoreConvertFromError : core.convert.From
   «from» := pkcs8.error.Error.Insts.CoreConvertFromError.from
 }
 
-/-- Trait implementation: [spki::error::{impl core::convert::From<der::error::Error> for spki::error::Error}]
-    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/spki-0.8.1/src/error.rs', lines 59:0-59:31
-    Name pattern: [core::convert::From<spki::error::Error, der::error::Error>] -/
 @[reducible, rust_trait_impl
   "core::convert::From<spki::error::Error, der::error::Error>"]
 def spki.error.Error.Insts.CoreConvertFromError : core.convert.From
@@ -64,16 +74,48 @@ def spki.error.Error.Insts.CoreConvertFromError : core.convert.From
   «from» := spki.error.Error.Insts.CoreConvertFromError.from
 }
 
-/-- [slh_dsa::signing_key::{impl pkcs8::traits::EncodePrivateKey for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::to_pkcs8_der::{impl core::ops::function::FnOnce<(&'_0 [u8],), core::result::Result<der::document::SecretDocument, pkcs8::error::Error>> for slh_dsa::signing_key::{impl pkcs8::traits::EncodePrivateKey for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::to_pkcs8_der::{closure}<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::call_once]:
-    Source: 'src/signing_key.rs', lines 338:45-338:100 -/
+def
+  signing_key.EncodePrivateKeySigningKey.to_pkcs8_der.closure_1.Insts.CoreOpsFunctionFnOnceTupleResultSecretDocumentError.call_once
+  {P : Type _} {Clause0_Clause0_Sk : Type _} {Clause0_Clause1_Vk : Type _}
+  {Clause0_Clause2_Sig : Type _} {Clause0_Clause3_Rand : Type _}
+  (paramsCoreInst : params.Core P Clause0_Clause0_Sk Clause0_Clause1_Vk
+  Clause0_Clause2_Sig Clause0_Clause3_Rand)
+  (c : signing_key.EncodePrivateKeySigningKey.to_pkcs8_der.closure_1 P
+  Clause0_Clause0_Sk Clause0_Clause1_Vk Clause0_Clause2_Sig
+  Clause0_Clause3_Rand) (_ : Unit) :
+  Result (core.result.Result der.document.SecretDocument pkcs8.error.Error)
+  := do
+  let ek ← der.tag.Tag.value_error der.tag.Tag.OctetString
+  let e ← der.error.ErrorKind.to_error ek
+  let e1 ←
+    core.convert.IntoFrom.into pkcs8.error.Error.Insts.CoreConvertFromError e
+  ok (core.result.Result.Err e1)
+
+@[reducible]
+def
+  signing_key.EncodePrivateKeySigningKey.to_pkcs8_der.closure_1.Insts.CoreOpsFunctionFnOnceTupleResultSecretDocumentError
+  {P : Type _} {Clause0_Clause0_Sk : Type _} {Clause0_Clause1_Vk : Type _}
+  {Clause0_Clause2_Sig : Type _} {Clause0_Clause3_Rand : Type _}
+  (paramsCoreInst : params.Core P Clause0_Clause0_Sk Clause0_Clause1_Vk
+  Clause0_Clause2_Sig Clause0_Clause3_Rand) : core.ops.function.FnOnce
+  (signing_key.EncodePrivateKeySigningKey.to_pkcs8_der.closure_1 P
+  Clause0_Clause0_Sk Clause0_Clause1_Vk Clause0_Clause2_Sig
+  Clause0_Clause3_Rand) Unit (core.result.Result der.document.SecretDocument
+  pkcs8.error.Error) := {
+  call_once :=
+    signing_key.EncodePrivateKeySigningKey.to_pkcs8_der.closure_1.Insts.CoreOpsFunctionFnOnceTupleResultSecretDocumentError.call_once
+    paramsCoreInst
+}
+
 def
   signing_key.EncodePrivateKeySigningKey.to_pkcs8_der.closure.Insts.CoreOpsFunctionFnOnceTupleShared0SliceU8ResultSecretDocumentError.call_once
   {P : Type _} {Clause0_Clause0_Sk : Type _} {Clause0_Clause1_Vk : Type _}
-  {Clause0_Clause2_Sig : Type _} (paramsCoreInst : params.Core P
-  Clause0_Clause0_Sk Clause0_Clause1_Vk Clause0_Clause2_Sig)
+  {Clause0_Clause2_Sig : Type _} {Clause0_Clause3_Rand : Type _}
+  (paramsCoreInst : params.Core P Clause0_Clause0_Sk Clause0_Clause1_Vk
+  Clause0_Clause2_Sig Clause0_Clause3_Rand)
   (c : signing_key.EncodePrivateKeySigningKey.to_pkcs8_der.closure P
-  Clause0_Clause0_Sk Clause0_Clause1_Vk Clause0_Clause2_Sig)
-  (tupled_args : Slice Std.U8) :
+  Clause0_Clause0_Sk Clause0_Clause1_Vk Clause0_Clause2_Sig
+  Clause0_Clause3_Rand) (tupled_args : Slice Std.U8) :
   Result (core.result.Result der.document.SecretDocument pkcs8.error.Error)
   := do
   let r ←
@@ -88,49 +130,82 @@ def
       der.document.SecretDocument pkcs8.error.Error.Insts.CoreConvertFromError
       residual
 
-/-- Trait implementation: [slh_dsa::signing_key::{impl pkcs8::traits::EncodePrivateKey for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::to_pkcs8_der::{impl core::ops::function::FnOnce<(&'_0 [u8],), core::result::Result<der::document::SecretDocument, pkcs8::error::Error>> for slh_dsa::signing_key::{impl pkcs8::traits::EncodePrivateKey for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::to_pkcs8_der::{closure}<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}]
-    Source: 'src/signing_key.rs', lines 338:45-338:100 -/
 @[reducible]
 def
   signing_key.EncodePrivateKeySigningKey.to_pkcs8_der.closure.Insts.CoreOpsFunctionFnOnceTupleShared0SliceU8ResultSecretDocumentError
   {P : Type _} {Clause0_Clause0_Sk : Type _} {Clause0_Clause1_Vk : Type _}
-  {Clause0_Clause2_Sig : Type _} (paramsCoreInst : params.Core P
-  Clause0_Clause0_Sk Clause0_Clause1_Vk Clause0_Clause2_Sig) :
-  core.ops.function.FnOnce
+  {Clause0_Clause2_Sig : Type _} {Clause0_Clause3_Rand : Type _}
+  (paramsCoreInst : params.Core P Clause0_Clause0_Sk Clause0_Clause1_Vk
+  Clause0_Clause2_Sig Clause0_Clause3_Rand) : core.ops.function.FnOnce
   (signing_key.EncodePrivateKeySigningKey.to_pkcs8_der.closure P
-  Clause0_Clause0_Sk Clause0_Clause1_Vk Clause0_Clause2_Sig) (Slice Std.U8)
-  (core.result.Result der.document.SecretDocument pkcs8.error.Error) := {
+  Clause0_Clause0_Sk Clause0_Clause1_Vk Clause0_Clause2_Sig
+  Clause0_Clause3_Rand) (Slice Std.U8) (core.result.Result
+  der.document.SecretDocument pkcs8.error.Error) := {
   call_once :=
     signing_key.EncodePrivateKeySigningKey.to_pkcs8_der.closure.Insts.CoreOpsFunctionFnOnceTupleShared0SliceU8ResultSecretDocumentError.call_once
     paramsCoreInst
 }
 
-/-- [slh_dsa::signing_key::{impl pkcs8::traits::EncodePrivateKey for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::to_pkcs8_der]:
-    Source: 'src/signing_key.rs', lines 335:4-339:5
-    Visibility: public -/
 def signing_key.SigningKey.Insts.Pkcs8TraitsEncodePrivateKey.to_pkcs8_der
   {P : Type _} {Clause0_Clause0_Sk : Type _} {Clause0_Clause1_Vk : Type _}
-  {Clause0_Clause2_Sig : Type _} (paramsCoreInst : params.Core P
-  Clause0_Clause0_Sk Clause0_Clause1_Vk Clause0_Clause2_Sig)
+  {Clause0_Clause2_Sig : Type _} {Clause0_Clause3_Rand : Type _}
+  (paramsCoreInst : params.Core P Clause0_Clause0_Sk Clause0_Clause1_Vk
+  Clause0_Clause2_Sig Clause0_Clause3_Rand)
   (self : signing_key.SigningKey P Clause0_Clause0_Sk Clause0_Clause1_Vk
-  Clause0_Clause2_Sig) :
+  Clause0_Clause2_Sig Clause0_Clause3_Rand) :
   Result (core.result.Result der.document.SecretDocument pkcs8.error.Error)
   := do
   let s ← paramsCoreInst.SigningKeyStorageInst.BufferInst.as_slice self.bytes
-  paramsCoreInst.with_pkcs8
-    (signing_key.EncodePrivateKeySigningKey.to_pkcs8_der.closure.Insts.CoreOpsFunctionFnOnceTupleShared0SliceU8ResultSecretDocumentError
-    paramsCoreInst) s ()
+  let o ←
+    paramsCoreInst.with_pkcs8
+      (signing_key.EncodePrivateKeySigningKey.to_pkcs8_der.closure.Insts.CoreOpsFunctionFnOnceTupleShared0SliceU8ResultSecretDocumentError
+      paramsCoreInst) s ()
+  core.option.Option.unwrap_or_else
+    (signing_key.EncodePrivateKeySigningKey.to_pkcs8_der.closure_1.Insts.CoreOpsFunctionFnOnceTupleResultSecretDocumentError
+    paramsCoreInst) o ()
 
-/-- [slh_dsa::verifying_key::{impl spki::traits::EncodePublicKey for slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::to_public_key_der::{impl core::ops::function::FnOnce<(&'_0 [u8],), core::result::Result<der::document::Document, spki::error::Error>> for slh_dsa::verifying_key::{impl spki::traits::EncodePublicKey for slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::to_public_key_der::{closure}<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::call_once]:
-    Source: 'src/verifying_key.rs', lines 152:44-152:93 -/
+def
+  verifying_key.EncodePublicKeyVerifyingKey.to_public_key_der.closure_1.Insts.CoreOpsFunctionFnOnceTupleResultDocumentError.call_once
+  {P : Type _} {Clause0_Clause0_Sk : Type _} {Clause0_Clause1_Vk : Type _}
+  {Clause0_Clause2_Sig : Type _} {Clause0_Clause3_Rand : Type _}
+  (paramsCoreInst : params.Core P Clause0_Clause0_Sk Clause0_Clause1_Vk
+  Clause0_Clause2_Sig Clause0_Clause3_Rand)
+  (c : verifying_key.EncodePublicKeyVerifyingKey.to_public_key_der.closure_1 P
+  Clause0_Clause0_Sk Clause0_Clause1_Vk Clause0_Clause2_Sig
+  Clause0_Clause3_Rand) (_ : Unit) :
+  Result (core.result.Result der.document.Document spki.error.Error)
+  := do
+  let ek ← der.tag.Tag.value_error der.tag.Tag.BitString
+  let e ← der.error.ErrorKind.to_error ek
+  let e1 ←
+    core.convert.IntoFrom.into spki.error.Error.Insts.CoreConvertFromError e
+  ok (core.result.Result.Err e1)
+
+@[reducible]
+def
+  verifying_key.EncodePublicKeyVerifyingKey.to_public_key_der.closure_1.Insts.CoreOpsFunctionFnOnceTupleResultDocumentError
+  {P : Type _} {Clause0_Clause0_Sk : Type _} {Clause0_Clause1_Vk : Type _}
+  {Clause0_Clause2_Sig : Type _} {Clause0_Clause3_Rand : Type _}
+  (paramsCoreInst : params.Core P Clause0_Clause0_Sk Clause0_Clause1_Vk
+  Clause0_Clause2_Sig Clause0_Clause3_Rand) : core.ops.function.FnOnce
+  (verifying_key.EncodePublicKeyVerifyingKey.to_public_key_der.closure_1 P
+  Clause0_Clause0_Sk Clause0_Clause1_Vk Clause0_Clause2_Sig
+  Clause0_Clause3_Rand) Unit (core.result.Result der.document.Document
+  spki.error.Error) := {
+  call_once :=
+    verifying_key.EncodePublicKeyVerifyingKey.to_public_key_der.closure_1.Insts.CoreOpsFunctionFnOnceTupleResultDocumentError.call_once
+    paramsCoreInst
+}
+
 def
   verifying_key.EncodePublicKeyVerifyingKey.to_public_key_der.closure.Insts.CoreOpsFunctionFnOnceTupleShared0SliceU8ResultDocumentError.call_once
   {P : Type _} {Clause0_Clause0_Sk : Type _} {Clause0_Clause1_Vk : Type _}
-  {Clause0_Clause2_Sig : Type _} (paramsCoreInst : params.Core P
-  Clause0_Clause0_Sk Clause0_Clause1_Vk Clause0_Clause2_Sig)
+  {Clause0_Clause2_Sig : Type _} {Clause0_Clause3_Rand : Type _}
+  (paramsCoreInst : params.Core P Clause0_Clause0_Sk Clause0_Clause1_Vk
+  Clause0_Clause2_Sig Clause0_Clause3_Rand)
   (c : verifying_key.EncodePublicKeyVerifyingKey.to_public_key_der.closure P
-  Clause0_Clause0_Sk Clause0_Clause1_Vk Clause0_Clause2_Sig)
-  (tupled_args : Slice Std.U8) :
+  Clause0_Clause0_Sk Clause0_Clause1_Vk Clause0_Clause2_Sig
+  Clause0_Clause3_Rand) (tupled_args : Slice Std.U8) :
   Result (core.result.Result der.document.Document spki.error.Error)
   := do
   let r ←
@@ -145,39 +220,40 @@ def
       der.document.Document spki.error.Error.Insts.CoreConvertFromError
       residual
 
-/-- Trait implementation: [slh_dsa::verifying_key::{impl spki::traits::EncodePublicKey for slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::to_public_key_der::{impl core::ops::function::FnOnce<(&'_0 [u8],), core::result::Result<der::document::Document, spki::error::Error>> for slh_dsa::verifying_key::{impl spki::traits::EncodePublicKey for slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::to_public_key_der::{closure}<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}]
-    Source: 'src/verifying_key.rs', lines 152:44-152:93 -/
 @[reducible]
 def
   verifying_key.EncodePublicKeyVerifyingKey.to_public_key_der.closure.Insts.CoreOpsFunctionFnOnceTupleShared0SliceU8ResultDocumentError
   {P : Type _} {Clause0_Clause0_Sk : Type _} {Clause0_Clause1_Vk : Type _}
-  {Clause0_Clause2_Sig : Type _} (paramsCoreInst : params.Core P
-  Clause0_Clause0_Sk Clause0_Clause1_Vk Clause0_Clause2_Sig) :
-  core.ops.function.FnOnce
+  {Clause0_Clause2_Sig : Type _} {Clause0_Clause3_Rand : Type _}
+  (paramsCoreInst : params.Core P Clause0_Clause0_Sk Clause0_Clause1_Vk
+  Clause0_Clause2_Sig Clause0_Clause3_Rand) : core.ops.function.FnOnce
   (verifying_key.EncodePublicKeyVerifyingKey.to_public_key_der.closure P
-  Clause0_Clause0_Sk Clause0_Clause1_Vk Clause0_Clause2_Sig) (Slice Std.U8)
-  (core.result.Result der.document.Document spki.error.Error) := {
+  Clause0_Clause0_Sk Clause0_Clause1_Vk Clause0_Clause2_Sig
+  Clause0_Clause3_Rand) (Slice Std.U8) (core.result.Result
+  der.document.Document spki.error.Error) := {
   call_once :=
     verifying_key.EncodePublicKeyVerifyingKey.to_public_key_der.closure.Insts.CoreOpsFunctionFnOnceTupleShared0SliceU8ResultDocumentError.call_once
     paramsCoreInst
 }
 
-/-- [slh_dsa::verifying_key::{impl spki::traits::EncodePublicKey for slh_dsa::verifying_key::VerifyingKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig>}::to_public_key_der]:
-    Source: 'src/verifying_key.rs', lines 149:4-153:5
-    Visibility: public -/
 def
   verifying_key.VerifyingKey.Insts.SpkiTraitsEncodePublicKey.to_public_key_der
   {P : Type _} {Clause0_Clause0_Sk : Type _} {Clause0_Clause1_Vk : Type _}
-  {Clause0_Clause2_Sig : Type _} (paramsCoreInst : params.Core P
-  Clause0_Clause0_Sk Clause0_Clause1_Vk Clause0_Clause2_Sig)
+  {Clause0_Clause2_Sig : Type _} {Clause0_Clause3_Rand : Type _}
+  (paramsCoreInst : params.Core P Clause0_Clause0_Sk Clause0_Clause1_Vk
+  Clause0_Clause2_Sig Clause0_Clause3_Rand)
   (self : verifying_key.VerifyingKey P Clause0_Clause0_Sk Clause0_Clause1_Vk
-  Clause0_Clause2_Sig) :
+  Clause0_Clause2_Sig Clause0_Clause3_Rand) :
   Result (core.result.Result der.document.Document spki.error.Error)
   := do
   let s ←
     paramsCoreInst.VerifyingKeyStorageInst.BufferInst.as_slice self.bytes
-  paramsCoreInst.with_spki
-    (verifying_key.EncodePublicKeyVerifyingKey.to_public_key_der.closure.Insts.CoreOpsFunctionFnOnceTupleShared0SliceU8ResultDocumentError
-    paramsCoreInst) s ()
+  let o ←
+    paramsCoreInst.with_spki
+      (verifying_key.EncodePublicKeyVerifyingKey.to_public_key_der.closure.Insts.CoreOpsFunctionFnOnceTupleShared0SliceU8ResultDocumentError
+      paramsCoreInst) s ()
+  core.option.Option.unwrap_or_else
+    (verifying_key.EncodePublicKeyVerifyingKey.to_public_key_der.closure_1.Insts.CoreOpsFunctionFnOnceTupleResultDocumentError
+    paramsCoreInst) o ()
 
 end slh_dsa.PlatformExports

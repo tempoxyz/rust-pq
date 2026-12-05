@@ -7,14 +7,15 @@ namespace CacheopsRust.Closed
 set_option linter.concreteInstances false
 variable [backend : Backend]
 
-private theorem xmss_recover_eq {N : Usize} [correct : DispatchCorrect backend N] (p : CacheopsRust.params.Params) (idx : U32)
+private theorem xmss_recover_eq {N : Usize} [correct : DispatchCorrect backend N] (p : CacheopsRust.params.Params)
+    (hp : PN (toSlhParams p) N) (idx : U32)
     (sig : Slice U8) (m seed : Array U8 N) (a : CacheopsRust.address.Adrs) :
     cache.shake_ops.xmss_pk_from_sig p idx sig m seed a = CacheopsRust.cache.shake_ops.xmss_pk_from_sig p idx sig m seed a := by
   have recover (a : CacheopsRust.address.Adrs) : cache.shake_ops.wots_pk_from_sig sig m seed a =
       CacheopsRust.cache.shake_ops.wots_pk_from_sig sig m seed a := by
     obtain ⟨flag, det⟩ := correct.available
     cases flag with
-    | false => exact CacheScalar.wots_recover_eq det _ _ _ _
+    | false => exact CacheScalar.wots_recover_eq _ hp det _ _ _ _
     | true =>
       simpa only [cache.shake_ops.wots_pk_from_sig, CacheScalar.cache.shake_ops.wots_pk_from_sig,
         CacheScalar.cache.shake_ops.simd.available, det, bind_ok, ite_true] using
@@ -50,7 +51,7 @@ private theorem hypertree_eq {N : Usize} [correct : DispatchCorrect backend N] (
   by_cases active : it.start.val < it.end.val
   · obtain ⟨⟨o,nxt⟩,read,ho,hn,he⟩ := spec_imp_exists (core.iter.range.IteratorRange.next_U32_some_spec it active)
     subst o
-    simp only [read,uncurry,bind_ok,Std.bind_assoc,shift,sub,lift,bounded_wots_eq p hp,xmss_recover_eq p,
+    simp only [read,uncurry,bind_ok,Std.bind_assoc,shift,sub,lift,bounded_wots_eq p hp,xmss_recover_eq p hp,
       bounded_xmss_sign_eq p hp _ _ leaf _ _ index]
     iterate 3 (apply bindSame; intro v)
     split
@@ -104,7 +105,7 @@ theorem sign_from_digest_eq {N : Usize} [correct : DispatchCorrect backend N] (p
       CacheopsRust.cache.shake_ops.fors_pk_from_sig p s md seed a := by
     obtain ⟨flag, det⟩ := correct.available
     cases flag with
-    | false => exact CacheScalar.fors_recover_eq det _ _ _ _ _
+    | false => exact CacheScalar.fors_recover_eq det _ hp _ _ hl _ _
     | true =>
       simpa only [cache.shake_ops.fors_pk_from_sig, CacheScalar.cache.shake_ops.fors_pk_from_sig, lift,
         CacheScalar.cache.shake_ops.simd.available, det, bind_ok, ite_true] using

@@ -63,7 +63,7 @@ def slh.slh_verify_internal
   then ok false
   else
     let i1 ← params.Params.fors_sig_bytes p
-    let fors_end ← N + i1
+    let fors_end ← lift (core.num.Usize.saturating_add N i1)
     let pk_seed ← util.block N pk 0#usize
     let pk_root ← util.block N pk 1#usize
     let r ← util.block N sig 0#usize
@@ -189,7 +189,7 @@ theorem slh_verify_internal_spec {N : Usize} (p : params.Params) (hp : PN p N) (
         p.d.val * ((2 * N.val + 3 + p.hp.val) * N.val) := by
       rw [sigBytes_eq p hv, hfe, hxe]; simp [hp.n_eq]
     let* ⟨ i1, i1_post, i1_post1 ⟩ ← fors_sig_bytes_spec
-    let* ⟨ fors_end, fors_end_post ⟩ ← Usize.add_spec
+    let* ⟨ fors_end, fors_end_post ⟩ ← lift_usize_saturating_add_spec
     let* ⟨ pk_seed, pk_seed_post ⟩ ← block_spec
     let* ⟨ pk_root, pk_root_post ⟩ ← block_spec
     let* ⟨ r, r_post ⟩ ← block_spec

@@ -137,8 +137,8 @@ pub(super) fn chains<const N: usize>(
         let half = _mm512_set1_epi32(0xffff);
         // W0..W3 hold the unchanged prefix. The first four rounds depend only on it.
         let mut prefix = initial;
-        for (&w, &k) in words.iter().zip(&super::super::K).take(4) {
-            prefix = round(prefix, w, k);
+        for i in 0..4 {
+            prefix = round(prefix, words[i], super::super::K[i]);
         }
         loop {
             words = chain_address(words, fixed4, counter, half);
@@ -303,8 +303,8 @@ pub(super) fn fors_leaves<const N: usize>(
     let change = _mm512_set1_epi32(((adrs.typ as u8 ^ FORS_PRF as u8) as i32) << 16);
     // The address type first changes word two. Both hashes share the first two rounds.
     let mut prefix = state;
-    for (&w, &k) in base.iter().zip(&super::super::K).take(2) {
-        prefix = round(prefix, w, k);
+    for i in 0..2 {
+        prefix = round(prefix, base[i], super::super::K[i]);
     }
     let prefix_prf = round(
         round(prefix, base[2], super::super::K[2]),
@@ -365,8 +365,8 @@ pub(super) fn fors_parents<const N: usize>(
     });
     let state = state.map(|x| _mm512_set1_epi32(x as i32));
     let mut prefix = state;
-    for (&w, &k) in base.iter().zip(&super::super::K).take(4) {
-        prefix = round(prefix, w, k);
+    for i in 0..4 {
+        prefix = round(prefix, base[i], super::super::K[i]);
     }
     let lanes = _mm512_set_epi32(15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0);
     let children = _mm512_slli_epi32::<3>(lanes);
@@ -421,8 +421,8 @@ pub(super) fn key_digests<const N: usize, const L: usize>(
             )
         });
         let mut prefix = state;
-        for (&w, &k) in words.iter().zip(&super::super::K).take(4) {
-            prefix = round(prefix, w, k);
+        for i in 0..4 {
+            prefix = round(prefix, words[i], super::super::K[i]);
         }
         state = compress(state, prefix, words);
     }
@@ -450,8 +450,8 @@ pub(super) fn wots_endpoints<const N: usize, const L: usize>(
     let change = _mm512_set1_epi32(((WOTS_HASH ^ WOTS_PRF) << 16) as i32);
     let len = 2 * N + crate::params::LEN2;
     let mut first_two = initial;
-    for (&w, &k) in base.iter().zip(&super::super::K).take(2) {
-        first_two = round(first_two, w, k);
+    for i in 0..2 {
+        first_two = round(first_two, base[i], super::super::K[i]);
     }
     // At most one key boundary falls in a group of 16 consecutive chains.
     // Crossed lanes advance the keypair word and restart the chain word.
@@ -543,8 +543,8 @@ pub(super) fn recover<const N: usize>(
     });
     let initial = state.map(|x| _mm512_set1_epi32(x as i32));
     let mut prefix = initial;
-    for (&w, &k) in w.iter().zip(&super::super::K).take(4) {
-        prefix = round(prefix, w, k);
+    for i in 0..4 {
+        prefix = round(prefix, w[i], super::super::K[i]);
     }
     let half = _mm512_set1_epi32(0xffff);
     let swap = _mm512_broadcast_i32x4(_mm_set_epi32(
@@ -576,7 +576,7 @@ pub(super) fn recover<const N: usize>(
                 _mm512_loadu_si512(starts.as_ptr().cast())
             });
             let off = _mm512_mullo_epi32(idx, _mm512_set1_epi32(N as i32));
-            for (j, word) in hash.iter_mut().enumerate().take(N / 4) {
+            for j in 0..N / 4 {
                 // Only newly assigned lanes read a signature element.
                 let input = unsafe {
                     _mm512_mask_i32gather_epi32::<1>(
@@ -586,7 +586,8 @@ pub(super) fn recover<const N: usize>(
                         sig.as_ptr().add(4 * j).cast(),
                     )
                 };
-                *word = _mm512_mask_mov_epi32(*word, assigned, _mm512_shuffle_epi8(input, swap));
+                hash[j] =
+                    _mm512_mask_mov_epi32(hash[j], assigned, _mm512_shuffle_epi8(input, swap));
             }
             w[4] = _mm512_slli_epi32::<16>(idx);
         }
@@ -631,8 +632,10 @@ fn write_words<const N: usize>(state: &[__m512i; 8], out: &mut [[u8; N]]) {
             core::array::from_fn(|i| _mm512_shuffle_epi8(state[offset / 4 + i], swap));
         let rows = transpose_rows(a, b, c, d);
         let width = (N - offset).min(16);
-        for (j, row) in out.iter_mut().enumerate() {
+        let mut j = 0;
+        for row in out.iter_mut() {
             row[offset..offset + width].copy_from_slice(&rows[j % 4][j / 4][..width]);
+            j += 1;
         }
     }
 }

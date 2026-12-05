@@ -18,6 +18,10 @@ with these additions. The base is upstream Aeneas
 - `Debug for TryFromIntError` (`Std/Scalar/Fmt.lean`), a simplistic model like
   upstream's `Debug` for integers, so that `u32::try_from(x).expect(..)` extracts
   without an axiom (`Result::expect` takes the error type's `Debug` instance).
+- Lean-only renaming of a local variable whose name equals the leading namespace
+  of an extracted type (`src/extract/ExtractBase.ml`). A Rust parameter
+  `family: HashFamily` in the `family` module otherwise shadows that namespace,
+  and `family.HashFamily.Sha2` stops elaborating; the local becomes `family1`.
 
 ## Applying
 

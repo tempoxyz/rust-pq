@@ -49,11 +49,13 @@ def shake.xmss.xmss_node
         let a1 ← address.Adrs.with_keypair a i
         shake.wots.wots_pk_gen sk_seed seed a1
       else
-        let i1 ← 2#u32 * i
-        let i2 ← z - 1#u32
+        let i1 ← lift (core.num.U32.wrapping_mul i 2#u32)
+        let i2 ← lift (core.num.U32.saturating_sub z 1#u32)
         let lnode ← shake.xmss.xmss_node sk_seed i1 i2 seed adrs
-        let i3 ← i1 + 1#u32
-        let rnode ← shake.xmss.xmss_node sk_seed i3 i2 seed adrs
+        let i3 ← lift (core.num.U32.wrapping_mul i 2#u32)
+        let i4 ← lift (core.num.U32.saturating_add i3 1#u32)
+        let i5 ← lift (core.num.U32.saturating_sub z 1#u32)
+        let rnode ← shake.xmss.xmss_node sk_seed i4 i5 seed adrs
         let a ← address.Adrs.with_type adrs address.TREE
         let a1 ← address.Adrs.with_word2 a z
         let a2 ← address.Adrs.with_word3 a1 i
@@ -65,11 +67,13 @@ def shake.xmss.xmss_node
       let a1 ← address.Adrs.with_keypair a i
       shake.wots.wots_pk_gen sk_seed seed a1
     else
-      let i1 ← 2#u32 * i
-      let i2 ← z - 1#u32
+      let i1 ← lift (core.num.U32.wrapping_mul i 2#u32)
+      let i2 ← lift (core.num.U32.saturating_sub z 1#u32)
       let lnode ← shake.xmss.xmss_node sk_seed i1 i2 seed adrs
-      let i3 ← i1 + 1#u32
-      let rnode ← shake.xmss.xmss_node sk_seed i3 i2 seed adrs
+      let i3 ← lift (core.num.U32.wrapping_mul i 2#u32)
+      let i4 ← lift (core.num.U32.saturating_add i3 1#u32)
+      let i5 ← lift (core.num.U32.saturating_sub z 1#u32)
+      let rnode ← shake.xmss.xmss_node sk_seed i4 i5 seed adrs
       let a ← address.Adrs.with_type adrs address.TREE
       let a1 ← address.Adrs.with_word2 a z
       let a2 ← address.Adrs.with_word3 a1 i
@@ -105,7 +109,7 @@ def shake.xmss.xmss_sign_loop0.body
     let node ← shake.xmss.xmss_node sk_seed k j seed adrs
     let s ← lift (Array.to_slice node)
     let sig1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig s
-    let j1 ← j + 1#u32
+    let j1 ← lift (core.num.U32.saturating_add j 1#u32)
     ok (cont (sig1, j1))
   else ok (done sig)
 
@@ -136,7 +140,7 @@ def shake.xmss.xmss_sign_loop1.body
     let node ← shake.xmss.xmss_node sk_seed k j seed adrs
     let s ← lift (Array.to_slice node)
     let sig1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig s
-    let j1 ← j + 1#u32
+    let j1 ← lift (core.num.U32.saturating_add j 1#u32)
     ok (cont (sig1, j1))
   else ok (done sig)
 

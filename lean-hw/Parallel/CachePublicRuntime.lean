@@ -108,16 +108,17 @@ Each returned signature and the final reusable cache satisfy the FIPS contract. 
 theorem parallel_cache_session {N : Usize} [b : Builders N]
     (rt : CacheRuntime N) (simd : Bool) (enabled : 0<(shakePlan.widthFor simd).val)
     (permutes : simd=true → PermutationCorrect)
-    (p : CacheopsRust.params.Params) (pn : PN (toSlhParams p) N) (family : CacheopsRust.cache.HashFamily)
+    (p : CacheopsRust.params.Params) (pn : PN (toSlhParams p) N) (family : CacheopsRust.family.HashFamily)
     (sha2 : family = .Sha2 → CacheopsRust.cache.constructor.TreeKernel b.sha2 (familyParams p family))
     (shake : family = .Shake → CacheopsRust.cache.constructor.TreeKernel b.shake (familyParams p family))
     (capacity : Usize) (sk : Slice U8) (size : sk.length=4*N.val)
     (key : Spec.KeyOk (familyParams p family) (bytes sk.val))
     (requests : List (Request N))
     (room : ∀ q ∈ requests, family = .Sha2 → Room q.message.length (msgSlack N.val+257)) :
-    (do let c ← CacheopsRust.cache.constructor.newCache N b.sha2 b.shake family p sk
-        let next ← CacheopsRust.cache.TopTreeCache.with_layer_d2_capacity c capacity
-        runRequestsWith (parallelDigestSigner rt simd) p sk next requests) ⦃ out =>
+    (do let c ← configuredCache (N:=N) p family capacity sk
+        match c with
+        | some next => do let out ← runRequestsWith (parallelDigestSigner rt simd) p sk next requests; ok (some out)
+        | none => ok none) ⦃ r => ∃ out, r = some out ∧
       out.1.map (fun sig => sig.map fun v => bytes v.val) = requests.map (requestSpec (familyParams p family) sk) ∧
       out.2.family=family ∧ out.2.layer_d2_capacity=capacity ∧
       CacheValid out.2 (familyParams p family) (Spec.block (familyParams p family) (bytes sk.val) 0)

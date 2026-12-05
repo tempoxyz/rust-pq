@@ -54,7 +54,7 @@ impl_def
 }
 
 /-- [slhdsa::params::LEN2]
-    Source: 'src/params.rs', lines 11:0-11:26
+    Source: 'src/params.rs', lines 13:0-13:26
     Visibility: public -/
 @[global_simps, irreducible] def params.LEN2 : Std.Usize := 3#usize
 

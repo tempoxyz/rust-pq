@@ -10,6 +10,7 @@
 ))]
 #[allow(unsafe_code)]
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
+#[allow(clippy::needless_range_loop, clippy::explicit_counter_loop, clippy::chunks_exact_to_as_chunks, clippy::manual_is_multiple_of, clippy::manual_div_ceil, clippy::unnecessary_sort_by, reason = "kept in the form the pinned translations were extracted from (scripts/check-platform-proof.sh): Aeneas does not translate the iterator adapters or `as_chunks` loops clippy suggests (aeneas-issues/)")]
 pub(crate) mod parallel;
 
 #[cfg(all(
@@ -19,6 +20,7 @@ pub(crate) mod parallel;
 ))]
 #[allow(unsafe_code)]
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
+#[allow(clippy::needless_range_loop, clippy::explicit_counter_loop, clippy::chunks_exact_to_as_chunks, clippy::manual_is_multiple_of, clippy::manual_div_ceil, clippy::unnecessary_sort_by, reason = "kept in the form the pinned translations were extracted from (scripts/check-platform-proof.sh): Aeneas does not translate the iterator adapters or `as_chunks` loops clippy suggests (aeneas-issues/)")]
 mod stream_x86;
 
 #[cfg(all(
@@ -27,6 +29,8 @@ mod stream_x86;
     target_endian = "little",
     not(target_vendor = "apple")
 ))]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
+#[allow(clippy::needless_range_loop, clippy::explicit_counter_loop, clippy::chunks_exact_to_as_chunks, clippy::manual_is_multiple_of, clippy::manual_div_ceil, clippy::unnecessary_sort_by, reason = "kept in the form the pinned translations were extracted from (scripts/check-platform-proof.sh): Aeneas does not translate the iterator adapters or `as_chunks` loops clippy suggests (aeneas-issues/)")]
 mod oriented;
 
 use crate::util::{byte_at, set_byte, u64_at};

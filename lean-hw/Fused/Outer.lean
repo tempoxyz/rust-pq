@@ -29,10 +29,9 @@ theorem off_node {N : Usize} (off : b.available N=ok false)
   | succ n ih =>
     have ge : z≥1#u32 := by scalar_tac
     have nz : z≠0#u32 := by scalar_tac
-    obtain ⟨prev,sub,next⟩ := spec_imp_exists (U32.sub_spec (x:=z) (y:=1#u32) (by scalar_tac))
-    have dec : prev.val=n := by scalar_tac
+    have dec : (core.num.U32.saturating_sub z 1#u32).val=n := by rw [u32_saturating_sub_val]; scalar_tac
     rw [shake.xmss.xmss_node.eq_def,slhdsa.shake.xmss.xmss_node.eq_def]
-    simp only [ge,ite_true,nz,ite_false,shake.batch.available,off,bind_ok,Bool.false_eq_true,sub,
+    simp only [ge,ite_true,nz,ite_false,shake.batch.available,off,bind_ok,Bool.false_eq_true,lift,
       ih _ _ dec]
 
 private theorem off_loop {N : Usize} (off : b.available N=ok false) (p : params.Params)

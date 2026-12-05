@@ -49,16 +49,19 @@ theorem fors_node_spec_aux {N : Usize} (p : params.Params) (hp : PN p N) (sk : A
         omega
       have h2 : (2 * i.val + 1) * 2 ^ n < 2 ^ 32 := by nlinarith
       have h3 : 2 * i.val + 2 ≤ 2 ^ 32 := by nlinarith
-      step
-      step
-      step with ih i1 i2 (by scalar_tac) (by simp [*]; omega)
-      step
-      step with ih i3 i2 (by scalar_tac) (by simp [*]; omega)
+      step as ⟨i1, i1_post⟩
+      step as ⟨i2, i2_post⟩
+      step with ih i1 i2 (by scalar_tac) (by rw [i1_post]; ring_nf; ring_nf at h2; omega)
+      step as ⟨i3, i3_post⟩
+      step as ⟨i4, i4_post⟩
+      step as ⟨i5, i5_post⟩
+      step with ih i4 i5 (by scalar_tac) (by rw [i4_post, i3_post]; ring_nf; ring_nf at h1; omega)
       step
       step
       step with hash2_spec p hp as ⟨r, r_post⟩
-      rw [r_post]
-      simp [Spec.forsNode, adrsS, *]
+      rw [r_post, fors_forsNode_succ, lnode_post, rnode_post, a1_post, a_post, i4_post, i3_post, i1_post,
+        Nat.mul_comm]
+      simp [adrsS, hz]
 
 @[step]
 theorem fors_node_spec {N : Usize} (p : params.Params) (hp : PN p N) (sk : Array U8 N) (i z : U32)
@@ -158,7 +161,7 @@ theorem fors_sign_loop_spec {N : Usize} (p : params.Params) (hp : PN p N) (sk : 
       step as ⟨i1, i1_post⟩
       have hi1 : i1.val = i.val := by rw [i1_post]; simp
       step as ⟨idx, idx_post⟩
-      have hidx : idx.val < 2 ^ p.a.val := by rw [idx_post]; exact hbd _ (List.getElem_mem _)
+      have hidx : idx.val < 2 ^ p.a.val := by rw [idx_post]; exact hbd _ (by simp [alloc.vec.Vec.deref])
       have hind : (nats indices.val)[i.val]! = idx.val := by
         rw [fors_nats_getElem! _ _ (by scalar_tac)]; simp [idx_post, hi1]
       step as ⟨i2, i2_post⟩

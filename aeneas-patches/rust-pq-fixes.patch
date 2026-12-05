@@ -410,6 +410,44 @@ index fad4eed0..d45f9cda 100644
 +  exact Nat.mod_eq_of_lt (by omega)
 +
  end Aeneas.Std
+diff --git a/src/extract/ExtractBase.ml b/src/extract/ExtractBase.ml
+index fecf97ba..3a2e8126 100644
+--- a/src/extract/ExtractBase.ml
++++ b/src/extract/ExtractBase.ml
+@@ -2115,6 +2115,25 @@ let trait_self_clause_basename = "self_clause"
+ let name_append_index (basename : string) (i : int) : string =
+   basename ^ string_of_int i
+ 
++(** In Lean a local variable shadows a namespace of the same name: with a local
++    [family] in scope, [family.HashFamily.Sha2] elaborates as a projection of
++    the variable. Report whether [s] is the leading namespace of a type name. *)
++let shadows_type_namespace (ctx : extraction_ctx) (s : string) : bool =
++  match backend () with
++  | Lean ->
++      let prefix = s ^ "." in
++      let n = String.length prefix in
++      let starts name =
++        String.length name > n && String.sub name 0 n = prefix
++      in
++      Seq.exists
++        (fun (_, (id, _)) -> match id with TypeId _ -> true | _ -> false)
++        (Seq.take_while
++           (fun (name, _) -> starts name)
++           (StringMap.to_seq_from prefix
++              ctx.names_maps.names_map.name_to_id))
++  | _ -> false
++
+ let basename_to_unique (ctx : extraction_ctx) (name : string) =
+   let collision s =
+     (* Note that we ignore the "unsafe" names which contain in particular
+@@ -2122,6 +2141,7 @@ let basename_to_unique (ctx : extraction_ctx) (name : string) =
+        the backend allows such collisions *)
+     StringSet.mem s ctx.names_maps.names_map.names_set
+     || StringSet.mem s ctx.names_maps.strict_names_map.names_set
++    || shadows_type_namespace ctx s
+   in
+   basename_to_unique_aux collision name_append_index name
+ 
 diff --git a/src/extract/ExtractBuiltin.ml b/src/extract/ExtractBuiltin.ml
 index 8d959753..145ebfc9 100644
 --- a/src/extract/ExtractBuiltin.ml

@@ -22,7 +22,7 @@ set_option maxRecDepth 2048
 namespace KeccakScalarRust
 
 /-- [slhdsa::shake256::RC]
-    Source: 'src/shake256.rs', lines 35:0-60:2 -/
+    Source: 'src/shake256.rs', lines 39:0-64:2 -/
 @[global_simps, irreducible]
 def shake256.RC : Array Std.U64 24#usize :=
   Array.make 24#usize [
@@ -36,7 +36,7 @@ def shake256.RC : Array Std.U64 24#usize :=
     ]
 
 /-- [slhdsa::shake256::rho_pi]:
-    Source: 'src/shake256.rs', lines 66:0-94:1 -/
+    Source: 'src/shake256.rs', lines 70:0-98:1 -/
 def shake256.rho_pi
   (a : Array Std.U64 25#usize) (d : Array Std.U64 5#usize) :
   Result (Array Std.U64 25#usize)
@@ -128,7 +128,7 @@ def shake256.rho_pi
       ])
 
 /-- [slhdsa::shake256::chi]:
-    Source: 'src/shake256.rs', lines 98:0-126:1 -/
+    Source: 'src/shake256.rs', lines 102:0-130:1 -/
 def shake256.chi
   (b : Array Std.U64 25#usize) : Result (Array Std.U64 25#usize) := do
   let i ← Array.index_usize b 0#usize
@@ -246,7 +246,7 @@ def util.u64_at (s : Slice Std.U64) (i : Std.Usize) : Result Std.U64 := do
   core.option.Option.expect o (toStr "the index is in bounds")
 
 /-- [slhdsa::shake256::round]: loop body 0:
-    Source: 'src/shake256.rs', lines 132:4-142:5 -/
+    Source: 'src/shake256.rs', lines 136:4-146:5 -/
 @[rust_loop_body]
 def shake256.round_loop0.body
   (a : Array Std.U64 25#usize) (parity : Array Std.U64 5#usize) (x : Std.Usize)
@@ -289,7 +289,7 @@ def shake256.round_loop0.body
   else ok (done parity)
 
 /-- [slhdsa::shake256::round]: loop 0:
-    Source: 'src/shake256.rs', lines 132:4-142:5 -/
+    Source: 'src/shake256.rs', lines 136:4-146:5 -/
 @[rust_loop]
 def shake256.round_loop0
   (a : Array Std.U64 25#usize) (parity : Array Std.U64 5#usize) (x : Std.Usize)
@@ -301,7 +301,7 @@ def shake256.round_loop0
     (parity, x)
 
 /-- [slhdsa::shake256::round]: loop body 1:
-    Source: 'src/shake256.rs', lines 145:4-151:5 -/
+    Source: 'src/shake256.rs', lines 149:4-155:5 -/
 @[rust_loop_body]
 def shake256.round_loop1.body
   (parity : Array Std.U64 5#usize) (d : Array Std.U64 5#usize) (x : Std.Usize)
@@ -336,7 +336,7 @@ def shake256.round_loop1.body
   else ok (done d)
 
 /-- [slhdsa::shake256::round]: loop 1:
-    Source: 'src/shake256.rs', lines 145:4-151:5 -/
+    Source: 'src/shake256.rs', lines 149:4-155:5 -/
 @[rust_loop]
 def shake256.round_loop1
   (parity : Array Std.U64 5#usize) (d : Array Std.U64 5#usize) (x : Std.Usize)
@@ -348,7 +348,7 @@ def shake256.round_loop1
     (d, x)
 
 /-- [slhdsa::shake256::round]:
-    Source: 'src/shake256.rs', lines 129:0-157:1 -/
+    Source: 'src/shake256.rs', lines 133:0-161:1 -/
 def shake256.round
   (a : Array Std.U64 25#usize) (rc : Std.U64) :
   Result (Array Std.U64 25#usize)
@@ -364,7 +364,7 @@ def shake256.round
   Array.update out 0#usize i1
 
 /-- [slhdsa::shake256::permute]: loop body 0:
-    Source: 'src/shake256.rs', lines 193:8-196:9 -/
+    Source: 'src/shake256.rs', lines 197:8-200:9 -/
 @[rust_loop_body]
 def shake256.permute_loop.body
   (state : Array Std.U64 25#usize) (i : Std.Usize) :
@@ -381,7 +381,7 @@ def shake256.permute_loop.body
   else ok (done state)
 
 /-- [slhdsa::shake256::permute]: loop 0:
-    Source: 'src/shake256.rs', lines 193:8-196:9 -/
+    Source: 'src/shake256.rs', lines 197:8-200:9 -/
 @[rust_loop]
 def shake256.permute_loop
   (state : Array Std.U64 25#usize) (i : Std.Usize) :
@@ -392,7 +392,7 @@ def shake256.permute_loop
     (state, i)
 
 /-- [slhdsa::shake256::permute]:
-    Source: 'src/shake256.rs', lines 159:0-198:1 -/
+    Source: 'src/shake256.rs', lines 163:0-202:1 -/
 @[reducible]
 def shake256.permute
   (state : Array Std.U64 25#usize) : Result (Array Std.U64 25#usize) := do

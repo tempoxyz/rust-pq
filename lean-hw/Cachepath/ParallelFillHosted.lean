@@ -10,15 +10,16 @@ during later requests uses the same constructors. -/
 noncomputable def ParallelBuild [machine : Machine] [stream : Stream] (probe : Result Bool) {N : Usize}
     (p : CacheopsRust.params.Params) : Prop :=
   let b := @Vector.backend machine (@Vector.Fused.leaves machine) (ShakeBatch.shake.batch.available probe)
-  ∀ (threads : Usize) (family : CacheopsRust.cache.HashFamily)
+  ∀ (threads : Usize) (family : CacheopsRust.family.HashFamily)
     (capacity : Usize) (sk : Slice U8) (qs : List (Request N)), sk.length = 4*N.val →
     Spec.KeyOk (familyParams p family) (bytes sk.val) →
     (∀ q∈qs, family = .Sha2 → Room q.message.length (msgSlack N.val+257)) →
     let pool := @fill.pool b threads
     let builders : Builders N := ⟨@sha2Tree pool N,@shakeTree pool b N⟩
-    (do let c ← CacheopsRust.cache.constructor.newCache N (@sha2Tree pool N) (@shakeTree pool b N) family p sk
-        let c' ← CacheopsRust.cache.TopTreeCache.with_layer_d2_capacity c capacity
-        @runRequests (@backend machine stream b Vector.single) N builders p sk c' qs) ⦃ out =>
+    (do let c ← @configuredCache N builders p family capacity sk
+        match c with
+        | some c' => do let out ← @runRequests (@backend machine stream b Vector.single) N builders p sk c' qs; ok (some out)
+        | none => ok none) ⦃ r => ∃ out, r = some out ∧
       out.1.map (fun v => v.map fun sig => bytes sig.val) = qs.map (requestSpec (familyParams p family) sk) ∧
       out.2.family=family ∧ out.2.layer_d2_capacity=capacity ∧
       CacheValid out.2 (familyParams p family) (Spec.block (familyParams p family) (bytes sk.val) 0)

@@ -36,7 +36,7 @@ def core.core_arch.x86.__m512i.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- [slhdsa::sha256::K]
-    Source: 'src/sha256.rs', lines 7:0-16:2 -/
+    Source: 'src/sha256.rs', lines 8:0-17:2 -/
 @[global_simps, irreducible]
 def sha256.K : Array Std.U32 64#usize :=
   Array.make 64#usize [

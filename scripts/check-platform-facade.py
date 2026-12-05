@@ -28,7 +28,8 @@ FACADE_ROOTS = (
 )
 
 # Compat is extracted with `hazmat` (as by check-compat-proof.sh), so that its `Core` matches
-# lean/Facade/Types.lean and the KAT entry points exist.
+# lean/Facade/Types.lean and the KAT entry points exist. The adapter's internal signer is also
+# `hazmat`-only.
 COMPAT_FEATURES = "platform-sha2,hazmat"
 
 
@@ -84,7 +85,7 @@ def check(target, scratch):
     roots = tuple("crate::adapter::" + name for name in ("append", "sign_into", "sign_internal_into",
                   "keygen_seeds", "signing_key_from", "signature_from", "bytes_equal"))
     cuts = tuple("crate::slh::" + name for name in ("slh_sign", "slh_sign_internal", "slh_keygen_internal", "with_context"))
-    adapter = extract("rust", target, "Adapter", scratch, roots, cuts)
+    adapter = extract("rust", target, "Adapter", scratch, roots, cuts, features=COMPAT_FEATURES)
     shared = set(common["declarations"](common["body"](LEAN / "Slhdsa/Funs.lean")))
     program = (LEAN / "Platformadapter/Program.lean").read_text()
     for declaration in common["declarations"](common["body"](adapter / "Funs.lean")):

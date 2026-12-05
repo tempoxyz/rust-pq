@@ -49,53 +49,81 @@ theorem fallback_fips {N : Usize} (p : params.Params) (hp : PN p N) (sig : Slice
     congr 1
     funext ⟨b,k⟩
     unfold WotsApiRust.wots.wots_pk_from_sig_loop0.body wots.wots_pk_from_sig_loop.body
-    simp only [WotsApiRust.address.Adrs.with_word2,address.Adrs.with_word2,lift,bind_tc_eq,bind_ok]
+    simp only [WotsApiRust.address.Adrs.with_word2,address.Adrs.with_word2,lift,bind_ok]
     split <;> rfl
   rw [loopEq,show WotsApiRust.wots.wots_digits (N := N) = wots.wots_digits by with_unfolding_all rfl]
-  have hn := hp.le32
+  have hN32 := hp.le32
   rw [show WotsApiRust.params.LEN2 = 3#usize by unfold WotsApiRust.params.LEN2; rfl]
-  step as ⟨twice,ht⟩
-  step as ⟨len,hl⟩
-  have count : len.val = 2*N.val+3 := by rw [hl,ht]
-  step with wots_digits_spec p hp m as ⟨digits,eq,dl,valid⟩
+  let* ⟨ i, i_post ⟩ ← lift_usize_saturating_mul_spec
+  let* ⟨ len, len_post ⟩ ← lift_usize_saturating_add_spec
+  have hl : len.val = 2 * N.val + 3 := by rw [len_post, i_post]
+  step with wots_digits_spec p hp m as ⟨ msg, msg_post, msg_len, msg_dig ⟩
   rcases hp.nok with w|w|w <;> simp only [w,bind_ok,ite_true]
   all_goals
-    step with wots_pk_from_sig_loop_spec N hn sig ca len (by omega) (hsig := by rw [count]; exact room)
-    step*
-  all_goals try (unfold WotsApiRust.params.W; decide)
-  all_goals
-    simp only [WotsApiRust.address.Adrs.with_type,WotsApiRust.address.Adrs.with_keypair,bind_ok]
-    step as ⟨s4,s4_post,s4_post1⟩
-    have hs4l : s4.length = 2*N.val+3 := by rw [s4_post1]; omega
+    let* ⟨ blocks1, blocks1_post ⟩ ← wots_pk_from_sig_loop_spec N hN32 sig ca len (by omega)
+      (hsig := by rw [hl]; exact room)
+    have hb : blocks1.val.length = 67 := blocks1.property
+    step as ⟨ s, tsb, s_post, tsb_post ⟩
+    have hsl0 : len.val ≤ s.length := by simp [Slice.length, s_post, hb]; omega
+    rw [slice_get_mut_range_some s 0#usize len (by rw [UScalar.le_equiv]; simp) hsl0]
+    simp only [bind_ok]
+    let* ⟨ w1, w1_post, w1_post1 ⟩ ← U32.sub_spec
+    · unfold WotsApiRust.params.W; decide
+    step as ⟨ i1, i1_post ⟩
+    step as ⟨ s2, s2_post ⟩
+    step as ⟨ s3, s3_post, s3_post1 ⟩
+    have hs3l : s3.val.length = len.val := by
+      have := s3_post
+      simp only [Slice.length, Slice.from_val, List.slice, List.length_take, List.length_drop, s_post, hb] at this
+      omega
+    have hcond : s3.length = len.val - (0#usize).val := by simp [Slice.length, hs3l]
+    simp only [hcond, ite_true, WotsApiRust.address.Adrs.with_type, WotsApiRust.address.Adrs.with_keypair, bind_ok]
+    step as ⟨ s4, s4_post ⟩
+    have hs4l : s4.val.length = 67 := by
+      rw [s4_post, Array.val_to_slice]; exact (tsb _).property
+    have hs4 : len.val ≤ s4.length := by simp only [Slice.length, hs4l]; omega
+    rw [slice_get_range_some s4 0#usize len (by rw [UScalar.le_equiv]; simp) hs4]
+    simp only [bind_ok]
+    have hlen' : (List.slice 0 len.val s4.val).length = 2 * N.val + 3 := by
+      simp [List.slice, hs4l]; omega
+    have hbs : (Slice.from (List.slice (0#usize).val len.val s4.val) (by simp only [show (0#usize).val = 0 from rfl, hlen']; scalar_tac) : Slice (Array U8 64#usize)).length =
+        2 * N.val + 3 := by simpa [Slice.length] using hlen'
     unfold WotsApiRust.hash.thash_values
-    rw [thash_eq _ _ _ hp.nok hs4l]
-    step with thash_values_spec (paramsS p) hp.n hp.nok _ seedOK _ s4 hs4l as ⟨r,r_post⟩
+    rw [thash_eq _ _ _ hp.nok hbs]
+    step with thash_values_spec (paramsS p) hp.n hp.nok _ seedOK _ _ hbs as ⟨ r, r_post ⟩
     have addr : adrsS (coreAddress (WotsApiRust.wideAddress {a with typ := WotsApiRust.address.WOTS_PK, word2 := 0#u32,word3 := 0#u32})) =
         Spec.wotsPkAdrs (adrsS ca) := by unfold WotsApiRust.address.WOTS_PK; rfl
     have hi15 : i1 = 15#u32 := by rw [i1_post]; unfold WotsApiRust.params.W; decide
-    have hsl : s.val.length = len.val := by simp [s_post]; omega
-    have hs3l : s3.val.length = len.val := by have := s3_post; simp only [Slice.length] at this; omega
-    rw [r_post, addr, Spec.wotsPkFromSig, hs4l, ← hp.len,
-      flatMap_lanes N.val s4.val _
-        (fromSigStep (paramsS p) (bytes sig.val) (bytes seed.pk_seed.val) (adrsS ca) (nats digits.val)),eq]
+    simp only [Slice.from_val, Slice.length] at r_post
+    rw [r_post, addr, Spec.wotsPkFromSig, hlen', ← hp.len,
+      flatMap_lanes N.val _ _
+        (fromSigStep (paramsS p) (bytes sig.val) (bytes seed.pk_seed.val) (adrsS ca) (nats msg.val)),
+      msg_post]
     · rfl
     · intro j hj
       rw [hp.len] at hj
-      have hd := digit_le digits _ dl valid j hj
+      have hd := digit_le msg _ msg_len msg_dig j hj
       have hblk : Spec.block (paramsS p) (bytes sig.val) j = ((bytes sig.val).drop (j * N.val)).take N.val := by
-        rw [Spec.block,hp.n]
-      have hbl : (((bytes sig.val).drop (j*N.val)).take N.val).length = N.val := by
-        have h := Nat.mul_le_mul_left N.val (show j+1 ≤ 2*N.val+3 by omega)
-        rw [Nat.mul_succ,Nat.mul_comm N.val j] at h
-        change _ ≤ sig.val.length at room
+        rw [Spec.block, hp.n]
+      have hbl : (((bytes sig.val).drop (j * N.val)).take N.val).length = N.val := by
+        have h1 : N.val * (j + 1) ≤ N.val * (2 * N.val + 3) := Nat.mul_le_mul_left _ (by omega)
+        have h2 : N.val * (j + 1) = j * N.val + N.val := by ring
+        have h3 := room
+        simp only [Slice.length] at h3
         simp; omega
-      rw [blkVal,s4_post,Array.val_to_slice,s_post2,back_lane _ _ _ _ (by omega) hs3l (by simp; omega),
-        s3_post1 j (by simp [Slice.length]; omega),s_post,slice0_getElem! _ _ _ (by omega) (by simp; omega),
-        s2_post,repeat_getElem! _ _ (by omega),hi15,
+      rw [blkVal, slice0_getElem! _ _ _ (by omega) (by omega), s4_post, Array.val_to_slice, tsb_post,
+        Array.from_slice_val _ _ (by simp [s_post, hb])]
+      simp only [Slice.from_val, show (0#usize).val = 0 from rfl]
+      rw [setSlice0_getElem! _ _ _ (by rw [hs3l]; omega) (by simp [s_post, hb]; omega),
+        s3_post1 j (by simp [Slice.length, s_post, hb]; omega)]
+      simp only [Slice.from_val]
+      rw [slice0_getElem! _ _ _ (by omega) (by simp [s_post, hb]; omega), s_post,
+        s2_post, repeat_getElem! _ _ (by omega), hi15,
         show seed.state = (coreSeed (WotsApiRust.wideSeed seed)).state by rfl,
         lane_value p hp (coreSeed (WotsApiRust.wideSeed seed)) seedOK { adrsS ca with word2 := j } _ hbl _
-          ⟨(adrsS ca).word3,blocks1_post j (by omega)⟩ _ (15#u32).val (by simpa using hd),
-        fromSigStep,nats_getElem! digits.val j (by change j < digits.length; omega),vec_deref_val,hblk,w_eq]
+          ⟨(adrsS ca).word3, blocks1_post j (by omega)⟩ _ (15#u32).val (by simpa using hd),
+        fromSigStep, nats_getElem! msg.val j (by have := msg_len; simp only [alloc.vec.Vec.length] at this; omega),
+        vec_deref_val, hblk, w_eq]
       rfl
 
 theorem recover_fips {N : Usize} (p : params.Params) (hp : PN p N) (sig : Slice U8)

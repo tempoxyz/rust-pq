@@ -196,8 +196,8 @@ mod sha2_ops {
         let built_parallel = false;
 
         if !built_parallel {
-            for (i, node) in nodes.iter_mut().enumerate().take(num_leaves) {
-                *node = wots_pk_gen::<N>(
+            for i in 0..num_leaves {
+                nodes[i] = wots_pk_gen::<N>(
                     sk_seed,
                     &seed,
                     adrs.with_type(WOTS_HASH).with_keypair(i as u32),
@@ -237,7 +237,7 @@ mod sha2_ops {
         }
         // Chunk into small contiguous slices so each worker writes disjoint memory cleanly.
         let chunk = (num_leaves / (workers * 4)).max(4);
-        let num_chunks = num_leaves.div_ceil(chunk);
+        let num_chunks = (num_leaves + chunk - 1) / chunk;
         let slots: Vec<std::sync::OnceLock<Vec<[u8; N]>>> =
             (0..num_chunks).map(|_| std::sync::OnceLock::new()).collect();
         let next = AtomicUsize::new(0);
@@ -417,7 +417,7 @@ mod sha2_ops {
                 weighted_jobs.push((weight, Job::ForsNode { height: h, node_idx, slot }));
             }
         }
-        weighted_jobs.sort_unstable_by_key(|a| core::cmp::Reverse(a.0));
+        weighted_jobs.sort_unstable_by(|a, b| b.0.cmp(&a.0));
         let jobs: Vec<Job> = weighted_jobs.into_iter().map(|(_, j)| j).collect();
 
         let xmss_slots: Vec<OnceLock<[u8; N]>> = (0..xmss_count).map(|_| OnceLock::new()).collect();
@@ -531,8 +531,8 @@ mod shake_ops {
 
         fn header<const N: usize>(seed: &[u8; N], addresses: &[Adrs; WIDTH], size: usize) -> States {
             let mut s = [[0u64; WIDTH]; 25];
-            for (i, row) in s.iter_mut().enumerate().take(N / 8) {
-                *row = [word(seed, i); WIDTH];
+            for i in 0..N / 8 {
+                s[i] = [word(seed, i); WIDTH];
             }
             for lane in 0..WIDTH {
                 let addr = addresses[lane].full();
@@ -677,11 +677,9 @@ mod shake_ops {
                     }
                 }
             }
-            for v in &mut pk[pos] {
-                *v ^= 0x1f;
-            }
-            for v in &mut pk[16] {
-                *v ^= 1 << 63;
+            for lane in 0..WIDTH {
+                pk[pos][lane] ^= 0x1f;
+                pk[16][lane] ^= 1 << 63;
             }
             parallel::permute(&mut pk);
             read::<N>(&pk)
@@ -902,9 +900,9 @@ mod shake_ops {
                 }
                 for j in 0..p.a {
                     let siblings = fors_nodes(sk, seed, addr, indices.map(|i| (i >> j) ^ 1), j);
-                    for (lane, sibling) in siblings.iter().enumerate().take(active) {
+                    for lane in 0..active {
                         let pos = (first + lane) * stride + (j as usize + 1) * N;
-                        sig[pos..pos + N].copy_from_slice(sibling);
+                        sig[pos..pos + N].copy_from_slice(&siblings[lane]);
                     }
                 }
             }
@@ -1431,7 +1429,7 @@ mod shake_ops {
             return false;
         }
         let chunk = (num_leaves / (workers * 4)).max(4);
-        let num_chunks = num_leaves.div_ceil(chunk);
+        let num_chunks = (num_leaves + chunk - 1) / chunk;
         let slots: Vec<std::sync::OnceLock<Vec<[u8; N]>>> =
             (0..num_chunks).map(|_| std::sync::OnceLock::new()).collect();
         let next = AtomicUsize::new(0);
@@ -1624,7 +1622,7 @@ mod shake_ops {
                 ));
             }
         }
-        weighted_jobs.sort_unstable_by_key(|a| core::cmp::Reverse(a.0));
+        weighted_jobs.sort_unstable_by(|a, b| b.0.cmp(&a.0));
         let jobs: Vec<Job> = weighted_jobs.into_iter().map(|(_, j)| j).collect();
 
         let xmss_slots: Vec<OnceLock<[u8; N]>> = (0..xmss_count).map(|_| OnceLock::new()).collect();
@@ -1658,9 +1656,9 @@ mod shake_ops {
                             pk_seed,
                             fors_adrs,
                         );
-                        for (lane, val) in vals.iter().enumerate().take(active) {
+                        for lane in 0..active {
                             let slot = (first + lane) * fors_stride + 1 + height as usize;
-                            fors_slots[slot].set(*val).expect("unique FORS slot");
+                            fors_slots[slot].set(vals[lane]).expect("unique FORS slot");
                         }
                         continue;
                     }
@@ -1710,9 +1708,9 @@ mod shake_ops {
                                 pk_seed,
                                 fors_adrs,
                             );
-                            for (lane, val) in vals.iter().enumerate().take(active) {
+                            for lane in 0..active {
                                 let slot = (first + lane) * fors_stride + 1 + h as usize;
-                                fors_slots[slot].set(*val).expect("unique FORS small slot");
+                                fors_slots[slot].set(vals[lane]).expect("unique FORS small slot");
                             }
                         }
                         continue;

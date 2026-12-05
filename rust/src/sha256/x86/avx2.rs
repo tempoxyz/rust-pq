@@ -12,11 +12,15 @@ pub(super) fn chains<const N: usize>(
     let initial = state.map(|x| _mm256_set1_epi32(x as i32));
     let (groups, tail) = blocks.as_chunks_mut::<8>();
     let consumed = 8 * groups.len();
-    for (group, batch) in groups.iter_mut().enumerate() {
+    for group in 0..groups.len() {
+        let batch = &mut groups[group];
         let offset = group * 8;
         let lengths: [u32; 8] =
             core::array::from_fn(|i| end[offset + i].saturating_sub(start[offset + i]));
-        let longest = lengths.iter().copied().max().unwrap_or(0);
+        let mut longest = 0;
+        for lane in 0..8 {
+            longest = longest.max(lengths[lane]);
+        }
         for step in 0..longest {
             for lane in 0..8 {
                 if step < lengths[lane] {
@@ -29,11 +33,11 @@ pub(super) fn chains<const N: usize>(
             let digest: [[u32; 8]; 8] = unsafe { core::mem::transmute(hash) };
             for lane in 0..8 {
                 if step < lengths[lane] {
-                    for (word, row) in digest.iter().enumerate().take(N.div_ceil(4)) {
+                    for word in 0..N.div_ceil(4).min(8) {
                         let count = 4.min(N - 4 * word);
                         let pos = 22 + 4 * word;
                         batch[lane][pos..pos + count]
-                            .copy_from_slice(&row[lane].to_be_bytes()[..count]);
+                            .copy_from_slice(&digest[word][lane].to_be_bytes()[..count]);
                     }
                 }
             }

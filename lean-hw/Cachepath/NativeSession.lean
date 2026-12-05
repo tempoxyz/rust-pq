@@ -58,7 +58,7 @@ theorem keygen_sign_many {N : Usize} (p : CacheopsRust.params.Params) (hp : PN (
     (positive : b.available N = ok true → 0 < machine.width.val)
     (permutation : b.available N = ok true → PermutationCorrect)
     (rows : b.available N = ok true → ∀ q, PN q N → Subtree.Ops b s (N:=N) q)
-    (family : CacheopsRust.cache.HashFamily) (seeds sk pk : Slice U8)
+    (family : CacheopsRust.family.HashFamily) (seeds sk pk : Slice U8)
     (ss : seeds.length = 3*N.val) (ks : sk.length = 4*N.val) (ps : pk.length = 2*N.val)
     (capacity : Usize) (qs : List (Request N))
     (room : ∀ q ∈ qs, family = .Sha2 → Room q.message.length (msgSlack N.val+257)) :
@@ -75,17 +75,20 @@ theorem keygen_sign_verify_with_precompute (eager : Bool) {N : Usize} (p : Cache
     (positive : b.available N = ok true → 0 < machine.width.val)
     (permutation : b.available N = ok true → PermutationCorrect)
     (rows : b.available N = ok true → ∀ q, PN q N → Subtree.Ops b s (N:=N) q)
-    (family : CacheopsRust.cache.HashFamily) (seeds sk pk m ctx : Slice U8) (rnd : Array U8 N)
+    (family : CacheopsRust.family.HashFamily) (seeds sk pk m ctx : Slice U8) (rnd : Array U8 N)
     (ss : seeds.length = 3*N.val) (ks : sk.length = 4*N.val) (ps : pk.length = 2*N.val)
     (short : ctx.length ≤ 255) (room : Room m.length (msgSlack N.val+257)) :
     (do let (c,secret,pub) ← keygen N slhdsa.cache.sha2_ops.build_xmss_tree
           (@slhdsa.cache.builder.nativeShake.build_xmss_tree b N) family p seeds sk pk
-        let c ← if eager then (@cache.TopTreeCache.precompute_layer_d2 N
-          (@extractedBuilders N b) c p secret) else ok c
-        let sig ← @cache.sign_cached backend N p m ctx secret rnd c
-        match sig with
+        match c with
         | none => ok false
-        | some signature => @verifyGenerated N family (toSlhParams p) m signature.deref ctx pub) = ok true :=
+        | some c => do
+            let c ← if eager then (@cache.TopTreeCache.precompute_layer_d2 N
+              (@extractedBuilders N b) c p secret) else ok c
+            let sig ← @cache.sign_cached backend N p m ctx secret rnd c
+            match sig with
+            | none => ok false
+            | some signature => @verifyGenerated N family (toSlhParams p) m signature.deref ctx pub) = ok true :=
   @Public.keygen_sign_verify_with_precompute eager N backend (dispatch _ hp detector positive permutation (fun e => rows e _ hp)) b
     (builder detector rows) p hp family seeds sk pk m ctx rnd ss ks ps short room
 

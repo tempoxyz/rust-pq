@@ -4,7 +4,9 @@
 //! See LICENSE-MIT-RustCrypto in the crate root.
 use core::arch::x86_64::*;
 
+#[allow(clippy::needless_range_loop, clippy::explicit_counter_loop, clippy::chunks_exact_to_as_chunks, clippy::manual_is_multiple_of, clippy::manual_div_ceil, clippy::unnecessary_sort_by, reason = "kept in the form the pinned translations were extracted from (scripts/check-platform-proof.sh): Aeneas does not translate the iterator adapters or `as_chunks` loops clippy suggests (aeneas-issues/)")]
 mod avx2;
+#[allow(clippy::needless_range_loop, clippy::explicit_counter_loop, clippy::chunks_exact_to_as_chunks, clippy::manual_is_multiple_of, clippy::manual_div_ceil, clippy::unnecessary_sort_by, reason = "kept in the form the pinned translations were extracted from (scripts/check-platform-proof.sh): Aeneas does not translate the iterator adapters or `as_chunks` loops clippy suggests (aeneas-issues/)")]
 mod avx512;
 cpufeatures::new!(has_avx512, "avx512f", "avx512bw");
 

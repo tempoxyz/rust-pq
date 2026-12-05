@@ -20,18 +20,18 @@ def cache.TopTreeCache.precompute_layer_d2_loop.body
   | some tree_idx =>
     let (hf, nodes) ←
       match self.family with
-      | cache.HashFamily.Sha2 =>
+      | family.HashFamily.Sha2 =>
         do
         let i2 ← i - 2#u32
         let nodes1 ←
           b.sha2 i1 i2 tree_idx sk_seed pk_seed
-        ok (cache.HashFamily.Sha2, nodes1)
-      | cache.HashFamily.Shake =>
+        ok (family.HashFamily.Sha2, nodes1)
+      | family.HashFamily.Shake =>
         do
         let i2 ← i - 2#u32
         let nodes1 ←
           b.shake i1 i2 tree_idx sk_seed pk_seed
-        ok (cache.HashFamily.Shake, nodes1)
+        ok (family.HashFamily.Shake, nodes1)
     let entries1 ←
       alloc.vec.Vec.push entries ({ tree_index := tree_idx, nodes } :
         cache.LayerD2Entry N)

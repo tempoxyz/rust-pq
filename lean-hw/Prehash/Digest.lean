@@ -1,4 +1,5 @@
 import Prehashdigest.Funs
+import Prehash.Keccak
 import Spec.PreHash
 import Slhdsa.Proofs.Shake256
 import Slhdsa.Proofs.Sha256
@@ -31,36 +32,12 @@ def familyParams (family : cache.HashFamily) (p : PrehashDigestRust.params.Param
 
 /-! ## Keccak-f[1600] equivalence and SHAKE128 proof (FIPS 202 §6.2) -/
 
-private theorem rho_pi_eq : PrehashDigestRust.prehash.rho_pi = slhdsa.shake256.rho_pi := rfl
-private theorem chi_eq : PrehashDigestRust.prehash.chi = slhdsa.shake256.chi := rfl
-private theorem round_loop0_eq :
-    PrehashDigestRust.prehash.round_loop0 = slhdsa.shake256.round_loop0 := rfl
-private theorem round_loop1_eq :
-    PrehashDigestRust.prehash.round_loop1 = slhdsa.shake256.round_loop1 := rfl
-private theorem round_eq : PrehashDigestRust.prehash.round = slhdsa.shake256.round := by
-  funext a rc
-  unfold PrehashDigestRust.prehash.round slhdsa.shake256.round
-  rw [round_loop0_eq, round_loop1_eq, rho_pi_eq, chi_eq]
-
-private theorem rc_eq : PrehashDigestRust.prehash.RC = slhdsa.shake256.RC := by
-  simp only [PrehashDigestRust.prehash.RC, slhdsa.shake256.RC]
-
-theorem keccak_f1600_portable_eq :
-    PrehashDigestRust.prehash.keccak_f1600_portable = slhdsa.shake256.permute := by
-  funext s
-  unfold PrehashDigestRust.prehash.keccak_f1600_portable
-    PrehashDigestRust.prehash.keccak_f1600_portable_loop
-    PrehashDigestRust.prehash.keccak_f1600_portable_loop.body
-    slhdsa.shake256.permute slhdsa.shake256.permute_loop slhdsa.shake256.permute_loop.body
-  simp only [rc_eq, round_eq]
-
 @[step]
 theorem keccak_f1600_spec (a : Array U64 25#usize) :
     PrehashDigestRust.prehash.keccak_f1600 a
       ⦃ out => Keccak.words out = Spec.Keccak.permute (Keccak.words a) ⦄ := by
   unfold PrehashDigestRust.prehash.keccak_f1600
-  rw [keccak_f1600_portable_eq]
-  exact Keccak.permute_spec a
+  exact keccak.permute_spec a
 
 private theorem words_set {n : Usize} (a : Array U64 n) (i : Usize) (v : U64) :
     Keccak.words (a.set i v) = (Keccak.words a).setIfInBounds i.val v.bv := by
@@ -680,12 +657,81 @@ theorem hash_slh_sign_spec {N : Usize} (family : cache.HashFamily)
     step with hash_slh_sign_prehashed_spec family p hp s ctx ph sk addrnd hsk as ⟨r, hr⟩
     rw [hr, hsb]
 
-private theorem sig_bytes_eq (p : PrehashDigestRust.params.Params) :
-    PrehashDigestRust.params.Params.sig_bytes p = slhdsa.params.Params.sig_bytes (toSlhParams p) := by
-  simp only [PrehashDigestRust.params.Params.sig_bytes, slhdsa.params.Params.sig_bytes,
-    PrehashDigestRust.params.Params.fors_sig_bytes, slhdsa.params.Params.fors_sig_bytes,
-    PrehashDigestRust.params.Params.xmss_sig_bytes, slhdsa.params.Params.xmss_sig_bytes,
-    PrehashDigestRust.params.Params.len, slhdsa.params.Params.len, global_simps, toSlhParams]
+/-! The pinned translation still sizes signatures with checked arithmetic. -/
+
+private theorem len_spec' (p : PrehashDigestRust.params.Params) (hv : (paramsS (toSlhParams p)).Valid) :
+    PrehashDigestRust.params.Params.len p ⦃ r => r.val = 2 * p.n.val + 3 ∧
+      r.val = (paramsS (toSlhParams p)).len ⦄ := by
+  unfold PrehashDigestRust.params.Params.len
+  obtain ⟨hn, -⟩ := valid_bounds _ hv
+  rw [len_eq _ hv]
+  simp only [toSlhParams] at hn ⊢
+  have hn32 : p.n.val ≤ 32 := by omega
+  simp only [global_simps]
+  step*
+
+private theorem xmss_sig_bytes_spec' (p : PrehashDigestRust.params.Params)
+    (hv : (paramsS (toSlhParams p)).Valid) :
+    PrehashDigestRust.params.Params.xmss_sig_bytes p ⦃ r => r.val = (2 * p.n.val + 3 + p.hp.val) * p.n.val ∧
+      r.val = (paramsS (toSlhParams p)).xmssSigBytes ⦄ := by
+  unfold PrehashDigestRust.params.Params.xmss_sig_bytes
+  obtain ⟨hn, hd2, hd, hp1, hp, hh, ht, ha1, ha, hk1, hk, hhp, hka, hka1⟩ := valid_bounds _ hv
+  simp only [Spec.Params.xmssSigBytes, len_eq _ hv, paramsS_hp, paramsS_n]
+  simp only [toSlhParams] at *
+  have hn32 : p.n.val ≤ 32 := by omega
+  let* ⟨ i, i_post, i_post' ⟩ ← len_spec'
+  have hc : (UScalar.cast UScalarTy.Usize p.hp).val = p.hp.val := by
+    rw [UScalar.cast_val_eq]; apply Nat.mod_eq_of_lt; scalar_tac
+  let* ⟨ i1, i1_post ⟩ ← UScalar.cast_inBounds_spec
+  let* ⟨ i2, i2_post ⟩ ← Usize.add_spec
+  have hm : i2.val * p.n.val ≤ 76 * 32 := Nat.mul_le_mul (by scalar_tac) hn32
+  let* ⟨ r, r_post ⟩ ← Usize.mul_spec
+  simp [r_post, i2_post, i_post, i1_post]
+
+private theorem fors_sig_bytes_spec' (p : PrehashDigestRust.params.Params)
+    (hv : (paramsS (toSlhParams p)).Valid) :
+    PrehashDigestRust.params.Params.fors_sig_bytes p ⦃ r => r.val = p.k.val * (1 + p.a.val) * p.n.val ∧
+      r.val = (paramsS (toSlhParams p)).forsSigBytes ⦄ := by
+  unfold PrehashDigestRust.params.Params.fors_sig_bytes
+  obtain ⟨hn, hd2, hd, hp1, hp, hh, ht, ha1, ha, hk1, hk, hhp, hka, hka1⟩ := valid_bounds _ hv
+  simp only [Spec.Params.forsSigBytes, paramsS_a, paramsS_k, paramsS_n]
+  simp only [toSlhParams] at *
+  have hn32 : p.n.val ≤ 32 := by omega
+  let* ⟨ i, i_post ⟩ ← U32.add_spec
+  have hi1 : p.k.val * i.val ≤ 525 := by rw [i_post]; exact hka1
+  let* ⟨ i1, i1_post ⟩ ← U32.mul_spec
+  have hc : (UScalar.cast UScalarTy.Usize i1).val = i1.val := by
+    rw [UScalar.cast_val_eq]; apply Nat.mod_eq_of_lt; scalar_tac
+  let* ⟨ i2, i2_post ⟩ ← UScalar.cast_inBounds_spec
+  have hm : i2.val * p.n.val ≤ 525 * 32 := Nat.mul_le_mul (by scalar_tac) hn32
+  let* ⟨ r, r_post ⟩ ← Usize.mul_spec
+  simp [r_post, i2_post, i1_post, i_post]
+
+private theorem sig_bytes_spec' (p : PrehashDigestRust.params.Params)
+    (hv : (paramsS (toSlhParams p)).Valid) :
+    PrehashDigestRust.params.Params.sig_bytes p ⦃ r => r.val = (paramsS (toSlhParams p)).sigBytes ∧
+      r.val = p.n.val + (paramsS (toSlhParams p)).forsSigBytes +
+        p.d.val * (paramsS (toSlhParams p)).xmssSigBytes ⦄ := by
+  unfold PrehashDigestRust.params.Params.sig_bytes
+  obtain ⟨hn, hd2, hd, hp1, hp, hh, ht, ha1, ha, hk1, hk, hhp, hka, hka1⟩ := valid_bounds _ hv
+  rw [sigBytes_eq _ hv]
+  have hfors := fors_sig_bytes_spec' p hv
+  have hxmss := xmss_sig_bytes_spec' p hv
+  simp only [toSlhParams] at hn hd2 hd hp1 hp hh ht ha1 ha hk1 hk hhp hka hka1 ⊢
+  have hn32 : p.n.val ≤ 32 := by omega
+  let* ⟨ i, i_post, i_post' ⟩ ← hfors
+  have hi : i.val ≤ 525 * 32 := by
+    rw [i_post]; exact Nat.mul_le_mul hka1 (by omega)
+  let* ⟨ i1, i1_post ⟩ ← Usize.add_spec
+  let* ⟨ i2, i2_post ⟩ ← UScalar.cast_inBounds_spec
+  let* ⟨ i3, i3_post, i3_post' ⟩ ← hxmss
+  have hi3 : i3.val ≤ 76 * 32 := by
+    rw [i3_post]; exact Nat.mul_le_mul (by omega) (by omega)
+  have hm : i2.val * i3.val ≤ 22 * (76 * 32) := by
+    rw [i2_post]; exact Nat.mul_le_mul hd hi3
+  let* ⟨ i4, i4_post ⟩ ← Usize.mul_spec
+  let* ⟨ r, r_post ⟩ ← Usize.add_spec
+  simp [r_post, i4_post, i1_post, i2_post, ← i_post', ← i3_post']
 
 /-- Extracted Rust `prehash::hash_slh_verify` implements FIPS 205 Algorithm 25
 for both SHA-2 and SHAKE families, all 4 pre-hash functions, and all 12 parameter sets. -/
@@ -703,8 +749,7 @@ theorem hash_slh_verify_spec (N : Usize) (family : cache.HashFamily)
     simp only [hc, ↓reduceIte, Spec.PreHash.hashSlhVerify, bytes_length, hctx, step_simps]
   · have hc : ¬ ((Slice.len ctx) > 255#usize) := by scalar_tac
     simp only [hc, ↓reduceIte, Spec.PreHash.hashSlhVerify, bytes_length, hctx]
-    rw [sig_bytes_eq]
-    step with sig_bytes_spec (toSlhParams p) hp.valid as ⟨sb, hsb_eq, _⟩
+    step with sig_bytes_spec' p hp.valid as ⟨sb, hsb_eq, _⟩
     split
     · rename_i hlen
       have : sig.val.length ≠ (paramsS (toSlhParams p)).sigBytes := by

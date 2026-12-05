@@ -6,7 +6,7 @@ set_option linter.concreteInstances false
 variable [backend : Closed.Backend]
 
 abbrev DigestSigner (N : Usize) :=
-  CacheopsRust.cache.HashFamily → CacheopsRust.params.Params →
+  CacheopsRust.family.HashFamily → CacheopsRust.params.Params →
     Array U8 N → Array U8 N → Array U8 N → Slice U8 →
       Slice (Array U8 N) → Option (Slice (Array U8 N)) → Result (alloc.vec.Vec U8)
 
@@ -106,7 +106,7 @@ theorem serial_digest_correct {N : Usize} [Closed.DispatchCorrect backend N] :
 
 /-- The builder obligation needed at each reachable miss. -/
 def BuildersCorrect {N : Usize} [b : Builders N] (p : CacheopsRust.params.Params)
-    (family : CacheopsRust.cache.HashFamily) :=
+    (family : CacheopsRust.family.HashFamily) :=
   ∀ (sk seed : Array U8 N) (idx : U64),
     CacheopsRust.cache.mutation.Builds (match family with | .Sha2 => b.sha2 | .Shake => b.shake)
       p (familyParams p family) sk seed idx

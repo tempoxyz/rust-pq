@@ -496,7 +496,7 @@ def shake256.oriented.round
       ])
 
 /-- [slhdsa::shake256::RC]
-    Source: 'src/shake256.rs', lines 31:0-56:2 -/
+    Source: 'src/shake256.rs', lines 39:0-64:2 -/
 @[global_simps, irreducible]
 def shake256.RC : Array Std.U64 24#usize :=
   Array.make 24#usize [

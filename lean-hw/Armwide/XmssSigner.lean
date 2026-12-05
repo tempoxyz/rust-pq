@@ -25,7 +25,7 @@ def xmss.xmss_sign_loop.body
     let node ← xmss.xmss_node sk_seed k j seed adrs
     let s ← lift (Array.to_slice node)
     let sig1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig s
-    let j1 ← j + 1#u32
+    let j1 ← lift (core.num.U32.saturating_add j 1#u32)
     ok (cont (sig1, j1))
   else ok (done sig)
 
@@ -109,7 +109,7 @@ private theorem xmss_sign_loop_spec [Cpu] [Features] {N : Usize} (p : params.Par
       have hb2 : N.val * j.val ≤ 32 * 9 := Nat.mul_le_mul hn32 (by omega)
       let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
       let* ⟨ sig1, sig1_post, sig1_len ⟩ ← xmss_extend_u8_spec
-      let* ⟨ j1, j1_post ⟩ ← U32.add_spec
+      let* ⟨ j1, j1_post ⟩ ← lift_u32_saturating_add_spec
       refine ⟨by scalar_tac, ?_, ?_, by scalar_tac⟩
       · rw [sig1_len, hlen, s_post, j1_post]; simp; ring
       · simp [sig1_post, s_post, hinv, j1_post, List.range_succ, node_post, hk]

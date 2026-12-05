@@ -23,4 +23,4 @@ run_cmd liftCoreM do
     (`slhdsa.adapter.sign_into,`slhdsa.PlatformAdapter.adapter.sign_into),
     (`slhdsa.adapter_sign_into_spec,`slhdsa.PlatformAdapter.sign_into_spec),
     (`slhdsa.adapter_sign_into_long_ctx,`slhdsa.PlatformAdapter.sign_into_long_ctx),
-    (`slh_dsa.Kat.original_bad_rand,`slhdsa.PlatformAdapter.sign_into_bad_randomness)] PlatformFacadeProof.roots
+    (`slhdsa.adapter_sign_into_bad_len,`slhdsa.PlatformAdapter.sign_into_bad_randomness)] PlatformFacadeProof.roots

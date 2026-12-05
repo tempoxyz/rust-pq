@@ -118,11 +118,13 @@ def cache.shake_ops.xmss_node
     let a1 ← address.Adrs.with_keypair a i
     cache.shake_ops.wots_pk_gen_portable sk seed a1
   else
-    let i1 ← 2#u32 * i
-    let i2 ← z - 1#u32
+    let i1 ← lift (core.num.U32.wrapping_mul i 2#u32)
+    let i2 ← lift (core.num.U32.saturating_sub z 1#u32)
     let l ← cache.shake_ops.xmss_node sk i1 i2 seed adrs
-    let i3 ← i1 + 1#u32
-    let r ← cache.shake_ops.xmss_node sk i3 i2 seed adrs
+    let i3 ← lift (core.num.U32.wrapping_mul i 2#u32)
+    let i4 ← lift (core.num.U32.saturating_add i3 1#u32)
+    let i5 ← lift (core.num.U32.saturating_sub z 1#u32)
+    let r ← cache.shake_ops.xmss_node sk i4 i5 seed adrs
     let a ← address.Adrs.with_type adrs address.TREE
     let a1 ← address.Adrs.with_word2 a z
     let a2 ← address.Adrs.with_word3 a1 i
@@ -137,11 +139,10 @@ theorem node_scalar {N : Usize} (sk : Array U8 N) (i z : U32) (seed : Array U8 N
   simp only [det,bind_ok, Bool.false_eq_true, ite_false]
   by_cases zero : z = 0#u32
   · simp only [zero,ite_true]
-  · obtain ⟨next,sub,hn⟩ := spec_imp_exists (U32.sub_spec (x := z) (y := 1#u32) (by scalar_tac))
-    simp only [zero,ite_false,sub,bind_ok]
-    have ih (idx : U32) := node_scalar sk idx next seed a
+  · simp only [zero,ite_false,lift,bind_ok]
+    have ih (idx : U32) := node_scalar sk idx (core.num.U32.saturating_sub z 1#u32) seed a
     simp only [ih]
 termination_by z.val
-decreasing_by scalar_tac
+decreasing_by rw [u32_saturating_sub_val]; scalar_tac
 
 end CacheopsRust.PortableCache

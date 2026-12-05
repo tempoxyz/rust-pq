@@ -16,15 +16,17 @@ theorem shake_digest_spec {N : Usize} (p : CacheopsRust.params.Params) (hp : PN 
     (key seed root rnd : Array U8 N) (ctx msg : Slice U8) (hc : ctx.length ≤ 255) :
     cache.shake_ops.pure_digest p key seed root rnd ctx msg ⦃ rd =>
       DigestOk (Shake.params (toSlhParams p)) key seed root rnd ctx msg rd ⦄ := by
+  have small : ctx.len.val ≤ U8.max := by scalar_tac
   have heq : cache.shake_ops.pure_digest p key seed root rnd ctx msg =
       (do let r ← ShakeoptSeg.shake.hash.prf_msg_ctx key rnd ctx msg
           let d ← ShakeoptSeg.shake.hash.h_msg_ctx (toSlhParams p) r seed root ctx msg
           ok (r,d)) := by
     simp only [cache.shake_ops.pure_digest, ShakeoptSeg.shake.hash.prf_msg_ctx,
       ShakeoptSeg.shake.hash.h_msg_ctx, ShakeoptSeg.shake.hash.digest,
-      CacheopsRust.cache.shake_ops.digest, lift, bind_tc_eq, Std.bind_assoc, bind_ok,
+      CacheopsRust.cache.shake_ops.digest, lift, Std.bind_assoc, bind_ok,
       ShakeoptSeg.shake256.Sponge.new, CacheopsRust.shake256.Sponge.new,
-      slhdsa.shake256.Sponge.new, alloc.vec.Vec.deref_mut, Array.to_slice_mut, Prod.mk.injEq, Prod.casesOn, uncurry]
+      slhdsa.shake256.Sponge.new, alloc.vec.Vec.deref_mut, Array.to_slice_mut, uncurry,
+      try_from_u8_usize_ok ctx.len small, result_expect_Ok]
   rw [heq]
   let* ⟨r,hr⟩ ← Shakeopt.Segmented.prf_msg_ctx_params _ hp key rnd ctx msg hc
   let* ⟨d,hd,hl⟩ ← Shakeopt.Segmented.h_msg_ctx_params (toSlhParams p) r seed root ctx msg hc
@@ -46,7 +48,7 @@ theorem sha2_digest_spec {N : Usize} (p : CacheopsRust.params.Params) (hp : PN (
       have bound := room.1
       obtain ⟨i,e,hi⟩ := spec_imp_exists (@Usize.add_spec (2#usize) ctx.len (by scalar_tac))
       obtain ⟨j,f,hj⟩ := spec_imp_exists (@Usize.add_spec i msg.len (by scalar_tac))
-      simp only [e,f,bind_tc_eq,bind_ok]
+      simp only [e,f,bind_ok,lift,try_from_u8_usize_ok ctx.len (by scalar_tac),result_expect_Ok]
       rfl
     rw [frame]
     let* ⟨mp,hmp,hml⟩ ← with_context_spec msg ctx hc (by have := room.1; omega)

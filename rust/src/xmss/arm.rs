@@ -57,8 +57,8 @@ fn batch_root_16(
         while chunk < count {
             let base = first + chunk as u32;
             let mut msgs = [[0u8; 640]; 4];
-            for (l, msg) in msgs.iter_mut().enumerate() {
-                prepare_tlen(msg, adrs, base + l as u32, size, 64);
+            for l in 0..4 {
+                prepare_tlen(&mut msgs[l], adrs, base + l as u32, size, 64);
             }
             arm_wide::wots_endpoints_4::<16, 640>(state, sk_seed, adrs, base, &mut msgs);
             arm_wide::compress_multi_4::<640>(state, &msgs, &mut roots[chunk..chunk + 4]);
@@ -96,8 +96,8 @@ fn batch_root_512<const N: usize, const L: usize>(
         while chunk < count {
             let base = first + chunk as u32;
             let mut msgs = [[0u8; L]; 4];
-            for (l, msg) in msgs.iter_mut().enumerate() {
-                prepare_tlen(msg, adrs, base + l as u32, size, 128);
+            for l in 0..4 {
+                prepare_tlen(&mut msgs[l], adrs, base + l as u32, size, 128);
             }
             arm_wide::wots_endpoints_4::<N, L>(&seed.state, sk_seed, adrs, base, &mut msgs);
             compress_tlen_quad::<N, L>(&seed.state512, &msgs, &mut roots[chunk..chunk + 4]);
@@ -169,12 +169,12 @@ mod tests {
         let len = 2 * N + LEN2;
         let sk_adrs = adrs.with_type(crate::address::WOTS_PRF).with_keypair(adrs.keypair);
         let mut blocks = [[0u8; 64]; crate::params::LEN_MAX];
-        for (i, block) in blocks.iter_mut().enumerate().take(len) {
-            *block = short_block(&sk_adrs.with_word2(i as u32), sk_seed);
+        for i in 0..len {
+            blocks[i] = short_block(&sk_adrs.with_word2(i as u32), sk_seed);
         }
         chain_blocks_portable::<N>(&seed.state, &mut blocks[..len], &[0; crate::params::LEN_MAX], &[1; crate::params::LEN_MAX]);
-        for block in &mut blocks[..len] {
-            block[9] = adrs.typ as u8;
+        for i in 0..len {
+            blocks[i][9] = adrs.typ as u8;
         }
         chain_blocks_portable::<N>(&seed.state, &mut blocks[..len], &[0; crate::params::LEN_MAX], &[15; crate::params::LEN_MAX]);
         thash_values::<N>(seed, &adrs.with_type(WOTS_PK).with_keypair(adrs.keypair), &blocks[..len])

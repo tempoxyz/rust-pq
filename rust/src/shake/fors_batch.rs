@@ -86,8 +86,8 @@ pub(super) fn fors_subtree_horiz<const N: usize>(
     let mut buf = [[[0u8; N]; 16]; 16];
     let mut len = [0usize; 16];
     let mut next_idx = [0u32; 16];
-    for (h, idx) in next_idx.iter_mut().enumerate().take(z + 1) {
-        *idx = node_index << (z - h);
+    for h in 0..=z {
+        next_idx[h] = node_index << (z - h);
     }
 
     let blocks = 1u32 << (height - 3);
@@ -265,9 +265,9 @@ pub(super) fn sign<const N: usize>(
             for j in 0..a {
                 let siblings =
                     nodes_fallback(sk, seed, addr, indices.map(|i| (i >> j) ^ 1), j, active);
-                for (lane, sibling) in siblings.iter().enumerate().take(active) {
+                for lane in 0..active {
                     let pos = (first + lane) * stride + (j as usize + 1) * N;
-                    sig[pos..pos + N].copy_from_slice(sibling);
+                    sig[pos..pos + N].copy_from_slice(&siblings[lane]);
                 }
             }
         }
@@ -284,9 +284,9 @@ pub(super) fn sign<const N: usize>(
         }
         let mut out0 = [[0u8; N]; K_MAX];
         batch_leaves_slice(sk, seed, addr, &idx0[..k], &mut out0[..k]);
-        for (tree, node) in out0.iter().enumerate().take(k) {
+        for tree in 0..k {
             let pos = tree * stride + N;
-            sig[pos..pos + N].copy_from_slice(node);
+            sig[pos..pos + N].copy_from_slice(&out0[tree]);
         }
     }
     // Height 1: `2k` leaves -> `k` level-1 parents.
@@ -310,9 +310,9 @@ pub(super) fn sign<const N: usize>(
             &leaves[..2 * k],
             &mut lvl1[..k],
         );
-        for (tree, node) in lvl1.iter().enumerate().take(k) {
+        for tree in 0..k {
             let pos = tree * stride + 2 * N;
-            sig[pos..pos + N].copy_from_slice(node);
+            sig[pos..pos + N].copy_from_slice(&lvl1[tree]);
         }
     }
     // Height 2: `4k` leaves -> `2k` level-1 -> `k` level-2 parents.
@@ -349,15 +349,15 @@ pub(super) fn sign<const N: usize>(
             &lvl1[..2 * k],
             &mut lvl2[..k],
         );
-        for (tree, node) in lvl2.iter().enumerate().take(k) {
+        for tree in 0..k {
             let pos = tree * stride + 3 * N;
-            sig[pos..pos + N].copy_from_slice(node);
+            sig[pos..pos + N].copy_from_slice(&lvl2[tree]);
         }
     }
 
     // 3. Heights >= 3: each sibling subtree has 2^j >= 8 leaves, batched horizontally 8-way.
-    for (tree, &selection) in selections.iter().enumerate().take(k) {
-        let leaf = ((tree as u32) << a) + selection;
+    for tree in 0..k {
+        let leaf = ((tree as u32) << a) + selections[tree];
         for j in 3..a {
             let sib = (leaf >> j) ^ 1;
             let node = fors_subtree_horiz(sk, seed, addr, sib, j);
@@ -391,9 +391,9 @@ pub(super) fn recover<const N: usize>(
     for first in (0..selections.len()).step_by(WIDTH) {
         let active = (selections.len() - first).min(WIDTH);
         let mut indices = [0u32; WIDTH];
-        for (lane, index) in indices.iter_mut().enumerate().take(active) {
+        for lane in 0..active {
             let tree = first + lane;
-            *index = ((tree as u32) << p.a) + selections[tree];
+            indices[lane] = ((tree as u32) << p.a) + selections[tree];
         }
 
         // Level 0: hash secret leaves into level-0 tree nodes.
@@ -459,8 +459,8 @@ pub(super) fn recover<const N: usize>(
 
         for lane in 0..active {
             let mut root = [0u8; N];
-            for (chunk, row) in root.as_chunks_mut::<8>().0.iter_mut().zip(&state[..n]) {
-                *chunk = row[lane].to_le_bytes();
+            for j in 0..n {
+                root[8 * j..8 * j + 8].copy_from_slice(&state[j][lane].to_le_bytes());
             }
             pk.absorb(&root);
         }

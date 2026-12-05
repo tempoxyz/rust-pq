@@ -19,8 +19,8 @@ fn word(input: &[u8], i: usize) -> u64 {
 #[inline(always)]
 pub(super) fn seed_words<const N: usize>(seed: &[u8; N]) -> [u64; 4] {
     let mut out = [0u64; 4];
-    for (i, w) in out.iter_mut().enumerate().take(N / 8) {
-        *w = word(seed, i);
+    for i in 0..N / 8 {
+        out[i] = word(seed, i);
     }
     out
 }
@@ -340,8 +340,8 @@ pub(super) fn sign<const N: usize>(
                         lane_id[lane] = lane_id[active];
                         lane_step[lane] = lane_step[active];
                         lane_end[lane] = lane_end[active];
-                        for row in &mut state[..n] {
-                            row[lane] = row[active];
+                        for j in 0..n {
+                            state[j][lane] = state[j][active];
                         }
                     }
                 }
@@ -392,8 +392,8 @@ pub(super) fn recover<const N: usize>(
         lane_id[lane] = id;
         lane_step[lane] = digits[id];
         let blk = &sig[id * N..(id + 1) * N];
-        for (j, v) in lane_val[lane].iter_mut().enumerate().take(n) {
-            *v = word(blk, j);
+        for j in 0..n {
+            lane_val[lane][j] = word(blk, j);
         }
     }
 
@@ -433,8 +433,8 @@ pub(super) fn recover<const N: usize>(
                     lane_id[lane] = nid;
                     lane_step[lane] = digits[nid];
                     let blk = &sig[nid * N..(nid + 1) * N];
-                    for (j, v) in lane_val[lane].iter_mut().enumerate().take(n) {
-                        *v = word(blk, j);
+                    for j in 0..n {
+                        lane_val[lane][j] = word(blk, j);
                     }
                     lane += 1;
                 } else {
@@ -442,8 +442,8 @@ pub(super) fn recover<const N: usize>(
                     if lane < active {
                         lane_id[lane] = lane_id[active];
                         lane_step[lane] = lane_step[active];
-                        for row in &mut state[..n] {
-                            row[lane] = row[active];
+                        for j in 0..n {
+                            state[j][lane] = state[j][active];
                         }
                     }
                 }
@@ -513,9 +513,9 @@ fn wots_leaves_batch<const N: usize>(
             refill_short_inplace::<N>(&mut state, &sw, w0, w1, &w2_hash, &w3);
             parallel::permute(&mut state);
         }
-        for row in &state[..n] {
-            for (p, s) in pk[pos].iter_mut().zip(row) {
-                *p ^= s;
+        for j in 0..n {
+            for lane in 0..WIDTH {
+                pk[pos][lane] ^= state[j][lane];
             }
             pos += 1;
             if pos == 17 {
@@ -524,11 +524,9 @@ fn wots_leaves_batch<const N: usize>(
             }
         }
     }
-    for v in &mut pk[pos] {
-        *v ^= 0x1f;
-    }
-    for v in &mut pk[16] {
-        *v ^= 1u64 << 63;
+    for lane in 0..WIDTH {
+        pk[pos][lane] ^= 0x1f;
+        pk[16][lane] ^= 1u64 << 63;
     }
     parallel::permute(&mut pk);
     read_active::<N>(&pk, WIDTH)
@@ -559,8 +557,8 @@ fn wots_leaves_small<const N: usize, const K: usize>(
     }
     pk[n] = [w0; WIDTH];
     pk[n + 1] = [w1; WIDTH];
-    for (k, v) in pk[n + 2].iter_mut().enumerate().take(K) {
-        *v = u64::from(WOTS_PK.swap_bytes())
+    for k in 0..K {
+        pk[n + 2][k] = u64::from(WOTS_PK.swap_bytes())
             | (u64::from((first_key + k as u32).swap_bytes()) << 32);
     }
     let mut pos = offset;
@@ -593,9 +591,9 @@ fn wots_leaves_small<const N: usize, const K: usize>(
             parallel::permute_active(&mut state, active);
         }
         for group in (0..active).step_by(K) {
-            for row in &state[..n] {
-                for (p, s) in pk[pos][..K].iter_mut().zip(&row[group..group + K]) {
-                    *p ^= s;
+            for j in 0..n {
+                for k in 0..K {
+                    pk[pos][k] ^= state[j][group + k];
                 }
                 pos += 1;
                 if pos == 17 {
@@ -606,11 +604,9 @@ fn wots_leaves_small<const N: usize, const K: usize>(
         }
         idx += active;
     }
-    for v in &mut pk[pos][..K] {
-        *v ^= 0x1f;
-    }
-    for v in &mut pk[16][..K] {
-        *v ^= 1u64 << 63;
+    for k in 0..K {
+        pk[pos][k] ^= 0x1f;
+        pk[16][k] ^= 1u64 << 63;
     }
     parallel::permute_active(&mut pk, K);
     core::array::from_fn(|k| extract_lane::<N>(&pk, 0, k))
@@ -657,8 +653,8 @@ pub(super) fn xmss_subtree<const N: usize>(
     let mut buf = [[[0u8; N]; 16]; 17];
     let mut len = [0usize; 17];
     let mut next_idx = [0u32; 17];
-    for (h, idx) in next_idx.iter_mut().enumerate().take(z + 1) {
-        *idx = tree_index << (z - h);
+    for h in 0..=z {
+        next_idx[h] = tree_index << (z - h);
     }
 
     let blocks = 1u32 << (height - 3);
@@ -821,9 +817,9 @@ pub(super) fn xmss_sign_batch<const N: usize>(
                     .copy_from_slice(&extract_lane::<N>(&state, 0, sig_lane));
             }
         }
-        for row in &state[..n] {
-            for (p, s) in pk[pos].iter_mut().zip(row) {
-                *p ^= s;
+        for j in 0..n {
+            for lane in 0..WIDTH {
+                pk[pos][lane] ^= state[j][lane];
             }
             pos += 1;
             if pos == 17 {
@@ -832,11 +828,9 @@ pub(super) fn xmss_sign_batch<const N: usize>(
             }
         }
     }
-    for v in &mut pk[pos] {
-        *v ^= 0x1f;
-    }
-    for v in &mut pk[16] {
-        *v ^= 1u64 << 63;
+    for lane in 0..WIDTH {
+        pk[pos][lane] ^= 0x1f;
+        pk[16][lane] ^= 1u64 << 63;
     }
     parallel::permute(&mut pk);
     let nodes = read_active::<N>(&pk, WIDTH);

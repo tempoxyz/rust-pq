@@ -35,11 +35,13 @@ def shake.xmss.xmss_node
         let a1 ← address.Adrs.with_keypair a i
         shake.wots.wots_pk_gen sk_seed seed a1
       else
-        let i1 ← 2#u32 * i
-        let i2 ← z - 1#u32
+        let i1 ← lift (core.num.U32.wrapping_mul i 2#u32)
+        let i2 ← lift (core.num.U32.saturating_sub z 1#u32)
         let lnode ← shake.xmss.xmss_node sk_seed i1 i2 seed adrs
-        let i3 ← i1 + 1#u32
-        let rnode ← shake.xmss.xmss_node sk_seed i3 i2 seed adrs
+        let i3 ← lift (core.num.U32.wrapping_mul i 2#u32)
+        let i4 ← lift (core.num.U32.saturating_add i3 1#u32)
+        let i5 ← lift (core.num.U32.saturating_sub z 1#u32)
+        let rnode ← shake.xmss.xmss_node sk_seed i4 i5 seed adrs
         let a ← address.Adrs.with_type adrs address.TREE
         let a1 ← address.Adrs.with_word2 a z
         let a2 ← address.Adrs.with_word3 a1 i
@@ -51,11 +53,13 @@ def shake.xmss.xmss_node
       let a1 ← address.Adrs.with_keypair a i
       shake.wots.wots_pk_gen sk_seed seed a1
     else
-      let i1 ← 2#u32 * i
-      let i2 ← z - 1#u32
+      let i1 ← lift (core.num.U32.wrapping_mul i 2#u32)
+      let i2 ← lift (core.num.U32.saturating_sub z 1#u32)
       let lnode ← shake.xmss.xmss_node sk_seed i1 i2 seed adrs
-      let i3 ← i1 + 1#u32
-      let rnode ← shake.xmss.xmss_node sk_seed i3 i2 seed adrs
+      let i3 ← lift (core.num.U32.wrapping_mul i 2#u32)
+      let i4 ← lift (core.num.U32.saturating_add i3 1#u32)
+      let i5 ← lift (core.num.U32.saturating_sub z 1#u32)
+      let rnode ← shake.xmss.xmss_node sk_seed i4 i5 seed adrs
       let a ← address.Adrs.with_type adrs address.TREE
       let a1 ← address.Adrs.with_word2 a z
       let a2 ← address.Adrs.with_word3 a1 i
@@ -108,17 +112,22 @@ private theorem node_aux [StreamCorrect] {N : Usize} (p : _root_.slhdsa.params.P
       have h0 : (2 * i.val + 1) * 2 ^ n ≤ 512 :=
         le_trans (Nat.mul_le_mul_right _ (by omega)) h1
       have hb : 2 * i.val + 2 ≤ 2 ^ 32 := le_trans (Nat.le_mul_of_pos_right _ hpos) (h1.trans (by decide))
-      let* ⟨ i1, i1_post ⟩ ← U32.mul_spec
-      let* ⟨ i2, i2_post ⟩ ← U32.sub_spec
-      step with ih i1 i2 (by omega) (by simpa [i1_post] using h0) as ⟨lnode,lnode_post⟩
-      let* ⟨ i3, i3_post ⟩ ← U32.add_spec
-      step with ih i3 i2 (by omega) (by simpa [i3_post,i1_post] using h1) as ⟨rnode,rnode_post⟩
+      have hmax : U32.max = 4294967295 := by simp [U32.max, U32.numBits]
+      let* ⟨ i1, i1_post ⟩ ← lift_u32_wrapping_mul_spec i 2#u32 (by simp; omega)
+      let* ⟨ i2, i2_post ⟩ ← lift_u32_saturating_sub_spec
+      have e1 : i1.val = 2*i.val := by scalar_tac
+      step with ih i1 i2 (by scalar_tac) (by rw [e1]; exact h0) as ⟨lnode,lnode_post⟩
+      let* ⟨ i3, i3_post ⟩ ← lift_u32_wrapping_mul_spec i 2#u32 (by simp; omega)
+      let* ⟨ i4, i4_post ⟩ ← lift_u32_saturating_add_spec i3 1#u32 (by rw [i3_post]; simp; omega)
+      let* ⟨ i5, i5_post ⟩ ← lift_u32_saturating_sub_spec
+      have e3 : i4.val = 2*i.val+1 := by scalar_tac
+      step with ih i4 i5 (by scalar_tac) (by rw [e3]; exact h1) as ⟨rnode,rnode_post⟩
       let* ⟨ a1, a1_post, a1_post1 ⟩ ← with_type_spec
       let* ⟨ a2, a2_post ⟩ ← with_word2_spec
       let* ⟨ a3, a3_post ⟩ ← with_word3_spec
       let* ⟨ r, r_post ⟩ ← Shake.hash2_spec p hp
       rw [r_post]
-      simp [lnode_post, rnode_post, i1_post, i3_post, a3_post, a2_post, a1_post1, hz,
+      simp [lnode_post, rnode_post, e1, e3, a3_post, a2_post, a1_post1, hz,
         Spec.xmssNode, adrsS, Spec.Adrs.setTypeAndClear, Spec.TREE, address.TREE]
 
 

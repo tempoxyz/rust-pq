@@ -182,15 +182,15 @@ def
   core.ops.function.FnOnce T1 (Slice Std.U8) T) (pk : Slice Std.U8) (f : T1) :
   Result (Option T)
   := do
-  let der := Array.repeat 50#usize 0#u8
+  let der1 := Array.repeat 50#usize 0#u8
   let a ← slhdsa.sets.sha2_128s.SPKI_PREFIX
   let s ← lift (Array.to_slice a)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der1)
   let (b, s2) ← slhdsa.adapter.der_encode_into s pk s1
   if b
   then
-    let der1 := to_slice_mut_back s2
-    let s3 ← lift (Array.to_slice der1)
+    let der2 := to_slice_mut_back s2
+    let s3 ← lift (Array.to_slice der2)
     let t ← coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
     ok (some t)
   else ok none
@@ -203,24 +203,24 @@ def
   core.ops.function.FnOnce T1 (Slice Std.U8) T) (sk : Slice Std.U8) (f : T1) :
   Result (Option T)
   := do
-  let der := Array.repeat 84#usize 0#u8
+  let der1 := Array.repeat 84#usize 0#u8
   let a ← slhdsa.sets.sha2_128s.PKCS8_PREFIX
   let s ← lift (Array.to_slice a)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der1)
   let (b, s2) ← slhdsa.adapter.der_encode_into s sk s1
-  let (der1, out) ←
+  let (der2, out) ←
     if b
     then
       do
-      let der2 := to_slice_mut_back s2
-      let s3 ← lift (Array.to_slice der2)
+      let der3 := to_slice_mut_back s2
+      let s3 ← lift (Array.to_slice der3)
       let t ← coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
-      ok (der2, some t)
-    else let der2 := to_slice_mut_back s2
-         ok (der2, none)
+      ok (der3, some t)
+    else let der3 := to_slice_mut_back s2
+         ok (der3, none)
   let _ ←
     Array.Insts.ZeroizeZeroize.zeroize (zeroize.Zeroize.Blanket
-      U8.Insts.ZeroizeDefaultIsZeroes) der1
+      U8.Insts.ZeroizeDefaultIsZeroes) der2
   ok out
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 7856usize], [u8; 16usize]> for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}::sig_from]:
@@ -472,15 +472,15 @@ def
   core.ops.function.FnOnce T1 (Slice Std.U8) T) (pk : Slice Std.U8) (f : T1) :
   Result (Option T)
   := do
-  let der := Array.repeat 50#usize 0#u8
+  let der1 := Array.repeat 50#usize 0#u8
   let a ← slhdsa.sets.sha2_128f.SPKI_PREFIX
   let s ← lift (Array.to_slice a)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der1)
   let (b, s2) ← slhdsa.adapter.der_encode_into s pk s1
   if b
   then
-    let der1 := to_slice_mut_back s2
-    let s3 ← lift (Array.to_slice der1)
+    let der2 := to_slice_mut_back s2
+    let s3 ← lift (Array.to_slice der2)
     let t ← coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
     ok (some t)
   else ok none
@@ -493,24 +493,24 @@ def
   core.ops.function.FnOnce T1 (Slice Std.U8) T) (sk : Slice Std.U8) (f : T1) :
   Result (Option T)
   := do
-  let der := Array.repeat 84#usize 0#u8
+  let der1 := Array.repeat 84#usize 0#u8
   let a ← slhdsa.sets.sha2_128f.PKCS8_PREFIX
   let s ← lift (Array.to_slice a)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der1)
   let (b, s2) ← slhdsa.adapter.der_encode_into s sk s1
-  let (der1, out) ←
+  let (der2, out) ←
     if b
     then
       do
-      let der2 := to_slice_mut_back s2
-      let s3 ← lift (Array.to_slice der2)
+      let der3 := to_slice_mut_back s2
+      let s3 ← lift (Array.to_slice der3)
       let t ← coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
-      ok (der2, some t)
-    else let der2 := to_slice_mut_back s2
-         ok (der2, none)
+      ok (der3, some t)
+    else let der3 := to_slice_mut_back s2
+         ok (der3, none)
   let _ ←
     Array.Insts.ZeroizeZeroize.zeroize (zeroize.Zeroize.Blanket
-      U8.Insts.ZeroizeDefaultIsZeroes) der1
+      U8.Insts.ZeroizeDefaultIsZeroes) der2
   ok out
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 17088usize], [u8; 16usize]> for slh_dsa::params::Sha2L1<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::sig_from]:
@@ -754,15 +754,15 @@ def
   core.ops.function.FnOnce T1 (Slice Std.U8) T) (pk : Slice Std.U8) (f : T1) :
   Result (Option T)
   := do
-  let der := Array.repeat 66#usize 0#u8
+  let der1 := Array.repeat 66#usize 0#u8
   let a ← slhdsa.sets.sha2_192s.SPKI_PREFIX
   let s ← lift (Array.to_slice a)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der1)
   let (b, s2) ← slhdsa.adapter.der_encode_into s pk s1
   if b
   then
-    let der1 := to_slice_mut_back s2
-    let s3 ← lift (Array.to_slice der1)
+    let der2 := to_slice_mut_back s2
+    let s3 ← lift (Array.to_slice der2)
     let t ← coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
     ok (some t)
   else ok none
@@ -775,24 +775,24 @@ def
   core.ops.function.FnOnce T1 (Slice Std.U8) T) (sk : Slice Std.U8) (f : T1) :
   Result (Option T)
   := do
-  let der := Array.repeat 116#usize 0#u8
+  let der1 := Array.repeat 116#usize 0#u8
   let a ← slhdsa.sets.sha2_192s.PKCS8_PREFIX
   let s ← lift (Array.to_slice a)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der1)
   let (b, s2) ← slhdsa.adapter.der_encode_into s sk s1
-  let (der1, out) ←
+  let (der2, out) ←
     if b
     then
       do
-      let der2 := to_slice_mut_back s2
-      let s3 ← lift (Array.to_slice der2)
+      let der3 := to_slice_mut_back s2
+      let s3 ← lift (Array.to_slice der3)
       let t ← coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
-      ok (der2, some t)
-    else let der2 := to_slice_mut_back s2
-         ok (der2, none)
+      ok (der3, some t)
+    else let der3 := to_slice_mut_back s2
+         ok (der3, none)
   let _ ←
     Array.Insts.ZeroizeZeroize.zeroize (zeroize.Zeroize.Blanket
-      U8.Insts.ZeroizeDefaultIsZeroes) der1
+      U8.Insts.ZeroizeDefaultIsZeroes) der2
   ok out
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 16224usize], [u8; 24usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::sig_from]:
@@ -1036,15 +1036,15 @@ def
   core.ops.function.FnOnce T1 (Slice Std.U8) T) (pk : Slice Std.U8) (f : T1) :
   Result (Option T)
   := do
-  let der := Array.repeat 66#usize 0#u8
+  let der1 := Array.repeat 66#usize 0#u8
   let a ← slhdsa.sets.sha2_192f.SPKI_PREFIX
   let s ← lift (Array.to_slice a)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der1)
   let (b, s2) ← slhdsa.adapter.der_encode_into s pk s1
   if b
   then
-    let der1 := to_slice_mut_back s2
-    let s3 ← lift (Array.to_slice der1)
+    let der2 := to_slice_mut_back s2
+    let s3 ← lift (Array.to_slice der2)
     let t ← coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
     ok (some t)
   else ok none
@@ -1057,24 +1057,24 @@ def
   core.ops.function.FnOnce T1 (Slice Std.U8) T) (sk : Slice Std.U8) (f : T1) :
   Result (Option T)
   := do
-  let der := Array.repeat 116#usize 0#u8
+  let der1 := Array.repeat 116#usize 0#u8
   let a ← slhdsa.sets.sha2_192f.PKCS8_PREFIX
   let s ← lift (Array.to_slice a)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der1)
   let (b, s2) ← slhdsa.adapter.der_encode_into s sk s1
-  let (der1, out) ←
+  let (der2, out) ←
     if b
     then
       do
-      let der2 := to_slice_mut_back s2
-      let s3 ← lift (Array.to_slice der2)
+      let der3 := to_slice_mut_back s2
+      let s3 ← lift (Array.to_slice der3)
       let t ← coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
-      ok (der2, some t)
-    else let der2 := to_slice_mut_back s2
-         ok (der2, none)
+      ok (der3, some t)
+    else let der3 := to_slice_mut_back s2
+         ok (der3, none)
   let _ ←
     Array.Insts.ZeroizeZeroize.zeroize (zeroize.Zeroize.Blanket
-      U8.Insts.ZeroizeDefaultIsZeroes) der1
+      U8.Insts.ZeroizeDefaultIsZeroes) der2
   ok out
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 35664usize], [u8; 24usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::sig_from]:
@@ -1318,15 +1318,15 @@ def
   core.ops.function.FnOnce T1 (Slice Std.U8) T) (pk : Slice Std.U8) (f : T1) :
   Result (Option T)
   := do
-  let der := Array.repeat 82#usize 0#u8
+  let der1 := Array.repeat 82#usize 0#u8
   let a ← slhdsa.sets.sha2_256s.SPKI_PREFIX
   let s ← lift (Array.to_slice a)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der1)
   let (b, s2) ← slhdsa.adapter.der_encode_into s pk s1
   if b
   then
-    let der1 := to_slice_mut_back s2
-    let s3 ← lift (Array.to_slice der1)
+    let der2 := to_slice_mut_back s2
+    let s3 ← lift (Array.to_slice der2)
     let t ← coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
     ok (some t)
   else ok none
@@ -1339,24 +1339,24 @@ def
   core.ops.function.FnOnce T1 (Slice Std.U8) T) (sk : Slice Std.U8) (f : T1) :
   Result (Option T)
   := do
-  let der := Array.repeat 150#usize 0#u8
+  let der1 := Array.repeat 150#usize 0#u8
   let a ← slhdsa.sets.sha2_256s.PKCS8_PREFIX
   let s ← lift (Array.to_slice a)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der1)
   let (b, s2) ← slhdsa.adapter.der_encode_into s sk s1
-  let (der1, out) ←
+  let (der2, out) ←
     if b
     then
       do
-      let der2 := to_slice_mut_back s2
-      let s3 ← lift (Array.to_slice der2)
+      let der3 := to_slice_mut_back s2
+      let s3 ← lift (Array.to_slice der3)
       let t ← coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
-      ok (der2, some t)
-    else let der2 := to_slice_mut_back s2
-         ok (der2, none)
+      ok (der3, some t)
+    else let der3 := to_slice_mut_back s2
+         ok (der3, none)
   let _ ←
     Array.Insts.ZeroizeZeroize.zeroize (zeroize.Zeroize.Blanket
-      U8.Insts.ZeroizeDefaultIsZeroes) der1
+      U8.Insts.ZeroizeDefaultIsZeroes) der2
   ok out
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 29792usize], [u8; 32usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::sig_from]:
@@ -1604,15 +1604,15 @@ def
   core.ops.function.FnOnce T1 (Slice Std.U8) T) (pk : Slice Std.U8) (f : T1) :
   Result (Option T)
   := do
-  let der := Array.repeat 82#usize 0#u8
+  let der1 := Array.repeat 82#usize 0#u8
   let a ← slhdsa.sets.sha2_256f.SPKI_PREFIX
   let s ← lift (Array.to_slice a)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der1)
   let (b, s2) ← slhdsa.adapter.der_encode_into s pk s1
   if b
   then
-    let der1 := to_slice_mut_back s2
-    let s3 ← lift (Array.to_slice der1)
+    let der2 := to_slice_mut_back s2
+    let s3 ← lift (Array.to_slice der2)
     let t ← coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
     ok (some t)
   else ok none
@@ -1625,24 +1625,24 @@ def
   core.ops.function.FnOnce T1 (Slice Std.U8) T) (sk : Slice Std.U8) (f : T1) :
   Result (Option T)
   := do
-  let der := Array.repeat 150#usize 0#u8
+  let der1 := Array.repeat 150#usize 0#u8
   let a ← slhdsa.sets.sha2_256f.PKCS8_PREFIX
   let s ← lift (Array.to_slice a)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der1)
   let (b, s2) ← slhdsa.adapter.der_encode_into s sk s1
-  let (der1, out) ←
+  let (der2, out) ←
     if b
     then
       do
-      let der2 := to_slice_mut_back s2
-      let s3 ← lift (Array.to_slice der2)
+      let der3 := to_slice_mut_back s2
+      let s3 ← lift (Array.to_slice der3)
       let t ← coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
-      ok (der2, some t)
-    else let der2 := to_slice_mut_back s2
-         ok (der2, none)
+      ok (der3, some t)
+    else let der3 := to_slice_mut_back s2
+         ok (der3, none)
   let _ ←
     Array.Insts.ZeroizeZeroize.zeroize (zeroize.Zeroize.Blanket
-      U8.Insts.ZeroizeDefaultIsZeroes) der1
+      U8.Insts.ZeroizeDefaultIsZeroes) der2
   ok out
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 49856usize], [u8; 32usize]> for slh_dsa::params::Sha2L35<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}::sig_from]:
@@ -1889,15 +1889,15 @@ def
   core.ops.function.FnOnce T1 (Slice Std.U8) T) (pk : Slice Std.U8) (f : T1) :
   Result (Option T)
   := do
-  let der := Array.repeat 50#usize 0#u8
+  let der1 := Array.repeat 50#usize 0#u8
   let a ← slhdsa.sets.shake_128s.SPKI_PREFIX
   let s ← lift (Array.to_slice a)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der1)
   let (b, s2) ← slhdsa.adapter.der_encode_into s pk s1
   if b
   then
-    let der1 := to_slice_mut_back s2
-    let s3 ← lift (Array.to_slice der1)
+    let der2 := to_slice_mut_back s2
+    let s3 ← lift (Array.to_slice der2)
     let t ← coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
     ok (some t)
   else ok none
@@ -1910,24 +1910,24 @@ def
   core.ops.function.FnOnce T1 (Slice Std.U8) T) (sk : Slice Std.U8) (f : T1) :
   Result (Option T)
   := do
-  let der := Array.repeat 84#usize 0#u8
+  let der1 := Array.repeat 84#usize 0#u8
   let a ← slhdsa.sets.shake_128s.PKCS8_PREFIX
   let s ← lift (Array.to_slice a)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der1)
   let (b, s2) ← slhdsa.adapter.der_encode_into s sk s1
-  let (der1, out) ←
+  let (der2, out) ←
     if b
     then
       do
-      let der2 := to_slice_mut_back s2
-      let s3 ← lift (Array.to_slice der2)
+      let der3 := to_slice_mut_back s2
+      let s3 ← lift (Array.to_slice der3)
       let t ← coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
-      ok (der2, some t)
-    else let der2 := to_slice_mut_back s2
-         ok (der2, none)
+      ok (der3, some t)
+    else let der3 := to_slice_mut_back s2
+         ok (der3, none)
   let _ ←
     Array.Insts.ZeroizeZeroize.zeroize (zeroize.Zeroize.Blanket
-      U8.Insts.ZeroizeDefaultIsZeroes) der1
+      U8.Insts.ZeroizeDefaultIsZeroes) der2
   ok out
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 7856usize], [u8; 16usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>>}::sig_from]:
@@ -2171,15 +2171,15 @@ def
   core.ops.function.FnOnce T1 (Slice Std.U8) T) (pk : Slice Std.U8) (f : T1) :
   Result (Option T)
   := do
-  let der := Array.repeat 50#usize 0#u8
+  let der1 := Array.repeat 50#usize 0#u8
   let a ← slhdsa.sets.shake_128f.SPKI_PREFIX
   let s ← lift (Array.to_slice a)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der1)
   let (b, s2) ← slhdsa.adapter.der_encode_into s pk s1
   if b
   then
-    let der1 := to_slice_mut_back s2
-    let s3 ← lift (Array.to_slice der1)
+    let der2 := to_slice_mut_back s2
+    let s3 ← lift (Array.to_slice der2)
     let t ← coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
     ok (some t)
   else ok none
@@ -2192,24 +2192,24 @@ def
   core.ops.function.FnOnce T1 (Slice Std.U8) T) (sk : Slice Std.U8) (f : T1) :
   Result (Option T)
   := do
-  let der := Array.repeat 84#usize 0#u8
+  let der1 := Array.repeat 84#usize 0#u8
   let a ← slhdsa.sets.shake_128f.PKCS8_PREFIX
   let s ← lift (Array.to_slice a)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der1)
   let (b, s2) ← slhdsa.adapter.der_encode_into s sk s1
-  let (der1, out) ←
+  let (der2, out) ←
     if b
     then
       do
-      let der2 := to_slice_mut_back s2
-      let s3 ← lift (Array.to_slice der2)
+      let der3 := to_slice_mut_back s2
+      let s3 ← lift (Array.to_slice der3)
       let t ← coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
-      ok (der2, some t)
-    else let der2 := to_slice_mut_back s2
-         ok (der2, none)
+      ok (der3, some t)
+    else let der3 := to_slice_mut_back s2
+         ok (der3, none)
   let _ ←
     Array.Insts.ZeroizeZeroize.zeroize (zeroize.Zeroize.Blanket
-      U8.Insts.ZeroizeDefaultIsZeroes) der1
+      U8.Insts.ZeroizeDefaultIsZeroes) der2
   ok out
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 64usize], [u8; 32usize], [u8; 17088usize], [u8; 16usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::sig_from]:
@@ -2453,15 +2453,15 @@ def
   core.ops.function.FnOnce T1 (Slice Std.U8) T) (pk : Slice Std.U8) (f : T1) :
   Result (Option T)
   := do
-  let der := Array.repeat 66#usize 0#u8
+  let der1 := Array.repeat 66#usize 0#u8
   let a ← slhdsa.sets.shake_192s.SPKI_PREFIX
   let s ← lift (Array.to_slice a)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der1)
   let (b, s2) ← slhdsa.adapter.der_encode_into s pk s1
   if b
   then
-    let der1 := to_slice_mut_back s2
-    let s3 ← lift (Array.to_slice der1)
+    let der2 := to_slice_mut_back s2
+    let s3 ← lift (Array.to_slice der2)
     let t ← coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
     ok (some t)
   else ok none
@@ -2474,24 +2474,24 @@ def
   core.ops.function.FnOnce T1 (Slice Std.U8) T) (sk : Slice Std.U8) (f : T1) :
   Result (Option T)
   := do
-  let der := Array.repeat 116#usize 0#u8
+  let der1 := Array.repeat 116#usize 0#u8
   let a ← slhdsa.sets.shake_192s.PKCS8_PREFIX
   let s ← lift (Array.to_slice a)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der1)
   let (b, s2) ← slhdsa.adapter.der_encode_into s sk s1
-  let (der1, out) ←
+  let (der2, out) ←
     if b
     then
       do
-      let der2 := to_slice_mut_back s2
-      let s3 ← lift (Array.to_slice der2)
+      let der3 := to_slice_mut_back s2
+      let s3 ← lift (Array.to_slice der3)
       let t ← coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
-      ok (der2, some t)
-    else let der2 := to_slice_mut_back s2
-         ok (der2, none)
+      ok (der3, some t)
+    else let der3 := to_slice_mut_back s2
+         ok (der3, none)
   let _ ←
     Array.Insts.ZeroizeZeroize.zeroize (zeroize.Zeroize.Blanket
-      U8.Insts.ZeroizeDefaultIsZeroes) der1
+      U8.Insts.ZeroizeDefaultIsZeroes) der2
   ok out
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 16224usize], [u8; 24usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::sig_from]:
@@ -2735,15 +2735,15 @@ def
   core.ops.function.FnOnce T1 (Slice Std.U8) T) (pk : Slice Std.U8) (f : T1) :
   Result (Option T)
   := do
-  let der := Array.repeat 66#usize 0#u8
+  let der1 := Array.repeat 66#usize 0#u8
   let a ← slhdsa.sets.shake_192f.SPKI_PREFIX
   let s ← lift (Array.to_slice a)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der1)
   let (b, s2) ← slhdsa.adapter.der_encode_into s pk s1
   if b
   then
-    let der1 := to_slice_mut_back s2
-    let s3 ← lift (Array.to_slice der1)
+    let der2 := to_slice_mut_back s2
+    let s3 ← lift (Array.to_slice der2)
     let t ← coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
     ok (some t)
   else ok none
@@ -2756,24 +2756,24 @@ def
   core.ops.function.FnOnce T1 (Slice Std.U8) T) (sk : Slice Std.U8) (f : T1) :
   Result (Option T)
   := do
-  let der := Array.repeat 116#usize 0#u8
+  let der1 := Array.repeat 116#usize 0#u8
   let a ← slhdsa.sets.shake_192f.PKCS8_PREFIX
   let s ← lift (Array.to_slice a)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der1)
   let (b, s2) ← slhdsa.adapter.der_encode_into s sk s1
-  let (der1, out) ←
+  let (der2, out) ←
     if b
     then
       do
-      let der2 := to_slice_mut_back s2
-      let s3 ← lift (Array.to_slice der2)
+      let der3 := to_slice_mut_back s2
+      let s3 ← lift (Array.to_slice der3)
       let t ← coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
-      ok (der2, some t)
-    else let der2 := to_slice_mut_back s2
-         ok (der2, none)
+      ok (der3, some t)
+    else let der3 := to_slice_mut_back s2
+         ok (der3, none)
   let _ ←
     Array.Insts.ZeroizeZeroize.zeroize (zeroize.Zeroize.Blanket
-      U8.Insts.ZeroizeDefaultIsZeroes) der1
+      U8.Insts.ZeroizeDefaultIsZeroes) der2
   ok out
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 96usize], [u8; 48usize], [u8; 35664usize], [u8; 24usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B0>>}::sig_from]:
@@ -3017,15 +3017,15 @@ def
   core.ops.function.FnOnce T1 (Slice Std.U8) T) (pk : Slice Std.U8) (f : T1) :
   Result (Option T)
   := do
-  let der := Array.repeat 82#usize 0#u8
+  let der1 := Array.repeat 82#usize 0#u8
   let a ← slhdsa.sets.shake_256s.SPKI_PREFIX
   let s ← lift (Array.to_slice a)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der1)
   let (b, s2) ← slhdsa.adapter.der_encode_into s pk s1
   if b
   then
-    let der1 := to_slice_mut_back s2
-    let s3 ← lift (Array.to_slice der1)
+    let der2 := to_slice_mut_back s2
+    let s3 ← lift (Array.to_slice der2)
     let t ← coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
     ok (some t)
   else ok none
@@ -3038,24 +3038,24 @@ def
   core.ops.function.FnOnce T1 (Slice Std.U8) T) (sk : Slice Std.U8) (f : T1) :
   Result (Option T)
   := do
-  let der := Array.repeat 150#usize 0#u8
+  let der1 := Array.repeat 150#usize 0#u8
   let a ← slhdsa.sets.shake_256s.PKCS8_PREFIX
   let s ← lift (Array.to_slice a)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der1)
   let (b, s2) ← slhdsa.adapter.der_encode_into s sk s1
-  let (der1, out) ←
+  let (der2, out) ←
     if b
     then
       do
-      let der2 := to_slice_mut_back s2
-      let s3 ← lift (Array.to_slice der2)
+      let der3 := to_slice_mut_back s2
+      let s3 ← lift (Array.to_slice der3)
       let t ← coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
-      ok (der2, some t)
-    else let der2 := to_slice_mut_back s2
-         ok (der2, none)
+      ok (der3, some t)
+    else let der3 := to_slice_mut_back s2
+         ok (der3, none)
   let _ ←
     Array.Insts.ZeroizeZeroize.zeroize (zeroize.Zeroize.Blanket
-      U8.Insts.ZeroizeDefaultIsZeroes) der1
+      U8.Insts.ZeroizeDefaultIsZeroes) der2
   ok out
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 29792usize], [u8; 32usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B1>>}::sig_from]:
@@ -3304,15 +3304,15 @@ def
   core.ops.function.FnOnce T1 (Slice Std.U8) T) (pk : Slice Std.U8) (f : T1) :
   Result (Option T)
   := do
-  let der := Array.repeat 82#usize 0#u8
+  let der1 := Array.repeat 82#usize 0#u8
   let a ← slhdsa.sets.shake_256f.SPKI_PREFIX
   let s ← lift (Array.to_slice a)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der1)
   let (b, s2) ← slhdsa.adapter.der_encode_into s pk s1
   if b
   then
-    let der1 := to_slice_mut_back s2
-    let s3 ← lift (Array.to_slice der1)
+    let der2 := to_slice_mut_back s2
+    let s3 ← lift (Array.to_slice der2)
     let t ← coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
     ok (some t)
   else ok none
@@ -3325,24 +3325,24 @@ def
   core.ops.function.FnOnce T1 (Slice Std.U8) T) (sk : Slice Std.U8) (f : T1) :
   Result (Option T)
   := do
-  let der := Array.repeat 150#usize 0#u8
+  let der1 := Array.repeat 150#usize 0#u8
   let a ← slhdsa.sets.shake_256f.PKCS8_PREFIX
   let s ← lift (Array.to_slice a)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut der1)
   let (b, s2) ← slhdsa.adapter.der_encode_into s sk s1
-  let (der1, out) ←
+  let (der2, out) ←
     if b
     then
       do
-      let der2 := to_slice_mut_back s2
-      let s3 ← lift (Array.to_slice der2)
+      let der3 := to_slice_mut_back s2
+      let s3 ← lift (Array.to_slice der3)
       let t ← coreopsfunctionFnOnceT1TupleShared0SliceU8TInst.call_once f s3
-      ok (der2, some t)
-    else let der2 := to_slice_mut_back s2
-         ok (der2, none)
+      ok (der3, some t)
+    else let der3 := to_slice_mut_back s2
+         ok (der3, none)
   let _ ←
     Array.Insts.ZeroizeZeroize.zeroize (zeroize.Zeroize.Blanket
-      U8.Insts.ZeroizeDefaultIsZeroes) der1
+      U8.Insts.ZeroizeDefaultIsZeroes) der2
   ok out
 
 /-- [slh_dsa::params::{impl slh_dsa::params::Core<[u8; 128usize], [u8; 64usize], [u8; 49856usize], [u8; 32usize]> for slh_dsa::params::Shake<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UInt<typenum::uint::UTerm, typenum::bit::B1>, typenum::bit::B1>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B0>, typenum::bit::B1>>}::sig_from]:

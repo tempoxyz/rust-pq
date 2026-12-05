@@ -108,7 +108,7 @@ def extract_target(target, scratch, starts=STARTS, opaques=OPAQUES, *, crate=Non
         [
             AENEAS,
             "-backend",
-            "lean",
+            "lean", "-sequential",
             "-abort-on-error",
             "-no-progress-bar",
             "-split-files",

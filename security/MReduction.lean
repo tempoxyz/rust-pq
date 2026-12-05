@@ -9,3 +9,4 @@ import MReduction.Check128s
 import MReduction.Shake
 import MReduction.ShakeIdeal
 import MReduction.ShakeOracle
+import MReduction.NonResignabilityShake

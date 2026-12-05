@@ -21,11 +21,13 @@ the **forger chooses `opt_rand` on every signing query** and relates it to VCVio
 * `chosenAdvantage_embed_le_securityBound(_hedged)_validatedParams`: so VCVio's bounds hold for
   every chosen forger of the form `embed optRand S`, i.e. one whose `opt_rand` values are drawn
   fresh from a distribution fixed by the public key.
-* `ChosenRandRomBound vp`: the open target, VCVio's deterministic bound `byteBound` (not the hedged
-  one) for **every** chosen forger. `shakeStrongAdvantage_le_of_chosenRandRomBound`: the target
+* `ChosenRandRomBound vp`: the target, VCVio's deterministic bound `byteBound` (not the hedged
+  one) for **every** chosen forger. It is proved in `MReduction/ShakeChosenRandBound.lean`
+  (`chosenRandRomBound`) from VCVio patched to take signing queries that carry `opt_rand`
+  (`security/vcvio-patches/`). `shakeStrongAdvantage_le_of_chosenRandRomBound`: the target
   implies VCVio's averaged bound for every `optRand`.
 
-## Why the target is `byteBound`, and why it is not proved here
+## Why the target is `byteBound`, and why it needs a patched VCVio
 
 In VCVio's proof `opt_rand` enters at one place: the signer's `PRF_msg` string
 `SK.prf ‖ opt_rand ‖ M`. The deterministic bound charges `(qs + 1) / 256^n` for an honest
@@ -48,8 +50,10 @@ random-oracle coupling between the chosen game and a hedged game (a forger that 
 different points `SK.prf ‖ r ‖ M` and `SK.prf ‖ u ‖ M`, so they agree only until a query begins with
 `SK.prf` (probability about `(qh + qs + 2) / 256^n` in each game, with `SK.prf` unused in the ideal
 middle game) or two fresh pairs with the same `M` draw the same `u` (up to `qs² / 2^(8n+1)`, not
-small at `n = 16`, `qs = 2^64`). Neither the coupling (identical-until-bad over the whole SUF
-experiment with the lazy oracle) nor the fork of VCVio's proof is done here.
+small at `n = 16`, `qs = 2^64`). The coupling is not done. Instead the patch in
+`security/vcvio-patches/` generalizes VCVio's proof to signing queries of any type `Q` that names a
+message and possibly an `opt_rand` (`SignQuery`), with freshness read on the message; at
+`Q = List Byte` every existing statement is unchanged.
 -/
 
 namespace ShakeChosenRand
@@ -270,8 +274,9 @@ theorem chosenAdvantage_embed_le_securityBound_hedged_validatedParams (set : Fip
   rw [← shakeStrongAdvantage_eq_chosenAdvantage_embed]
   exact shakeStrongAdvantage_le_securityBound_hedged_validatedParams set S hS
 
-/-- **The open target**: VCVio's deterministic averaged bound for every chosen-`opt_rand` forger.
-Not proved here (see the module docstring). -/
+/-- **The target**: VCVio's deterministic averaged bound for every chosen-`opt_rand` forger. Proved
+for `16 ≤ n ≤ 32`, `n ≤ m` and canonical address widths in `MReduction/ShakeChosenRandBound.lean`
+(`chosenRandRomBound`). -/
 def ChosenRandRomBound (vp : ValidatedParams) : Prop :=
   ∀ (A : CForger vp) (qh qs : ℕ), A.RomQueryBound qh qs →
     chosenAdvantage ($ᵗ (shakeCore vp).PkSeed) A ≤

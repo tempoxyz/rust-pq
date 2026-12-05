@@ -51,6 +51,12 @@ when the single-set tree was removed on 2026-11-22). `REDUCTION_STATUS.md`, `IDE
   `a10530a59390442437f3c69db11015c4dd437839`, checked out at `../.tools/VCVio-upstream` (path
   dependency). `packagesDir` in `lakefile.toml` points at that clone's `.lake/packages`, so its Mathlib
   checkout and cache are shared.
+- VCVio patches: after checkout, apply `vcvio-patches/*.patch` to the clone (see Reproduction). They
+  are intended for upstream. `0001-signing-queries-with-opt-rand.patch` generalizes VCVio's SLH-DSA
+  random-oracle proof (`HashSig/SLHDSA/Security/`) to signing queries of any type `Q` that name a
+  message and possibly an `opt_rand` (`SignQuery`), with freshness read on the message. Every new
+  argument defaults to `Q = List Byte`, so VCVio's existing statements are unchanged; the new
+  `shakeQuery*` theorems are what `MReduction/ShakeChosenRandBound.lean` uses.
 - Aeneas Lean backend: `../.tools/aeneas/backends/lean`, already built by the `../lean` project.
 - Both pin Mathlib `v4.36.0` (`fc4f59e577feb1a4956671bc04ac18aaaf8cd842`). `lake-manifest.json` is checked
   in; if it is regenerated with `lake update`, make sure the Mathlib revision stays at `v4.36.0`.
@@ -62,6 +68,7 @@ export PATH=$HOME/.elan/bin:$PATH
 cd <repo>/.tools
 git clone https://github.com/Verified-zkEVM/VCVio VCVio-upstream
 git -C VCVio-upstream checkout a10530a59390442437f3c69db11015c4dd437839
+git -C VCVio-upstream apply "$PWD"/../security/vcvio-patches/*.patch   # patches for upstream
 (cd VCVio-upstream && lake exe cache get)      # Mathlib cache
 cd ../security
 lake build                                     # everything

@@ -324,7 +324,7 @@ theorem romScheme_map_romAnswer_sha2
       (GeneralScheme.keygenInternal_snd S.vp S.prims skSeed skPrf pkSeed).symm
   · funext pk sk msg
     change F.toMonadHom ((romScheme S.prims.core e optRand pkSeedDist).sign pk sk msg) = _
-    rw [romScheme_sign, F.toMonadHom.mmap_bind, hLift]
+    rw [romScheme_sign, signOptRand_list, SignQuery.msg_list, F.toMonadHom.mmap_bind, hLift]
     refine bind_congr fun addrnd => ?_
     have hR : F.toMonadHom (query (spec := prfMsgSpec S.prims.core) ⟨sk.skPrf, addrnd, msg⟩ :
         OracleComp (unifSpec + hashSpec S.prims.core) S.prims.Y) =

@@ -22,7 +22,7 @@ NOT part of the default target; compiled by hand like `scripts/check-integration
   kernel `rfl` on the unrewritten forger runs out of time/memory.
 * Part C: `pue_tcrMach`: budget `q + tcrMHashes Link.vp qs`.
 * Delivered: `tcr_mach_exists` (step 3), `tcr_forge_model`, `tcr_forge_model_ρ₀` (step 5),
-  `tcr_hModel` (the hypothesis `hModel` of `quantum/HANDOFF-qtcr.md`), `tcrMHashes_openCounts128s`.
+  `tcr_hModel` (the hypothesis `hModel` of `tcr_term`, `SlhDsaBridgeTcr.lean`), `tcrMHashes_openCounts128s`.
 -/
 
 open OracleComp OracleSpec SLHDSA SLHDSA.Security ENNReal PQ.Interactive PQ.QROM Quantum
@@ -551,7 +551,7 @@ theorem tcr_forge_model_ρ₀ (ω₀ : Ω128 c) (n : ℕ)
   change _ = qWeight Ev _ F.ρ₀
   rw [hρ]
 
-/-- **The hypothesis `hModel` of agent `qtcr` (`quantum/HANDOFF-qtcr.md`), discharged**, with
+/-- **The hypothesis `hModel` of `tcr_term` (`SlhDsaBridgeTcr.lean`), discharged**, with
 `q' = q + tcrMHashes Link.vp qs`, for every forger with at most `q` port calls and `qs` signing
 queries on every path. -/
 theorem tcr_hModel (n q qs : ℕ)

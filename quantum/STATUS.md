@@ -235,11 +235,10 @@ For ITSR on the four wider sets, [a winning transcript](Integration/SlhDsaCompre
 > `hqs`, `hcap`) and `35 ≤ c.tl`; `hInd` and all eleven bridge statements are proved. Numeric:
 > `≤ 2^-22` at `q = 2^40`, `qs = 2^20` (`SlhDsaComposedClosedNum.lean`). `scripts/check-integration.sh`
 > passes (46 Integration files, 348 theorems, standard axioms). State, file map, caveats and the
-> statement-level audit: `../README.md`, `AUDIT-closed.md`, `HANDOFF-{qprf,qmach,qtcr,qfors,qwots}.md`.
+> statement-level audit: `../README.md`, `AUDIT-closed.md`.
 
 
-> **Update (handoff).** See `quantum/HANDOFF.md` for the full state and the ordered remaining
-> chain. Since the note below: `PQ/Interactive/QromBridgeCall.lean` (`run₂_callBasis_branch`:
+> **Update (handoff).** Since the note below: `PQ/Interactive/QromBridgeCall.lean` (`run₂_callBasis_branch`:
 > branch law of a computational-basis call on a general register against the additive oracle —
 > PROVED) and `PQ/Interactive/QromBridgeEval.lean` (`PUE`: port-uniform machines with
 > classical-evaluation nodes and weighted interface queries; closure lemmas, `EvalCost`,

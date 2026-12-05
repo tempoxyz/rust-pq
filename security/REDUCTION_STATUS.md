@@ -313,7 +313,11 @@ earlier version.
    `bOpenPreSC`, `bTcrArMC`, `bWotsSC`. As for the standard adversaries, the SM adversaries'
    phase 1 is not polynomial in `qs` (item 2). Linear form
    and EUF (`SufChosenRandLinear.lean`): EUF follows from SUF (`eufAdvC_le_sufAdvC`), with the
-   SUF-bit PRF distinguishers (no EUF-bit distinguishers). Not done: the ideal-oracle SHAKE bounds (`MReduction/ShakeIdeal.lean`, VCVio's
+   SUF-bit PRF distinguishers (no EUF-bit distinguishers). Against quantum forgers (classical
+   signing queries `(M, addrnd)`, arbitrary amplitudes): `quantum/Integration/SlhDsaChosenRand.lean`
+   lifts the table-free bound `boundFinalLC` and the linear form for SUF and EUF, and the external
+   pure, byte-level and external byte-level SUF forms, absolute and linear; every reduction
+   adversary is a quantum machine running the forger once. Not done: the ideal-oracle SHAKE bounds (`MReduction/ShakeIdeal.lean`, VCVio's
    `shakeStrongAdvantage_le_securityBound(_hedged)`) are for a scheme-drawn `opt_rand` (fixed or
    fresh uniform), not a chosen one. Query bounds (`SufChosenRandResources.lean`,
    `final_resources_chosenRand`): PRF `2^h'·len + qs·signReads`, `PRF_msg` `qs`, ITSR `qs`,

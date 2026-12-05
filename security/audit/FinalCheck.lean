@@ -4,7 +4,7 @@ open Lean Elab Command
 
 /-!
 Definition-level check for the final theorems (not part of the build; run with
-`lake env lean scratch/Final/FinalCheck.lean` after `lake build Link E2E Reduction`).
+`lake env lean audit/FinalCheck.lean` after `lake build Link E2E Reduction`).
 
 For each named constant it follows definition BODIES transitively (never theorem proofs, never
 the types of theorems) and reports which of the following constants are reached:

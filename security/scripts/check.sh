@@ -100,15 +100,11 @@ open MLink MReduction
 #print axioms ShakeSecurity.slhdsa_shake_bytes_euf_cma_final
 #print axioms ShakeSecurity.slhdsa_shake_pure_bytes_suf_cma_final
 #print axioms ShakeSecurity.slhdsa_shake_pure_bytes_euf_cma_final
-#print axioms ShakeSecurity.oracle_conformance
 #print axioms KeccakEq.shake256_eq
 #print axioms ShakeSecurity.primitives_eq
 #print axioms ShakeSecurity.Fips205.rust_shake128s_sufCma_127
 #print axioms ShakeSecurity.Fips205.rust_shake128s_wire_sufCma_127
-#print axioms ShakeIdeal.SLHDSA.Security.shakeStrongAdvantage_le_securityBound_validatedParams
-#print axioms ShakeIdeal.SLHDSA.Security.shakeStrongAdvantage_le_securityBound_hedged_validatedParams
-#print axioms ShakeIdeal.SLHDSA.Security.shakeAdvantage_le_securityBound_validatedParams
-#print axioms ShakeIdeal.SLHDSA.Security.shakeAdvantage_le_securityBound_hedged_validatedParams
+#print axioms ShakeSecurity.AllSets.rust_shake_sufCma
 #print axioms MLink.sha512_eq
 #print axioms MLink.hmacSha512_eq
 #print axioms MLink.mgf1Sha512_eq

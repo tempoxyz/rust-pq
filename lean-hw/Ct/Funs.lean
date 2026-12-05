@@ -5668,7 +5668,7 @@ def adapter.signing_key_from
       else ok (false, sk1, pk)
 
 /-- [slhdsa::encoding::secret_keys_equal]: loop body 0:
-    Source: 'src/encoding.rs', lines 56:4-59:5
+    Source: 'src/encoding.rs', lines 60:4-63:5
     Visibility: public -/
 @[rust_loop_body]
 def encoding.secret_keys_equal_loop.body
@@ -5687,7 +5687,7 @@ def encoding.secret_keys_equal_loop.body
   else ok (done diff)
 
 /-- [slhdsa::encoding::secret_keys_equal]: loop 0:
-    Source: 'src/encoding.rs', lines 56:4-59:5
+    Source: 'src/encoding.rs', lines 60:4-63:5
     Visibility: public -/
 @[rust_loop]
 def encoding.secret_keys_equal_loop
@@ -5699,7 +5699,7 @@ def encoding.secret_keys_equal_loop
     (diff, i)
 
 /-- [slhdsa::encoding::secret_keys_equal]:
-    Source: 'src/encoding.rs', lines 50:0-61:1
+    Source: 'src/encoding.rs', lines 54:0-65:1
     Visibility: public -/
 def encoding.secret_keys_equal
   (a : Slice Std.U8) (b : Slice Std.U8) : Result Bool := do
@@ -5885,7 +5885,7 @@ def adapter.signature_from
   else ok (false, sig)
 
 /-- [slhdsa::encoding::der_encode]:
-    Source: 'src/encoding.rs', lines 66:0-76:1
+    Source: 'src/encoding.rs', lines 70:0-80:1
     Visibility: public -/
 def encoding.der_encode
   («prefix» : Slice Std.U8) (key : Slice Std.U8) (out : Slice Std.U8) :
@@ -6069,7 +6069,7 @@ def api.verify
   slh.slh_verify N p m sig ctx pk
 
 /-- [slhdsa::encoding::der_decode]: loop body 0:
-    Source: 'src/encoding.rs', lines 90:4-103:1
+    Source: 'src/encoding.rs', lines 94:4-107:1
     Visibility: public -/
 @[rust_loop_body]
 def encoding.der_decode_loop.body
@@ -6096,7 +6096,7 @@ def encoding.der_decode_loop.body
       ok (done (true, key1))
 
 /-- [slhdsa::encoding::der_decode]: loop 0:
-    Source: 'src/encoding.rs', lines 90:4-103:1
+    Source: 'src/encoding.rs', lines 94:4-107:1
     Visibility: public -/
 @[rust_loop]
 def encoding.der_decode_loop
@@ -6109,7 +6109,7 @@ def encoding.der_decode_loop
     i
 
 /-- [slhdsa::encoding::der_decode]:
-    Source: 'src/encoding.rs', lines 81:0-103:1
+    Source: 'src/encoding.rs', lines 85:0-107:1
     Visibility: public -/
 def encoding.der_decode
   («prefix» : Slice Std.U8) (der : Slice Std.U8) (key : Slice Std.U8) :

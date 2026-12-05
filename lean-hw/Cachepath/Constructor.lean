@@ -78,6 +78,7 @@ theorem valid {N : Usize} (sha2 shake : mutation.Builder N) (fam : family.HashFa
   have link := matches_key_valid_key c p sk hnSpec bound len key hc
   step with slhdsa.cache.root (alloc.vec.Vec.deref nodes)
     (by rw [vec_deref_len,hnlen]; exact treeSize_pos _) as ⟨actual,ha⟩
+  simp only [lift, bind_ok]
   step with util_bytes_eq_spec (Array.to_slice actual) (Array.to_slice root) as ⟨same,hsame⟩
   have hbytes : bytes actual.val = bytes root.val := by
     rw [ha, vec_deref_len, slhdsa.vec_deref_val,hr]

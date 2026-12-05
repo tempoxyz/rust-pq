@@ -46,7 +46,11 @@ pub fn signature_len_ok(p: &Params, bytes: &[u8]) -> bool {
 
 /// Whether two private keys are equal: the same length and the same bytes.
 /// Looks at every byte, wherever they differ. (The lengths are public.)
+/// Always inlined: at the fixed key sizes of each set the loop unrolls to
+/// straight-line code, which `ct-evidence/scripts/ci_disasm_gate.py` checks.
 #[must_use]
+#[inline(always)]
+#[allow(clippy::inline_always, reason = "constant-time: see above")]
 pub fn secret_keys_equal(a: &[u8], b: &[u8]) -> bool {
     if a.len() != b.len() {
         return false;

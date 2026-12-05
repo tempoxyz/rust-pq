@@ -184,6 +184,11 @@ mod runner {
             unpoison(core::slice::from_ref(&ceq));
             black_box(ceq);
             let doc = csk1.to_pkcs8_der().expect("to_pkcs8_der");
+            // `try_from` recomputes PK.root and rejects a key whose PK.root differs: its
+            // `Ok`/`Err` is public by contract, so the decoded key is declassified here. The
+            // recomputation (key generation) and the comparison (`secret_keys_equal`) are each
+            // checked above with the secrets poisoned.
+            unpoison(doc.as_bytes());
             let pki = pkcs8::PrivateKeyInfoRef::try_from(doc.as_bytes()).expect("pki parse");
             let csk3 = slh_dsa::SigningKey::<$compat_param>::try_from(pki).expect("from pki");
             let ceq2 = (csk1 == csk3) as u8;
@@ -244,6 +249,11 @@ mod runner {
             poison(&sk_prf);
             let csk1 = slh_dsa::SigningKey::<$compat_param>::slh_keygen_internal(&sk_seed, &sk_prf, &pk_seed);
             let doc = csk1.to_pkcs8_der().expect("to_pkcs8_der");
+            // `try_from` recomputes PK.root and rejects a key whose PK.root differs: its
+            // `Ok`/`Err` is public by contract, so the decoded key is declassified here. The
+            // recomputation (key generation) and the comparison (`secret_keys_equal`) are each
+            // checked above with the secrets poisoned.
+            unpoison(doc.as_bytes());
             let pki = pkcs8::PrivateKeyInfoRef::try_from(doc.as_bytes()).expect("pki parse");
             let csk3 = slh_dsa::SigningKey::<$compat_param>::try_from(pki).expect("from pki");
             let ceq = (csk1 == csk3) as u8;

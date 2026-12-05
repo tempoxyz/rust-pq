@@ -412,6 +412,11 @@ Many users with adaptive corruptions (`SlhDsaMultiUserCorrupt.lean`): `qCorrAdva
 of the quantum single-user advantage of `qReduceC i Q` for any scheme
 (`mu_corr_suf_le_sum_quantum`), and at SLH-DSA each term at the single-user quantum bound
 (`slhdsa_suf_mu_corr_quantum`, `slhdsa_suf_mu_corr_linear_quantum`); loss `n`.
+Many users, tight (`SlhDsaMultiUserTight.lean`): `slhdsa_suf_mu_tight_quantum` and its external,
+byte and external-byte forms: `qStrongUnforgeableAdvantage Q ≤ qBetaMU Q` for every quantum forger
+against `n` users, the bound of `suf_mu_tight_wcaps` (no factor `n`) with every reduction
+adversary a quantum machine running `Q` once; the `n`-instance OpenPRE term is split into
+SM-DSPR + 3·SM-TCR before the lift (`openPreMU_le`), as for one key.
 Resources: `reduction_certificate` (`SlhDsaAllCertificate.lean`): for EVERY sampler, each
 reduction machine's classicalisation is syntactically the classical reduction adversary applied
 to the forger's classicalisation (headline resource fact); trace inclusions

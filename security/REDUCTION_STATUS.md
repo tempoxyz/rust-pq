@@ -304,6 +304,8 @@ earlier version.
      (`suf_mu_tight_wcaps`; equal advantage; `rTcrMUT` stays within the cap in every run, and as
      for one key only this upper bound is proved: the checksum keeps each instance below
      `len · (w − 1)` targets, so the cap is not reached).
+     Against quantum forgers: `quantum/Integration/SlhDsaMultiUserTight.lean`
+     (`slhdsa_suf_mu_tight_quantum`), with the OpenPRE term split into SM-DSPR + 3·SM-TCR.
      Not repeated for `n` keys: the ITSR term at concrete query counts (that needs a lazy
      `bItsrMU`).
    - `n` keys with adaptive corruptions: `MultiUserCorrupt.lean` (`mu_corr_suf_le_sum`, any

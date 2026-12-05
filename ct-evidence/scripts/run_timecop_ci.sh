@@ -71,7 +71,13 @@ if cur:
 for rec in records:
     if not any(expected_diag in line for line in rec):
         continue
-    frame_lines = [m.group(2) for line in rec if (m := frame_re.match(line))]
+    # Match expected frames only in the fault backtrace (before any origin section).
+    fault_lines: list[str] = []
+    for line in rec:
+        if "Uninitialised value was created by" in line:
+            break
+        fault_lines.append(line)
+    frame_lines = [m.group(2) for line in fault_lines if (m := frame_re.match(line))]
     if not all(any(f in fl for fl in frame_lines) for f in expected_frames):
         continue
     if require_origin and not any(
@@ -140,6 +146,13 @@ run_vg_expect_clean() {
     if [ -n "$required_backend" ] && ! grep -Fq "$required_backend" "$log"; then
         echo "FAIL: [$label] required hardware backend did not run ($required_backend)" >&2
         emit_ci_error "$label" "required hardware backend did not run ($required_backend)" "$log"
+        cat "$log" >&2
+        cat "$vg_log" >&2
+        exit 1
+    fi
+    if [[ "$label" == *"parallel"* ]] && ! grep -Eq "parallel_workers=([2-9]|[1-9][0-9]+)" "$log"; then
+        echo "FAIL: [$label] parallel signing did not have >=2 available workers" >&2
+        emit_ci_error "$label" "parallel signing fell back to serial (<2 workers)" "$log"
         cat "$log" >&2
         cat "$vg_log" >&2
         exit 1

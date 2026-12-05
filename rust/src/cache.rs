@@ -226,7 +226,7 @@ mod sha2_ops {
         nodes
     }
 
-    #[cfg(all(feature = "parallel", not(target_os = "none")))] #[inline(never)]
+    #[cfg(all(feature = "parallel", not(target_os = "none")))]
     fn build_leaves_parallel<const N: usize>(
         num_leaves: usize,
         sk_seed: &[u8; N],
@@ -1418,7 +1418,7 @@ mod shake_ops {
         nodes
     }
 
-    #[cfg(all(feature = "parallel", not(target_os = "none")))] #[inline(never)]
+    #[cfg(all(feature = "parallel", not(target_os = "none")))]
     fn build_leaves_parallel<const N: usize>(
         num_leaves: usize,
         sk_seed: &[u8; N],

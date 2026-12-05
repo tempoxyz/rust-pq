@@ -163,24 +163,32 @@ mod runner {
                 poison(&seeds[..2 * $N]);
                 let mut sk_c = [0u8; 4 * $N];
                 let mut pk_c = [0u8; 2 * $N];
-                let cache = keygen_with_cache::<$N>(HashFamily::Sha2, &p, &seeds, &mut sk_c, &mut pk_c);
-                unpoison(&sk_c);
+                let mut cache = keygen_with_cache::<$N>(HashFamily::Sha2, &p, &seeds, &mut sk_c, &mut pk_c);
+                // PK.root is mathematically public and compared by matches_key;
+                // all other cached XMSS nodes stay poisoned from SK.seed.
+                unpoison(cache.pk_root());
+                unpoison(&sk_c[2 * $N..]);
                 unpoison(&pk_c);
                 unpoison(&seeds);
                 if $full_sign {
-                    let mut sk_cs = [0u8; 4 * $N];
-                    let mut pk_cs = [0u8; 2 * $N];
-                    let cache_sign = keygen_with_cache::<$N>(HashFamily::Sha2, &p, &seeds, &mut sk_cs, &mut pk_cs);
-                    let sk_sign = black_box(sk_cs);
+                    cache.set_layer_d2_capacity(4);
+                    let sk_sign = black_box(sk_c);
                     let addrnd_sign = black_box([0x45u8; $N]);
                     poison(&sk_sign[..2 * $N]);
                     poison(&addrnd_sign);
-                    let csig = cache_sign.sign_internal(&p, b"timecop cached sha2 sign", &sk_sign, &addrnd_sign);
-                    unpoison(&csig);
+                    // First call populates layer d-2 from poisoned SK.seed (miss);
+                    // second call with identical inputs hits the layer d-2 branch.
+                    let csig_miss = cache.sign_internal_mut(&p, b"timecop cached sha2 sign", &sk_sign, &addrnd_sign);
+                    assert!(cache.layer_d2_cached_trees() >= 1);
+                    let csig_hit = cache.sign_internal(&p, b"timecop cached sha2 sign", &sk_sign, &addrnd_sign);
+                    unpoison(&csig_miss);
+                    unpoison(&csig_hit);
+                    assert_eq!(csig_miss, csig_hit);
                     unpoison(&addrnd_sign);
                     unpoison(&sk_sign);
-                    black_box(csig.len());
+                    black_box(csig_hit.len());
                 }
+                unpoison(&sk_c);
                 black_box(cache);
             }
 
@@ -282,24 +290,32 @@ mod runner {
                 poison(&seeds[..2 * $N]);
                 let mut sk_c = [0u8; 4 * $N];
                 let mut pk_c = [0u8; 2 * $N];
-                let cache = keygen_with_cache::<$N>(HashFamily::Shake, &p, &seeds, &mut sk_c, &mut pk_c);
-                unpoison(&sk_c);
+                let mut cache = keygen_with_cache::<$N>(HashFamily::Shake, &p, &seeds, &mut sk_c, &mut pk_c);
+                // PK.root is mathematically public and compared by matches_key;
+                // all other cached XMSS nodes stay poisoned from SK.seed.
+                unpoison(cache.pk_root());
+                unpoison(&sk_c[2 * $N..]);
                 unpoison(&pk_c);
                 unpoison(&seeds);
                 if $full_sign {
-                    let mut sk_cs = [0u8; 4 * $N];
-                    let mut pk_cs = [0u8; 2 * $N];
-                    let cache_sign = keygen_with_cache::<$N>(HashFamily::Shake, &p, &seeds, &mut sk_cs, &mut pk_cs);
-                    let sk_sign = black_box(sk_cs);
+                    cache.set_layer_d2_capacity(4);
+                    let sk_sign = black_box(sk_c);
                     let addrnd_sign = black_box([0x47u8; $N]);
                     poison(&sk_sign[..2 * $N]);
                     poison(&addrnd_sign);
-                    let csig = cache_sign.sign_internal(&p, b"timecop cached shake sign", &sk_sign, &addrnd_sign);
-                    unpoison(&csig);
+                    // First call populates layer d-2 from poisoned SK.seed (miss);
+                    // second call with identical inputs hits the layer d-2 branch.
+                    let csig_miss = cache.sign_internal_mut(&p, b"timecop cached shake sign", &sk_sign, &addrnd_sign);
+                    assert!(cache.layer_d2_cached_trees() >= 1);
+                    let csig_hit = cache.sign_internal(&p, b"timecop cached shake sign", &sk_sign, &addrnd_sign);
+                    unpoison(&csig_miss);
+                    unpoison(&csig_hit);
+                    assert_eq!(csig_miss, csig_hit);
                     unpoison(&addrnd_sign);
                     unpoison(&sk_sign);
-                    black_box(csig.len());
+                    black_box(csig_hit.len());
                 }
+                unpoison(&sk_c);
                 black_box(cache);
             }
 
@@ -334,6 +350,9 @@ mod runner {
         let feat_hw = cfg!(feature = "hw-sha2");
         let feat_platform = cfg!(feature = "platform-sha2");
         let feat_parallel = cfg!(feature = "parallel");
+        let parallel_workers = std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(1);
 
         #[cfg(target_arch = "x86_64")]
         {
@@ -348,7 +367,7 @@ mod runner {
                 "timecop: hw-features arch=x86_64 avx2={avx2} sha={sha} avx512f={avx512f} avx512bw={avx512bw}"
             );
             eprintln!(
-                "timecop: backend-check arch=x86_64 feat_hw={feat_hw} feat_platform={feat_platform} feat_parallel={feat_parallel} x86_avx2={x86_avx2} x86_sha_ni={x86_sha_ni} x86_avx512={x86_avx512}"
+                "timecop: backend-check arch=x86_64 feat_hw={feat_hw} feat_platform={feat_platform} feat_parallel={feat_parallel} parallel_workers={parallel_workers} x86_avx2={x86_avx2} x86_sha_ni={x86_sha_ni} x86_avx512={x86_avx512}"
             );
             if on_vg != 0 && feat_platform && (!sha || !avx512f) {
                 eprintln!(
@@ -361,11 +380,17 @@ mod runner {
             let neon = std::arch::is_aarch64_feature_detected!("neon");
             let sha2 = std::arch::is_aarch64_feature_detected!("sha2");
             let sha3 = std::arch::is_aarch64_feature_detected!("sha3");
-            let arm_sha256_hw = feat_hw && neon && sha2;
-            let arm_sha512_hw = feat_hw && neon && sha3;
+            #[cfg(feature = "hw-sha2")]
+            let arm_sha256_hw = slhdsa::sha256::hw_active();
+            #[cfg(not(feature = "hw-sha2"))]
+            let arm_sha256_hw = false;
+            #[cfg(feature = "hw-sha2")]
+            let arm_sha512_hw = slhdsa::sha512::hw_active();
+            #[cfg(not(feature = "hw-sha2"))]
+            let arm_sha512_hw = false;
             eprintln!("timecop: hw-features arch=aarch64 neon={neon} sha2={sha2} sha3={sha3}");
             eprintln!(
-                "timecop: backend-check arch=aarch64 feat_hw={feat_hw} feat_platform={feat_platform} feat_parallel={feat_parallel} arm_sha256_hw={arm_sha256_hw} arm_sha512_hw={arm_sha512_hw}"
+                "timecop: backend-check arch=aarch64 feat_hw={feat_hw} feat_platform={feat_platform} feat_parallel={feat_parallel} parallel_workers={parallel_workers} arm_sha256_hw={arm_sha256_hw} arm_sha512_hw={arm_sha512_hw}"
             );
             if on_vg != 0 && feat_hw && !sha3 {
                 eprintln!(

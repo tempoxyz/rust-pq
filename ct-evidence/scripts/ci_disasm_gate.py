@@ -36,6 +36,8 @@ X86_COND_BRANCH = {
 PARALLEL_DIV_ALLOWLIST = (
     "slhdsa::cache::sha2_ops::build_leaves_parallel",
     "slhdsa::cache::shake_ops::build_leaves_parallel",
+    "slhdsa::cache::sha2_ops::build_xmss_tree",
+    "slhdsa::cache::shake_ops::build_xmss_tree",
 )
 MAX_DIVS_PER_PARALLEL_FN = 4
 MAX_PARALLEL_ALLOWED_DIVS = 24
@@ -190,33 +192,25 @@ def audit_compat_eq_probe(label: str, binary: Path, objdump_cmd: list[str], arch
                 continue
 
     target_addrs = set(probe_addrs.values())
-    audited_addrs: set[int] = set()
     cmd = [arg.replace("-dr", "-d") for arg in objdump_cmd]
     out = subprocess.check_output([*cmd, str(binary)], text=True, errors="replace")
-    cur_fn: str | None = None
-    in_target = False
-    inspected_insns = 0
-    failures: list[str] = []
+    funcs: dict[int, tuple[str, list[str]]] = {}
+    cur_addr: int | None = None
+    cur_insns: list[str] = []
 
     for line in out.splitlines():
         if line.endswith(">:") and " <" in line:
             addr_str, rest = line.split(" <", 1)
-            cur_fn = rest[:-2]
+            fn_name = rest[:-2]
             try:
-                fn_addr = int(addr_str.strip(), 16)
+                cur_addr = int(addr_str.strip(), 16)
             except ValueError:
-                fn_addr = -1
-            is_probe = cur_fn.startswith(COMPAT_PROBE_PREFIX) or fn_addr in target_addrs
-            is_compat_eq = (
-                "SigningKey" in cur_fn
-                and "PartialEq" in cur_fn
-                and "::eq" in cur_fn
-            )
-            in_target = is_probe or is_compat_eq
-            if fn_addr in target_addrs:
-                audited_addrs.add(fn_addr)
+                cur_addr = None
+                continue
+            cur_insns = []
+            funcs[cur_addr] = (fn_name, cur_insns)
             continue
-        if not in_target or not cur_fn:
+        if cur_addr is None:
             continue
         s = line.lstrip()
         if not s or ":" not in s:
@@ -227,19 +221,55 @@ def audit_compat_eq_probe(label: str, binary: Path, objdump_cmd: list[str], arch
         except ValueError:
             continue
         insn = rest.strip()
-        if not insn:
+        if insn:
+            cur_insns.append(insn)
+
+    seeds: list[int] = []
+    for fn_addr, (fn_name, _) in funcs.items():
+        is_probe = fn_name.startswith(COMPAT_PROBE_PREFIX) or fn_addr in target_addrs
+        is_compat_eq = (
+            "SigningKey" in fn_name
+            and "PartialEq" in fn_name
+            and "::eq" in fn_name
+        )
+        if is_probe or is_compat_eq:
+            seeds.append(fn_addr)
+
+    call_mnems = {"call", "callq", "jmp", "jmpq"} if arch in ("x86_64", "amd64") else {"bl", "b"}
+    branch_target_re = re.compile(r"(?:0x)?([0-9a-fA-F]+)\s+<[^>]+>")
+
+    visited: set[int] = set()
+    queue = list(seeds)
+    inspected_insns = 0
+    failures: list[str] = []
+
+    while queue:
+        fn_addr = queue.pop(0)
+        if fn_addr in visited or fn_addr not in funcs:
             continue
+        visited.add(fn_addr)
+        cur_fn, insns = funcs[fn_addr]
+        for insn in insns:
+            inspected_insns += 1
+            mnem = insn.split()[0].lower()
 
-        inspected_insns += 1
-        mnem = insn.split()[0].lower()
+            if FORBIDDEN_CALL_RE.search(insn):
+                failures.append(f"[{label}] forbidden memcmp/bcmp in {cur_fn}: {insn}")
+            if is_div(arch, mnem):
+                failures.append(f"[{label}] forbidden integer division in {cur_fn}: {insn}")
+            if is_cond_branch(arch, mnem):
+                failures.append(f"[{label}] conditional branch in {cur_fn}: {insn}")
 
-        if FORBIDDEN_CALL_RE.search(insn):
-            failures.append(f"[{label}] forbidden memcmp/bcmp in {cur_fn}: {insn}")
-        if is_div(arch, mnem):
-            failures.append(f"[{label}] forbidden integer division in {cur_fn}: {insn}")
-        if is_cond_branch(arch, mnem):
-            failures.append(f"[{label}] conditional branch in {cur_fn}: {insn}")
+            if mnem in call_mnems:
+                m = branch_target_re.search(insn)
+                if m:
+                    callee_addr = int(m.group(1), 16)
+                    if callee_addr in funcs and callee_addr not in visited:
+                        queue.append(callee_addr)
+                elif "*" in insn or mnem in ("blr", "br"):
+                    failures.append(f"[{label}] indirect call/jump in {cur_fn}: {insn}")
 
+    audited_addrs = target_addrs & visited
     if len(probe_addrs) != EXPECTED_COMPAT_PROBES:
         failures.append(
             f"[{label}] expected {EXPECTED_COMPAT_PROBES} {COMPAT_PROBE_PREFIX}* symbols, found {len(probe_addrs)}"
@@ -248,6 +278,8 @@ def audit_compat_eq_probe(label: str, binary: Path, objdump_cmd: list[str], arch
         failures.append(
             f"[{label}] audited {len(audited_addrs)}/{len(target_addrs)} compat probe code blocks"
         )
+    if inspected_insns == 0:
+        failures.append(f"[{label}] compat probe audit inspected 0 instructions")
 
     print(
         f"[disasm-gate] {label}: compat_eq_probes={len(probe_addrs)} "

@@ -13,6 +13,9 @@ import Harness.Shake.Thash32Ok
 import Harness.Shake.ThashPair16Ok
 import Harness.Shake.ThashPair24Ok
 import Harness.Shake.ThashPair32Ok
+import Harness.Shake.HMsg16Ok
+import Harness.Shake.HMsg24Ok
+import Harness.Shake.HMsg32Ok
 #print axioms KeccakBin.Code.permuteCode_eq_elf
 #print axioms KeccakBin.Code.permute_fetch_0x22e624
 #print axioms KeccakBin.Rot.rotl_rotl
@@ -93,3 +96,36 @@ import Harness.Shake.ThashPair32Ok
 #print axioms Harness.Shake.ThashPair32.fin
 #print axioms Harness.Shake.ThashPair32.epi
 #print axioms Harness.Shake.ThashPair32.thashPair32_ok
+#print axioms Harness.Shake.HMsg16.hMsg16_hasCode
+#print axioms Harness.Shake.HMsg16.rl_loop
+#print axioms Harness.Shake.HMsg16.sl_loop
+#print axioms Harness.Shake.HMsg16.pl_loop
+#print axioms Harness.Shake.HMsg16.ml_loop
+#print axioms Harness.Shake.HMsg16.alloc
+#print axioms Harness.Shake.HMsg16.pro
+#print axioms Harness.Shake.HMsg16.mid
+#print axioms Harness.Shake.HMsg16.epi
+#print axioms Harness.Shake.HMsg16.hMsg16_ok
+#print axioms Harness.Shake.HMsg16.hMsg16_eq_spec
+#print axioms Harness.Shake.HMsg24.hMsg24_hasCode
+#print axioms Harness.Shake.HMsg24.rl_loop
+#print axioms Harness.Shake.HMsg24.sl_loop
+#print axioms Harness.Shake.HMsg24.pl_loop
+#print axioms Harness.Shake.HMsg24.ml_loop
+#print axioms Harness.Shake.HMsg24.alloc
+#print axioms Harness.Shake.HMsg24.pro
+#print axioms Harness.Shake.HMsg24.mid
+#print axioms Harness.Shake.HMsg24.epi
+#print axioms Harness.Shake.HMsg24.hMsg24_ok
+#print axioms Harness.Shake.HMsg24.hMsg24_eq_spec
+#print axioms Harness.Shake.HMsg32.hMsg32_hasCode
+#print axioms Harness.Shake.HMsg32.rl_loop
+#print axioms Harness.Shake.HMsg32.sl_loop
+#print axioms Harness.Shake.HMsg32.pl_loop
+#print axioms Harness.Shake.HMsg32.ml_loop
+#print axioms Harness.Shake.HMsg32.alloc
+#print axioms Harness.Shake.HMsg32.pro
+#print axioms Harness.Shake.HMsg32.mid
+#print axioms Harness.Shake.HMsg32.epi
+#print axioms Harness.Shake.HMsg32.hMsg32_ok
+#print axioms Harness.Shake.HMsg32.hMsg32_eq_spec

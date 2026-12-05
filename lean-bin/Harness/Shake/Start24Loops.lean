@@ -122,12 +122,12 @@ theorem seed_full (s : State) (b v : BitVec 64) (A : Sponge.Lanes) (hA : A.lengt
   · simp [wp_norm]
   intro sf hpc1 hrun1 hal1 hsp1 hcs1
   have hk := K_seed.of_calleeSaved hcs1
-  obtain ⟨c19, c20, c21, c22, c23, _⟩ := hcs1
+  obtain ⟨c19, c20, c21, c22, c23, c24, c25, c26, c27, c28, _⟩ := hcs1
   simp only [wp_norm] at hsp1 ⊢
   wp_sym_steps 3
   refine sepWP_of_pre_eq ?_ (hnext _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_)
   · simp [wp_norm]; ac_rfl
-  all_goals try simp [wp_norm, hrun1, hsp1, c19, c20, c21, c22, c23]
+  all_goals try simp [wp_norm, hrun1, hsp1, c19, c20, c21, c22, c23, c24, c25, c26, c27, c28]
   · unfold State.spAligned at *; simpa [wp_norm] using hal1
   · obtain ⟨k1, k2, k3⟩ := hk
     refine ⟨fun r hr => ?_, ?_, ?_⟩
@@ -394,12 +394,12 @@ theorem adrs_full (s : State) (b v : BitVec 64) (A : Sponge.Lanes) (hA : A.lengt
   · simp [wp_norm]
   intro sf hpc1 hrun1 hal1 hsp1 hcs1
   have hk := K_adrs.of_calleeSaved hcs1
-  obtain ⟨c19, c20, c21, c22, c23, _⟩ := hcs1
+  obtain ⟨c19, c20, c21, c22, c23, c24, c25, c26, c27, c28, _⟩ := hcs1
   simp only [wp_norm] at hsp1 ⊢
   wp_sym_steps 3
   refine sepWP_of_pre_eq ?_ (hnext _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_)
   · simp [wp_norm]; ac_rfl
-  all_goals try simp [wp_norm, hrun1, hsp1, c19, c20, c21, c22, c23]
+  all_goals try simp [wp_norm, hrun1, hsp1, c19, c20, c21, c22, c23, c24, c25, c26, c27, c28]
   · unfold State.spAligned at *; simpa [wp_norm] using hal1
   · obtain ⟨k1, k2, k3⟩ := hk
     refine ⟨fun r hr => ?_, ?_, ?_⟩

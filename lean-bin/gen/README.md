@@ -27,7 +27,9 @@ python3 gen/start_lean.py $E 24     # and 32
 
 - `absorb_lean.py` fills `absorb.lean.tmpl` once per inlined `Sponge::absorb` loop: the loop's
   addresses, its three registers, the byte count and where the lanes sit (`sp + lo`, with the rate
-  position at `sp + lo + 200`).
+  position at `sp + lo + 200`). A byte count of `var` selects `absorbv.lean.tmpl`, for a loop
+  over a slice of any length: the source pointer is post-incremented (`ldrb w9, [xS], #1`) and
+  the counter counts the bytes left down to zero (`subs xC, xC, #1; b.eq exit`).
 - `start_lean.py` derives `start::<24>` and `start::<32>` from the hand-written `start::<16>`
   proof. The three instances are the same 133 instructions at different addresses, apart from the
   seed length. The script regenerates each instance's `Code` and `Loops` modules, then copies
@@ -60,3 +62,15 @@ restores. `thash_lean.py`'s `pair` mode adds the second loop, the 512-byte frame
 saved area (x23 too, and a pad word that is carried through unchanged). `pair16_lean.py` derives
 `<16>` from the `thash::<16>` proofs: `out_raw` with the saved words where this frame keeps them,
 x23 restored and one more step; `fin` relocated; the contract with both loops.
+
+## `hash::h_msg::<N>`
+
+```sh
+python3 gen/hmsg_lean.py $E 16     # and 24, 32
+```
+
+The three instances are the same 163 instructions at different addresses, apart from the length
+immediates of the three fixed-length absorbs. `hmsg_lean.py` regenerates each instance's `Code` and
+`Loops` modules: three N-byte loops and the variable-length message loop. For `<24>` and `<32>` it
+also copies the hand-written `HMsg16{Alloc,Top,Mid,Ok}.lean` with every address in the function
+moved and the value length set to N.

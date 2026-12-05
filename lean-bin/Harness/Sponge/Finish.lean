@@ -369,8 +369,8 @@ theorem loop (m : Nat) : ∀ (s : State) (p cur : BitVec 64) (A : Sponge.Lanes) 
     s.readReg64 (.gpr 8#5) = BitVec.ofNat 64 k →
     s.readReg64 (.gpr 19#5) = BitVec.ofNat 64 (m + 1) →
     s.readReg64 (.gpr 20#5) = p → s.readReg64 (.gpr 21#5) = cur →
-    (∀ (sf : State) (A' : Sponge.Lanes), sf.pc = 0x225cc8#64 → sf.status = .Running →
-      sf.spAligned = true → sf.sp = s.sp → Keep s sf →
+    (∀ (sf : State) (A' : Sponge.Lanes), A'.length = 25 → sf.pc = 0x225cc8#64 →
+      sf.status = .Running → sf.spAligned = true → sf.sp = s.sp → Keep s sf →
       SepWP Harness.Text.textProg target sf
         ((p ↦₆₄* A') ∗ rc ∗ stackFrameAt s.sp 176 ∗ (cur ↦ₛ Sponge.sqz A k (m + 1)) ∗ F) post) →
     SepWP Harness.Text.textProg target s
@@ -380,7 +380,7 @@ theorem loop (m : Nat) : ∀ (s : State) (p cur : BitVec 64) (A : Sponge.Lanes) 
     intro s p cur A k F target post hA hk hm hpc hrun hal hx8 hx19 hx20 hx21 hexit
     refine loop_step 0 s p cur A k F target post hA hk hm hpc hrun hal hx8 hx19 hx20 hx21 ?_
     intro s2 A1 k1 hA1 hk1 hsqz hpc2 hrun2 hal2 hsp2 _ _ _ _ hk2
-    refine sepWP_of_pre_eq ?_ (hexit s2 A1 (by simpa using hpc2) hrun2 hal2 hsp2 hk2)
+    refine sepWP_of_pre_eq ?_ (hexit s2 A1 hA1 (by simpa using hpc2) hrun2 hal2 hsp2 hk2)
     rw [hsqz, Sponge.sqz, pointsToBytes_singleton, memRegion_zero, sepConj_emp]
     ac_rfl
   | succ m ih =>
@@ -391,8 +391,8 @@ theorem loop (m : Nat) : ∀ (s : State) (p cur : BitVec 64) (A : Sponge.Lanes) 
       memRegion (cur + 1#64) (m + 1) ∗ ((cur ↦₈ Sponge.byteAt A1 k1) ∗ F)) (by rw [hsp2]; ac_rfl) ?_
     refine ih s2 p (cur + 1#64) A1 (k1 + 1) _ target post hA1 (by omega) (by omega)
       (by simpa using hpc2) hrun2 hal2 hx8' hx19' hx20' hx21' ?_
-    intro sf A' hpcf hrunf half hspf hkf
-    refine sepWP_of_pre_eq ?_ (hexit sf A' hpcf hrunf half (hspf.trans hsp2) (hk2.trans hkf))
+    intro sf A' hA' hpcf hrunf half hspf hkf
+    refine sepWP_of_pre_eq ?_ (hexit sf A' hA' hpcf hrunf half (hspf.trans hsp2) (hk2.trans hkf))
     rw [hsqz, pointsToBytes_cons, hsp2]
     ac_rfl
 
@@ -465,7 +465,8 @@ def finishSpec : Spec (BitVec 64 × BitVec 64 × Sponge.Lanes × Nat × Nat) whe
     (p ↦₆₄* L) ∗ ((p + 200#64) ↦₆₄ BitVec.ofNat 64 pos) ∗ memRegion out n ∗ rc ∗
     stackFrameAt s0.sp 208
   post := fun (p, out, L, pos, n) s0 _ =>
-    (∃∗ L' : Sponge.Lanes, p ↦₆₄* L') ∗ ((p + 200#64) ↦₆₄ BitVec.ofNat 64 pos) ∗
+    (∃∗ L' : Sponge.Lanes, ⌜L'.length = 25⌝ ∗ (p ↦₆₄* L')) ∗
+    ((p + 200#64) ↦₆₄ BitVec.ofNat 64 pos) ∗
     (out ↦ₛ Sponge.finishRef L pos n) ∗ rc ∗ stackFrameAt s0.sp 208
 
 def FinishOk : Prop := subroutine_ok Harness.Text.textProg finishBase finishSpec
@@ -507,7 +508,7 @@ theorem finish_ok : FinishOk := by
   change SepWP Harness.Text.textProg (s0.readReg64 Reg.lr) s0 _ _
   have hposN : (BitVec.ofNat 64 pos).toNat = pos := by rw [BitVec.toNat_ofNat]; omega
   -- every path ends in the epilogue
-  have fin : ∀ (sf : State) (A' : Sponge.Lanes) (bytes : List (BitVec 8)),
+  have fin : ∀ (sf : State) (A' : Sponge.Lanes) (bytes : List (BitVec 8)), A'.length = 25 →
       sf.pc = 0x225cc8#64 → sf.status = .Running → sf.spAligned = true →
       sf.sp = s0.sp - 32#64 → Keep s0 sf → bytes = Sponge.finishRef L pos n →
       SepWP Harness.Text.textProg (s0.readReg64 Reg.lr) sf
@@ -518,7 +519,7 @@ theorem finish_ok : FinishOk := by
         (fun sf P_f =>
           (sf.mem ⊨ P_f ∗ R → sf.mem ⊨ finishSpec.post (p, out, L, pos, n) s0 sf ∗ R) ∧
             sf.sp = s0.sp ∧ CalleeSavedPreserved s0 sf) := by
-    intro sf A' bytes hpcf hrunf half hspf hkf hbytes
+    intro sf A' bytes hA' hpcf hrunf half hspf hkf hbytes
     have f1 : s0.sp - 24#64 = s0.sp - 32#64 + 8#64 := by bv_omega
     have f2 : s0.sp - 16#64 = s0.sp - 32#64 + 16#64 := by bv_omega
     have f3 : s0.sp - 8#64 = s0.sp - 32#64 + 24#64 := by bv_omega
@@ -535,6 +536,8 @@ theorem finish_ok : FinishOk := by
       refine Entails.sepExists_right [s0.readReg64 (.gpr 30#5), s0.readReg64 (.gpr 21#5),
         s0.readReg64 (.gpr 20#5), s0.readReg64 (.gpr 19#5)] ?_
       refine Entails.sepExists_right A' ?_
+      rw [sepConj_assoc]
+      refine Entails.pure_right hA' ?_
       rw [show ∀ A B C D E F : SepProp, (A ∗ B ∗ C ∗ D ∗ ((E ∗ F) ∗ (stackFrameAt (s0.sp - BitVec.ofNat 64 (8 * 4)) 176))) =
           E ∗ (A ∗ B ∗ C ∗ D ∗ F ∗ stackFrameAt (s0.sp - BitVec.ofNat 64 (8 * 4)) 176) from
           fun _ _ _ _ _ _ => by ac_rfl]
@@ -567,7 +570,7 @@ theorem finish_ok : FinishOk := by
   intro s3 hpc3 hrun3 hal3 hsp3 hx8 d19 d20 d21 hk3
   by_cases h0n : n = 0
   · subst h0n
-    refine sepWP_of_pre_eq ?_ (fin s3 (Ref.keccakF (Sponge.pad L pos)) [] (by simpa using hpc3) hrun3
+    refine sepWP_of_pre_eq ?_ (fin s3 (Ref.keccakF (Sponge.pad L pos)) [] hA (by simpa using hpc3) hrun3
       hal3 (hsp3.trans (hsp2.trans hsp1)) (hk1.trans (hk2.trans hk3)) rfl)
     rw [pointsToBytes_nil, memRegion_zero, hsp1]
     ac_rfl
@@ -579,10 +582,44 @@ theorem finish_ok : FinishOk := by
        ((p + 200#64) ↦₆₄ BitVec.ofNat 64 pos))) (by rw [hsp3, hsp2]; ac_rfl) ?_
     refine loop m s3 p out _ 0 _ _ _ hA (by omega) hn (by simpa [h0n] using hpc3) hrun3 hal3
       (hx8 h0n) (by rw [d19, c19, h19, hx2]) (by rw [d20, c20, h20]) (by rw [d21, c21, h21, hx1]) ?_
-    intro sf A' hpcf hrunf half hspf hkf
-    refine sepWP_of_pre_eq ?_ (fin sf A' _ hpcf hrunf half (hspf.trans (hsp3.trans (hsp2.trans hsp1)))
+    intro sf A' hA' hpcf hrunf half hspf hkf
+    refine sepWP_of_pre_eq ?_ (fin sf A' _ hA' hpcf hrunf half (hspf.trans (hsp3.trans (hsp2.trans hsp1)))
       (hk1.trans (hk2.trans (hk3.trans hkf))) rfl)
     rw [hsp3, hsp2, hsp1]
     ac_rfl
+
+/-- A call to `Sponge::finish` from another function, through `finish_ok`. -/
+theorem call_finish (s : State) (sp p out : BitVec 64) (L : Sponge.Lanes) (pos n : Nat)
+    (hL : L.length = 25) (hpos : pos < 136) (hn : n < 2 ^ 64)
+    (F : SepProp) (ret target : BitVec 64) (post : State → SepProp → Prop)
+    (hpc : s.pc = 0x225c24#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
+    (hsp : s.sp = sp) (hlr : s.readReg64 .lr = ret) (hx0 : s.readReg64 (.gpr 0#5) = p)
+    (hx1 : s.readReg64 (.gpr 1#5) = out) (hx2 : s.readReg64 (.gpr 2#5) = BitVec.ofNat 64 n)
+    (hnext : ∀ sf : State, sf.pc = ret → sf.status = .Running → sf.spAligned = true →
+      sf.sp = sp → CalleeSavedPreserved s sf →
+      SepWP Harness.Text.textProg target sf
+        ((∃∗ L' : Sponge.Lanes, ⌜L'.length = 25⌝ ∗ (p ↦₆₄* L')) ∗
+         ((p + 200#64) ↦₆₄ BitVec.ofNat 64 pos) ∗
+         (out ↦ₛ Sponge.finishRef L pos n) ∗ rc ∗ stackFrameAt sp 208 ∗ F) post) :
+    SepWP Harness.Text.textProg target s
+      ((p ↦₆₄* L) ∗ ((p + 200#64) ↦₆₄ BitVec.ofNat 64 pos) ∗ memRegion out n ∗ rc ∗
+        stackFrameAt sp 208 ∗ F) post := by
+  subst hsp
+  refine SepWP.call_subroutine_frame finish_ok (x := (p, out, L, pos, n)) (F := F)
+    hpc hrun hal hlr ?_ ?_ ?_ ?_
+  · intro R hm
+    simp only [finishSpec]
+    rw [sepConj_assoc, satisfies_pure_sepConj]
+    exact ⟨⟨hx0, hx1, hx2, hL, hpos, hn⟩, by simpa only [sepConj_assoc] using hm⟩
+  · intro R' sf _ h
+    simp only [finishSpec, satisfies_pure_sepConj] at h
+    exact h.1
+  · intro R' code sf _ h
+    simp only [finishSpec, satisfies_pure_sepConj] at h
+    exact h.1
+  · intro sf hpc' hrun' hsp' hcs
+    have hal' : sf.spAligned = true := by unfold State.spAligned at *; rw [hsp']; exact hal
+    refine sepWP_of_pre_eq ?_ (hnext sf hpc' hrun' hal' hsp' hcs)
+    simp only [finishSpec, sepConj_assoc]
 
 end Harness.Sponge.Finish

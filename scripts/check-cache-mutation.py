@@ -76,7 +76,8 @@ def main():
             scratch = Path(directory) / target
             scratch.mkdir()
             check_target(target, scratch, features=features)
-    facade["audit_theorems"]("Cachepath.Mutation", ["CacheopsRust.cache.mutation.lookup_or_populate_safe"])
+    facade["audit_theorems"]("Cachepath.Mutation", ["CacheopsRust.cache.mutation.lookup_or_populate_safe",
+                                                         "CacheopsRust.cache.mutation.lookup_or_populate_frame"])
 
 
 if __name__ == "__main__":

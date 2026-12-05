@@ -68,6 +68,8 @@ macro_rules! shake_only {
 pub mod adapter;
 pub mod address;
 pub mod api;
+#[cfg(feature = "claims")]
+pub mod claims;
 #[cfg(all(feature = "parallel", not(target_os = "none")))]
 pub mod batch_api;
 pub mod encoding;

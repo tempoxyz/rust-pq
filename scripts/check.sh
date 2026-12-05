@@ -29,10 +29,12 @@ esac
 
 (cd rust && cargo test --release)
 (cd rust && cargo test --release --features hw-sha2)
+(cd rust && cargo test --release --features claims --test claims)
 # Runtime-dispatched SHA kernels and the adapter on each supported architecture.
 case "$(uname -m)" in
   x86_64|aarch64|arm64)
     (cd rust && cargo test --locked --release --features platform-sha2)
+    (cd rust && cargo test --locked --release --features claims,parallel --test claims)
     (cd compat && cargo test --locked --release --features platform-sha2)
     ;;
 esac
@@ -51,9 +53,10 @@ if grep -nE "^(axiom|opaque|noncomputable opaque)|sorry" lean/Slhdsa/Funs.lean l
 fi
 (cd lean && lake build Slhdsa Spec spectest Spec.AppleKeccakWitness Spec.ApplePublicRejectWitness Spec.ApplePublicKeygenWitness)
 
-# No sorry, axiom, native_decide or bv_decide anywhere in the Lean sources.
+# No sorry, axiom, native_decide or bv_decide anywhere in the Lean sources. The test of
+# `#check_claims` declares an axiom that the check must reject.
 if grep -rnwE "sorry|admit|native_decide|bv_decide" lean/Slhdsa lean/Spec lean/Spec.lean lean/Slhdsa.lean \
-   || grep -rnE "^[[:space:]]*(axiom|opaque) " lean/Slhdsa lean/Spec; then
+   || grep -rnE --exclude=ClaimCheckTest.lean "^[[:space:]]*(axiom|opaque) " lean/Slhdsa lean/Spec; then
   echo "FOUND sorry/axiom/native_decide/bv_decide in the proofs"; exit 1
 fi
 

@@ -122,6 +122,8 @@ def funsDecls : MetaM (Array Name) := do
     if n.isInternalDetail then continue
     if ← isMatcher n then continue
     if n.components.getLast! == `mutual then continue
+    -- `scripts/ct-gen.sh` leaves the claims (feature `claims`) out of the instrumented copy.
+    if (`slhdsa.claims).isPrefixOf n then continue
     ds := ds.push n
   let set : NameSet := ds.foldl (·.insert ·) {}
   -- dependencies (through the `.mutual` auxiliary of a `partial_fixpoint`)

@@ -55,6 +55,10 @@ import Reduction.SufChosenRandBytes
 import Reduction.SufChosenRandEmbed
 import Reduction.SufChosenRandFinal
 import Reduction.SufChosenRandResources
+import Reduction.SufChosenRandLazy
+import Reduction.SufChosenRandSparse
+import Reduction.SufChosenRandLinear
+import Reduction.SufChosenRandLazyResources
 import Reduction.Headline
 import Reduction.HeadlineSplit
 import Reduction.Resources2Wots

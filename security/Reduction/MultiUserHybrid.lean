@@ -29,9 +29,9 @@ single-instance problem with the `n`-instance cap, `n * p.numTargets` (`tcrWide`
   `Adv^{n-UD}(B) ≤ Σ_{k < n} Adv^{UD'}(R_k B)`.
 * `*_le_mul`: the same bounds as `n · ε` when every `R_i` has advantage at most `ε`.
 
-SM-DT-OpenPRE (`openPreN`) is not covered here: its game commits a target list, samples the
-target inputs in the challenger, and has a sticky validity monitor and an opening oracle, so the
-reduction needs a different simulation (see `status/MU-TIGHT.md`, piece 2b).
+SM-DT-OpenPRE (`openPreN`) is in `Reduction.MultiUserHybridOpen` (`openPreN_le_sum`): its game
+commits a target list, samples the target inputs in the challenger, and has a sticky validity
+monitor and an opening oracle, so the reduction needs a different simulation.
 -/
 
 open OracleComp OracleSpec ENNReal TweakableHash

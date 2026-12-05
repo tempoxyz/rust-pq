@@ -63,16 +63,15 @@ Pieces 3 and 4 are small. If 6 stalls, piece 7 can still state the bound with th
 - [x] PRF hops (`MultiUserPrfHop.lean`, `MultiUserPrfMsgHop.lean`)
 - [x] 1 split (`MultiUserSplit.lean`)
 - [x] 2 problems (`MultiUserProblems.lean`)
-- [~] 2b hybrid sanity lemmas (`MultiUserHybrid.lean`): done for SM-TCR (`tcrN_le_sum`), SM-PRE
-  (`preN_le_sum`) and SM-UD (`udN_le_sum`, a hybrid over instances). Open for SM-DT-OpenPRE
-  (`openPreN`): its game is a different shape (committed target list truncated to the cap, inputs
-  sampled by the challenger, sticky validity monitor, opening oracle after the seed reveal), so
-  `R_i` must commit the instance-`i` tweaks of the kept prefix, sample the other instances' inputs
-  itself in `find`, interleave the images, and simulate openings. The proof needs a riffle lemma
-  (iid draws in order = the instance-`i` draws and the others, merged), a lens with an invariant for
-  `pick` (the monitor's validity bit is not a function of the projection in general), validity of the
-  `n`-instance monitor implying validity of the projected one, and injectivity of the local index on
-  instance-`i` positions (for `j ∉ opened`). Not attempted here.
+- [x] 2b hybrid sanity lemmas (`MultiUserHybrid.lean`, `MultiUserHybridOpen.lean`): SM-TCR
+  (`tcrN_le_sum`), SM-PRE (`preN_le_sum`), SM-UD (`udN_le_sum`, a hybrid over instances) and
+  SM-DT-OpenPRE (`openPreN_le_sum`), each `≤ Σ_{i<n} Adv(R_i)` against the single problem with cap
+  `n · numTargets`. For OpenPRE, `R_i` commits the instance-`i` tweaks of the kept prefix (at most
+  `n · numTargets` of them, so the single game keeps them all), draws the other instances' inputs
+  itself in `find` and merges the images (`genList_merge`), and forwards openings of instance-`i`
+  targets at their local index (injective on instance-`i` positions, `localIdx_inj`); the
+  single-instance monitor is the projection with its validity bit recomputed (`openG`), and
+  `n`-instance validity implies it (`valid_proj`).
 - [ ] 3 ITSR
 - [ ] 4 collision
 - [ ] 5 open preimage

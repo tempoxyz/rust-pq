@@ -34,8 +34,8 @@ private theorem append_range_spec (parts : Slice (Slice U8)) (lo hi : Usize)
     have he : hi.val = lo.val + 1 := by scalar_tac
     have hl : lo.val < parts.val.length := by change hi.val ≤ parts.val.length at bound; omega
     rw [he, prefix_succ _ _ hl]
-    simp only [core.slice.Slice.get, core.slice.index.SliceIndexUsizeSlice, core.slice.index.Usize.get,
-      Slice.getElem?_Usize_eq, List.getElem?_eq_getElem hl, bind_ok]
+    simp only [core.slice.Slice.get, core.slice.index.Usize.get, Slice.getElem?_Usize_eq,
+      List.getElem?_eq_getElem hl, core.option.Option.expect, Result.ofOption, bind_ok]
     have fitPart : out.length + (parts.val[lo.val]).length ≤ Usize.max := by
       have h := prefix_len parts (lo.val + 1)
       rw [prefix_succ _ _ hl, List.length_append] at h

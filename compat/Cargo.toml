@@ -66,8 +66,9 @@ pedantic = { level = "deny", priority = -1 }
 # Overflow freedom of the adapter is proved in Lean (Aeneas extracts `+`,
 # `-`, `*` as overflow-checked); data-valued arithmetic uses `checked_*().expect(...)`.
 indexing_slicing = "deny"
+# `expect` is allowed for preconditions the callers guarantee (and the Lean
+# proofs check): its message states the precondition. `unwrap` is not.
 unwrap_used = "deny"
-expect_used = "deny"
 panic = "deny"
 todo = "deny"
 unimplemented = "deny"

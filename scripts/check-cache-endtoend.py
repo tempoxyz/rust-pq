@@ -44,6 +44,8 @@ OPAQUES = (
     "crate::cache::shake_ops::wots_pk_from_sig",
     "crate::shake256",
     "crate::fors::fors_pk_from_sig",
+    "crate::cache::sha2_ops::first_leaf",
+    "crate::cache::shake_ops::first_leaf",
 )
 
 EXPECTED_EXTERNALS = {
@@ -66,6 +68,8 @@ EXPECTED_EXTERNALS = {
     "shake256.Sponge.new",
     "shake256.Sponge.absorb",
     "shake256.Sponge.finish",
+    "cache.sha2_ops.first_leaf",
+    "cache.shake_ops.first_leaf",
 }
 
 FORBIDDEN = ("sorry", "admit", "axiom", "native_decide", "bv_decide")
@@ -145,7 +149,7 @@ def generated_declarations(path, namespace, *, strict=False):
     items = parser["declarations"](parser["body"](path, namespace))
     declarations = {}
     for item in items:
-        match = re.search(r"\b(?:def|structure)\s+([\w.]+)", item)
+        match = re.search(r"\b(?:def|impl_def|structure)\s+([\w.]+)", item)
         if not match:
             if strict:
                 raise ValueError(f"unrecognized full signer declaration in {path}: {item[:120]}")

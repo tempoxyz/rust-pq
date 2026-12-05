@@ -98,12 +98,22 @@ fn fors_batch<const N: usize>(sk_seed: &[u8; N], i: u32, z: u32, seed: &Seed<N>,
 }
 
 /// Algorithm 15, `fors_node`: the node at height `z`, index `i`.
+///
+/// Panics unless the node's leaves, and the index one past its last leaf, are
+/// 32-bit tree indices: `(i + 1) · 2^z ≤ 2^32 − 1`. Every node of a FIPS 205
+/// parameter set satisfies this.
 pub fn fors_node<const N: usize>(sk_seed: &[u8; N], i: u32, z: u32, seed: &Seed<N>, adrs: Adrs) -> [u8; N] {
+    assert!(z < 32 && ((i as u64 + 1) << z) <= u32::MAX as u64);
+    fors_subtree::<N>(sk_seed, i, z, seed, adrs)
+}
+
+/// `fors_node` once its index has been checked.
+fn fors_subtree<const N: usize>(sk_seed: &[u8; N], i: u32, z: u32, seed: &Seed<N>, adrs: Adrs) -> [u8; N] {
     if z <= BATCH_HEIGHT {
         fors_batch::<N>(sk_seed, i, z, seed, adrs)
     } else {
-        let lnode = fors_node::<N>(sk_seed, 2 * i, z - 1, seed, adrs);
-        let rnode = fors_node::<N>(sk_seed, 2 * i + 1, z - 1, seed, adrs);
+        let lnode = fors_subtree::<N>(sk_seed, 2 * i, z - 1, seed, adrs);
+        let rnode = fors_subtree::<N>(sk_seed, 2 * i + 1, z - 1, seed, adrs);
         hash2::<N>(seed, &adrs.with_word2(z).with_word3(i), &lnode, &rnode)
     }
 }

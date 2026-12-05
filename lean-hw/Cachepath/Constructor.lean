@@ -39,7 +39,7 @@ The selected kernel is required only at the hash family actually dispatched. -/
 theorem valid {N : Usize} (sha2 shake : mutation.Builder N) (family : HashFamily)
     (params : CacheopsRust.params.Params) (p : Spec.Params)
     (hn : N = params.n) (hnSpec : p.n = N.val) (hd : params.d.val = p.d)
-    (hp : params.hp.val = p.hp) (pos : 0 < p.d)
+    (hp : params.hp.val = p.hp) (pValid : p.Valid) (hfam : p.family = toSpecFamily family)
     (sk : Slice U8) (len : sk.length = 4 * N.val) (key : Spec.KeyOk p (bytes sk.val))
     (hsha2 : family = .Sha2 → TreeKernel sha2 p)
     (hshake : family = .Shake → TreeKernel shake p) :
@@ -47,7 +47,7 @@ theorem valid {N : Usize} (sha2 shake : mutation.Builder N) (family : HashFamily
       CacheValid c p (Spec.block p (bytes sk.val) 0) (Spec.block p (bytes sk.val) 2) ∧
       c.family = family ∧ c.layer_d2.val = [] ∧ c.layer_d2_capacity = 0#usize ∧
       TopTreeCache.matches_key c sk = ok true ⦄ := by
-  have bound : 4 * N.val ≤ Usize.max := len ▸ sk.property
+  have pos : 0 < p.d := Nat.lt_of_lt_of_le (by decide : 0 < 2) pValid.d_ge
   have hwrap : Slice.len sk = Usize.wrapping_mul 4#usize N := by
     apply UScalar.eq_of_val_eq
     simp [len, Nat.mod_eq_of_lt (by scalar_tac : 4 * N.val < Usize.size)]
@@ -71,7 +71,7 @@ theorem valid {N : Usize} (sha2 shake : mutation.Builder N) (family : HashFamily
   let c : TopTreeCache N := ⟨family, params.hp, params.d, pub, nodes, alloc.vec.Vec.new _, 0#usize⟩
   have hc : CacheValid c p (Spec.block p (bytes sk.val) 0) (Spec.block p (bytes sk.val) 2) :=
     ⟨hp,hd,hpk,hnlen,hb,by intro e he; change e ∈ ([] : List _) at he; simp at he⟩
-  have link := matches_key_valid_key c p sk hnSpec bound len key hc
+  have link := matches_key_valid_key c p sk hnSpec pValid hfam len key hc
   step with slhdsa.cache.root (alloc.vec.Vec.deref nodes)
     (by rw [vec_deref_len,hnlen]; exact treeSize_pos _) as ⟨actual,ha⟩
   step with util_bytes_eq_spec (Array.to_slice actual) (Array.to_slice root) as ⟨same,hsame⟩

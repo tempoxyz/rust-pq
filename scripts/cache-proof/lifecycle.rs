@@ -92,6 +92,15 @@ fn tag_node<const N: usize>(
     out
 }
 
+fn symbolic_first_leaf<const N: usize>(
+    family: u8,
+    layer: u32,
+    sk_seed: &[u8; N],
+    pk_seed: &[u8; N],
+) -> [u8; N] {
+    tag_node(family, 0, layer, 0, sk_seed, pk_seed, 0)
+}
+
 fn symbolic_tree<const N: usize>(
     family: u8,
     hp: u32,
@@ -102,7 +111,13 @@ fn symbolic_tree<const N: usize>(
 ) -> Vec<[u8; N]> {
     let total = tree_node_count(hp);
     (0..total)
-        .map(|pos| tag_node(family, hp, layer, tree_index, sk_seed, pk_seed, pos))
+        .map(|pos| {
+            if pos == 0 && tree_index == 0 {
+                symbolic_first_leaf(family, layer, sk_seed, pk_seed)
+            } else {
+                tag_node(family, hp, layer, tree_index, sk_seed, pk_seed, pos)
+            }
+        })
         .collect()
 }
 
@@ -184,6 +199,14 @@ fn check_sign_dispatch<const N: usize>(
 mod sha2_ops {
     use super::*;
 
+    pub(super) fn first_leaf<const N: usize>(
+        layer: u32,
+        sk_seed: &[u8; N],
+        pk_seed: &[u8; N],
+    ) -> [u8; N] {
+        symbolic_first_leaf(0, layer, sk_seed, pk_seed)
+    }
+
     pub(super) fn build_xmss_tree<const N: usize>(
         hp: u32,
         layer: u32,
@@ -233,6 +256,14 @@ mod sha2_ops {
 
 mod shake_ops {
     use super::*;
+
+    pub(super) fn first_leaf<const N: usize>(
+        layer: u32,
+        sk_seed: &[u8; N],
+        pk_seed: &[u8; N],
+    ) -> [u8; N] {
+        symbolic_first_leaf(1, layer, sk_seed, pk_seed)
+    }
 
     pub(super) fn build_xmss_tree<const N: usize>(
         hp: u32,
@@ -315,6 +346,9 @@ fn check_param_set<const N: usize>(family: HashFamily, p: Params, precompute: bo
     let mut bad_root = sk.clone();
     bad_root[3 * N] ^= 1;
     assert!(!cache.matches_key(&bad_root));
+    let mut bad_sk_seed = sk.clone();
+    bad_sk_seed[0] ^= 1;
+    assert!(!cache.matches_key(&bad_sk_seed));
 
     // 3. Immutable signing reuses top tree with ZERO tree builds
     BUILD_CALLS.store(0, Ordering::Relaxed);

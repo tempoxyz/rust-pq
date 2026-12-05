@@ -3,6 +3,7 @@ import Cachepath.Construction
 import Cachesearch.Proof
 import Spec.PreHash
 import Slhdsa.Proofs.Slh
+import Slhdsa.Proofs.ShakeWots
 
 open Aeneas Aeneas.Std Result
 open slhdsa
@@ -127,6 +128,76 @@ theorem pk_root_eq_fips {N : Usize} {c : CacheopsRust.cache.TopTreeCache N} {p :
   rw [hr]
   exact top_root_eq_fips hc
 
+/-- Maps the cache hash-family tag to the FIPS 205 specification hash family. -/
+def toSpecFamily : CacheopsRust.cache.HashFamily → Spec.HashFamily
+  | .Sha2 => .sha2
+  | .Shake => .shake
+
+/-- Representative valid Rust parameter set for a given security parameter `N ∈ {16, 24, 32}`.
+`wotsPkGen` depends only on `(p.n, p.lgw, p.family)`, so any valid set with the same `N` and
+hash family produces the identical WOTS+ public key. -/
+def familyDummy (N : Usize) : slhdsa.params.Params :=
+  if N.val = 16 then slhdsa.params.SHA2_128S
+  else if N.val = 24 then slhdsa.params.SHA2_192S
+  else slhdsa.params.SHA2_256S
+
+def firstLeafParams (f : CacheopsRust.cache.HashFamily) (N : Usize) : Spec.Params :=
+  match f with
+  | .Sha2 => paramsS (familyDummy N)
+  | .Shake => Shake.params (familyDummy N)
+
+private theorem familyDummy_pn {N : Usize} (hN : NOk N) : PN (familyDummy N) N := by
+  rcases hN with h | h | h
+  · have hN16 : N = 16#usize := UScalar.eq_of_val_eq h
+    subst hN16
+    exact ⟨by simp [familyDummy, valid_128s], by simp [familyDummy, slhdsa.params.SHA2_128S]⟩
+  · have hN24 : N = 24#usize := UScalar.eq_of_val_eq h
+    subst hN24
+    exact ⟨by simp [familyDummy, valid_192s], by simp [familyDummy, slhdsa.params.SHA2_192S]⟩
+  · have hN32 : N = 32#usize := UScalar.eq_of_val_eq h
+    subst hN32
+    exact ⟨by simp [familyDummy, valid_256s], by simp [familyDummy, slhdsa.params.SHA2_256S]⟩
+
+private theorem firstLeafParams_n {f : CacheopsRust.cache.HashFamily} {N : Usize} (hN : NOk N) :
+    (firstLeafParams f N).n = N.val := by
+  have hp := familyDummy_pn hN
+  cases f <;> exact hp.n
+
+private theorem firstLeafParams_lgw {f : CacheopsRust.cache.HashFamily} {N : Usize} (hN : NOk N) :
+    (firstLeafParams f N).lgw = 4 := by
+  have hp := familyDummy_pn hN
+  cases f <;> exact hp.valid.lgw_eq
+
+private theorem firstLeafParams_family (f : CacheopsRust.cache.HashFamily) (N : Usize) :
+    (firstLeafParams f N).family = toSpecFamily f := by
+  cases f <;> rfl
+
+private theorem wotsPkGen_eq_of_n_lgw_family {p1 p2 : Spec.Params}
+    (hn : p1.n = p2.n) (hl : p1.lgw = p2.lgw) (hf : p1.family = p2.family)
+    (sk pk : Spec.Bytes) (adrs : Spec.Adrs) :
+    Spec.wotsPkGen p1 sk pk adrs = Spec.wotsPkGen p2 sk pk adrs := by
+  have hw : p1.w = p2.w := by simp [Spec.Params.w, hl]
+  have hlen1 : p1.len1 = p2.len1 := by simp [Spec.Params.len1, hn, hl]
+  have hlen2 : p1.len2 = p2.len2 := by simp [Spec.Params.len2, hw, hlen1, hl]
+  have hlen : p1.len = p2.len := by simp [Spec.Params.len, hlen1, hlen2]
+  have hPRF : ∀ a b c, Spec.PRF p1 a b c = Spec.PRF p2 a b c := by
+    intro a b c; simp [Spec.PRF, hn, hf]
+  have hF : ∀ a b c, Spec.F p1 a b c = Spec.F p2 a b c := by
+    intro a b c; simp [Spec.F, hn, hf]
+  have hT : ∀ a b c, Spec.T p1 a b c = Spec.T p2 a b c := by
+    intro a b c; simp [Spec.T, hn, hf]
+  have hchain : ∀ x i s pk adrs, Spec.chain p1 x i s pk adrs = Spec.chain p2 x i s pk adrs := by
+    intro x i s pk adrs; simp [Spec.chain, hF]
+  simp [Spec.wotsPkGen, hlen, hw, hPRF, hchain, hT]
+
+private theorem top_leaf0_eq_fips {N : Usize} {c : CacheopsRust.cache.TopTreeCache N} {p : Spec.Params}
+    {sk_seed pk_seed : Spec.Bytes} (hc : CacheValid c p sk_seed pk_seed) :
+    bytes (c.top_tree.val[0]!).val =
+      Spec.xmssNode p sk_seed 0 0 pk_seed (layerAdrs (p.d - 1) 0) := by
+  have htc := slhdsa.cache.constructed hc.top_built
+  have hleaf := htc 0 (Nat.zero_le _) 0 (by simp)
+  simpa [vec_deref_val] using hleaf
+
 private theorem partialEqSlice_u8_spec (s1 s2 : Slice U8) :
     core.slice.cmp.PartialEqSlice.eq core.cmp.PartialEqU8 s1 s2 ⦃ b =>
       b = decide (s1.val = s2.val) ⦄ := by
@@ -137,80 +208,185 @@ private theorem partialEqSlice_u8_spec (s1 s2 : Slice U8) :
   rw [hiff] at hb
   cases b <;> simp_all
 
-private theorem array_index_full_eq {T : Type} {N : Usize} (a : Array T N) :
+private theorem partialEqNeSlice_u8_spec (s1 s2 : Slice U8) :
+    core.cmp.PartialEq.ne.trait_default (Slice.Insts.CoreCmpPartialEqSlice core.cmp.PartialEqU8)
+      s1 s2 ⦃ b => b = !decide (s1.val = s2.val) ⦄ := by
+  unfold core.cmp.PartialEq.ne.trait_default core.cmp.PartialEq.ne.default
+  dsimp only [Slice.Insts.CoreCmpPartialEqSlice]
+  step with partialEqSlice_u8_spec s1 s2 as ⟨b, hb⟩
+  simp [hb]
+
+private theorem array_index_full_spec {T : Type} {N : Usize} (a : Array T N) :
     core.array.Array.index (core.ops.index.IndexSlice (core.slice.index.SliceIndexRangeFullSlice T))
-      a () = ok a.to_slice := rfl
+      a () ⦃ s => s = a.to_slice ⦄ := by
+  change ok a.to_slice ⦃ s => s = a.to_slice ⦄
+  simp [WP.spec_ok]
+
+private theorem cache_block_spec (N : Usize) (s : Slice U8) (i : Usize)
+    (h : (i.val + 1) * N.val ≤ s.length) :
+    CacheopsRust.util.block N s i ⦃ r => r.val = (s.val.drop (i.val * N.val)).take N.val ⦄ := by
+  change slhdsa.util.block N s i ⦃ r => r.val = (s.val.drop (i.val * N.val)).take N.val ⦄
+  exact slhdsa.block_spec N s i h
+
+private theorem sha2_first_leaf_spec {N : Usize} (hN : NOk N) (layer : U32)
+    (sk_seed pk_seed : Array U8 N) :
+    CacheopsRust.cache.sha2_ops.first_leaf layer sk_seed pk_seed ⦃ r =>
+      bytes r.val = Spec.wotsPkGen (firstLeafParams .Sha2 N) (bytes sk_seed.val) (bytes pk_seed.val)
+        { (layerAdrs layer.val 0).setTypeAndClear Spec.WOTS_HASH with keypair := 0 } ⦄ := by
+  unfold CacheopsRust.cache.sha2_ops.first_leaf
+  step with slhdsa.seed_ctx_spec hN pk_seed as ⟨seed, hpk, hok⟩
+  step with slhdsa.wots_pk_gen_spec (familyDummy N) (familyDummy_pn hN) sk_seed seed hok
+    ⟨layer, 0#u64, 0#u32, 0#u32, 0#u32, 0#u32⟩ as ⟨r, hr⟩
+  rw [hr, hpk]
+  rfl
+
+private theorem shake_first_leaf_spec {N : Usize} (hN : NOk N) (layer : U32)
+    (sk_seed pk_seed : Array U8 N) :
+    CacheopsRust.cache.shake_ops.first_leaf layer sk_seed pk_seed ⦃ r =>
+      bytes r.val = Spec.wotsPkGen (firstLeafParams .Shake N) (bytes sk_seed.val) (bytes pk_seed.val)
+        { (layerAdrs layer.val 0).setTypeAndClear Spec.WOTS_HASH with keypair := 0 } ⦄ := by
+  unfold CacheopsRust.cache.shake_ops.first_leaf
+  step with slhdsa.Shake.wots_pk_gen_spec (familyDummy N) (familyDummy_pn hN) sk_seed pk_seed
+    ⟨layer, 0#u64, 0#u32, 0#u32, 0#u32, 0#u32⟩ as ⟨r, hr⟩
+  rw [hr]
+  rfl
 
 /-- Extracted `TopTreeCache::matches_key` returns `true` iff `sk.length = 4 * N`,
-`sk[2N..3N] = pk_seed`, and `sk[3N..4N] = pk_root`. -/
+`sk[2N..3N] = pk_seed`, `sk[3N..4N] = pk_root`, and leaf 0 of `top_tree` matches
+the WOTS+ public key derived from `sk[0..N]` and `pk_seed` at `(layer = d - 1, tree = 0, keypair = 0)`. -/
 @[step]
 theorem matches_key_spec {N : Usize} (c : CacheopsRust.cache.TopTreeCache N) (sk : Slice U8)
-    (hne : 0 < c.top_tree.length) (hN : 4 * N.val ≤ Usize.max) :
+    (hne : 0 < c.top_tree.length) (hd : 0 < c.d.val) (hN : NOk N) :
     CacheopsRust.cache.TopTreeCache.matches_key c sk ⦃ b =>
       b = decide (sk.length = 4 * N.val ∧
         (sk.val.drop (2 * N.val)).take N.val = c.pk_seed.val ∧
-        (sk.val.drop (3 * N.val)).take N.val = (c.top_tree.val[c.top_tree.length - 1]!).val) ⦄ := by
+        (sk.val.drop (3 * N.val)).take N.val = (c.top_tree.val[c.top_tree.length - 1]!).val ∧
+        Spec.wotsPkGen (firstLeafParams c.family N)
+          (bytes (sk.val.take N.val)) (bytes c.pk_seed.val)
+          { (layerAdrs (c.d.val - 1) 0).setTypeAndClear Spec.WOTS_HASH with keypair := 0 } =
+          bytes (c.top_tree.val[0]!).val) ⦄ := by
+  have hN32 : N.val ≤ 32 := hN.le32
+  have hN4 : 4 * N.val ≤ Usize.max := by have := usize_max_ge; omega
   unfold CacheopsRust.cache.TopTreeCache.matches_key
   step as ⟨i1, hi1⟩
   by_cases hlen : sk.length = 4 * N.val
   · have heq : Slice.len sk = i1 := UScalar.eq_of_val_eq (by rw [hi1]; exact hlen)
-    simp only [heq, ↓reduceIte]
+    simp only [heq, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte]
     step as ⟨i2, hi2⟩
     step as ⟨i3, hi3⟩
     step as ⟨s, hs, _⟩
-    simp only [array_index_full_eq, bind_ok]
-    step with partialEqSlice_u8_spec s c.pk_seed.to_slice as ⟨b, hb⟩
+    step with array_index_full_spec c.pk_seed as ⟨s1, hs1⟩
+    step with partialEqNeSlice_u8_spec s s1 as ⟨b, hb⟩
     have hs_eq : s.val = (sk.val.drop (2 * N.val)).take N.val := by
       rw [hs, List.slice, hi2, hi3, show 3 * N.val - 2 * N.val = N.val by omega]
-    have hs1_eq : c.pk_seed.to_slice.val = c.pk_seed.val := Array.val_to_slice c.pk_seed
+    have hs1_eq : s1.val = c.pk_seed.val := by rw [hs1, Array.val_to_slice]
     by_cases hpk : (sk.val.drop (2 * N.val)).take N.val = c.pk_seed.val
-    · have hb_true : b = true := by rw [hb, hs_eq, hs1_eq]; simp [hpk]
-      simp only [hb_true, ↓reduceIte]
+    · have hb_false : b = false := by rw [hb, hs_eq, hs1_eq]; simp [hpk]
+      simp only [hb_false, Bool.false_eq_true, ↓reduceIte]
       step as ⟨s2, hs2, _⟩
       step with pk_root_spec c hne as ⟨a, ha⟩
-      step with partialEqSlice_u8_spec s2 a.to_slice as ⟨b2, hb2⟩
+      step with array_index_full_spec a as ⟨s3, hs3⟩
+      step with partialEqNeSlice_u8_spec s2 s3 as ⟨b1, hb1⟩
       have hs2_eq : s2.val = (sk.val.drop (3 * N.val)).take N.val := by
         rw [hs2, List.slice, hi3, hi1, show 4 * N.val - 3 * N.val = N.val by omega]
-      have hs3_eq : a.to_slice.val = (c.top_tree.val[c.top_tree.length - 1]!).val := by
-        rw [Array.val_to_slice, ha]
-      rw [hb2, hs2_eq, hs3_eq]
+      have hs3_eq : s3.val = (c.top_tree.val[c.top_tree.length - 1]!).val := by
+        rw [hs3, Array.val_to_slice, ha]
       by_cases hr : (sk.val.drop (3 * N.val)).take N.val =
-          (c.top_tree.val[c.top_tree.length - 1]!).val <;> simp [hlen, hpk, hr]
-    · have hb_false : b = false := by rw [hb, hs_eq, hs1_eq]; simp [hpk]
-      simp [hb_false, hpk]
-  · have hne_len : ¬ (Slice.len sk = i1) := by
+          (c.top_tree.val[c.top_tree.length - 1]!).val
+      · have hb1_false : b1 = false := by rw [hb1, hs2_eq, hs3_eq]; simp [hr]
+        simp only [hb1_false, Bool.false_eq_true, ↓reduceIte]
+        step with cache_block_spec N sk 0#usize (by change (0 + 1) * N.val ≤ sk.length; omega) as ⟨sk_seed, hsk_seed⟩
+        have hsk_val : sk_seed.val = sk.val.take N.val := by rw [hsk_seed]; simp only [Nat.zero_mul, List.drop_zero]
+        have hleaf_step :
+            (match c.family with
+              | CacheopsRust.cache.HashFamily.Sha2 => do
+                let i4 ← c.d - 1#u32
+                CacheopsRust.cache.sha2_ops.first_leaf i4 sk_seed c.pk_seed
+              | CacheopsRust.cache.HashFamily.Shake => do
+                let i4 ← c.d - 1#u32
+                CacheopsRust.cache.shake_ops.first_leaf i4 sk_seed c.pk_seed) ⦃ leaf =>
+              bytes leaf.val = Spec.wotsPkGen (firstLeafParams c.family N)
+                (bytes (sk.val.take N.val)) (bytes c.pk_seed.val)
+                { (layerAdrs (c.d.val - 1) 0).setTypeAndClear Spec.WOTS_HASH with keypair := 0 } ⦄ := by
+          cases hf : c.family
+          · step as ⟨i4, hi4⟩
+            step with sha2_first_leaf_spec hN i4 sk_seed c.pk_seed as ⟨leaf, hleaf⟩
+            simpa [hi4, hsk_val] using hleaf
+          · step as ⟨i4, hi4⟩
+            step with shake_first_leaf_spec hN i4 sk_seed c.pk_seed as ⟨leaf, hleaf⟩
+            simpa [hi4, hsk_val] using hleaf
+        step with hleaf_step as ⟨leaf, hleaf⟩
+        step as ⟨a1, ha1⟩
+        have h0lt : 0 < c.top_tree.val.length := by simpa [alloc.vec.Vec.length] using hne
+        have ha1_eq : a1 = c.top_tree.val[0]! := by rw [ha1, getElem!_pos c.top_tree.val 0 h0lt]
+        step with slhdsa.ht_array_eq_spec leaf a1 as ⟨b2, hb2⟩
+        rw [hb2, ha1_eq]
+        have hiff : leaf.val = (c.top_tree.val[0]!).val ↔
+            bytes leaf.val = bytes (c.top_tree.val[0]!).val :=
+          ⟨congrArg bytes, fun h => ht_bytes_injective h⟩
+        simp only [hlen, hpk, hr, true_and, hiff, ← hleaf]
+      · have hb1_true : b1 = true := by rw [hb1, hs2_eq, hs3_eq, decide_eq_false hr]; rfl
+        simp only [hb1_true, ↓reduceIte, WP.spec_ok]
+        exact (decide_eq_false (fun h => hr h.2.2.1)).symm
+    · have hb_true : b = true := by rw [hb, hs_eq, hs1_eq]; simp [hpk]
+      simp [hb_true, hpk]
+  · have hne_len : (Slice.len sk != i1) = true := by
+      simp only [bne_iff_ne, ne_eq]
       intro h; apply hlen; rw [← hi1]; exact congrArg UScalar.val h
     simp only [hne_len, ↓reduceIte, step_simps]
     simp [hlen]
 
 /-- Specification-level characterization of `TopTreeCache::matches_key` in terms of
-FIPS 205 key blocks `PK.seed = block sk 2` and `PK.root = block sk 3`. -/
+FIPS 205 key blocks `SK.seed = block sk 0`, `PK.seed = block sk 2`, and `PK.root = block sk 3`. -/
 theorem matches_key_iff_pk_eq {N : Usize} (c : CacheopsRust.cache.TopTreeCache N) (p : Spec.Params)
-    (sk : Slice U8) (hn : p.n = N.val) (hne : 0 < c.top_tree.length) (hN : 4 * N.val ≤ Usize.max) :
+    (sk : Slice U8) (hn : p.n = N.val) (hN : NOk N) (hlgw : p.lgw = 4)
+    (hfam : p.family = toSpecFamily c.family) (hd : c.d.val = p.d) (hpos : 0 < p.d)
+    (hne : 0 < c.top_tree.length) :
     CacheopsRust.cache.TopTreeCache.matches_key c sk = ok true ↔
       sk.length = 4 * N.val ∧
       bytes c.pk_seed.val = Spec.block p (bytes sk.val) 2 ∧
-      bytes (c.top_tree.val[c.top_tree.length - 1]!).val = Spec.block p (bytes sk.val) 3 := by
-  obtain ⟨b, hb_eq, hb_spec⟩ := spec_imp_exists (matches_key_spec c sk hne hN)
+      bytes (c.top_tree.val[c.top_tree.length - 1]!).val = Spec.block p (bytes sk.val) 3 ∧
+      bytes (c.top_tree.val[0]!).val =
+        Spec.xmssNode p (Spec.block p (bytes sk.val) 0) 0 0 (bytes c.pk_seed.val)
+          (layerAdrs (p.d - 1) 0) := by
+  obtain ⟨b, hb_eq, hb_spec⟩ := spec_imp_exists (matches_key_spec c sk hne (by omega) hN)
   rw [hb_eq]
+  have hblk0 : Spec.block p (bytes sk.val) 0 = bytes (sk.val.take N.val) := by
+    simp [Spec.block, bytes, hn, List.map_take]
   have hblk2 : Spec.block p (bytes sk.val) 2 = bytes ((sk.val.drop (2 * N.val)).take N.val) := by
     simp [Spec.block, bytes, hn, List.map_take, List.map_drop]
   have hblk3 : Spec.block p (bytes sk.val) 3 = bytes ((sk.val.drop (3 * N.val)).take N.val) := by
     simp [Spec.block, bytes, hn, List.map_take, List.map_drop]
+  have hwots : Spec.wotsPkGen (firstLeafParams c.family N)
+      (bytes (sk.val.take N.val)) (bytes c.pk_seed.val)
+      { (layerAdrs (c.d.val - 1) 0).setTypeAndClear Spec.WOTS_HASH with keypair := 0 } =
+      Spec.xmssNode p (Spec.block p (bytes sk.val) 0) 0 0 (bytes c.pk_seed.val)
+        (layerAdrs (p.d - 1) 0) := by
+    rw [hblk0, hd, Spec.xmssNode]
+    exact wotsPkGen_eq_of_n_lgw_family
+      ((firstLeafParams_n hN).trans hn.symm)
+      ((firstLeafParams_lgw hN).trans hlgw.symm)
+      ((firstLeafParams_family c.family N).trans hfam.symm)
+      _ _ _
   constructor
   · intro hok
     have hbt : b = true := by
       have h := congrArg (fun r => r ⦃ fun x => x = true ⦄) hok
       simpa [WP.spec_ok] using h
     rw [hbt] at hb_spec
-    have ⟨hl, hp2, hp3⟩ := of_decide_eq_true hb_spec.symm
-    exact ⟨hl, by rw [hblk2, hp2], by rw [hblk3, hp3]⟩
-  · rintro ⟨hl, hp2, hp3⟩
+    have ⟨hl, hp2, hp3, hl0⟩ := of_decide_eq_true hb_spec.symm
+    exact ⟨hl, by rw [hblk2, hp2], by rw [hblk3, hp3], by rw [← hwots, hl0]⟩
+  · rintro ⟨hl, hp2, hp3, hl0⟩
     have h2 : (sk.val.drop (2 * N.val)).take N.val = c.pk_seed.val :=
       ht_bytes_injective (by rw [← hblk2, hp2])
     have h3 : (sk.val.drop (3 * N.val)).take N.val = (c.top_tree.val[c.top_tree.length - 1]!).val :=
       ht_bytes_injective (by rw [← hblk3, hp3])
-    have hbt : b = true := by rw [hb_spec]; simp [hl, h2, h3]
+    have h0 : Spec.wotsPkGen (firstLeafParams c.family N)
+        (bytes (sk.val.take N.val)) (bytes c.pk_seed.val)
+        { (layerAdrs (c.d.val - 1) 0).setTypeAndClear Spec.WOTS_HASH with keypair := 0 } =
+        bytes (c.top_tree.val[0]!).val := by
+      rw [hwots, hl0]
+    have hbt : b = true := by rw [hb_spec, decide_eq_true_iff]; exact ⟨hl, h2, h3, h0⟩
     rw [hbt]
 
 /-- Key-Association Soundness: if `sk` is a well-formed FIPS 205 key (`Spec.KeyOk p sk`,
@@ -218,7 +394,8 @@ length `4 * N`) and `c` is a valid cache built from `sk`'s `SK.seed` and `PK.see
 1. `c.top_tree`'s root equals `PK.root = Spec.block p sk 3`, and
 2. Extracted `TopTreeCache::matches_key c sk` returns `ok true`. -/
 theorem matches_key_valid_key {N : Usize} (c : CacheopsRust.cache.TopTreeCache N) (p : Spec.Params)
-    (sk : Slice U8) (hn : p.n = N.val) (hN : 4 * N.val ≤ Usize.max)
+    (sk : Slice U8) (hn : p.n = N.val) (hvalid : p.Valid)
+    (hfam : p.family = toSpecFamily c.family)
     (hsklen : sk.length = 4 * N.val)
     (hk : Spec.KeyOk p (bytes sk.val))
     (hc : CacheValid c p (Spec.block p (bytes sk.val) 0) (Spec.block p (bytes sk.val) 2)) :
@@ -228,9 +405,16 @@ theorem matches_key_valid_key {N : Usize} (c : CacheopsRust.cache.TopTreeCache N
       Spec.block p (bytes sk.val) 3 := by
     rw [top_root_eq_fips hc]
     exact hk.symm
+  have hN : NOk N := by
+    have hnc := hvalid.n_cases
+    rw [hn] at hnc
+    exact hnc
+  have hpos : 0 < p.d := Nat.lt_of_lt_of_le (by decide : 0 < 2) hvalid.d_ge
   refine ⟨hroot, ?_⟩
-  rw [matches_key_iff_pk_eq c p sk hn (by rw [hc.top_len]; exact treeSize_pos p.hp) hN]
-  exact ⟨hsklen, hc.pk_seed_eq, hroot⟩
+  rw [matches_key_iff_pk_eq c p sk hn hN hvalid.lgw_eq hfam hc.d_eq hpos
+    (by rw [hc.top_len]; exact treeSize_pos p.hp)]
+  refine ⟨hsklen, hc.pk_seed_eq, hroot, ?_⟩
+  rw [top_leaf0_eq_fips hc, hc.pk_seed_eq]
 
 /-! ## Cache Reuse, Lookup, Insertion, MRU Move-to-Front, Eviction & Precomputation -/
 

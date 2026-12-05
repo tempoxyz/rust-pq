@@ -24,7 +24,7 @@ are rejected, because they are not on the whitelist.
 The whitelist is part of the trusted leakage model.
 
 This file is a copy of the single-set tree's `lean/Ct/Check.lean` (the checker itself is unchanged).
-The whitelist differs from the single-set tree's by six entries, marked `[six-set]` below (the last, `instDecidableNot` and `Bool.or`, added on 2026-11-22 for `adapter::randomizer`): the 64-bit
+The whitelist differs from the single-set tree's by seven entries, marked `[six-set]` below (`instDecidableNot` and `Bool.or`, added on 2026-11-22 for `adapter::randomizer`, and the constant `u32::MAX`, added on 2026-12-03 for the `assert!` of `fors::fors_node`): the 64-bit
 counterparts of the 32-bit wrapping addition and rotation that the single-set tree already lists
 (SHA-512 works on 64-bit words exactly as SHA-256 does on 32-bit words), the constant
 `u64::MAX`, and the 128-bit literal and cast target that SHA-512's padding needs for its 128-bit
@@ -111,6 +111,9 @@ def nonLeaking : List Name := [
   -- of `UScalar.cast .U128` (SHA-512's padding computes the 128-bit bit length of the message,
   -- a public length, as `(len as u128) * 8`). Constants and type tags compute nothing.
   ``Aeneas.Std.core.num.U64.MAX, ``Aeneas.Std.U128.ofNat, ``Aeneas.Std.UScalarTy.U128,
+  -- [six-set, 2026-12-03] `u32::MAX`, a constant: the bound of the `assert!` of `fors::fors_node`
+  -- (`(i + 1) << z <= u32::MAX as u64`, on the public node index and height).
+  ``Aeneas.Std.core.num.U32.MAX,
   -- Data constructors (tuples, loop results, options, booleans, lists, ranges).
   ``Prod.mk, ``Aeneas.Std.ControlFlow.cont, ``Aeneas.Std.ControlFlow.done, ``Option.some,
   ``Option.none, ``Bool.true, ``Bool.false, ``List.cons, ``List.nil,

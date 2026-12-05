@@ -104,10 +104,10 @@ pub fn compress_portable(state: &[u32; 8], data: &[u8], off: usize) -> [u32; 8] 
 }
 
 /// Append the SHA-256 padding to `msg`, for a message whose first `pre`
-/// bytes (a multiple of 64) have already been compressed: the bit length
-/// written at the end is that of the whole message, `pre + msg.len()`, taken
-/// modulo 2^64 as SHA-256 specifies (computed in `u64`, so it is the same on
-/// every target and never overflows).
+/// bytes (a multiple of 64) have already been compressed: the 64-bit length
+/// field is `8 * (pre + msg.len())` in wrapping `u64` arithmetic (matches
+/// FIPS 180-4 for all messages under 2^64 bits, and wraps modulo 2^64
+/// beyond that without overflowing on any target).
 fn pad(msg: &[u8], pre: u64) -> Vec<u8> {
     let mut p: Vec<u8> = Vec::new();
     p.extend_from_slice(msg);

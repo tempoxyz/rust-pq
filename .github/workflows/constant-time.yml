@@ -144,7 +144,7 @@ jobs:
           (cd ct-evidence/ci-ct && cargo build --release --locked --features platform-sha2 --bin dudect_ext)
           (cd ct-evidence/ci-ct && cargo build --release --locked --features parallel --bin dudect_ext --target-dir target-parallel)
           taskset -c 0 ./ct-evidence/ci-ct/target/release/dudect_ext | tee "$RUNNER_TEMP/dudect_ext_platform.md"
-          ./ct-evidence/ci-ct/target-parallel/release/dudect_ext | grep -E "### |\| target|\|---|\| parallel |\| CONTROL" | tee "$RUNNER_TEMP/dudect_ext_parallel.md"
+          ./ct-evidence/ci-ct/target-parallel/release/dudect_ext | tee "$RUNNER_TEMP/dudect_ext_parallel.md"
           {
             cat "$RUNNER_TEMP/dudect_ext_platform.md"
             echo ""

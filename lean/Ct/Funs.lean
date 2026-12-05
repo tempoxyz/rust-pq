@@ -1786,7 +1786,7 @@ def wots.wots_sign
   wots.wots_sign_loop N len blocks1 (alloc.vec.Vec.new Std.U8) 0#usize
 
 /-- [slhdsa::xmss::xmss_sign]: loop body 0:
-    Source: 'src/xmss.rs', lines 72:4-77:5
+    Source: 'src/xmss.rs', lines 87:4-92:5
     Visibility: public -/
 @[rust_loop_body]
 def xmss.xmss_sign_loop.body
@@ -1808,7 +1808,7 @@ def xmss.xmss_sign_loop.body
   else ok (done sig)
 
 /-- [slhdsa::xmss::xmss_sign]: loop 0:
-    Source: 'src/xmss.rs', lines 72:4-77:5
+    Source: 'src/xmss.rs', lines 87:4-92:5
     Visibility: public -/
 @[rust_loop]
 def xmss.xmss_sign_loop
@@ -1823,7 +1823,7 @@ def xmss.xmss_sign_loop
     (sig, j)
 
 /-- [slhdsa::xmss::xmss_sign]:
-    Source: 'src/xmss.rs', lines 50:0-79:1
+    Source: 'src/xmss.rs', lines 65:0-94:1
     Visibility: public -/
 def xmss.xmss_sign
   {N : Std.Usize} (p : params.Params) (m : Array Std.U8 N)
@@ -1837,7 +1837,7 @@ def xmss.xmss_sign
   xmss.xmss_sign_loop p sk_seed idx seed adrs sig 0#u32
 
 /-- [slhdsa::xmss::climb]: loop body 0:
-    Source: 'src/xmss.rs', lines 96:4-107:5
+    Source: 'src/xmss.rs', lines 111:4-122:5
     Visibility: public -/
 @[rust_loop_body]
 def xmss.climb_loop.body
@@ -1865,7 +1865,7 @@ def xmss.climb_loop.body
   else ok (done node)
 
 /-- [slhdsa::xmss::climb]: loop 0:
-    Source: 'src/xmss.rs', lines 96:4-107:5
+    Source: 'src/xmss.rs', lines 111:4-122:5
     Visibility: public -/
 @[rust_loop]
 def xmss.climb_loop
@@ -1880,7 +1880,7 @@ def xmss.climb_loop
     (node, index, k)
 
 /-- [slhdsa::xmss::climb]:
-    Source: 'src/xmss.rs', lines 84:0-109:1
+    Source: 'src/xmss.rs', lines 99:0-124:1
     Visibility: public -/
 @[reducible]
 def xmss.climb
@@ -1961,7 +1961,7 @@ def wots.wots_pk_from_sig
   hash.thash_values seed pk_adrs s4
 
 /-- [slhdsa::xmss::xmss_pk_from_sig]:
-    Source: 'src/xmss.rs', lines 112:0-122:1
+    Source: 'src/xmss.rs', lines 127:0-137:1
     Visibility: public -/
 def xmss.xmss_pk_from_sig
   {N : Std.Usize} (p : params.Params) (idx : Std.U32) (sig : Slice Std.U8)
@@ -1977,7 +1977,7 @@ def xmss.xmss_pk_from_sig
   xmss.climb node idx sig i1 p.hp seed a2
 
 /-- [slhdsa::ht::next_message]:
-    Source: 'src/ht.rs', lines 36:0-44:1 -/
+    Source: 'src/ht.rs', lines 47:0-55:1 -/
 def ht.next_message
   {N : Std.Usize} (p : params.Params) (j : Std.U32) (leaf : Std.U32)
   (sig : Slice Std.U8) (message : Array Std.U8 N) (seed : hash.Seed N)
@@ -2018,7 +2018,7 @@ def address.Adrs.new : Result address.Adrs := do
     }
 
 /-- [slhdsa::ht::ht_sign]: loop body 0:
-    Source: 'src/ht.rs', lines 23:4-31:5
+    Source: 'src/ht.rs', lines 23:4-42:5
     Visibility: public -/
 @[rust_loop_body]
 def ht.ht_sign_loop.body
@@ -2048,7 +2048,7 @@ def ht.ht_sign_loop.body
   else ok (done sig)
 
 /-- [slhdsa::ht::ht_sign]: loop 0:
-    Source: 'src/ht.rs', lines 23:4-31:5
+    Source: 'src/ht.rs', lines 23:4-42:5
     Visibility: public -/
 @[rust_loop]
 def ht.ht_sign_loop
@@ -2063,7 +2063,7 @@ def ht.ht_sign_loop
     (sig, root, tree, leaf, j)
 
 /-- [slhdsa::ht::ht_sign]:
-    Source: 'src/ht.rs', lines 10:0-33:1
+    Source: 'src/ht.rs', lines 10:0-44:1
     Visibility: public -/
 @[reducible]
 def ht.ht_sign
@@ -2893,7 +2893,7 @@ def hash.value
 @[global_simps, irreducible] def address.FORS_ROOTS : Std.U32 := 4#u32
 
 /-- [slhdsa::fors::fors_pk_from_sig]: loop body 0:
-    Source: 'src/fors.rs', lines 151:4-158:5
+    Source: 'src/fors.rs', lines 155:4-162:5
     Visibility: public -/
 @[rust_loop_body]
 def fors.fors_pk_from_sig_loop0.body
@@ -2932,7 +2932,7 @@ def fors.fors_pk_from_sig_loop0.body
   else ok (done (blocks, idx, «end»))
 
 /-- [slhdsa::fors::fors_pk_from_sig]: loop 0:
-    Source: 'src/fors.rs', lines 151:4-158:5
+    Source: 'src/fors.rs', lines 155:4-162:5
     Visibility: public -/
 @[rust_loop]
 def fors.fors_pk_from_sig_loop0
@@ -2950,7 +2950,7 @@ def fors.fors_pk_from_sig_loop0
     (blocks, idx, «end», i)
 
 /-- [slhdsa::fors::fors_pk_from_sig]: loop body 1:
-    Source: 'src/fors.rs', lines 162:4-165:5
+    Source: 'src/fors.rs', lines 166:4-169:5
     Visibility: public -/
 @[rust_loop_body]
 def fors.fors_pk_from_sig_loop1.body
@@ -2970,7 +2970,7 @@ def fors.fors_pk_from_sig_loop1.body
   else ok (done vals)
 
 /-- [slhdsa::fors::fors_pk_from_sig]: loop 1:
-    Source: 'src/fors.rs', lines 162:4-165:5
+    Source: 'src/fors.rs', lines 166:4-169:5
     Visibility: public -/
 @[rust_loop]
 def fors.fors_pk_from_sig_loop1
@@ -2984,7 +2984,7 @@ def fors.fors_pk_from_sig_loop1
     (vals, i)
 
 /-- [slhdsa::fors::fors_pk_from_sig]: loop body 3:
-    Source: 'src/fors.rs', lines 170:12-182:13
+    Source: 'src/fors.rs', lines 174:12-186:13
     Visibility: public -/
 @[rust_loop_body]
 def fors.fors_pk_from_sig_loop2_loop0.body
@@ -3033,7 +3033,7 @@ def fors.fors_pk_from_sig_loop2_loop0.body
   else ok (done (blocks, idx, «end»))
 
 /-- [slhdsa::fors::fors_pk_from_sig]: loop 3:
-    Source: 'src/fors.rs', lines 170:12-182:13
+    Source: 'src/fors.rs', lines 174:12-186:13
     Visibility: public -/
 @[rust_loop]
 def fors.fors_pk_from_sig_loop2_loop0
@@ -3050,7 +3050,7 @@ def fors.fors_pk_from_sig_loop2_loop0
     (blocks, idx, «end», i)
 
 /-- [slhdsa::fors::fors_pk_from_sig]: loop body 4:
-    Source: 'src/fors.rs', lines 185:12-188:13
+    Source: 'src/fors.rs', lines 189:12-192:13
     Visibility: public -/
 @[rust_loop_body]
 def fors.fors_pk_from_sig_loop2_loop1.body
@@ -3070,7 +3070,7 @@ def fors.fors_pk_from_sig_loop2_loop1.body
   else ok (done vals)
 
 /-- [slhdsa::fors::fors_pk_from_sig]: loop 4:
-    Source: 'src/fors.rs', lines 185:12-188:13
+    Source: 'src/fors.rs', lines 189:12-192:13
     Visibility: public -/
 @[rust_loop]
 def fors.fors_pk_from_sig_loop2_loop1
@@ -3085,7 +3085,7 @@ def fors.fors_pk_from_sig_loop2_loop1
     (vals, i)
 
 /-- [slhdsa::fors::fors_pk_from_sig]: loop body 5:
-    Source: 'src/fors.rs', lines 194:12-205:13
+    Source: 'src/fors.rs', lines 198:12-209:13
     Visibility: public -/
 @[rust_loop_body]
 def fors.fors_pk_from_sig_loop2_loop2.body
@@ -3135,7 +3135,7 @@ def fors.fors_pk_from_sig_loop2_loop2.body
   else ok (done (idx, vals))
 
 /-- [slhdsa::fors::fors_pk_from_sig]: loop 5:
-    Source: 'src/fors.rs', lines 194:12-205:13
+    Source: 'src/fors.rs', lines 198:12-209:13
     Visibility: public -/
 @[rust_loop]
 def fors.fors_pk_from_sig_loop2_loop2
@@ -3152,7 +3152,7 @@ def fors.fors_pk_from_sig_loop2_loop2
     (idx, vals, i)
 
 /-- [slhdsa::fors::fors_pk_from_sig]: loop body 2:
-    Source: 'src/fors.rs', lines 167:4-208:5
+    Source: 'src/fors.rs', lines 171:4-212:5
     Visibility: public -/
 @[rust_loop_body]
 def fors.fors_pk_from_sig_loop2.body
@@ -3193,7 +3193,7 @@ def fors.fors_pk_from_sig_loop2.body
   else ok (done vals)
 
 /-- [slhdsa::fors::fors_pk_from_sig]: loop 2:
-    Source: 'src/fors.rs', lines 167:4-208:5
+    Source: 'src/fors.rs', lines 171:4-212:5
     Visibility: public -/
 @[rust_loop]
 def fors.fors_pk_from_sig_loop2
@@ -3211,7 +3211,7 @@ def fors.fors_pk_from_sig_loop2
     (blocks, idx, «end», vals, h)
 
 /-- [slhdsa::fors::fors_pk_from_sig]: loop body 6:
-    Source: 'src/fors.rs', lines 211:4-214:5
+    Source: 'src/fors.rs', lines 215:4-218:5
     Visibility: public -/
 @[rust_loop_body]
 def fors.fors_pk_from_sig_loop3.body
@@ -3230,7 +3230,7 @@ def fors.fors_pk_from_sig_loop3.body
   else ok (done roots)
 
 /-- [slhdsa::fors::fors_pk_from_sig]: loop 6:
-    Source: 'src/fors.rs', lines 211:4-214:5
+    Source: 'src/fors.rs', lines 215:4-218:5
     Visibility: public -/
 @[rust_loop]
 def fors.fors_pk_from_sig_loop3
@@ -3243,7 +3243,7 @@ def fors.fors_pk_from_sig_loop3
     (roots, i)
 
 /-- [slhdsa::fors::fors_pk_from_sig]:
-    Source: 'src/fors.rs', lines 139:0-217:1
+    Source: 'src/fors.rs', lines 143:0-221:1
     Visibility: public -/
 def fors.fors_pk_from_sig
   {N : Std.Usize} (p : params.Params) (sig : Slice Std.U8) (md : Slice Std.U8)
@@ -3700,7 +3700,7 @@ def fors.fors_sk_gen
   hash.thash_short seed sk_adrs s
 
 /-- [slhdsa::fors::fors_sign]: loop body 1:
-    Source: 'src/fors.rs', lines 122:8-127:9
+    Source: 'src/fors.rs', lines 126:8-131:9
     Visibility: public -/
 @[rust_loop_body]
 def fors.fors_sign_loop0_loop0.body
@@ -3725,7 +3725,7 @@ def fors.fors_sign_loop0_loop0.body
   else ok (done sig)
 
 /-- [slhdsa::fors::fors_sign]: loop 1:
-    Source: 'src/fors.rs', lines 122:8-127:9
+    Source: 'src/fors.rs', lines 126:8-131:9
     Visibility: public -/
 @[rust_loop]
 def fors.fors_sign_loop0_loop0
@@ -3740,7 +3740,7 @@ def fors.fors_sign_loop0_loop0
     (sig, j)
 
 /-- [slhdsa::fors::fors_sign]: loop body 0:
-    Source: 'src/fors.rs', lines 117:4-129:5
+    Source: 'src/fors.rs', lines 121:4-133:5
     Visibility: public -/
 @[rust_loop_body]
 def fors.fors_sign_loop0.body
@@ -3768,7 +3768,7 @@ def fors.fors_sign_loop0.body
   else ok (done sig)
 
 /-- [slhdsa::fors::fors_sign]: loop 0:
-    Source: 'src/fors.rs', lines 117:4-129:5
+    Source: 'src/fors.rs', lines 121:4-133:5
     Visibility: public -/
 @[rust_loop]
 def fors.fors_sign_loop0
@@ -3783,7 +3783,7 @@ def fors.fors_sign_loop0
     (sig, i1)
 
 /-- [slhdsa::fors::fors_sign]:
-    Source: 'src/fors.rs', lines 112:0-131:1
+    Source: 'src/fors.rs', lines 112:0-135:1
     Visibility: public -/
 def fors.fors_sign
   {N : Std.Usize} (p : params.Params) (md : Slice Std.U8)
@@ -4244,7 +4244,7 @@ def api.sign_deterministic
   slh.slh_sign p m ctx sk pk_seed
 
 /-- [slhdsa::ht::ht_verify]: loop body 0:
-    Source: 'src/ht.rs', lines 61:4-68:5
+    Source: 'src/ht.rs', lines 72:4-79:5
     Visibility: public -/
 @[rust_loop_body]
 def ht.ht_verify_loop.body
@@ -4276,7 +4276,7 @@ def ht.ht_verify_loop.body
   else ok (done node)
 
 /-- [slhdsa::ht::ht_verify]: loop 0:
-    Source: 'src/ht.rs', lines 61:4-68:5
+    Source: 'src/ht.rs', lines 72:4-79:5
     Visibility: public -/
 @[rust_loop]
 def ht.ht_verify_loop
@@ -4291,7 +4291,7 @@ def ht.ht_verify_loop
     (node, tree, leaf, j)
 
 /-- [slhdsa::ht::ht_verify]:
-    Source: 'src/ht.rs', lines 47:0-70:1
+    Source: 'src/ht.rs', lines 58:0-81:1
     Visibility: public -/
 def ht.ht_verify
   {N : Std.Usize} (p : params.Params) (m : Array Std.U8 N) (sig : Slice Std.U8)
@@ -7236,7 +7236,7 @@ def shake.hash.prf_msg
   shake.hash.digest N sponge3
 
 /-- [slhdsa::shake::xmss::climb]: loop body 0:
-    Source: 'src/shake/../xmss.rs', lines 96:4-107:5
+    Source: 'src/shake/../xmss.rs', lines 111:4-122:5
     Visibility: public -/
 @[rust_loop_body]
 def shake.xmss.climb_loop.body
@@ -7264,7 +7264,7 @@ def shake.xmss.climb_loop.body
   else ok (done node)
 
 /-- [slhdsa::shake::xmss::climb]: loop 0:
-    Source: 'src/shake/../xmss.rs', lines 96:4-107:5
+    Source: 'src/shake/../xmss.rs', lines 111:4-122:5
     Visibility: public -/
 @[rust_loop]
 def shake.xmss.climb_loop
@@ -7279,7 +7279,7 @@ def shake.xmss.climb_loop
     (node, index, k)
 
 /-- [slhdsa::shake::xmss::climb]:
-    Source: 'src/shake/../xmss.rs', lines 84:0-109:1
+    Source: 'src/shake/../xmss.rs', lines 99:0-124:1
     Visibility: public -/
 @[reducible]
 def shake.xmss.climb
@@ -7592,7 +7592,7 @@ def shake.wots.wots_sign
     0#usize
 
 /-- [slhdsa::shake::xmss::xmss_sign]: loop body 0:
-    Source: 'src/shake/../xmss.rs', lines 72:4-77:5
+    Source: 'src/shake/../xmss.rs', lines 87:4-92:5
     Visibility: public -/
 @[rust_loop_body]
 def shake.xmss.xmss_sign_loop.body
@@ -7614,7 +7614,7 @@ def shake.xmss.xmss_sign_loop.body
   else ok (done sig)
 
 /-- [slhdsa::shake::xmss::xmss_sign]: loop 0:
-    Source: 'src/shake/../xmss.rs', lines 72:4-77:5
+    Source: 'src/shake/../xmss.rs', lines 87:4-92:5
     Visibility: public -/
 @[rust_loop]
 def shake.xmss.xmss_sign_loop
@@ -7629,7 +7629,7 @@ def shake.xmss.xmss_sign_loop
     (sig, j)
 
 /-- [slhdsa::shake::xmss::xmss_sign]:
-    Source: 'src/shake/../xmss.rs', lines 50:0-79:1
+    Source: 'src/shake/../xmss.rs', lines 65:0-94:1
     Visibility: public -/
 def shake.xmss.xmss_sign
   {N : Std.Usize} (p : params.Params) (m : Array Std.U8 N)
@@ -7708,7 +7708,7 @@ def shake.wots.wots_pk_from_sig
   shake.hash.digest N pk1
 
 /-- [slhdsa::shake::xmss::xmss_pk_from_sig]:
-    Source: 'src/shake/../xmss.rs', lines 112:0-122:1
+    Source: 'src/shake/../xmss.rs', lines 127:0-137:1
     Visibility: public -/
 def shake.xmss.xmss_pk_from_sig
   {N : Std.Usize} (p : params.Params) (idx : Std.U32) (sig : Slice Std.U8)
@@ -7724,7 +7724,7 @@ def shake.xmss.xmss_pk_from_sig
   shake.xmss.climb node idx sig i1 p.hp seed a2
 
 /-- [slhdsa::shake::ht::next_message]:
-    Source: 'src/shake/../ht.rs', lines 36:0-44:1 -/
+    Source: 'src/shake/../ht.rs', lines 47:0-55:1 -/
 def shake.ht.next_message
   {N : Std.Usize} (p : params.Params) (j : Std.U32) (leaf : Std.U32)
   (sig : Slice Std.U8) (message : Array Std.U8 N) (seed : Array Std.U8 N)
@@ -7737,7 +7737,7 @@ def shake.ht.next_message
   else ok message
 
 /-- [slhdsa::shake::ht::ht_sign]: loop body 0:
-    Source: 'src/shake/../ht.rs', lines 23:4-31:5
+    Source: 'src/shake/../ht.rs', lines 23:4-42:5
     Visibility: public -/
 @[rust_loop_body]
 def shake.ht.ht_sign_loop.body
@@ -7767,7 +7767,7 @@ def shake.ht.ht_sign_loop.body
   else ok (done sig)
 
 /-- [slhdsa::shake::ht::ht_sign]: loop 0:
-    Source: 'src/shake/../ht.rs', lines 23:4-31:5
+    Source: 'src/shake/../ht.rs', lines 23:4-42:5
     Visibility: public -/
 @[rust_loop]
 def shake.ht.ht_sign_loop
@@ -7782,7 +7782,7 @@ def shake.ht.ht_sign_loop
     (sig, root, tree, leaf, j)
 
 /-- [slhdsa::shake::ht::ht_sign]:
-    Source: 'src/shake/../ht.rs', lines 10:0-33:1
+    Source: 'src/shake/../ht.rs', lines 10:0-44:1
     Visibility: public -/
 @[reducible]
 def shake.ht.ht_sign
@@ -7846,7 +7846,7 @@ def sets.shake_128s.slh_sign_internal
   shake.slh.slh_sign_internal sets.shake_128s.params.PARAMS m s addrnd
 
 /-- [slhdsa::shake::ht::ht_verify]: loop body 0:
-    Source: 'src/shake/../ht.rs', lines 61:4-68:5
+    Source: 'src/shake/../ht.rs', lines 72:4-79:5
     Visibility: public -/
 @[rust_loop_body]
 def shake.ht.ht_verify_loop.body
@@ -7878,7 +7878,7 @@ def shake.ht.ht_verify_loop.body
   else ok (done node)
 
 /-- [slhdsa::shake::ht::ht_verify]: loop 0:
-    Source: 'src/shake/../ht.rs', lines 61:4-68:5
+    Source: 'src/shake/../ht.rs', lines 72:4-79:5
     Visibility: public -/
 @[rust_loop]
 def shake.ht.ht_verify_loop
@@ -7893,7 +7893,7 @@ def shake.ht.ht_verify_loop
     (node, tree, leaf, j)
 
 /-- [slhdsa::shake::ht::ht_verify]:
-    Source: 'src/shake/../ht.rs', lines 47:0-70:1
+    Source: 'src/shake/../ht.rs', lines 58:0-81:1
     Visibility: public -/
 def shake.ht.ht_verify
   {N : Std.Usize} (p : params.Params) (m : Array Std.U8 N) (sig : Slice Std.U8)

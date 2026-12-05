@@ -123,4 +123,9 @@ def cache.shake_ops.fors_sign {N : Std.Usize} (p : params.Params) (md : Slice St
     Result (alloc.vec.Vec Std.U8) :=
   slhdsa.shake.fors.fors_sign (toSlhParams p) md sk_seed seed (toSlhAdrs a)
 
+/-- `util::bytes_eq` is shared with the core translation. -/
+@[reducible]
+def util.bytes_eq (x y : Slice Std.U8) : Result Bool :=
+  slhdsa.util.bytes_eq x y
+
 end CacheopsRust

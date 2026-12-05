@@ -25,7 +25,7 @@ use alloc::vec;
 use alloc::vec::Vec;
 use crate::address::{Adrs, FORS_TREE, TREE, WOTS_HASH};
 use crate::params::Params;
-use crate::util::{block, to_int};
+use crate::util::{block, bytes_eq, to_int};
 
 /// The underlying hash family of an SLH-DSA parameter set.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1811,9 +1811,9 @@ impl<const N: usize> TopTreeCache<N> {
             HashFamily::Sha2 => sha2_ops::build_xmss_tree(p.hp, p.d - 1, 0, &sk_seed, &pk_seed),
             HashFamily::Shake => shake_ops::build_xmss_tree(p.hp, p.d - 1, 0, &sk_seed, &pk_seed),
         };
-        assert_eq!(
-            tree_root(&top_tree),
-            pk_root,
+        let computed_root = tree_root(&top_tree);
+        assert!(
+            bytes_eq(&computed_root, &pk_root),
             "TopTreeCache: secret key PK.root does not match computed top-tree root"
         );
         Self {

@@ -3,10 +3,13 @@
 sponge copy at `p` into a stack buffer at `sp + buf`, one `strb` at a time (the rate position starts
 at 0 and stays below 136, so the loop never permutes).
 
-Each site is `name:start:exit:setup:lanes:buf[:out]`: the squeeze runs from `start` (`setup`
-instructions before the first byte) to `exit`; `lanes` is the register holding `p`. Without `out`
-the buffer pointer is already in x24; with `out`, the set-up loads the output pointer from
-`[sp + out]` into x22 and points x21 at the buffer (the final squeeze).
+Each site is `name:start:exit:setup:lanes:buf[:out][:key=val...]`: the squeeze runs from `start`
+(`setup` instructions before the first byte) to `exit`; `lanes` is the register holding `p`. Without
+`out` the buffer pointer is already in x24; with `out`, the set-up loads the output pointer from
+`[sp + out]` into x22 and points x21 at the buffer (the final squeeze). `wots_pk_gen::<32>` squeezes
+in a rolled loop whose counters are concrete, again 13 instructions a byte; there `breg=R` names
+the buffer register (`breg=-` when the set-up computes it), and `chg=R,R` the callee-saved
+registers the squeeze overwrites (default 20).
 
 Lean checks every generated file; the script is not trusted.
 
@@ -56,19 +59,23 @@ theorem sw0 (y : BitVec 64) : BitVec.setWidth 8 y = y.extractLsb' 0 8 := by
 """]
 for site in sites:
     f = site.split(":")
+    kv = dict(x.split("=") for x in f if "=" in x)
+    f = [x for x in f if "=" not in x]
     name, start, exit_, setup, lreg, buf = f[:6]
     o = f[6] if len(f) > 6 else None
+    breg = kv.get("breg", "24")
+    chg = {int(r) for r in kv.get("chg", "20").split(",")}
     setup, lreg, buf = int(setup), int(lreg), int(buf)
     bufb = f"s.sp + {buf}#64"
-    changed = {20} | ({21, 22} if o else set())
+    changed = chg | ({21, 22} if o else set())
     keep = [r for r in range(19, 29) if r not in changed]
     klist = ", ".join(f"{r}#5" for r in keep)
     kpat = " | ".join(["h"] * len(keep))
     ocell = f"((s.sp + {o}#64) ↦₆₄ o) ∗ " if o else ""
     oarg = " (o : BitVec 64)" if o else ""
     ohyp = "s'.readReg64 (.gpr 22#5) = o → " if o else ""
-    bufhyp = "" if o else f"\n    (hbuf : s.readReg64 (.gpr 24#5) = {bufb})"
-    nh = N + 5 + (1 if o else 0)
+    bufhyp = "" if o or breg == "-" else f"\n    (hbuf : s.readReg64 (.gpr {breg}#5) = {bufb})"
+    nh = N + 5 + (1 if o else 0)  # d-equations, pc/status/align/sp, [x22], KeepRegs
     parts.append(f"""
 set_option maxHeartbeats 400000000 in
 /-- The squeeze from `0x{start}` to `0x{exit_}`. -/

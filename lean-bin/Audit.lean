@@ -25,6 +25,7 @@ import Harness.Alloc.GrowOne
 import Harness.Shake.Fpk16Loops
 import Harness.Shake.Fpk16Out
 import Harness.Shake.Fpk16B2b
+import Harness.Shake.Fpk16Trees
 #print axioms KeccakBin.Code.permuteCode_eq_elf
 #print axioms KeccakBin.Code.permute_fetch_0x22e624
 #print axioms KeccakBin.Rot.rotl_rotl
@@ -234,3 +235,16 @@ import Harness.Shake.Fpk16B2b
 #print axioms Harness.Shake.Fpk16.emit
 #print axioms Harness.Shake.Fpk16.fill_spec
 #print axioms Harness.Shake.Fpk16.b2b_loop
+#print axioms Harness.Shake.Fpk16.gather_lo
+#print axioms Harness.Shake.Fpk16.gather_hi
+#print axioms Harness.Shake.Fpk16.leaf_val
+#print axioms Harness.Shake.Fpk16.climb_tail
+#print axioms Harness.Shake.Fpk16.climb_head
+#print axioms Harness.Shake.Fpk16.climb_step
+#print axioms Harness.Shake.Fpk16.climb_loop
+#print axioms Harness.Shake.Fpk16.enc_focus
+#print axioms Harness.Shake.Fpk16.root_copy
+#print axioms Harness.Shake.Fpk16.tree_leaf
+#print axioms Harness.Shake.Fpk16.tree_body
+#print axioms Harness.Shake.Fpk16.kstep
+#print axioms Harness.Shake.Fpk16.trees

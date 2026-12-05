@@ -33,3 +33,4 @@ import Harness.Alloc.GrowOne
 import Harness.Shake.Fpk16Loops
 import Harness.Shake.Fpk16Out
 import Harness.Shake.Fpk16B2b
+import Harness.Shake.Fpk16Trees

@@ -26,9 +26,11 @@ Pr[g2MU n A] ≤ Adv^ITSR(bItsrMU) + seedColl n
   are equal: `≤ n² / 2 · max_s Pr[pkSeedDist = s]`.
 - **Hash terms become `n`-instance problems.** The challenger draws `n` independent public seeds,
   targets are tagged with a user index, and a win on any instance counts. This is the same
-  move as `listPrf` for the PRF terms. Each problem gets a sanity lemma `Adv^{n-X} ≤ n · Adv^X`
-  (guess the instance and simulate the others), so the `n`-instance assumption is implied by the
-  single one (piece 2b). The tight value is that in the ROM/QROM analyses an `n`-instance problem with
+  move as `listPrf` for the PRF terms. Each problem gets a sanity lemma
+  `Adv^{n-X}(B) ≤ Σ_{i<n} Adv^{X'}(R_i B)` (guess the instance and simulate the others), where `X'` is
+  the single problem with the cap raised to `n · numTargets`, so the `n`-instance assumption is
+  implied by the single one (piece 2b). The cap must be raised: an `n`-instance adversary may aim
+  all `n · numTargets` targets at one instance. The tight value is that in the ROM/QROM analyses an `n`-instance problem with
   distinct seeds behaves like one instance with `n·T` targets.
 
 ## Reuse
@@ -45,7 +47,7 @@ reused unchanged, and each branch only needs a new adversary that serves all `n`
 |---|---|---|---|
 | 1 | `mu-tight/1-split` | `g2MUW` (game `G2` for `n` users with a win predicate over seeds, tables and output); the per-user transcript projection; `g2MU_le_events`: `Pr[g2MU] ≤ Σ` of the four per-user events. No assumption. Also this plan. | PR #11 |
 | 2 | `mu-tight/2-problems` | `n`-instance SM-DT-TCR, OpenPRE, UD, PRE as lifts of the VCVio problems through `thN` (so the VCVio games apply unchanged); `seedColl` and `seedColl_le` | 1 |
-| 2b | `mu-tight/2b-hybrid` | sanity lemmas `Adv^{n-X} ≤ n · Adv^X` (guess the instance, simulate the others). Not needed by the bound; it shows the `n`-instance assumption follows from the single one | 2 |
+| 2b | `mu-tight/2b-hybrid` | sanity lemmas `Adv^{n-X}(B) ≤ Σ_{i<n} Adv^{X'}(R_i B)`, `X'` the single problem with cap `n · numTargets` (guess the instance, simulate the others; a hybrid over instances for UD). Not needed by the bound; it shows the `n`-instance assumption follows from the single one | 2 |
 | 3 | `mu-tight/3-itsr` | `bItsrMU`; ITSR branch `≤ Adv^ITSR + seedColl` | 1, 2 |
 | 4 | `mu-tight/4-coll` | `bTcrMU`; collision branch `≤ Adv^{n-TCR}`, pointwise from `findCollision_sound` | 2 |
 | 5 | `mu-tight/5-open` | `bOpenPreMU`; FORS open-preimage branch, the hidden-leaf embedding per user | 2 |
@@ -61,7 +63,16 @@ Pieces 3 and 4 are small. If 6 stalls, piece 7 can still state the bound with th
 - [x] PRF hops (`MultiUserPrfHop.lean`, `MultiUserPrfMsgHop.lean`)
 - [x] 1 split (`MultiUserSplit.lean`)
 - [x] 2 problems (`MultiUserProblems.lean`)
-- [ ] 2b hybrid sanity lemmas
+- [~] 2b hybrid sanity lemmas (`MultiUserHybrid.lean`): done for SM-TCR (`tcrN_le_sum`), SM-PRE
+  (`preN_le_sum`) and SM-UD (`udN_le_sum`, a hybrid over instances). Open for SM-DT-OpenPRE
+  (`openPreN`): its game is a different shape (committed target list truncated to the cap, inputs
+  sampled by the challenger, sticky validity monitor, opening oracle after the seed reveal), so
+  `R_i` must commit the instance-`i` tweaks of the kept prefix, sample the other instances' inputs
+  itself in `find`, interleave the images, and simulate openings. The proof needs a riffle lemma
+  (iid draws in order = the instance-`i` draws and the others, merged), a lens with an invariant for
+  `pick` (the monitor's validity bit is not a function of the projection in general), validity of the
+  `n`-instance monitor implying validity of the projected one, and injectivity of the local index on
+  instance-`i` positions (for `j ∉ opened`). Not attempted here.
 - [ ] 3 ITSR
 - [ ] 4 collision
 - [ ] 5 open preimage

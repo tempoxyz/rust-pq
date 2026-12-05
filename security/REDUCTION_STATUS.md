@@ -247,6 +247,7 @@ earlier version.
 | `MultiUser`, `MultiUserPrf`, `MultiUserPrfHop`, `MultiUserPrfMsgHop` | multi-user SUF-CMA by guessing the forged user; `listPrf`; the two PRF hops for `n` users with one multi-user PRF term each (`stepPRF_mu`, `stepPRFmsg_mu`, `mu_prf_hops`); the hops after `g2MU` are not formalized |
 | `MultiUserSplit` | `g2MUW`, `muJoint`, `atUser`; `g2MU_le_events`: `G2` for `n` users is at most the sum of the four single-user events at the forged user (plan: `status/MU-TIGHT.md`) |
 | `MultiUserProblems` | `thN`, `collN`; `n`-instance problems `tcrN`, `openPreN`, `udN`, `preN` as lifts of the VCVio problems; `seedColl`, `seedColl_le` (`≤ C(n, 2) · p`) |
+| `MultiUserHybrid` | the `n`-instance problems from the single-instance ones with cap `n · numTargets` (`tcrWide`, `preWide`, `udWide`): `tcrN_le_sum`, `preN_le_sum` (split by the winning target's instance, `tcrRed`, `preRed`), `udN_le_sum` (hybrid over instances, `udRed`, `udHyb`), each `≤ Σ_{i<n} Adv(R_i)`, and `*_le_mul`; `simulateQ_lens`, `genList_set_evalDistEq`. OpenPRE not covered |
 | `MessageBinding` | BUFF message binding with an adversarial key: `messageBinding_extract` (deterministic: an `H_msg` collision on the bits verification reads, a `Thash` collision across tweaks, or a WOTS+ chain cycle) and `messageBinding_bound` (the union bound over an adversary's output) |
 | `ExclusiveOwnership` | BUFF S-CEO with `H_msg` a random oracle and `Thash` fixed: `exclusiveOwnership_bound` (at most `(q + 2) · verifyUnpredictability` for every key and every adversary with `q` queries); `signD_eq`, `verD_eq` (the game's signer and verifier are the scheme's after the digest); `signingAnswer_honest`. M-S-UEO (both keys adversarial) is not covered |
 | `MessageBindingBytes`, `ME2E/Buff` | message binding for `byteVerify` / `byteVerifyPure` (decoded key and signature, `M ≠ M'` for distinct `(m, ctx)`), and for the Rust `slh_verify` / `slh_verify_internal` at the six SHA-2 and six SHAKE sets |
@@ -280,6 +281,10 @@ earlier version.
      (`MixedInternal.lean`).
    - `n` keys: `MultiUser.lean` loses a factor `n`. The tight bound is formalized only up to
      `g2MU`, through the two PRF hops (`MultiUserPrf*`).
+     The `n`-instance hash assumptions follow from the single-instance ones for SM-TCR, SM-PRE
+     and SM-UD (`MultiUserHybrid.lean`), against the single problem with the cap raised to
+     `n · numTargets` (an `n`-instance adversary may aim every target at one instance); not for
+     SM-DT-OpenPRE (`openPreN`).
    - BUFF message binding and S-CEO (`MessageBinding.lean`, `ExclusiveOwnership.lean`), with message
      binding attached to the Rust verifiers (`MessageBindingBytes.lean`, `ME2E/Buff.lean`).
      M-S-UEO and non-resignability are not covered.

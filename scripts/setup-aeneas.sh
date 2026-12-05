@@ -1,6 +1,7 @@
 #!/bin/sh
-# Clone and build the patched Aeneas + Charon used by scripts/check-translations.sh.
-# Requires opam (Linux/macOS) and rustup.
+# Build Aeneas and its pinned Charon under .tools/aeneas, at the audited commit
+# recorded in RELEASE.md plus local patches under aeneas-patches/. Needs opam
+# (OCaml 5.3 is installed into the switch `aeneas-5.3`), rustup and GNU make.
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -20,7 +21,8 @@ if [ "$head_rev" = "$rev" ]; then
   tmp_patch=$(mktemp)
   trap 'rm -f "$tmp_patch"' EXIT
   norm_diff < "$patch" > "$tmp_patch"
-  if [ -z "$(git ls-files --others --exclude-standard)" ] &&      git -c diff.noprefix=false -c diff.mnemonicPrefix=false diff --no-ext-diff | norm_diff | cmp -s - "$tmp_patch"; then
+  if [ -z "$(git ls-files --others --exclude-standard)" ] && \
+     git -c diff.noprefix=false -c diff.mnemonicPrefix=false diff --no-ext-diff | norm_diff | cmp -s - "$tmp_patch"; then
     need_apply=0
   elif [ -n "$(git status --porcelain)" ]; then
     if [ -z "${CI:-}" ] && [ "${FORCE_RESET:-0}" != "1" ]; then
@@ -33,7 +35,7 @@ fi
 if [ "$need_apply" = "1" ]; then
   git fetch --quiet origin "$rev"
   git checkout --quiet --force "$rev"
-  git clean -fdq --exclude=.lake
+  git clean -fdq --exclude=.lake --exclude=charon
   git apply "$patch"
   git ls-files --others --exclude-standard | while IFS= read -r f; do
     [ -n "$f" ] && git add -N -- "$f"
@@ -42,6 +44,10 @@ fi
 [ -d "${OPAMROOT:-$HOME/.opam}" ] || opam init --bare --no-setup --yes --disable-sandboxing
 opam switch list --short | grep -qx aeneas-5.3 || opam switch create aeneas-5.3 5.3.0 --yes
 eval "$(opam env --switch=aeneas-5.3 --set-switch)"
-opam install --yes --deps-only .
-make -C charon setup-charon
-make -j"$(nproc 2>/dev/null || sysctl -n hw.ncpu)"
+opam install ./src --deps-only --yes
+# Charon's OCaml bindings need it, and Aeneas's opam file does not list it.
+opam install ppx_deriving_hash --yes
+make=make
+command -v gmake >/dev/null && make=gmake
+$make setup-charon
+$make

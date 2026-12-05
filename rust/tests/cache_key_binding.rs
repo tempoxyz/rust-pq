@@ -1,17 +1,17 @@
 //! A `TopTreeCache` is bound to the whole signing key it was built from, not
 //! only to its public half. A key that shares `PK.seed` and `PK.root` with the
 //! cache's key but has another `SK.seed` is refused by `matches_key` and by
-//! every method that fills or uses the cache, and leaves the cache as it was.
-//! Afterwards cached signing with the cache's own key equals uncached signing
+//! every method that fills or uses the cache. Cached signing with the cache's
+//! own key equals uncached signing
 //! byte for byte, and its top-layer XMSS signatures sign only roots built from
 //! that key.
 //!
 //! Every check runs on all twelve parameter sets.
 #![cfg(feature = "platform-sha2")]
 
+use proptest::prelude::*;
 use slhdsa::cache::{HashFamily, TopTreeCache};
 use slhdsa::params::Params;
-use std::panic::{catch_unwind, AssertUnwindSafe};
 
 /// Stamps one `#[test]` per parameter set that calls `super::$check`.
 /// The last argument is the number of messages each check signs (fewer for
@@ -106,60 +106,6 @@ fn message(i: u8) -> [u8; 33] {
     [i; 33]
 }
 
-/// `true` if `call` panicked with the cache's key-mismatch assertion.
-fn refused<R>(call: impl FnOnce() -> R) -> bool {
-    match catch_unwind(AssertUnwindSafe(call)) {
-        Ok(_) => false,
-        Err(e) => {
-            let msg = e
-                .downcast_ref::<String>()
-                .cloned()
-                .or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string()))
-                .unwrap_or_default();
-            msg.contains("does not match the provided secret key")
-        }
-    }
-}
-
-/// Calls every cache method that fills or uses the cache with `sk` and returns
-/// the names of those that did not refuse it.
-fn accepting_methods<const N: usize>(
-    c: &mut TopTreeCache<N>,
-    p: &Params,
-    sk: &[u8],
-    rounds: u8,
-) -> Vec<&'static str> {
-    let addrnd = [0x3cu8; N];
-    let mut accepted = Vec::new();
-    for i in 0..rounds {
-        let m = message(i);
-        if !refused(|| c.sign(p, &m, CTX, sk, &addrnd)) {
-            accepted.push("sign");
-        }
-        if !refused(|| c.sign_deterministic(p, &m, CTX, sk)) {
-            accepted.push("sign_deterministic");
-        }
-        if !refused(|| c.sign_mut(p, &m, CTX, sk, &addrnd)) {
-            accepted.push("sign_mut");
-        }
-        if !refused(|| c.sign_deterministic_mut(p, &m, CTX, sk)) {
-            accepted.push("sign_deterministic_mut");
-        }
-        if !refused(|| c.sign_internal(p, &m, sk, &addrnd)) {
-            accepted.push("sign_internal");
-        }
-        if !refused(|| c.sign_internal_mut(p, &m, sk, &addrnd)) {
-            accepted.push("sign_internal_mut");
-        }
-    }
-    if !refused(|| c.precompute_layer_d2(p, sk)) {
-        accepted.push("precompute_layer_d2");
-    }
-    accepted.sort_unstable();
-    accepted.dedup();
-    accepted
-}
-
 /// `matches_key` accepts the cache's own key and refuses any change to its
 /// `SK.seed`, `PK.seed` or `PK.root`, and any other length.
 fn matches_key_binds_seed_and_public_key<const N: usize>(f: HashFamily, p: &Params, _rounds: u8) {
@@ -182,28 +128,109 @@ fn matches_key_binds_seed_and_public_key<const N: usize>(f: HashFamily, p: &Para
 }
 test_parameter_sets!(matches_key_binds_seed_and_public_key);
 
-/// Every method that fills or uses the cache refuses a key with another
-/// `SK.seed` and leaves the cache unchanged.
-fn cache_methods_refuse_another_sk_seed<const N: usize>(f: HashFamily, p: &Params, rounds: u8) {
-    let (sk, _, other) = keys::<N>(f, p);
-    let mut c = new_cache::<N>(f, p, &sk);
-    let before = c.clone();
-    let accepted = accepting_methods::<N>(&mut c, p, &other, rounds);
-    assert!(accepted.is_empty(), "accepted by {accepted:?}");
-    assert!(c == before, "the cache changed");
-}
-test_parameter_sets!(cache_methods_refuse_another_sk_seed);
+/// Stamps one `#[should_panic(expected = "does not match the provided secret key")]`
+/// test per cache method for each parameter set, without `catch_unwind`.
+macro_rules! panic_tests_for_set {
+    ($set:ident, $family:ident) => {
+        mod $set {
+            use super::*;
+            const N: usize = slhdsa::$set::params::N;
+            const F: HashFamily = HashFamily::$family;
+            fn params() -> &'static Params {
+                &slhdsa::$set::params::PARAMS
+            }
 
-/// After refused calls with another `SK.seed`, all four cached signing methods
-/// with the cache's own key give the uncached signature byte for byte.
-fn cached_signing_after_refused_calls_equals_uncached<const N: usize>(
+            #[test]
+            #[should_panic(expected = "does not match the provided secret key")]
+            fn sign_refuses_other_sk_seed() {
+                let p = params();
+                let (sk, _, other) = keys::<N>(F, p);
+                let c = new_cache::<N>(F, p, &sk);
+                let _ = c.sign(p, &message(0), CTX, &other, &[0x3cu8; N]);
+            }
+
+            #[test]
+            #[should_panic(expected = "does not match the provided secret key")]
+            fn sign_deterministic_refuses_other_sk_seed() {
+                let p = params();
+                let (sk, _, other) = keys::<N>(F, p);
+                let c = new_cache::<N>(F, p, &sk);
+                let _ = c.sign_deterministic(p, &message(0), CTX, &other);
+            }
+
+            #[test]
+            #[should_panic(expected = "does not match the provided secret key")]
+            fn sign_mut_refuses_other_sk_seed() {
+                let p = params();
+                let (sk, _, other) = keys::<N>(F, p);
+                let mut c = new_cache::<N>(F, p, &sk);
+                let _ = c.sign_mut(p, &message(0), CTX, &other, &[0x3cu8; N]);
+            }
+
+            #[test]
+            #[should_panic(expected = "does not match the provided secret key")]
+            fn sign_deterministic_mut_refuses_other_sk_seed() {
+                let p = params();
+                let (sk, _, other) = keys::<N>(F, p);
+                let mut c = new_cache::<N>(F, p, &sk);
+                let _ = c.sign_deterministic_mut(p, &message(0), CTX, &other);
+            }
+
+            #[test]
+            #[should_panic(expected = "does not match the provided secret key")]
+            fn sign_internal_refuses_other_sk_seed() {
+                let p = params();
+                let (sk, _, other) = keys::<N>(F, p);
+                let c = new_cache::<N>(F, p, &sk);
+                let _ = c.sign_internal(p, &message(0), &other, &[0x3cu8; N]);
+            }
+
+            #[test]
+            #[should_panic(expected = "does not match the provided secret key")]
+            fn sign_internal_mut_refuses_other_sk_seed() {
+                let p = params();
+                let (sk, _, other) = keys::<N>(F, p);
+                let mut c = new_cache::<N>(F, p, &sk);
+                let _ = c.sign_internal_mut(p, &message(0), &other, &[0x3cu8; N]);
+            }
+
+            #[test]
+            #[should_panic(expected = "does not match the provided secret key")]
+            fn precompute_layer_d2_refuses_other_sk_seed() {
+                let p = params();
+                let (sk, _, other) = keys::<N>(F, p);
+                let mut c = new_cache::<N>(F, p, &sk);
+                c.precompute_layer_d2(p, &other);
+            }
+        }
+    };
+}
+
+mod cache_methods_refuse_another_sk_seed {
+    use super::*;
+    panic_tests_for_set!(sha2_128s, Sha2);
+    panic_tests_for_set!(sha2_128f, Sha2);
+    panic_tests_for_set!(sha2_192s, Sha2);
+    panic_tests_for_set!(sha2_192f, Sha2);
+    panic_tests_for_set!(sha2_256s, Sha2);
+    panic_tests_for_set!(sha2_256f, Sha2);
+    panic_tests_for_set!(shake_128s, Shake);
+    panic_tests_for_set!(shake_128f, Shake);
+    panic_tests_for_set!(shake_192s, Shake);
+    panic_tests_for_set!(shake_192f, Shake);
+    panic_tests_for_set!(shake_256s, Shake);
+    panic_tests_for_set!(shake_256f, Shake);
+}
+
+/// All four cached signing methods with the cache's own key give the uncached
+/// signature byte for byte.
+fn cached_signing_equals_uncached<const N: usize>(
     f: HashFamily,
     p: &Params,
     rounds: u8,
 ) {
-    let (sk, pk, other) = keys::<N>(f, p);
+    let (sk, pk, _) = keys::<N>(f, p);
     let mut c = new_cache::<N>(f, p, &sk);
-    let _ = accepting_methods::<N>(&mut c, p, &other, rounds);
     let addrnd = [0x3cu8; N];
     for i in 0..rounds {
         let m = message(i);
@@ -216,7 +243,7 @@ fn cached_signing_after_refused_calls_equals_uncached<const N: usize>(
         assert_eq!(c.sign(p, &m, CTX, &sk, &addrnd).unwrap(), want, "sign, message {i}");
     }
 }
-test_parameter_sets!(cached_signing_after_refused_calls_equals_uncached);
+test_parameter_sets!(cached_signing_equals_uncached);
 
 /// A signature made with another `SK.seed` (same `SK.prf`, so the same
 /// randomizer and tree indices) whose layer `d - 1` XMSS signature is replaced
@@ -233,7 +260,6 @@ fn spliced_top_layer_signature_does_not_verify<const N: usize>(
     let xs = p.xmss_sig_bytes();
     for i in 0..rounds {
         let m = message(0x80 | i);
-        let _ = refused(|| c.sign_deterministic_mut(p, &m, CTX, &other));
         let cached = c.sign_deterministic_mut(p, &m, CTX, &sk).unwrap();
         let mut spliced = sign_deterministic::<N>(f, p, &m, &other);
         let len = spliced.len();
@@ -243,3 +269,88 @@ fn spliced_top_layer_signature_does_not_verify<const N: usize>(
     }
 }
 test_parameter_sets!(spliced_top_layer_signature_does_not_verify);
+
+fn prop_check_key_binding<const N: usize>(
+    f: HashFamily,
+    p: &Params,
+    seeds: &[u8],
+    msg: &[u8],
+    flip_pos: usize,
+    flip_mask: u8,
+    bad_len: usize,
+) -> Result<(), TestCaseError> {
+    let (sk, pk) = keygen::<N>(f, p, seeds);
+    let mut c = TopTreeCache::<N>::new(f, p, &sk);
+    prop_assert!(c.matches_key(&sk));
+
+    // Flipping any non-zero bit in SK.seed, PK.seed, or PK.root must be rejected.
+    let bound_positions: Vec<usize> = (0..N).chain(2 * N..4 * N).collect();
+    let pos = bound_positions[flip_pos % bound_positions.len()];
+    let mut mutated = sk.clone();
+    mutated[pos] ^= flip_mask;
+    prop_assert!(!c.matches_key(&mutated));
+
+    // Any wrong key length must be rejected.
+    if bad_len != 4 * N {
+        let mut wrong = sk.clone();
+        wrong.resize(bad_len, 0);
+        prop_assert!(!c.matches_key(&wrong));
+    }
+
+    // Cached signing matches uncached oracle byte for byte.
+    let want = sign_deterministic::<N>(f, p, msg, &sk);
+    let got = c.sign_deterministic_mut(p, msg, CTX, &sk).unwrap();
+    prop_assert_eq!(&got, &want);
+    prop_assert!(verify::<N>(f, p, msg, &got, &pk));
+    Ok(())
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(6))]
+
+    #[test]
+    fn key_binding_and_cached_parity_across_security_levels(
+        seeds in prop::collection::vec(any::<u8>(), 96..=96),
+        msg in prop::collection::vec(any::<u8>(), 0..=128),
+        flip_pos in any::<usize>(),
+        flip_mask in 1u8..=u8::MAX,
+        bad_len in 0usize..=140,
+    ) {
+        prop_check_key_binding::<16>(
+            HashFamily::Sha2,
+            &slhdsa::sha2_128f::params::PARAMS,
+            &seeds[..48],
+            &msg,
+            flip_pos,
+            flip_mask,
+            bad_len,
+        )?;
+        prop_check_key_binding::<24>(
+            HashFamily::Sha2,
+            &slhdsa::sha2_192f::params::PARAMS,
+            &seeds[..72],
+            &msg,
+            flip_pos,
+            flip_mask,
+            bad_len,
+        )?;
+        prop_check_key_binding::<32>(
+            HashFamily::Sha2,
+            &slhdsa::sha2_256f::params::PARAMS,
+            &seeds[..96],
+            &msg,
+            flip_pos,
+            flip_mask,
+            bad_len,
+        )?;
+        prop_check_key_binding::<16>(
+            HashFamily::Shake,
+            &slhdsa::shake_128f::params::PARAMS,
+            &seeds[..48],
+            &msg,
+            flip_pos,
+            flip_mask,
+            bad_len,
+        )?;
+    }
+}

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -38,12 +39,15 @@ PARALLEL_DIV_ALLOWLIST = (
 )
 
 
+FORBIDDEN_CALL_RE = re.compile(r"(?<![A-Za-z0-9_])_?(memcmp|bcmp)(?![A-Za-z0-9_])")
+
+
 def find_objdump() -> list[str]:
     for cand in ("llvm-objdump", "llvm-objdump-22", "llvm-objdump-21", "llvm-objdump-20", "llvm-objdump-19", "llvm-objdump-18"):
         if shutil.which(cand):
-            return [cand, "-d", "--demangle", "--no-show-raw-insn"]
+            return [cand, "-dr", "--demangle", "--no-show-raw-insn"]
     if shutil.which("objdump"):
-        return ["objdump", "-d", "-C", "--no-show-insn"]
+        return ["objdump", "-dr", "-C", "--no-show-raw-insn"]
     raise RuntimeError("neither llvm-objdump nor objdump found in PATH")
 
 
@@ -75,6 +79,7 @@ def audit_rlib(label: str, rlib: Path, objdump_cmd: list[str], arch: str, allow_
     cur_fn: str | None = None
     total_fns = 0
     total_insns = 0
+    total_relocs = 0
     failures: list[str] = []
     eq_fns_seen: set[str] = set()
     allowed_divs = 0
@@ -99,10 +104,16 @@ def audit_rlib(label: str, rlib: Path, objdump_cmd: list[str], arch: str, allow_
         insn = rest.strip()
         if not insn:
             continue
+        if insn.startswith("R_"):
+            total_relocs += 1
+            if FORBIDDEN_CALL_RE.search(insn):
+                failures.append(f"[{label}] forbidden memcmp/bcmp relocation in {cur_fn}: {insn}")
+            continue
+
         total_insns += 1
         mnem = insn.split()[0].lower()
 
-        if "memcmp" in insn or "bcmp" in insn:
+        if FORBIDDEN_CALL_RE.search(insn):
             failures.append(f"[{label}] forbidden memcmp/bcmp in {cur_fn}: {insn}")
 
         if is_div(arch, mnem):
@@ -114,11 +125,14 @@ def audit_rlib(label: str, rlib: Path, objdump_cmd: list[str], arch: str, allow_
         if "secret_keys_equal" in cur_fn and is_cond_branch(arch, mnem):
             failures.append(f"[{label}] conditional branch in {cur_fn}: {insn}")
 
+    if total_relocs == 0:
+        failures.append(f"[{label}] expected ELF relocations in objdump -dr output, found 0")
+
     if "slhdsa-" in label and len(eq_fns_seen) < 3:
         failures.append(f"[{label}] expected >=3 secret_keys_equal symbols, found {len(eq_fns_seen)}")
 
     print(
-        f"[disasm-gate] {label}: {total_fns} fns, {total_insns} insns, "
+        f"[disasm-gate] {label}: {total_fns} fns, {total_insns} insns, {total_relocs} relocs, "
         f"secret_keys_equal={len(eq_fns_seen)}, allowed_parallel_divs={allowed_divs}, "
         f"failures={len(failures)}"
     )

@@ -48,6 +48,19 @@ fn to_int(bytes: &[u8]) -> u64 {
     acc
 }
 
+fn bytes_eq(x: &[u8], y: &[u8]) -> bool {
+    if x.len() != y.len() {
+        return false;
+    }
+    let mut diff: u8 = 0;
+    let mut i = 0;
+    while i < x.len() {
+        diff |= x[i] ^ y[i];
+        i += 1;
+    }
+    diff == 0
+}
+
 fn tag_node<const N: usize>(
     family: u8,
     hp: u32,

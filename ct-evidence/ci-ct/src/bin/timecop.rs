@@ -254,10 +254,41 @@ mod runner {
         }};
     }
 
+    fn log_runtime_features(on_vg: i32) {
+        #[cfg(target_arch = "x86_64")]
+        {
+            let avx2 = std::arch::is_x86_feature_detected!("avx2");
+            let sha = std::arch::is_x86_feature_detected!("sha");
+            let avx512f = std::arch::is_x86_feature_detected!("avx512f");
+            let avx512bw = std::arch::is_x86_feature_detected!("avx512bw");
+            eprintln!(
+                "timecop: hw-features arch=x86_64 avx2={avx2} sha={sha} avx512f={avx512f} avx512bw={avx512bw}"
+            );
+            if on_vg != 0 && (!sha || !avx512f) {
+                eprintln!(
+                    "timecop: note: Valgrind masks unsupported x86_64 CPUID bits (sha={sha}, avx512f={avx512f}); native SIMD/SHA-NI kernels are additionally covered by ci_disasm_gate.py and dudect_ext"
+                );
+            }
+        }
+        #[cfg(target_arch = "aarch64")]
+        {
+            let neon = std::arch::is_aarch64_feature_detected!("neon");
+            let sha2 = std::arch::is_aarch64_feature_detected!("sha2");
+            let sha3 = std::arch::is_aarch64_feature_detected!("sha3");
+            eprintln!("timecop: hw-features arch=aarch64 neon={neon} sha2={sha2} sha3={sha3}");
+            if on_vg != 0 && !sha3 {
+                eprintln!(
+                    "timecop: note: ARMv8.2 SHA-512/SHA-3 hardware dispatch masked under Valgrind; NEON + ARMv8.0 SHA-256 paths remain active and native kernels are covered by ci_disasm_gate.py"
+                );
+            }
+        }
+    }
+
     pub fn run() {
         let mode = std::env::args().nth(1).unwrap_or_else(|| "all".to_string());
         let on_vg = unsafe { tc_running_on_valgrind() };
         eprintln!("timecop: mode={mode} running_on_valgrind={on_vg}");
+        log_runtime_features(on_vg);
 
         match mode.as_str() {
             "control" => {

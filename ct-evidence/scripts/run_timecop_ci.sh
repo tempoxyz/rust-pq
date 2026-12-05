@@ -11,6 +11,16 @@ if [ "$(ulimit -n)" -gt 65536 ] 2>/dev/null; then
     ulimit -n 65536
 fi
 
+emit_ci_error() {
+    local label="$1" reason="$2" log="$3"
+    local excerpt
+    excerpt="$(grep -E 'disInstr|unhandled instruction|SIGILL|Conditional jump|Use of uninitialised|Invalid read|Invalid write|ERROR SUMMARY|timecop:' "$log" | head -n 6 | tr '\n' ' ' | sed 's/  */ /g')"
+    if [ -z "$excerpt" ]; then
+        excerpt="$(tail -n 6 "$log" | tr '\n' ' ' | sed 's/  */ /g')"
+    fi
+    echo "::error title=Timecop failure [$label]::$reason | $excerpt"
+}
+
 run_vg_expect_fail() {
     local label="$1" bin="$2" mode="$3" log="$4"
     set +e
@@ -19,6 +29,7 @@ run_vg_expect_fail() {
     set -e
     if [ "$rc" -ne 42 ]; then
         echo "FAIL: [$label] expected Valgrind exit 42, got $rc" >&2
+        emit_ci_error "$label" "expected Valgrind exit 42, got $rc" "$log"
         cat "$log" >&2
         exit 1
     fi
@@ -27,16 +38,23 @@ run_vg_expect_fail() {
 
 run_vg_expect_clean() {
     local label="$1" bin="$2" log="$3"
-    if ! valgrind --track-origins=yes --error-exitcode=42 "$bin" all >"$log" 2>&1; then
-        echo "FAIL: [$label] Valgrind reported secret-dependent control flow or memory access" >&2
+    set +e
+    valgrind --track-origins=yes --error-exitcode=42 "$bin" all >"$log" 2>&1
+    local rc=$?
+    set -e
+    if [ "$rc" -ne 0 ]; then
+        echo "FAIL: [$label] Valgrind exited with $rc" >&2
+        emit_ci_error "$label" "Valgrind exited with $rc" "$log"
         cat "$log" >&2
         exit 1
     fi
     if ! grep -q "ERROR SUMMARY: 0 errors from 0 contexts" "$log"; then
         echo "FAIL: [$label] missing clean Valgrind error summary" >&2
+        emit_ci_error "$label" "missing clean Valgrind error summary" "$log"
         cat "$log" >&2
         exit 1
     fi
+    grep -E "^timecop: (mode=|hw-features|note:)" "$log" || true
     echo "PASS: [$label] 0 errors from 0 contexts"
 }
 

@@ -13,7 +13,7 @@ facade, decls, lean = construction["facade"], construction["decls"], constructio
 
 
 def linked_caller(target, scratch, crate="rust", *, features="platform-sha2"):
-    cuts = construction["constructor_cuts"]
+    cuts = construction["keygen_cuts"]
     package = facade["extract"](crate, target, "Keygen", scratch, ["crate::cache::keygen_with_cache"], cuts,
                                 features=features)
     if set(decls(package / "Types.lean", "slhdsa")) - set(decls(lean / "Cacheops/Types.lean", "CacheopsRust")):
@@ -28,7 +28,7 @@ def linked_caller(target, scratch, crate="rust", *, features="platform-sha2"):
 
 def replay(target, scratch, *, features="platform-sha2"):
     caller, package = linked_caller(target, scratch, features=features)
-    cuts = construction["constructor_cuts"]
+    cuts = construction["keygen_cuts"]
     if [caller] != decls(lean / "Cachepath/KeygenProgram.lean", "CacheopsRust.cache.generatedKeys"):
         raise ValueError(f"keygen_with_cache differs from the proved caller on {target}")
     checks = ["import Cachepath.Keygen", "open Aeneas Aeneas.Std Result CacheopsRust"]

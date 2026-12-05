@@ -1,0 +1,23 @@
+name: Scan GitHub Actions
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    name: Scan GitHub Actions
+    uses: tempoxyz/gh-actions/.github/workflows/scan-github-actions.yml@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    with:
+      paths: ".github"

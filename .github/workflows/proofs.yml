@@ -14,8 +14,8 @@ concurrency:
 jobs:
   build:
     name: every Lean module builds (${{ matrix.workspace }})
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 360
+    runs-on: depot-ubuntu-latest-32
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
@@ -25,57 +25,92 @@ jobs:
       contents: read
     steps:
       - name: Secure runner
-        uses: tempoxyz/gh-actions/actions/secure-runner@0bc385d1bd6112f7373c419b234dd1ff862948a1 # main
+        uses: tempoxyz/gh-actions/actions/secure-runner@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
 
-      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # main
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Install opam
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes opam
-
-      - name: Cache Aeneas and Charon
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.opam
-            .tools/aeneas
-          key: aeneas-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/setup-aeneas.sh', 'aeneas-patches/rust-pq-fixes.patch') }}
-
-      # The Lean workspaces require the Aeneas Lean library from .tools/aeneas.
-      - name: Build Aeneas and Charon
-        run: ./scripts/setup-aeneas.sh
+      # Lean workspaces only require the Aeneas Lean library from .tools/aeneas
+      # (no OCaml Charon/Aeneas build needed here; translations.yml builds those).
+      - name: Fetch Aeneas Lean library
+        run: ./scripts/setup-aeneas-lean.sh
 
       - name: Install elan
         env:
           ELAN_VERSION: v4.5.0
           # elan publishes no checksums or attestations; the release tarball digest is pinned
           # here and changes together with ELAN_VERSION.
-          ELAN_SHA256: bcbd317af7c5b6a14c55cbaa601045f4bd2513ec36ae38cc0764bd894e270695
+          ELAN_SHA256: 797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4
         run: |
           set -euo pipefail
           curl -sSfL --retry 3 -o "$RUNNER_TEMP/elan.tar.gz" \
-            "https://github.com/leanprover/elan/releases/download/$ELAN_VERSION/elan-aarch64-unknown-linux-gnu.tar.gz"
+            "https://github.com/leanprover/elan/releases/download/$ELAN_VERSION/elan-x86_64-unknown-linux-gnu.tar.gz"
           echo "$ELAN_SHA256  $RUNNER_TEMP/elan.tar.gz" | sha256sum -c
           tar -xzf "$RUNNER_TEMP/elan.tar.gz" -C "$RUNNER_TEMP"
           "$RUNNER_TEMP/elan-init" -y --default-toolchain none --no-modify-path
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
-      - name: Cache Lean builds
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Restore compiled build outputs from main-branch caches only (saves run only on pushes
+      # to main) and exclude .lake/packages/mathlib (fetched by lake exe cache get in ~1 min).
+      - name: Restore Lean build cache
+        id: lake-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            lean/.lake
-            lean-hw/.lake
-          key: lake-${{ matrix.workspace }}-${{ runner.arch }}-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}-${{ github.sha }}
+            ${{ matrix.workspace }}/.lake/build
+            .tools/aeneas/backends/lean/.lake/build
+          key: lake-build-${{ matrix.workspace }}-${{ runner.arch }}-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain', 'aeneas-patches/**') }}-${{ github.sha }}
           restore-keys: |
-            lake-${{ matrix.workspace }}-${{ runner.arch }}-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain') }}-
+            lake-build-${{ matrix.workspace }}-${{ runner.arch }}-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain', 'aeneas-patches/**') }}-
 
       - name: Fetch Mathlib build cache
         working-directory: lean
         run: lake exe cache get
 
       - name: Build every module
-        run: ./scripts/build-all-lean.sh ${{ matrix.workspace }}
+        env:
+          WORKSPACE: ${{ matrix.workspace }}
+        run: ./scripts/build-all-lean.sh "$WORKSPACE"
+
+      - name: Install bubblewrap
+        run: |
+          set -euo pipefail
+          if ! command -v bwrap >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends bubblewrap
+          fi
+          if ! bwrap --ro-bind / / --dev /dev --proc /proc --unshare-all -- /bin/true >/dev/null 2>&1; then
+            if [ ! -f /usr/share/apparmor/extra-profiles/bwrap-userns-restrict ] || ! command -v apparmor_parser >/dev/null 2>&1; then
+              sudo apt-get update -qq
+              sudo apt-get install -y --no-install-recommends apparmor apparmor-profiles
+            fi
+            if [ -f /usr/share/apparmor/extra-profiles/bwrap-userns-restrict ]; then
+              sudo install -m 0644 /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/bwrap-userns-restrict
+              sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
+            fi
+          fi
+          if ! err=$(bwrap --ro-bind / / --dev /dev --proc /proc --unshare-all -- /bin/true 2>&1); then
+            userns=$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null || echo n/a)
+            bwrap_bin=$(command -v bwrap 2>/dev/null || echo missing)
+            aa_enabled=$(sudo aa-status --enabled >/dev/null 2>&1 && echo yes || echo no)
+            msg="bwrap=$bwrap_bin userns=$userns aa=$aa_enabled err=$err"
+            printf '%s\n' "$msg" >&2
+            esc=$(printf '%s' "$msg" | sed 's/%/%25/g' | tr '\r\n' '  ')
+            printf '::error title=bwrap check::%s\n' "$esc"
+            exit 1
+          fi
+
+      - name: Audit axioms, forbidden tokens and tests
+        env:
+          WORKSPACE: ${{ matrix.workspace }}
+        run: ./scripts/check-lean-axioms.sh "$WORKSPACE"
+
+      - name: Save Lean build cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ matrix.workspace }}/.lake/build
+            .tools/aeneas/backends/lean/.lake/build
+          key: lake-build-${{ matrix.workspace }}-${{ runner.arch }}-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain', 'aeneas-patches/**') }}-${{ github.sha }}

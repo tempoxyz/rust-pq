@@ -421,13 +421,12 @@ pub(crate) mod hw {
 #[inline]
 #[must_use]
 pub fn compress(state: &[u64; 8], data: &[u8], off: usize) -> [u64; 8] {
-    assert!(off.saturating_add(128) <= data.len(), "the block runs past the end of the data");
-    let block = array_at::<128>(data, off);
+    let block = data.get(off..).and_then(<[u8]>::first_chunk::<128>).expect("the block runs past the end of the data");
     let mut out = *state;
     #[cfg(target_arch = "x86_64")]
-    stream::remainder(&mut out, core::slice::from_ref(&block));
+    stream::remainder(&mut out, core::slice::from_ref(block));
     #[cfg(not(target_arch = "x86_64"))]
-    sha2_platform::block_api::compress512(&mut out, core::slice::from_ref(&block));
+    sha2_platform::block_api::compress512(&mut out, core::slice::from_ref(block));
     out
 }
 

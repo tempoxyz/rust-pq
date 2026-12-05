@@ -20,11 +20,9 @@ theorem keyBlock {N : Usize} (p : Spec.Params) (hn : p.n = N.val) (sk : Slice U8
   intro a ha
   simp [Spec.block, hn, ha, bytes, List.map_take, List.map_drop]
 
-private theorem differs {N : Usize} (a b : Array U8 N) :
-    core.array.equality.PartialEqArray.ne core.cmp.PartialEqU8 a b ⦃ r => r = !decide (a.val = b.val) ⦄ := by
-  unfold core.array.equality.PartialEqArray.ne
-  step with slhdsa.ht_array_eq_spec a b as ⟨eq,heq⟩
-  simp [heq]
+private theorem util_bytes_eq_spec (x y : Slice U8) :
+    CacheopsRust.util.bytes_eq x y ⦃ r => r = (bytes x.val == bytes y.val) ⦄ :=
+  slhdsa.bytes_eq_spec x y
 
 private theorem setup {N : Usize} (builder : mutation.Builder N) (params : CacheopsRust.params.Params)
     (p : Spec.Params) (hd : params.d.val = p.d) (hp : params.hp.val = p.hp) (pos : 0 < p.d)
@@ -80,12 +78,12 @@ theorem valid {N : Usize} (sha2 shake : mutation.Builder N) (fam : family.HashFa
   have link := matches_key_valid_key c p sk hnSpec bound len key hc
   step with slhdsa.cache.root (alloc.vec.Vec.deref nodes)
     (by rw [vec_deref_len,hnlen]; exact treeSize_pos _) as ⟨actual,ha⟩
-  step with differs actual root as ⟨ne,hsame⟩
-  have heq : actual.val = root.val := by
-    apply slhdsa.ht_bytes_injective
+  step with util_bytes_eq_spec (Array.to_slice actual) (Array.to_slice root) as ⟨same,hsame⟩
+  have hbytes : bytes actual.val = bytes root.val := by
     rw [ha, vec_deref_len, slhdsa.vec_deref_val,hr]
     exact link.1
-  simp only [hsame,heq,decide_true,Bool.not_true,Bool.false_eq_true,↓reduceIte,WP.spec_ok]
+  have hsame_true : same = true := by simpa [Array.val_to_slice, hbytes] using hsame
+  simp only [hsame_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
   exact ⟨c, rfl, hc, rfl, rfl, rfl, link.2⟩
 
 /-- An arbitrary finite sequence of requests to the extracted d-2 lookup/update. -/

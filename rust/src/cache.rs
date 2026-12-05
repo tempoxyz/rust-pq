@@ -25,7 +25,7 @@ use alloc::vec;
 use alloc::vec::Vec;
 use crate::address::{Adrs, FORS_TREE, TREE, WOTS_HASH};
 use crate::params::Params;
-use crate::util::{block, bytes_at, to_int};
+use crate::util::{block, bytes_at, bytes_eq, to_int};
 
 pub use crate::family::HashFamily;
 
@@ -1806,7 +1806,8 @@ impl<const N: usize> TopTreeCache<N> {
             HashFamily::Sha2 => sha2_ops::build_xmss_tree(p.hp, p.d - 1, 0, &sk_seed, &pk_seed),
             HashFamily::Shake => shake_ops::build_xmss_tree(p.hp, p.d - 1, 0, &sk_seed, &pk_seed),
         };
-        if tree_root(&top_tree) != pk_root {
+        let computed_root = tree_root(&top_tree);
+        if !bytes_eq(&computed_root, &pk_root) {
             return None;
         }
         Some(Self {

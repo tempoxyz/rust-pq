@@ -1,39 +1,96 @@
 # Aeneas patches
 
-`scripts/extract.sh`, `scripts/extract-hw.sh` and the Lean proofs need an Aeneas
-with these additions. The base is upstream Aeneas
-`2e3d4488280bb8a95411db81019a7854a784861f`; the same changes are on the branch
-`rust-pq-fixes` of <https://github.com/0xalpharush/aeneas>.
+`scripts/setup-aeneas.sh` and `scripts/setup-aeneas-lean.sh` apply the numbered
+`git format-patch` series in this directory one commit at a time (`git am`) on
+top of upstream Aeneas `2e3d4488280bb8a95411db81019a7854a784861f`.
 
-`rust-pq-fixes.patch` adds:
+Each patch is self-contained (Lean stdlib models, `@[step]`/`@[simp]` specs,
+and its corresponding entries in `src/extract/ExtractBuiltinLean.ml` /
+`src/extract/ExtractBuiltin.ml`) so individual patches can be rebased onto new
+upstream commits, dropped once upstreamed, or cherry-picked cleanly:
 
-- A Lean model of `saturating_mul` for every integer type
-  (`Std/Scalar/SaturatingOps.lean`), registered as a builtin in
-  `src/extract/ExtractBuiltin.ml`, with value lemmas for unsigned
-  `saturating_add` / `saturating_sub` / `saturating_mul`.
-- `TryFrom` models for every unsigned narrowing pair
-  (`Std/Scalar/CoreConvertNum.lean`; upstream has only `u32::try_from(usize)`),
-  each with an `@[step]` spec derived from one generic
-  `core.num.tryFromUScalar.step_spec`.
-- `Debug for TryFromIntError` (`Std/Scalar/Fmt.lean`), a simplistic model like
-  upstream's `Debug` for integers, so that `u32::try_from(x).expect(..)` extracts
-  without an axiom (`Result::expect` takes the error type's `Debug` instance).
-- Lean-only renaming of a local variable whose name equals the leading namespace
-  of an extracted type (`src/extract/ExtractBase.ml`). A Rust parameter
-  `family: HashFamily` in the `family` module otherwise shadows that namespace,
-  and `family.HashFamily.Sha2` stops elaborating; the local becomes `family1`.
+1. `0001-feat-std-checked-shifts-saturating_mul-div_ceil.patch` —
+   `saturating_mul` for all integer types (plus unsigned saturating value
+   lemmas), `checked_shl`/`checked_shr` for all 12 integer types, and
+   `next_multiple_of` for all 6 unsigned integer types.
+2. `0002-feat-std-narrowing-unsigned-TryFrom-and-Debug.patch` —
+   `TryFrom` for every narrowing unsigned integer pair and
+   `Debug for TryFromIntError`.
+3. `0003-feat-std-drop-bool-then_some-Option-Result.patch` —
+   `core::mem::drop`, `bool::then_some`, `Option::{copied, cloned, as_ref,
+   as_mut, and_then, map_or, map_or_else, ok_or_else, unwrap_or_else,
+   unwrap_or_default}`, and `Result::{is_err, ok, err, as_ref, as_mut,
+   and_then, unwrap_or_else, unwrap_or_default}`.
+4. `0004-feat-std-slice-accessors-splits-and-chunks.patch` —
+   `Slice::{first, first_mut, last, last_mut, split_first, split_first_mut,
+   split_last, split_last_mut, split_at_checked, split_at_mut_checked}` and
+   `Slice::{first_chunk, first_chunk_mut, last_chunk, last_chunk_mut,
+   split_first_chunk, split_first_chunk_mut, split_last_chunk,
+   split_last_chunk_mut, as_chunks, as_chunks_mut}`.
+5. `0005-feat-std-Array-map-each_ref-and-each_mut.patch` —
+   `Array::{map, each_ref, each_mut}`.
+6. `0006-feat-std-Vec-slice-clear-truncate-and-pop.patch` —
+   `Vec::{as_slice, as_mut_slice, clear, truncate, pop}`.
+7. `0007-feat-std-Iterator-adapters-and-consumers.patch` —
+   `Iterator` instances for `Zip`, `Rev`, `TakeWhile`, `Map`, `Chain`, `Skip`,
+   `Copied`, and `Cloned`, plus `Iterator::{map, chain, skip, copied, cloned,
+   fold, for_each, sum}`.
+8. `0008-feat-std-slice-range-and-Vec-iterators.patch` —
+   `Slice::{chunks, chunks_mut, chunks_exact_mut}`,
+   `ChunksExactMut::into_remainder`, `IntoIterator` for `&mut [T]`, `&Vec<T>`,
+   and `&mut Vec<T>`, and `DoubleEndedIterator` for `RangeInclusive`,
+   `slice::Iter`, `Chunks`, and `ChunksExact`.
+9. `0009-fix-lean-rename-locals-that-shadow-a-type-namespace.patch` —
+   Lean-only renaming of a local variable whose name equals the leading
+   namespace of an extracted type (`src/extract/ExtractBase.ml`). A Rust
+   parameter `family: HashFamily` in the `family` module otherwise shadows that
+   namespace, and `family.HashFamily.Sha2` stops elaborating; the local becomes
+   `family1`.
 
-## Applying
+### Remaining Aeneas trait-level boundary
 
-`scripts/setup-aeneas.sh` clones Aeneas at that commit into `.tools/aeneas`,
-applies the patch and builds Aeneas and Charon (CI runs the same script).
+Mutable-region iterators (`IterMut`, `ChunksMut`, `ChunksExactMut`) carry an
+extra backward function on `next` and extract cleanly in direct `for` loops,
+while chaining them through generic shared-only `Iterator` adapters (such as
+`slice.iter_mut().enumerate()` or `a.iter_mut().zip(b.iter())`) remains a
+trait-level Aeneas limitation because `Iterator::next` has a single signature.
 
-The patch also contains `src/extract/ExtractBuiltinLean.ml`, which is
-generated from the patched Lean library, so building Aeneas needs no Lean.
-After changing the Lean library, regenerate it and refresh the patch:
+## Applying, rebasing, and updating
+
+`scripts/setup-aeneas.sh` (full OCaml + Charon build) and
+`scripts/setup-aeneas-lean.sh` (Lean library only) clone Aeneas at the pinned
+upstream commit into `.tools/aeneas` and apply `aeneas-patches/[0-9][0-9][0-9][0-9]-*.patch`
+in sorted order via `git am`. Both scripts skip re-applying when the working
+tree is clean and the recorded patch digest matches, and abort if
+`.tools/aeneas` has unexported local edits or extra commits unless `CI` is set
+or `FORCE_RESET=1` is passed.
+
+Each patch includes its own `src/extract/ExtractBuiltinLean.ml` entries so
+building Aeneas does not require Lean.
+
+**Adding or editing a patch:**
 
 ```bash
 cd .tools/aeneas
-(cd backends/lean && lake build && lake exe extract)
-git diff > ../../aeneas-patches/rust-pq-fixes.patch
+# Make changes, update src/extract/ExtractBuiltinLean.ml for that commit
+# (or run (cd backends/lean && lake build && lake exe extract) and stage
+# only the new entries for the commit), then commit:
+git commit -m "feat(std): ..."
+# Re-export the full numbered series:
+rm -f ../../aeneas-patches/[0-9][0-9][0-9][0-9]-*.patch
+git format-patch --no-signature --zero-commit -N \
+  -o ../../aeneas-patches 2e3d4488280bb8a95411db81019a7854a784861f..HEAD
+```
+
+**Rebasing onto a newer upstream Aeneas commit (and dropping upstreamed patches):**
+
+```bash
+cd .tools/aeneas
+git fetch origin
+git rebase --onto <new-rev> 2e3d4488280bb8a95411db81019a7854a784861f
+# Resolve any conflict per commit, then re-export and update rev= in
+# scripts/setup-aeneas.sh and scripts/setup-aeneas-lean.sh:
+rm -f ../../aeneas-patches/[0-9][0-9][0-9][0-9]-*.patch
+git format-patch --no-signature --zero-commit -N \
+  -o ../../aeneas-patches <new-rev>..HEAD
 ```

@@ -34,12 +34,12 @@ def newCache
             let i2 ← p.d - 1#u32
             shake p.hp i2 0#u64 sk_seed pk_seed
         let s := alloc.vec.Vec.deref top_tree
-        let a ← cache.tree_root s
-        let b ←
-          core.array.equality.PartialEqArray.ne core.cmp.PartialEqU8 a pk_root
+        let computed_root ← cache.tree_root s
+        let s1 ← lift (Array.to_slice computed_root)
+        let s2 ← lift (Array.to_slice pk_root)
+        let b ← util.bytes_eq s1 s2
         if b
-        then ok none
-        else
+        then
           ok (some
             {
               family := family1,
@@ -50,5 +50,6 @@ def newCache
               layer_d2 := (alloc.vec.Vec.new (cache.LayerD2Entry N)),
               layer_d2_capacity := 0#usize
             })
+        else ok none
 
 end CacheopsRust.cache.constructor

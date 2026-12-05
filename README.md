@@ -85,7 +85,8 @@ public key, message, public context and signature, for all twelve sets
 
 These proofs cover the default build ([lean](lean)) and the build with the opt-in `hw-sha2` feature ([lean-hw](lean-hw)), which runs SHA-256 and
 SHA-512 on the processor's SHA-256 and SHA-512 instructions. The second proof rests on one thing
-the first does not, a model of those instructions; see [below](#opt-in-hardware-sha-2-hw-sha2).
+the first does not, a model of those instructions; see [below](#opt-in-hardware-sha-2-hw-sha2). The
+`hw-sha2` proofs are of the AArch64 build; its x86-64 SHA-NI backend is differentially tested, not proved.
 
 The proofs use the independent FIPS transcriptions in [lean/Spec](lean/Spec).
 These define SHA-256, SHA-512, SHAKE256 and the SLH-DSA algorithms over lists of
@@ -270,8 +271,13 @@ The AVX-512 SHA-512 WOTS public-key digest theorem covers batches of one through
 
 `cargo build --features hw-sha2` runs SHA-256 on the ARMv8 SHA-256 instructions and SHA-512 on
 the ARMv8.2 SHA-512 instructions (FEAT_SHA512), each when the CPU has them (two separate run-time
-tests). It is off by default, and AArch64 only so far: on other architectures, or on a CPU
-without the instructions, the portable code runs.
+tests). It is off by default. On x86-64 (without `platform-sha2`) it runs SHA-256 compression and
+whole-message hashing (H_msg, PRF_msg, prehash digests) on the SHA extensions (`sha`, `ssse3`,
+`sse4.1`, tested once at run time); SHA-512 and the hash chains stay portable there. That backend,
+module `hw_x86` of [rust/src/sha256.rs](rust/src/sha256.rs), is not part of the translation below,
+which is extracted on AArch64: it is checked against the portable code and the `sha2` crate by
+`tests/compress.rs`, not by the proofs. `--cfg slhdsa_portable_sha256` turns it off. On other
+architectures, or on a CPU without the instructions, the portable code runs.
 
 **What is proved.** The backends, modules `hw` of [rust/src/sha256.rs](rust/src/sha256.rs) and
 [rust/src/sha512.rs](rust/src/sha512.rs), have two layers each:

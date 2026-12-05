@@ -46,3 +46,8 @@ proptest = "1"
 [[bench]]
 name = "platforms"
 harness = false
+
+[lints.rust]
+# `--cfg slhdsa_portable_sha256` turns off the x86-64 SHA-NI backend of `hw-sha2`
+# (to test the portable fallback on a CPU that has the instructions).
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(slhdsa_portable_sha256)"] }

@@ -325,3 +325,78 @@ fn continued_hashes_match_at_block_and_padding_boundaries() {
                    Sha512::digest(&bytes[..end]).as_slice(), "SHA-512, length {end}");
     }
 }
+
+
+/// SHA-256 of whole messages (the path of H_msg, PRF_msg and the prehash
+/// digests) against the portable compression function and against the
+/// `sha2` crate, on long and odd-length messages: with `hw-sha2` on an
+/// x86-64 CPU with the SHA extensions this compares the SHA-NI backend with
+/// the portable code.
+#[test]
+fn message_hash_matches_portable_and_reference() {
+    use sha2::{Digest, Sha256};
+    fn portable(msg: &[u8]) -> [u8; 32] {
+        let mut st = slhdsa::sha256::H0;
+        let mut p = msg.to_vec();
+        p.push(0x80);
+        while p.len() % 64 != 56 {
+            p.push(0);
+        }
+        p.extend_from_slice(&((msg.len() as u64) * 8).to_be_bytes());
+        for off in (0..p.len()).step_by(64) {
+            st = slhdsa::sha256::compress_portable(&st, &p, off);
+        }
+        slhdsa::sha256::digest(&st)
+    }
+    let mut bytes = vec![0u8; (1 << 20) + 129];
+    Rng(0x4d53_4748).fill(&mut bytes);
+    let lengths = (0..=300)
+        .chain([511, 512, 1023, 1024, 1025, 4097, 65_535, 65_536, 65_537, 65_536 + 33, (1 << 20) - 1, 1 << 20, (1 << 20) + 129]);
+    for len in lengths {
+        let msg = &bytes[..len];
+        let got = slhdsa::sha256::sha256(msg);
+        assert_eq!(got, portable(msg), "against portable, length {len}");
+        assert_eq!(got.as_slice(), Sha256::digest(msg).as_slice(), "against sha2, length {len}");
+        // Continued from a non-initial state, as H_msg and PRF_msg do.
+        if len >= 64 {
+            let st = slhdsa::sha256::compress(&slhdsa::sha256::H0, msg, 0);
+            assert_eq!(slhdsa::sha256::sha256_from(&st, 64, &msg[64..]), got, "continued, length {len}");
+        }
+    }
+    // FIPS 180-4 known answers.
+    assert_eq!(hex::encode(slhdsa::sha256::sha256(b"abc")),
+               "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    assert_eq!(hex::encode(slhdsa::sha256::sha256(&vec![b'a'; 1_000_000])),
+               "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0");
+}
+
+/// Single-block compression through the dispatch against the portable code
+/// at every offset of a buffer, on random states.
+#[test]
+fn compress_matches_portable_at_offsets() {
+    let mut rng = Rng(0x4f46_4653);
+    let mut data = [0u8; 64 * 3 + 7];
+    for case in 0..20_000u32 {
+        let mut state = [0u32; 8];
+        for s in state.iter_mut() {
+            *s = rng.next() as u32;
+        }
+        rng.fill(&mut data);
+        let off = (case as usize) % (data.len() - 63);
+        assert_eq!(slhdsa::sha256::compress(&state, &data, off),
+                   slhdsa::sha256::compress_portable(&state, &data, off), "case {case}");
+    }
+}
+
+/// With `hw-sha2` on x86-64 (without `platform-sha2`), the SHA-NI backend
+/// must be in use exactly when the CPU has the instructions, unless the build
+/// turned it off with `--cfg slhdsa_portable_sha256`.
+#[cfg(all(feature = "hw-sha2", not(feature = "platform-sha2"), target_arch = "x86_64", target_feature = "sse2"))]
+#[test]
+fn x86_sha_backend_is_active_where_the_cpu_has_it() {
+    let cpu_has_it = std::arch::is_x86_feature_detected!("sha")
+        && std::arch::is_x86_feature_detected!("ssse3")
+        && std::arch::is_x86_feature_detected!("sse4.1");
+    assert_eq!(slhdsa::sha256::hw_active(), cpu_has_it && !cfg!(slhdsa_portable_sha256));
+}
+

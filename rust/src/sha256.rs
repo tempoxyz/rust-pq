@@ -47,14 +47,20 @@ fn schedule(data: &[u8], off: usize) -> [u32; 64] {
 
 /// The SHA-256 compression function on the block at `data[off..off + 64]`.
 /// With the opt-in `hw-sha2` feature, on a CPU that has the ARMv8 SHA-256
-/// instructions, the result comes from [`hw`]; otherwise from
-/// [`compress_portable`].
+/// instructions (or on x86-64 the SHA extensions), the result comes from
+/// [`hw`] (or `hw_x86`); otherwise from [`compress_portable`].
 #[cfg(not(all(feature = "platform-sha2", target_arch = "x86_64", target_feature = "sse2")))]
 #[inline]
 pub fn compress(state: &[u32; 8], data: &[u8], off: usize) -> [u32; 8] {
     #[cfg(all(feature = "hw-sha2", target_arch = "aarch64", target_endian = "little"))]
     {
         if let Some(out) = hw::compress(state, data, off) {
+            return out;
+        }
+    }
+    #[cfg(all(feature = "hw-sha2", target_arch = "x86_64", target_feature = "sse2", not(feature = "platform-sha2")))]
+    {
+        if let Some(out) = hw_x86::compress(state, data, off) {
             return out;
         }
     }
@@ -146,6 +152,12 @@ pub fn digest(state: &[u32; 8]) -> [u8; 32] {
 /// (under 64 bytes) is copied, together with the padding.
 #[cfg(not(all(feature = "platform-sha2", any(all(target_arch = "x86_64", target_feature = "sse2"), all(target_arch = "aarch64", target_endian = "little")))))]
 pub fn sha256_from(state: &[u32; 8], pre: usize, msg: &[u8]) -> [u8; 32] {
+    #[cfg(all(feature = "hw-sha2", target_arch = "x86_64", target_feature = "sse2", not(feature = "platform-sha2")))]
+    {
+        if let Some(d) = hw_x86::sha256_from(state, pre, msg) {
+            return d;
+        }
+    }
     let mut st = *state;
     let mut off = 0;
     while off + 64 <= msg.len() {
@@ -182,18 +194,23 @@ pub fn hmac_sha256(key: &[u8], msg: &[u8]) -> [u8; 32] {
     sha256(&outer)
 }
 
-/// Whether the crate's Arm SHA-256 instruction backend is active.
+/// Whether the crate's SHA-256 instruction backend is active: the Arm
+/// backend on AArch64, the SHA-NI backend on x86-64.
 ///
 /// With `platform-sha2` on x86-64, RustCrypto selects its backend
-/// internally. This Arm-specific probe returns false there regardless
-/// of RustCrypto's selection.
+/// internally. This probe returns false there regardless of RustCrypto's
+/// selection.
 #[cfg(feature = "hw-sha2")]
 pub fn hw_active() -> bool {
     #[cfg(all(target_arch = "aarch64", target_endian = "little"))]
     {
         hw::arm::available()
     }
-    #[cfg(not(all(target_arch = "aarch64", target_endian = "little")))]
+    #[cfg(all(feature = "hw-sha2", target_arch = "x86_64", target_feature = "sse2", not(feature = "platform-sha2")))]
+    {
+        hw_x86::available()
+    }
+    #[cfg(not(any(all(target_arch = "aarch64", target_endian = "little"), all(feature = "hw-sha2", target_arch = "x86_64", target_feature = "sse2", not(feature = "platform-sha2")))))]
     {
         false
     }
@@ -1063,3 +1080,7 @@ mod stream;
 #[cfg(all(feature = "platform-sha2", target_arch = "aarch64", target_endian = "little"))]
 #[allow(unsafe_code)]
 pub(crate) mod arm_wide;
+
+#[cfg(all(feature = "hw-sha2", target_arch = "x86_64", target_feature = "sse2", not(feature = "platform-sha2")))]
+#[allow(unsafe_code)]
+mod hw_x86;

@@ -66,6 +66,7 @@ import Ideal.Sha.Instantiate
 import Ideal.Sha.Shape
 import Ideal.Inst.ItsrNumeric
 import Ideal.ComposeItsr
+import Ideal.ComposeItsrMU
 import Ideal.ComposeNumeric
 import Ideal.Games.ItsrFine
 import Ideal.Inst.ItsrFine128

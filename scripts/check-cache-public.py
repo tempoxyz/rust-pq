@@ -28,7 +28,7 @@ CUTS = tuple("crate::" + name for name in (
 EXTERNALS = {"cache.sha2_ops.sign_from_digest", "cache.shake_ops.sign_from_digest",
              "cache.lookup_cached_index", "shake256.Sponge.absorb",
              "shake256.Sponge.finish", "shake256.Sponge.new", "slh.message.randomizer",
-             "slh.message.digest", "hash.h_msg", "hash.prf_msg", "alloc.vec.Vec.as_slice", "alloc.vec.Vec.remove",
+             "slh.message.digest", "hash.h_msg", "hash.prf_msg", "cache.tree_root", "alloc.vec.Vec.remove",
              "alloc.vec.Vec.pop", "cache.find_cached_index", "cache.sha2_ops.build_xmss_tree",
              "cache.shake_ops.build_xmss_tree"}
 
@@ -260,7 +260,8 @@ def negative_control():
 
 
 if __name__ == "__main__":
-    shared["facade"]["run"](["lake", "build", "Cachepath.PlatformPortable", "Cachepath.RawProgram"], LEAN)
+    shared["facade"]["run"](["lake", "build", "Cachepath.PlatformPortable", "Cachepath.RawProgram",
+                             "Cachepath.FaultPublicMut"], LEAN)
     for target in (*shared["facade"]["TARGETS"], *shared["facade"]["PORTABLE_TARGETS"]):
         with tempfile.TemporaryDirectory() as tmp:
             check(target, Path(tmp))
@@ -270,5 +271,15 @@ if __name__ == "__main__":
         "CacheopsRust.Public.shake_digest_spec", "CacheopsRust.Public.sha2_digest_spec",
         "CacheopsRust.Public.sign_cached_mut_spec", "CacheopsRust.Public.sign_deterministic_cached_mut_spec",
         "CacheopsRust.Public.sign_cached_spec", "CacheopsRust.Public.sign_deterministic_cached_spec",
+    ])
+    # Stored-value fault theorems for the same public entry points.
+    shared["facade"]["audit_theorems"]("Cachepath.FaultPublicMut", [
+        "CacheopsRust.Public.sign_cached_stored_fault",
+        "CacheopsRust.Public.sign_deterministic_cached_stored_fault",
+        "CacheopsRust.Public.sign_cached_stored_fault_shake",
+        "CacheopsRust.Public.sign_deterministic_cached_stored_fault_shake",
+        "CacheopsRust.Public.sign_cached_mut_stored_fault",
+        "CacheopsRust.Public.sign_deterministic_cached_mut_stored_fault",
+        "CacheopsRust.Public.StoredFault.of_valid",
     ])
     negative_control()

@@ -40,6 +40,20 @@ pub enum HashFamily {
 struct LayerD2Entry<const N: usize> {
     tree_index: u64,
     nodes: Vec<[u8; N]>,
+    // Copy of the root taken when the tree was built. The root is the only cached
+    // value a WOTS+ key signs, so it is compared against this copy on every hit.
+    root: [u8; N],
+}
+
+// A hit is usable only while the stored root still equals its copy. A mismatch means
+// one of the two changed after the build, and the caller recomputes the layer.
+#[inline]
+fn intact_nodes<const N: usize>(entry: &LayerD2Entry<N>) -> Option<&[[u8; N]]> {
+    if tree_root(&entry.nodes) == entry.root {
+        Some(&entry.nodes)
+    } else {
+        None
+    }
 }
 
 // Shared by immutable cache misses and the mutable move-to-front path.
@@ -1879,9 +1893,11 @@ impl<const N: usize> TopTreeCache<N> {
                     shake_ops::build_xmss_tree(p.hp, p.d - 2, tree_idx, &sk_seed, &pk_seed)
                 }
             };
+            let root = tree_root(&nodes);
             entries.push(LayerD2Entry {
                 tree_index: tree_idx,
                 nodes,
+                root,
             });
         }
         self.layer_d2 = entries;
@@ -1951,7 +1967,10 @@ impl<const N: usize> TopTreeCache<N> {
     }
 
     fn lookup_d2(&self, tree_d2: u64) -> Option<&[[u8; N]]> {
-        lookup_cached_index(&self.layer_d2, tree_d2).map(|pos| self.layer_d2[pos].nodes.as_slice())
+        match lookup_cached_index(&self.layer_d2, tree_d2) {
+            Some(pos) => intact_nodes(&self.layer_d2[pos]),
+            None => None,
+        }
     }
 
     #[inline]
@@ -1994,11 +2013,13 @@ impl<const N: usize> TopTreeCache<N> {
         if self.layer_d2.len() >= self.layer_d2_capacity {
             self.layer_d2.pop();
         }
+        let root = tree_root(&nodes);
         self.layer_d2.insert(
             0,
             LayerD2Entry {
                 tree_index: tree_d2,
                 nodes,
+                root,
             },
         );
         Some(&self.layer_d2[0].nodes)
@@ -2470,4 +2491,78 @@ fn lookup_cached_index<const N: usize>(entries: &[LayerD2Entry<N>], tree_d2: u64
         return Some(idx);
     }
     find_cached_index(entries, tree_d2)
+}
+
+#[cfg(test)]
+mod stored_root_fault_tests {
+    use super::*;
+
+    macro_rules! stored_root_faults {
+        ($($name:ident, $set:ident;)*) => {$(
+            #[test]
+            fn $name() {
+                use crate::$set as base;
+                use crate::$set::params::{PK_BYTES, SEED_BYTES, SK_BYTES};
+                use super::$set as c;
+
+                let seeds = [0x5au8; SEED_BYTES];
+                let mut sk = [0u8; SK_BYTES];
+                let mut pk = [0u8; PK_BYTES];
+                let clean = c::keygen_with_cache(&seeds, &mut sk, &mut pk);
+                let messages: [&[u8]; 4] = [b"alpha", b"beta", b"gamma", b"delta"];
+
+                // Precomputed layer: flip one bit of every stored root, then of every copy.
+                let mut full = clean.clone();
+                c::precompute_layer_d2(&mut full, &sk);
+                for damage_copy in [false, true] {
+                    let mut hit = full.clone();
+                    for entry in hit.layer_d2.iter_mut() {
+                        if damage_copy {
+                            entry.root[0] ^= 1;
+                        } else {
+                            let last = entry.nodes.len() - 1;
+                            entry.nodes[last][0] ^= 1;
+                        }
+                    }
+                    for m in messages {
+                        let want = base::api::sign_deterministic(m, b"fault", &sk).unwrap();
+                        // Immutable path: the damaged entry is skipped.
+                        let got = c::sign_deterministic_cached(m, b"fault", &sk, &hit).unwrap();
+                        assert_eq!(got, want);
+                        // Mutable path: the damaged entry stays but is never used.
+                        let mut repaired = hit.clone();
+                        let got =
+                            c::sign_deterministic_cached_mut(m, b"fault", &sk, &mut repaired)
+                                .unwrap();
+                        assert_eq!(got, want);
+                        let again =
+                            c::sign_deterministic_cached_mut(m, b"fault", &sk, &mut repaired)
+                                .unwrap();
+                        assert_eq!(again, want);
+                        assert_eq!(repaired.layer_d2.len(), hit.layer_d2.len());
+                    }
+                }
+
+                // MRU layer: populate, damage the stored root, sign the same message again.
+                let mut mru = clean.clone().with_layer_d2_capacity(2);
+                for m in messages {
+                    let want = base::api::sign_deterministic(m, b"fault", &sk).unwrap();
+                    let first = c::sign_deterministic_cached_mut(m, b"fault", &sk, &mut mru).unwrap();
+                    assert_eq!(first, want);
+                    let last = mru.layer_d2[0].nodes.len() - 1;
+                    mru.layer_d2[0].nodes[last][0] ^= 0x80;
+                    let second = c::sign_deterministic_cached_mut(m, b"fault", &sk, &mut mru).unwrap();
+                    assert_eq!(second, want);
+                    assert!(mru.layer_d2.len() <= 2);
+                }
+            }
+        )*};
+    }
+
+    stored_root_faults! {
+        sha2_128f_stored_root, sha2_128f;
+        shake_128f_stored_root, shake_128f;
+        sha2_192f_stored_root, sha2_192f;
+        shake_256f_stored_root, shake_256f;
+    }
 }

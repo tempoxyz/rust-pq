@@ -41,13 +41,14 @@ inductive cache.HashFamily where
 | Shake : cache.HashFamily
 
 /-- [slhdsa::cache::LayerD2Entry]
-    Source: 'src/cache.rs', lines 40:0-43:1 -/
+    Source: 'src/cache.rs', lines 40:0-46:1 -/
 structure cache.LayerD2Entry (N : Std.Usize) where
   tree_index : Std.U64
   nodes : alloc.vec.Vec (Array Std.U8 N)
+  root : Array Std.U8 N
 
 /-- [slhdsa::cache::TopTreeCache]
-    Source: 'src/cache.rs', lines 64:0-77:1
+    Source: 'src/cache.rs', lines 78:0-91:1
     Visibility: public -/
 structure cache.TopTreeCache (N : Std.Usize) where
   family : cache.HashFamily
@@ -77,11 +78,5 @@ structure hash.Seed (N : Std.Usize) where
   pk_seed : Array Std.U8 N
   state : Array Std.U32 8#usize
   state512 : Array Std.U64 8#usize
-
-/-- [slhdsa::cache::{slhdsa::cache::TopTreeCache<N>}::lookup_d2::{closure}]
-    Source: 'src/cache.rs', lines 1954:57-1954:98 -/
-@[reducible]
-def cache.TopTreeCache.lookup_d2.closure (N : Std.Usize) :=
-  cache.TopTreeCache N
 
 end CacheopsRust

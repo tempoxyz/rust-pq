@@ -301,6 +301,9 @@ name = "Cachepath"
 name = "Cachesearch"
 
 [[lean_lib]]
+name = "Cacheintact"
+
+[[lean_lib]]
 name = "Cacheops"
 
 [[lean_lib]]

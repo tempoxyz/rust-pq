@@ -68,7 +68,7 @@ macro_rules! sign_digest {
             return sig;
         }
         let sig_fors = fors_sign::<$N>($p, md, &$sk_seed, &seed, adrs);
-        let pk_fors = fors_pk_from_sig::<$N>($p, &sig_fors, md, &seed, adrs);
+        let pk_fors = fors_pk_from_sig::<$N>($p, &sig_fors, md, &seed, adrs); #[cfg(all(feature = "ct-declassify", not(target_os = "none")))] crate::ct_declassify::public(&pk_fors);
         let sig_ht = ht_sign::<$N>($p, &pk_fors, &$sk_seed, &seed, idx_tree, idx_leaf);
         let mut sig: Vec<u8> = Vec::new();
         sig.extend_from_slice(&$r);
@@ -97,7 +97,7 @@ pub fn slh_sign_internal<const N: usize>(p: &Params, m: &[u8], sk: &[u8], addrnd
     let sk_prf = block::<N>(sk, 1);
     let pk_seed = block::<N>(sk, 2);
     let pk_root = block::<N>(sk, 3);
-    let r = prf_msg::<N>(&sk_prf, addrnd, m);
+    let r = prf_msg::<N>(&sk_prf, addrnd, m); #[cfg(all(feature = "ct-declassify", not(target_os = "none")))] crate::ct_declassify::public(&r);
     let digest = h_msg::<N>(p, &r, &pk_seed, &pk_root, m);
     sign_digest!(N, p, sk_seed, pk_seed, r, digest)
 }

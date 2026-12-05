@@ -352,6 +352,17 @@ fn dispatch<F: Fn() + Sync>(pool: &Pool, n_workers: usize, scrub: bool, f: &F) {
     // `_guard` drops here, joining all `n_workers` workers and releasing `busy`.
 }
 
+/// Public thread-pool chunk sizing for leaf generation.
+///
+/// Kept out-of-line so integer division for public scheduling arithmetic stays
+/// isolated in this helper rather than inside XMSS tree builders.
+#[inline(never)]
+pub(crate) fn leaf_chunk_layout(num_leaves: usize, workers: usize) -> (usize, usize) {
+    let chunk = (num_leaves / (workers * 4)).max(4);
+    let num_chunks = (num_leaves + chunk - 1) / chunk;
+    (chunk, num_chunks)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

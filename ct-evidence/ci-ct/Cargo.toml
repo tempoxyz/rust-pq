@@ -9,7 +9,7 @@ publish = false
 
 [features]
 default = []
-valgrind = []
+valgrind = ["slhdsa/ct-declassify"]
 hw-sha2 = ["slhdsa/hw-sha2", "slh_dsa/hw-sha2"]
 platform-sha2 = ["hw-sha2", "slhdsa/platform-sha2", "slh_dsa/platform-sha2"]
 parallel = ["platform-sha2", "slhdsa/parallel", "slh_dsa/parallel"]

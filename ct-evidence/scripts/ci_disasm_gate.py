@@ -34,9 +34,12 @@ X86_COND_BRANCH = {
 }
 
 PARALLEL_DIV_ALLOWLIST = (
-    "slhdsa::cache::sha2_ops::build_xmss_tree",
-    "slhdsa::cache::shake_ops::build_xmss_tree",
+    "slhdsa::pool::leaf_chunk_layout",
 )
+MAX_PARALLEL_ALLOWED_DIVS = 4
+
+COMPAT_PROBE_PREFIX = "probe_compat_signing_key_eq_"
+EXPECTED_COMPAT_PROBES = 12
 
 
 FORBIDDEN_CALL_RE = re.compile(r"(?<![A-Za-z0-9_])_?(memcmp|bcmp)(?![A-Za-z0-9_])")
@@ -72,6 +75,17 @@ def build_rlib(crate_dir: Path, rlib_name: str, features: list[str], target_dir:
     if not rlib.exists():
         raise FileNotFoundError(f"expected rlib not found: {rlib}")
     return rlib
+
+
+def build_bin(crate_dir: Path, bin_name: str, features: list[str], target_dir: Path) -> Path:
+    cmd = [CARGO, "build", "--release", "--locked", "--bin", bin_name, "--target-dir", str(target_dir)]
+    if features:
+        cmd.extend(["--features", ",".join(features)])
+    subprocess.run(cmd, cwd=crate_dir, check=True)
+    binary = target_dir / "release" / bin_name
+    if not binary.exists():
+        raise FileNotFoundError(f"expected binary not found: {binary}")
+    return binary
 
 
 def audit_rlib(label: str, rlib: Path, objdump_cmd: list[str], arch: str, allow_parallel_div: bool) -> list[str]:
@@ -128,6 +142,11 @@ def audit_rlib(label: str, rlib: Path, objdump_cmd: list[str], arch: str, allow_
     if total_relocs == 0:
         failures.append(f"[{label}] expected ELF relocations in objdump -dr output, found 0")
 
+    if allow_parallel_div and allowed_divs > MAX_PARALLEL_ALLOWED_DIVS:
+        failures.append(
+            f"[{label}] allowed parallel divisions ({allowed_divs}) exceeded cap ({MAX_PARALLEL_ALLOWED_DIVS})"
+        )
+
     if "slhdsa-" in label and len(eq_fns_seen) < 3:
         failures.append(f"[{label}] expected >=3 secret_keys_equal symbols, found {len(eq_fns_seen)}")
 
@@ -135,6 +154,91 @@ def audit_rlib(label: str, rlib: Path, objdump_cmd: list[str], arch: str, allow_
         f"[disasm-gate] {label}: {total_fns} fns, {total_insns} insns, {total_relocs} relocs, "
         f"secret_keys_equal={len(eq_fns_seen)}, allowed_parallel_divs={allowed_divs}, "
         f"failures={len(failures)}"
+    )
+    return failures
+
+
+def audit_compat_eq_probe(label: str, binary: Path, objdump_cmd: list[str], arch: str) -> list[str]:
+    # Resolve all 12 probe symbols via the symbol table first so merged
+    # identical-code aliases (for equal key sizes 64/96/128 bytes) are all
+    # accounted for and their exact machine-code blocks are audited.
+    sym_out = subprocess.check_output([objdump_cmd[0], "-t", str(binary)], text=True, errors="replace")
+    probe_addrs: dict[str, int] = {}
+    for line in sym_out.splitlines():
+        parts = line.split()
+        if not parts:
+            continue
+        name = parts[-1]
+        if name.startswith(COMPAT_PROBE_PREFIX):
+            try:
+                probe_addrs[name] = int(parts[0], 16)
+            except ValueError:
+                continue
+
+    target_addrs = set(probe_addrs.values())
+    audited_addrs: set[int] = set()
+    cmd = [arg.replace("-dr", "-d") for arg in objdump_cmd]
+    out = subprocess.check_output([*cmd, str(binary)], text=True, errors="replace")
+    cur_fn: str | None = None
+    in_target = False
+    inspected_insns = 0
+    failures: list[str] = []
+
+    for line in out.splitlines():
+        if line.endswith(">:") and " <" in line:
+            addr_str, rest = line.split(" <", 1)
+            cur_fn = rest[:-2]
+            try:
+                fn_addr = int(addr_str.strip(), 16)
+            except ValueError:
+                fn_addr = -1
+            is_probe = cur_fn.startswith(COMPAT_PROBE_PREFIX) or fn_addr in target_addrs
+            is_compat_eq = (
+                "SigningKey" in cur_fn
+                and "PartialEq" in cur_fn
+                and "::eq" in cur_fn
+            )
+            in_target = is_probe or is_compat_eq
+            if fn_addr in target_addrs:
+                audited_addrs.add(fn_addr)
+            continue
+        if not in_target or not cur_fn:
+            continue
+        s = line.lstrip()
+        if not s or ":" not in s:
+            continue
+        addr, rest = s.split(":", 1)
+        try:
+            int(addr, 16)
+        except ValueError:
+            continue
+        insn = rest.strip()
+        if not insn:
+            continue
+
+        inspected_insns += 1
+        mnem = insn.split()[0].lower()
+
+        if FORBIDDEN_CALL_RE.search(insn):
+            failures.append(f"[{label}] forbidden memcmp/bcmp in {cur_fn}: {insn}")
+        if is_div(arch, mnem):
+            failures.append(f"[{label}] forbidden integer division in {cur_fn}: {insn}")
+        if is_cond_branch(arch, mnem):
+            failures.append(f"[{label}] conditional branch in {cur_fn}: {insn}")
+
+    if len(probe_addrs) != EXPECTED_COMPAT_PROBES:
+        failures.append(
+            f"[{label}] expected {EXPECTED_COMPAT_PROBES} {COMPAT_PROBE_PREFIX}* symbols, found {len(probe_addrs)}"
+        )
+    if audited_addrs != target_addrs:
+        failures.append(
+            f"[{label}] audited {len(audited_addrs)}/{len(target_addrs)} compat probe code blocks"
+        )
+
+    print(
+        f"[disasm-gate] {label}: compat_eq_probes={len(probe_addrs)} "
+        f"({len(audited_addrs)} distinct code blocks), "
+        f"inspected_insns={inspected_insns}, failures={len(failures)}"
     )
     return failures
 
@@ -158,6 +262,14 @@ def main() -> int:
         for label, crate_dir, rlib_name, features, allow_par_div in targets:
             rlib = build_rlib(crate_dir, rlib_name, features, tmp_path / label)
             all_failures.extend(audit_rlib(label, rlib, objdump_cmd, arch, allow_par_div))
+
+        probe_bin = build_bin(
+            ROOT / "ct-evidence/ci-ct",
+            "compat_eq_probe",
+            ["platform-sha2"],
+            tmp_path / "compat-eq-probe",
+        )
+        all_failures.extend(audit_compat_eq_probe("compat-eq-probe", probe_bin, objdump_cmd, arch))
 
     if all_failures:
         print("FAILURES:", file=sys.stderr)

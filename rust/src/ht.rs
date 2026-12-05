@@ -23,7 +23,7 @@ pub fn ht_sign<const N: usize>(
     while j < p.d {
         let adrs = Adrs::new().with_layer(j).with_tree(tree);
         let s = xmss_sign::<N>(p, &root, sk_seed, leaf, seed, adrs);
-        root = next_message(p, j, leaf, &s, &root, seed, adrs);
+        root = next_message(p, j, leaf, &s, &root, seed, adrs); #[cfg(all(feature = "ct-declassify", not(target_os = "none")))] crate::ct_declassify::public(&root);
         sig.extend_from_slice(&s);
         leaf = (tree & ((1u64 << p.hp) - 1)) as u32;
         tree >>= p.hp;

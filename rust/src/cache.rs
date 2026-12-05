@@ -137,17 +137,11 @@ fn with_pure_context(m: &[u8], ctx: &[u8]) -> Vec<u8> {
 mod sha2_ops {
     use super::*;
     use crate::fors::{fors_pk_from_sig, fors_sign};
-    #[cfg(all(feature = "parallel", not(target_os = "none")))]
-    use crate::fors::{fors_node, fors_sk_gen};
     use crate::hash::{h_msg, prf_msg, seed_ctx};
     #[cfg(all(feature = "parallel", not(target_os = "none")))]
     use crate::hash::Seed;
-    #[cfg(all(feature = "parallel", not(target_os = "none")))]
-    use crate::util::base_2b;
     use crate::wots::{wots_pk_gen, wots_sign};
     use crate::xmss::{hash2, xmss_pk_from_sig, xmss_sign};
-    #[cfg(all(feature = "parallel", not(target_os = "none")))]
-    use crate::xmss::xmss_node;
     /// Zero-copy `PRF_msg` and `H_msg` for pure signing with long messages (`m.len() >= 1024`).
     pub(super) fn pure_digest<const N: usize>(
         p: &Params,
@@ -275,6 +269,26 @@ mod sha2_ops {
         true
     }
 
+    /// One XMSS signature and the root it authenticates. Trees of at most 16
+    /// leaves are built whole where the 16-lane kernel is present, so the root
+    /// is read from the tree; otherwise it is recomputed from the signature.
+    fn xmss_sign_root<const N: usize>(
+        p: &Params,
+        m: &[u8; N],
+        sk_seed: &[u8; N],
+        idx: u32,
+        seed: &crate::hash::Seed<N>,
+        adrs: Adrs,
+    ) -> (Vec<u8>, [u8; N]) {
+        #[cfg(all(target_arch = "x86_64", target_feature = "sse2"))]
+        if let Some(signed) = crate::xmss::sign_tree::<N>(p, m, sk_seed, idx, seed, adrs) {
+            return signed;
+        }
+        let s = xmss_sign::<N>(p, m, sk_seed, idx, seed, adrs);
+        let root = xmss_pk_from_sig::<N>(p, idx, &s, m, seed, adrs);
+        (s, root)
+    }
+
     pub(super) fn sign_from_digest<const N: usize>(
         p: &Params,
         sk_seed: &[u8; N],
@@ -343,13 +357,13 @@ mod sha2_ops {
                     append_auth_path(d2_tree, p.hp, leaf, &mut sig);
                     root = tree_root(d2_tree);
                 } else {
-                    let s = xmss_sign::<N>(p, &root, sk_seed, leaf, &seed, adrs);
-                    root = xmss_pk_from_sig::<N>(p, leaf, &s, &root, &seed, adrs);
+                    let (s, next) = xmss_sign_root::<N>(p, &root, sk_seed, leaf, &seed, adrs);
+                    root = next;
                     sig.extend_from_slice(&s);
                 }
             } else {
-                let s = xmss_sign::<N>(p, &root, sk_seed, leaf, &seed, adrs);
-                root = xmss_pk_from_sig::<N>(p, leaf, &s, &root, &seed, adrs);
+                let (s, next) = xmss_sign_root::<N>(p, &root, sk_seed, leaf, &seed, adrs);
+                root = next;
                 sig.extend_from_slice(&s);
             }
             leaf = (tree & ((1u64 << p.hp) - 1)) as u32;
@@ -367,143 +381,20 @@ mod sha2_ops {
         seed: &Seed<N>,
         fors_adrs: Adrs,
         r: &[u8; N],
-        mut tree: u64,
-        mut leaf: u32,
+        tree: u64,
+        leaf: u32,
         top_tree: &[[u8; N]],
         layer_d2_hit: Option<&[[u8; N]]>,
     ) -> Option<Vec<u8>> {
-        use core::sync::atomic::{AtomicUsize, Ordering};
-        use std::sync::OnceLock;
-
-        let cached_layers = if layer_d2_hit.is_some() && p.d >= 2 { 2 } else { 1 };
-        let active_layers = (p.d as usize).saturating_sub(cached_layers);
-        let workers = crate::pool::available_threads();
-        if workers < 2 || p.hp == 0 {
-            return None;
+        // The plain parallel signer, with the stored trees in place of the top layers.
+        match layer_d2_hit {
+            Some(d2_tree) if p.d >= 2 => crate::slh::sign_parallel_stored(
+                p, md, sk_seed, seed, fors_adrs, r, tree, leaf, &[d2_tree, top_tree],
+            ),
+            _ => crate::slh::sign_parallel_stored(
+                p, md, sk_seed, seed, fors_adrs, r, tree, leaf, &[top_tree],
+            ),
         }
-
-        let mut layers = Vec::with_capacity(p.d as usize);
-        for j in 0..p.d {
-            layers.push((Adrs::new().with_layer(j).with_tree(tree), leaf));
-            leaf = (tree & ((1u64 << p.hp) - 1)) as u32;
-            tree >>= p.hp;
-        }
-
-        let fors_indices = base_2b(md, p.a, p.k as usize);
-        let fors_stride = p.a as usize + 1;
-        let xmss_count = active_layers * p.hp as usize;
-        let fors_total_nodes = p.k as usize * fors_stride;
-
-        enum Job {
-            /// One uncached XMSS auth-path node at `(layer_idx, height)`.
-            Xmss { layer: usize, height: u32, slot: usize },
-            /// One tall FORS auth-path node at `height`.
-            ForsNode { height: u32, node_idx: u32, slot: usize },
-            /// Secret leaf + small FORS auth-path nodes `0..small_end` for one FORS tree.
-            ForsSmall { tree: u32, idx: u32, small_end: u32 },
-        }
-
-        // Build unified job list sorted largest-work-first (weight = approx hash calls).
-        let mut weighted_jobs: Vec<(u64, Job)> = Vec::with_capacity(xmss_count + p.k as usize * 8);
-        for j in 0..active_layers {
-            for height in 0..p.hp {
-                let slot = j * p.hp as usize + height as usize;
-                let weight = (1u64 << height) * 512;
-                weighted_jobs.push((weight, Job::Xmss { layer: j, height, slot }));
-            }
-        }
-        let small_end = p.a.min(8);
-        for (i, &idx) in fors_indices.iter().enumerate() {
-            let t = i as u32;
-            let small_weight = (1u64 << small_end) * 3;
-            weighted_jobs.push((small_weight, Job::ForsSmall { tree: t, idx, small_end }));
-            for h in small_end..p.a {
-                let s = (idx >> h) ^ 1;
-                let node_idx = (t << (p.a - h)) + s;
-                let slot = i * fors_stride + 1 + h as usize;
-                let weight = (1u64 << h) * 3;
-                weighted_jobs.push((weight, Job::ForsNode { height: h, node_idx, slot }));
-            }
-        }
-        weighted_jobs.sort_unstable_by(|a, b| b.0.cmp(&a.0));
-        let jobs: Vec<Job> = weighted_jobs.into_iter().map(|(_, j)| j).collect();
-
-        let xmss_slots: Vec<OnceLock<[u8; N]>> = (0..xmss_count).map(|_| OnceLock::new()).collect();
-        let fors_slots: Vec<OnceLock<[u8; N]>> =
-            (0..fors_total_nodes).map(|_| OnceLock::new()).collect();
-
-        let active_workers = workers.min(jobs.len().max(1));
-        let next = AtomicUsize::new(0);
-        let fill = || loop {
-            let id = next.fetch_add(1, Ordering::Relaxed);
-            let Some(job) = jobs.get(id) else { break };
-            match *job {
-                Job::Xmss { layer, height, slot } => {
-                    let (addr, index) = layers[layer];
-                    let val = xmss_node(sk_seed, (index >> height) ^ 1, height, seed, addr);
-                    xmss_slots[slot].set(val).expect("unique XMSS slot");
-                }
-                Job::ForsNode { height, node_idx, slot } => {
-                    let val = fors_node(sk_seed, node_idx, height, seed, fors_adrs);
-                    fors_slots[slot].set(val).expect("unique FORS slot");
-                }
-                Job::ForsSmall { tree, idx, small_end } => {
-                    let base = tree as usize * fors_stride;
-                    let sk = fors_sk_gen(sk_seed, seed, fors_adrs, (tree << p.a) + idx);
-                    fors_slots[base].set(sk).expect("unique FORS sk slot");
-                    for h in 0..small_end {
-                        let s = (idx >> h) ^ 1;
-                        let val = fors_node(sk_seed, (tree << (p.a - h)) + s, h, seed, fors_adrs);
-                        fors_slots[base + 1 + h as usize]
-                            .set(val)
-                            .expect("unique FORS small slot");
-                    }
-                }
-            }
-        };
-
-        crate::pool::execute(active_workers, true, &fill);
-
-        let mut sig = Vec::with_capacity(p.sig_bytes());
-        sig.extend_from_slice(r);
-        let fors_start = sig.len();
-        for slot in &fors_slots {
-            sig.extend_from_slice(slot.get().expect("all FORS jobs joined"));
-        }
-        let mut root = fors_pk_from_sig(p, &sig[fors_start..], md, seed, fors_adrs);
-
-        for (j, &(addr, index)) in layers.iter().enumerate() {
-            let start = sig.len();
-            sig.extend(wots_sign(
-                &root,
-                sk_seed,
-                seed,
-                addr.with_type(WOTS_HASH).with_keypair(index),
-            ));
-            if j == p.d as usize - 1 {
-                append_auth_path(top_tree, p.hp, index, &mut sig);
-            } else if j + 2 == p.d as usize {
-                if let Some(d2_tree) = layer_d2_hit {
-                    append_auth_path(d2_tree, p.hp, index, &mut sig);
-                    root = tree_root(d2_tree);
-                    continue;
-                }
-                for height in 0..p.hp {
-                    let slot = j * p.hp as usize + height as usize;
-                    sig.extend_from_slice(xmss_slots[slot].get().expect("all XMSS jobs joined"));
-                }
-                root = xmss_pk_from_sig(p, index, &sig[start..], &root, seed, addr);
-            } else {
-                for height in 0..p.hp {
-                    let slot = j * p.hp as usize + height as usize;
-                    sig.extend_from_slice(xmss_slots[slot].get().expect("all XMSS jobs joined"));
-                }
-                if j + 1 < layers.len() {
-                    root = xmss_pk_from_sig(p, index, &sig[start..], &root, seed, addr);
-                }
-            }
-        }
-        Some(sig)
     }
 }
 
@@ -917,43 +808,6 @@ mod shake_ops {
             sig
         }
 
-        /// Computes one FORS height `j` across a SIMD group of up to `WIDTH` trees starting at `first`.
-        #[cfg(all(feature = "parallel", not(target_os = "none")))]
-        pub(super) fn fors_group_level<const N: usize>(
-            p: &Params,
-            selections: &[u32],
-            first: usize,
-            active: usize,
-            j: u32,
-            sk: &[u8; N],
-            seed: &[u8; N],
-            addr: Adrs,
-        ) -> [[u8; N]; WIDTH] {
-            let indices = core::array::from_fn(|lane| {
-                let tree = first + lane.min(active - 1);
-                ((tree as u32) << p.a) + selections[tree]
-            });
-            fors_nodes(sk, seed, addr, indices.map(|i| (i >> j) ^ 1), j)
-        }
-
-        /// Computes FORS secret leaves across a SIMD group of up to `WIDTH` trees starting at `first`.
-        #[cfg(all(feature = "parallel", not(target_os = "none")))]
-        pub(super) fn fors_group_secrets<const N: usize>(
-            p: &Params,
-            selections: &[u32],
-            first: usize,
-            active: usize,
-            sk: &[u8; N],
-            seed: &[u8; N],
-            addr: Adrs,
-        ) -> [[u8; N]; WIDTH] {
-            let indices = core::array::from_fn(|lane| {
-                let tree = first + lane.min(active - 1);
-                ((tree as u32) << p.a) + selections[tree]
-            });
-            fors_secrets(sk, seed, addr, indices)
-        }
-
         pub(super) fn fors_pk_from_sig<const N: usize>(
             p: &Params,
             selections: &[u32],
@@ -1244,6 +1098,14 @@ mod shake_ops {
         seed: &[u8; N],
         adrs: Adrs,
     ) -> Vec<u8> {
+        // The fused signer fills every Keccak lane; one node at a time leaves most idle.
+        #[cfg(any(
+            all(target_arch = "aarch64", target_endian = "little"),
+            all(target_arch = "x86_64", target_feature = "sse2")
+        ))]
+        if simd::available::<N>() {
+            return crate::shake::xmss::xmss_sign(p, m, sk, idx, seed, adrs);
+        }
         let mut sig = wots_sign(m, sk, seed, adrs.with_type(WOTS_HASH).with_keypair(idx));
         for j in 0..p.hp {
             let k = (idx >> j) ^ 1;
@@ -1549,245 +1411,20 @@ mod shake_ops {
         pk_seed: &[u8; N],
         fors_adrs: Adrs,
         r: &[u8; N],
-        mut tree: u64,
-        mut leaf: u32,
+        tree: u64,
+        leaf: u32,
         top_tree: &[[u8; N]],
         layer_d2_hit: Option<&[[u8; N]]>,
     ) -> Option<Vec<u8>> {
-        use core::sync::atomic::{AtomicUsize, Ordering};
-        use std::sync::OnceLock;
-
-        let cached_layers = if layer_d2_hit.is_some() && p.d >= 2 { 2 } else { 1 };
-        let active_layers = (p.d as usize).saturating_sub(cached_layers);
-        let workers = crate::pool::available_threads();
-        if workers < 2 || p.hp == 0 {
-            return None;
+        // The plain parallel signer, with the stored trees in place of the top layers.
+        match layer_d2_hit {
+            Some(d2_tree) if p.d >= 2 => crate::shake::slh::sign_parallel_stored(
+                p, md, sk_seed, pk_seed, fors_adrs, r, tree, leaf, &[d2_tree, top_tree],
+            ),
+            _ => crate::shake::slh::sign_parallel_stored(
+                p, md, sk_seed, pk_seed, fors_adrs, r, tree, leaf, &[top_tree],
+            ),
         }
-
-        let mut layers = Vec::with_capacity(p.d as usize);
-        for j in 0..p.d {
-            layers.push((Adrs::new().with_layer(j).with_tree(tree), leaf));
-            leaf = (tree & ((1u64 << p.hp) - 1)) as u32;
-            tree >>= p.hp;
-        }
-
-        let fors_indices = base_2b(md, p.a, p.k as usize);
-        let fors_stride = p.a as usize + 1;
-        let xmss_count = active_layers * p.hp as usize;
-        let fors_total_nodes = p.k as usize * fors_stride;
-
-        #[cfg(any(
-            all(target_arch = "aarch64", target_endian = "little"),
-            all(target_arch = "x86_64", target_feature = "sse2")
-        ))]
-        let group_w = if simd::available::<N>() {
-            crate::shake256::parallel::WIDTH
-        } else {
-            1
-        };
-        #[cfg(not(any(
-            all(target_arch = "aarch64", target_endian = "little"),
-            all(target_arch = "x86_64", target_feature = "sse2")
-        )))]
-        let group_w = 1usize;
-
-        enum Job {
-            Xmss { layer: usize, height: u32, slot: usize },
-            ForsGroupLevel { first: usize, active: usize, height: u32 },
-            ForsGroupSmall { first: usize, active: usize, small_end: u32 },
-        }
-
-        let mut weighted_jobs: Vec<(u64, Job)> = Vec::with_capacity(xmss_count + p.k as usize * 8);
-        for j in 0..active_layers {
-            for height in 0..p.hp {
-                let slot = j * p.hp as usize + height as usize;
-                let weight = (1u64 << height) * 512;
-                weighted_jobs.push((weight, Job::Xmss { layer: j, height, slot }));
-            }
-        }
-        let small_end = p.a.min(7);
-        for first in (0..p.k as usize).step_by(group_w) {
-            let active = (p.k as usize - first).min(group_w);
-            let small_weight = (1u64 << small_end) * 3;
-            weighted_jobs.push((
-                small_weight,
-                Job::ForsGroupSmall {
-                    first,
-                    active,
-                    small_end,
-                },
-            ));
-            for h in small_end..p.a {
-                let weight = (1u64 << h) * 3;
-                weighted_jobs.push((
-                    weight,
-                    Job::ForsGroupLevel {
-                        first,
-                        active,
-                        height: h,
-                    },
-                ));
-            }
-        }
-        weighted_jobs.sort_unstable_by(|a, b| b.0.cmp(&a.0));
-        let jobs: Vec<Job> = weighted_jobs.into_iter().map(|(_, j)| j).collect();
-
-        let xmss_slots: Vec<OnceLock<[u8; N]>> = (0..xmss_count).map(|_| OnceLock::new()).collect();
-        let fors_slots: Vec<OnceLock<[u8; N]>> =
-            (0..fors_total_nodes).map(|_| OnceLock::new()).collect();
-
-        let active_workers = workers.min(jobs.len().max(1));
-        let next = AtomicUsize::new(0);
-        let fill = || loop {
-            let id = next.fetch_add(1, Ordering::Relaxed);
-            let Some(job) = jobs.get(id) else { break };
-            match *job {
-                Job::Xmss { layer, height, slot } => {
-                    let (addr, index) = layers[layer];
-                    let val = xmss_node(sk_seed, (index >> height) ^ 1, height, pk_seed, addr);
-                    xmss_slots[slot].set(val).expect("unique XMSS slot");
-                }
-                Job::ForsGroupLevel { first, active, height } => {
-                    #[cfg(any(
-                        all(target_arch = "aarch64", target_endian = "little"),
-                        all(target_arch = "x86_64", target_feature = "sse2")
-                    ))]
-                    if simd::available::<N>() {
-                        let vals = simd::fors_group_level(
-                            p,
-                            &fors_indices,
-                            first,
-                            active,
-                            height,
-                            sk_seed,
-                            pk_seed,
-                            fors_adrs,
-                        );
-                        for lane in 0..active {
-                            let slot = (first + lane) * fors_stride + 1 + height as usize;
-                            fors_slots[slot].set(vals[lane]).expect("unique FORS slot");
-                        }
-                        continue;
-                    }
-                    for lane in 0..active {
-                        let t = (first + lane) as u32;
-                        let idx = fors_indices[first + lane];
-                        let s = (idx >> height) ^ 1;
-                        let val = fors_node_portable(
-                            sk_seed,
-                            (t << (p.a - height)) + s,
-                            height,
-                            pk_seed,
-                            fors_adrs,
-                        );
-                        let slot = (first + lane) * fors_stride + 1 + height as usize;
-                        fors_slots[slot].set(val).expect("unique FORS slot");
-                    }
-                }
-                Job::ForsGroupSmall { first, active, small_end } => {
-                    #[cfg(any(
-                        all(target_arch = "aarch64", target_endian = "little"),
-                        all(target_arch = "x86_64", target_feature = "sse2")
-                    ))]
-                    if simd::available::<N>() {
-                        let secs = simd::fors_group_secrets(
-                            p,
-                            &fors_indices,
-                            first,
-                            active,
-                            sk_seed,
-                            pk_seed,
-                            fors_adrs,
-                        );
-                        for lane in 0..active {
-                            fors_slots[(first + lane) * fors_stride]
-                                .set(secs[lane])
-                                .expect("unique FORS sk slot");
-                        }
-                        for h in 0..small_end {
-                            let vals = simd::fors_group_level(
-                                p,
-                                &fors_indices,
-                                first,
-                                active,
-                                h,
-                                sk_seed,
-                                pk_seed,
-                                fors_adrs,
-                            );
-                            for lane in 0..active {
-                                let slot = (first + lane) * fors_stride + 1 + h as usize;
-                                fors_slots[slot].set(vals[lane]).expect("unique FORS small slot");
-                            }
-                        }
-                        continue;
-                    }
-                    for lane in 0..active {
-                        let t = (first + lane) as u32;
-                        let idx = fors_indices[first + lane];
-                        let base = (first + lane) * fors_stride;
-                        let sk = fors_sk_gen(sk_seed, pk_seed, fors_adrs, (t << p.a) + idx);
-                        fors_slots[base].set(sk).expect("unique FORS sk slot");
-                        for h in 0..small_end {
-                            let s = (idx >> h) ^ 1;
-                            let val = fors_node_portable(
-                                sk_seed,
-                                (t << (p.a - h)) + s,
-                                h,
-                                pk_seed,
-                                fors_adrs,
-                            );
-                            fors_slots[base + 1 + h as usize]
-                                .set(val)
-                                .expect("unique FORS small slot");
-                        }
-                    }
-                }
-            }
-        };
-
-        crate::pool::execute(active_workers, true, &fill);
-
-        let mut sig = Vec::with_capacity(p.sig_bytes());
-        sig.extend_from_slice(r);
-        let fors_start = sig.len();
-        for slot in &fors_slots {
-            sig.extend_from_slice(slot.get().expect("all FORS jobs joined"));
-        }
-        let mut root = fors_pk_from_sig(p, &sig[fors_start..], md, pk_seed, fors_adrs);
-
-        for (j, &(addr, index)) in layers.iter().enumerate() {
-            let start = sig.len();
-            sig.extend(wots_sign(
-                &root,
-                sk_seed,
-                pk_seed,
-                addr.with_type(WOTS_HASH).with_keypair(index),
-            ));
-            if j == p.d as usize - 1 {
-                append_auth_path(top_tree, p.hp, index, &mut sig);
-            } else if j + 2 == p.d as usize {
-                if let Some(d2_tree) = layer_d2_hit {
-                    append_auth_path(d2_tree, p.hp, index, &mut sig);
-                    root = tree_root(d2_tree);
-                    continue;
-                }
-                for height in 0..p.hp {
-                    let slot = j * p.hp as usize + height as usize;
-                    sig.extend_from_slice(xmss_slots[slot].get().expect("all XMSS jobs joined"));
-                }
-                root = xmss_pk_from_sig(p, index, &sig[start..], &root, pk_seed, addr);
-            } else {
-                for height in 0..p.hp {
-                    let slot = j * p.hp as usize + height as usize;
-                    sig.extend_from_slice(xmss_slots[slot].get().expect("all XMSS jobs joined"));
-                }
-                if j + 1 < layers.len() {
-                    root = xmss_pk_from_sig(p, index, &sig[start..], &root, pk_seed, addr);
-                }
-            }
-        }
-        Some(sig)
     }
 }
 

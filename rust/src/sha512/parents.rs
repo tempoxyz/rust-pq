@@ -63,6 +63,42 @@ fn parents_active<const N: usize>(
     end
 }
 
+/// Parents whose addresses are unrelated: `out[i]` is the parent at
+/// `adrs[i]` of `children[2 * i]` and `children[2 * i + 1]`. Returns how many
+/// were computed, a multiple of the lane count; the caller computes the rest.
+#[cfg(target_arch = "x86_64")]
+pub(crate) fn scattered<const N: usize>(
+    state: &[u64; 8],
+    adrs: &[Adrs],
+    children: &[[u8; N]],
+    out: &mut [[u8; N]],
+) -> usize {
+    if !matches!(N, 24 | 32) || adrs.len() < LANES || !available() {
+        return 0;
+    }
+    // SAFETY: available() checked the CPU and OS features for this kernel.
+    unsafe { scattered_active(state, adrs, children, out) }
+}
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx512f,avx512bw")]
+fn scattered_active<const N: usize>(
+    state: &[u64; 8],
+    adrs: &[Adrs],
+    children: &[[u8; N]],
+    out: &mut [[u8; N]],
+) -> usize {
+    let end = adrs.len() / LANES * LANES;
+    for j in (0..end).step_by(LANES) {
+        let mut blocks = [[0u8; 128]; LANES];
+        for lane in 0..LANES {
+            let i = j + lane;
+            parent_block::<N>(&mut blocks[lane], adrs[i], &children[2 * i], &children[2 * i + 1])
+        }
+        compress_parents(state, &blocks, &mut out[j..j + LANES]);
+    }
+    end
+}
+
 pub(crate) fn path_parents<const N: usize>(
     state: &[u64; 8],
     adrs: Adrs,
@@ -148,6 +184,36 @@ mod tests {
             }
             assert_eq!(values, expected);
         }
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    fn check_scattered<const N: usize>() {
+        let seed = seed_ctx(&core::array::from_fn::<_, N, _>(|i| (i * 7 + 1) as u8));
+        for count in 0..=19 {
+            let adrs: [Adrs; 19] = core::array::from_fn(|i| {
+                Adrs::new()
+                    .with_tree(0x0102030405060708 + i as u64)
+                    .with_type(crate::address::FORS_TREE)
+                    .with_keypair(9 * i as u32)
+                    .with_word2(1 + (i % 5) as u32)
+                    .with_word3(1000 - 37 * i as u32)
+            });
+            let children: [[u8; N]; 38] =
+                core::array::from_fn(|i| core::array::from_fn(|j| (i * 29 + j * 3) as u8));
+            let mut out = [[0u8; N]; 19];
+            let done = scattered(&seed.state512, &adrs[..count], &children[..2 * count], &mut out[..count]);
+            assert_eq!(done, if available() { count / LANES * LANES } else { 0 });
+            for i in 0..done {
+                assert_eq!(out[i], thash_pair(&seed, &adrs[i], &children[2 * i], &children[2 * i + 1]));
+            }
+        }
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn scattered_parents_match_scalar() {
+        check_scattered::<24>();
+        check_scattered::<32>();
     }
 
     #[test]

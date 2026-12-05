@@ -64,7 +64,7 @@ macro_rules! sign_digest {
         let seed = seed_ctx::<$N>(&$pk_seed);
         let md = &$digest[0..$p.md_bytes()];
         #[cfg(all(feature = "parallel", not(target_os = "none")))]
-        if let Some(sig) = parallel::sign($p, md, &$sk_seed, &seed, adrs, &$r, idx_tree, idx_leaf) {
+        if let Some(sig) = parallel::sign($p, md, &$sk_seed, &seed, adrs, &$r, idx_tree, idx_leaf, &[]) {
             return sig;
         }
         let sig_fors = fors_sign::<$N>($p, md, &$sk_seed, &seed, adrs);
@@ -211,6 +211,24 @@ shake_only! {
 sha2_only! {
     #[cfg(feature = "platform-sha2")]
     pub(crate) mod message;
+}
+
+/// The parallel signer for a signature whose top layers are stored trees:
+/// `cached` holds them from the lowest stored layer up to layer `d - 1`.
+#[cfg(all(feature = "parallel", not(target_os = "none")))]
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn sign_parallel_stored<const N: usize>(
+    p: &Params,
+    md: &[u8],
+    sk_seed: &[u8; N],
+    seed: &super::hash::Seed<N>,
+    adrs: Adrs,
+    r: &[u8; N],
+    idx_tree: u64,
+    idx_leaf: u32,
+    cached: &[&[[u8; N]]],
+) -> Option<Vec<u8>> {
+    parallel::sign(p, md, sk_seed, seed, adrs, r, idx_tree, idx_leaf, cached)
 }
 
 #[cfg(all(feature = "parallel", not(target_os = "none")))]

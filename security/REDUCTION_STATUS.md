@@ -252,6 +252,7 @@ earlier version.
 | `SufChosenRandG2`, `SufChosenRand`, `SufChosenRandExternal` | SUF-CMA with the forger choosing `opt_rand` per query (phase-1 games): `CForger`, `chosenOf` (the old handler at the point mass `pure addrnd`), `g2SufC_le`, hops `stepPRFC`/`stepPRFmsgC`, `slhdsa_suf_cma_chosenRand` (same 8 terms as `slhdsa_suf_cma`); external `ext_chosen_advantage_le`, `slhdsa_pure_suf_cma_chosenRand` |
 | `SufChosenRandBytes`, `SufChosenRandEmbed`, `ME2E/ChosenRand` | chosen `opt_rand` on byte strings: games `bytesExpC` (`byteSign`/`byteVerify`) and `pureBytesExpC` (`byteSignPure`/`byteVerifyPure`), transfers `bytes_chosen_advantage_le`, `pure_bytes_chosen_advantage_le`; `bPrfCC`, `prfAdvantageC_bPrfCC`, `boundC` (PRF term in `skPrfC`), `slhdsa_suf_cma_chosenRandC`, `slhdsa_(pure_)bytes_suf_cma_chosenRand(_128s)`; resources `toInternalC_queryBound`, `bytesToTypedC_queryBound`, `pureBytesToTypedC_queryBound`, `embedC_queryBound`; the standard game as a special case, `strongAdvantage_eq_embedC` (equality); Rust `rust_security_chosenRand`, `rust_pure_security_chosenRand` at the six SHA-2 sets |
 | `SufChosenRandFinal`, `SufChosenRandResources`, `ME2E/ChosenRandFinal` | chosen `opt_rand` at the final twelve-term bounds: `bTcrArC n B` (`bTcrC` restricted to arity `n`), `brC_coll_split`, `g2SufC_le_final` (OpenPRE by `forsOpenPre_le`), `slhdsa_suf_cma_chosenRand_final_split` (`boundFinalSplitC` = `boundFinalSplit` at the `…C` adversaries), tight caps `bTcrArCT`, `bTcrArCT_advantage_eq`, `slhdsa_suf_cma_chosenRand_final` (`boundFinalC` = `boundFinalTight`), `slhdsa_pure_suf_cma_chosenRand_final`, `slhdsa_(pure_)bytes_suf_cma_chosenRand_final`, `slhdsa_sha2_128s_(pure_)bytes_suf_cma_chosenRand_final`, standard game via `embedC`: `slhdsa_suf_cma_final_via_chosenRand`; query bounds `bPrfCC_queryBound`, `bPrfMsgC_queryBound`, `bItsrC_queryBound`, `bOpenPreC_pick/find_queryBound`, `bTcrArCT_targets_eq_cap`, `bWotsC_choose_signed`, bundle `FinalResourcesC`, `final_resources_chosenRand(_128s)`; Rust `rust_(pure_)security_chosenRand_final` at the six SHA-2 sets and (`ShakeSecurity.Rust`, all six rows) the six SHAKE sets |
+| `SufChosenRandLazy`, `SufChosenRandSparse`, `SufChosenRandLinear` | chosen `opt_rand` at table-free adversaries: lazy `bPrfMsgCL`, `bItsrCL` (exact equalities `prfAdvantage_bPrfMsgCL`, `itsrAdvantage_bItsrCL`; game queries, draws, hash evaluations `bPrfMsgCL_*`, `bItsrCL_*`), sparse `bOpenPreSC`, `bWotsSC`, memoising `bTcrArMC n` (`bTcrArMC_advantage_eq_loose`), `G2'` eager = sparse `prTrue_g2WithC_eq_sparse`, branches `brCS_*`; `slhdsa_suf_cma_chosenRand_final_lazy` (`boundFinalLC` = `boundFinalTight` at these adversaries), external pure, byte-level and SHA2-128s forms; linear form `slhdsa_suf_cma_chosenRand_final_linear` (`linIdealC`/`linRealC`); EUF `eufAdvC`, `eufAdvC_le_sufAdvC`, `slhdsa_euf_cma_chosenRand_final_lazy`, `slhdsa_euf_cma_chosenRand_final_linear` |
 | `Headline` | `boundFinal`, the final theorems, `Counts`, `FinalResources`, `final_resources` |
 | `E2E/External`, `E2E/Final`, `E2E/FinalSplit` | `PureEndToEnd`; final attachments to the Rust code (unsplit; headline with split TCR terms and `tcr_split_targets_128s`) |
 
@@ -299,11 +300,16 @@ earlier version.
    advantages in the same games as `boundFinalSplit` / `boundFinalTight` (DSPR + 3·TCR, four
    class SM-TCR terms, tight caps), at the eager `…C` adversaries (`bTcrArC(T) n B` restrict
    `bTcrC B`); typed, external pure, byte level, and the Rust functions of the six SHA-2 and six
-   SHAKE sets (`ME2E/ChosenRandFinal.lean`). Not done for chosen `opt_rand`: the lazy, sparse
-   and memoising adversaries (`Lazy.bItsrL`, `Lazy.bOpenPreS`, `bTcrArM`, `Lazy.bWotsS`), so the
-   own-work statements of `ResourcesFinal`/`Resources2`/`Open` (hash evaluations, draws, no eager
-   table) do not cover the `…C` adversaries and the eager-table / infeasible-adversary caveat
-   (item 2) applies; the linear form; a separate EUF-CMA statement; the ideal-oracle SHAKE bounds (`MReduction/ShakeIdeal.lean`, VCVio's
+   SHAKE sets (`ME2E/ChosenRandFinal.lean`). Table-free adversaries (`SufChosenRandLazy.lean`,
+   `SufChosenRandSparse.lean`): `slhdsa_suf_cma_chosenRand_final_lazy` proves the same twelve-term
+   bound at `bPrfCC`, `bPrfMsgCL`, `bItsrCL` (lazy; advantages equal to the eager ones),
+   `bOpenPreSC`, `bTcrArMC n`, `bWotsSC` (sparse/memoising; as for standard forgers, branches
+   bounded directly at these, no equality to the eager `bOpenPreC`/`bTcrArCT`/`bWotsC`
+   advantages). Own-work statements proved only for `bPrfMsgCL`/`bItsrCL` (game queries, draws,
+   hash evaluations); the phase-1 closed forms and phase-2 hash counts of `bOpenPreSC`,
+   `bTcrArMC`, `bWotsSC` (the analogue of `FinalResourcesFinal`) are not yet proved. Linear form
+   and EUF (`SufChosenRandLinear.lean`): EUF follows from SUF (`eufAdvC_le_sufAdvC`), with the
+   SUF-bit PRF distinguishers (no EUF-bit distinguishers). Not done: the ideal-oracle SHAKE bounds (`MReduction/ShakeIdeal.lean`, VCVio's
    `shakeStrongAdvantage_le_securityBound(_hedged)`) are for a scheme-drawn `opt_rand` (fixed or
    fresh uniform), not a chosen one. Query bounds (`SufChosenRandResources.lean`,
    `final_resources_chosenRand`): PRF `2^h'·len + qs·signReads`, `PRF_msg` `qs`, ITSR `qs`,

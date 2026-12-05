@@ -371,7 +371,7 @@ private theorem completing_internal {N} (pn : _root_.slhdsa.PN specialization.p 
 theorem prehashed_request_exists {N} (pn : _root_.slhdsa.PN specialization.p N)
     (sorter : SortPerm N) (setup : SetupReturns (N:=N)) (pool : _root_.slhdsa.ParallelKeygenHost.PoolOutcome)
     (d ctx sk : Slice U8) (ph : _root_.PrehashDigestRust.prehash.PreHash) (rnd : Array U8 N) (ks : sk.length=4*N.val) :
-    ∃ out, _root_.PhysicalPrehash.prehashedRequest d ctx ph
+    ∃ out, _root_.PhysicalPrehash.prehashedRequest N d ctx ph
       (fun s => sourceInternal (traceWorker (completingDriver pool)) s sk rnd)=ok out ∧
       out.map (fun sig => _root_.slhdsa.bytes sig.val) = Spec.PreHash.hashSlhSignPrehashed
         (_root_.slhdsa.Shake.params specialization.p) (_root_.slhdsa.bytes d.val) (_root_.slhdsa.bytes ctx.val)
@@ -385,7 +385,7 @@ theorem hashed_request_exists {N} (pn : _root_.slhdsa.PN specialization.p N)
     (sorter : SortPerm N) (setup : SetupReturns (N:=N)) (pool : _root_.slhdsa.ParallelKeygenHost.PoolOutcome)
     (m ctx sk : Slice U8) (ph : _root_.PrehashDigestRust.prehash.PreHash) (rnd : Array U8 N) (ks : sk.length=4*N.val)
     (room : _root_.slhdsa.prehash.digest.HashRoom ph m.length) :
-    ∃ out, _root_.PhysicalPrehash.hashRequest m ctx ph
+    ∃ out, _root_.PhysicalPrehash.hashRequest N m ctx ph
       (fun s => sourceInternal (traceWorker (completingDriver pool)) s sk rnd)=ok out ∧
       out.map (fun sig => _root_.slhdsa.bytes sig.val) = Spec.PreHash.hashSlhSign
         (_root_.slhdsa.Shake.params specialization.p) (_root_.slhdsa.bytes m.val) (_root_.slhdsa.bytes ctx.val)
@@ -403,8 +403,8 @@ def physicalHashSession {N : Usize} (driver : TraceDriver) SESSION_CONFIG (suppl
   let p := specialization.p
   let (sk',pk') ← SESSION_KEYGEN secret prf seed sk pk
   let sign := fun msg => sourceInternal (traceWorker driver) msg sk' rnd
-  let sig ← (if suppliedDigest then _root_.PhysicalPrehash.prehashedRequest input ctx ph sign
-    else _root_.PhysicalPrehash.hashRequest input ctx ph sign)
+  let sig ← (if suppliedDigest then _root_.PhysicalPrehash.prehashedRequest N input ctx ph sign
+    else _root_.PhysicalPrehash.hashRequest N input ctx ph sign)
   match sig with
   | none => ok false
   | some v =>
@@ -419,7 +419,8 @@ theorem physical_hash_session {N : Usize} SESSION_CONFIG (suppliedDigest : Bool)
     (ks : sk.length=4*N.val) (ps : pk.length=2*N.val)
     (room : suppliedDigest=false → _root_.slhdsa.prehash.digest.HashRoom ph input.length) :
     physicalHashSession (completingDriver signPool) SESSION_ARGS suppliedDigest secret prf seed rnd sk pk input ctx ph =
-      ok (decide (ctx.length≤255 ∧ (suppliedDigest=true → input.length=(_root_.slhdsa.prehash.digest.preHashS ph).digestLen))) := by
+      ok (decide (ctx.length≤255 ∧ (suppliedDigest=true → input.length=(_root_.slhdsa.prehash.digest.preHashS ph).digestLen) ∧
+        2*N.val≤(_root_.slhdsa.prehash.digest.preHashS ph).digestLen)) := by
   let p := specialization.p
   let P := _root_.slhdsa.Shake.params p
   let packed := _root_.PhysicalPrehash.packed p
@@ -437,9 +438,10 @@ theorem physical_hash_session {N : Usize} SESSION_CONFIG (suppliedDigest : Bool)
   | false =>
     obtain ⟨out,signed,bytes⟩ := hashed_request_exists pn sorter setup signPool input ctx sk' ph rnd ks' (room rfl)
     simp only [Bool.false_eq_true,ite_false,signed,bind_tc_eq,bind_ok,false_implies,true_and,and_true]
-    by_cases hc : ctx.length≤255
+    have pn' : P.n=N.val := pn.n
+    by_cases hc : ctx.length≤255 ∧ 2*N.val≤alg.digestLen
     · obtain ⟨v,sign,check⟩ := Spec.PreHash.hashSlh_complete P valid (_root_.slhdsa.bytes input.val) (_root_.slhdsa.bytes ctx.val) (_root_.slhdsa.bytes sk'.val) (_root_.slhdsa.bytes rnd.val) alg
-        (by simpa using hc) good.1
+        (by simpa using hc.1) (by simp only [Spec.PreHash.PreHash.TooWeak,pn']; omega) good.1
       rw [sign] at bytes
       cases out with
       | none => contradiction
@@ -452,17 +454,23 @@ theorem physical_hash_session {N : Usize} SESSION_CONFIG (suppliedDigest : Bool)
         have sigBytes : _root_.slhdsa.bytes sig.val=v := Option.some.inj bytes
         have pkBytes : _root_.slhdsa.bytes pk'.val=Spec.skPk P (_root_.slhdsa.bytes sk'.val) := good.2
         rw [_root_.slhdsa.vec_deref_val,sigBytes,pkBytes,check] at value
-        simp [value,hc]
-    · have reject := Spec.PreHash.hashSlhSign_ctx_gt_255 P (_root_.slhdsa.bytes input.val)
-        (_root_.slhdsa.bytes ctx.val) (_root_.slhdsa.bytes sk'.val) (_root_.slhdsa.bytes rnd.val) alg (by simpa using Nat.lt_of_not_ge hc)
+        simp [value,hc] <;> exact hc.2
+    · have reject : Spec.PreHash.hashSlhSign P (_root_.slhdsa.bytes input.val)
+          (_root_.slhdsa.bytes ctx.val) alg (_root_.slhdsa.bytes sk'.val) (_root_.slhdsa.bytes rnd.val) = none := by
+        by_cases h255 : ctx.length≤255
+        · exact Spec.PreHash.hashSlhSign_weak P _ _ _ _ alg
+            (by simp only [Spec.PreHash.PreHash.TooWeak,pn']; omega)
+        · exact Spec.PreHash.hashSlhSign_ctx_gt_255 P _ _ _ _ alg (by simpa using Nat.lt_of_not_ge h255)
       rw [reject] at bytes
-      cases out <;> simp_all
+      cases out <;> simp_all [alg]
   | true =>
     obtain ⟨out,signed,bytes⟩ := prehashed_request_exists pn sorter setup signPool input ctx sk' ph rnd ks'
     simp only [ite_true,signed,bind_tc_eq,bind_ok,true_implies]
-    by_cases okInput : ctx.length≤255 ∧ input.length=alg.digestLen
+    have pn' : P.n=N.val := pn.n
+    by_cases okInput : ctx.length≤255 ∧ input.length=alg.digestLen ∧ 2*N.val≤alg.digestLen
     · obtain ⟨v,sign,check⟩ := Spec.PreHash.hashSlh_complete_prehashed P valid (_root_.slhdsa.bytes input.val) (_root_.slhdsa.bytes ctx.val) (_root_.slhdsa.bytes sk'.val) (_root_.slhdsa.bytes rnd.val) alg
-        (by simpa using okInput.1) (by simpa using okInput.2) good.1
+        (by simpa using okInput.1) (by simpa using okInput.2.1)
+        (by simp only [Spec.PreHash.PreHash.TooWeak,pn']; omega) good.1
       rw [sign] at bytes
       cases out with
       | none => contradiction
@@ -475,11 +483,18 @@ theorem physical_hash_session {N : Usize} SESSION_CONFIG (suppliedDigest : Bool)
         have sigBytes : _root_.slhdsa.bytes sig.val=v := Option.some.inj bytes
         have pkBytes : _root_.slhdsa.bytes pk'.val=Spec.skPk P (_root_.slhdsa.bytes sk'.val) := good.2
         rw [_root_.slhdsa.vec_deref_val,sigBytes,pkBytes,check] at value
-        change ok b=ok (decide (ctx.length≤255 ∧ input.length=alg.digestLen))
+        change ok b=ok (decide (ctx.length≤255 ∧ input.length=alg.digestLen ∧ 2*N.val≤alg.digestLen))
         simp [value,okInput]
-    · have bad : 255<ctx.length ∨ input.length≠alg.digestLen := by omega
+    · have bad : 255<ctx.length ∨ input.length≠alg.digestLen ∨ alg.TooWeak P := by
+        simp only [Spec.PreHash.PreHash.TooWeak,pn']; omega
       simp [Spec.PreHash.hashSlhSignPrehashed,_root_.slhdsa.bytes_length,←show alg=_root_.slhdsa.prehash.digest.preHashS ph from rfl,bad] at bytes
-      cases out <;> simp_all [alg]
+      cases out with
+      | none => simp_all [alg]
+      | some _ =>
+        exfalso
+        split_ifs at bytes with hcond
+        · simp at bytes
+        · exact hcond bad
 
 XMSS_PLAN_TOTAL
 FORS_PLAN_TOTAL
@@ -512,7 +527,8 @@ theorem hash_session_of_runtime {N : Usize} SESSION_CONFIG (suppliedDigest : Boo
     (ks : sk.length=4*N.val) (ps : pk.length=2*N.val)
     (room : suppliedDigest=false → _root_.slhdsa.prehash.digest.HashRoom ph input.length) :
     physicalHashSession (completingDriver signPool) SESSION_ARGS suppliedDigest secret prf seed rnd sk pk input ctx ph =
-      ok (decide (ctx.length≤255 ∧ (suppliedDigest=true → input.length=(_root_.slhdsa.prehash.digest.preHashS ph).digestLen))) :=
+      ok (decide (ctx.length≤255 ∧ (suppliedDigest=true → input.length=(_root_.slhdsa.prehash.digest.preHashS ph).digestLen) ∧
+        2*N.val≤(_root_.slhdsa.prehash.digest.preHashS ph).digestLen)) :=
   physical_hash_session SESSION_ARGS suppliedDigest pn runtime.permutation (runtime.setup pn) signPool
     secret prf seed rnd sk pk input ctx ph ks ps room
 
@@ -619,7 +635,7 @@ private theorem internal_agrees {N} (driver : TraceDriver) (pn : _root_.slhdsa.P
 theorem prehashed_request_normal {N} (driver : TraceDriver) (pn : _root_.slhdsa.PN specialization.p N)
     (sorter : SortPerm N) (d ctx sk : Slice U8) (ph : _root_.PrehashDigestRust.prehash.PreHash)
     (rnd : Array U8 N) (ks : sk.length=4*N.val) {out}
-    (returned : _root_.PhysicalPrehash.prehashedRequest d ctx ph (fun s => sourceInternal (traceWorker driver) s sk rnd)=ok out) :
+    (returned : _root_.PhysicalPrehash.prehashedRequest N d ctx ph (fun s => sourceInternal (traceWorker driver) s sk rnd)=ok out) :
     out.map (fun sig => _root_.slhdsa.bytes sig.val) = Spec.PreHash.hashSlhSignPrehashed
       (_root_.slhdsa.Shake.params specialization.p) (_root_.slhdsa.bytes d.val) (_root_.slhdsa.bytes ctx.val)
       (_root_.slhdsa.prehash.digest.preHashS ph) (_root_.slhdsa.bytes sk.val) (_root_.slhdsa.bytes rnd.val) :=
@@ -628,7 +644,7 @@ theorem prehashed_request_normal {N} (driver : TraceDriver) (pn : _root_.slhdsa.
 theorem hashed_request_normal {N} (driver : TraceDriver) (pn : _root_.slhdsa.PN specialization.p N)
     (sorter : SortPerm N) (m ctx sk : Slice U8) (ph : _root_.PrehashDigestRust.prehash.PreHash)
     (rnd : Array U8 N) (ks : sk.length=4*N.val) (room : _root_.slhdsa.prehash.digest.HashRoom ph m.length) {out}
-    (returned : _root_.PhysicalPrehash.hashRequest m ctx ph (fun s => sourceInternal (traceWorker driver) s sk rnd)=ok out) :
+    (returned : _root_.PhysicalPrehash.hashRequest N m ctx ph (fun s => sourceInternal (traceWorker driver) s sk rnd)=ok out) :
     out.map (fun sig => _root_.slhdsa.bytes sig.val) = Spec.PreHash.hashSlhSign
       (_root_.slhdsa.Shake.params specialization.p) (_root_.slhdsa.bytes m.val) (_root_.slhdsa.bytes ctx.val)
       (_root_.slhdsa.prehash.digest.preHashS ph) (_root_.slhdsa.bytes sk.val) (_root_.slhdsa.bytes rnd.val) :=

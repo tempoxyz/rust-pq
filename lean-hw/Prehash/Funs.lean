@@ -22,7 +22,7 @@ set_option maxRecDepth 2048
 namespace slhdsa
 
 /-- [slhdsa::prehash::OID_SHA256]
-    Source: 'src/prehash.rs', lines 26:0-26:100
+    Source: 'src/prehash.rs', lines 30:0-30:100
     Visibility: public -/
 @[global_simps, irreducible]
 def prehash.OID_SHA256 : Array Std.U8 11#usize :=
@@ -31,7 +31,7 @@ def prehash.OID_SHA256 : Array Std.U8 11#usize :=
     ]
 
 /-- [slhdsa::prehash::OID_SHA512]
-    Source: 'src/prehash.rs', lines 28:0-28:100
+    Source: 'src/prehash.rs', lines 32:0-32:100
     Visibility: public -/
 @[global_simps, irreducible]
 def prehash.OID_SHA512 : Array Std.U8 11#usize :=
@@ -40,7 +40,7 @@ def prehash.OID_SHA512 : Array Std.U8 11#usize :=
     ]
 
 /-- [slhdsa::prehash::OID_SHAKE128]
-    Source: 'src/prehash.rs', lines 30:0-30:102
+    Source: 'src/prehash.rs', lines 34:0-34:102
     Visibility: public -/
 @[global_simps, irreducible]
 def prehash.OID_SHAKE128 : Array Std.U8 11#usize :=
@@ -49,7 +49,7 @@ def prehash.OID_SHAKE128 : Array Std.U8 11#usize :=
     ]
 
 /-- [slhdsa::prehash::OID_SHAKE256]
-    Source: 'src/prehash.rs', lines 32:0-32:102
+    Source: 'src/prehash.rs', lines 36:0-36:102
     Visibility: public -/
 @[global_simps, irreducible]
 def prehash.OID_SHAKE256 : Array Std.U8 11#usize :=
@@ -58,7 +58,7 @@ def prehash.OID_SHAKE256 : Array Std.U8 11#usize :=
     ]
 
 /-- [slhdsa::prehash::{slhdsa::prehash::PreHash}::oid_der]:
-    Source: 'src/prehash.rs', lines 54:4-61:5
+    Source: 'src/prehash.rs', lines 58:4-65:5
     Visibility: public -/
 def prehash.PreHash.oid_der
   (self : prehash.PreHash) : Result (Array Std.U8 11#usize) := do
@@ -69,7 +69,7 @@ def prehash.PreHash.oid_der
   | prehash.PreHash.Shake256 => ok prehash.OID_SHAKE256
 
 /-- [slhdsa::prehash::{slhdsa::prehash::PreHash}::digest_len]:
-    Source: 'src/prehash.rs', lines 65:4-70:5
+    Source: 'src/prehash.rs', lines 69:4-74:5
     Visibility: public -/
 def prehash.PreHash.digest_len
   (self : prehash.PreHash) : Result Std.Usize := do
@@ -79,10 +79,22 @@ def prehash.PreHash.digest_len
   | prehash.PreHash.Shake128 => ok 32#usize
   | prehash.PreHash.Shake256 => ok 64#usize
 
+/-- [slhdsa::prehash::{slhdsa::prehash::PreHash}::collision_strength]:
+    Source: 'src/prehash.rs', lines 78:4-83:5
+    Visibility: public -/
+def prehash.PreHash.collision_strength
+  (self : prehash.PreHash) : Result Std.Usize := do
+  match self with
+  | prehash.PreHash.Sha256 => ok 16#usize
+  | prehash.PreHash.Sha512 => ok 32#usize
+  | prehash.PreHash.Shake128 => ok 16#usize
+  | prehash.PreHash.Shake256 => ok 32#usize
+
 /-- [slhdsa::prehash::format_prehash_message]:
-    Source: 'src/prehash.rs', lines 241:0-257:1 -/
+    Source: 'src/prehash.rs', lines 263:0-284:1 -/
 def prehash.format_prehash_message
-  (ctx : Slice Std.U8) (ph : prehash.PreHash) (digest : Slice Std.U8) :
+  (ctx : Slice Std.U8) (ph : prehash.PreHash) (digest : Slice Std.U8)
+  (n : Std.Usize) :
   Result (Option ((Array Std.U8 332#usize) × Std.Usize))
   := do
   let i := Slice.len ctx
@@ -94,50 +106,55 @@ def prehash.format_prehash_message
     if i1 != i2
     then ok none
     else
-      let oid ← prehash.PreHash.oid_der ph
-      let i3 := Slice.len ctx
-      let i4 ← 2#usize + i3
-      let s ← lift (Array.to_slice oid)
-      let i5 := Slice.len s
-      let i6 ← i4 + i5
-      let i7 := Slice.len digest
-      let total ← i6 + i7
-      let mp := Array.repeat 332#usize 0#u8
-      let mp1 ← Array.update mp 0#usize 1#u8
-      let i8 := Slice.len ctx
-      let i9 ← lift (UScalar.cast .U8 i8)
-      let mp2 ← Array.update mp1 1#usize i9
-      let i10 := Slice.len ctx
-      let i11 ← 2#usize + i10
-      let (s1, index_mut_back) ←
-        core.array.Array.index_mut (core.ops.index.IndexMutSlice
-          (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) mp2
-          { start := 2#usize, «end» := i11 }
-      let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s1 ctx
-      let i12 := Slice.len ctx
-      let off ← 2#usize + i12
-      let mp3 := index_mut_back s2
-      let s3 ← lift (Array.to_slice oid)
-      let i13 := Slice.len s3
-      let i14 ← off + i13
-      let (s4, index_mut_back1) ←
-        core.array.Array.index_mut (core.ops.index.IndexMutSlice
-          (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) mp3
-          { start := off, «end» := i14 }
-      let s5 ← lift (Array.to_slice oid)
-      let s6 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s4 s5
-      let s7 ← lift (Array.to_slice oid)
-      let i15 := Slice.len s7
-      let off1 ← off + i15
-      let mp4 := index_mut_back1 s6
-      let i16 := Slice.len digest
-      let i17 ← off1 + i16
-      let (s8, index_mut_back2) ←
-        core.array.Array.index_mut (core.ops.index.IndexMutSlice
-          (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) mp4
-          { start := off1, «end» := i17 }
-      let s9 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s8 digest
-      let mp5 := index_mut_back2 s9
-      ok (some (mp5, total))
+      let i3 ← prehash.PreHash.collision_strength ph
+      if n > i3
+      then ok none
+      else
+        let oid ← prehash.PreHash.oid_der ph
+        let i4 := Slice.len ctx
+        let i5 ← 2#usize + i4
+        let s ← lift (Array.to_slice oid)
+        let i6 := Slice.len s
+        let i7 ← i5 + i6
+        let i8 := Slice.len digest
+        let total ← i7 + i8
+        let mp := Array.repeat 332#usize 0#u8
+        let mp1 ← Array.update mp 0#usize 1#u8
+        let i9 := Slice.len ctx
+        let i10 ← lift (UScalar.cast .U8 i9)
+        let mp2 ← Array.update mp1 1#usize i10
+        let i11 := Slice.len ctx
+        let i12 ← 2#usize + i11
+        let (s1, index_mut_back) ←
+          core.array.Array.index_mut (core.ops.index.IndexMutSlice
+            (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) mp2
+            { start := 2#usize, «end» := i12 }
+        let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s1 ctx
+        let i13 := Slice.len ctx
+        let off ← 2#usize + i13
+        let mp3 := index_mut_back s2
+        let s3 ← lift (Array.to_slice oid)
+        let i14 := Slice.len s3
+        let i15 ← off + i14
+        let (s4, index_mut_back1) ←
+          core.array.Array.index_mut (core.ops.index.IndexMutSlice
+            (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) mp3
+            { start := off, «end» := i15 }
+        let s5 ← lift (Array.to_slice oid)
+        let s6 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s4 s5
+        let s7 ← lift (Array.to_slice oid)
+        let i16 := Slice.len s7
+        let off1 ← off + i16
+        let mp4 := index_mut_back1 s6
+        let i17 := Slice.len digest
+        let i18 ← off1 + i17
+        let (s8, index_mut_back2) ←
+          core.array.Array.index_mut (core.ops.index.IndexMutSlice
+            (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) mp4
+            { start := off1, «end» := i18 }
+        let s9 ←
+          core.slice.Slice.copy_from_slice core.marker.CopyU8 s8 digest
+        let mp5 := index_mut_back2 s9
+        ok (some (mp5, total))
 
 end slhdsa

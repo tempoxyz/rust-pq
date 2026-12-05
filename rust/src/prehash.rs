@@ -11,10 +11,14 @@
 //! - [`PreHash::Shake128`] — SHAKE128 with 256-bit / 32-byte digest (OID `2.16.840.1.101.3.4.2.11`)
 //! - [`PreHash::Shake256`] — SHAKE256 with 512-bit / 64-byte digest (OID `2.16.840.1.101.3.4.2.12`)
 //!
-//! Note on FIPS 205 security categories (§10.2.2): NIST recommends SHA-256 or SHAKE128
-//! (256-bit) for Category 1 parameter sets (`128s`/`128f`), and SHA-512 or SHAKE256
-//! (512-bit) for Category 3 & 5 parameter sets (`192s`/`192f`/`256s`/`256f`). All four
-//! pre-hash algorithms are accepted for every parameter set in accordance with Algorithms 23 & 25.
+//! Pre-hash strength (FIPS 205 §10.2): the digest must give at least `8n` bits of classical
+//! collision resistance, so it must be at least `2n` bytes long (footnote 18), and SHA-256 and
+//! SHAKE128 "are only appropriate for use with SLH-DSA parameter sets that are claimed to be in
+//! security category 1". Signing and verification therefore accept SHA-256 and SHAKE128 only for
+//! the `128s`/`128f` sets (`n = 16`); for `192s`/`192f`/`256s`/`256f` they return `None` /
+//! `false`, as for any other malformed request. SHA-512 and SHAKE256 are accepted for every set.
+//! A 32-byte digest at `n = 24` or `n = 32` would let a `2^128` collision search on `PH` forge
+//! signatures, below the parameter set's claimed strength.
 
 use alloc::vec;
 use alloc::vec::Vec;
@@ -67,6 +71,22 @@ impl PreHash {
             PreHash::Sha256 | PreHash::Shake128 => 32,
             PreHash::Sha512 | PreHash::Shake256 => 64,
         }
+    }
+
+    /// Classical collision resistance of `PH` in bytes: half the digest length.
+    #[inline]
+    pub const fn collision_strength(self) -> usize {
+        match self {
+            PreHash::Sha256 | PreHash::Shake128 => 16,
+            PreHash::Sha512 | PreHash::Shake256 => 32,
+        }
+    }
+
+    /// Whether FIPS 205 §10.2 allows this pre-hash for a parameter set with security parameter
+    /// `n` (bytes): its collision resistance must be at least `8n` bits.
+    #[inline]
+    pub const fn is_allowed_for(self, n: usize) -> bool {
+        n <= self.collision_strength()
     }
 
     /// Computes `PH(message)` as a newly allocated `Vec<u8>`.
@@ -235,11 +255,18 @@ pub fn shake128(input: &[u8], output: &mut [u8]) {
 // FIPS 205 Algorithm 23 / 25 framing: M' = toByte(1, 1) || toByte(|ctx|, 1) || ctx || OID || PH(M)
 // ============================================================================
 
-/// Builds the HashSLH-DSA formatted message `M'` on the stack.
-/// Returns `None` if `ctx.len() > 255` or `digest.len() != ph.digest_len()`.
+/// Builds the HashSLH-DSA formatted message `M'` on the stack for a parameter set with security
+/// parameter `n`.
+/// Returns `None` if `ctx.len() > 255`, `digest.len() != ph.digest_len()`, or `ph` is too weak for
+/// `n` (`n > ph.collision_strength()`, FIPS 205 §10.2).
 #[inline]
-fn format_prehash_message(ctx: &[u8], ph: PreHash, digest: &[u8]) -> Option<([u8; MAX_MP_LEN], usize)> {
-    if ctx.len() > 255 || digest.len() != ph.digest_len() {
+fn format_prehash_message(
+    ctx: &[u8],
+    ph: PreHash,
+    digest: &[u8],
+    n: usize,
+) -> Option<([u8; MAX_MP_LEN], usize)> {
+    if ctx.len() > 255 || digest.len() != ph.digest_len() || n > ph.collision_strength() {
         return None;
     }
     let oid = ph.oid_der();
@@ -262,7 +289,8 @@ fn format_prehash_message(ctx: &[u8], ph: PreHash, digest: &[u8]) -> Option<([u8
 
 /// Algorithm 23 (`hash_slh_sign`) with an externally computed pre-hash `digest = PH(M)`.
 ///
-/// Returns `None` if `ctx.len() > 255` or `digest.len() != ph.digest_len()`.
+/// Returns `None` if `ctx.len() > 255`, `digest.len() != ph.digest_len()`, or `ph` is too weak for
+/// `N` ([`PreHash::is_allowed_for`]).
 #[inline(never)]
 pub fn hash_slh_sign_prehashed<const N: usize>(
     family: HashFamily,
@@ -273,7 +301,7 @@ pub fn hash_slh_sign_prehashed<const N: usize>(
     sk: &[u8],
     addrnd: &[u8; N],
 ) -> Option<Vec<u8>> {
-    let Some((mp, len)) = format_prehash_message(ctx, ph, digest) else {
+    let Some((mp, len)) = format_prehash_message(ctx, ph, digest, N) else {
         return None;
     };
     let sig = match family {
@@ -285,7 +313,8 @@ pub fn hash_slh_sign_prehashed<const N: usize>(
 
 /// Deterministic Algorithm 23 (`hash_slh_sign`) with an externally computed `digest = PH(M)`.
 ///
-/// Returns `None` if `ctx.len() > 255` or `digest.len() != ph.digest_len()`.
+/// Returns `None` if `ctx.len() > 255`, `digest.len() != ph.digest_len()`, or `ph` is too weak for
+/// `N`.
 pub fn hash_slh_sign_prehashed_deterministic<const N: usize>(
     family: HashFamily,
     p: &Params,
@@ -300,7 +329,7 @@ pub fn hash_slh_sign_prehashed_deterministic<const N: usize>(
 
 /// Algorithm 23 (`hash_slh_sign`), hedged: hashes `m` with `ph` and signs the formatted message.
 ///
-/// Returns `None` if `ctx.len() > 255`.
+/// Returns `None` if `ctx.len() > 255` or `ph` is too weak for `N`.
 pub fn hash_slh_sign<const N: usize>(
     family: HashFamily,
     p: &Params,
@@ -319,7 +348,7 @@ pub fn hash_slh_sign<const N: usize>(
 
 /// Algorithm 23 (`hash_slh_sign`), deterministic variant.
 ///
-/// Returns `None` if `ctx.len() > 255`.
+/// Returns `None` if `ctx.len() > 255` or `ph` is too weak for `N`.
 pub fn hash_slh_sign_deterministic<const N: usize>(
     family: HashFamily,
     p: &Params,
@@ -337,7 +366,8 @@ pub fn hash_slh_sign_deterministic<const N: usize>(
 
 /// Algorithm 25 (`hash_slh_verify`) with an externally computed `digest = PH(M)`.
 ///
-/// Returns `false` if `ctx.len() > 255`, `digest.len() != ph.digest_len()`, or the signature is invalid.
+/// Returns `false` if `ctx.len() > 255`, `digest.len() != ph.digest_len()`, `ph` is too weak for `N`
+/// ([`PreHash::is_allowed_for`]), or the signature is invalid.
 pub fn hash_slh_verify_prehashed<const N: usize>(
     family: HashFamily,
     p: &Params,
@@ -347,7 +377,7 @@ pub fn hash_slh_verify_prehashed<const N: usize>(
     ph: PreHash,
     pk: &[u8],
 ) -> bool {
-    let Some((mp, len)) = format_prehash_message(ctx, ph, digest) else {
+    let Some((mp, len)) = format_prehash_message(ctx, ph, digest, N) else {
         return false;
     };
     match family {
@@ -358,7 +388,7 @@ pub fn hash_slh_verify_prehashed<const N: usize>(
 
 /// Algorithm 25 (`hash_slh_verify`): hashes `m` with `ph` and verifies `sig`.
 ///
-/// Returns `false` if `ctx.len() > 255` or the signature is invalid.
+/// Returns `false` if `ctx.len() > 255`, `ph` is too weak for `N`, or the signature is invalid.
 pub fn hash_slh_verify<const N: usize>(
     family: HashFamily,
     p: &Params,
@@ -389,7 +419,7 @@ pub fn hash_slh_sign_prehashed_cached<const N: usize>(
     addrnd: &[u8; N],
     cache: &TopTreeCache<N>,
 ) -> Option<Vec<u8>> {
-    let Some((mp, len)) = format_prehash_message(ctx, ph, digest) else {
+    let Some((mp, len)) = format_prehash_message(ctx, ph, digest, N) else {
         return None;
     };
     Some(cache.sign_internal(p, &mp[..len], sk, addrnd))
@@ -454,7 +484,7 @@ macro_rules! prehash_set {
             use crate::cache::{HashFamily, TopTreeCache};
             use crate::$name::params::{N, PARAMS, PK_BYTES, SK_BYTES};
 
-            /// Algorithm 23 (`hash_slh_sign`), hedged. `None` if `ctx.len() > 255`.
+            /// Algorithm 23 (`hash_slh_sign`), hedged. `None` if `ctx.len() > 255` or `ph` is too weak for the set.
             pub fn hash_slh_sign(
                 m: &[u8],
                 ctx: &[u8],
@@ -465,7 +495,7 @@ macro_rules! prehash_set {
                 super::hash_slh_sign::<N>($family, &PARAMS, m, ctx, ph, sk, addrnd)
             }
 
-            /// Algorithm 23 (`hash_slh_sign`), deterministic. `None` if `ctx.len() > 255`.
+            /// Algorithm 23 (`hash_slh_sign`), deterministic. `None` if `ctx.len() > 255` or `ph` is too weak for the set.
             pub fn hash_slh_sign_deterministic(
                 m: &[u8],
                 ctx: &[u8],

@@ -478,6 +478,26 @@ theorem digest_len_spec (ph : PrehashDigestRust.prehash.PreHash) :
   cases ph <;> simp [PrehashDigestRust.prehash.PreHash.digest_len, preHashS,
     Spec.PreHash.PreHash.digestLen]
 
+@[step]
+theorem collision_strength_spec (ph : PrehashDigestRust.prehash.PreHash) :
+    PrehashDigestRust.prehash.PreHash.collision_strength ph ⦃ r =>
+      r.val = (preHashS ph).digestLen / 2 ⦄ := by
+  cases ph <;> simp [PrehashDigestRust.prehash.PreHash.collision_strength, preHashS,
+    Spec.PreHash.PreHash.digestLen]
+
+/-- The Rust strength test `n > collision_strength` is FIPS 205 §10.2's `|PH(M)| < 2n`. -/
+theorem tooWeak_iff_gt (ph : PrehashDigestRust.prehash.PreHash) (n : Nat) :
+    (preHashS ph).digestLen < 2 * n ↔ (preHashS ph).digestLen / 2 < n := by
+  cases ph <;> simp [preHashS, Spec.PreHash.PreHash.digestLen] <;> omega
+
+/-- The security parameter of the specification parameters is the Rust `N`. -/
+theorem familyParams_n {N : Usize} (family : cache.HashFamily)
+    (p : PrehashDigestRust.params.Params) (hp : PN (toSlhParams p) N) :
+    (familyParams family p).n = N.val := by
+  cases family
+  · exact hp.n
+  · simpa [familyParams, Shake.params] using hp.n
+
 private theorem setSlice_gen {α : Type} (pre suf s : List α) (i : Nat)
     (hpre : pre.length = i) (hs : s.length ≤ suf.length) :
     (pre ++ suf).setSlice! i s = (pre ++ s) ++ suf.drop s.length := by
@@ -504,9 +524,10 @@ private theorem setSlice_prefix {α : Type} (l : List α) (a b c : List α) (hd 
 
 @[step]
 theorem format_prehash_message_spec (ctx : Slice U8) (ph : PrehashDigestRust.prehash.PreHash)
-    (digest : Slice U8) :
-    PrehashDigestRust.prehash.format_prehash_message ctx ph digest ⦃ r =>
-      if ctx.length > 255 ∨ digest.length ≠ (preHashS ph).digestLen then r = none
+    (digest : Slice U8) (n : Usize) :
+    PrehashDigestRust.prehash.format_prehash_message ctx ph digest n ⦃ r =>
+      if ctx.length > 255 ∨ digest.length ≠ (preHashS ph).digestLen ∨
+          (preHashS ph).digestLen < 2 * n.val then r = none
       else ∃ mp len, r = some (mp, len) ∧
         len.val = 2 + ctx.length + 11 + digest.length ∧
         len.val ≤ 332 ∧
@@ -532,13 +553,21 @@ theorem format_prehash_message_spec (ctx : Slice U8) (ph : PrehashDigestRust.pre
       have hdl_le : digest.length ≤ 64 := by
         rw [heq]; cases ph <;> decide
       simp only [hne, Bool.false_eq_true, ↓reduceIte]
+      let* ⟨cs, hcs⟩ ← collision_strength_spec ph
+      by_cases hweak : (preHashS ph).digestLen < 2 * n.val
+      · have hgt : n > cs := by
+          have := (tooWeak_iff_gt ph n.val).mp hweak; scalar_tac
+        simp [hgt, hweak]
+      have hle : ¬ n > cs := by
+        have := mt (tooWeak_iff_gt ph n.val).mpr hweak; scalar_tac
+      simp only [hle, ↓reduceIte]
       let* ⟨oid, hoid⟩ ← oid_spec ph
       step*
       all_goals try scalar_tac
-      simp only [hdig, ↓reduceIte]
+      simp only [hdig, hweak, or_self, ↓reduceIte]
       refine ⟨index_mut_back2 s9, total, rfl, by scalar_tac, by scalar_tac, ?_⟩
       have hmp2_len : mp2.val.length = 332 := by simp
-      have hmp2_take : mp2.val.take 2 = [1#u8, i9] := by
+      have hmp2_take : mp2.val.take 2 = [1#u8, i10] := by
         rw [mp2_post, Array.set_val_eq, mp1_post, Array.set_val_eq, Array.repeat_val]
         rfl
       have hmp5 : (index_mut_back2 s9).val =
@@ -553,14 +582,14 @@ theorem format_prehash_message_spec (ctx : Slice U8) (ph : PrehashDigestRust.pre
       have htot : total.val = 2 + ctx.length + 11 + digest.length := by scalar_tac
       have hctx_le : ctx.val.length ≤ 255 := by scalar_tac
       rw [hmp5, htot]
-      have htake := setSlice_prefix mp2.val ctx.val oid.val digest.val [1#u8, i9]
+      have htake := setSlice_prefix mp2.val ctx.val oid.val digest.val [1#u8, i10]
         hmp2_len hctx_le (by simp) hdl_le rfl hmp2_take
       simp only [Slice.length] at htake ⊢
       rw [htake]
       simp only [bytes_append, hoid, Spec.PreHash.prehashFrame_eq_cons, bytes_cons, bytes_nil]
       congr 5
       apply BitVec.eq_of_toNat_eq
-      simp [i9_post]
+      simp [i10_post]
 
 /-! ## Algorithms 23 & 25 (`hash_slh_sign_prehashed`, `hash_slh_verify_prehashed`,
     `hash_slh_sign`, `hash_slh_verify`) -/
@@ -585,15 +614,18 @@ theorem hash_slh_sign_prehashed_spec {N : Usize} (family : cache.HashFamily)
         Spec.PreHash.hashSlhSignPrehashed (familyParams family p)
           (bytes digest.val) (bytes ctx.val) (preHashS ph) (bytes sk.val) (bytes addrnd.val) ⦄ := by
   unfold PrehashDigestRust.prehash.hash_slh_sign_prehashed
-  step with format_prehash_message_spec ctx ph digest as ⟨o, ho⟩
-  by_cases hbad : ctx.length > 255 ∨ digest.length ≠ (preHashS ph).digestLen
+  step with format_prehash_message_spec ctx ph digest N as ⟨o, ho⟩
+  have hn := familyParams_n family p hp
+  by_cases hbad : ctx.length > 255 ∨ digest.length ≠ (preHashS ph).digestLen ∨
+      (preHashS ph).digestLen < 2 * N.val
   · simp only [hbad, ↓reduceIte] at ho
     subst o
-    simp only [Spec.PreHash.hashSlhSignPrehashed, bytes_length, hbad, ↓reduceIte, step_simps,
-      Option.map_none]
+    simp only [Spec.PreHash.hashSlhSignPrehashed, Spec.PreHash.PreHash.TooWeak, hn, bytes_length,
+      hbad, ↓reduceIte, step_simps, Option.map_none]
   · simp only [hbad, ↓reduceIte] at ho
     obtain ⟨mp, len, rfl, hlen, hle, hbytes⟩ := ho
-    simp only [Spec.PreHash.hashSlhSignPrehashed, bytes_length, hbad, ↓reduceIte]
+    simp only [Spec.PreHash.hashSlhSignPrehashed, Spec.PreHash.PreHash.TooWeak, hn, bytes_length,
+      hbad, ↓reduceIte]
     cases family
     · -- SHA-2
       simp only [familyParams]
@@ -625,14 +657,18 @@ theorem hash_slh_verify_prehashed_spec (N : Usize) (family : cache.HashFamily)
       b = Spec.PreHash.hashSlhVerifyPrehashed (familyParams family p)
           (bytes digest.val) (bytes sig.val) (bytes ctx.val) (preHashS ph) (bytes pk.val) ⦄ := by
   unfold PrehashDigestRust.prehash.hash_slh_verify_prehashed
-  step with format_prehash_message_spec ctx ph digest as ⟨o, ho⟩
-  by_cases hbad : ctx.length > 255 ∨ digest.length ≠ (preHashS ph).digestLen
+  step with format_prehash_message_spec ctx ph digest N as ⟨o, ho⟩
+  have hn := familyParams_n family p hp
+  by_cases hbad : ctx.length > 255 ∨ digest.length ≠ (preHashS ph).digestLen ∨
+      (preHashS ph).digestLen < 2 * N.val
   · simp only [hbad, ↓reduceIte] at ho
     subst o
-    simp only [Spec.PreHash.hashSlhVerifyPrehashed, bytes_length, hbad, ↓reduceIte, step_simps]
+    simp only [Spec.PreHash.hashSlhVerifyPrehashed, Spec.PreHash.PreHash.TooWeak, hn, bytes_length,
+      hbad, ↓reduceIte, step_simps]
   · simp only [hbad, ↓reduceIte] at ho
     obtain ⟨mp, len, rfl, hlen, hle, hbytes⟩ := ho
-    simp only [Spec.PreHash.hashSlhVerifyPrehashed, bytes_length, hbad, ↓reduceIte]
+    simp only [Spec.PreHash.hashSlhVerifyPrehashed, Spec.PreHash.PreHash.TooWeak, hn, bytes_length,
+      hbad, ↓reduceIte]
     cases family
     · -- SHA-2
       simp only [familyParams]
@@ -722,8 +758,9 @@ theorem hash_slh_verify_spec (N : Usize) (family : cache.HashFamily)
       rw [hb, hsb]
 
 /-- End-to-end completeness of the extracted Rust HashSLH-DSA sign & verify pair:
-for any well-formed key, context `|ctx| ≤ 255`, message `m`, and pre-hash algorithm `ph`,
-signing succeeds and `hash_slh_verify` returns `true`. -/
+for any well-formed key, context `|ctx| ≤ 255`, message `m`, and pre-hash algorithm `ph` whose
+digest is at least `2n` bytes (FIPS 205 §10.2), signing succeeds and `hash_slh_verify` returns
+`true`. -/
 theorem hash_slh_complete_rust {N : Usize} (family : cache.HashFamily)
     (p : PrehashDigestRust.params.Params)
     (hp : PN (toSlhParams p) N) (m ctx sk pk : Slice U8)
@@ -732,7 +769,8 @@ theorem hash_slh_complete_rust {N : Usize} (family : cache.HashFamily)
     (hsk : sk.length = 4 * N.val) (hpk : pk.length = 2 * N.val)
     (hpk_eq : bytes pk.val = Spec.skPk (familyParams family p) (bytes sk.val))
     (hk : Spec.KeyOk (familyParams family p) (bytes sk.val))
-    (hc : ctx.length ≤ 255) (hm : HashRoom ph m.length) :
+    (hc : ctx.length ≤ 255) (hs : 2 * N.val ≤ (preHashS ph).digestLen)
+    (hm : HashRoom ph m.length) :
     ∃ sig, PrehashDigestRust.prehash.hash_slh_sign family p m ctx ph sk addrnd = ok (some sig) ∧
       PrehashDigestRust.prehash.hash_slh_verify N family p m (alloc.vec.Vec.deref sig) ctx ph pk =
         ok true := by
@@ -746,7 +784,8 @@ theorem hash_slh_complete_rust {N : Usize} (family : cache.HashFamily)
     spec_imp_exists (hash_slh_sign_spec family p hp m ctx ph sk addrnd hsk hm)
   obtain ⟨spec_sig, hspec_sign, hspec_ver⟩ :=
     Spec.PreHash.hashSlh_complete (familyParams family p) hv (bytes m.val) (bytes ctx.val)
-      (bytes sk.val) (bytes addrnd.val) (preHashS ph) (by simpa using hc) hk
+      (bytes sk.val) (bytes addrnd.val) (preHashS ph) (by simpa using hc)
+      (by simp only [Spec.PreHash.PreHash.TooWeak, familyParams_n family p hp]; omega) hk
   rw [hspec_sign] at hr_spec
   cases r with
   | none => simp at hr_spec

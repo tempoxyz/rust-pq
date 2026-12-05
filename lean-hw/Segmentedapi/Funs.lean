@@ -36,7 +36,7 @@ def sha256.H0 : Array Std.U32 8#usize :=
     ]
 
 /-- [slhdsa::sha256::digest]: loop body 0:
-    Source: 'src/sha256.rs', lines 132:4-139:5
+    Source: 'src/sha256.rs', lines 134:4-141:5
     Visibility: public -/
 @[rust_loop_body]
 def sha256.digest_loop.body
@@ -68,7 +68,7 @@ def sha256.digest_loop.body
   else ok (done out)
 
 /-- [slhdsa::sha256::digest]: loop 0:
-    Source: 'src/sha256.rs', lines 132:4-139:5
+    Source: 'src/sha256.rs', lines 134:4-141:5
     Visibility: public -/
 @[rust_loop]
 def sha256.digest_loop
@@ -81,7 +81,7 @@ def sha256.digest_loop
     (out, i)
 
 /-- [slhdsa::sha256::digest]:
-    Source: 'src/sha256.rs', lines 129:0-141:1
+    Source: 'src/sha256.rs', lines 131:0-143:1
     Visibility: public -/
 def sha256.digest
   (state : Array Std.U32 8#usize) : Result (Array Std.U8 32#usize) := do
@@ -100,7 +100,7 @@ def sha512.H0 : Array Std.U64 8#usize :=
     ]
 
 /-- [slhdsa::sha512::digest]: loop body 0:
-    Source: 'src/sha512.rs', lines 152:4-163:5
+    Source: 'src/sha512.rs', lines 153:4-164:5
     Visibility: public -/
 @[rust_loop_body]
 def sha512.digest_loop.body
@@ -148,7 +148,7 @@ def sha512.digest_loop.body
   else ok (done out)
 
 /-- [slhdsa::sha512::digest]: loop 0:
-    Source: 'src/sha512.rs', lines 152:4-163:5
+    Source: 'src/sha512.rs', lines 153:4-164:5
     Visibility: public -/
 @[rust_loop]
 def sha512.digest_loop
@@ -161,7 +161,7 @@ def sha512.digest_loop
     (out, i)
 
 /-- [slhdsa::sha512::digest]:
-    Source: 'src/sha512.rs', lines 149:0-165:1
+    Source: 'src/sha512.rs', lines 150:0-166:1
     Visibility: public -/
 def sha512.digest
   (state : Array Std.U64 8#usize) : Result (Array Std.U8 64#usize) := do

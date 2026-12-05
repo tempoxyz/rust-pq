@@ -65,7 +65,7 @@ theorem pad_loop1_body (bitlen : U128) (p p' : alloc.vec.Vec U8) (i : U32)
   rintro ⟨a, j⟩ ⟨a', j'⟩ ⟨ha, (rfl : j = j')⟩
   exact pad_loop1_body bitlen a a' j ha
 
-@[ct_rel] theorem pad (msg msg' : Slice U8) (pre : Usize) (h : msg.length = msg'.length) :
+@[ct_rel] theorem pad (msg msg' : Slice U8) (pre : U128) (h : msg.length = msg'.length) :
     Rel (sha512.pad msg pre) (sha512.pad msg' pre) (fun q q' => q.length = q'.length) := by
   unfold sha512.pad
   simp only [(Facts.slice_len_congr h).symm]

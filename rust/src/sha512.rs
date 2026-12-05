@@ -128,15 +128,16 @@ pub fn compress_portable(state: &[u64; 8], data: &[u8], off: usize) -> [u64; 8] 
 /// Append the SHA-512 padding to `msg`, for a message whose first `pre`
 /// bytes (a multiple of 128) have already been compressed: 0x80, zeros up to
 /// 112 mod 128, then the bit length of the whole message, `pre + msg.len()`,
-/// as a 128-bit big-endian integer.
-fn pad(msg: &[u8], pre: usize) -> Vec<u8> {
+/// as a 128-bit big-endian integer (computed in `u128`, so it never
+/// overflows).
+fn pad(msg: &[u8], pre: u128) -> Vec<u8> {
     let mut p: Vec<u8> = Vec::new();
     p.extend_from_slice(msg);
     p.push(0x80);
     while p.len() % 128 != 112 {
         p.push(0);
     }
-    let bitlen = ((pre + msg.len()) as u128) * 8;
+    let bitlen = (pre + msg.len() as u128) * 8;
     let mut i: u32 = 0;
     while i < 16 {
         p.push((bitlen >> (120 - 8 * i)) as u8);
@@ -176,7 +177,7 @@ pub fn sha512_from(state: &[u64; 8], pre: usize, msg: &[u8]) -> [u8; 64] {
         st = compress(&st, msg, off);
         off += 128;
     }
-    let p = pad(&msg[off..msg.len()], pre + off);
+    let p = pad(&msg[off..msg.len()], pre as u128 + off as u128);
     let mut o = 0;
     while o < p.len() {
         st = compress(&st, &p, o);
@@ -414,8 +415,24 @@ pub fn compress(state: &[u64; 8], data: &[u8], off: usize) -> [u64; 8] {
     #[cfg(target_arch = "x86_64")]
     stream::remainder(&mut out, core::slice::from_ref(block));
     #[cfg(not(target_arch = "x86_64"))]
-    sha2_platform::block_api::compress512(&mut out, core::slice::from_ref(block));
+    compress512_checked(&mut out, core::slice::from_ref(block));
     out
+}
+
+/// RustCrypto's AArch64 dispatcher accepts an AT_HWCAP mask with SHA3 but
+/// without SHA512 and then runs SHA512H. Use it only when this crate's own
+/// check (Rust's `sha3` feature, which covers FEAT_SHA512) passes; otherwise
+/// compress portably.
+#[cfg(all(feature = "platform-sha2", target_arch = "aarch64", target_endian = "little"))]
+#[inline]
+fn compress512_checked(state: &mut [u64; 8], blocks: &[[u8; 128]]) {
+    if hw::arm::available() {
+        sha2_platform::block_api::compress512(state, blocks);
+    } else {
+        for b in blocks {
+            *state = compress_portable(state, b, 0);
+        }
+    }
 }
 
 /// Continue a SHA-512 hash from a block boundary, submitting all complete
@@ -424,20 +441,20 @@ pub fn compress(state: &[u64; 8], data: &[u8], off: usize) -> [u64; 8] {
 pub fn sha512_from(state: &[u64; 8], pre: usize, msg: &[u8]) -> [u8; 64] {
     let mut st = *state;
     let (blocks, tail) = msg.as_chunks::<128>();
-    let padded_prefix = pre + blocks.len() * 128;
+    let padded_prefix = pre as u128 + (blocks.len() * 128) as u128;
     #[cfg(target_arch = "x86_64")]
     let blocks = stream::prefix(&mut st, blocks);
     #[cfg(target_arch = "x86_64")]
     stream::remainder(&mut st, blocks);
     #[cfg(not(target_arch = "x86_64"))]
-    sha2_platform::block_api::compress512(&mut st, blocks);
+    compress512_checked(&mut st, blocks);
     let padding = pad(tail, padded_prefix);
     let (final_blocks, remainder) = padding.as_chunks::<128>();
     debug_assert!(remainder.is_empty());
     #[cfg(target_arch = "x86_64")]
     stream::remainder(&mut st, final_blocks);
     #[cfg(not(target_arch = "x86_64"))]
-    sha2_platform::block_api::compress512(&mut st, final_blocks);
+    compress512_checked(&mut st, final_blocks);
     digest(&st)
 }
 

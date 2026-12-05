@@ -736,13 +736,15 @@ done
 platform_arch=aarch64-unknown-linux-gnu
 extract Armstream ArmStreamRust armstream --start-from 'crate::sha256::sha256_from' \
   --start-from 'crate::sha512::sha512_from' --start-from 'crate::sha512::compress' \
-  --opaque 'sha2::sha256::compress256' --opaque 'sha2::sha512::compress512'
+  --opaque 'sha2::sha256::compress256' --opaque 'sha2::sha512::compress512' \
+  --opaque 'crate::sha512::hw::arm::available'
 unset platform_arch
 cat > "$scratch/expected" <<'NAMES'
 core.slice.Slice.as_chunks
 core.slice.raw.from_ref
 sha2.sha256.compress256
 sha2.sha512.compress512
+sha512.hw.arm.available
 NAMES
 cmp "$scratch/actual" "$scratch/expected"
 (cd lean-hw && lake build Armstream.Proof && lake env lean --stdin > "$scratch/arm-stream-axioms" <<'LEAN'
@@ -760,7 +762,7 @@ mv "$scratch/Armstream" "$scratch/Armstream-linux"
 platform_arch=aarch64-apple-darwin
 extract Armstream ArmStreamRust armstream --start-from 'crate::sha256::sha256_from' \
   --start-from 'crate::sha512::sha512_from' --opaque 'sha2::sha256::compress256' \
-  --opaque 'sha2::sha512::compress512'
+  --opaque 'sha2::sha512::compress512' --opaque 'crate::sha512::hw::arm::available'
 unset platform_arch
 sed '/^core.slice.raw.from_ref$/d' "$scratch/expected" > "$scratch/expected-apple-stream"
 cmp "$scratch/actual" "$scratch/expected-apple-stream"

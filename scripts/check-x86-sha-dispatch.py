@@ -65,8 +65,8 @@ theorem stream{n} (st : Array {word} 8#usize) (pre : Usize) (msg : Slice U8)
   have scalar : FreshRemainder.sha{n}.stream.remainder = StreamScalarRust.sha{n}.stream.scalar := by
     funext state blocks
     simp [FreshRemainder.sha{n}.stream.remainder,FreshRemainder.sha{n}.stream.FORCE_SOFT]
-  change continueWith sha{n}.stream.prefix FreshRemainder.sha{n}.stream.remainder
-    slhdsa.sha{n}.pad slhdsa.sha{n}.digest st pre msg ⦃ _ => _ ⦄
+  change continue{n}With sha{n}.stream.prefix FreshRemainder.sha{n}.stream.remainder
+    st pre msg ⦃ _ => _ ⦄
   apply continued{n}With
   · rw [ready]; simp [step_simps]
   · rw [scalar]; exact scalar{n}

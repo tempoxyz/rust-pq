@@ -34,6 +34,13 @@ private theorem parsers_spec {P : Type} {Sk Vk Sig N : Usize}
   · unfold signing_key.SigningKey.Insts.CoreConvertTryFromShared0SliceU8Error.try_from
     simp only [storeSk, storeVk, parseSk, ArrayU8N.Insts.Slh_dsaParamsBuffer.zeroed,
       ArrayU8N.Insts.Slh_dsaParamsBuffer.as_mut_slice, Array.to_slice_mut, bind_ok, uncurry]
+    split
+    · rename_i hne
+      have bad : b.val.length ≠ 4*N.val := by
+        rw [← hsk]; intro heq; apply absurd hne
+        simp [ArrayU8N.Insts.Slh_dsaParamsBuffer.LEN, bne_iff_ne, UScalar.eq_equiv, heq]
+      rw [hp.n]
+      simp [Slice.length, bad, signature.error.Error.new, observed]
     let* ⟨flag, sk, vk, h, success, _⟩ ← _root_.slhdsa.adapter_signing_key_from_spec p hp b (Array.repeat Sk 0#u8).to_slice (Array.repeat Vk 0#u8).to_slice
       (hsk := by simpa [Slice.length] using hsk) (hpk := by simpa [Slice.length] using hvk)
     rw [hp.n]
@@ -70,6 +77,12 @@ private theorem parsers_spec {P : Type} {Sk Vk Sig N : Usize}
   · unfold signature_encoding.Signature.Insts.CoreConvertTryFromShared0SliceU8Error.try_from
     simp only [storeSig, parseSig, ArrayU8N.Insts.Slh_dsaParamsBuffer.zeroed,
       ArrayU8N.Insts.Slh_dsaParamsBuffer.as_mut_slice, Array.to_slice_mut, bind_ok, uncurry]
+    split
+    · rename_i hne
+      have bad : b.length ≠ (paramsS p).sigBytes := by
+        rw [← hsig]; intro heq; apply absurd hne
+        simp [ArrayU8N.Insts.Slh_dsaParamsBuffer.LEN, bne_iff_ne, UScalar.eq_equiv, heq]
+      simp [bad, signature.error.Error.new, signatureBytes]
     let* ⟨flag, sig, h, success, _⟩ ← _root_.slhdsa.adapter_signature_from_spec p hp.1 b (Array.repeat Sig 0#u8).to_slice
       (hsig := by simpa [Slice.length] using hsig)
     cases flag with

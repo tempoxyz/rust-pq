@@ -56,14 +56,14 @@
 //!
 //! * The twelve named parameter sets are aliases of `Sha2L1<N, M>`,
 //!   `Sha2L35<N, M>`, or `Shake<N, M>`, matching RustCrypto.
-//!
 //! * This crate is `no_std` like upstream, but always needs an allocator.
 //! * A [`SigningKey`] is always wiped when dropped (upstream does so only
 //!   with its `zeroize` feature), its `Debug` output does not print the
 //!   secret, and comparing two signing keys takes time independent of where
 //!   they differ.
-//! * Multi-part messages are copied into one buffer before signing or
-//!   verifying.
+//! * SPKI and PKCS#8 decoding refuse keys whose `AlgorithmIdentifier` carries
+//!   parameters (upstream accepts them).
+//! * Multi-part messages are copied into one buffer before signing or verifying.
 //! * Additions, behind the default `getrandom` feature:
 //!   [`SigningKey::generate`] and [`SigningKey::try_sign_hedged`].
 //!

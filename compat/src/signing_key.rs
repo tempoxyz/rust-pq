@@ -261,6 +261,10 @@ impl<P: Core> TryFrom<&[u8]> for SigningKey<P> {
     type Error = Error;
 
     fn try_from(bytes: &[u8]) -> Result<Self, Self::Error> {
+        // Refuse a wrong length before allocating the key or overwriting the stack.
+        if bytes.len() != <P::Sk as Buffer>::LEN {
+            return Err(Error::new());
+        }
         let mut sk = Box::new(P::Sk::zeroed());
         let mut pk = P::Vk::zeroed();
         if !P::sk_from(bytes, sk.as_mut_slice(), pk.as_mut_slice()) {
@@ -326,6 +330,10 @@ where
         let oid = private_key_info.algorithm.oid;
         if !same(oid.as_bytes(), P::DER_OID.as_bytes()) {
             return Err(pkcs8::spki::Error::OidUnknown { oid }.into());
+        }
+        // RFC 9909: the AlgorithmIdentifier of an SLH-DSA key has no parameters.
+        if private_key_info.algorithm.parameters.is_some() {
+            return Err(pkcs8::Error::ParametersMalformed);
         }
 
         Self::try_from(private_key_info.private_key.as_bytes())

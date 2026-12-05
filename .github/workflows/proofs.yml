@@ -75,9 +75,30 @@ jobs:
 
       - name: Install bubblewrap
         run: |
+          set -euo pipefail
           if ! command -v bwrap >/dev/null 2>&1; then
             sudo apt-get update -qq
             sudo apt-get install -y --no-install-recommends bubblewrap
+          fi
+          if ! bwrap --ro-bind / / --dev /dev --proc /proc --unshare-all -- /bin/true >/dev/null 2>&1; then
+            if [ ! -f /usr/share/apparmor/extra-profiles/bwrap-userns-restrict ] || ! command -v apparmor_parser >/dev/null 2>&1; then
+              sudo apt-get update -qq
+              sudo apt-get install -y --no-install-recommends apparmor apparmor-profiles
+            fi
+            if [ -f /usr/share/apparmor/extra-profiles/bwrap-userns-restrict ]; then
+              sudo install -m 0644 /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/bwrap-userns-restrict
+              sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
+            fi
+          fi
+          if ! err=$(bwrap --ro-bind / / --dev /dev --proc /proc --unshare-all -- /bin/true 2>&1); then
+            userns=$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null || echo n/a)
+            bwrap_bin=$(command -v bwrap 2>/dev/null || echo missing)
+            aa_enabled=$(sudo aa-status --enabled >/dev/null 2>&1 && echo yes || echo no)
+            msg="bwrap=$bwrap_bin userns=$userns aa=$aa_enabled err=$err"
+            printf '%s\n' "$msg" >&2
+            esc=$(printf '%s' "$msg" | sed 's/%/%25/g' | tr '\r\n' '  ')
+            printf '::error title=bwrap check::%s\n' "$esc"
+            exit 1
           fi
 
       - name: Audit axioms, forbidden tokens and tests

@@ -153,7 +153,7 @@ if constructive:
 PY
   cat "$py_log"
   if [ "$py_rc" -ne 0 ]; then
-    emit_ci_error "leanexport/verify_export ($dir, rc=$py_rc)" "$py_log"
+    emit_ci_error "leanexport/verify_export ($dir rc=$py_rc)" "$py_log"
     exit "$py_rc"
   fi
 
@@ -161,7 +161,7 @@ PY
   (cd "$dir" && lake check --from-export "$export_file" --paranoid) >"$check_log" 2>&1 || check_rc=$?
   cat "$check_log"
   if [ "$check_rc" -ne 0 ]; then
-    emit_ci_error "lake check --from-export --paranoid ($dir, rc=$check_rc)" "$check_log"
+    emit_ci_error "lake check --from-export --paranoid ($dir rc=$check_rc)" "$check_log"
     exit "$check_rc"
   fi
   echo "$dir: all headline theorems verified ok (lake check --from-export --paranoid)"

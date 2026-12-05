@@ -315,7 +315,7 @@ theorem romScheme_map_romAnswer_128s
       (GeneralScheme.keygenInternal_snd vp prims skSeed skPrf pkSeed).symm
   · funext pk sk msg
     change F.toMonadHom ((romScheme prims.core e optRand pkSeedDist).sign pk sk msg) = _
-    rw [romScheme_sign, F.toMonadHom.mmap_bind, hLift]
+    rw [romScheme_sign, signOptRand_list, SignQuery.msg_list, F.toMonadHom.mmap_bind, hLift]
     refine bind_congr fun addrnd => ?_
     have hR : F.toMonadHom (query (spec := prfMsgSpec prims.core) ⟨sk.skPrf, addrnd, msg⟩ :
         OracleComp (unifSpec + hashSpec prims.core) prims.Y) =

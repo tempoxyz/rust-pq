@@ -73,6 +73,13 @@ jobs:
           WORKSPACE: ${{ matrix.workspace }}
         run: ./scripts/build-all-lean.sh "$WORKSPACE"
 
+      - name: Install bubblewrap
+        run: |
+          if ! command -v bwrap >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends bubblewrap
+          fi
+
       - name: Audit axioms, forbidden tokens and tests
         env:
           WORKSPACE: ${{ matrix.workspace }}

@@ -50,6 +50,7 @@ pkcs8 = { version = "0.11", features = ["pem"] }
 hybrid-array = "0.4"
 # tests/wipe.rs runs the signer on a stack it owns (pthread_attr_setstack).
 libc = "0.2"
+proptest = "1"
 
 # Signing is millions of hash calls: run the tests optimised, checks left on.
 [profile.dev]

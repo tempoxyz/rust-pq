@@ -23,9 +23,15 @@ structure Generated {N : Usize} (p : Spec.Params) (family : HashFamily) (seeds :
   publicKey : bytes out.2.2.val = Spec.skPk p (bytes out.2.1.val)
   familyEq : out.1.family = family
   valid : CacheValid out.1 p (Spec.block p (bytes out.2.1.val) 0) (Spec.block p (bytes out.2.1.val) 2)
-  accepted : TopTreeCache.matches_key out.1 out.2.1 = ok true
   capacity : out.1.layer_d2_capacity = 0#usize
   entries : out.1.layer_d2.val = []
+
+theorem Generated.accepted {N : Usize} {p : Spec.Params} {family : HashFamily} {seeds : Slice U8}
+    {out : Output N} (g : Generated p family seeds out) (hn : p.n = N.val) (hvalid : p.Valid)
+    (hfam : p.family = toSpecFamily family) :
+    TopTreeCache.matches_key out.1 out.2.1 = ok true :=
+  (matches_key_valid_key out.1 p out.2.1 hn hvalid (by rw [hfam, g.familyEq])
+    g.secretLength g.wellFormed g.valid).2
 
 private theorem read_seed {N : Usize} (P : Spec.Params) (n : P.n = N.val) (seed : Slice U8) (i : Usize)
     (h : (i.val+1)*N.val ≤ seed.length) : CacheopsRust.util.block N seed i ⦃ v =>
@@ -133,7 +139,6 @@ theorem keygen_spec {N : Usize} (sha2 shake : mutation.Builder N) (family : Hash
     rw [publicBuf]
     simp only [List.length_append,Array.property]; omega
   exact ⟨by simpa only [specKeys,← hSecret,← hPrf,← hPublic] using keys,
-    skLen,pkLen,keyOk.1,keyOk.2,rfl,validKey,
-    (matches_key_valid_key c P sk' n bound skLen keyOk.1 validKey).2,rfl,rfl⟩
+    skLen,pkLen,keyOk.1,keyOk.2,rfl,validKey,rfl,rfl⟩
 
 end CacheopsRust.cache.generatedKeys

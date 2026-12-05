@@ -20,10 +20,15 @@ theorem compatible {N : Usize} (p : CacheopsRust.params.Params) (hp : PN (toSlhP
     have := hc.hp_eq; cases h : c.family <;> simpa [h,familyParams,Shake.params,paramsS,toSlhParams] using this)
   have hd : c.d = p.d := UScalar.eq_of_val_eq (by
     have := hc.d_eq; cases h : c.family <;> simpa [h,familyParams,Shake.params,paramsS,toSlhParams] using this)
-  have bound : 4*N.val ≤ Usize.max := by have := hp.le32; scalar_tac
+  have hvalid : (familyParams p c.family).Valid := by
+    have hv := hp.valid
+    cases c.family
+    · exact hv
+    · cases hv; constructor <;> assumption
+  have hfam : (familyParams p c.family).family = toSpecFamily c.family := by cases c.family <;> rfl
   have heq : N = p.n := hp.n_eq.symm
   simp [cache.TopTreeCache.assert_compatible,heq,hhp,hd,
-    (matches_key_valid_key c _ sk hn bound hs hk hc).2, bind_ok, massert]
+    (matches_key_valid_key c _ sk hn hvalid hfam hs hk hc).2, bind_ok, massert]
 
 def optionalLayer {N : Usize} (p : CacheopsRust.params.Params) (c : CacheopsRust.cache.TopTreeCache N)
     (sk seed : Array U8 N) (digest : Slice U8) (hit : Option (Slice (Array U8 N))) : Prop :=

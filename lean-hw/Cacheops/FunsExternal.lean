@@ -123,6 +123,17 @@ def cache.shake_ops.fors_sign {N : Std.Usize} (p : params.Params) (md : Slice St
     Result (alloc.vec.Vec Std.U8) :=
   slhdsa.shake.fors.fors_sign (toSlhParams p) md sk_seed seed (toSlhAdrs a)
 
+@[reducible]
+def cache.sha2_ops.first_leaf {N : Std.Usize} (layer : Std.U32)
+    (sk_seed pk_seed : Array Std.U8 N) : Result (Array Std.U8 N) := do
+  let seed ← slhdsa.hash.seed_ctx pk_seed
+  slhdsa.wots.wots_pk_gen sk_seed seed ⟨layer, 0#u64, 0#u32, 0#u32, 0#u32, 0#u32⟩
+
+@[reducible]
+def cache.shake_ops.first_leaf {N : Std.Usize} (layer : Std.U32)
+    (sk_seed pk_seed : Array Std.U8 N) : Result (Array Std.U8 N) :=
+  slhdsa.shake.wots.wots_pk_gen sk_seed pk_seed ⟨layer, 0#u64, 0#u32, 0#u32, 0#u32, 0#u32⟩
+
 /-- `util::bytes_eq` is shared with the core translation. -/
 @[reducible]
 def util.bytes_eq (x y : Slice Std.U8) : Result Bool :=

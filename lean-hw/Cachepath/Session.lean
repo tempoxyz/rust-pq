@@ -24,9 +24,14 @@ theorem new_then_sign {N : Usize} [Closed.DispatchCorrect backend N]
   have hn : (familyParams p family).n = N.val := by cases family <;> exact hp.n
   have hd : p.d.val = (familyParams p family).d := by cases family <;> rfl
   have height : p.hp.val = (familyParams p family).hp := by cases family <;> rfl
-  have pos : 0 < (familyParams p family).d := by cases family <;> exact Nat.lt_of_lt_of_le (by decide : 0 < 2) hp.valid.d_ge
+  have pv : (familyParams p family).Valid := by
+    have hv := hp.valid
+    cases family
+    · exact hv
+    · cases hv; constructor <;> assumption
+  have hfam : (familyParams p family).family = slhdsa.cache.endtoend.toSpecFamily family := by cases family <;> rfl
   let* ⟨c,valid,hf,_,_,_⟩ ← CacheopsRust.cache.constructor.valid sha2 shake family p (familyParams p family)
-    hp.n_eq.symm hn hd height pos sk hs key buildSha2 buildShake
+    hp.n_eq.symm hn hd height pv hfam sk hs key buildSha2 buildShake
   subst family
   exact sign_cached_spec p hp c m ctx sk rnd hs room key valid
 

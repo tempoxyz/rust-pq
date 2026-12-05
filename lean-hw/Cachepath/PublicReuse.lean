@@ -140,9 +140,14 @@ private theorem configured_cache_valid {N : Usize} [b : Builders N]
   have hn : (familyParams p family).n = N.val := by cases family <;> exact hp.n
   have hd : p.d.val = (familyParams p family).d := by cases family <;> rfl
   have ht : p.hp.val = (familyParams p family).hp := by cases family <;> rfl
-  have pos : 0 < (familyParams p family).d := by cases family <;> exact Nat.lt_of_lt_of_le (by decide : 0 < 2) hp.valid.d_ge
+  have pv : (familyParams p family).Valid := by
+    have hv := hp.valid
+    cases family
+    · exact hv
+    · cases hv; constructor <;> assumption
+  have hfam : (familyParams p family).family = toSpecFamily family := by cases family <;> rfl
   let* ⟨c,valid,hf,_,_,_⟩ ← CacheopsRust.cache.constructor.valid b.sha2 b.shake family p (familyParams p family)
-    hp.n_eq.symm hn hd ht pos sk hs key sha2 shake
+    hp.n_eq.symm hn hd ht pv hfam sk hs key sha2 shake
   have configure : CacheopsRust.cache.TopTreeCache.with_layer_d2_capacity c capacity ⦃ next =>
       CacheValid next (familyParams p family) (Spec.block (familyParams p family) (bytes sk.val) 0)
         (Spec.block (familyParams p family) (bytes sk.val) 2) ∧

@@ -86,8 +86,8 @@ theorem fors_node_spec {N : Usize} (p : params.Params) (hp : PN p N) (sk : Array
   have h4 : i4.val = 2 ^ 32 - 1 := by rw [i4_post]; simp [U32.rMax]
   have h3 : i3.val = (i.val + 1) * 2 ^ z.val := by
     rw [i3_post, i2_post, h1, Nat.shiftLeft_eq]
-  have hle : i3 ≤ i4 := by
-    change i3.val ≤ i4.val
+    apply Nat.mod_eq_of_lt
+    have : (2 : Nat) ^ 32 < U64.size := by simp [U64.size, U64.numBits]
     omega
   scalar_tac
 

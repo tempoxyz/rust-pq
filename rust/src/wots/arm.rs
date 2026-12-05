@@ -103,6 +103,7 @@ pub(super) fn recover<const N: usize>(sig: &[u8], m: &[u8; N], seed: &Seed<N>, a
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::address::{FORS_PRF, FORS_ROOTS, FORS_TREE, TREE, WOTS_HASH};
     use crate::hash::{chain_blocks_portable, seed_ctx};
 
     fn check_digits<const N: usize>() {
@@ -154,5 +155,190 @@ mod tests {
         check_recover::<16>();
         check_recover::<24>();
         check_recover::<32>();
+    }
+
+    /// Stamps one `#[test]` per SHA2 hash size (`N` = 16, 24, 32, used by the
+    /// 128-, 192- and 256-bit SHA2 sets) for each listed generic check, in a
+    /// module named after the check. Checks are skipped on CPUs without the
+    /// SHA-256 instructions, where the portable code runs instead.
+    macro_rules! test_hash_sizes {
+        ($($check:ident),+ $(,)?) => {$(
+            mod $check {
+                #[test]
+                fn n16() {
+                    super::run(super::$check::<16>)
+                }
+                #[test]
+                fn n24() {
+                    super::run(super::$check::<24>)
+                }
+                #[test]
+                fn n32() {
+                    super::run(super::$check::<32>)
+                }
+            }
+        )+};
+    }
+
+    fn run(check: fn()) {
+        if arm_wide::available() {
+            check()
+        }
+    }
+
+    test_hash_sizes!(
+        recover_matches_portable_for_every_word2,
+        sign_matches_portable_for_every_type,
+        pk_gen_matches_portable_for_every_type,
+        sign_then_recover_gives_pk,
+    );
+
+    /// Caller chain addresses (word2): each byte boundary of both 16-bit halves,
+    /// including a high half of 1 (`0x0001_0000`) and all ones.
+    const WORD2: [u32; 12] = [
+        0, 1, 0x0000_ffff, 0x0001_0000, 0x0001_0001, 0x00ff_0000, 0x0100_0000, 0x7fff_0000, 0x8000_0000,
+        0x8000_0003, 0xffff_0000, 0xffff_ffff,
+    ];
+
+    /// Address types: the seven FIPS 205 types and values outside them.
+    const TYPES: [u32; 9] = [WOTS_HASH, WOTS_PK, TREE, FORS_TREE, FORS_ROOTS, WOTS_PRF, FORS_PRF, 7, 0xff];
+
+    fn key<const N: usize>() -> (Seed<N>, [u8; N], [u8; N]) {
+        let seed = seed_ctx(&core::array::from_fn(|i| (i * 19 + 0x27) as u8));
+        let sk_seed: [u8; N] = core::array::from_fn(|i| (i * 31 + 5) as u8);
+        // Digits 0 and 15 both occur, so chains of length 0 and 15 are covered.
+        let m: [u8; N] = core::array::from_fn(|i| match i % 4 {
+            0 => 0x0f,
+            1 => 0xf0,
+            _ => (i * 71 + 3) as u8,
+        });
+        (seed, sk_seed, m)
+    }
+
+    fn adrs(typ: u32, word2: u32) -> Adrs {
+        Adrs::new()
+            .with_layer(3)
+            .with_tree(0x0102_0304_0506_0708)
+            .with_type(typ)
+            .with_keypair(0x1234)
+            .with_word2(word2)
+            .with_word3(word2)
+    }
+
+    /// Portable Algorithm 6 (`sk_blocks`, the chains and `T_len` of `wots_pk_gen`).
+    fn portable_pk_gen<const N: usize>(sk_seed: &[u8; N], seed: &Seed<N>, adrs: Adrs) -> [u8; N] {
+        let len = 2 * N + LEN2;
+        let mut blocks = portable_sk_blocks::<N>(sk_seed, seed, adrs);
+        chain_blocks_portable::<N>(&seed.state, &mut blocks[..len], &[0u32; LEN_MAX], &[W - 1; LEN_MAX]);
+        thash_values::<N>(seed, &adrs.with_type(WOTS_PK).with_keypair(adrs.keypair), &blocks[..len])
+    }
+
+    /// Portable Algorithm 7 (`sk_blocks` and the chains of `wots_sign`).
+    fn portable_sign<const N: usize>(m: &[u8; N], sk_seed: &[u8; N], seed: &Seed<N>, adrs: Adrs) -> Vec<u8> {
+        let len = 2 * N + LEN2;
+        let mut blocks = portable_sk_blocks::<N>(sk_seed, seed, adrs);
+        chain_blocks_portable::<N>(&seed.state, &mut blocks[..len], &[0u32; LEN_MAX], &wots_digits::<N>(m));
+        blocks[..len].iter().flat_map(|b| b[22..22 + N].iter().copied()).collect()
+    }
+
+    /// Portable Algorithm 8 (the code after the backend dispatch in `wots_pk_from_sig`).
+    fn portable_recover<const N: usize>(sig: &[u8], m: &[u8; N], seed: &Seed<N>, adrs: Adrs) -> [u8; N] {
+        let len = 2 * N + LEN2;
+        let mut blocks = [[0u8; 64]; LEN_MAX];
+        for i in 0..len {
+            blocks[i] = short_block(&adrs.with_word2(i as u32), &sig[i * N..(i + 1) * N]);
+        }
+        chain_blocks_portable::<N>(&seed.state, &mut blocks[..len], &wots_digits::<N>(m), &[W - 1; LEN_MAX]);
+        thash_values::<N>(seed, &adrs.with_type(WOTS_PK).with_keypair(adrs.keypair), &blocks[..len])
+    }
+
+    /// The secret chain values: `PRF` at each chain address, then the caller's type.
+    fn portable_sk_blocks<const N: usize>(sk_seed: &[u8; N], seed: &Seed<N>, adrs: Adrs) -> [[u8; 64]; LEN_MAX] {
+        let len = 2 * N + LEN2;
+        let sk_adrs = adrs.with_type(WOTS_PRF).with_keypair(adrs.keypair);
+        let mut blocks = [[0u8; 64]; LEN_MAX];
+        for i in 0..len {
+            blocks[i] = short_block(&sk_adrs.with_word2(i as u32), sk_seed);
+        }
+        chain_blocks_portable::<N>(&seed.state, &mut blocks[..len], &[0u32; LEN_MAX], &[1u32; LEN_MAX]);
+        for block in &mut blocks[..len] {
+            block[9] = adrs.typ as u8;
+        }
+        blocks
+    }
+
+    /// Algorithm 8 sets the chain address of every chain itself, so the
+    /// caller's word2 (and word3) do not change the recovered key.
+    fn recover_matches_portable_for_every_word2<const N: usize>() {
+        let (seed, _, m) = key::<N>();
+        let sig: [u8; 32 * LEN_MAX] = core::array::from_fn(|i| (i * 29 + 7) as u8);
+        let sig = &sig[..(2 * N + LEN2) * N];
+        for typ in TYPES {
+            for word2 in WORD2 {
+                let adrs = adrs(typ, word2);
+                assert_eq!(
+                    wots_pk_from_sig::<N>(sig, &m, &seed, adrs),
+                    portable_recover::<N>(sig, &m, &seed, adrs),
+                    "type = {typ}, word2 = {word2:#x}"
+                );
+            }
+        }
+    }
+
+    /// Algorithm 7 chains under the caller's address type, for every value of
+    /// the type byte, whatever the caller's word2 and word3.
+    fn sign_matches_portable_for_every_type<const N: usize>() {
+        let (seed, sk_seed, m) = key::<N>();
+        for typ in 0..=0xff {
+            let adrs = adrs(typ, 0);
+            assert_eq!(wots_sign::<N>(&m, &sk_seed, &seed, adrs), portable_sign::<N>(&m, &sk_seed, &seed, adrs), "type = {typ}");
+        }
+        for typ in TYPES {
+            for word2 in WORD2 {
+                let adrs = adrs(typ, word2);
+                assert_eq!(
+                    wots_sign::<N>(&m, &sk_seed, &seed, adrs),
+                    portable_sign::<N>(&m, &sk_seed, &seed, adrs),
+                    "type = {typ}, word2 = {word2:#x}"
+                );
+            }
+        }
+    }
+
+    /// Algorithm 6 chains under the caller's address type, for every value of
+    /// the type byte, whatever the caller's word2 and word3.
+    fn pk_gen_matches_portable_for_every_type<const N: usize>() {
+        let (seed, sk_seed, _) = key::<N>();
+        for typ in 0..=0xff {
+            let adrs = adrs(typ, 0);
+            assert_eq!(wots_pk_gen::<N>(&sk_seed, &seed, adrs), portable_pk_gen::<N>(&sk_seed, &seed, adrs), "type = {typ}");
+        }
+        for typ in TYPES {
+            for word2 in WORD2 {
+                let adrs = adrs(typ, word2);
+                assert_eq!(
+                    wots_pk_gen::<N>(&sk_seed, &seed, adrs),
+                    portable_pk_gen::<N>(&sk_seed, &seed, adrs),
+                    "type = {typ}, word2 = {word2:#x}"
+                );
+            }
+        }
+    }
+
+    /// A signature made under an address recovers the public key generated
+    /// under the same address.
+    fn sign_then_recover_gives_pk<const N: usize>() {
+        let (seed, sk_seed, m) = key::<N>();
+        for typ in TYPES {
+            for word2 in WORD2 {
+                let adrs = adrs(typ, word2);
+                let sig = wots_sign::<N>(&m, &sk_seed, &seed, adrs);
+                assert_eq!(
+                    wots_pk_from_sig::<N>(&sig, &m, &seed, adrs),
+                    wots_pk_gen::<N>(&sk_seed, &seed, adrs),
+                    "type = {typ}, word2 = {word2:#x}"
+                );
+            }
+        }
     }
 }

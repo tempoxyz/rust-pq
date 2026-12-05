@@ -648,7 +648,9 @@ fn wots_endpoints_1_active<const N: usize>(
     msg: &mut [u8],
 ) {
     let prf_adrs = adrs.with_type(WOTS_PRF).with_keypair(adrs.keypair);
-    let hash_adrs = adrs.with_type(WOTS_HASH).with_keypair(adrs.keypair);
+    // Algorithm 6 chains under the caller's address (its type included) and only sets
+    // the chain address: clear word2 and keep the rest, as the portable path does.
+    let hash_adrs = adrs.with_word2(0);
     let p_head = unsafe { make_head(state, prf_adrs) };
     let h_head = unsafe { make_head(state, hash_adrs) };
     let (sk_x, sk_xb) = unsafe { load_n::<N>(sk_seed) };
@@ -934,7 +936,9 @@ fn fors_leaves_active<const N: usize>(
     out: &mut [[u8; N]],
 ) {
     let prf_adrs = adrs.with_type(FORS_PRF).with_keypair(adrs.keypair);
-    let tree_adrs = adrs.with_type(FORS_TREE).with_keypair(adrs.keypair);
+    // Algorithm 15 hashes each leaf under the caller's address (its type included) at
+    // tree height 0: clear word2 and keep the rest, as the portable path does.
+    let tree_adrs = adrs.with_word2(0);
     let p_head = unsafe { make_head(state, prf_adrs) };
     let t_head = unsafe { make_head(state, tree_adrs) };
     let (sk_x, sk_xb) = unsafe { load_n::<N>(sk_seed) };
@@ -1302,7 +1306,9 @@ fn wots_recover_active<const N: usize>(
         return;
     }
 
-    let head = unsafe { make_head(state, adrs) };
+    // Bytes 14..16 of the head block are the high half of word2 (the chain address),
+    // which FIPS 205 overwrites with the chain index: clear it, as the portable path does.
+    let head = unsafe { make_head(state, adrs.with_word2(0)) };
     let z = vdupq_n_u32(0);
 
     let mut x = [z; 4];
@@ -1482,7 +1488,9 @@ fn wots_sign_fused_active<const N: usize>(
 
     let (sk_x, sk_xb) = unsafe { load_n::<N>(sk_seed) };
     let prf_head = unsafe { make_head(state, adrs.with_type(WOTS_PRF).with_keypair(adrs.keypair)) };
-    let hash_head = unsafe { make_head(state, adrs.with_type(WOTS_HASH).with_keypair(adrs.keypair)) };
+    // Algorithm 7 chains under the caller's address (its type included); only the chain
+    // address is replaced, so clear word2 and keep the rest, as the portable path does.
+    let hash_head = unsafe { make_head(state, adrs.with_word2(0)) };
     let z = vdupq_n_u32(0);
 
     let mut x = [z; 4];

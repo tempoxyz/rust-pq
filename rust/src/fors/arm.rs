@@ -190,4 +190,75 @@ mod tests {
         check::<24>();
         check::<32>();
     }
+
+    /// Stamps one `#[test]` per SHA2 hash size (`N` = 16, 24, 32, used by the
+    /// 128-, 192- and 256-bit SHA2 sets) for each listed generic check, in a
+    /// module named after the check. Checks are skipped on CPUs without the
+    /// SHA-256 instructions, where the portable code runs instead.
+    macro_rules! test_hash_sizes {
+        ($($check:ident),+ $(,)?) => {$(
+            mod $check {
+                #[test]
+                fn n16() {
+                    super::run(super::$check::<16>)
+                }
+                #[test]
+                fn n24() {
+                    super::run(super::$check::<24>)
+                }
+                #[test]
+                fn n32() {
+                    super::run(super::$check::<32>)
+                }
+            }
+        )+};
+    }
+
+    fn run(check: fn()) {
+        if arm_wide::available() {
+            check()
+        }
+    }
+
+    test_hash_sizes!(node_matches_portable_for_every_type);
+
+    /// Caller tree heights and indices (word2, word3): each byte boundary of
+    /// both 16-bit halves.
+    const WORDS: [u32; 12] = [
+        0, 1, 0x0000_ffff, 0x0001_0000, 0x0001_0001, 0x00ff_0000, 0x0100_0000, 0x7fff_0000, 0x8000_0000,
+        0x8000_0003, 0xffff_0000, 0xffff_ffff,
+    ];
+
+    /// Algorithm 15 hashes leaves and nodes under the caller's address type,
+    /// for every value of the type byte, every height of a small subtree and
+    /// whatever the caller's word2 and word3.
+    fn node_matches_portable_for_every_type<const N: usize>() {
+        let sk: [u8; N] = core::array::from_fn(|i| (i * 29 + 1) as u8);
+        let seed = seed_ctx(&core::array::from_fn(|i| (i * 13 + 3) as u8));
+        let base = Adrs::new().with_layer(5).with_tree(0x0102_0304_0506_0708);
+        for typ in 0..=0xff {
+            let adrs = base.with_type(typ).with_keypair(42);
+            for z in 0..=3 {
+                for i in [0, 3] {
+                    assert_eq!(
+                        fors_node(&sk, i, z, &seed, adrs),
+                        ref_fors_node(&sk, i, z, &seed, adrs),
+                        "type = {typ}, z = {z}, i = {i}"
+                    );
+                }
+            }
+        }
+        for typ in [FORS_TREE, 0, 1, 7, 0xff] {
+            for w in WORDS {
+                let adrs = base.with_type(typ).with_keypair(42).with_word2(w).with_word3(w);
+                for z in 0..=3 {
+                    assert_eq!(
+                        fors_node(&sk, 3, z, &seed, adrs),
+                        ref_fors_node(&sk, 3, z, &seed, adrs),
+                        "type = {typ}, word = {w:#x}, z = {z}"
+                    );
+                }
+            }
+        }
+    }
 }

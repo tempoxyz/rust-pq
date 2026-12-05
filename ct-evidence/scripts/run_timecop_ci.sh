@@ -11,12 +11,26 @@ if [ "$(ulimit -n)" -gt 65536 ] 2>/dev/null; then
     ulimit -n 65536
 fi
 
+# On aarch64, Memcheck --track-origins=yes triggers Valgrind's genSpill_ARM64
+# offsetB < 4096 assertion (KDE bug 490182) on high-register-pressure 4-lane
+# NEON/SHA-256 kernels. Disabling origin tracking preserves full V-bit taint
+# detection (verified by the control runs below) without hitting the VEX spill
+# limit.
+if [ -z "${VG_TRACK_ORIGINS:-}" ]; then
+    if [ "$(uname -m)" = "aarch64" ]; then
+        VG_TRACK_ORIGINS="no"
+    else
+        VG_TRACK_ORIGINS="yes"
+    fi
+fi
+VG_ARGS=("--track-origins=$VG_TRACK_ORIGINS" "--error-exitcode=42")
+
 emit_ci_error() {
     local label="$1" reason="$2" log="$3"
     local excerpt
-    excerpt="$(grep -E 'disInstr|unhandled instruction|SIGILL|Conditional jump|Use of uninitialised|Invalid read|Invalid write|ERROR SUMMARY|timecop:' "$log" | head -n 6 | tr '\n' ' ' | sed 's/  */ /g')"
+    excerpt="$({ grep -E 'vex:|impossible|Assertion|valgrind:|panicked|Process terminating|disInstr|unhandled instruction|SIGILL|SIGSEGV|Conditional jump|Use of uninitialised|Invalid read|Invalid write|ERROR SUMMARY|==[0-9]+==[[:space:]]+at |timecop:' "$log" || true; } | head -n 10 | tr '\n' ' ' | sed 's/  */ /g')"
     if [ -z "$excerpt" ]; then
-        excerpt="$(tail -n 6 "$log" | tr '\n' ' ' | sed 's/  */ /g')"
+        excerpt="$({ tail -n 10 "$log" || true; } | tr '\n' ' ' | sed 's/  */ /g')"
     fi
     echo "::error title=Timecop failure [$label]::$reason | $excerpt"
 }
@@ -24,7 +38,7 @@ emit_ci_error() {
 run_vg_expect_fail() {
     local label="$1" bin="$2" mode="$3" log="$4"
     set +e
-    valgrind --track-origins=yes --error-exitcode=42 "$bin" "$mode" >"$log" 2>&1
+    valgrind "${VG_ARGS[@]}" "$bin" "$mode" >"$log" 2>&1
     local rc=$?
     set -e
     if [ "$rc" -ne 42 ]; then
@@ -33,13 +47,19 @@ run_vg_expect_fail() {
         cat "$log" >&2
         exit 1
     fi
-    echo "PASS: [$label] detected leak as expected (exit 42)"
+    if ! grep -q "Conditional jump or move depends on uninitialised value" "$log"; then
+        echo "FAIL: [$label] exited 42 without expected uninitialised-value branch diagnostic" >&2
+        emit_ci_error "$label" "exited 42 without expected uninitialised-value branch diagnostic" "$log"
+        cat "$log" >&2
+        exit 1
+    fi
+    echo "PASS: [$label] detected tainted branch as expected (exit 42)"
 }
 
 run_vg_expect_clean() {
     local label="$1" bin="$2" log="$3"
     set +e
-    valgrind --track-origins=yes --error-exitcode=42 "$bin" all >"$log" 2>&1
+    valgrind "${VG_ARGS[@]}" "$bin" all >"$log" 2>&1
     local rc=$?
     set -e
     if [ "$rc" -ne 0 ]; then

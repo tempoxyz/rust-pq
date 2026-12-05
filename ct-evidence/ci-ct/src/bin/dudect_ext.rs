@@ -50,7 +50,16 @@ fn welch_t(a: &[f64], b: &[f64]) -> f64 {
     for &x in a { wa.push(x); }
     for &x in b { wb.push(x); }
     let se = (wa.var() / wa.n + wb.var() / wb.n).sqrt();
-    if se > 0.0 { (wa.mean - wb.mean) / se } else { 0.0 }
+    let diff = wa.mean - wb.mean;
+    if se > 0.0 {
+        diff / se
+    } else if diff == 0.0 {
+        0.0
+    } else if diff > 0.0 {
+        f64::INFINITY
+    } else {
+        f64::NEG_INFINITY
+    }
 }
 
 fn max_cropped_t(c0: &[f64], c1: &[f64]) -> (f64, f64, usize) {
@@ -71,9 +80,13 @@ fn max_cropped_t(c0: &[f64], c1: &[f64]) -> (f64, f64, usize) {
         for &x in c1 { if x <= thresh { wb.push(x); } }
         if wa.n >= 20.0 && wb.n >= 20.0 {
             let se = (wa.var() / wa.n + wb.var() / wb.n).sqrt();
+            let diff = (wa.mean - wb.mean).abs();
             if se > 0.0 {
-                let t = ((wa.mean - wb.mean) / se).abs();
+                let t = diff / se;
                 if t > best { best = t; best_crop = k; }
+            } else if diff > 0.0 {
+                best = f64::INFINITY;
+                best_crop = k;
             }
         }
     }

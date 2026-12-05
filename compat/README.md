@@ -197,6 +197,8 @@ separate reasoning.
   feature needs a target the `getrandom` crate supports; turn it off on bare metal.)
 - A `SigningKey` is always wiped; its `Debug` output leaves the secret out; comparing two
   signing keys looks at every byte.
+- SPKI and PKCS#8 decoding refuse keys whose `AlgorithmIdentifier` carries parameters (upstream
+  `slh-dsa` 0.2.0-rc.5 accepts them).
 - Multi-part messages are copied into one buffer before signing or verifying (since 2026-11-22
   also a one-part message).
 

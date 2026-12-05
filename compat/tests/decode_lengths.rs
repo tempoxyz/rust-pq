@@ -91,10 +91,16 @@ macro_rules! set_tests {
                 }
                 // Controls: accepted decodes write the key-sized scrub and the signature.
                 let good = raw.clone();
-                let n = stack_bytes_written(Box::new(move || assert!(SigningKey::<P>::try_from(&good[..]).is_ok()))).saturating_sub(baseline);
+                let n = stack_bytes_written(Box::new(move || {
+                    let key = SigningKey::<P>::try_from(std::hint::black_box(&good[..])).expect("valid key");
+                    std::hint::black_box(key);
+                })).saturating_sub(baseline);
                 assert!(n > 32 * 1024, "control: accepted key decode wrote only {n} bytes of stack");
                 let sig = sk.try_sign_with_context(b"m", b"", None).unwrap().to_vec();
-                let n = stack_bytes_written(Box::new(move || assert!(Signature::<P>::try_from(&sig[..]).is_ok()))).saturating_sub(baseline);
+                let n = stack_bytes_written(Box::new(move || {
+                    let sig = Signature::<P>::try_from(std::hint::black_box(&sig[..])).expect("valid signature");
+                    std::hint::black_box(sig);
+                })).saturating_sub(baseline);
                 assert!(n >= sig_len / 2, "control: accepted signature decode wrote only {n} bytes of stack");
                 assert!(over.is_empty(), "refused decodes wrote more than {REFUSAL_BUDGET} bytes of stack: {over:?}");
             }

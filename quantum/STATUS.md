@@ -408,6 +408,16 @@ Headlines, all amplitudes, no hypothesis on the forger:
 at SLH-DSA-SHA2-128s (`SlhDsaAll128s.lean`), general-game right-hand sides
 (`SlhDsaAllGeneral.lean`), tight caps (`SlhDsaAllTight.lean`), at `randPrims f` / uniformly over a
 finite function space (`SlhDsaRandom.lean`, `SlhDsaRandomFinite.lean`).
+Caller-chosen `opt_rand` (`SlhDsaChosenRand.lean`): the forger picks `addrnd` on every classical
+signing query `(M, addrnd)`. `slhdsa_{suf,euf}_cma_chosenRand_quantum`: `qSufAdvC Q`, `qEufAdvC Q
+≤ qBoundLC Q`, the table-free bound `boundFinalLC` (twelve games, tight caps) with every reduction
+adversary a quantum machine running `Q` once; linear forms
+`slhdsa_{suf,euf}_cma_chosenRand_linear_quantum` (`qSufAdvC Q + qLinIdealC Q ≤ qLinRealC Q`); the
+external pure, byte-level and external byte-level SUF forms
+`slhdsa_{pure,bytes,pure_bytes}_suf_cma_chosenRand{,_linear}_quantum`, at the quantum translations
+`qToInternalC`, `qBytesToTypedC`, `qPureBytesToInternalC`. Shared two-phase builders
+(`QOfClassical.lean`): `qUdOfClassical`, `qPreOfClassical`, `qTcrFVOfClassical`,
+`qDsprFVOfClassical`.
 Resources: `reduction_certificate` (`SlhDsaAllCertificate.lean`): for EVERY sampler, each
 reduction machine's classicalisation is syntactically the classical reduction adversary applied
 to the forger's classicalisation (headline resource fact); trace inclusions

@@ -523,4 +523,278 @@ theorem cbody (hmc : MemcpyOk) (h16 : subroutine_ok Harness.Text.textProg 0x2254
   · simp only [wp_norm]; exact succ_ofNat c (by omega)
   · simp only [wp_norm]; rw [hk3.2.2, hk2.2.2, hk1.2.2]
 
+/-- The leaf loop over the chains `c … 34`. -/
+theorem cloop (hmc : MemcpyOk) (h16 : subroutine_ok Harness.Text.textProg 0x2254fc#64 start16Spec)
+    (ht16 : subroutine_ok Harness.Text.textProg 0x225710#64 Thash16.thash16Spec)
+    (seed sk : List (BitVec 8)) (hseed : seed.length = 16) (hsk : sk.length = 16)
+    (seedp skp : BitVec 64) (layer : BitVec 32) (tree : BitVec 64) (i : BitVec 32) (n : Nat) :
+    ∀ (s : State) (c : Nat) (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop),
+    c + n + 1 = 35 → s.pc = 0x2251c4#64 → s.status = .Running → s.spAligned = true →
+    RegsC s seedp skp layer tree i → s.readReg64 (.gpr 27#5) = BitVec.ofNat 64 c →
+    (∀ s' : State, s'.pc = 0x2253a0#64 → s'.status = .Running → s'.spAligned = true →
+      s'.sp = s.sp → RegsC s' seedp skp layer tree i →
+      calleeSavedVRegs s' = calleeSavedVRegs s →
+      SepWP Harness.Text.textProg target s' (InvC s.sp seedp skp seed sk layer tree i 35 F) post) →
+    SepWP Harness.Text.textProg target s (InvC s.sp seedp skp seed sk layer tree i c F) post := by
+  induction n with
+  | zero =>
+    intro s c F target post hcn hpc hrun hal hR h27 hnext
+    have hc : c = 34 := by omega
+    subst hc
+    refine cbody hmc h16 ht16 s seed sk hseed hsk seedp skp layer tree i 34 (by decide) F target post
+      hpc hrun hal hR h27 ?_
+    intro s' hpc' hrun' hal' hsp' hR' _ hv'
+    exact hnext s' (by simpa using hpc') hrun' hal' hsp' hR' hv'
+  | succ n ih =>
+    intro s c F target post hcn hpc hrun hal hR h27 hnext
+    refine cbody hmc h16 ht16 s seed sk hseed hsk seedp skp layer tree i c (by omega) F target post
+      hpc hrun hal hR h27 ?_
+    intro s' hpc' hrun' hal' hsp' hR' h27' hv'
+    have hne : c + 1 ≠ 35 := by omega
+    simp only [hne, ite_false] at hpc'
+    have := ih s' (c + 1) F target post (by omega) hpc' hrun' hal' hR' h27' (fun s2 h1 h2 h3 h4 h5 h6 =>
+      by rw [hsp']; exact hnext s2 h1 h2 h3 (h4.trans hsp') h5 (h6.trans hv'))
+    rwa [hsp'] at this
+
+/-! ## The leaf's public key -/
+
+set_option maxHeartbeats 16000000 in
+/-- The inlined `finish` of the public-key sponge: copy it to `sp + 576`, pad, permute. -/
+theorem lfin (hmc : MemcpyOk) (s : State) (A : Sponge.Lanes) (hA : A.length = 25) (pos : BitVec 64)
+    (hpos : pos.toNat < 136) (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop)
+    (hpc : s.pc = 0x2253a0#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
+    (hnext : ∀ s' : State, s'.pc = 0x2253f0#64 → s'.status = .Running → s'.spAligned = true →
+      s'.sp = s.sp → KeepRegs [20#5, 21#5, 22#5, 23#5, 24#5, 25#5, 26#5, 27#5, 28#5] s s' →
+      SepWP Harness.Text.textProg target s'
+        (((s.sp + 576#64) ↦₆₄* Ref.keccakF (Sponge.pad A pos.toNat)) ∗
+         ((s.sp + 776#64) ↦₆₄ pos) ∗ ((s.sp + 112#64) ↦ₛ unpackL (A ++ [pos])) ∗ rc ∗
+         stackFrameAt s.sp 176 ∗ F) post) :
+    SepWP Harness.Text.textProg target s
+      (memRegion (s.sp + 576#64) 208 ∗ ((s.sp + 112#64) ↦ₛ unpackL (A ++ [pos])) ∗ rc ∗
+        stackFrameAt s.sp 176 ∗ F) post := by
+  have hcode := xmss16_hasCode
+  have hbs : (unpackL (A ++ [pos])).length = 208 := by simp [unpackL_length, hA]
+  rw [← hbs]
+  wp_sym_steps 5
+  refine call_memcpy hmc _ (s.sp + 576#64) (s.sp + 112#64) _ (by omega) _ 0x2253b4#64 target post
+    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
+  · simp [wp_norm]
+  · simp [wp_norm, hrun]
+  · unfold State.spAligned at *; simpa [wp_norm] using hal
+  · simp [wp_norm]
+  · simp [wp_norm]
+  · simp [wp_norm]
+  · simp [wp_norm, hbs]
+  intro sf hpcf hrunf half hspf hcs _
+  obtain ⟨c19, c20, c21, c22, c23, c24, c25, c26, c27, c28, cfp, cv⟩ := hcs
+  simp only [wp_norm] at hspf c19 c20 c21 c22 c23 c24 c25 c26 c27 c28 cfp cv
+  rw [← sponge_bytes _ A hA pos, BitVec.add_assoc]
+  simp only [BitVec.reduceAdd]
+  rw [← hspf] at c19 ⊢
+  rw [sepConj_assoc]
+  wp_sym_steps 4
+  have hc : (199#64).ult pos = false := by
+    unfold BitVec.ult; simp only [decide_eq_false_iff_not, Nat.not_lt, BitVec.toNat_ofNat]; omega
+  simp only [hc, Bool.false_eq_true, ite_false]
+  wp_sym_steps 3
+  have hi : (pos >>> 3).toNat < A.length := by rw [hA, idx_toNat]; omega
+  have hsh : 8 * (pos >>> 3).toNat < 2 ^ 64 := by rw [idx_toNat]; omega
+  rw [pointsToWords64_focus_idx (sf.sp + 576#64) A (pos >>> 3) hi hsh]
+  wp_sym_steps 3
+  rw [words_update_idx (sf.sp + 576#64) A (pos >>> 3) _ hi hsh]
+  generalize hL1 : A.set (pos >>> 3).toNat _ = L1
+  have hL1len : L1.length = 25 := by rw [← hL1, List.length_set, hA]
+  wp_sym_steps 1
+  rw [pointsToWords64_focus (sf.sp + 576#64) L1 16 (by omega)]
+  simp only [Nat.reduceMul, Nat.reduceAdd]
+  have e704 : sf.sp + 704#64 = sf.sp + 576#64 + BitVec.ofNat 64 (8 * 16) := by bv_omega
+  wp_sym_steps 3
+  rw [show sf.sp + 576#64 + 128#64 = sf.sp + 576#64 + BitVec.ofNat 64 (8 * 16) from rfl,
+    show sf.sp + 576#64 + 136#64 = sf.sp + 576#64 + BitVec.ofNat 64 (8 * (16 + 1)) from rfl,
+    show (17 : Nat) = 16 + 1 from rfl, words_update (sf.sp + 576#64) L1 16 _ (by omega)]
+  wp_sym_step
+  subst hL1
+  rw [pad_eq]
+  refine sepWP_of_pre_eq ?_ (call_permute _ (sf.sp + 576#64) (Sponge.pad A pos.toNat)
+    (by rw [Sponge.pad_length, hA])
+    (((sf.sp + 776#64) ↦₆₄ pos) ∗ ((sf.sp + 112#64) ↦ₛ unpackL (A ++ [pos])) ∗ F) 0x2253f0#64
+    target post ?_ ?_ ?_ ?_ ?_ ?_)
+  · simp only [wp_norm]; ac_rfl
+  · simp [wp_norm]
+  · simp [wp_norm, hrunf]
+  · unfold State.spAligned at *; simpa [wp_norm] using half
+  · simp [wp_norm]
+  · simp [wp_norm, hspf]
+  intro s2 hpc2 hrun2 hal2 hsp2 hcs2
+  obtain ⟨d19, d20, d21, d22, d23, d24, d25, d26, d27, d28, dfp, dv⟩ := hcs2
+  simp only [wp_norm] at hsp2 d19 d20 d21 d22 d23 d24 d25 d26 d27 d28 dfp dv
+  refine sepWP_of_pre_eq ?_ (hnext s2 hpc2 hrun2 hal2 (hsp2.trans hspf)
+    ⟨fun r hr => ?_, dfp.trans cfp, dv.trans cv⟩)
+  · simp only [wp_norm, hspf]; ac_rfl
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with h | h | h | h | h | h | h | h | h <;> subst h
+    · exact d20.trans c20
+    · exact d21.trans c21
+    · exact d22.trans c22
+    · exact d23.trans c23
+    · exact d24.trans c24
+    · exact d25.trans c25
+    · exact d26.trans c26
+    · exact d27.trans c27
+    · exact d28.trans c28
+
+open Harness.Shake.Thash16 in
+set_option maxHeartbeats 80000000 in
+/-- The SIMD extraction of the root's two lanes into `sp + 96` and the sixteen byte stores to
+`out = [sp + 16]`. -/
+theorem lout (s : State) (out l0 l1 z0 z1 : BitVec 64)
+    (c0 c1 c2 c3 c4 c5 c6 c7 c8 c9 c10 c11 c12 c13 c14 c15 : BitVec 8)
+    (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop)
+    (hpc : s.pc = 0x2253f0#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
+    (hnext : ∀ (s' : State) (d0 d1 d2 d3 d4 d5 d6 d7 d8 d9 d10 d11 d12 d13 d14 d15 : BitVec 8)
+      (z0' z1' : BitVec 64),
+      d0 = l0.extractLsb' 0 8 →
+      d1 = l0.extractLsb' 8 8 →
+      d2 = l0.extractLsb' 16 8 →
+      d3 = l0.extractLsb' 24 8 →
+      d4 = l0.extractLsb' 32 8 →
+      d5 = l0.extractLsb' 40 8 →
+      d6 = l0.extractLsb' 48 8 →
+      d7 = l0.extractLsb' 56 8 →
+      d8 = l1.extractLsb' 0 8 →
+      d9 = l1.extractLsb' 8 8 →
+      d10 = l1.extractLsb' 16 8 →
+      d11 = l1.extractLsb' 24 8 →
+      d12 = l1.extractLsb' 32 8 →
+      d13 = l1.extractLsb' 40 8 →
+      d14 = l1.extractLsb' 48 8 →
+      d15 = l1.extractLsb' 56 8 →
+      s'.pc = 0x2254d4#64 → s'.status = .Running → s'.spAligned = true → s'.sp = s.sp →
+      KeepRegs [19#5, 20#5, 21#5, 22#5, 23#5, 24#5, 25#5, 26#5, 27#5, 28#5] s s' →
+      SepWP Harness.Text.textProg target s'
+      (((s.sp + 576#64) ↦₆₄ l0) ∗ ((s.sp + 584#64) ↦₆₄ l1) ∗ TabS s.sp ∗ ((s.sp + 16#64) ↦₆₄ out) ∗
+       ((s.sp + 96#64) ↦₆₄ z0') ∗ ((s.sp + 104#64) ↦₆₄ z1') ∗
+       (out ↦₈ d0) ∗
+       ((out + 1#64) ↦₈ d1) ∗
+       ((out + 2#64) ↦₈ d2) ∗
+       ((out + 3#64) ↦₈ d3) ∗
+       ((out + 4#64) ↦₈ d4) ∗
+       ((out + 5#64) ↦₈ d5) ∗
+       ((out + 6#64) ↦₈ d6) ∗
+       ((out + 7#64) ↦₈ d7) ∗
+       ((out + 8#64) ↦₈ d8) ∗
+       ((out + 9#64) ↦₈ d9) ∗
+       ((out + 10#64) ↦₈ d10) ∗
+       ((out + 11#64) ↦₈ d11) ∗
+       ((out + 12#64) ↦₈ d12) ∗
+       ((out + 13#64) ↦₈ d13) ∗
+       ((out + 14#64) ↦₈ d14) ∗
+       ((out + 15#64) ↦₈ d15) ∗
+       F) post) :
+    SepWP Harness.Text.textProg target s
+      (((s.sp + 576#64) ↦₆₄ l0) ∗ ((s.sp + 584#64) ↦₆₄ l1) ∗ TabS s.sp ∗ ((s.sp + 16#64) ↦₆₄ out) ∗
+       ((s.sp + 96#64) ↦₆₄ z0) ∗ ((s.sp + 104#64) ↦₆₄ z1) ∗
+       (out ↦₈ c0) ∗
+       ((out + 1#64) ↦₈ c1) ∗
+       ((out + 2#64) ↦₈ c2) ∗
+       ((out + 3#64) ↦₈ c3) ∗
+       ((out + 4#64) ↦₈ c4) ∗
+       ((out + 5#64) ↦₈ c5) ∗
+       ((out + 6#64) ↦₈ c6) ∗
+       ((out + 7#64) ↦₈ c7) ∗
+       ((out + 8#64) ↦₈ c8) ∗
+       ((out + 9#64) ↦₈ c9) ∗
+       ((out + 10#64) ↦₈ c10) ∗
+       ((out + 11#64) ↦₈ c11) ∗
+       ((out + 12#64) ↦₈ c12) ∗
+       ((out + 13#64) ↦₈ c13) ∗
+       ((out + 14#64) ↦₈ c14) ∗
+       ((out + 15#64) ↦₈ c15) ∗
+       F) post := by
+  have hcode := xmss16_hasCode
+  simp only [TabS] at hnext ⊢
+  wp_sym_steps 57
+  refine hnext _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
+  all_goals try simp [wp_norm, hrun]
+  iterate 16 (· neon_byte)
+  · unfold State.spAligned at *; simpa [wp_norm] using hal
+  · refine ⟨fun r hr => ?_, ?_, ?_⟩
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+      rcases hr with h | h | h | h | h | h | h | h | h | h <;> subst h <;> simp [wp_norm]
+    · simp [wp_norm]
+    · simp [wp_norm]
+
+set_option maxRecDepth 20000 in
+set_option maxHeartbeats 16000000 in
+/-- The leaf's setup: `start::<16>` of the public-key sponge at `sp + 112` with
+`ADRS = (layer, tree, WOTS_PK, i, 0, 0)` at `sp + 576`, the shift tables copied to `sp + 32`,
+`out` and `SK.seed` saved, and the chain registers set. -/
+theorem lset (h16 : subroutine_ok Harness.Text.textProg 0x2254fc#64 start16Spec)
+    (s : State) (seed : List (BitVec 8)) (hseed : seed.length = 16)
+    (o0 : BitVec 64) (o1 o2 o3 o4 o5 : BitVec 32) (u0 u1 t0 t1 t2 t3 t4 t5 t6 t7 : BitVec 64)
+    (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop)
+    (hpc : s.pc = 0x22513c#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
+    (hnext : ∀ s' : State, s'.pc = 0x2251c4#64 → s'.status = .Running → s'.spAligned = true →
+      s'.sp = s.sp →
+      RegsC s' (s.readReg64 (.gpr 20#5)) (s.readReg64 (.gpr 28#5))
+        ((s.readReg64 (.gpr 22#5)).truncate 32) (s.readReg64 (.gpr 23#5))
+        ((s.readReg64 (.gpr 21#5)).truncate 32) →
+      s'.readReg64 (.gpr 27#5) = 0#64 → calleeSavedVRegs s' = calleeSavedVRegs s →
+      SepWP Harness.Text.textProg target s'
+        (((s.sp + 112#64) ↦₆₄* (result seed ((s.readReg64 (.gpr 22#5)).truncate 32)
+            (s.readReg64 (.gpr 23#5)) 1#32 ((s.readReg64 (.gpr 21#5)).truncate 32) 0#32 0#32).1) ∗
+         ((s.sp + 112#64 + 200#64) ↦₆₄ BitVec.ofNat 64 (result seed
+            ((s.readReg64 (.gpr 22#5)).truncate 32) (s.readReg64 (.gpr 23#5)) 1#32
+            ((s.readReg64 (.gpr 21#5)).truncate 32) 0#32 0#32).2) ∗
+         At (s.sp + 576#64) ((s.readReg64 (.gpr 22#5)).truncate 32) (s.readReg64 (.gpr 23#5)) 1#32
+           ((s.readReg64 (.gpr 21#5)).truncate 32) 0#32 0#32 ∗
+         ((s.sp + 16#64) ↦₆₄ s.readReg64 (.gpr 24#5)) ∗ ((s.sp + 24#64) ↦₆₄ s.readReg64 (.gpr 28#5)) ∗
+         TabS s.sp ∗ (s.readReg64 (.gpr 20#5) ↦ₛ seed) ∗ Tables ∗ Thash16.Tables2 ∗ rc ∗
+         stackFrameAt s.sp 512 ∗ F) post) :
+    SepWP Harness.Text.textProg target s
+      (memRegion (s.sp + 112#64) 208 ∗ Cells (s.sp + 576#64) o0 o1 o2 o3 o4 o5 ∗
+       ((s.sp + 16#64) ↦₆₄ u0) ∗ ((s.sp + 24#64) ↦₆₄ u1) ∗
+       ((s.sp + 32#64) ↦₆₄ t0) ∗ ((s.sp + 40#64) ↦₆₄ t1) ∗ ((s.sp + 48#64) ↦₆₄ t2) ∗
+       ((s.sp + 56#64) ↦₆₄ t3) ∗ ((s.sp + 64#64) ↦₆₄ t4) ∗ ((s.sp + 72#64) ↦₆₄ t5) ∗
+       ((s.sp + 80#64) ↦₆₄ t6) ∗ ((s.sp + 88#64) ↦₆₄ t7) ∗
+       (s.readReg64 (.gpr 20#5) ↦ₛ seed) ∗ Tables ∗ Thash16.Tables2 ∗ rc ∗
+       stackFrameAt s.sp 512 ∗ F) post := by
+  have hcode := xmss16_hasCode
+  simp only [Cells]
+  wp_sym_steps 14
+  rw [show s.sp + 576#64 + 12#64 = s.sp + 576#64 + 8#64 + 4#64 from by bv_omega, merge32R]
+  refine sepWP_of_pre_eq ?_ (Harness.Shake.Thash16.call_start16 h16 _ (s.sp + 112#64)
+    (s.readReg64 (.gpr 20#5)) (s.sp + 576#64) seed hseed
+    ((s.readReg64 (.gpr 22#5)).truncate 32) (s.readReg64 (.gpr 23#5)) 1#32
+    ((s.readReg64 (.gpr 21#5)).truncate 32) 0#32 0#32
+    (((s.sp + 16#64) ↦₆₄ s.readReg64 (.gpr 24#5)) ∗ ((s.sp + 24#64) ↦₆₄ u1) ∗
+     ((s.sp + 32#64) ↦₆₄ t0) ∗ ((s.sp + 40#64) ↦₆₄ t1) ∗ ((s.sp + 48#64) ↦₆₄ t2) ∗
+     ((s.sp + 56#64) ↦₆₄ t3) ∗ ((s.sp + 64#64) ↦₆₄ t4) ∗ ((s.sp + 72#64) ↦₆₄ t5) ∗
+     ((s.sp + 80#64) ↦₆₄ t6) ∗ ((s.sp + 88#64) ↦₆₄ t7) ∗ Thash16.Tables2 ∗ F)
+    0x225174#64 target post ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_)
+  · simp only [wp_norm, At]; ac_rfl
+  · simp [wp_norm]
+  · simp [wp_norm, hrun]
+  · unfold State.spAligned at *; simp only [wp_norm]; exact hal
+  · simp [wp_norm]
+  · simp [wp_norm]
+  · simp [wp_norm]
+  · simp [wp_norm]
+  intro sf hpcf hrunf half hspf hcs
+  obtain ⟨c19, c20, c21, c22, c23, c24, c25, c26, c27, c28, cfp, cv⟩ := hcs
+  simp only [wp_norm] at hspf c19 c20 c21 c22 c23 c24 c25 c26 c27 c28 cfp cv
+  simp only [wp_norm, Thash16.Tables2]
+  rw [← hspf]
+  simp only [TabS] at hnext
+  wp_sym_steps 17
+  refine sepWP_of_pre_eq ?_ (hnext _ ?_ ?_ ?_ ?_ ?_ ?_ ?_)
+  · simp only [wp_norm, hspf, Thash16.Tables2, BitVec.add_assoc, BitVec.reduceAdd]; ac_rfl
+  · simp [wp_norm]
+  · simp [wp_norm, hrunf]
+  · unfold State.spAligned at *; simpa [wp_norm] using half
+  · simp [wp_norm, hspf]
+  · constructor <;> simp [wp_norm, hspf, *]
+  · simp [wp_norm]
+  · simp [wp_norm, cv]
+
 end Harness.Shake.Xmss16

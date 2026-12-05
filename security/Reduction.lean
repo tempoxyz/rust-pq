@@ -118,4 +118,5 @@ import Reduction.MSUEO
 import Reduction.MSUEORom
 import Reduction.NonResignability
 import Reduction.NonResignabilityPrf
+import Reduction.NonResignability128s
 import Reduction.MessageBindingBytes

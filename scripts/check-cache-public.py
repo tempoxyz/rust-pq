@@ -24,13 +24,15 @@ CUTS = tuple("crate::" + name for name in (
     "cache::lookup_cached_index", "cache::tree_root", "shake256", "slh::message::randomizer",
     "slh::message::digest", "hash::h_msg", "hash::prf_msg", "cache::find_cached_index",
     "cache::sha2_ops::build_xmss_tree", "cache::shake_ops::build_xmss_tree",
+    "cache::sha2_ops::first_leaf", "cache::shake_ops::first_leaf",
 ))
 EXTERNALS = {"cache.sha2_ops.sign_from_digest", "cache.shake_ops.sign_from_digest",
              "cache.lookup_cached_index", "shake256.Sponge.absorb",
              "shake256.Sponge.finish", "shake256.Sponge.new", "slh.message.randomizer",
              "slh.message.digest", "hash.h_msg", "hash.prf_msg", "alloc.vec.Vec.as_slice", "alloc.vec.Vec.remove",
              "alloc.vec.Vec.pop", "cache.find_cached_index", "cache.sha2_ops.build_xmss_tree",
-             "cache.shake_ops.build_xmss_tree"}
+             "cache.shake_ops.build_xmss_tree",
+             "cache.sha2_ops.first_leaf", "cache.shake_ops.first_leaf"}
 
 
 def parallel_bindings(source):

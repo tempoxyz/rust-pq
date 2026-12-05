@@ -149,7 +149,7 @@ def generated_declarations(path, namespace, *, strict=False):
     items = parser["declarations"](parser["body"](path, namespace))
     declarations = {}
     for item in items:
-        match = re.search(r"\b(?:def|structure)\s+([\w.]+)", item)
+        match = re.search(r"\b(?:def|impl_def|structure)\s+([\w.]+)", item)
         if not match:
             if strict:
                 raise ValueError(f"unrecognized full signer declaration in {path}: {item[:120]}")

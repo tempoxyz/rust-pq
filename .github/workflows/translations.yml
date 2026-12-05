@@ -40,7 +40,7 @@ jobs:
           path: |
             ~/.opam
             .tools/aeneas
-          key: aeneas-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/setup-aeneas.sh') }}
+          key: aeneas-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/setup-aeneas.sh', 'aeneas-patches/**') }}
 
       - name: Build Aeneas and Charon
         run: ./scripts/setup-aeneas.sh
@@ -55,4 +55,4 @@ jobs:
           path: |
             ~/.opam
             .tools/aeneas
-          key: aeneas-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/setup-aeneas.sh') }}
+          key: aeneas-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/setup-aeneas.sh', 'aeneas-patches/**') }}

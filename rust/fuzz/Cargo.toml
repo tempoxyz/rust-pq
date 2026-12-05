@@ -1,0 +1,32 @@
+[package]
+name = "slhdsa-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+arbitrary = { version = "1", features = ["derive"] }
+libfuzzer-sys = "0.4"
+# The production build with every optional path; the claims are proved for the default build.
+slhdsa = { path = "..", features = ["claims", "parallel"] }
+upstream = { package = "slh-dsa", version = "=0.2.0-rc.5" }
+
+[[bin]]
+name = "claims"
+path = "fuzz_targets/claims.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "rustcrypto"
+path = "fuzz_targets/rustcrypto.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]

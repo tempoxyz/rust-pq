@@ -37,13 +37,13 @@ def twice {m : Type → Type} [Monad m] {α : Type} (sign : U8 → m α) (eq : �
   if e then pure (some a) else pure none
 
 /-- The translated `compute_twice` is `twice` at `Result`. -/
-theorem compute_twice_eq {F : Type} (inst : core.ops.function.Fn F U8 (alloc.vec.Vec U8)) (f : F) :
+theorem compute_twice_eq {F : Type _} (inst : core.ops.function.Fn F U8 (alloc.vec.Vec U8)) (f : F) :
     util.compute_twice inst f =
       twice (inst.call f) (fun a b => util.bytes_eq (alloc.vec.Vec.deref a) (alloc.vec.Vec.deref b)) := by
   rfl
 
 /-- `compute_twice` on the two runs' results. -/
-theorem compute_twice_ok {F : Type} (inst : core.ops.function.Fn F U8 (alloc.vec.Vec U8)) (f : F)
+theorem compute_twice_ok {F : Type _} (inst : core.ops.function.Fn F U8 (alloc.vec.Vec U8)) (f : F)
     (a b : alloc.vec.Vec U8) (h0 : inst.call f 0#u8 = ok a) (h1 : inst.call f 1#u8 = ok b) :
     util.compute_twice inst f = ok (if bytes a.val = bytes b.val then some a else none) := by
   have hs : util.compute_twice inst f ⦃ r => r = if bytes a.val = bytes b.val then some a else none ⦄ := by
@@ -56,7 +56,7 @@ theorem compute_twice_ok {F : Type} (inst : core.ops.function.Fn F U8 (alloc.vec
 
 /-- Whatever the two runs return, `compute_twice` releases nothing or a value both runs
 returned. -/
-theorem compute_twice_spec {F : Type} (inst : core.ops.function.Fn F U8 (alloc.vec.Vec U8)) (f : F)
+theorem compute_twice_spec {F : Type _} (inst : core.ops.function.Fn F U8 (alloc.vec.Vec U8)) (f : F)
     (a b : alloc.vec.Vec U8) (h0 : inst.call f 0#u8 = ok a) (h1 : inst.call f 1#u8 = ok b) :
     ⦃ ⌜ True ⌝ ⦄ util.compute_twice inst f
     ⦃ ⇓ r => ⌜ ∀ s, r = some s → s = a ∧ bytes s.val = bytes b.val ⌝ ⦄ := by
@@ -68,7 +68,7 @@ theorem compute_twice_spec {F : Type} (inst : core.ops.function.Fn F U8 (alloc.v
 returns the bytes of run `i` of a request (honest, or replaced by a fault),
 `compute_twice` releases what `Spec.OneTime.checked` releases. -/
 theorem compute_twice_refines (P : Spec.Params) (sk : Spec.Bytes) (q : Spec.OneTime.Request)
-    {F : Type} (inst : core.ops.function.Fn F U8 (alloc.vec.Vec U8)) (f : F) (a b : alloc.vec.Vec U8)
+    {F : Type _} (inst : core.ops.function.Fn F U8 (alloc.vec.Vec U8)) (f : F) (a b : alloc.vec.Vec U8)
     (h0 : inst.call f 0#u8 = ok a) (h1 : inst.call f 1#u8 = ok b)
     (r0 : bytes a.val = Spec.OneTime.run P sk q false) (r1 : bytes b.val = Spec.OneTime.run P sk q true) :
     ⦃ ⌜ True ⌝ ⦄ util.compute_twice inst f

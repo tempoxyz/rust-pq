@@ -81,6 +81,7 @@ import Ideal.Transport.AdvMsg
 import Ideal.Transport.AdvFors
 import Ideal.Transport.AdvWots
 import Ideal.Transport.AdvItsr
+import Ideal.Transport.AdvItsrMU
 import Ideal.Realize.Chain
 import Ideal.Realize.Walk
 import Ideal.Realize.Port
@@ -96,6 +97,10 @@ import Ideal.Realize.ForsGuess
 import Ideal.Realize.ForsProg
 import Ideal.Realize.ForsRealize
 import Ideal.Realize.Itsr
+import Ideal.Realize.ItsrMU
+import Ideal.Realize.ItsrMUCount
+import Ideal.Realize.ItsrMUOpen
+import Ideal.Realize.ItsrMUReal
 import Ideal.Realize.ItsrBound
 import Ideal.Realize.ItsrCount
 import Ideal.Realize.ItsrOpen

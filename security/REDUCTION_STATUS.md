@@ -257,6 +257,7 @@ earlier version.
 | `MultiUserBytes` | `Coded.View.mu` (`n` users of an encoding view are a view of `n` users); `slhdsa_bytes_suf_mu_tight`, `…_128s`: `suf_mu_tight` on byte strings (FIPS 205 Alg. 18–20) at `bytesToTypedMU S`; `seedColl_uniform_le` (`≤ C(n, 2) / |PkSeed|`), `seedColl_128s_le` (`≤ 2^-65` for `n ≤ 2^32` at 128s) |
 | `MultiUserExternal` | `Guarded.reduceMU`, `Guarded.strongUnforgeableAdvantage_le_mu`, `Guarded.reduceMU_queryBound`: the `n`-user SUF-CMA transfer through a partial injective message encoding (`muAlg (scheme alg enc) n` to `muAlg alg n`; an encoding error is answered locally, `none` for a missing user); `slhdsa_pure_suf_mu_tight` (typed external pure interface, at `toInternalMU S`), `slhdsa_pure_bytes_suf_mu_tight`, `…_128s` (`muAlg (pureBytesAlg …) n`, FIPS 205 Alg. 22/24 on byte strings, at `pureBytesToInternalMU S`); `toInternalMU_queryBound`, `pureBytesToInternalMU_queryBound` |
 | `MultiUserTcrSplit` | `suf_mu_tight` with the `n`-instance `Thash` SM-TCR term split by arity: `tcrSplitSumMU n A` = the four `n`-instance class games `tcrN (thashArityProblem … a) n`, `a ∈ {1, 2, len, k}` (cap `n · tcrTargets`), at `bTcrArMU a A = TcrSplit.restrict … (toStandalone (bTcrMUAr n A))`; `bTcrMUAr` is `bTcrMU` whose answer is restricted to targets of the colliding input's arity; `coll_mu_split`, `g2MU_le_tight_split`, `suf_mu_tight_split`, `slhdsa_pure_suf_mu_tight_split`, `slhdsa_bytes_suf_mu_tight_split`, `slhdsa_pure_bytes_suf_mu_tight_split`, `…_128s` |
+| `MultiUserClassCaps` | `suf_mu_tight_split` with each class game at its per-class cap: `tcrSplitSumMUT n A` = the four games `tcrN (thashArityProblemT … a) n` (cap `n · arityTargets vp a`, `tcrArMUT_numTargets`) at `bTcrArMUT a A` = `bTcrArMU a A` re-typed; `bTcrArMU_choose_run`, `bTcrArMU_targets` (exactly `n · arityTargets vp a` targets), `bTcrArMUT_experiment_eq`/`_advantage_eq`, `tcrSplitSumMUT_eq` (equal to the split sum), `bTcrArMUT_targets_eq_cap`; `suf_mu_tight_caps`, `slhdsa_pure_suf_mu_tight_caps`, `slhdsa_bytes_suf_mu_tight_caps`, `slhdsa_pure_bytes_suf_mu_tight_caps`, `…_128s`; `n`-user caps at 128s `tcrArMUT_cap_128s` |
 | `MessageBinding` | BUFF message binding with an adversarial key: `messageBinding_extract` (deterministic: an `H_msg` collision on the bits verification reads, a `Thash` collision across tweaks, or a WOTS+ chain cycle) and `messageBinding_bound` (the union bound over an adversary's output) |
 | `ExclusiveOwnership` | BUFF S-CEO with `H_msg` a random oracle and `Thash` fixed: `exclusiveOwnership_bound` (at most `(q + 2) · verifyUnpredictability` for every key and every adversary with `q` queries); `signD_eq`, `verD_eq` (the game's signer and verifier are the scheme's after the digest); `signingAnswer_honest`. M-S-UEO (both keys adversarial) is not covered |
 | `MessageBindingBytes`, `ME2E/Buff` | message binding for `byteVerify` / `byteVerifyPure` (decoded key and signature, `M ≠ M'` for distinct `(m, ctx)`), and for the Rust `slh_verify` / `slh_verify_internal` at the six SHA-2 and six SHAKE sets |
@@ -294,9 +295,12 @@ earlier version.
      Its game is the typed `n`-key game of `muAlg (realAlg …) n`, and on byte strings
      `muAlg (bytesAlg …) n` (`MultiUserBytes.lean`); for the external pure interface (message and
      context), typed and on byte strings, `MultiUserExternal.lean`; with the `Thash` SM-TCR term
-     split by arity (four `n`-instance class games), `MultiUserTcrSplit.lean`. Not repeated for
-     `n` keys: the class games at per-class caps (`TightCapsHeadline.lean` for one key), and the
-     ITSR term at concrete query counts (that needs a lazy `bItsrMU`).
+     split by arity (four `n`-instance class games), `MultiUserTcrSplit.lean`; with each class
+     game at cap `n · arityTargets vp a` (as `TightCapsHeadline.lean` for one key),
+     `MultiUserClassCaps.lean`. Not repeated for `n` keys: the chain SM-TCR(`F`) game at the
+     tight cap `n · #inst · len · (w − 1)` (`wotsTcrProblemT` for one key; the `n`-key game keeps
+     `n · wotsStepTargets`), and the ITSR term at concrete query counts (that needs a lazy
+     `bItsrMU`).
    - BUFF message binding and S-CEO (`MessageBinding.lean`, `ExclusiveOwnership.lean`), with message
      binding attached to the Rust verifiers (`MessageBindingBytes.lean`, `ME2E/Buff.lean`).
      M-S-UEO and non-resignability are not covered.

@@ -124,15 +124,15 @@ theorem arm512_block (st : Array U64 8#usize) (data : Slice U8) (off : Usize)
     ArmStreamRust.sha512.compress st data off ⦃ out =>
       S512.wv out.val = Spec.SHA512.compress (S512.wv st.val) (((bytes data.val).drop off.val).take 128) ⦄ := by
   unfold ArmStreamRust.sha512.compress
-  step as ⟨tail,ht,lt⟩
-  all_goals try omega
-  step as ⟨part,hp,lp⟩
-  all_goals try omega
-  have size : part.len = 128#usize := by scalar_tac
-  simp only [core.array.TryFromSharedArraySlice.try_from,size,dif_pos trivial,
-    core.result.Result.unwrap,ArmStreamRust.core.slice.raw.from_ref,bind_tc_eq,bind_ok]
+  -- The crate's `util::array_at`, translated again in this package.
+  have same : ArmStreamRust.util.array_at = _root_.slhdsa.util.array_at := rfl
+  rw [same]
+  let* ⟨ i, hi ⟩ ← _root_.slhdsa.lift_usize_saturating_add_spec
+  simp only [massert, show i ≤ data.len by scalar_tac, ↓reduceIte, bind_ok]
+  let* ⟨ blk, hblk ⟩ ← _root_.slhdsa.array_at_spec
+  simp only [ArmStreamRust.core.slice.raw.from_ref,bind_tc_eq,bind_ok]
   apply WP.spec_mono (bulk512 st _)
   intro out eq
-  simpa [fold512,hp,ht,bytes,List.slice,List.map_drop,List.map_take] using eq
+  simpa [fold512,hblk,bytes,List.slice,List.map_drop,List.map_take] using eq
 
 end slhdsa.PlatformStream

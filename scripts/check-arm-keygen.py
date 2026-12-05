@@ -10,6 +10,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 facade = runpy.run_path(str(HERE / "check-platform-facade.py"))
+pins = runpy.run_path(str(Path(__file__).with_name("pins.py")))
 ROOT, LEAN = facade["ROOT"], facade["LEAN"]
 
 
@@ -219,13 +220,10 @@ def check_wrappers(target, directory):
         selected = [
             s for s in fresh if s.startswith("def " + root.replace("::", ".") + "\n")
         ]
-        if len(selected) != 1 or selected[0] not in model_text:
-            raise ValueError(f"{target}: stale native {root} body")
-        for d in fresh - shared:
-            if d not in model_text:
-                raise ValueError(
-                    f"{target}: unmatched dependency in {model}: {d[:100]}"
-                )
+        if len(selected) != 1:
+            raise ValueError(f"{target}: missing native {root}")
+        pins["pin_decls"]([selected[0], *sorted((fresh - shared) - {selected[0]})],
+                          LEAN / "Armwide" / (model + ".lean"), f"{target}: {model}")
         if set(declarations(body(package / "Types.lean"))) - types:
             raise ValueError(f"{target}: unexpected type in {model}")
     print(f"{target}: checked Arm WOTS public-key wrapper and dispatcher", flush=True)

@@ -43,8 +43,11 @@ KINDS = (
         r"_execute_child[\s\S]*FileNotFoundError|"
         r"command not found|toolchain '[^']+' is not installed|"
         r"target may not be installed|can't find crate for `(?:core|std)`")),
+    # Before rust-build: lake also prints `error: build failed`.
+    ('lean-build', re.compile(
+        r'^error: .*\.lean:\d+:\d+|^✖ |lake build .* failed|'
+        r'Some required targets logged failures', re.M)),
     ('rust-build', re.compile(r'^error(?:\[E\d+\])?: ', re.M)),
-    ('lean-build', re.compile(r'^error: .*\.lean:\d+:\d+|^✖ |lake build .* failed|error: build failed', re.M)),
     ('source-pin', re.compile(
         r'(?:source|comparator|body|bodies|snippet|fingerprint|text|pinned)[^\n]*(?:changed|mismatch|differ)',
         re.I)),
@@ -131,8 +134,14 @@ def last_error(log):
     return (lines[-1].strip() if lines else '')[:300]
 
 
+def _shell(checker):
+    """The interpreter named by the script's `#!` line (`sh` when absent)."""
+    first = checker.read_text().split('\n', 1)[0]
+    return 'bash' if first.startswith('#!') and 'bash' in first else 'sh'
+
+
 def run_one(checker, logs, timeout, extra):
-    cmd = [sys.executable, str(checker)] if checker.suffix == '.py' else ['sh', str(checker)]
+    cmd = [sys.executable, str(checker)] if checker.suffix == '.py' else [_shell(checker), str(checker)]
     cmd += extra
     start = time.monotonic()
     log_path = logs / f'{checker.name}.log'

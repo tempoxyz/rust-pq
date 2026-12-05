@@ -10,6 +10,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 facade = runpy.run_path(str(HERE / "check-platform-facade.py"))
+pins = runpy.run_path(str(HERE / "pins.py"))
 ROOT = facade["ROOT"]
 LEAN = facade["LEAN"]
 CHARON = ROOT / ".tools/aeneas/charon/bin/charon"
@@ -359,8 +360,7 @@ def main():
             if names != {"Types.lean", "Funs.lean", "FunsExternal_Template.lean", "TypesExternal_Template.lean"}:
                 raise ValueError(f"unexpected Cacheops files on {target}: {names}")
             for file in ("Types.lean", "Funs.lean"):
-                if (fresh / file).read_bytes() != (LEAN / "Cacheops" / file).read_bytes():
-                    raise ValueError(f"Cacheops translation changed for {target}: {file}")
+                pins["pin"]((fresh / file).read_bytes(), LEAN / "Cacheops" / file, f"Cacheops on {target}")
             types = set(re.findall(r"(?m)^axiom\s+([^\s:]+)\b",
                                    (fresh / "TypesExternal_Template.lean").read_text()))
             if types != {"shake256.Sponge"}:

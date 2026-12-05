@@ -1037,15 +1037,13 @@ pub(crate) mod hw {
 #[inline]
 #[must_use]
 pub fn compress(state: &[u32; 8], data: &[u8], off: usize) -> [u32; 8] {
-    let block = data
-        .get(off..)
-        .and_then(<[u8]>::first_chunk::<64>)
-        .expect("the block runs past the end of the data");
+    assert!(off.saturating_add(64) <= data.len(), "the block runs past the end of the data");
+    let block = array_at::<64>(data, off);
     let mut out = *state;
     #[cfg(target_arch = "x86_64")]
-    stream::remainder(&mut out, core::slice::from_ref(block));
+    stream::remainder(&mut out, core::slice::from_ref(&block));
     #[cfg(not(target_arch = "x86_64"))]
-    sha2_platform::block_api::compress256(&mut out, core::slice::from_ref(block));
+    sha2_platform::block_api::compress256(&mut out, core::slice::from_ref(&block));
     out
 }
 

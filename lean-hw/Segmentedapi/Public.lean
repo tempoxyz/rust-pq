@@ -57,7 +57,7 @@ def slh.message.verify
   then ok false
   else
     let i1 ← params.Params.fors_sig_bytes p
-    let fors_end ← N + i1
+    let fors_end ← lift (core.num.Usize.saturating_add N i1)
     let pk_seed ← util.block N pk 0#usize
     let pk_root ← util.block N pk 1#usize
     let r ← util.block N sig 0#usize

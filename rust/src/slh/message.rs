@@ -153,7 +153,7 @@ pub(super) fn verify<const N: usize>(
     if sig.len() != sig_bytes {
         return false;
     }
-    let fors_end = N + p.fors_sig_bytes();
+    let fors_end = N.saturating_add(p.fors_sig_bytes());
     let pk_seed = block::<N>(pk, 0);
     let pk_root = block::<N>(pk, 1);
     let r = block::<N>(sig, 0);

@@ -31,7 +31,7 @@ namespace ShakeoptSeg
 @[global_simps, irreducible] def address.FORS_TREE : Std.U32 := 3#u32
 
 /-- [slhdsa::address::{slhdsa::address::Adrs}::new]:
-    Source: 'src/address.rs', lines 30:4-32:5
+    Source: 'src/address.rs', lines 36:4-38:5
     Visibility: public -/
 def address.Adrs.new : Result address.Adrs := do
   ok
@@ -45,80 +45,82 @@ def address.Adrs.new : Result address.Adrs := do
     }
 
 /-- [slhdsa::address::{slhdsa::address::Adrs}::with_type]:
-    Source: 'src/address.rs', lines 36:4-38:5
+    Source: 'src/address.rs', lines 43:4-45:5
     Visibility: public -/
 def address.Adrs.with_type
   (self : address.Adrs) (typ : Std.U32) : Result address.Adrs := do
   ok { self with typ, keypair := 0#u32, word2 := 0#u32, word3 := 0#u32 }
 
 /-- [slhdsa::address::{slhdsa::address::Adrs}::with_tree]:
-    Source: 'src/address.rs', lines 46:4-48:5
+    Source: 'src/address.rs', lines 55:4-57:5
     Visibility: public -/
 def address.Adrs.with_tree
   (self : address.Adrs) (tree : Std.U64) : Result address.Adrs := do
   ok { self with tree }
 
 /-- [slhdsa::address::{slhdsa::address::Adrs}::with_keypair]:
-    Source: 'src/address.rs', lines 51:4-53:5
+    Source: 'src/address.rs', lines 61:4-63:5
     Visibility: public -/
 def address.Adrs.with_keypair
   (self : address.Adrs) (keypair : Std.U32) : Result address.Adrs := do
   ok { self with keypair }
 
 /-- [slhdsa::params::LEN2]
-    Source: 'src/params.rs', lines 11:0-11:26
+    Source: 'src/params.rs', lines 13:0-13:26
     Visibility: public -/
 @[global_simps, irreducible] def params.LEN2 : Std.Usize := 3#usize
 
 /-- [slhdsa::params::{slhdsa::params::Params}::len]:
-    Source: 'src/params.rs', lines 55:4-57:5
-    Visibility: public -/
-def params.Params.len (self : params.Params) : Result Std.Usize := do
-  let i ← 2#usize * self.n
-  i + params.LEN2
-
-/-- [slhdsa::params::{slhdsa::params::Params}::md_bytes]:
     Source: 'src/params.rs', lines 60:4-62:5
     Visibility: public -/
+def params.Params.len (self : params.Params) : Result Std.Usize := do
+  let i ← lift (core.num.Usize.saturating_mul 2#usize self.n)
+  ok (core.num.Usize.saturating_add i params.LEN2)
+
+/-- [slhdsa::params::{slhdsa::params::Params}::md_bytes]:
+    Source: 'src/params.rs', lines 66:4-68:5
+    Visibility: public -/
 def params.Params.md_bytes (self : params.Params) : Result Std.Usize := do
-  let i ← self.k * self.a
-  let i1 ← i + 7#u32
-  let i2 ← i1 / 8#u32
-  ok (UScalar.cast .Usize i2)
+  let i ← lift (UScalar.cast .Usize self.k)
+  let i1 ← lift (UScalar.cast .Usize self.a)
+  let i2 ← lift (core.num.Usize.saturating_mul i i1)
+  let i3 ← lift (core.num.Usize.saturating_add i2 7#usize)
+  i3 / 8#usize
 
 /-- [slhdsa::params::{slhdsa::params::Params}::xmss_sig_bytes]:
-    Source: 'src/params.rs', lines 80:4-82:5
+    Source: 'src/params.rs', lines 90:4-92:5
     Visibility: public -/
 def params.Params.xmss_sig_bytes
   (self : params.Params) : Result Std.Usize := do
   let i ← params.Params.len self
   let i1 ← lift (UScalar.cast .Usize self.hp)
-  let i2 ← i + i1
-  i2 * self.n
+  let i2 ← lift (core.num.Usize.saturating_add i i1)
+  ok (core.num.Usize.saturating_mul i2 self.n)
 
 /-- [slhdsa::params::{slhdsa::params::Params}::fors_sig_bytes]:
-    Source: 'src/params.rs', lines 85:4-87:5
+    Source: 'src/params.rs', lines 96:4-98:5
     Visibility: public -/
 def params.Params.fors_sig_bytes
   (self : params.Params) : Result Std.Usize := do
-  let i ← 1#u32 + self.a
-  let i1 ← self.k * i
-  let i2 ← lift (UScalar.cast .Usize i1)
-  i2 * self.n
+  let i ← lift (UScalar.cast .Usize self.k)
+  let i1 ← lift (UScalar.cast .Usize self.a)
+  let i2 ← lift (core.num.Usize.saturating_add i1 1#usize)
+  let i3 ← lift (core.num.Usize.saturating_mul i i2)
+  ok (core.num.Usize.saturating_mul i3 self.n)
 
 /-- [slhdsa::params::{slhdsa::params::Params}::sig_bytes]:
-    Source: 'src/params.rs', lines 90:4-92:5
+    Source: 'src/params.rs', lines 102:4-106:5
     Visibility: public -/
 def params.Params.sig_bytes (self : params.Params) : Result Std.Usize := do
   let i ← params.Params.fors_sig_bytes self
-  let i1 ← self.n + i
+  let i1 ← lift (core.num.Usize.saturating_add self.n i)
   let i2 ← lift (UScalar.cast .Usize self.d)
   let i3 ← params.Params.xmss_sig_bytes self
-  let i4 ← i2 * i3
-  i1 + i4
+  let i4 ← lift (core.num.Usize.saturating_mul i2 i3)
+  ok (core.num.Usize.saturating_add i1 i4)
 
 /-- [slhdsa::shake::hash::h_msg_ctx]:
-    Source: 'src/shake/hash.rs', lines 88:0-106:1 -/
+    Source: 'src/shake/hash.rs', lines 89:0-107:1 -/
 def shake.hash.h_msg_ctx
   {N : Std.Usize} (p : params.Params) (r : Array Std.U8 N)
   (pk_seed : Array Std.U8 N) (pk_root : Array Std.U8 N) (ctx : Slice Std.U8)
@@ -133,7 +135,10 @@ def shake.hash.h_msg_ctx
   let s2 ← lift (Array.to_slice pk_root)
   let sponge3 ← shake256.Sponge.absorb sponge2 s2
   let i := Slice.len ctx
-  let i1 ← lift (UScalar.cast .U8 i)
+  let r1 ← core.convert.num.ptr_try_from_impls.TryFromU8Usize.try_from i
+  let i1 ←
+    core.result.Result.expect core.num.error.DebugTryFromIntError r1 (toStr
+      "the callers check |ctx| <= 255")
   let s3 ← lift (Array.to_slice (Array.make 2#usize [ 0#u8, i1 ]))
   let sponge4 ← shake256.Sponge.absorb sponge3 s3
   let sponge5 ← shake256.Sponge.absorb sponge4 ctx
@@ -144,7 +149,7 @@ def shake.hash.h_msg_ctx
   ok (deref_mut_back s5)
 
 /-- [slhdsa::shake::hash::digest]:
-    Source: 'src/shake/hash.rs', lines 20:0-24:1 -/
+    Source: 'src/shake/hash.rs', lines 21:0-25:1 -/
 def shake.hash.digest
   (N : Std.Usize) (sponge : shake256.Sponge) : Result (Array Std.U8 N) := do
   let out := Array.repeat N 0#u8
@@ -153,7 +158,7 @@ def shake.hash.digest
   ok (to_slice_mut_back s1)
 
 /-- [slhdsa::shake::hash::prf_msg_ctx]:
-    Source: 'src/shake/hash.rs', lines 71:0-84:1 -/
+    Source: 'src/shake/hash.rs', lines 72:0-85:1 -/
 def shake.hash.prf_msg_ctx
   {N : Std.Usize} (sk_prf : Array Std.U8 N) (opt_rand : Array Std.U8 N)
   (ctx : Slice Std.U8) (msg : Slice Std.U8) :
@@ -165,7 +170,10 @@ def shake.hash.prf_msg_ctx
   let s1 ← lift (Array.to_slice opt_rand)
   let sponge2 ← shake256.Sponge.absorb sponge1 s1
   let i := Slice.len ctx
-  let i1 ← lift (UScalar.cast .U8 i)
+  let r ← core.convert.num.ptr_try_from_impls.TryFromU8Usize.try_from i
+  let i1 ←
+    core.result.Result.expect core.num.error.DebugTryFromIntError r (toStr
+      "the callers check |ctx| <= 255")
   let s2 ← lift (Array.to_slice (Array.make 2#usize [ 0#u8, i1 ]))
   let sponge3 ← shake256.Sponge.absorb sponge2 s2
   let sponge4 ← shake256.Sponge.absorb sponge3 ctx
@@ -173,14 +181,14 @@ def shake.hash.prf_msg_ctx
   shake.hash.digest N sponge5
 
 /-- [slhdsa::shake::hash::seed_ctx]:
-    Source: 'src/shake/hash.rs', lines 9:0-11:1
+    Source: 'src/shake/hash.rs', lines 10:0-12:1
     Visibility: public -/
 def shake.hash.seed_ctx
   {N : Std.Usize} (pk_seed : Array Std.U8 N) : Result (Array Std.U8 N) := do
   ok pk_seed
 
 /-- [slhdsa::shake::slh::shake_sign_ctx]:
-    Source: 'src/shake/../slh.rs', lines 174:4-188:5 -/
+    Source: 'src/shake/../slh.rs', lines 177:4-191:5 -/
 def shake.slh.shake_sign_ctx
   {N : Std.Usize} (p : params.Params) (m : Slice Std.U8) (ctx : Slice Std.U8)
   (sk : Slice Std.U8) (addrnd : Array Std.U8 N) :
@@ -219,7 +227,7 @@ def shake.slh.shake_sign_ctx
   alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig1 s5
 
 /-- [slhdsa::shake::slh::slh_sign]:
-    Source: 'src/shake/../slh.rs', lines 131:0-149:1
+    Source: 'src/shake/../slh.rs', lines 133:0-151:1
     Visibility: public -/
 def shake.slh.slh_sign
   {N : Std.Usize} (p : params.Params) (m : Slice Std.U8) (ctx : Slice Std.U8)
@@ -241,7 +249,7 @@ def shake.slh.slh_sign
          ok (some v)
 
 /-- [slhdsa::shake::slh::shake_verify_ctx]:
-    Source: 'src/shake/../slh.rs', lines 191:4-208:5 -/
+    Source: 'src/shake/../slh.rs', lines 194:4-211:5 -/
 def shake.slh.shake_verify_ctx
   (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (ctx : Slice Std.U8)
   (sig : Slice Std.U8) (pk : Slice Std.U8) :
@@ -253,7 +261,7 @@ def shake.slh.shake_verify_ctx
   then ok false
   else
     let i1 ← params.Params.fors_sig_bytes p
-    let fors_end ← N + i1
+    let fors_end ← lift (core.num.Usize.saturating_add N i1)
     let pk_seed ← util.block N pk 0#usize
     let pk_root ← util.block N pk 1#usize
     let r ← util.block N sig 0#usize
@@ -281,7 +289,7 @@ def shake.slh.shake_verify_ctx
     shake.ht.ht_verify p pk_fors s4 seed idx_tree idx_leaf pk_root
 
 /-- [slhdsa::shake::slh::slh_verify]:
-    Source: 'src/shake/../slh.rs', lines 152:0-170:1
+    Source: 'src/shake/../slh.rs', lines 155:0-173:1
     Visibility: public -/
 def shake.slh.slh_verify
   (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)

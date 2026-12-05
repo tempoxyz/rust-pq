@@ -22,7 +22,7 @@ set_option maxRecDepth 2048
 namespace SegmentedApiRust
 
 /-- [slhdsa::params::Params]
-    Source: 'src/params.rs', lines 24:0-39:1
+    Source: 'src/params.rs', lines 26:0-41:1
     Visibility: public -/
 abbrev params.Params := slhdsa.params.Params
 

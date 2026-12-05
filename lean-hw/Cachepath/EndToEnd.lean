@@ -512,6 +512,7 @@ theorem precompute_d2_preserves_valid {N : Usize} {c : CacheopsRust.cache.TopTre
 /-! ## Extracted `digest_tree`, `digest_leaf`, and `layer_d2_tree_index` -/
 
 private theorem to_int_eq : CacheopsRust.util.to_int = slhdsa.util.to_int := rfl
+private theorem bytes_at_eq : CacheopsRust.util.bytes_at = slhdsa.util.bytes_at := rfl
 private theorem md_bytes_eq (p : CacheopsRust.params.Params) :
     CacheopsRust.params.Params.md_bytes p = slhdsa.params.Params.md_bytes (toSlhParams p) := rfl
 private theorem tree_bytes_eq (p : CacheopsRust.params.Params) :
@@ -537,7 +538,7 @@ theorem cache_digest_tree_spec (p : CacheopsRust.params.Params) (digest : Slice 
   have heq : CacheopsRust.cache.digest_tree p digest =
       slhdsa.slh.digest_tree (toSlhParams p) digest := by
     unfold CacheopsRust.cache.digest_tree slhdsa.slh.digest_tree
-    simp only [md_bytes_eq, tree_bytes_eq, tree_bits_eq, to_int_eq]
+    simp only [md_bytes_eq, tree_bytes_eq, tree_bits_eq, to_int_eq, bytes_at_eq]
   rw [heq]
   exact slhdsa.digest_tree_spec (toSlhParams p) digest hv h
 
@@ -550,7 +551,7 @@ theorem cache_digest_leaf_spec (p : CacheopsRust.params.Params) (digest : Slice 
   have heq : CacheopsRust.cache.digest_leaf p digest =
       slhdsa.slh.digest_leaf (toSlhParams p) digest := by
     unfold CacheopsRust.cache.digest_leaf slhdsa.slh.digest_leaf
-    simp only [md_bytes_eq, tree_bytes_eq, leaf_bytes_eq, to_int_eq, toSlhParams]
+    simp only [md_bytes_eq, tree_bytes_eq, leaf_bytes_eq, to_int_eq, bytes_at_eq, toSlhParams]
   rw [heq]
   exact slhdsa.digest_leaf_spec (toSlhParams p) digest hv h
 

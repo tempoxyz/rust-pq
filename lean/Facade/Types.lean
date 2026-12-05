@@ -295,6 +295,10 @@ structure params.Core (Self : Type _) (Self_Clause0_Sk : Type _)
     Std.U8))
   sign : Slice Std.U8 → Slice Std.U8 → Slice Std.U8 → Option (Slice
     Std.U8) → Slice Std.U8 → Result (Bool × (Slice Std.U8))
+  sign_internal : Slice Std.U8 → Slice Std.U8 → Option (Slice Std.U8) →
+    Slice Std.U8 → Result (Bool × (Slice Std.U8))
+  verify_internal : Slice Std.U8 → Slice Std.U8 → Slice Std.U8 → Result
+    Bool
   verify : Slice Std.U8 → Slice Std.U8 → Slice Std.U8 → Slice Std.U8 →
     Result Bool
   sk_from : Slice Std.U8 → Slice Std.U8 → Slice Std.U8 → Result (Bool ×

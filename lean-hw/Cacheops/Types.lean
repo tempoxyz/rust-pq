@@ -32,25 +32,25 @@ structure address.Adrs where
   word2 : Std.U32
   word3 : Std.U32
 
-/-- [slhdsa::cache::HashFamily]
-    Source: 'src/cache.rs', lines 32:0-37:1
-    Visibility: public -/
-@[discriminant isize]
-inductive cache.HashFamily where
-| Sha2 : cache.HashFamily
-| Shake : cache.HashFamily
-
 /-- [slhdsa::cache::LayerD2Entry]
-    Source: 'src/cache.rs', lines 40:0-43:1 -/
+    Source: 'src/cache.rs', lines 33:0-36:1 -/
 structure cache.LayerD2Entry (N : Std.Usize) where
   tree_index : Std.U64
   nodes : alloc.vec.Vec (Array Std.U8 N)
 
+/-- [slhdsa::family::HashFamily]
+    Source: 'src/family.rs', lines 5:0-10:1
+    Visibility: public -/
+@[discriminant isize]
+inductive family.HashFamily where
+| Sha2 : family.HashFamily
+| Shake : family.HashFamily
+
 /-- [slhdsa::cache::TopTreeCache]
-    Source: 'src/cache.rs', lines 64:0-77:1
+    Source: 'src/cache.rs', lines 57:0-70:1
     Visibility: public -/
 structure cache.TopTreeCache (N : Std.Usize) where
-  family : cache.HashFamily
+  family : family.HashFamily
   hp : Std.U32
   d : Std.U32
   pk_seed : Array Std.U8 N
@@ -59,7 +59,7 @@ structure cache.TopTreeCache (N : Std.Usize) where
   layer_d2_capacity : Std.Usize
 
 /-- [slhdsa::params::Params]
-    Source: 'src/params.rs', lines 24:0-39:1
+    Source: 'src/params.rs', lines 26:0-41:1
     Visibility: public -/
 structure params.Params where
   n : Std.Usize
@@ -71,7 +71,7 @@ structure params.Params where
   m : Std.Usize
 
 /-- [slhdsa::hash::Seed]
-    Source: 'src/hash.rs', lines 21:0-25:1
+    Source: 'src/hash.rs', lines 23:0-27:1
     Visibility: public -/
 structure hash.Seed (N : Std.Usize) where
   pk_seed : Array Std.U8 N
@@ -79,7 +79,7 @@ structure hash.Seed (N : Std.Usize) where
   state512 : Array Std.U64 8#usize
 
 /-- [slhdsa::cache::{slhdsa::cache::TopTreeCache<N>}::lookup_d2::{closure}]
-    Source: 'src/cache.rs', lines 1954:57-1954:98 -/
+    Source: 'src/cache.rs', lines 1947:57-1947:98 -/
 @[reducible]
 def cache.TopTreeCache.lookup_d2.closure (N : Std.Usize) :=
   cache.TopTreeCache N

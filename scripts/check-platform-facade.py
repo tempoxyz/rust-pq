@@ -27,6 +27,11 @@ FACADE_ROOTS = (
     '{impl core::convert::TryFrom for crate::signing_key::SigningKey}::try_from',
 )
 
+# Compat is extracted with `hazmat` (as by check-compat-proof.sh), so that its `Core` matches
+# lean/Facade/Types.lean and the KAT entry points exist.
+COMPAT_FEATURES = "platform-sha2,hazmat"
+
+
 def extract(crate, target, package, scratch, roots, cuts, includes=(), *, features="platform-sha2"):
     dest = scratch / package
     llbc = scratch / (package.lower() + ".llbc")
@@ -43,7 +48,7 @@ def extract(crate, target, package, scratch, roots, cuts, includes=(), *, featur
 def check_exports(target, scratch):
     roots = ("{impl pkcs8::traits::EncodePrivateKey for crate::signing_key::SigningKey}::to_pkcs8_der",
              "{impl spki::traits::EncodePublicKey for crate::verifying_key::VerifyingKey}::to_public_key_der")
-    package = extract("compat", target, "Export", scratch, roots, ())
+    package = extract("compat", target, "Export", scratch, roots, (), features=COMPAT_FEATURES)
     program = (LEAN / "Platformadapter/ExportsProgram.lean").read_text()
     fresh_types = set(common["declarations"](common["body"](package / "Types.lean", "slh_dsa")))
     shared = set(common["declarations"](common["body"](LEAN / "Facade/Types.lean", "slh_dsa")))
@@ -72,7 +77,7 @@ def check_exports(target, scratch):
 
 
 def check(target, scratch):
-    facade = extract("compat", target, "Facade", scratch, FACADE_ROOTS, ("slhdsa::params::Params",))
+    facade = extract("compat", target, "Facade", scratch, FACADE_ROOTS, ("slhdsa::params::Params",), features=COMPAT_FEATURES)
     for file in ("Types.lean", "Funs.lean"):
         if (facade / file).read_bytes() != (LEAN / "Facade" / file).read_bytes():
             raise ValueError(f"facade {file} differs on {target}")
@@ -94,7 +99,8 @@ def check(target, scratch):
         raise ValueError(f"unexpected signing adapter inputs on {target}")
     kat = extract("compat", target, "Kat", scratch,
                   ("crate::signing_key::SigningKey::slh_keygen_internal", "crate::signing_key::SigningKey::slh_sign_internal",
-                   "crate::verifying_key::VerifyingKey::slh_verify_internal"), ("crate::multipart::join", "slhdsa::params::Params"))
+                   "crate::verifying_key::VerifyingKey::slh_verify_internal"), ("crate::multipart::join", "slhdsa::params::Params"),
+                  features=COMPAT_FEATURES)
     shared_kat_types = set(common["declarations"](common["body"](LEAN / "Facade/Types.lean", "slh_dsa")))
     if set(common["declarations"](common["body"](kat / "Types.lean", "slh_dsa"))) - shared_kat_types:
         raise ValueError(f"unmatched KAT nominal types on {target}")

@@ -19,15 +19,10 @@ def wots.wots_sign_loop0.body
   := do
   if i < len
   then
-    let a ← Array.index_usize blocks i
-    let i1 ← 22#usize + N
-    let s ←
-      core.array.Array.index (core.ops.index.IndexSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) a
-        { start := 22#usize, «end» := i1 }
-    let sig1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig s
-    let i2 ← i + 1#usize
-    ok (cont (sig1, i2))
+    let s ← lift (Array.to_slice blocks)
+    let sig1 ← wots.push_chain_value N sig s i
+    let i1 ← lift (core.num.Usize.saturating_add i 1#usize)
+    ok (cont (sig1, i1))
   else ok (done sig)
 
 @[rust_loop]
@@ -51,15 +46,10 @@ def wots.wots_sign_loop1.body
   := do
   if i < len
   then
-    let a ← Array.index_usize blocks i
-    let i1 ← 22#usize + N
-    let s ←
-      core.array.Array.index (core.ops.index.IndexSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) a
-        { start := 22#usize, «end» := i1 }
-    let sig1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig s
-    let i2 ← i + 1#usize
-    ok (cont (sig1, i2))
+    let s ← lift (Array.to_slice blocks)
+    let sig1 ← wots.push_chain_value N sig s i
+    let i1 ← lift (core.num.Usize.saturating_add i 1#usize)
+    ok (cont (sig1, i1))
   else ok (done sig)
 
 @[rust_loop]
@@ -90,34 +80,46 @@ def wots.wots_sign
     if b1
     then wots.arm.sign m sk_seed seed adrs
     else
-      let i ← 2#usize * N
-      let len ← i + params.LEN2
+      let i ← lift (core.num.Usize.saturating_mul 2#usize N)
+      let len ← lift (core.num.Usize.saturating_add i params.LEN2)
       let msg ← wots.wots_digits m
       let blocks ← wots.sk_blocks sk_seed seed adrs
-      let (s, index_mut_back) ←
-        core.array.Array.index_mut (core.ops.index.IndexMutSlice
-          (core.slice.index.SliceIndexRangeUsizeSlice (Array Std.U8 64#usize)))
-          blocks { start := 0#usize, «end» := len }
-      let a := Array.repeat 67#usize 0#u32
-      let s1 ← lift (Array.to_slice a)
-      let s2 := alloc.vec.Vec.deref msg
-      let s3 ← hash.chain_blocks N seed.state s s1 s2
-      let blocks1 := index_mut_back s3
+      let (s, to_slice_mut_back) ← lift (Array.to_slice_mut blocks)
+      let (o, get_mut_back) ←
+        core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+          (Array Std.U8 64#usize)) s { start := 0#usize, «end» := len }
+      let blocks1 ←
+        match o with
+        | none => let s1 := get_mut_back none
+                  ok (to_slice_mut_back s1)
+        | some bs =>
+          do
+          let a := Array.repeat 67#usize 0#u32
+          let s1 ← lift (Array.to_slice a)
+          let s2 := alloc.vec.Vec.deref msg
+          let bs1 ← hash.chain_blocks N seed.state bs s1 s2
+          let s3 := get_mut_back (some bs1)
+          ok (to_slice_mut_back s3)
       wots.wots_sign_loop0 N len blocks1 (alloc.vec.Vec.new Std.U8) 0#usize
   else
-    let i ← 2#usize * N
-    let len ← i + params.LEN2
+    let i ← lift (core.num.Usize.saturating_mul 2#usize N)
+    let len ← lift (core.num.Usize.saturating_add i params.LEN2)
     let msg ← wots.wots_digits m
     let blocks ← wots.sk_blocks sk_seed seed adrs
-    let (s, index_mut_back) ←
-      core.array.Array.index_mut (core.ops.index.IndexMutSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice (Array Std.U8 64#usize)))
-        blocks { start := 0#usize, «end» := len }
-    let a := Array.repeat 67#usize 0#u32
-    let s1 ← lift (Array.to_slice a)
-    let s2 := alloc.vec.Vec.deref msg
-    let s3 ← hash.chain_blocks N seed.state s s1 s2
-    let blocks1 := index_mut_back s3
+    let (s, to_slice_mut_back) ← lift (Array.to_slice_mut blocks)
+    let (o, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+        (Array Std.U8 64#usize)) s { start := 0#usize, «end» := len }
+    let blocks1 ←
+      match o with
+      | none => let s1 := get_mut_back none
+                ok (to_slice_mut_back s1)
+      | some bs =>
+        do
+        let a := Array.repeat 67#usize 0#u32
+        let s1 ← lift (Array.to_slice a)
+        let s2 := alloc.vec.Vec.deref msg
+        let bs1 ← hash.chain_blocks N seed.state bs s1 s2
+        let s3 := get_mut_back (some bs1)
+        ok (to_slice_mut_back s3)
     wots.wots_sign_loop1 N len blocks1 (alloc.vec.Vec.new Std.U8) 0#usize
-end
-end slhdsa.Armwide.Public.Dispatcher

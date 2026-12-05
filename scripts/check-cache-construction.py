@@ -8,7 +8,8 @@ import tempfile
 policy = runpy.run_path(str(Path(__file__).with_name("check-cache-mutation.py")))
 facade, decls, lean = policy["facade"], policy["decls"], policy["lean"]
 builders = ("crate::cache::sha2_ops::build_xmss_tree", "crate::cache::shake_ops::build_xmss_tree")
-constructor_cuts = (*builders, "crate::cache::tree_root", "crate::util::block")
+keygen_cuts = (*builders, "crate::cache::tree_root", "crate::util::block")
+constructor_cuts = (*keygen_cuts, "crate::util::bytes_eq")
 builder_cuts = ("crate::cache::level_offset", "crate::cache::tree_node_count",
                 "crate::hash::seed_ctx", "crate::wots::wots_pk_gen", "crate::xmss::hash2")
 

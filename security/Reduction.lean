@@ -117,4 +117,5 @@ import Reduction.ExclusiveOwnership
 import Reduction.MSUEO
 import Reduction.MSUEORom
 import Reduction.NonResignability
+import Reduction.NonResignabilityPrf
 import Reduction.MessageBindingBytes

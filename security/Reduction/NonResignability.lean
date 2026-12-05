@@ -59,8 +59,8 @@ et al.
 is a deterministic function of `(m, addrnd)`, so any per-key statistical statement has to count
 what `R` reveals about `m`. Conditioning on `(aux, R)` is exact, and needs no assumption on
 `PRF_msg`. With `SK.prf` uniform and `PRF_msg` a PRF, `R` is computationally independent of `m`.
-A `PRF_msg` hop would then replace `H̃∞(m | aux, R)` by `H̃∞(m | aux)`, at the cost of one
-`PRF_msg` advantage per guesser `nrGuesser i`. That hop is not formalized.
+The `PRF_msg` hop that replaces `H̃∞(m | aux, R)` by `H̃∞(m | aux)`, at the cost of one
+`PRF_msg` advantage, is `Reduction.NonResignabilityPrf` (`nonResignability_real`).
 -/
 
 open OracleComp OracleSpec SLHDSA SLHDSA.Security

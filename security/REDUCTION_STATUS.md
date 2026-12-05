@@ -250,6 +250,7 @@ earlier version.
 | `MSUEO` | BUFF M-S-UEO (two adversarial keys `pk₁ ≠ pk₂`, one signature valid under both): `msueo_extract` (deterministic: with equal roots the seeds differ and the two verifications contain a `Thash` collision across seeds, `msueo_Coll`); `msueo_sameSeed` (with equal seeds and different roots the two digests differ on the bits verification reads); `msueo_bound` (win ≤ cross-seed collision + win with different roots); `msueo_root_out_parts`, `msueo_partsCalls`. The different-roots term is bounded in `MSUEORom` |
 | `MSUEORom` | M-S-UEO with `H_msg` a random oracle and `Thash` fixed: `msueoRom_bound` (win ≤ cross-seed `Thash` collision + `twoRootAdvantage (msueoToTwoRoot A)`); `msueoRom_roots_eq` (the reduction is exact: winning with different roots has exactly the two-root advantage). The two-root binding game (`twoRootExp`, `twoRootWin`, `twoRootAdvantage`): commit keys `(seed, root, nonce)` to fresh random digests, then open two commitments with different roots by one signature. `msueo_verD_extract`, `verD_eq_decide`, `relabel_run` (a lazy random oracle is invariant under relabeling its domain) |
 | `NonResignability` | BUFF non-resignability in the `NR^{H,⊥}` form of Don–Fehr–Huang–Struck (message and side information drawn without `H_msg`), `H_msg` a random oracle and `Thash` fixed: `nonResignability_bound` (win ≤ Pr[the adversary queries `H_msg` on the hidden message] + `(q + 2) · verifyUnpredictability`, for every key, every distribution and every adversary with `q` queries); `nonResignability_fixed` (the same per fixed message, without the first term); `nonResignability_entropy` (win ≤ `q · nrGuess + (q + 2) · verifyUnpredictability`, with `nrGuess = 2^{-H̃∞(m | aux, R)}`); `nrHit_le_guess` (identical until bad, then a union bound over the `q` logged queries with the named guessers `nrGuesser i`); `clImpl_bad_le`, `clImpl_run`, `clImpl_length`; `evalWithAnswerFn_run_loggingOracle`, `evalWithAnswerFn_update_of_not_mem` |
+| `NonResignabilityPrf` | Non-resignability for the real scheme, `SK.prf` uniform: `nonResignability_real` (win ≤ `q · nrGuessAux + (q + 2) · verifyUnpredictability + Adv^{PRF_msg}(nrPrfAdv)`, with `nrGuessAux = 2^{-H̃∞(m | aux)}`, in the SUF-CMA proof's `PRF_msg` game `msgPrf`, not `skPrf`/`skPrfC`); `nrPrfAdv` (the reduction: draw from `D`, one function query at `(addrnd, m)`, run `nrIdeal`, report a hit), `nrPrfAdv_queryBound` (one `PRF_msg` query), `nrPrfAdv_real`, `nrPrfAdv_ideal` (its two worlds); `nrIdealBad_le` (the union bound of `nrHit_le_guess` for any law of `(m, R, aux)`); `nrHit_le_ideal` |
 | `MessageBindingBytes`, `ME2E/Buff` | message binding for `byteVerify` / `byteVerifyPure` (decoded key and signature, `M ≠ M'` for distinct `(m, ctx)`), and for the Rust `slh_verify` / `slh_verify_internal` at the six SHA-2 and six SHAKE sets |
 | `External`, `ExternalSuf` | `Guarded.scheme/reduce/reduceS`, `externalAlg`, `toInternal(S)`, advantage transfers |
 | `Headline` | `boundFinal`, the final theorems, `Counts`, `FinalResources`, `final_resources` |
@@ -299,8 +300,11 @@ earlier version.
        every scheme whose message keeps entropy given the signature, SLH-DSA included (their
        Thm. 7). Proved, per key: win ≤ `q · 2^{-H̃∞(m | aux, R)} + (q + 2) · verifyUnpredictability`
        (`nonResignability_entropy`). The entropy is conditioned on the randomizer
-       `R = PRF_msg(SK.prf, addrnd, m)` that `σ` reveals. A `PRF_msg` hop would reduce this to
-       `H̃∞(m | aux)` at the cost of `q` `PRF_msg` advantages; it is not formalized.
+       `R = PRF_msg(SK.prf, addrnd, m)` that `σ` reveals. For the real scheme with `SK.prf`
+       uniform (`NonResignabilityPrf.lean`, `nonResignability_real`), the entropy is `H̃∞(m | aux)`
+       at the cost of one `PRF_msg` advantage (game `msgPrf`) of a reduction making one
+       `PRF_msg` query. No concrete 128s number: `verifyUnpredictability` is not evaluated at
+       128s, and the `PRF_msg` advantage is an assumption.
        Düzlü–Fiedler–Fischlin's computational variant (SAC 2024, Def. 9) is not formalized.
 6. `skPrfC`'s domain is a superset of the honest secret-key addresses. For a degenerate
    `pkSeedDist` the theorems are true inequalities whose SM assumptions are false.

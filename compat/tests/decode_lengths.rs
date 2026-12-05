@@ -1,3 +1,4 @@
+#![allow(clippy::pedantic, clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, reason = "test code")]
 //! Wrong-length key and signature decodes are rejected with the exact error
 //! variant before allocating heap storage across all twelve parameter sets
 //! (including `--no-default-features`).
@@ -27,10 +28,12 @@ unsafe impl GlobalAlloc for CountingAlloc {
                 let _ = ALLOC_COUNT.try_with(|n| n.set(n.get() + 1));
             }
         });
+        // SAFETY: delegates directly to System global allocator.
         unsafe { System.alloc(layout) }
     }
 
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        // SAFETY: delegates directly to System global allocator.
         unsafe { System.dealloc(ptr, layout) }
     }
 }

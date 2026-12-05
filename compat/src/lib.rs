@@ -40,13 +40,29 @@
 //! # Secrets are wiped
 //!
 //! * A [`SigningKey`] keeps its secret in an allocation of its own, wiped
-//!   when the key is dropped; moving a key moves a pointer, not the secret.
-//! * The verified code keeps everything derived from the secret on the
-//!   stack, and this crate overwrites that stack after each key generation
-//!   and signature.
-//! * `tests/wipe.rs` and `tests/heap.rs` search the stack and every freed
-//!   heap block for the seeds and values derived from them, for all six
-//!   SHA-2 sets, and find none.
+//!   when the key is dropped via [`zeroize::ZeroizeOnDrop`]; moving a key
+//!   moves a pointer, not the secret.
+//! * `tests/heap.rs` searches every freed heap block for the seeds and
+//!   values derived from them, for all six SHA-2 sets, and finds none.
+//!
+//! # Compile-time misuse prevention
+//!
+//! Parameter sets are sealed and type-checked, so keys and signatures cannot
+//! be mixed across parameter sets or implemented externally:
+//!
+//! ```compile_fail,E0308
+//! use slh_dsa::{Sha2_128f, Sha2_128s, SigningKey, signature::{Signer, Verifier}};
+//!
+//! let sk = SigningKey::<Sha2_128f>::from_seeds(&[1u8; 16], &[2u8; 16], &[3u8; 16]);
+//! let vk_other = SigningKey::<Sha2_128s>::from_seeds(&[1u8; 16], &[2u8; 16], &[3u8; 16]).verifying_key();
+//! let sig = sk.sign(b"msg");
+//! let _ = vk_other.verify(b"msg", &sig);
+//! ```
+//!
+//! ```compile_fail,E0277
+//! struct CustomSet;
+//! impl slh_dsa::ParameterSet for CustomSet {}
+//! ```
 //!
 //! This is a best effort, as it is everywhere: registers are not cleared,
 //! the compiler may keep copies the source does not show, and what you copy
@@ -88,14 +104,11 @@ use multipart::join;
 pub use signature;
 
 mod params;
-mod scrub;
 mod signature_encoding;
 mod signing_key;
 mod verifying_key;
 
 pub use params::{ParameterSet, Sha2L1, Sha2L35, Shake, Sha2_128f, Sha2_128s, Sha2_192f, Sha2_192s, Sha2_256f, Sha2_256s, Shake128s, Shake128f, Shake192s, Shake192f, Shake256s, Shake256f};
-#[doc(hidden)]
-pub use scrub::SCRUB_BYTES;
 pub use signature_encoding::{Signature, SignatureLen};
 pub use signing_key::{SigningKey, SigningKeyLen};
 pub use verifying_key::{VerifyingKey, VerifyingKeyLen};

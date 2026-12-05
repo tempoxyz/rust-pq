@@ -4,53 +4,58 @@
 //! message, then compress block by block.
 
 use alloc::vec::Vec;
+use crate::util::{array_at, byte_at, copy_at, u32_at};
 const K: [u32; 64] = [
-    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
-    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
-    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
-    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
-    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+    0x428a_2f98, 0x7137_4491, 0xb5c0_fbcf, 0xe9b5_dba5, 0x3956_c25b, 0x59f1_11f1, 0x923f_82a4, 0xab1c_5ed5,
+    0xd807_aa98, 0x1283_5b01, 0x2431_85be, 0x550c_7dc3, 0x72be_5d74, 0x80de_b1fe, 0x9bdc_06a7, 0xc19b_f174,
+    0xe49b_69c1, 0xefbe_4786, 0x0fc1_9dc6, 0x240c_a1cc, 0x2de9_2c6f, 0x4a74_84aa, 0x5cb0_a9dc, 0x76f9_88da,
+    0x983e_5152, 0xa831_c66d, 0xb003_27c8, 0xbf59_7fc7, 0xc6e0_0bf3, 0xd5a7_9147, 0x06ca_6351, 0x1429_2967,
+    0x27b7_0a85, 0x2e1b_2138, 0x4d2c_6dfc, 0x5338_0d13, 0x650a_7354, 0x766a_0abb, 0x81c2_c92e, 0x9272_2c85,
+    0xa2bf_e8a1, 0xa81a_664b, 0xc24b_8b70, 0xc76c_51a3, 0xd192_e819, 0xd699_0624, 0xf40e_3585, 0x106a_a070,
+    0x19a4_c116, 0x1e37_6c08, 0x2748_774c, 0x34b0_bcb5, 0x391c_0cb3, 0x4ed8_aa4a, 0x5b9c_ca4f, 0x682e_6ff3,
+    0x748f_82ee, 0x78a5_636f, 0x84c8_7814, 0x8cc7_0208, 0x90be_fffa, 0xa450_6ceb, 0xbef9_a3f7, 0xc671_78f2,
 ];
 
 pub const H0: [u32; 8] = [
-    0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+    0x6a09_e667, 0xbb67_ae85, 0x3c6e_f372, 0xa54f_f53a, 0x510e_527f, 0x9b05_688c, 0x1f83_d9ab, 0x5be0_cd19,
 ];
 
 fn load_be32(data: &[u8], off: usize) -> u32 {
-    ((data[off] as u32) << 24)
-        | ((data[off + 1] as u32) << 16)
-        | ((data[off + 2] as u32) << 8)
-        | (data[off + 3] as u32)
+    u32::from_be_bytes(array_at::<4>(data, off))
 }
 
 /// The message schedule W[0..64] for the block at `data[off..off + 64]`.
 fn schedule(data: &[u8], off: usize) -> [u32; 64] {
     let mut w = [0u32; 64];
-    let mut i = 0;
+    let mut i: usize = 0;
     while i < 16 {
-        w[i] = load_be32(data, off + 4 * i);
+        let word = load_be32(data, off + i * 4);
+        if let Some(slot) = w.get_mut(i) {
+            *slot = word;
+        }
         i += 1;
     }
     while i < 64 {
-        let x = w[i - 15];
-        let y = w[i - 2];
+        let x = u32_at(&w, i - 15);
+        let y = u32_at(&w, i - 2);
         let s0 = x.rotate_right(7) ^ x.rotate_right(18) ^ (x >> 3);
         let s1 = y.rotate_right(17) ^ y.rotate_right(19) ^ (y >> 10);
-        w[i] = w[i - 16].wrapping_add(s0).wrapping_add(w[i - 7]).wrapping_add(s1);
+        let word = u32_at(&w, i - 16).wrapping_add(s0).wrapping_add(u32_at(&w, i - 7)).wrapping_add(s1);
+        if let Some(slot) = w.get_mut(i) {
+            *slot = word;
+        }
         i += 1;
     }
     w
 }
 
 /// The SHA-256 compression function on the block at `data[off..off + 64]`.
-/// With the opt-in `hw-sha2` feature, on a CPU that has the ARMv8 SHA-256
+/// With the opt-in `hw-sha2` feature, on a CPU that has the `ARMv8` SHA-256
 /// instructions, the result comes from [`hw`]; otherwise from
 /// [`compress_portable`].
-#[cfg(not(all(feature = "platform-sha2", target_arch = "x86_64", target_feature = "sse2")))]
+#[cfg(not(feature = "simd"))]
 #[inline]
+#[must_use]
 pub fn compress(state: &[u32; 8], data: &[u8], off: usize) -> [u32; 8] {
     #[cfg(all(feature = "hw-sha2", target_arch = "aarch64", target_endian = "little"))]
     {
@@ -62,8 +67,15 @@ pub fn compress(state: &[u32; 8], data: &[u8], off: usize) -> [u32; 8] {
 }
 
 /// The compression function in portable code, as FIPS 180-4 writes it.
+///
+/// # Panics
+///
+/// If `data` has no 64-byte block at `off`.
 #[inline]
+#[allow(clippy::many_single_char_names, reason = "the working variables a..h of FIPS 180-4")]
+#[must_use]
 pub fn compress_portable(state: &[u32; 8], data: &[u8], off: usize) -> [u32; 8] {
+    assert!(off + 64 <= data.len(), "the block runs past the end of the data");
     let w = schedule(data, off);
     let mut a = state[0];
     let mut b = state[1];
@@ -77,7 +89,7 @@ pub fn compress_portable(state: &[u32; 8], data: &[u8], off: usize) -> [u32; 8] 
     while i < 64 {
         let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
         let ch = (e & f) ^ (!e & g);
-        let t1 = h.wrapping_add(s1).wrapping_add(ch).wrapping_add(K[i]).wrapping_add(w[i]);
+        let t1 = h.wrapping_add(s1).wrapping_add(ch).wrapping_add(u32_at(&K, i)).wrapping_add(u32_at(&w, i));
         let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
         let maj = (a & b) ^ (a & c) ^ (b & c);
         let t2 = s0.wrapping_add(maj);
@@ -113,28 +125,18 @@ fn pad(msg: &[u8], pre: usize) -> Vec<u8> {
     while p.len() % 64 != 56 {
         p.push(0);
     }
-    let bitlen = ((pre + msg.len()) as u64) * 8;
-    p.push((bitlen >> 56) as u8);
-    p.push((bitlen >> 48) as u8);
-    p.push((bitlen >> 40) as u8);
-    p.push((bitlen >> 32) as u8);
-    p.push((bitlen >> 24) as u8);
-    p.push((bitlen >> 16) as u8);
-    p.push((bitlen >> 8) as u8);
-    p.push(bitlen as u8);
+    let bitlen = (pre.checked_add(msg.len()).expect("SHA-256 message length fits in usize") as u64).checked_mul(8).expect("SHA-256 bit length fits in u64");
+    p.extend_from_slice(&bitlen.to_be_bytes());
     p
 }
 
 /// The big-endian serialisation of a hash state.
+#[must_use]
 pub fn digest(state: &[u32; 8]) -> [u8; 32] {
     let mut out = [0u8; 32];
-    let mut i = 0;
+    let mut i: usize = 0;
     while i < 8 {
-        let s = state[i];
-        out[4 * i] = (s >> 24) as u8;
-        out[4 * i + 1] = (s >> 16) as u8;
-        out[4 * i + 2] = (s >> 8) as u8;
-        out[4 * i + 3] = s as u8;
+        copy_at(&mut out, i * 4, &u32_at(state, i).to_be_bytes());
         i += 1;
     }
     out
@@ -144,16 +146,17 @@ pub fn digest(state: &[u32; 8]) -> [u8; 32] {
 /// the `pre` bytes of `X` (a multiple of 64).
 /// Whole blocks are compressed straight from `msg`; only what is left over
 /// (under 64 bytes) is copied, together with the padding.
-#[cfg(not(all(feature = "platform-sha2", any(all(target_arch = "x86_64", target_feature = "sse2"), all(target_arch = "aarch64", target_endian = "little")))))]
+#[cfg(not(feature = "simd"))]
+#[must_use]
 pub fn sha256_from(state: &[u32; 8], pre: usize, msg: &[u8]) -> [u8; 32] {
     let mut st = *state;
-    let mut off = 0;
+    let mut off: usize = 0;
     while off + 64 <= msg.len() {
         st = compress(&st, msg, off);
         off += 64;
     }
-    let p = pad(&msg[off..msg.len()], pre + off);
-    let mut o = 0;
+    let p = pad(crate::util::bytes_at(msg, off, msg.len() - off), pre + off);
+    let mut o: usize = 0;
     while o < p.len() {
         st = compress(&st, &p, o);
         o += 64;
@@ -161,17 +164,19 @@ pub fn sha256_from(state: &[u32; 8], pre: usize, msg: &[u8]) -> [u8; 32] {
     digest(&st)
 }
 
+#[must_use]
 pub fn sha256(msg: &[u8]) -> [u8; 32] {
     sha256_from(&H0, 0, msg)
 }
 
 /// HMAC-SHA-256 with a key of at most 64 bytes.
+#[must_use]
 pub fn hmac_sha256(key: &[u8], msg: &[u8]) -> [u8; 32] {
     let mut inner: Vec<u8> = Vec::new();
     let mut outer: Vec<u8> = Vec::new();
     let mut i = 0;
     while i < 64 {
-        let k = if i < key.len() { key[i] } else { 0 };
+        let k = if i < key.len() { byte_at(key, i) } else { 0 };
         inner.push(k ^ 0x36);
         outer.push(k ^ 0x5c);
         i += 1;
@@ -188,6 +193,7 @@ pub fn hmac_sha256(key: &[u8], msg: &[u8]) -> [u8; 32] {
 /// internally. This Arm-specific probe returns false there regardless
 /// of RustCrypto's selection.
 #[cfg(feature = "hw-sha2")]
+#[must_use]
 pub fn hw_active() -> bool {
     #[cfg(all(target_arch = "aarch64", target_endian = "little"))]
     {
@@ -237,6 +243,7 @@ pub fn hw_active() -> bool {
 /// second vector. The wrappers in `arm` are the single-set crate's.
 #[cfg(all(feature = "hw-sha2", target_arch = "aarch64", target_endian = "little"))]
 #[allow(unsafe_code)]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
 pub(crate) mod hw {
     use arm::V;
 
@@ -393,6 +400,7 @@ pub(crate) mod hw {
             return None;
         }
         // The same bounds check, so the same panic, as the portable code.
+        assert!(off + 64 <= data.len(), "the block runs past the end of the data");
         let mut block = [0u8; 64];
         block.copy_from_slice(&data[off..off + 64]);
         // SAFETY: `neon` and `sha2` were detected just above.
@@ -644,6 +652,10 @@ pub(crate) mod hw {
         ) {
             if LANE < L {
                 let off = (15 * LANE) / L;
+                // One branch per phase, as `lane_tick_spec` (lean-hw) is stated. Merging them
+                // into one boolean (`match PHASE { 0 => J >= off, .. }`) extracts to a
+                // `match` that Lean types as `Prop` (an Aeneas limitation).
+                #[allow(clippy::if_same_then_else, reason = "one branch per phase; see the comment above")]
                 if PHASE == 0 {
                     if J >= off {
                         lane_step::<N, L, J, LANE>(abcd0, efgh0, slots, p, s);
@@ -1016,50 +1028,45 @@ pub(crate) mod hw {
     }
 }
 
-/// SHA-256 compression using RustCrypto's runtime-selected x86-64 backend.
-#[cfg(all(feature = "platform-sha2", target_arch = "x86_64", target_feature = "sse2"))]
+/// SHA-256 compression dispatched through the active `simd` backend.
+///
+/// # Panics
+///
+/// If `data` has no 64-byte block at `off`.
+#[cfg(feature = "simd")]
 #[inline]
+#[must_use]
 pub fn compress(state: &[u32; 8], data: &[u8], off: usize) -> [u32; 8] {
-    let block: &[u8; 64] = data[off..][..64].try_into().unwrap();
-    let mut out = *state;
-    #[cfg(target_arch = "x86_64")]
-    stream::remainder(&mut out, core::slice::from_ref(block));
-    #[cfg(not(target_arch = "x86_64"))]
-    sha2_platform::block_api::compress256(&mut out, core::slice::from_ref(block));
-    out
+    crate::backend::sha256_compress(state, data, off)
 }
 
 /// Continue a SHA-256 hash from a block boundary, submitting all complete
 /// message blocks to the runtime-selected backend in one call.
-#[cfg(all(feature = "platform-sha2", any(all(target_arch = "x86_64", target_feature = "sse2"), all(target_arch = "aarch64", target_endian = "little"))))]
+#[cfg(feature = "simd")]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
 pub fn sha256_from(state: &[u32; 8], pre: usize, msg: &[u8]) -> [u8; 32] {
     let mut st = *state;
     let (blocks, tail) = msg.as_chunks::<64>();
     let padded_prefix = pre + blocks.len() * 64;
-    #[cfg(target_arch = "x86_64")]
-    let blocks = stream::prefix(&mut st, blocks);
-    #[cfg(target_arch = "x86_64")]
-    stream::remainder(&mut st, blocks);
-    #[cfg(not(target_arch = "x86_64"))]
-    sha2_platform::block_api::compress256(&mut st, blocks);
+    crate::backend::sha256_compress_blocks(&mut st, blocks);
     let padding = pad(tail, padded_prefix);
     let (final_blocks, remainder) = padding.as_chunks::<64>();
     debug_assert!(remainder.is_empty());
-    #[cfg(target_arch = "x86_64")]
-    stream::remainder(&mut st, final_blocks);
-    #[cfg(not(target_arch = "x86_64"))]
-    sha2_platform::block_api::compress256(&mut st, final_blocks);
+    crate::backend::sha256_compress_final(&mut st, final_blocks);
     digest(&st)
 }
 
-#[cfg(all(feature = "platform-sha2", target_arch = "x86_64", target_feature = "sse2"))]
+#[cfg(all(feature = "simd", target_arch = "x86_64", target_feature = "sse2"))]
 #[allow(unsafe_code)]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
 pub(crate) mod x86;
 
-#[cfg(all(feature = "platform-sha2", target_arch = "x86_64", target_feature = "sse2"))]
+#[cfg(all(feature = "simd", target_arch = "x86_64", target_feature = "sse2"))]
 #[allow(unsafe_code)]
-mod stream;
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
+pub(crate) mod stream;
 
-#[cfg(all(feature = "platform-sha2", target_arch = "aarch64", target_endian = "little"))]
+#[cfg(all(feature = "simd", target_arch = "aarch64", target_endian = "little"))]
 #[allow(unsafe_code)]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
 pub(crate) mod arm_wide;

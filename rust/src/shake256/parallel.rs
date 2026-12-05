@@ -89,7 +89,7 @@ macro_rules! permutation {
             for &rc in &RC {
                 a = unsafe { round(a, rc) };
             }
-            *words = unsafe { core::mem::transmute(a) };
+            *words = unsafe { core::mem::transmute::<[V; 25], States>(a) };
         }
     };
 }
@@ -436,7 +436,7 @@ mod sha3 {
     #[target_feature(enable = "neon,sha3")]
     pub(super) unsafe fn blocks(state: &mut [u64; 25], input: &[u8]) {
         let mut a = state.map(|word| vdupq_n_u64(word));
-        for block in input.chunks_exact(super::super::RATE) {
+        for block in input.as_chunks::<{ super::super::RATE }>().0 {
             macro_rules! absorb_word {
                 ($i:literal) => {{
                     let word = u64::from_le_bytes(block[8 * $i..8 * ($i + 1)].try_into().unwrap());
@@ -544,7 +544,7 @@ mod mixed {
     }
     macro_rules! xor3 {
         ($a:expr, $b:expr, $c:expr) => {
-            unsafe { xor3($a, $b, $c) }
+            xor3($a, $b, $c)
         };
     }
     #[inline]
@@ -682,14 +682,14 @@ pub(crate) fn permute_active(words: &mut States, active: usize) {
 }
 
 #[cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
-pub(super) fn single(state: &mut [u64; 25]) {
+pub(crate) fn single(state: &mut [u64; 25]) {
     // SAFETY: the hardware check is made here before calling the SHA3 kernel.
     assert!(crate::sha512::hw::arm::available());
     unsafe { sha3::single(state) }
 }
 
 #[cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
-pub(super) fn blocks(state: &mut [u64; 25], input: &[u8]) {
+pub(crate) fn blocks(state: &mut [u64; 25], input: &[u8]) {
     assert!(crate::sha512::hw::arm::available());
     // SAFETY: available() checks FEAT_SHA3 before entering the kernel.
     unsafe { sha3::blocks(state, input) }
@@ -711,9 +711,9 @@ mod tests {
             return;
         }
         let mut init: States = [[0; WIDTH]; 25];
-        for lane in 0..WIDTH {
-            for word in 0..25 {
-                init[word][lane] = ((lane as u64 + 1) * 0x9e37_79b9_7f4a_7c15)
+        for (word, row) in init.iter_mut().enumerate() {
+            for (lane, slot) in row.iter_mut().enumerate() {
+                *slot = ((lane as u64 + 1) * 0x9e37_79b9_7f4a_7c15)
                     ^ ((word as u64 + 1) * 0xbf58_476d_1ce4_e5b9);
             }
         }

@@ -55,7 +55,7 @@ fn compress_tlen_1<const N: usize>(seed: &Seed<N>, adrs: Adrs, buf: &mut [u8], l
 }
 
 /// Fused Armv8 `wots_pkGen` for a single key (height 0).
-pub(super) fn pk_gen<const N: usize>(sk_seed: &[u8; N], seed: &Seed<N>, adrs: Adrs) -> [u8; N] {
+pub(crate) fn pk_gen<const N: usize>(sk_seed: &[u8; N], seed: &Seed<N>, adrs: Adrs) -> [u8; N] {
     let len = 2 * N + LEN2;
     if N == 16 {
         let mut buf = [0u8; 640];
@@ -73,7 +73,7 @@ pub(super) fn pk_gen<const N: usize>(sk_seed: &[u8; N], seed: &Seed<N>, adrs: Ad
 }
 
 /// Fused + sorted dynamic lane-refill Armv8 `wots_sign`.
-pub(super) fn sign<const N: usize>(m: &[u8; N], sk_seed: &[u8; N], seed: &Seed<N>, adrs: Adrs) -> Vec<u8> {
+pub(crate) fn sign<const N: usize>(m: &[u8; N], sk_seed: &[u8; N], seed: &Seed<N>, adrs: Adrs) -> Vec<u8> {
     let len = 2 * N + LEN2;
     let digits = wots_digits_stack::<N>(m);
     let mut sig = alloc::vec![0u8; len * N];
@@ -82,7 +82,7 @@ pub(super) fn sign<const N: usize>(m: &[u8; N], sk_seed: &[u8; N], seed: &Seed<N
 }
 
 /// Sorted dynamic lane-refill Armv8 `wots_pkFromSig`.
-pub(super) fn recover<const N: usize>(sig: &[u8], m: &[u8; N], seed: &Seed<N>, adrs: Adrs) -> [u8; N] {
+pub(crate) fn recover<const N: usize>(sig: &[u8], m: &[u8; N], seed: &Seed<N>, adrs: Adrs) -> [u8; N] {
     let len = 2 * N + LEN2;
     let digits = wots_digits_stack::<N>(m);
     if N == 16 {

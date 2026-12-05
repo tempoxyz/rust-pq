@@ -13,7 +13,7 @@ cd "$(dirname "$0")/.."
 export PATH="$HOME/.cargo/bin:$PATH"
 (cd rust && ../.tools/aeneas/charon/bin/charon cargo --preset=aeneas \
    --opaque 'slhdsa::sha256::hw::arm' --opaque 'slhdsa::sha512::hw::arm' \
-   --dest hw-sha2 -- --features hw-sha2)
+   --dest hw-sha2 -- --features hw-sha2,hazmat)
 .tools/aeneas/bin/aeneas -backend lean -dest lean-hw/Slhdsa -split-files rust/hw-sha2/slhdsa.llbc
 cd lean-hw/Slhdsa
 missing=0

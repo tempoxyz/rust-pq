@@ -8,7 +8,9 @@ use alloc::vec::Vec;
 fn append_range(parts: &[&[u8]], start: usize, end: usize, out: &mut Vec<u8>) {
     let count = end - start;
     if count == 1 {
-        out.extend_from_slice(parts[start]);
+        if let Some(part) = parts.get(start) {
+            out.extend_from_slice(part);
+        }
     } else if count > 1 {
         let middle = start + count / 2;
         append_range(parts, start, middle, out);

@@ -8,32 +8,24 @@ use crate::util::block;
 use super::wots::{wots_pk_from_sig, wots_pk_gen, wots_sign};
 
 /// `H(PK.seed, ADRS, left ‖ right)`.
+#[must_use]
 pub fn hash2<const N: usize>(seed: &Seed<N>, adrs: &Adrs, left: &[u8; N], right: &[u8; N]) -> [u8; N] {
     thash_pair::<N>(seed, adrs, left, right)
 }
 
 /// Algorithm 9, `xmss_node`: the node at height `z`, index `i`.
+#[must_use]
 pub fn xmss_node<const N: usize>(sk_seed: &[u8; N], i: u32, z: u32, seed: &Seed<N>, adrs: Adrs) -> [u8; N] {
     sha2_only! {
-        #[cfg(all(feature = "platform-sha2", target_arch = "x86_64", target_feature = "sse2"))]
-        if matches!(N, 16 | 24 | 32) && (2..=4).contains(&z) && crate::sha256::x86::avx512_available() {
-            return wide::batch_root(sk_seed, i, z, seed, adrs);
-        }
-        #[cfg(all(feature = "platform-sha2", target_arch = "aarch64", target_endian = "little"))]
-        if matches!(N, 16 | 24 | 32) && (1..=4).contains(&z) && crate::sha256::arm_wide::available() {
-            return arm::batch_root(sk_seed, i, z, seed, adrs);
+        #[cfg(feature = "simd")]
+        if let Some(root) = crate::backend::sha2_xmss_node(sk_seed, i, z, seed, adrs) {
+            return root;
         }
     }
     shake_only! {
-        #[cfg(all(
-            feature = "platform-sha2",
-            any(
-                all(target_arch = "aarch64", target_endian = "little"),
-                all(target_arch = "x86_64", target_feature = "sse2")
-            )
-        ))]
-        if z >= 1 && super::batch::available::<N>() {
-            return super::batch::xmss_subtree(sk_seed, seed, i, z, adrs);
+        #[cfg(feature = "simd")]
+        if let Some(root) = crate::backend::shake_xmss_node(sk_seed, seed, i, z, adrs) {
+            return root;
         }
     }
     if z == 0 {
@@ -47,6 +39,7 @@ pub fn xmss_node<const N: usize>(sk_seed: &[u8; N], i: u32, z: u32, seed: &Seed<
 }
 
 /// Algorithm 10, `xmss_sign`: WOTS+ signature followed by the authentication path.
+#[must_use]
 pub fn xmss_sign<const N: usize>(
     p: &Params,
     m: &[u8; N],
@@ -56,15 +49,9 @@ pub fn xmss_sign<const N: usize>(
     adrs: Adrs,
 ) -> Vec<u8> {
     shake_only! {
-        #[cfg(all(
-            feature = "platform-sha2",
-            any(
-                all(target_arch = "aarch64", target_endian = "little"),
-                all(target_arch = "x86_64", target_feature = "sse2")
-            )
-        ))]
-        if p.hp >= 3 && super::batch::available::<N>() {
-            return super::batch::xmss_sign_batch(p, m, sk_seed, idx, seed, adrs);
+        #[cfg(feature = "simd")]
+        if let Some(sig) = crate::backend::shake_xmss_sign(p, m, sk_seed, idx, seed, adrs) {
+            return sig;
         }
     }
     let mut sig = wots_sign::<N>(m, sk_seed, seed, adrs.with_type(WOTS_HASH).with_keypair(idx));
@@ -81,6 +68,10 @@ pub fn xmss_sign<const N: usize>(
 /// Climb an authentication path of `height` nodes, starting from `node` at
 /// index `idx` on level 0. `auth` holds the path from block `first` onward.
 /// (Algorithm 11 lines 8–18.)
+#[must_use]
+/// # Panics
+///
+/// Panics if `height` overflows `u32` (unreachable for FIPS 205 parameters).
 pub fn climb<const N: usize>(
     node: [u8; N],
     idx: u32,
@@ -96,7 +87,7 @@ pub fn climb<const N: usize>(
     while k < height {
         let sibling = block::<N>(auth, first + k as usize);
         let parent = index >> 1;
-        let a = adrs.with_word2(k + 1).with_word3(parent);
+        let a = adrs.with_word2(k.checked_add(1).expect("tree height fits in u32")).with_word3(parent);
         if index & 1 == 0 {
             node = hash2::<N>(seed, &a, &node, &sibling);
         } else {
@@ -109,6 +100,7 @@ pub fn climb<const N: usize>(
 }
 
 /// Algorithm 11, `xmss_pkFromSig`. `sig` holds `len + h'` blocks.
+#[must_use]
 pub fn xmss_pk_from_sig<const N: usize>(
     p: &Params,
     idx: u32,
@@ -122,8 +114,10 @@ pub fn xmss_pk_from_sig<const N: usize>(
 }
 
 sha2_only! {
-    #[cfg(all(feature = "platform-sha2", target_arch = "x86_64", target_feature = "sse2"))]
-    mod wide;
-    #[cfg(all(feature = "platform-sha2", target_arch = "aarch64", target_endian = "little"))]
-    mod arm;
+    #[cfg(all(feature = "simd", target_arch = "x86_64", target_feature = "sse2"))]
+    #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
+    pub(crate) mod wide;
+    #[cfg(all(feature = "simd", target_arch = "aarch64", target_endian = "little"))]
+    #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
+    pub(crate) mod arm;
 }

@@ -9,6 +9,12 @@ trap 'rm -rf "$scratch"' EXIT
 same_translation() {
   # Source positions move when an unrelated function changes size. Compare
   # every declaration, type, term, source path and macro origin.
+  # PQ_REGEN=1 writes the first extraction of each pinned file instead (scripts/pins.py).
+  if [ "${PQ_REGEN:-}" = 1 ] && ! grep -Fqx "$2" "$scratch/regenerated" 2>/dev/null; then
+    echo "$2" >> "$scratch/regenerated"
+    cmp -s "$1" "$2" || { cp "$1" "$2"; echo "regenerated $2"; }
+    return 0
+  fi
   for side in 1 2; do
     case $side in 1) input=$1 ;; 2) input=$2 ;; esac
     sed -E "/^[[:space:]]+Source: '/s/lines [0-9]+:[0-9]+-[0-9]+:[0-9]+/lines <span>/g" "$input" > "$scratch/translation-$side"

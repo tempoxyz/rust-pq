@@ -12,3 +12,7 @@ bench/results/*/*/
 
 # Source release archives and checksums
 /dist/
+
+# Local Aeneas issue reports (not for the repository)
+/aeneas-issues/
+/aeneas-fork/

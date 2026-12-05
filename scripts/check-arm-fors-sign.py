@@ -27,10 +27,14 @@ def check(target, tmp):
         name = re.search(r"\bdef (\S+)",item)[1]
         if name.startswith("fors.fors_batch_loop"):
             # Aeneas duplicated the fallback when lowering the two early returns.
-            item = re.sub(r"fors_batch_loop([4-7])",lambda m: "fors_batch_loop"+str(int(m[1])-4),item)
-            if "def fors.fors_batch_loop3.body" in item or "def fors.fors_batch_loop3\n" in item:
-                item = re.sub(r"(def fors\.fors_batch_loop3(?:\.body)?)\n",r"\1 (target : Target)\n",item)
-                item = item.replace("sha512.parents.parents ", "parents target ").replace("fors_batch_loop3.body i ", "fors_batch_loop3.body target i ")
+            item = re.sub(r"fors_batch_loop([3-5])",lambda m: "fors_batch_loop"+str(int(m[1])-3),item)
+            name = re.search(r"\bdef (\S+)",item)[1]
+            if name in ("fors.fors_batch_loop2.body", "fors.fors_batch_loop2"):
+                # The level loop takes the backend that its parent reduction dispatches on.
+                item = re.sub(r"(def fors\.fors_batch_loop2(?:\.body)?)\n",r"\1 (target : Target)\n",item)
+                item = item.replace("sha512.parents.parents ", "parents target ").replace("fors_batch_loop2.body i ", "fors_batch_loop2.body target i ")
+                source = parents
+            elif name.startswith("fors.fors_batch_loop2_loop1"):
                 source = parents
             else:
                 source = common

@@ -4,7 +4,7 @@ use crate::sha256::arm_wide;
 
 /// Compute the FORS subtree root at `(index, height)` (`height <= BATCH_HEIGHT`)
 /// using fused 4-lane PRF + `F` leaf generation and batched parent hashing.
-pub(super) fn subtree<const N: usize>(
+pub(crate) fn subtree<const N: usize>(
     sk_seed: &[u8; N],
     index: u32,
     height: u32,
@@ -70,7 +70,7 @@ fn base_2b_stack(md: &[u8], b: u32, out_len: usize) -> [u32; K_MAX] {
 
 /// Armv8 accelerated `fors_pkFromSig` with zero heap allocations and 4-lane
 /// lockstep SHA-256 leaves & paths (N = 16) / paired SHA-512 paths (N = 24, 32).
-pub(super) fn pk_from_sig<const N: usize>(
+pub(crate) fn pk_from_sig<const N: usize>(
     p: &Params,
     sig: &[u8],
     md: &[u8],
@@ -100,7 +100,7 @@ pub(super) fn pk_from_sig<const N: usize>(
             buf[22 + 16 * i..22 + 16 * (i + 1)].copy_from_slice(&vals[i]);
         }
         buf[size] = 0x80;
-        let total = (size + 9 + 63) / 64 * 64;
+        let total = (size + 9).div_ceil(64) * 64;
         buf[total - 2..total].copy_from_slice(&(((64 + size) * 8) as u16).to_be_bytes());
         let d = arm_wide::compress_multi_1(&seed.state, &buf[..total]);
         let mut out = [0u8; N];
@@ -140,7 +140,7 @@ pub(super) fn pk_from_sig<const N: usize>(
             buf[22 + N * i..22 + N * (i + 1)].copy_from_slice(&vals[i]);
         }
         buf[size] = 0x80;
-        let total = (size + 17 + 127) / 128 * 128;
+        let total = (size + 17).div_ceil(128) * 128;
         buf[total - 2..total].copy_from_slice(&(((128 + size) * 8) as u16).to_be_bytes());
         if let Some(out) = crate::sha512::paired::compress_multi_1::<N>(&seed.state512, &buf[..total]) {
             return out;

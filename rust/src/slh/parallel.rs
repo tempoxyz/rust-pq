@@ -93,9 +93,12 @@ pub(super) fn keygen<const N: usize>(
 }
 
 shake_only! {
-    #[cfg(any(
-        all(target_arch = "aarch64", target_endian = "little"),
-        all(target_arch = "x86_64", target_feature = "sse2")
+    #[cfg(all(
+        feature = "simd",
+        any(
+            all(target_arch = "aarch64", target_endian = "little"),
+            all(target_arch = "x86_64", target_feature = "sse2")
+        )
     ))]
     mod shake_fors_simd {
         use super::super::super::batch::{pair_active, short_active};
@@ -217,6 +220,7 @@ struct WorkItem {
     kind: WorkKind,
 }
 
+#[allow(clippy::too_many_arguments, reason = "the signing state of `slh_sign_internal`, passed through unchanged")]
 pub(super) fn sign<const N: usize>(
     p: &Params,
     md: &[u8],
@@ -300,9 +304,12 @@ pub(super) fn sign<const N: usize>(
     let mut built_shake_simd_fors = false;
 
     shake_only! {
-        #[cfg(any(
-            all(target_arch = "aarch64", target_endian = "little"),
-            all(target_arch = "x86_64", target_feature = "sse2")
+        #[cfg(all(
+            feature = "simd",
+            any(
+                all(target_arch = "aarch64", target_endian = "little"),
+                all(target_arch = "x86_64", target_feature = "sse2")
+            )
         ))]
         if super::super::batch::available::<N>() {
             use crate::shake256::parallel::WIDTH;
@@ -485,7 +492,7 @@ pub(super) fn sign<const N: usize>(
     }
 
     // Order largest-work-first so slow/straggler cores finish on small tail jobs.
-    jobs.sort_unstable_by(|x, y| y.weight.cmp(&x.weight));
+    jobs.sort_unstable_by_key(|x| core::cmp::Reverse(x.weight));
 
     let xmss_slots: Vec<OnceLock<[u8; N]>> = (0..xmss_slot_count).map(|_| OnceLock::new()).collect();
     let leaf_pks: Vec<OnceLock<[u8; N]>> = (0..leaf_pk_count).map(|_| OnceLock::new()).collect();
@@ -587,9 +594,12 @@ pub(super) fn sign<const N: usize>(
                 } => {
                     let _ = (first, active, low_h);
                     shake_only! {
-                        #[cfg(any(
-                            all(target_arch = "aarch64", target_endian = "little"),
-                            all(target_arch = "x86_64", target_feature = "sse2")
+                        #[cfg(all(
+                            feature = "simd",
+                            any(
+                                all(target_arch = "aarch64", target_endian = "little"),
+                                all(target_arch = "x86_64", target_feature = "sse2")
+                            )
                         ))]
                         {
                             let first = first as usize;
@@ -630,9 +640,12 @@ pub(super) fn sign<const N: usize>(
                 } => {
                     let _ = (first, active, height);
                     shake_only! {
-                        #[cfg(any(
-                            all(target_arch = "aarch64", target_endian = "little"),
-                            all(target_arch = "x86_64", target_feature = "sse2")
+                        #[cfg(all(
+                            feature = "simd",
+                            any(
+                                all(target_arch = "aarch64", target_endian = "little"),
+                                all(target_arch = "x86_64", target_feature = "sse2")
+                            )
                         ))]
                         {
                             let first = first as usize;
@@ -664,9 +677,12 @@ pub(super) fn sign<const N: usize>(
                 } => {
                     let _ = (first, active, height, sub_h, chunk, split_base, chunks);
                     shake_only! {
-                        #[cfg(any(
-                            all(target_arch = "aarch64", target_endian = "little"),
-                            all(target_arch = "x86_64", target_feature = "sse2")
+                        #[cfg(all(
+                            feature = "simd",
+                            any(
+                                all(target_arch = "aarch64", target_endian = "little"),
+                                all(target_arch = "x86_64", target_feature = "sse2")
+                            )
                         ))]
                         {
                             let first = first as usize;

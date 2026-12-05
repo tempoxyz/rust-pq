@@ -6,6 +6,7 @@ use alloc::vec::Vec;
 
 pub type Seed<const N: usize> = [u8; N];
 
+#[must_use]
 pub fn seed_ctx<const N: usize>(pk_seed: &[u8; N]) -> Seed<N> {
     *pk_seed
 }
@@ -67,7 +68,7 @@ pub(super) fn h_msg<const N: usize>(
 }
 
 /// Zero-copy segmented `PRF_msg` with domain separator `0x00 || |ctx| || ctx || msg`.
-#[cfg(feature = "platform-sha2")]
+#[cfg(feature = "simd")]
 pub(super) fn prf_msg_ctx<const N: usize>(
     sk_prf: &[u8; N],
     opt_rand: &[u8; N],
@@ -77,14 +78,14 @@ pub(super) fn prf_msg_ctx<const N: usize>(
     let mut sponge = Sponge::new();
     sponge.absorb(sk_prf);
     sponge.absorb(opt_rand);
-    sponge.absorb(&[0, ctx.len() as u8]);
+    sponge.absorb(&[0, u8::try_from(ctx.len()).expect("the callers check |ctx| <= 255")]);
     sponge.absorb(ctx);
     sponge.absorb(msg);
     digest(sponge)
 }
 
 /// Zero-copy segmented `H_msg` with domain separator `0x00 || |ctx| || ctx || msg`.
-#[cfg(feature = "platform-sha2")]
+#[cfg(feature = "simd")]
 pub(super) fn h_msg_ctx<const N: usize>(
     p: &Params,
     r: &[u8; N],
@@ -97,7 +98,7 @@ pub(super) fn h_msg_ctx<const N: usize>(
     sponge.absorb(r);
     sponge.absorb(pk_seed);
     sponge.absorb(pk_root);
-    sponge.absorb(&[0, ctx.len() as u8]);
+    sponge.absorb(&[0, u8::try_from(ctx.len()).expect("the callers check |ctx| <= 255")]);
     sponge.absorb(ctx);
     sponge.absorb(msg);
     let mut out = alloc::vec![0; p.m];
@@ -105,8 +106,19 @@ pub(super) fn h_msg_ctx<const N: usize>(
     out
 }
 
-#[cfg(all(test, feature = "platform-sha2"))]
+#[cfg(all(test, feature = "simd"))]
 mod tests {
+    #![allow(
+        clippy::arithmetic_side_effects,
+        clippy::indexing_slicing,
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        clippy::cast_possible_wrap,
+        reason = "test and benchmark code: a panic is a failure report, and every input is fixed"
+    )]
     use super::*;
     use crate::slh::with_context;
 

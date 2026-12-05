@@ -126,6 +126,7 @@ pub(crate) fn randomizer<const N: usize>(key: &[u8; N], random: &[u8; N], ctx: &
     }
 }
 
+#[cfg(feature = "simd")]
 pub(super) fn sign<const N: usize>(
     p: &Params,
     m: &[u8],
@@ -142,6 +143,7 @@ pub(super) fn sign<const N: usize>(
     sign_digest!(N, p, sk_seed, pk_seed, r, digest)
 }
 
+#[cfg(feature = "simd")]
 pub(super) fn verify<const N: usize>(
     p: &Params,
     m: &[u8],

@@ -101,7 +101,7 @@ fn round(a: &[u64; 25], rc: u64) -> [u64; 25] {
     ]
 }
 
-pub(super) fn permute(state: &mut [u64; 25]) {
+pub(crate) fn permute(state: &mut [u64; 25]) {
     let mut a = core::array::from_fn(|i| state[i].rotate_right(OFF[i]));
     for &rc in &RC {
         a = round(&a, rc);
@@ -111,9 +111,9 @@ pub(super) fn permute(state: &mut [u64; 25]) {
     }
 }
 
-pub(super) fn blocks(state: &mut [u64; 25], blocks: &[u8]) {
+pub(crate) fn blocks(state: &mut [u64; 25], blocks: &[u8]) {
     let mut a = core::array::from_fn(|i| state[i].rotate_right(OFF[i]));
-    for block in blocks.chunks_exact(RATE) {
+    for block in blocks.as_chunks::<RATE>().0 {
         for i in 0..17 {
             let word = u64::from_le_bytes(block[8 * i..8 * i + 8].try_into().unwrap());
             a[i] ^= word.rotate_right(OFF[i]);

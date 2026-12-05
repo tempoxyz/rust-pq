@@ -1,6 +1,12 @@
 //! Property-based tests covering FIPS 205 address encoding, hash/WOTS+
 //! primitives, accelerated-vs-portable differential checks, and pure sign/verify
 //! round-trips across 128-, 192-, and 256-bit parameter sets.
+#![allow(
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    clippy::cast_possible_truncation,
+    reason = "test code: a panic is a failure report, and every index is bounded by the generated input"
+)]
 
 use hmac::{Hmac, Mac};
 use proptest::prelude::*;

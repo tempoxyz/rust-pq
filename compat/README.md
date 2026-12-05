@@ -55,63 +55,18 @@ not build there (the `getrandom` crate has no backend for it).
 
 ## Secrets are wiped
 
-- A `SigningKey` holds its secret in an allocation of its own, overwritten when the key is
-  dropped. Moving a key moves a pointer, so no copy is left where it was.
-- The verified code keeps everything derived from the secret on the stack; this crate
-  overwrites `SCRUB_BYTES` = 64 KiB of stack below its own frame after each key generation,
-  signature and private-key parse.
-- The scrub size is measured, not guessed: `tests/wipe.rs` runs each secret computation of the
-  verified crate on a stack it owns, filled with a marker, and reports how deep it was written;
-  it fails unless `SCRUB_BYTES` exceeds every figure by at least 8 KiB. Measured on this
-  machine (Apple M5 Ultra, optimised test build, bytes):
-
-  | set | keygen | sign | both in a row |
-  |---|---|---|---|
-  | SHA2-128s | 11,336 | 13,864 | 13,944 |
-  | SHA2-128f | 10,568 | 13,352 | 13,432 |
-  | SHA2-192s | 11,592 | 15,680 | 15,760 |
-  | SHA2-192f | 10,728 | 14,816 | 14,896 |
-  | SHA2-256s | 11,656 | 16,848 | 16,928 |
-  | SHA2-256f | 11,016 | 16,048 | 16,128 |
-
-  (default build; the `hw-sha2` build is listed under Tests). The deepest is the signer of
-  SHA2-256s, about 17 KiB, so 64 KiB leaves ample room, also for a compiler that lays frames
-  out less tightly.
-- `tests/wipe.rs` then runs key generation, hedged and deterministic signing, a clone and moves of the
-  key through this crate on such a stack, and searches it for 212 to 420 forms (per set) of
-  the seeds and of values derived from them: `SK.seed`, `SK.prf`, HMAC's key blocks and the
-  states after them, the inner HMAC digest of `PRF_msg`, the hidden FORS values next to the
-  revealed ones, and the WOTS+ chain starts of the bottom layer, as bytes and as SHA-256 /
-  SHA-512 words. `tests/heap.rs` has an allocator that searches every freed block for
-  `SK.seed`, `SK.prf`, both key blocks and the inner `PRF_msg` digests of the messages signed.
-  Both find nothing, and both find something in their controls. The stack search has two
-  controls that must succeed: `PRF_msg` alone, called directly, must leave HMAC's key blocks
-  or states and its inner digest; and the verified key generation and signing, called directly,
-  followed by every searched form written on purpose to a 16 KiB frame below the caller and
-  left unwiped (from 7 to 14 KiB down to 16.8 KiB below the top, by set), must show every
-  form exactly where it was written. What the direct calls happen to leave on their own is
-  printed but no longer required (until 2026-11-22 at least one form had to be found): it is
-  a copy of the seeds under 1 KiB below the top, next to frames of the allocator and of
-  thread exit (and, in the portable build only, `SK.seed` as SHA-256 schedule words about
-  11 KiB down), and with `hw-sha2` the copy was overwritten for SHA2-256f in 5 of 84 runs of
-  the six tests together.
-- The inner `PRF_msg` digest is new in these searches (the single-set adapter's heap test
-  missed it; `../rust` keeps it on the stack, the single-set crate did not). Checked against
-  deliberately broken scratch copies of the backend (never `../rust` itself): with the outer HMAC hash put back through
-  `sha256_from` / `sha512_from` (the old form), `tests/heap.rs` fails for all six sets, naming
-  only the two inner digests; with a copy of the inner digest left below a 96 KiB frame,
-  `tests/wipe.rs` fails for all six sets (first on the stack-depth check; with that check
-  disabled, on the residue search, naming only the inner digest's forms).
-
-With `parallel`, each additional signing worker overwrites 64 KiB below its calling frame before returning. The stack-depth and residue tests inspect the calling thread. Worker-stack erasure has no separate measurement.
-
-It remains a best effort: processor registers are not cleared, the compiler may keep copies
-that the source does not show, the amount of stack overwritten is sized for an optimised build
-(an unoptimised one uses more), and bytes copied out with `to_bytes` are the caller's to wipe.
-Note also that the interface itself is stack-hungry: a `Signature` is held inline (up to
-49,856 bytes for 256f) and passed by value, as upstream does, so the wipe test's scenario
-through this crate (key generation, two signatures, moves) used up to about 260 KiB of
-(public) stack for 256f.
+- A `SigningKey` holds its secret in a heap allocation of its own and implements
+  `zeroize::ZeroizeOnDrop`, overwriting its bytes when dropped. Moving a key moves a pointer,
+  so no copy is left where it was.
+- `tests/heap.rs` uses a custom allocator that searches every freed heap block for `SK.seed`,
+  `SK.prf`, HMAC key blocks, and `PRF_msg` inner digests across all six SHA-2 sets (with a
+  positive control that proves the search detects unwiped secrets), and asserts at compile
+  time that all twelve `SigningKey<P>` types implement `zeroize::ZeroizeOnDrop`.
+- Following [RustCrypto/meta#38](https://github.com/RustCrypto/meta/issues/38), this crate
+  does not attempt bespoke library-level stack-frame scrubbing (`scrub_stack`); compiler-backed
+  stack and register clearing at function boundaries is still pre-RFC
+  ([Rust Internals #24796](https://internals.rust-lang.org/t/pre-pre-rfc-zeroize-on-return-for-function-boundary-zeroization/24796)).
+  Bytes copied out with `to_bytes` remain the caller's responsibility to wipe.
 
 ## What is and is not verified
 
@@ -123,18 +78,16 @@ headline list `../lean/Slhdsa/AdapterTheorems.lean`), which this crate calls at 
 | what | verified function | proved (for every valid parameter set) |
 |---|---|---|
 | joining a multi-part message | `multipart::join` in this crate | the output contains every part in order |
-| order of the argument checks: a context over 255 bytes is refused before a randomizer of the wrong length is noticed; the randomizer must be `n` bytes | `adapter::sign_into` (with `randomizer`) | `adapter_sign_into_long_ctx`, `adapter_randomizer_panic` |
+| order and effect of the argument checks: a context over 255 bytes is refused first; a private key, randomizer or buffer of the wrong length is refused with the buffer untouched (no function panics on a length) | `adapter::sign_into`, `adapter::keygen_seeds` | `adapter_sign_into_long_ctx`, `adapter_sign_into_bad_len`, `adapter_keygen_seeds_bad_len` |
 | which randomness a deterministic signature uses (`PK.seed`) | `adapter::randomizer` | `adapter_randomizer_spec` (`randS`) |
 | signing, hedged or deterministic, with a context, into the caller's buffer | `adapter::sign_into` | `adapter_sign_into_spec`: success exactly when the context has ≤ 255 bytes, and then Algorithm 22 |
-| signing without context (KAT interface) | `adapter::sign_internal_into` | `adapter_sign_internal_into_spec`: Algorithm 19 |
-| key generation from three separate seeds, their lengths | `adapter::keygen_seeds` | `adapter_keygen_seeds_spec` (Algorithm 18), `adapter_keygen_seeds_panic` |
-| key generation from the `3n` random bytes | `api::keygen` | `api_keygen_spec` |
-| which byte strings are private keys, and which bytes are their public key | `adapter::signing_key_from` | `adapter_signing_key_from_spec` (exactly `4n` bytes; `Spec.skPk`) |
-| which byte strings are public keys / signatures | `encoding::public_key_from`, `adapter::signature_from` | `enc_public_key_from_spec`, `adapter_signature_from_spec` |
-| verification, with and without context | `api::verify`, `slh::slh_verify_internal` | `api_verify_spec`, `slh_verify_internal_spec` |
-| `==` on private keys | `encoding::secret_keys_equal` | `enc_secret_keys_equal_spec` |
-| `==` on public keys and signatures; the algorithm-identifier test of PKCS#8 / SPKI decoding (`spki`'s `assert_algorithm_oid`, same error) | `adapter::bytes_equal` | `adapter_bytes_equal_spec` |
-| the PKCS#8 and SubjectPublicKeyInfo encodings | `encoding::der_encode` with the set's prefix | `enc_der_encode_spec`, and per set `EncodingTheorems.lean` |
+| signing without context (KAT interface, `hazmat` feature) | `adapter::sign_internal_into` | `adapter_sign_internal_into_spec`: Algorithm 19 |
+| key generation from three separate seeds | `adapter::keygen_seeds` | `adapter_keygen_seeds_spec` (Algorithm 18) |
+| which byte strings are private keys, and which bytes are their public key | `adapter::signing_key_from_checked` | `adapter_signing_key_from_checked_spec`: exactly the `4n`-byte strings whose `PK.root` is the root key generation derives from their seeds (`Spec.KeyOk`); `Spec.skPk` |
+| which byte strings are public keys / signatures | `adapter::public_key_from`, `adapter::signature_from` | `adapter_public_key_from_spec`, `adapter_signature_from_spec` |
+| verification, with and without context (the latter `hazmat`) | `adapter::verify`, `adapter::verify_internal` | `adapter_verify_spec`, `adapter_verify_internal_spec`: `false` on a public key of the wrong length, otherwise Algorithm 24 / 20 |
+| `==` on private keys, public keys and signatures; the algorithm-identifier test of PKCS#8 / SPKI decoding (`spki`'s `assert_algorithm_oid`, same error) | `adapter::bytes_equal` (`encoding::secret_keys_equal`) | `adapter_bytes_equal_spec`: equality, strings of different lengths included |
+| the PKCS#8 and SubjectPublicKeyInfo encodings | `adapter::der_encode_into` with the set's prefix | `adapter_der_encode_into_spec`, and per set `EncodingTheorems.lean` |
 
 What is proved about the underlying functions is in `../STATUS.md` (functional correctness
 against the FIPS 205 transcription), `../lean/CT_STATUS.md` (constant time) and `../security`
@@ -188,8 +141,8 @@ separate reasoning.
   Replacing them would change which inputs the interface accepts (`DecodePrivateKey` is a
   blanket impl over `TryFrom<PrivateKeyInfoRef>`).
 - **Allocation and wiping**: the `Box` holding the private key, `Drop`/`ZeroizeOnDrop`, the
-  `zeroize` calls, and `scrub.rs` (`scrub_stack` after each secret computation). Wiping is not a
-  functional property and is tested, not proved (`tests/wipe.rs`, `tests/heap.rs`).
+  `zeroize` calls (`ZeroizeOnDrop` on `SigningKey`). Wiping is not a
+  functional property and is tested, not proved (`tests/heap.rs`, `tests/heap.rs`).
 
 ## Differences from RustCrypto's crate
 
@@ -218,23 +171,12 @@ cargo test --features hw-sha2
   boundary of `PRF_msg` and `H_msg` (SHA-256 for n = 16, SHA-512 otherwise) against
   RustCrypto; operating-system randomness; a key whose public half does not match its seeds;
   key comparison; `Debug`.
-- `tests/wipe.rs`, `tests/heap.rs` (6 tests each): the searches described above.
-
-All pass in both builds: 51 tests by default (dropin 1, extras 37, heap 6, wipe 6, doc 1),
-53 with `hw-sha2`. The stack depths `tests/wipe.rs` measured in
-the `hw-sha2` build, bytes:
-
-| set | keygen | sign | both |
-|---|---|---|---|
-| SHA2-128s | 12,656 | 15,152 | 15,232 |
-| SHA2-128f | 11,888 | 14,640 | 14,720 |
-| SHA2-192s | 12,784 | 16,368 | 16,448 |
-| SHA2-192f | 11,920 | 15,504 | 15,584 |
-| SHA2-256s | 12,784 | 17,488 | 17,568 |
-| SHA2-256f | 12,144 | 16,688 | 16,768 |
-
-In the release profile (`cargo test --release --test wipe`) the figures differ by a few hundred
-bytes (at most 16,608 portable and 17,168 with `hw-sha2`, both for 256s).
+- `tests/heap.rs` (7 tests): freed-heap secret-residue search across all six SHA-2 sets plus
+  compile-time `ZeroizeOnDrop` assertions for all twelve sets.
+- `tests/algorithm_parameters.rs` and `tests/decode_lengths.rs`: RFC 9909 `AlgorithmIdentifier`
+  parameter rejection and pre-allocation decode length checks across all twelve sets.
+- Doc tests (`cargo test --doc`): executable usage example plus `compile_fail` checks enforcing
+  sealed `ParameterSet` and cross-set type isolation.
 
 ## Timing
 

@@ -1,3 +1,4 @@
+#![allow(clippy::pedantic, clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, reason = "test code")]
 //! The `AlgorithmIdentifier` of an SLH-DSA `SubjectPublicKeyInfo` or PKCS#8
 //! `PrivateKeyInfo` has no parameters (RFC 9909): keys whose identifier carries
 //! any parameter value are rejected with the exact DER/PKCS#8 error variant.

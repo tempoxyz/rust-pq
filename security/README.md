@@ -66,10 +66,12 @@ git -C VCVio-upstream checkout a10530a59390442437f3c69db11015c4dd437839
 cd ../security
 lake build                                     # everything
 scripts/check.sh                               # generators, build, placeholder grep, 232 axiom reports,
-                                               # axiom sweep, kernel-bypass ban
+                                               # axiom sweep, kernel-bypass ban, fixtures
 ```
 
 Besides the headline reports, `scripts/check.sh` runs [`../scripts/axiom-sweep.sh`](../scripts/axiom-sweep.sh). It imports every module of the eight libraries and of `Spec` and `Slhdsa`, about 30,000 declarations, and fails if any of them depends on an axiom other than `propext`, `Classical.choice` or `Quot.sound`. It also runs [`../scripts/kernel-bypass-ban.sh`](../scripts/kernel-bypass-ban.sh), which rejects `debug.skipKernelTC`, `addDeclWithoutChecking`/`addDeclCore`, `ofReduceBool`/`ofReduceNat`, `implemented_by`, `extern` and `unsafe` outside comments.
+
+[`Fixtures.lean`](Fixtures.lean) writes out the statements of nine headline theorems in full (the SHA-2 and SHAKE reductions, the random-oracle bound, the resource form, and the SHA2-128s Rust, pure-mode, API and ideal-compression statements), each proved by applying its theorem. A change that weakens one of these statements fails step 7 of `scripts/check.sh` until the fixture is changed with it, so the weakening shows up as a diff of `Fixtures.lean`.
 
 `scripts/check.sh` reads the single-set tree's statements from git commit `26aa3d8` (the templates of the
 ME2E generators and of the MIdeal textual check), so it needs the repository's history.

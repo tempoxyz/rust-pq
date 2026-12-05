@@ -68,7 +68,7 @@ grep -q "declaration uses .sorry." "$out/build.log" && { echo "FAIL: sorry warni
 echo "== 2. forbidden tokens outside comments (sorry / axiom / native_decide / bv_decide) =="
 # strip block comments and line comments, then grep; '#print axioms' lines are allowed
 bad=$(for f in $(find Link Reduction E2E Ideal MLink MReduction ME2E MIdeal -name '*.lean') \
-    Link.lean Reduction.lean E2E.lean Ideal.lean MLink.lean MReduction.lean ME2E.lean MIdeal.lean; do
+    Link.lean Reduction.lean E2E.lean Ideal.lean MLink.lean MReduction.lean ME2E.lean MIdeal.lean Fixtures.lean; do
   perl -0pe 's{/-.*?-/}{ my $c=$&; $c =~ s/[^\n]//g; $c }gse; s/--.*$//mg' "$f" |
     grep -nE '\b(sorry|native_decide|bv_decide)\b|^\s*(private |protected |noncomputable )*axiom\b' |
     sed "s|^|$f:|"
@@ -220,8 +220,14 @@ echo "== 5. axiom sweep: every declaration of every library, not only the headli
   ../lean:Spec ../lean:Slhdsa || { echo "FAIL: axiom sweep"; fail=1; }
 
 echo "== 6. no kernel bypass or trusted-compiler escape in any source =="
-../scripts/kernel-bypass-ban.sh Link Reduction E2E Ideal MLink MReduction ME2E MIdeal ../lean/Spec ../lean/Slhdsa \
+../scripts/kernel-bypass-ban.sh Link Reduction E2E Ideal MLink MReduction ME2E MIdeal Fixtures.lean ../lean/Spec ../lean/Slhdsa \
   || fail=1
+
+echo "== 7. headline statements: Fixtures.lean writes each one out and applies its theorem =="
+lake build Fixtures > "$out/fixtures.log" 2>&1 \
+  && ! grep -q "Fixtures.lean:" "$out/fixtures.log" \
+  && echo "$(grep -c '^example' Fixtures.lean) statements match" \
+  || { echo "FAIL: fixtures"; grep -A8 "Fixtures.lean:\|^error" "$out/fixtures.log" | head -40; fail=1; }
 
 if [ $fail -eq 0 ]; then echo "CHECK PASSED"; else echo "CHECK FAILED"; fi
 exit $fail

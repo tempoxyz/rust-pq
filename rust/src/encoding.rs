@@ -59,7 +59,7 @@ pub fn secret_keys_equal(a: &[u8], b: &[u8]) -> bool {
     let mut i = 0;
     while i < a.len() {
         diff |= byte_at(a, i) ^ byte_at(b, i);
-        i = i.saturating_add(1);
+        i += 1;
     }
     diff == 0
 }
@@ -95,7 +95,7 @@ pub fn der_decode(prefix: &[u8], der: &[u8], key: &mut [u8]) -> bool {
         if byte_at(der, i) != byte_at(prefix, i) {
             return false;
         }
-        i = i.saturating_add(1);
+        i += 1;
     }
     match der.get(l..) {
         Some(rest) => {

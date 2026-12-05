@@ -51,57 +51,55 @@ impl Params {
     /// WOTS+ message chains: `len_1 = 2n` when `lg_w = 4`.
     #[must_use]
     pub fn len1(&self) -> usize {
-        2usize.saturating_mul(self.n)
+        2 * self.n
     }
 
     /// WOTS+ chains in total: `len = len_1 + len_2`.
     #[must_use]
     #[allow(clippy::len_without_is_empty)]
     pub fn len(&self) -> usize {
-        2usize.saturating_mul(self.n).saturating_add(LEN2)
+        2 * self.n + LEN2
     }
 
     /// Bytes of the digest used for FORS: ceil(k*a/8).
     #[must_use]
     pub fn md_bytes(&self) -> usize {
-        (self.k as usize).saturating_mul(self.a as usize).saturating_add(7) / 8
+        (self.k as usize * self.a as usize).div_ceil(8)
     }
 
     /// Bits of the tree index: h - h/d.
     #[must_use]
     pub fn tree_bits(&self) -> u32 {
-        self.h.saturating_sub(self.hp)
+        self.h - self.hp
     }
 
     /// Bytes of the digest used for the tree index: ceil((h - h/d)/8).
     #[must_use]
     pub fn tree_bytes(&self) -> usize {
-        (self.h.saturating_sub(self.hp) as usize).saturating_add(7) / 8
+        ((self.h - self.hp) as usize).div_ceil(8)
     }
 
     /// Bytes of the digest used for the leaf index: ceil(h/(8d)).
     #[must_use]
     pub fn leaf_bytes(&self) -> usize {
-        (self.hp as usize).saturating_add(7) / 8
+        (self.hp as usize).div_ceil(8)
     }
 
     /// Bytes of one XMSS signature: (len + h') * n.
     #[must_use]
     pub fn xmss_sig_bytes(&self) -> usize {
-        self.len().saturating_add(self.hp as usize).saturating_mul(self.n)
+        (self.len() + self.hp as usize) * self.n
     }
 
     /// Bytes of a FORS signature: k * (1 + a) * n.
     #[must_use]
     pub fn fors_sig_bytes(&self) -> usize {
-        (self.k as usize).saturating_mul((self.a as usize).saturating_add(1)).saturating_mul(self.n)
+        (self.k as usize) * (self.a as usize + 1) * self.n
     }
 
     /// Bytes of a signature: n + FORS + d XMSS signatures.
     #[must_use]
     pub fn sig_bytes(&self) -> usize {
-        self.n
-            .saturating_add(self.fors_sig_bytes())
-            .saturating_add((self.d as usize).saturating_mul(self.xmss_sig_bytes()))
+        self.n + self.fors_sig_bytes() + (self.d as usize) * self.xmss_sig_bytes()
     }
 }

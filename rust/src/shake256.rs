@@ -135,23 +135,23 @@ fn round(a: &[u64; 25], rc: u64) -> [u64; 25] {
     let mut x: usize = 0;
     while x < 5 {
         let v = u64_at(a, x)
-            ^ u64_at(a, x.saturating_add(5))
-            ^ u64_at(a, x.saturating_add(10))
-            ^ u64_at(a, x.saturating_add(15))
-            ^ u64_at(a, x.saturating_add(20));
+            ^ u64_at(a, x + 5)
+            ^ u64_at(a, x + 10)
+            ^ u64_at(a, x + 15)
+            ^ u64_at(a, x + 20);
         if let Some(slot) = parity.get_mut(x) {
             *slot = v;
         }
-        x = x.saturating_add(1);
+        x += 1;
     }
     let mut d = [0u64; 5];
     let mut x: usize = 0;
     while x < 5 {
-        let v = u64_at(&parity, x.saturating_add(4) % 5) ^ u64_at(&parity, x.saturating_add(1) % 5).rotate_left(1);
+        let v = u64_at(&parity, (x + 4) % 5) ^ u64_at(&parity, (x + 1) % 5).rotate_left(1);
         if let Some(slot) = d.get_mut(x) {
             *slot = v;
         }
-        x = x.saturating_add(1);
+        x += 1;
     }
 
     let b = rho_pi(a, &d);
@@ -196,7 +196,7 @@ fn permute(state: &mut [u64; 25]) {
         let mut i: usize = 0;
         while i < 24 {
             *state = round(state, u64_at(&RC, i));
-            i = i.saturating_add(1);
+            i += 1;
         }
     }
 }
@@ -276,21 +276,21 @@ impl Sponge {
             }
         }
         while i < data.len() {
-            let v = u64::from(byte_at(data, i)) << (self.pos % 8).saturating_mul(8);
+            let v = u64::from(byte_at(data, i)) << ((self.pos % 8) * 8);
             if let Some(lane) = self.lanes.get_mut(self.pos / 8) {
                 *lane ^= v;
             }
-            self.pos = self.pos.saturating_add(1);
+            self.pos += 1;
             if self.pos == RATE {
                 permute(&mut self.lanes);
                 self.pos = 0;
             }
-            i = i.saturating_add(1);
+            i += 1;
         }
     }
 
     pub(crate) fn finish(mut self, out: &mut [u8]) {
-        let pad = 0x1fu64 << (self.pos % 8).saturating_mul(8);
+        let pad = 0x1fu64 << ((self.pos % 8) * 8);
         if let Some(lane) = self.lanes.get_mut(self.pos / 8) {
             *lane ^= pad;
         }
@@ -303,10 +303,10 @@ impl Sponge {
                 permute(&mut self.lanes);
                 pos = 0;
             }
-            let b = (u64_at(&self.lanes, pos / 8) >> (pos % 8).saturating_mul(8)).to_le_bytes()[0];
+            let b = (u64_at(&self.lanes, pos / 8) >> ((pos % 8) * 8)).to_le_bytes()[0];
             set_byte(out, i, b);
-            pos = pos.saturating_add(1);
-            i = i.saturating_add(1);
+            pos += 1;
+            i += 1;
         }
     }
 }

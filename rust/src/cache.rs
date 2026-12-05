@@ -102,14 +102,14 @@ fn tree_root<const N: usize>(tree: &[[u8; N]]) -> [u8; N] {
 /// The tree index encoded in the message digest: `h - h/d` bits (at most 64).
 #[inline]
 fn digest_tree(p: &Params, digest: &[u8]) -> u64 {
-    to_int(bytes_at(digest, p.md_bytes(), p.tree_bytes())) & (u64::MAX >> 64u32.saturating_sub(p.tree_bits()))
+    to_int(bytes_at(digest, p.md_bytes(), p.tree_bytes())) & (u64::MAX >> (64 - p.tree_bits()))
 }
 
 /// The leaf index encoded in the message digest: `h/d` bits.
 #[inline]
 fn digest_leaf(p: &Params, digest: &[u8]) -> u32 {
-    let lo = p.md_bytes().saturating_add(p.tree_bytes());
-    u32::try_from(to_int(bytes_at(digest, lo, p.leaf_bytes())) & (1u64 << p.hp).wrapping_sub(1)).expect("the leaf index is below 2^hp <= 2^9")
+    let lo = p.md_bytes() + p.tree_bytes();
+    u32::try_from(to_int(bytes_at(digest, lo, p.leaf_bytes())) & ((1u64 << p.hp) - 1)).expect("the leaf index is below 2^hp <= 2^9")
 }
 
 /// Builds `M' = toByte(0, 1) || toByte(|ctx|, 1) || ctx || M` (Algorithms 22 and 24).
@@ -1192,9 +1192,9 @@ mod shake_ops {
         adrs: Adrs,
     ) -> [u8; N] {
         for k in 0..height {
-            let sibling = block::<N>(auth, first.saturating_add(k as usize));
+            let sibling = block::<N>(auth, first + k as usize);
             let parent = index >> 1;
-            let a = adrs.with_word2(k.saturating_add(1)).with_word3(parent);
+            let a = adrs.with_word2(k.checked_add(1).expect("tree height fits in u32")).with_word3(parent);
             node = if index & 1 == 0 {
                 thash_pair(seed, &a, &node, &sibling)
             } else {
@@ -1222,8 +1222,8 @@ mod shake_ops {
         if z == 0 {
             wots_pk_gen_portable(sk, seed, adrs.with_type(WOTS_HASH).with_keypair(i))
         } else {
-            let l = xmss_node(sk, i.wrapping_mul(2), z.saturating_sub(1), seed, adrs);
-            let r = xmss_node(sk, i.wrapping_mul(2).saturating_add(1), z.saturating_sub(1), seed, adrs);
+            let l = xmss_node(sk, 2 * i, z - 1, seed, adrs);
+            let r = xmss_node(sk, 2 * i + 1, z - 1, seed, adrs);
             let a = adrs.with_type(TREE).with_word2(z).with_word3(i);
             thash_pair(seed, &a, &l, &r)
         }
@@ -1255,7 +1255,7 @@ mod shake_ops {
         adrs: Adrs,
     ) -> [u8; N] {
         let node = wots_pk_from_sig(sig, m, seed, adrs.with_type(WOTS_HASH).with_keypair(idx));
-        climb(node, idx, sig, 2usize.saturating_mul(N).saturating_add(LEN2), p.hp, seed, adrs.with_type(TREE))
+        climb(node, idx, sig, 2 * N + LEN2, p.hp, seed, adrs.with_type(TREE))
     }
 
     fn fors_sk_gen<const N: usize>(sk: &[u8; N], seed: &[u8; N], adrs: Adrs, idx: u32) -> [u8; N] {

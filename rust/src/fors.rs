@@ -44,7 +44,7 @@ fn fors_batch<const N: usize>(sk_seed: &[u8; N], i: u32, z: u32, seed: &Seed<N>,
     let mut end = [0u32; BATCH];
     let mut j = 0;
     while j < n {
-        let idx = (i << z).saturating_add(u32::try_from(j).expect("a batch has at most 128 leaves"));
+        let idx = (i << z).checked_add(u32::try_from(j).expect("a batch has at most 128 leaves")).expect("FORS leaf index fits in u32");
         if let Some(b) = blocks.get_mut(j) {
             *b = short_block(&prf_adrs.with_word3(idx), sk_seed);
         }
@@ -52,9 +52,9 @@ fn fors_batch<const N: usize>(sk_seed: &[u8; N], i: u32, z: u32, seed: &Seed<N>,
             *x = idx;
         }
         if let Some(x) = end.get_mut(j) {
-            *x = idx.saturating_add(1);
+            *x = idx + 1;
         }
-        j = j.saturating_add(1);
+        j += 1;
     }
     if let Some(bs) = blocks.get_mut(0..n) {
         chain_blocks::<N>(&seed.state, bs, &start, &end);
@@ -65,7 +65,7 @@ fn fors_batch<const N: usize>(sk_seed: &[u8; N], i: u32, z: u32, seed: &Seed<N>,
         if let Some(b) = blocks.get_mut(j) {
             b[9] = typ;
         }
-        j = j.saturating_add(1);
+        j += 1;
     }
     if let Some(bs) = blocks.get_mut(0..n) {
         chain_blocks::<N>(&seed.state, bs, &start, &end);
@@ -78,9 +78,9 @@ fn fors_batch<const N: usize>(sk_seed: &[u8; N], i: u32, z: u32, seed: &Seed<N>,
         if N == 16 {
             let mut j = 0;
             while j < cnt {
-                let idx = (i << z.saturating_sub(lvl)).saturating_add(u32::try_from(j).expect("a batch has at most 128 leaves"));
-                let left = node_at(&vals, j.saturating_mul(2));
-                let right = node_at(&vals, j.saturating_mul(2).saturating_add(1));
+                let idx = (i << (z - lvl)).checked_add(u32::try_from(j).expect("a batch has at most 128 leaves")).expect("FORS node index fits in u32");
+                let left = node_at(&vals, 2 * j);
+                let right = node_at(&vals, 2 * j + 1);
                 if let Some(b) = blocks.get_mut(j) {
                     *b = pair_block::<N>(&adrs.with_word2(lvl).with_word3(idx), &left, &right);
                 }
@@ -88,9 +88,9 @@ fn fors_batch<const N: usize>(sk_seed: &[u8; N], i: u32, z: u32, seed: &Seed<N>,
                     *x = idx;
                 }
                 if let Some(x) = end.get_mut(j) {
-                    *x = idx.saturating_add(1);
+                    *x = idx + 1;
                 }
-                j = j.saturating_add(1);
+                j += 1;
             }
             if let Some(bs) = blocks.get_mut(0..cnt) {
                 chain_blocks::<N>(&seed.state, bs, &start, &end);
@@ -98,21 +98,21 @@ fn fors_batch<const N: usize>(sk_seed: &[u8; N], i: u32, z: u32, seed: &Seed<N>,
             values_into::<N>(&mut vals, &blocks, cnt);
         } else {
             #[cfg(all(feature = "platform-sha2", any(all(target_arch = "x86_64", target_feature = "sse2"), all(target_arch = "aarch64", target_endian = "little"))))]
-            let mut j = crate::sha512::parents::parents(&seed.state512, adrs.with_word2(lvl), i << z.saturating_sub(lvl), &mut vals, cnt);
+            let mut j = crate::sha512::parents::parents(&seed.state512, adrs.with_word2(lvl), i << (z - lvl), &mut vals, cnt);
             #[cfg(not(all(feature = "platform-sha2", any(all(target_arch = "x86_64", target_feature = "sse2"), all(target_arch = "aarch64", target_endian = "little")))))]
             let mut j = 0;
             while j < cnt {
-                let idx = (i << z.saturating_sub(lvl)).saturating_add(u32::try_from(j).expect("a batch has at most 128 leaves"));
-                let left = node_at(&vals, j.saturating_mul(2));
-                let right = node_at(&vals, j.saturating_mul(2).saturating_add(1));
+                let idx = (i << (z - lvl)).checked_add(u32::try_from(j).expect("a batch has at most 128 leaves")).expect("FORS node index fits in u32");
+                let left = node_at(&vals, 2 * j);
+                let right = node_at(&vals, 2 * j + 1);
                 if let Some(v) = vals.get_mut(j) {
                     *v = thash_pair::<N>(seed, &adrs.with_word2(lvl).with_word3(idx), &left, &right);
                 }
-                j = j.saturating_add(1);
+                j += 1;
             }
         }
         cnt >>= 1;
-        lvl = lvl.saturating_add(1);
+        lvl += 1;
     }
     vals[0]
 }
@@ -125,7 +125,7 @@ fn values_into<const N: usize>(vals: &mut [[u8; N]], blocks: &[[u8; 64]], cnt: u
         if let Some(v) = vals.get_mut(j) {
             *v = x;
         }
-        j = j.saturating_add(1);
+        j += 1;
     }
 }
 
@@ -135,14 +135,17 @@ pub fn fors_node<const N: usize>(sk_seed: &[u8; N], i: u32, z: u32, seed: &Seed<
     if z <= BATCH_HEIGHT {
         fors_batch::<N>(sk_seed, i, z, seed, adrs)
     } else {
-        let lnode = fors_node::<N>(sk_seed, i.wrapping_mul(2), z.saturating_sub(1), seed, adrs);
-        let rnode = fors_node::<N>(sk_seed, i.wrapping_mul(2).saturating_add(1), z.saturating_sub(1), seed, adrs);
+        let lnode = fors_node::<N>(sk_seed, 2 * i, z - 1, seed, adrs);
+        let rnode = fors_node::<N>(sk_seed, 2 * i + 1, z - 1, seed, adrs);
         hash2::<N>(seed, &adrs.with_word2(z).with_word3(i), &lnode, &rnode)
     }
 }
 
 /// Algorithm 16, `fors_sign`. `md` holds at least ceil(k·a/8) bytes.
 #[must_use]
+/// # Panics
+///
+/// Panics if FORS leaf or node indices overflow `u32` (unreachable for FIPS 205 parameters).
 pub fn fors_sign<const N: usize>(p: &Params, md: &[u8], sk_seed: &[u8; N], seed: &Seed<N>, adrs: Adrs) -> Vec<u8> {
     let log_t = p.a;
     let indices = base_2b(md, log_t, p.k as usize);
@@ -150,16 +153,16 @@ pub fn fors_sign<const N: usize>(p: &Params, md: &[u8], sk_seed: &[u8; N], seed:
     let mut i: u32 = 0;
     while i < p.k {
         let idx = u32_at(&indices, i as usize);
-        let sk = fors_sk_gen::<N>(sk_seed, seed, adrs, (i << log_t).saturating_add(idx));
+        let sk = fors_sk_gen::<N>(sk_seed, seed, adrs, (i << log_t).checked_add(idx).expect("FORS leaf index fits in u32"));
         sig.extend_from_slice(&sk);
         let mut j: u32 = 0;
         while j < log_t {
             let sib = (idx >> j) ^ 1;
-            let node = fors_node::<N>(sk_seed, (i << log_t.saturating_sub(j)).saturating_add(sib), j, seed, adrs);
+            let node = fors_node::<N>(sk_seed, (i << (log_t - j)).checked_add(sib).expect("FORS node index fits in u32"), j, seed, adrs);
             sig.extend_from_slice(&node);
-            j = j.saturating_add(1);
+            j += 1;
         }
-        i = i.saturating_add(1);
+        i += 1;
     }
     sig
 }
@@ -184,15 +187,15 @@ pub fn fors_pk_from_sig<const N: usize>(p: &Params, sig: &[u8], md: &[u8], seed:
     }
     let log_t = p.a;
     let k = p.k as usize;
-    let stride = (log_t as usize).saturating_add(1);
+    let stride = log_t as usize + 1;
     let indices = base_2b(md, log_t, k);
     let mut blocks = [[0u8; 64]; K_MAX];
     let mut idx = [0u32; K_MAX];
     let mut end = [0u32; K_MAX];
     let mut i = 0;
     while i < k {
-        let leaf = (u32::try_from(i).expect("there are at most 35 FORS trees") << log_t).saturating_add(u32_at(&indices, i));
-        let sk = block::<N>(sig, i.saturating_mul(stride));
+        let leaf = (u32::try_from(i).expect("there are at most 35 FORS trees") << log_t).checked_add(u32_at(&indices, i)).expect("FORS leaf index fits in u32");
+        let sk = block::<N>(sig, i * stride);
         if let Some(b) = blocks.get_mut(i) {
             *b = short_block(&adrs.with_word2(0).with_word3(leaf), &sk);
         }
@@ -200,9 +203,9 @@ pub fn fors_pk_from_sig<const N: usize>(p: &Params, sig: &[u8], md: &[u8], seed:
             *x = leaf;
         }
         if let Some(x) = end.get_mut(i) {
-            *x = leaf.saturating_add(1);
+            *x = leaf + 1;
         }
-        i = i.saturating_add(1);
+        i += 1;
     }
     if let Some(bs) = blocks.get_mut(0..k) {
         chain_blocks::<N>(&seed.state, bs, &idx, &end);
@@ -214,10 +217,10 @@ pub fn fors_pk_from_sig<const N: usize>(p: &Params, sig: &[u8], md: &[u8], seed:
         if N == 16 {
             let mut i = 0;
             while i < k {
-                let sibling = block::<N>(sig, i.saturating_mul(stride).saturating_add(1).saturating_add(height as usize));
+                let sibling = block::<N>(sig, i * stride + 1 + height as usize);
                 let cur = u32_at(&idx, i);
                 let parent = cur >> 1;
-                let adr = adrs.with_word2(height.saturating_add(1)).with_word3(parent);
+                let adr = adrs.with_word2(height.checked_add(1).expect("FORS height fits in u32")).with_word3(parent);
                 let node = node_at(&vals, i);
                 if let Some(b) = blocks.get_mut(i) {
                     if cur & 1 == 0 {
@@ -230,9 +233,9 @@ pub fn fors_pk_from_sig<const N: usize>(p: &Params, sig: &[u8], md: &[u8], seed:
                     *x = parent;
                 }
                 if let Some(x) = end.get_mut(i) {
-                    *x = parent.saturating_add(1);
+                    *x = parent + 1;
                 }
-                i = i.saturating_add(1);
+                i += 1;
             }
             if let Some(bs) = blocks.get_mut(0..k) {
                 chain_blocks::<N>(&seed.state, bs, &idx, &end);
@@ -241,16 +244,16 @@ pub fn fors_pk_from_sig<const N: usize>(p: &Params, sig: &[u8], md: &[u8], seed:
         } else {
             #[cfg(all(feature = "platform-sha2", any(all(target_arch = "x86_64", target_feature = "sse2"), all(target_arch = "aarch64", target_endian = "little"))))]
             let mut i = match vals.get_mut(..k) {
-                Some(vs) => crate::sha512::parents::path_parents(&seed.state512, adrs.with_word2(height.saturating_add(1)), vs, &mut idx, sig, log_t as usize, height as usize),
+                Some(vs) => crate::sha512::parents::path_parents(&seed.state512, adrs.with_word2(height.checked_add(1).expect("FORS height fits in u32")), vs, &mut idx, sig, log_t as usize, height as usize),
                 None => 0,
             };
             #[cfg(not(all(feature = "platform-sha2", any(all(target_arch = "x86_64", target_feature = "sse2"), all(target_arch = "aarch64", target_endian = "little")))))]
             let mut i = 0;
             while i < k {
-                let sibling = block::<N>(sig, i.saturating_mul(stride).saturating_add(1).saturating_add(height as usize));
+                let sibling = block::<N>(sig, i * stride + 1 + height as usize);
                 let cur = u32_at(&idx, i);
                 let parent = cur >> 1;
-                let adr = adrs.with_word2(height.saturating_add(1)).with_word3(parent);
+                let adr = adrs.with_word2(height.checked_add(1).expect("FORS height fits in u32")).with_word3(parent);
                 let node = node_at(&vals, i);
                 if let Some(v) = vals.get_mut(i) {
                     if cur & 1 == 0 {
@@ -262,16 +265,16 @@ pub fn fors_pk_from_sig<const N: usize>(p: &Params, sig: &[u8], md: &[u8], seed:
                 if let Some(x) = idx.get_mut(i) {
                     *x = parent;
                 }
-                i = i.saturating_add(1);
+                i += 1;
             }
         }
-        height = height.saturating_add(1);
+        height += 1;
     }
     let mut roots: Vec<u8> = Vec::new();
     let mut i = 0;
     while i < k {
         roots.extend_from_slice(&node_at(&vals, i));
-        i = i.saturating_add(1);
+        i += 1;
     }
     let pk_adrs = adrs.with_type(FORS_ROOTS).with_keypair(adrs.keypair);
     thash::<N>(seed, &pk_adrs, &roots)

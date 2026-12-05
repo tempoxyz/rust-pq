@@ -23,8 +23,8 @@ pub(super) fn fors_node<const N: usize>(sk: &[u8; N], i: u32, z: u32, seed: &See
     if z == 0 {
         thash(seed, &a, &fors_sk_gen(sk, seed, adrs, i))
     } else {
-        let left = fors_node(sk, i.wrapping_mul(2), z.saturating_sub(1), seed, adrs);
-        let right = fors_node(sk, i.wrapping_mul(2).saturating_add(1), z.saturating_sub(1), seed, adrs);
+        let left = fors_node(sk, 2 * i, z - 1, seed, adrs);
+        let right = fors_node(sk, 2 * i + 1, z - 1, seed, adrs);
         thash_pair(seed, &a, &left, &right)
     }
 }
@@ -45,16 +45,16 @@ pub fn fors_sign<const N: usize>(
     let mut i: u32 = 0;
     while i < p.k {
         let idx = u32_at(&indices, i as usize);
-        let sk = fors_sk_gen::<N>(sk_seed, seed, adrs, (i << log_t).saturating_add(idx));
+        let sk = fors_sk_gen::<N>(sk_seed, seed, adrs, (i << log_t).checked_add(idx).expect("FORS leaf index fits in u32"));
         sig.extend_from_slice(&sk);
         let mut j: u32 = 0;
         while j < log_t {
             let sib = (idx >> j) ^ 1;
-            let node = fors_node::<N>(sk_seed, (i << log_t.saturating_sub(j)).saturating_add(sib), j, seed, adrs);
+            let node = fors_node::<N>(sk_seed, (i << (log_t - j)).checked_add(sib).expect("FORS node index fits in u32"), j, seed, adrs);
             sig.extend_from_slice(&node);
-            j = j.saturating_add(1);
+            j += 1;
         }
-        i = i.saturating_add(1);
+        i += 1;
     }
     sig
 }
@@ -72,16 +72,16 @@ pub(super) fn fors_pk_from_sig<const N: usize>(
     let mut roots = start(seed, &adrs.with_type(FORS_ROOTS).with_keypair(adrs.keypair));
     let mut i = 0;
     while i < indices.len() {
-        let offset = i.saturating_mul((p.a as usize).saturating_add(1));
-        let idx = (u32::try_from(i).expect("there are at most 35 FORS trees") << p.a).saturating_add(u32_at(&indices, i));
+        let offset = i * (p.a as usize + 1);
+        let idx = (u32::try_from(i).expect("there are at most 35 FORS trees") << p.a).checked_add(u32_at(&indices, i)).expect("FORS leaf index fits in u32");
         let value = thash(
             seed,
             &adrs.with_word2(0).with_word3(idx),
             &block(sig, offset),
         );
-        let root = climb(value, idx, sig, offset.saturating_add(1), p.a, seed, adrs);
+        let root = climb(value, idx, sig, offset + 1, p.a, seed, adrs);
         roots.absorb(&root);
-        i = i.saturating_add(1);
+        i += 1;
     }
     digest(roots)
 }

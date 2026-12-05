@@ -41,8 +41,8 @@ pub fn xmss_node<const N: usize>(sk_seed: &[u8; N], i: u32, z: u32, seed: &Seed<
     if z == 0 {
         wots_pk_gen::<N>(sk_seed, seed, adrs.with_type(WOTS_HASH).with_keypair(i))
     } else {
-        let lnode = xmss_node::<N>(sk_seed, i.wrapping_mul(2), z.saturating_sub(1), seed, adrs);
-        let rnode = xmss_node::<N>(sk_seed, i.wrapping_mul(2).saturating_add(1), z.saturating_sub(1), seed, adrs);
+        let lnode = xmss_node::<N>(sk_seed, 2 * i, z - 1, seed, adrs);
+        let rnode = xmss_node::<N>(sk_seed, 2 * i + 1, z - 1, seed, adrs);
         let a = adrs.with_type(TREE).with_word2(z).with_word3(i);
         hash2::<N>(seed, &a, &lnode, &rnode)
     }
@@ -76,7 +76,7 @@ pub fn xmss_sign<const N: usize>(
         let k = (idx >> j) ^ 1;
         let node = xmss_node::<N>(sk_seed, k, j, seed, adrs);
         sig.extend_from_slice(&node);
-        j = j.saturating_add(1);
+        j += 1;
     }
     sig
 }
@@ -85,6 +85,9 @@ pub fn xmss_sign<const N: usize>(
 /// index `idx` on level 0. `auth` holds the path from block `first` onward.
 /// (Algorithm 11 lines 8–18.)
 #[must_use]
+/// # Panics
+///
+/// Panics if `height` overflows `u32` (unreachable for FIPS 205 parameters).
 pub fn climb<const N: usize>(
     node: [u8; N],
     idx: u32,
@@ -98,16 +101,16 @@ pub fn climb<const N: usize>(
     let mut index = idx;
     let mut k: u32 = 0;
     while k < height {
-        let sibling = block::<N>(auth, first.saturating_add(k as usize));
+        let sibling = block::<N>(auth, first + k as usize);
         let parent = index >> 1;
-        let a = adrs.with_word2(k.saturating_add(1)).with_word3(parent);
+        let a = adrs.with_word2(k.checked_add(1).expect("tree height fits in u32")).with_word3(parent);
         if index & 1 == 0 {
             node = hash2::<N>(seed, &a, &node, &sibling);
         } else {
             node = hash2::<N>(seed, &a, &sibling, &node);
         }
         index = parent;
-        k = k.saturating_add(1);
+        k += 1;
     }
     node
 }
@@ -123,7 +126,7 @@ pub fn xmss_pk_from_sig<const N: usize>(
     adrs: Adrs,
 ) -> [u8; N] {
     let node = wots_pk_from_sig::<N>(sig, m, seed, adrs.with_type(WOTS_HASH).with_keypair(idx));
-    climb::<N>(node, idx, sig, 2usize.saturating_mul(N).saturating_add(LEN2), p.hp, seed, adrs.with_type(TREE))
+    climb::<N>(node, idx, sig, 2 * N + LEN2, p.hp, seed, adrs.with_type(TREE))
 }
 
 sha2_only! {

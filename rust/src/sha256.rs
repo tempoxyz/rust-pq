@@ -29,22 +29,22 @@ fn schedule(data: &[u8], off: usize) -> [u32; 64] {
     let mut w = [0u32; 64];
     let mut i: usize = 0;
     while i < 16 {
-        let word = load_be32(data, off.saturating_add(i.saturating_mul(4)));
+        let word = load_be32(data, off + i * 4);
         if let Some(slot) = w.get_mut(i) {
             *slot = word;
         }
-        i = i.saturating_add(1);
+        i += 1;
     }
     while i < 64 {
-        let x = u32_at(&w, i.saturating_sub(15));
-        let y = u32_at(&w, i.saturating_sub(2));
+        let x = u32_at(&w, i - 15);
+        let y = u32_at(&w, i - 2);
         let s0 = x.rotate_right(7) ^ x.rotate_right(18) ^ (x >> 3);
         let s1 = y.rotate_right(17) ^ y.rotate_right(19) ^ (y >> 10);
-        let word = u32_at(&w, i.saturating_sub(16)).wrapping_add(s0).wrapping_add(u32_at(&w, i.saturating_sub(7))).wrapping_add(s1);
+        let word = u32_at(&w, i - 16).wrapping_add(s0).wrapping_add(u32_at(&w, i - 7)).wrapping_add(s1);
         if let Some(slot) = w.get_mut(i) {
             *slot = word;
         }
-        i = i.saturating_add(1);
+        i += 1;
     }
     w
 }
@@ -75,7 +75,7 @@ pub fn compress(state: &[u32; 8], data: &[u8], off: usize) -> [u32; 8] {
 #[allow(clippy::many_single_char_names, reason = "the working variables a..h of FIPS 180-4")]
 #[must_use]
 pub fn compress_portable(state: &[u32; 8], data: &[u8], off: usize) -> [u32; 8] {
-    assert!(off.saturating_add(64) <= data.len(), "the block runs past the end of the data");
+    assert!(off + 64 <= data.len(), "the block runs past the end of the data");
     let w = schedule(data, off);
     let mut a = state[0];
     let mut b = state[1];
@@ -101,7 +101,7 @@ pub fn compress_portable(state: &[u32; 8], data: &[u8], off: usize) -> [u32; 8] 
         c = b;
         b = a;
         a = t1.wrapping_add(t2);
-        i = i.saturating_add(1);
+        i += 1;
     }
     [
         state[0].wrapping_add(a),
@@ -125,7 +125,7 @@ fn pad(msg: &[u8], pre: usize) -> Vec<u8> {
     while p.len() % 64 != 56 {
         p.push(0);
     }
-    let bitlen = (pre.saturating_add(msg.len()) as u64).wrapping_mul(8);
+    let bitlen = (pre.checked_add(msg.len()).expect("SHA-256 message length fits in usize") as u64).checked_mul(8).expect("SHA-256 bit length fits in u64");
     p.extend_from_slice(&bitlen.to_be_bytes());
     p
 }
@@ -136,8 +136,8 @@ pub fn digest(state: &[u32; 8]) -> [u8; 32] {
     let mut out = [0u8; 32];
     let mut i: usize = 0;
     while i < 8 {
-        copy_at(&mut out, i.saturating_mul(4), &u32_at(state, i).to_be_bytes());
-        i = i.saturating_add(1);
+        copy_at(&mut out, i * 4, &u32_at(state, i).to_be_bytes());
+        i += 1;
     }
     out
 }
@@ -151,15 +151,15 @@ pub fn digest(state: &[u32; 8]) -> [u8; 32] {
 pub fn sha256_from(state: &[u32; 8], pre: usize, msg: &[u8]) -> [u8; 32] {
     let mut st = *state;
     let mut off: usize = 0;
-    while off.saturating_add(64) <= msg.len() {
+    while off + 64 <= msg.len() {
         st = compress(&st, msg, off);
-        off = off.saturating_add(64);
+        off += 64;
     }
-    let p = pad(crate::util::bytes_at(msg, off, msg.len().saturating_sub(off)), pre.saturating_add(off));
+    let p = pad(crate::util::bytes_at(msg, off, msg.len() - off), pre + off);
     let mut o: usize = 0;
     while o < p.len() {
         st = compress(&st, &p, o);
-        o = o.saturating_add(64);
+        o += 64;
     }
     digest(&st)
 }
@@ -179,7 +179,7 @@ pub fn hmac_sha256(key: &[u8], msg: &[u8]) -> [u8; 32] {
         let k = if i < key.len() { byte_at(key, i) } else { 0 };
         inner.push(k ^ 0x36);
         outer.push(k ^ 0x5c);
-        i = i.saturating_add(1);
+        i += 1;
     }
     inner.extend_from_slice(msg);
     let ih = sha256(&inner);
@@ -400,7 +400,7 @@ pub(crate) mod hw {
             return None;
         }
         // The same bounds check, so the same panic, as the portable code.
-        assert!(off.saturating_add(64) <= data.len(), "the block runs past the end of the data");
+        assert!(off + 64 <= data.len(), "the block runs past the end of the data");
         let mut block = [0u8; 64];
         block.copy_from_slice(&data[off..off + 64]);
         // SAFETY: `neon` and `sha2` were detected just above.

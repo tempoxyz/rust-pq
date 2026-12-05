@@ -19,6 +19,9 @@ use super::xmss::xmss_node;
 /// Algorithm 18, `slh_keygen_internal`. Writes `SK` (4n bytes) to `sk` and
 /// `PK` (2n bytes) to `pk`.
 #[inline(never)]
+/// # Panics
+///
+/// Panics if `p.d == 0` (unreachable for FIPS 205 parameters).
 pub fn slh_keygen_internal<const N: usize>(
     p: &Params,
     sk_seed: &[u8; N],
@@ -27,7 +30,7 @@ pub fn slh_keygen_internal<const N: usize>(
     sk: &mut [u8],
     pk: &mut [u8],
 ) {
-    let adrs = Adrs::new().with_layer(p.d.saturating_sub(1));
+    let adrs = Adrs::new().with_layer(p.d.checked_sub(1).expect("FIPS 205 sets have d >= 1"));
     let seed = seed_ctx::<N>(pk_seed);
     #[cfg(all(feature = "parallel", not(target_os = "none")))]
     let pk_root = parallel::keygen::<N>(p, sk_seed, &seed, adrs)
@@ -44,13 +47,13 @@ pub fn slh_keygen_internal<const N: usize>(
 
 /// The tree index encoded in the message digest: h − h/d bits (at most 64).
 fn digest_tree(p: &Params, digest: &[u8]) -> u64 {
-    to_int(bytes_at(digest, p.md_bytes(), p.tree_bytes())) & (u64::MAX >> 64u32.saturating_sub(p.tree_bits()))
+    to_int(bytes_at(digest, p.md_bytes(), p.tree_bytes())) & (u64::MAX >> (64 - p.tree_bits()))
 }
 
 /// The leaf index encoded in the message digest: h/d bits.
 fn digest_leaf(p: &Params, digest: &[u8]) -> u32 {
-    let lo = p.md_bytes().saturating_add(p.tree_bytes());
-    u32::try_from(to_int(bytes_at(digest, lo, p.leaf_bytes())) & (1u64 << p.hp).wrapping_sub(1)).expect("the leaf index is below 2^hp <= 2^9")
+    let lo = p.md_bytes() + p.tree_bytes();
+    u32::try_from(to_int(bytes_at(digest, lo, p.leaf_bytes())) & ((1u64 << p.hp) - 1)).expect("the leaf index is below 2^hp <= 2^9")
 }
 
 // These bodies also expand in the segmented-message entry points. Keeping
@@ -109,7 +112,7 @@ pub fn slh_verify_internal<const N: usize>(p: &Params, m: &[u8], sig: &[u8], pk:
     if sig.len() != sig_bytes {
         return false;
     }
-    let fors_end = N.saturating_add(p.fors_sig_bytes());
+    let fors_end = N + p.fors_sig_bytes();
     let pk_seed = block::<N>(pk, 0);
     let pk_root = block::<N>(pk, 1);
     let r = block::<N>(sig, 0);
@@ -202,7 +205,7 @@ shake_only! {
         if sig.len() != sig_bytes {
             return false;
         }
-        let fors_end = N.saturating_add(p.fors_sig_bytes());
+        let fors_end = N + p.fors_sig_bytes();
         let pk_seed = block::<N>(pk, 0);
         let pk_root = block::<N>(pk, 1);
         let r = block::<N>(sig, 0);

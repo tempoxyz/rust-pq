@@ -47,7 +47,9 @@ pedantic = { level = "deny", priority = -1 }
 # the panic group at their top (a panic is how they report failure).
 # `expect` is allowed for preconditions the callers guarantee (and the Lean
 # proofs check): its message states the precondition. `unwrap` is not.
-arithmetic_side_effects = "deny"
+# Overflow freedom of the default and `hw-sha2` code is proved in Lean
+# (Aeneas extracts `+`, `-`, `*` as overflow-checked and the headline
+# theorems prove `ok`); data-valued arithmetic uses `checked_*().expect(...)`.
 indexing_slicing = "deny"
 unwrap_used = "deny"
 panic = "deny"

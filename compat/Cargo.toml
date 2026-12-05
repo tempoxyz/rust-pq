@@ -65,7 +65,8 @@ opt-level = 3
 [lints.clippy]
 pedantic = { level = "deny", priority = -1 }
 # Panics, overflow and truncation on caller input.
-arithmetic_side_effects = "deny"
+# Overflow freedom of the adapter is proved in Lean (Aeneas extracts `+`,
+# `-`, `*` as overflow-checked); data-valued arithmetic uses `checked_*().expect(...)`.
 indexing_slicing = "deny"
 unwrap_used = "deny"
 expect_used = "deny"

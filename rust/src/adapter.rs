@@ -34,12 +34,12 @@ pub fn append(m: &mut Vec<u8>, part: &[u8]) {
 
 /// Whether `sk` is a private key of the set: `N` is `p.n` and `sk` is `4n` bytes.
 fn sk_ok<const N: usize>(p: &Params, sk: &[u8]) -> bool {
-    N == p.n && sk.len() == 4usize.saturating_mul(N)
+    N == p.n && sk.len() == 4 * N
 }
 
 /// Whether `pk` is a public key of the set: `N` is `p.n` and `pk` is `2n` bytes.
 fn pk_ok<const N: usize>(p: &Params, pk: &[u8]) -> bool {
-    N == p.n && pk.len() == 2usize.saturating_mul(N)
+    N == p.n && pk.len() == 2 * N
 }
 
 /// Whether the optional randomizer is usable: absent, or exactly `n` bytes.
@@ -140,7 +140,7 @@ pub fn verify_internal<const N: usize>(p: &Params, m: &[u8], sig: &[u8], pk: &[u
 #[inline(never)]
 #[must_use]
 pub fn keygen_into<const N: usize>(p: &Params, seeds: &[u8], sk: &mut [u8], pk: &mut [u8]) -> bool {
-    if N != p.n || seeds.len() != 3usize.saturating_mul(N) || sk.len() != 4usize.saturating_mul(N) || pk.len() != 2usize.saturating_mul(N) {
+    if N != p.n || seeds.len() != 3 * N || sk.len() != 4 * N || pk.len() != 2 * N {
         return false;
     }
     let a = block::<N>(seeds, 0);
@@ -163,7 +163,7 @@ pub fn keygen_seeds<const N: usize>(
     sk: &mut [u8],
     pk: &mut [u8],
 ) -> bool {
-    if N != p.n || sk_seed.len() != N || sk_prf.len() != N || pk_seed.len() != N || sk.len() != 4usize.saturating_mul(N) || pk.len() != 2usize.saturating_mul(N) {
+    if N != p.n || sk_seed.len() != N || sk_prf.len() != N || pk_seed.len() != N || sk.len() != 4 * N || pk.len() != 2 * N {
         return false;
     }
     let a = block::<N>(sk_seed, 0);
@@ -188,7 +188,7 @@ pub fn verify<const N: usize>(p: &Params, m: &[u8], sig: &[u8], ctx: &[u8], pk: 
 /// determine; [`signing_key_from_checked`] does.
 #[must_use]
 pub fn signing_key_from<const N: usize>(bytes: &[u8], sk: &mut [u8], pk: &mut [u8]) -> bool {
-    if sk.len() != 4usize.saturating_mul(N) || pk.len() != 2usize.saturating_mul(N) || !secret_key_from(bytes, sk) {
+    if sk.len() != 4 * N || pk.len() != 2 * N || !secret_key_from(bytes, sk) {
         return false;
     }
     public_key::<N>(sk, pk);
@@ -203,8 +203,8 @@ pub fn signing_key_from<const N: usize>(bytes: &[u8], sk: &mut [u8], pk: &mut [u
 #[inline(never)]
 #[must_use]
 pub fn signing_key_from_checked<const N: usize>(p: &Params, bytes: &[u8], sk: &mut [u8], pk: &mut [u8]) -> bool {
-    let n4 = 4usize.saturating_mul(N);
-    let n2 = 2usize.saturating_mul(N);
+    let n4 = 4 * N;
+    let n2 = 2 * N;
     if N != p.n || bytes.len() != n4 || sk.len() != n4 || pk.len() != n2 {
         return false;
     }
@@ -226,7 +226,7 @@ pub fn signing_key_from_checked<const N: usize>(p: &Params, bytes: &[u8], sk: &m
         if let Some(b) = sk2.get_mut(i) {
             *b = 0;
         }
-        i = i.saturating_add(1);
+        i += 1;
     }
     if !ok {
         return false;
@@ -259,7 +259,7 @@ pub fn signature_from(p: &Params, bytes: &[u8], sig: &mut [u8]) -> bool {
 /// unless `out` is exactly `|prefix| + |key|` bytes.
 #[must_use]
 pub fn der_encode_into(prefix: &[u8], key: &[u8], out: &mut [u8]) -> bool {
-    if out.len() != prefix.len().saturating_add(key.len()) {
+    if out.len() != prefix.len() + key.len() {
         return false;
     }
     crate::encoding::der_encode(prefix, key, out);

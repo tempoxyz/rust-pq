@@ -32,7 +32,7 @@ pub fn keygen<const N: usize>(p: &Params, seeds: &[u8], sk: &mut [u8], pk: &mut 
 /// `PK.seed ‖ PK.root`, written to `pk` (2n bytes).
 #[inline]
 pub fn public_key<const N: usize>(sk: &[u8], pk: &mut [u8]) {
-    if let Some(src) = sk.get(2usize.saturating_mul(N)..4usize.saturating_mul(N)) {
+    if let Some(src) = sk.get(2 * N..4 * N) {
         pk.copy_from_slice(src);
     }
 }

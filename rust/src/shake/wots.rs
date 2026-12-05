@@ -23,7 +23,7 @@ fn chain<const N: usize>(
 ) -> [u8; N] {
     while j < end {
         value = thash(seed, &adrs.with_word3(j), &value);
-        j = j.saturating_add(1);
+        j += 1;
     }
     value
 }
@@ -33,7 +33,7 @@ pub(super) fn wots_pk_gen<const N: usize>(sk: &[u8; N], seed: &Seed<N>, adrs: Ad
     if super::batch::available::<N>() { return super::batch::keygen(sk, seed, adrs); }
     let mut pk = start(seed, &adrs.with_type(WOTS_PK).with_keypair(adrs.keypair));
     let mut i = 0;
-    while i < 2usize.saturating_mul(N).saturating_add(LEN2) {
+    while i < 2 * N + LEN2 {
         let end = chain(
             secret(sk, seed, adrs, i),
             seed,
@@ -42,7 +42,7 @@ pub(super) fn wots_pk_gen<const N: usize>(sk: &[u8; N], seed: &Seed<N>, adrs: Ad
             W - 1,
         );
         pk.absorb(&end);
-        i = i.saturating_add(1);
+        i += 1;
     }
     digest(pk)
 }
@@ -67,7 +67,7 @@ pub(super) fn wots_sign<const N: usize>(
             u32_at(&digits, i),
         );
         sig.extend_from_slice(&value);
-        i = i.saturating_add(1);
+        i += 1;
     }
     sig
 }
@@ -92,7 +92,7 @@ pub(super) fn wots_pk_from_sig<const N: usize>(
             W - 1,
         );
         pk.absorb(&end);
-        i = i.saturating_add(1);
+        i += 1;
     }
     digest(pk)
 }

@@ -52,8 +52,8 @@ pub fn short_block(adrs: &Adrs, m: &[u8]) -> [u8; 64] {
     let mut blk = [0u8; 64];
     blk[0..22].copy_from_slice(&adrs.compress());
     copy_at(&mut blk, 22, m);
-    set_byte(&mut blk, len.saturating_add(22), 0x80);
-    let bits = bit_len(len.saturating_add(86));
+    set_byte(&mut blk, len + 22, 0x80);
+    let bits = bit_len(len + 86);
     blk[62] = bits[0];
     blk[63] = bits[1];
     blk
@@ -116,12 +116,12 @@ pub fn chain_blocks_portable<const N: usize>(state: &[u32; 8], blocks: &mut [[u8
             blk[21] = tb[3];
             let st = compress(state, &blk, 0);
             copy_at(&mut blk, 22, &trunc::<N>(&st));
-            t = t.saturating_add(1);
+            t += 1;
         }
         if let Some(b) = blocks.get_mut(i) {
             *b = blk;
         }
-        i = i.saturating_add(1);
+        i += 1;
     }
 }
 
@@ -133,9 +133,9 @@ pub fn pair_block<const N: usize>(adrs: &Adrs, left: &[u8; N], right: &[u8; N]) 
     let mut blk = [0u8; 64];
     blk[0..22].copy_from_slice(&adrs.compress());
     copy_at(&mut blk, 22, left);
-    copy_at(&mut blk, N.saturating_add(22), right);
-    set_byte(&mut blk, N.saturating_mul(2).saturating_add(22), 0x80);
-    let bits = bit_len(N.saturating_mul(2).saturating_add(86));
+    copy_at(&mut blk, N + 22, right);
+    set_byte(&mut blk, 2 * N + 22, 0x80);
+    let bits = bit_len(2 * N + 86);
     blk[62] = bits[0];
     blk[63] = bits[1];
     blk
@@ -152,7 +152,7 @@ pub fn value<const N: usize>(block: &[u8; 64]) -> [u8; N] {
 /// two bytes of a padded block (`bytes` is below 8192 at every call).
 #[inline]
 fn bit_len(bytes: usize) -> [u8; 2] {
-    u16::try_from(bytes.saturating_mul(8)).expect("a padded message is under 8192 bytes").to_be_bytes()
+    u16::try_from(bytes.checked_mul(8).expect("a padded message is under 8192 bytes")).expect("a padded message is under 8192 bytes").to_be_bytes()
 }
 
 /// `T_len`, the WOTS+ public key compression, on the values held in the
@@ -166,25 +166,25 @@ fn bit_len(bytes: usize) -> [u8; 2] {
 /// eighteen SHA-512 blocks.
 #[must_use]
 pub fn thash_values<const N: usize>(seed: &Seed<N>, adrs: &Adrs, blocks: &[[u8; 64]]) -> [u8; N] {
-    let mlen = N.saturating_mul(blocks.len()).saturating_add(22);
+    let mlen = N * blocks.len() + 22;
     if N == 16 {
         let mut buf = [0u8; 640];
         buf[0..22].copy_from_slice(&adrs.compress());
         let mut i = 0;
         while i < blocks.len() {
-            copy_at(&mut buf, N.saturating_mul(i).saturating_add(22), &value::<N>(&node_at(blocks, i)));
-            i = i.saturating_add(1);
+            copy_at(&mut buf, N * i + 22, &value::<N>(&node_at(blocks, i)));
+            i += 1;
         }
         set_byte(&mut buf, mlen, 0x80);
-        let total = (mlen.saturating_add(72) / 64).saturating_mul(64);
-        let bits = bit_len(mlen.saturating_add(64));
-        set_byte(&mut buf, total.saturating_sub(2), bits[0]);
-        set_byte(&mut buf, total.saturating_sub(1), bits[1]);
+        let total = (mlen + 72) / 64 * 64;
+        let bits = bit_len(mlen + 64);
+        set_byte(&mut buf, total - 2, bits[0]);
+        set_byte(&mut buf, total - 1, bits[1]);
         let mut st = seed.state;
         let mut off = 0;
         while off < total {
             st = compress(&st, &buf, off);
-            off = off.saturating_add(64);
+            off += 64;
         }
         trunc::<N>(&st)
     } else {
@@ -192,19 +192,19 @@ pub fn thash_values<const N: usize>(seed: &Seed<N>, adrs: &Adrs, blocks: &[[u8; 
         buf[0..22].copy_from_slice(&adrs.compress());
         let mut i = 0;
         while i < blocks.len() {
-            copy_at(&mut buf, N.saturating_mul(i).saturating_add(22), &value::<N>(&node_at(blocks, i)));
-            i = i.saturating_add(1);
+            copy_at(&mut buf, N * i + 22, &value::<N>(&node_at(blocks, i)));
+            i += 1;
         }
         set_byte(&mut buf, mlen, 0x80);
-        let total = (mlen.saturating_add(144) / 128).saturating_mul(128);
-        let bits = bit_len(mlen.saturating_add(128));
-        set_byte(&mut buf, total.saturating_sub(2), bits[0]);
-        set_byte(&mut buf, total.saturating_sub(1), bits[1]);
+        let total = (mlen + 144) / 128 * 128;
+        let bits = bit_len(mlen + 128);
+        set_byte(&mut buf, total - 2, bits[0]);
+        set_byte(&mut buf, total - 1, bits[1]);
         let mut st = seed.state512;
         let mut off = 0;
         while off < total {
             st = sha512::compress(&st, &buf, off);
-            off = off.saturating_add(128);
+            off += 128;
         }
         trunc512::<N>(&st)
     }
@@ -235,9 +235,9 @@ pub fn thash_pair<const N: usize>(seed: &Seed<N>, adrs: &Adrs, left: &[u8; N], r
         let mut blk = [0u8; 128];
         blk[0..22].copy_from_slice(&adrs.compress());
         copy_at(&mut blk, 22, left);
-        copy_at(&mut blk, N.saturating_add(22), right);
-        set_byte(&mut blk, N.saturating_mul(2).saturating_add(22), 0x80);
-        let bits = bit_len(N.saturating_mul(2).saturating_add(150));
+        copy_at(&mut blk, N + 22, right);
+        set_byte(&mut blk, 2 * N + 22, 0x80);
+        let bits = bit_len(2 * N + 150);
         blk[126] = bits[0];
         blk[127] = bits[1];
         let st = sha512::compress(&seed.state512, &blk, 0);
@@ -281,7 +281,7 @@ pub fn prf_msg<const N: usize>(sk_prf: &[u8; N], opt_rand: &[u8; N], m: &[u8]) -
             let k = byte_at(sk_prf, i);
             set_byte(&mut ipad, i, k ^ 0x36);
             set_byte(&mut opad, i, k ^ 0x5c);
-            i = i.saturating_add(1);
+            i += 1;
         }
         let inner_state = compress(&H0, &ipad, 0);
         let inner = sha256_from(&inner_state, 64, &buf);
@@ -301,7 +301,7 @@ pub fn prf_msg<const N: usize>(sk_prf: &[u8; N], opt_rand: &[u8; N], m: &[u8]) -
             let k = byte_at(sk_prf, i);
             set_byte(&mut ipad, i, k ^ 0x36);
             set_byte(&mut opad, i, k ^ 0x5c);
-            i = i.saturating_add(1);
+            i += 1;
         }
         let inner_state = sha512::compress(&sha512::H0, &ipad, 0);
         let inner = sha512::sha512_from(&inner_state, 128, &buf);
@@ -323,15 +323,15 @@ pub fn prf_msg<const N: usize>(sk_prf: &[u8; N], opt_rand: &[u8; N], m: &[u8]) -
 /// `R ‖ PK.seed ‖ PK.root ‖ M[0..16]` and the rest of `M` is hashed where it
 /// lies, so a long message is never copied.
 fn h_msg_inner256<const N: usize>(r: &[u8; N], pk_seed: &[u8; N], pk_root: &[u8; N], m: &[u8]) -> [u8; 32] {
-    let head = 64usize.saturating_sub(N.saturating_mul(3));
+    let head = 64 - 3 * N;
     if m.len() >= head {
         let mut blk = [0u8; 64];
         copy_at(&mut blk, 0, r);
         copy_at(&mut blk, N, pk_seed);
-        copy_at(&mut blk, N.saturating_mul(2), pk_root);
-        copy_at(&mut blk, N.saturating_mul(3), bytes_at(m, 0, head));
+        copy_at(&mut blk, 2 * N, pk_root);
+        copy_at(&mut blk, 3 * N, bytes_at(m, 0, head));
         let st = compress(&H0, &blk, 0);
-        sha256_from(&st, 64, bytes_at(m, head, m.len().saturating_sub(head)))
+        sha256_from(&st, 64, bytes_at(m, head, m.len() - head))
     } else {
         let mut buf: Vec<u8> = Vec::new();
         buf.extend_from_slice(r);
@@ -347,15 +347,15 @@ fn h_msg_inner256<const N: usize>(r: &[u8; N], pk_seed: &[u8; N], pk_root: &[u8;
 /// first `128 − 3n` bytes of `M`, and the rest of a long `M` is hashed where
 /// it lies.
 fn h_msg_inner512<const N: usize>(r: &[u8; N], pk_seed: &[u8; N], pk_root: &[u8; N], m: &[u8]) -> [u8; 64] {
-    let head = 128usize.saturating_sub(N.saturating_mul(3));
+    let head = 128 - 3 * N;
     if m.len() >= head {
         let mut blk = [0u8; 128];
         copy_at(&mut blk, 0, r);
         copy_at(&mut blk, N, pk_seed);
-        copy_at(&mut blk, N.saturating_mul(2), pk_root);
-        copy_at(&mut blk, N.saturating_mul(3), bytes_at(m, 0, head));
+        copy_at(&mut blk, 2 * N, pk_root);
+        copy_at(&mut blk, 3 * N, bytes_at(m, 0, head));
         let st = sha512::compress(&sha512::H0, &blk, 0);
-        sha512::sha512_from(&st, 128, bytes_at(m, head, m.len().saturating_sub(head)))
+        sha512::sha512_from(&st, 128, bytes_at(m, head, m.len() - head))
     } else {
         let mut buf: Vec<u8> = Vec::new();
         buf.extend_from_slice(r);
@@ -369,6 +369,9 @@ fn h_msg_inner512<const N: usize>(r: &[u8; N], pk_seed: &[u8; N], pk_root: &[u8;
 /// MGF1 with SHA-256 (RFC 8017 Appendix B.2.1): the first `len` bytes of
 /// `SHA-256(seed ‖ 0) ‖ SHA-256(seed ‖ 1) ‖ …` with 4-byte counters.
 #[must_use]
+/// # Panics
+///
+/// Panics if `len` requires more than `2^32` hash blocks (RFC 8017).
 pub fn mgf1_sha256(seed: &[u8], len: usize) -> Vec<u8> {
     let mut t: Vec<u8> = Vec::new();
     let mut c: u32 = 0;
@@ -378,7 +381,7 @@ pub fn mgf1_sha256(seed: &[u8], len: usize) -> Vec<u8> {
         buf.extend_from_slice(&c.to_be_bytes());
         let d = sha256(&buf);
         t.extend_from_slice(&d);
-        c = c.saturating_add(1);
+        c = c.checked_add(1).expect("MGF1 output length is under 2^32 blocks");
     }
     let mut out: Vec<u8> = Vec::new();
     out.extend_from_slice(bytes_at(&t, 0, len));
@@ -387,6 +390,9 @@ pub fn mgf1_sha256(seed: &[u8], len: usize) -> Vec<u8> {
 
 /// MGF1 with SHA-512.
 #[must_use]
+/// # Panics
+///
+/// Panics if `len` requires more than `2^32` hash blocks (RFC 8017).
 pub fn mgf1_sha512(seed: &[u8], len: usize) -> Vec<u8> {
     let mut t: Vec<u8> = Vec::new();
     let mut c: u32 = 0;
@@ -396,7 +402,7 @@ pub fn mgf1_sha512(seed: &[u8], len: usize) -> Vec<u8> {
         buf.extend_from_slice(&c.to_be_bytes());
         let d = sha512::sha512(&buf);
         t.extend_from_slice(&d);
-        c = c.saturating_add(1);
+        c = c.checked_add(1).expect("MGF1 output length is under 2^32 blocks");
     }
     let mut out: Vec<u8> = Vec::new();
     out.extend_from_slice(bytes_at(&t, 0, len));

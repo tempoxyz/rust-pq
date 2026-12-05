@@ -13,16 +13,19 @@ use crate::util::{base_2b, block, bytes_at, u32_at};
 /// The `len` base-w digits signed by WOTS+: the message digits followed by
 /// the checksum digits (Algorithm 7, lines 1–7).
 #[must_use]
+/// # Panics
+///
+/// Panics if the base-w digits or checksum overflow `u32` (unreachable for `W = 16`).
 pub fn wots_digits<const N: usize>(m: &[u8; N]) -> Vec<u32> {
-    let len1 = 2usize.saturating_mul(N);
+    let len1 = 2 * N;
     let mut msg = base_2b(m, LG_W, len1);
     let mut csum: u32 = 0;
     let mut i = 0;
     while i < len1 {
-        csum = csum.saturating_add((W - 1).saturating_sub(u32_at(&msg, i)));
-        i = i.saturating_add(1);
+        csum = csum.checked_add((W - 1).checked_sub(u32_at(&msg, i)).expect("base-w digits are below W")).expect("WOTS+ checksum fits in u32");
+        i += 1;
     }
-    csum = csum.wrapping_shl(4);
+    csum <<= 4;
     let [_, _, c_hi, c_lo] = csum.to_be_bytes();
     let cb = [c_hi, c_lo];
     let tail = base_2b(&cb, LG_W, LEN2);
@@ -36,7 +39,7 @@ pub fn wots_digits<const N: usize>(m: &[u8; N]) -> Vec<u32> {
 /// for the same chain differ only in the address type (byte 9), which is
 /// then switched.
 fn sk_blocks<const N: usize>(sk_seed: &[u8; N], seed: &Seed<N>, adrs: Adrs) -> [[u8; 64]; LEN_MAX] {
-    let len = 2usize.saturating_mul(N).saturating_add(LEN2);
+    let len = 2 * N + LEN2;
     let sk_adrs = adrs.with_type(WOTS_PRF).with_keypair(adrs.keypair);
     let mut blocks = [[0u8; 64]; LEN_MAX];
     let mut i = 0;
@@ -44,7 +47,7 @@ fn sk_blocks<const N: usize>(sk_seed: &[u8; N], seed: &Seed<N>, adrs: Adrs) -> [
         if let Some(b) = blocks.get_mut(i) {
             *b = short_block(&sk_adrs.with_word2(u32::try_from(i).expect("a WOTS+ key has at most 67 chains")), sk_seed);
         }
-        i = i.saturating_add(1);
+        i += 1;
     }
     if let Some(bs) = blocks.get_mut(0..len) {
         chain_blocks::<N>(&seed.state, bs, &[0u32; LEN_MAX], &[1u32; LEN_MAX]);
@@ -55,7 +58,7 @@ fn sk_blocks<const N: usize>(sk_seed: &[u8; N], seed: &Seed<N>, adrs: Adrs) -> [
         if let Some(b) = blocks.get_mut(i) {
             b[9] = typ;
         }
-        i = i.saturating_add(1);
+        i += 1;
     }
     blocks
 }
@@ -67,7 +70,7 @@ pub fn wots_pk_gen<const N: usize>(sk_seed: &[u8; N], seed: &Seed<N>, adrs: Adrs
     if matches!(N, 16 | 24 | 32) && crate::sha256::arm_wide::available() {
         return arm::pk_gen(sk_seed, seed, adrs);
     }
-    let len = 2usize.saturating_mul(N).saturating_add(LEN2);
+    let len = 2 * N + LEN2;
     let mut blocks = sk_blocks::<N>(sk_seed, seed, adrs);
     if let Some(bs) = blocks.get_mut(0..len) {
         chain_blocks::<N>(&seed.state, bs, &[0u32; LEN_MAX], &[W - 1; LEN_MAX]);
@@ -86,7 +89,7 @@ pub fn wots_sign<const N: usize>(m: &[u8; N], sk_seed: &[u8; N], seed: &Seed<N>,
     if matches!(N, 16 | 24 | 32) && crate::sha256::arm_wide::available() {
         return arm::sign(m, sk_seed, seed, adrs);
     }
-    let len = 2usize.saturating_mul(N).saturating_add(LEN2);
+    let len = 2 * N + LEN2;
     let msg = wots_digits::<N>(m);
     let mut blocks = sk_blocks::<N>(sk_seed, seed, adrs);
     if let Some(bs) = blocks.get_mut(0..len) {
@@ -96,7 +99,7 @@ pub fn wots_sign<const N: usize>(m: &[u8; N], sk_seed: &[u8; N], seed: &Seed<N>,
     let mut i = 0;
     while i < len {
         push_chain_value::<N>(&mut sig, &blocks, i);
-        i = i.saturating_add(1);
+        i += 1;
     }
     sig
 }
@@ -122,7 +125,7 @@ pub fn wots_pk_from_sig<const N: usize>(sig: &[u8], m: &[u8; N], seed: &Seed<N>,
     if matches!(N, 16 | 24 | 32) && crate::sha256::arm_wide::available() {
         return arm::recover(sig, m, seed, adrs);
     }
-    let len = 2usize.saturating_mul(N).saturating_add(LEN2);
+    let len = 2 * N + LEN2;
     let msg = wots_digits::<N>(m);
     #[cfg(all(feature = "platform-sha2", target_arch = "x86_64", target_feature = "sse2"))]
     if matches!(N, 16 | 24 | 32) && crate::sha256::x86::avx512_available() {
@@ -134,7 +137,7 @@ pub fn wots_pk_from_sig<const N: usize>(sig: &[u8], m: &[u8; N], seed: &Seed<N>,
         if let Some(b) = blocks.get_mut(i) {
             *b = short_block(&adrs.with_word2(u32::try_from(i).expect("a WOTS+ key has at most 67 chains")), &block::<N>(sig, i));
         }
-        i = i.saturating_add(1);
+        i += 1;
     }
     if let Some(bs) = blocks.get_mut(0..len) {
         chain_blocks::<N>(&seed.state, bs, &msg, &[W - 1; LEN_MAX]);

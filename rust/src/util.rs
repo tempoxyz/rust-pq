@@ -10,7 +10,7 @@ use alloc::vec::Vec;
 /// in the crate is.
 #[must_use]
 pub fn block<const N: usize>(s: &[u8], i: usize) -> [u8; N] {
-    array_at::<N>(s, i.saturating_mul(N))
+    array_at::<N>(s, i * N)
 }
 
 /// Write `src` as the `i`-th `N`-byte block of `dst`.
@@ -20,7 +20,7 @@ pub fn block<const N: usize>(s: &[u8], i: usize) -> [u8; N] {
 /// If the block is out of bounds. The Lean proofs show that no call
 /// in the crate is.
 pub fn set_block<const N: usize>(dst: &mut [u8], i: usize, src: &[u8; N]) {
-    copy_at(dst, i.saturating_mul(N), src);
+    copy_at(dst, i * N, src);
 }
 
 /// `s[lo..lo + len]`.
@@ -31,7 +31,7 @@ pub fn set_block<const N: usize>(dst: &mut [u8], i: usize, src: &[u8; N]) {
 /// in the crate is.
 #[must_use]
 pub fn bytes_at(s: &[u8], lo: usize, len: usize) -> &[u8] {
-    s.get(lo..lo.saturating_add(len)).expect("the range is in bounds")
+    s.get(lo..lo + len).expect("the range is in bounds")
 }
 
 /// `s[i]`.
@@ -66,7 +66,7 @@ pub fn node_at<const N: usize>(s: &[[u8; N]], i: usize) -> [u8; N] {
 /// in the crate is.
 #[inline]
 pub fn copy_at(dst: &mut [u8], lo: usize, src: &[u8]) {
-    let hi = lo.saturating_add(src.len());
+    let hi = lo + src.len();
     assert!(hi <= dst.len(), "the destination range is in bounds");
     if let Some(d) = dst.get_mut(lo..hi) {
         d.copy_from_slice(src);
@@ -97,7 +97,7 @@ pub fn set_byte(dst: &mut [u8], i: usize, v: u8) {
 #[must_use]
 pub fn array_at<const N: usize>(s: &[u8], lo: usize) -> [u8; N] {
     let mut out = [0u8; N];
-    out.copy_from_slice(s.get(lo..lo.saturating_add(N)).expect("the range is in bounds"));
+    out.copy_from_slice(s.get(lo..lo + N).expect("the range is in bounds"));
     out
 }
 
@@ -132,7 +132,7 @@ pub fn to_int(x: &[u8]) -> u64 {
     let mut i = 0;
     while i < x.len() {
         total = (total << 8) | u64::from(byte_at(x, i));
-        i = i.saturating_add(1);
+        i += 1;
     }
     total
 }
@@ -151,12 +151,12 @@ pub fn base_2b(x: &[u8], b: u32, out_len: usize) -> Vec<u32> {
     while i < out_len {
         while bits < b {
             total = (total << 8) | u32::from(byte_at(x, input));
-            input = input.saturating_add(1);
-            bits = bits.saturating_add(8);
+            input += 1;
+            bits += 8;
         }
-        bits = bits.saturating_sub(b);
-        out.push((total >> bits) & (1u32 << b).wrapping_sub(1));
-        i = i.saturating_add(1);
+        bits -= b;
+        out.push((total >> bits) & ((1u32 << b) - 1));
+        i += 1;
     }
     out
 }
@@ -172,7 +172,7 @@ pub fn bytes_eq(x: &[u8], y: &[u8]) -> bool {
     let mut i = 0;
     while i < x.len() {
         diff |= byte_at(x, i) ^ byte_at(y, i);
-        i = i.saturating_add(1);
+        i += 1;
     }
     diff == 0
 }

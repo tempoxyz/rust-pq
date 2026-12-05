@@ -1,4 +1,4 @@
-import Slhdsa.Proofs.Basic
+import Slhdsa.Proofs.SafeOps
 import Spec.Shake256
 import Mathlib.Tactic.IntervalCases
 
@@ -8,7 +8,7 @@ namespace slhdsa.Keccak
 def words {n : Usize} (a : Array U64 n) : Spec.Keccak.State :=
   (a.val.map (·.bv)).toArray
 
-private theorem words_at {n : Usize} (a : Array U64 n) {j : Nat} (h : j < n.val) :
+theorem words_at {n : Usize} (a : Array U64 n) {j : Nat} (h : j < n.val) :
     (words a)[j]! = (a.val[j]!).bv := by
   simp [words, getElem!_pos, h]
 
@@ -28,6 +28,18 @@ private theorem advance {n : Usize} (a b : Array U64 n) (x : U64) (i : Nat)
   · subst j; exact hx
   · rw [← getElem!_eq _ _ hja]; exact prev j (by omega)
 
+theorem lane_of {n : Usize} (a : Array U64 n) (s : Slice U64) (i : Usize) (j : Nat)
+    (hs : s = a.to_slice) (hij : i.val = j) {h : i.val < s.val.length} :
+    s.val[i.val]'h = a.val[j]! := by
+  subst hs hij
+  have h' : i.val < a.val.length := by simpa [Array.val_to_slice] using h
+  simp [Array.val_to_slice, List.getElem?_eq_getElem h']
+
+theorem set_back {n : Usize} (a : Array U64 n) (s : Slice U64) (back : Slice U64 → Array U64 n)
+    (i : Usize) (x : U64) (hs : s.val = a.val) (hb : back = a.from_slice) :
+    (back (s.set_opt i (some x))).val = a.val.set i.val x := by
+  rw [hb, Array.from_slice_val _ _ (by simp [hs]), slice_set_opt_some_val, hs]
+
 theorem parity_spec (a : Array U64 25#usize) (c : Array U64 5#usize) (i : Usize)
     (hi : i.val ≤ 5) (inv : prefixOk c i.val (Spec.Keccak.parity (words a))) :
     shake256.round_loop0 a c i ⦃ out => prefixOk out 5 (Spec.Keccak.parity (words a)) ⦄ := by
@@ -40,11 +52,19 @@ theorem parity_spec (a : Array U64 25#usize) (c : Array U64 5#usize) (i : Usize)
     simp only [shake256.round_loop0.body, step_simps]
     spec_split
     · step*
+      rw [slice_get_mut_usize_some s5 x (by simp [Slice.length, s5_post]; scalar_tac)]
+      simp only [bind_ok]
+      step*
       refine ⟨by scalar_tac, ?_, by scalar_tac⟩
       rw [x1_post]
-      apply advance c a1 i12 x.val _ (by scalar_tac) (by rw [a1_post, Array.set_val_eq]) inv
-      have atLane (j : Nat) (hj : j < 25) : (words a)[j]! = (a.val[j]'(by simpa)).bv := by
-        rw [words_at _ (by simpa), getElem!_eq]
+      apply advance c _ v x.val _ (by scalar_tac)
+        (set_back c s5 to_slice_mut_back x v s5_post to_slice_mut_back_post) inv
+      rw [lane_of a s x x.val s_post rfl] at i_post
+      rw [lane_of a s1 i1 (x.val + 5) s1_post (by scalar_tac)] at i2_post
+      rw [lane_of a s2 i4 (x.val + 10) s2_post (by scalar_tac)] at i5_post
+      rw [lane_of a s3 i7 (x.val + 15) s3_post (by scalar_tac)] at i8_post
+      rw [lane_of a s4 i10 (x.val + 20) s4_post (by scalar_tac)] at i11_post
+      have atLane (j : Nat) (hj : j < 25) : (words a)[j]! = (a.val[j]!).bv := words_at a hj
       simp only [Spec.Keccak.parity, *, atLane _ (by scalar_tac : x.val < 25),
         atLane _ (by scalar_tac : x.val+5 < 25), atLane _ (by scalar_tac : x.val+10 < 25),
         atLane _ (by scalar_tac : x.val+15 < 25), atLane _ (by scalar_tac : x.val+20 < 25)]
@@ -66,17 +86,21 @@ theorem delta_spec (state : Spec.Keccak.State) (c d : Array U64 5#usize) (i : Us
     simp only [shake256.round_loop1.body, step_simps]
     spec_split
     · step*
+      rw [slice_get_mut_usize_some s2 x (by simp [Slice.length, s2_post]; scalar_tac)]
+      simp only [bind_ok]
+      step*
       refine ⟨by scalar_tac, ?_, by scalar_tac⟩
       rw [i3_post]
-      apply advance d a i7 x.val _ (by scalar_tac) (by rw [a_post, Array.set_val_eq]) inv
-      have h (j : Nat) (hj : j < 5) : (c.val[j]'(by simpa)).bv = Spec.Keccak.parity state j := by
-        rw [← getElem!_eq]; exact hc j hj
-      refine i7_post1.trans ?_
+      apply advance d _ v x.val _ (by scalar_tac)
+        (set_back d s2 to_slice_mut_back x v s2_post to_slice_mut_back_post) inv
+      rw [lane_of c s i1 ((x.val + 4) % 5) s_post (by scalar_tac)] at i2_post
+      rw [lane_of c s1 i4 ((x.val + 1) % 5) s1_post (by scalar_tac)] at i5_post
+      refine v_post1.trans ?_
       rw [i2_post, i6_post, i5_post]
       change _ ^^^ BitVec.rotateLeft _ 1 = _
-      simp only [Spec.Keccak.delta, i1_post, i4_post, i_post, i3_post]
+      simp only [Spec.Keccak.delta]
       exact congrArg₂ (fun (u v : BitVec 64) => u ^^^ v.rotateLeft 1)
-        (h ((x.val+4)%5) (by omega)) (h ((x.val+1)%5) (by omega))
+        (hc ((x.val+4)%5) (by omega)) (hc ((x.val+1)%5) (by omega))
     · simp only [step_simps]
       have eq : x.val = 5 := by scalar_tac
       simpa [eq] using inv
@@ -179,6 +203,7 @@ private def remaining (i : Nat) (state : Spec.Keccak.State) : Spec.Keccak.State 
       unfold remaining at inv ⊢
       rw [← List.getElem_cons_drop (show k.val < Spec.Keccak.rc.toList.length by omega),
         List.foldl_cons] at inv
+      rw [lane_of shake256.RC s k k.val s_post rfl, getElem!_eq _ _ (by simpa)] at i1_post
       simpa only [i2_post, state1_post, i1_post, hc] using inv
     · simp only [step_simps]
       have eq : k.val = 24 := by scalar_tac

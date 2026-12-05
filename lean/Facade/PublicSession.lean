@@ -42,6 +42,19 @@ private def fixedKeygen (family : Spec.HashFamily) (N : Usize) (p : params.Param
   Aeneas.Std.bind (keygenImpl family N p seeds.to_slice sk.to_slice pk.to_slice)
     (Aeneas.Std.uncurry fun a b => ok (Array.from_slice sk a, Array.from_slice pk b))
 
+private def apiVerify (family : Spec.HashFamily) :=
+  match family with
+  | .sha2 => api.verify
+  | .shake => shake.api.verify
+
+private theorem apiVerify_spec (family : Spec.HashFamily) {N : Usize} (p : params.Params) (hp : PN p N)
+    (m sig ctx pk : Slice U8) (hpk : pk.length = 2 * N.val) (hm : Room m.length (msgSlack N.val + 257)) :
+    apiVerify family N p m sig ctx pk ⦃ b =>
+      b = Spec.slhVerify (view family p) (bytes m.val) (bytes sig.val) (bytes ctx.val) (bytes pk.val) ⦄ := by
+  cases family with
+  | sha2 => exact slhdsa.api_verify_spec p hp m sig ctx pk hpk hm
+  | shake => exact Shake.api_verify_spec p hp m sig ctx pk hpk hm
+
 private def plainSign (family : Spec.HashFamily) :=
   match family with
   | .sha2 => @api.sign
@@ -73,7 +86,7 @@ private theorem fixedSession (family : Spec.HashFamily) {N S K V : Usize} (p : p
       (@fixedKeygen family N p S K V)
       (fun m ctx sk r => @plainSign family N p m ctx sk.to_slice r)
       (fun m ctx sk => deterministicSign family N p m ctx sk.to_slice)
-      (fun m s ctx pk => verify family N p m s ctx pk.to_slice) := by
+      (fun m s ctx pk => apiVerify family N p m s ctx pk.to_slice) := by
   intro seeds skBuf pkBuf m ctx random deterministic room valid
   let P := view family p
   let block := Spec.block P (bytes seeds.val)
@@ -108,7 +121,7 @@ private theorem fixedSession (family : Spec.HashFamily) {N S K V : Usize} (p : p
   | none => simp at eq
   | some sig =>
     simp only [Option.map_some, Option.some.injEq] at eq
-    obtain ⟨v, vr, verdict⟩ := spec_imp_exists (api_verify_spec family p hp m sig.deref ctx pk.to_slice hpk room)
+    obtain ⟨v, vr, verdict⟩ := spec_imp_exists (apiVerify_spec family p hp m sig.deref ctx pk.to_slice hpk room)
     have accepted : Spec.slhVerify P (bytes m.val) (bytes sig.val) (bytes ctx.val) (bytes pk.val) = true := by
       have hpub : bytes pk.val = Spec.skPk P (bytes sk.val) := okKey.2
       rw [eq,hpub]; exact verifyRef
@@ -126,7 +139,7 @@ local macro "apply_public_entries " h:ident " [" kg:Lean.Parser.Tactic.simpLemma
     intro seeds sk pk msg ctx random det room valid
     specialize $h seeds sk pk msg ctx random det room valid
     simpa only [$kg, $sg, $detSign, $ver, fixedKeygen, keygenImpl, plainSign,
-      deterministicSign, verify, lift, Array.to_slice_mut, bind_ok, uncurry] using $h))
+      deterministicSign, apiVerify, lift, Array.to_slice_mut, bind_ok, uncurry] using $h))
 
 theorem sha2_128s_session : PublicSession Spec.sha2_128s 409
     sets.sha2_128s.keygen sets.sha2_128s.sign sets.sha2_128s.sign_deterministic sets.sha2_128s.verify := by

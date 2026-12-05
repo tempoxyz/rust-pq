@@ -13,8 +13,10 @@ The union of two existing tables, and (since 2026-11-22) the ten SHA-512 wrapper
   `Slhdsa/FunsExternal.lean` (the single-set tree's file, unchanged); the kernel
   generic in `N` uses no other wrapper. `diff` against the single-set tree's file shows, below the
   documentation, only the added `Slice.index_mut` block and its entry in `modelConsts`;
-* `core.slice.index.Slice.index_mut`: this tree's portable `../lean/Ct/ModelBuild.lean`,
-  copied unchanged (mutable sub-slices of slices emit the range, as `Slice.index`).
+* `core.slice.index.Slice.index_mut`, `core.result.Result.expect` and
+  `core.option.Option.expect`: this tree's portable `../lean/Ct/ModelBuild.lean`, copied
+  unchanged (mutable sub-slices of slices emit the range, as `Slice.index`; an `expect` is a
+  match that panics, recorded as a branch).
 
 * the ten wrappers of `sha512::hw::arm` (new; last sections), on the same rules: `available`
   and the register-only wrappers (`add`, `ext1`, `sha512h`, `sha512h2`, `sha512su0`,
@@ -36,6 +38,8 @@ The single-set tree's description of the wrappers' events, quoted:
 | `uint32x4_t`'s `clone`                       | none                                            |
 | `massert c` (Aeneas's `assert!`)             | `branch (decide c)`                             |
 | `core.slice.index.Slice.index_mut inst s r`  | `inst`'s event on `s` (`range`/`index`)         |
+| `core.result.Result.expect inst r msg`       | `branch` (whether `r` is `Ok`)                  |
+| `core.option.Option.expect o msg`            | `branch o.isSome`                               |
 
 * `available` (`is_aarch64_feature_detected!`) emits nothing of its own. The `if` on its result
   is recorded as a branch like any other `if` of the program: whether the processor has the
@@ -150,6 +154,18 @@ abbrev core.slice.index.Slice.index_mut {T I Output : Type _}
   Leak.prim (inst.ev i s) (Aeneas.Std.core.slice.index.Slice.index_mut inst.base s i)
 
 
+/-! ## `expect` (this tree's portable `Ct/ModelBuild.lean`, unchanged) -/
+
+/-- `r.expect(msg)`: panics on `Err`; whether `r` is `Ok` is recorded as a branch. -/
+abbrev core.result.Result.expect {T E : Type} (inst : Aeneas.Std.core.fmt.Debug E)
+    (r : Aeneas.Std.core.result.Result T E) (msg : Aeneas.Std.Str) : Ct.Leak T :=
+  Leak.prim [.branch (match r with | .Ok _ => true | .Err _ => false)]
+    (Aeneas.Std.core.result.Result.expect inst r msg)
+
+/-- `o.expect(msg)`: panics on `None`; whether `o` is `Some` is recorded as a branch. -/
+abbrev core.option.Option.expect {T : Type} (o : Option T) (msg : Aeneas.Std.Str) : Ct.Leak T :=
+  Leak.prim [.branch o.isSome] (Aeneas.Std.core.option.Option.expect o msg)
+
 /-! ## The SHA-512 wrappers (`sha512::hw::arm`) -/
 
 /-- The vector type of the SHA-512 wrappers. -/
@@ -205,6 +221,7 @@ def modelConsts : List Lean.Name := [
   ``slhdsa_leak.core.core_arch.arm_shared.neon.uint32x4_t.Insts.CoreCloneClone.clone,
   ``slhdsa_leak.massert,
   ``slhdsa_leak.core.slice.index.Slice.index_mut,
+  ``slhdsa_leak.core.result.Result.expect, ``slhdsa_leak.core.option.Option.expect,
   ``slhdsa_leak.sha512.hw.arm.available, ``slhdsa_leak.sha512.hw.arm.add,
   ``slhdsa_leak.sha512.hw.arm.ext1, ``slhdsa_leak.sha512.hw.arm.sha512h,
   ``slhdsa_leak.sha512.hw.arm.sha512h2, ``slhdsa_leak.sha512.hw.arm.sha512su0,

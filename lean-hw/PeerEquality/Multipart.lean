@@ -13,12 +13,12 @@ private theorem joined_bytes (parts : Slice (Slice U8)) (m : Slice U8)
   rw [← same]
   simp [byteParts,bytes,List.flatMap_def,List.map_flatten,List.map_map,Function.comp_def]
 
-variable {P : Type} {sk vk sig : Usize} {C : @Core P sk vk sig} {p : Params} {slack : Nat}
+variable {P : Type} {sk vk sig rnd : Usize} {C : @Core P sk vk sig rnd} {p : Params} {slack : Nat}
 
 /-- Compare actual multipart callers for arbitrary partitions, context and matched randomizer. -/
 theorem multipart_sign_peer (facades : Facades C p slack) (c : Children) (laws : ChildLaws c p)
     (positive : 0 < p.d) (k : Key) (shape : k.Shape p)
-    (ours : signing_key.SigningKey P (Array U8 sk) (Array U8 vk) (Array U8 sig))
+    (ours : signing_key.SigningKey P (Array U8 sk) (Array U8 vk) (Array U8 sig) (Array U8 rnd))
     (sameKey : bytes ours.bytes.val = k.bytes) (parts : Slice (Slice U8)) (m ctx : Slice U8)
     (same : parts.val.flatMap (·.val) = m.val) (rnd : Option (Slice U8))
     (valid : ∀ r ∈ rnd, r.length=p.n) (space : Room m.length slack) :
@@ -37,10 +37,10 @@ theorem multipart_sign_peer (facades : Facades C p slack) (c : Children) (laws :
 
 theorem multipart_verify_peer (facades : Facades C p slack) (c : Children) (laws : ChildLaws c p)
     (positive : 0 < p.d) (k : PublicKey) (shape : k.Shape p)
-    (ours : verifying_key.VerifyingKey P (Array U8 sk) (Array U8 vk) (Array U8 sig))
+    (ours : verifying_key.VerifyingKey P (Array U8 sk) (Array U8 vk) (Array U8 sig) (Array U8 rnd))
     (sameKey : bytes ours.bytes.val = k.bytes) (parts : Slice (Slice U8)) (m ctx : Slice U8)
     (same : parts.val.flatMap (·.val) = m.val) (s : Signature) (signatureShape : s.Shape p)
-    (parsed : signature_encoding.Signature P (Array U8 sk) (Array U8 vk) (Array U8 sig))
+    (parsed : signature_encoding.Signature P (Array U8 sk) (Array U8 vk) (Array U8 sig) (Array U8 rnd))
     (sameSig : bytes parsed.bytes.val = s.bytes) (space : Room m.length slack) :
     verifying_key.VerifyingKey.raw_try_verify_with_context C ours parts ctx parsed ⦃ ret =>
       ret = if verifyCtx c p k (byteParts parts) (bytes ctx.val) s then .Ok () else .Err () ⦄ := by

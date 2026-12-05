@@ -18,14 +18,20 @@ theorem with_context_exact (m ctx : Slice U8) (hc : ctx.length ≤ 255)
     shake.slh.with_context m ctx ⦃ r => bytes r.val = Spec.withContext (bytes m.val) (bytes ctx.val) ∧
       r.length = 2+ctx.length+m.length ⦄ := by
   unfold shake.slh.with_context
+  step as ⟨mp,mp_post⟩
+  rw [try_from_u8_usize_ok _ (by simp [U8.max,U8.numBits]; scalar_tac)]
+  simp only [bind_ok,result_expect_Ok]
+  have hcv : (UScalar.cast .U8 ctx.len).val = ctx.length :=
+    cast_val_of_le .U8 _ (by simp [U8.max,U8.numBits]; scalar_tac)
   step*
   · have : mp2.length = 2+ctx.length := by
       simp [alloc.vec.Vec.length,mp2_post,mp1_post,mp_post];scalar_tac
     scalar_tac
   · constructor
-    · simp [r_post,mp2_post,mp1_post,mp_post,Spec.withContext,Spec.toByte,List.range,List.range.loop,i1_post]
+    · simp [r_post,mp2_post,mp1_post,mp_post,Spec.withContext,Spec.toByte,List.range,List.range.loop]
       apply BitVec.eq_of_toNat_eq
-      simp
+      have : (UScalar.cast .U8 ctx.len).bv.toNat = (UScalar.cast .U8 ctx.len).val := rfl
+      simp [this,hcv]
     · simp [alloc.vec.Vec.length,r_post,mp2_post,mp1_post,mp_post];scalar_tac
 
 theorem sign_full {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N) (m ctx sk : Slice U8)

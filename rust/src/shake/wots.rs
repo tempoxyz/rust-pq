@@ -2,7 +2,7 @@
 use super::hash::{digest, start, thash, Seed};
 use crate::address::{Adrs, WOTS_PK, WOTS_PRF};
 use crate::params::{LEN2, W};
-use crate::util::block;
+use crate::util::{block, u32_at};
 use crate::wots::wots_digits;
 use alloc::vec::Vec;
 
@@ -10,7 +10,7 @@ fn secret<const N: usize>(sk: &[u8; N], seed: &Seed<N>, adrs: Adrs, i: usize) ->
     let a = adrs
         .with_type(WOTS_PRF)
         .with_keypair(adrs.keypair)
-        .with_word2(i as u32);
+        .with_word2(u32::try_from(i).expect("a WOTS+ key has at most 67 chains"));
     thash(seed, &a, sk)
 }
 
@@ -37,7 +37,7 @@ pub(super) fn wots_pk_gen<const N: usize>(sk: &[u8; N], seed: &Seed<N>, adrs: Ad
         let end = chain(
             secret(sk, seed, adrs, i),
             seed,
-            adrs.with_word2(i as u32),
+            adrs.with_word2(u32::try_from(i).expect("a WOTS+ key has at most 67 chains")),
             0,
             W - 1,
         );
@@ -62,9 +62,9 @@ pub(super) fn wots_sign<const N: usize>(
         let value = chain(
             secret(sk, seed, adrs, i),
             seed,
-            adrs.with_word2(i as u32),
+            adrs.with_word2(u32::try_from(i).expect("a WOTS+ key has at most 67 chains")),
             0,
-            digits[i],
+            u32_at(&digits, i),
         );
         sig.extend_from_slice(&value);
         i += 1;
@@ -87,8 +87,8 @@ pub(super) fn wots_pk_from_sig<const N: usize>(
         let end = chain(
             block::<N>(sig, i),
             seed,
-            adrs.with_word2(i as u32),
-            digits[i],
+            adrs.with_word2(u32::try_from(i).expect("a WOTS+ key has at most 67 chains")),
+            u32_at(&digits, i),
             W - 1,
         );
         pk.absorb(&end);

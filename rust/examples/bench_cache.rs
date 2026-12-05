@@ -1,8 +1,20 @@
 //! Benchmark hypertree top-tree caching vs uncached signing across all 12 FIPS 205 sets.
 //!
 //! Run with:
-//!   cargo run --release --features platform-sha2 --example bench_cache
-//!   cargo run --release --features parallel --example bench_cache
+//!   cargo run --release --features platform-sha2 --example `bench_cache`
+//!   cargo run --release --features parallel --example `bench_cache`
+#![allow(
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_possible_wrap,
+    clippy::pedantic,
+    reason = "test and benchmark code: a panic is a failure report, and every input is fixed; exercises an opt-in backend not yet converted to the strict lint set"
+)]
 
 #[cfg(not(feature = "platform-sha2"))]
 fn main() {
@@ -87,7 +99,7 @@ fn main() {
 
             let mut sk_tmp = [0u8; SK_BYTES];
             let mut pk_tmp = [0u8; PK_BYTES];
-            let mut cache = c::keygen_with_cache(&seeds, &mut sk, &mut pk);
+            let mut cache = c::keygen_with_cache(&seeds, &mut sk, &mut pk).unwrap();
             let (kg_ns, kg_cache_ns) = paired_median_ns(
                 iters.min(5),
                 || {
@@ -102,7 +114,8 @@ fn main() {
                         black_box(&seeds),
                         black_box(&mut sk),
                         black_box(&mut pk),
-                    );
+                    )
+                    .unwrap();
                 },
             );
 
@@ -144,7 +157,7 @@ fn main() {
 
             if $bench_d2 {
                 let mut d2 = cache.clone();
-                c::precompute_layer_d2(&mut d2, &sk);
+                assert!(c::precompute_layer_d2(&mut d2, &sk));
                 let d2_sig = c::sign_deterministic_cached(&msg, b"", &sk, &d2).unwrap();
                 assert_eq!(ref_sig, d2_sig);
                 let (u2_ns, d2_ns) = paired_median_ns(

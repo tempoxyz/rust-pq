@@ -41,7 +41,7 @@ def requestSpec {N : Usize} (P : Spec.Params) (sk : Slice U8) (q : Request N) :=
 
 omit backend in
 private theorem runRequestsCore_spec {N : Usize} (p : CacheopsRust.params.Params)
-    (family : CacheopsRust.cache.HashFamily) (sk : Slice U8)
+    (family : CacheopsRust.family.HashFamily) (sk : Slice U8)
     (sign : CacheopsRust.cache.TopTreeCache N → Request N →
       Result (Option (alloc.vec.Vec U8) × CacheopsRust.cache.TopTreeCache N))
     (c : CacheopsRust.cache.TopTreeCache N) (familyEq : c.family = family)
@@ -76,7 +76,7 @@ private theorem runRequestsCore_spec {N : Usize} (p : CacheopsRust.params.Params
 
 theorem runRequests_spec {N : Usize} [Closed.DispatchCorrect backend N] [Builders N]
     (p : CacheopsRust.params.Params) (hp : PN (toSlhParams p) N)
-    (family : CacheopsRust.cache.HashFamily) (build : BuildersCorrect (N:=N) p family)
+    (family : CacheopsRust.family.HashFamily) (build : BuildersCorrect (N:=N) p family)
     (sk : Slice U8) (hs : sk.length = 4*N.val) (key : Spec.KeyOk (familyParams p family) (bytes sk.val))
     (c : CacheopsRust.cache.TopTreeCache N) (familyEq : c.family = family)
     (valid : CacheValid c (familyParams p family) (Spec.block (familyParams p family) (bytes sk.val) 0)
@@ -99,7 +99,7 @@ theorem runRequests_spec {N : Usize} [Closed.DispatchCorrect backend N] [Builder
 
 theorem runRequestsWith_spec {N : Usize} [Builders N] (sign : DigestSigner N) (correct : DigestSignerCorrect sign)
     (p : CacheopsRust.params.Params) (hp : PN (toSlhParams p) N)
-    (family : CacheopsRust.cache.HashFamily) (build : BuildersCorrect (N:=N) p family)
+    (family : CacheopsRust.family.HashFamily) (build : BuildersCorrect (N:=N) p family)
     (sk : Slice U8) (hs : sk.length = 4*N.val) (key : Spec.KeyOk (familyParams p family) (bytes sk.val))
     (c : CacheopsRust.cache.TopTreeCache N) (familyEq : c.family = family)
     (valid : CacheValid c (familyParams p family) (Spec.block (familyParams p family) (bytes sk.val) 0)
@@ -121,18 +121,22 @@ theorem runRequestsWith_spec {N : Usize} [Builders N] (sign : DigestSigner N) (c
     exact sign_det_mut_with_spec sign correct p hp cur q.message q.context sk builder hs space (hf.symm ▸ key) (hf.symm ▸ ok)
 
 def configuredCache {N : Usize} [b : Builders N] (p : CacheopsRust.params.Params)
-    (family : CacheopsRust.cache.HashFamily) (capacity : Usize) (sk : Slice U8) := do
+    (family : CacheopsRust.family.HashFamily) (capacity : Usize) (sk : Slice U8) := do
   let cache ← CacheopsRust.cache.constructor.newCache N b.sha2 b.shake family p sk
-  CacheopsRust.cache.TopTreeCache.with_layer_d2_capacity cache capacity
+  match cache with
+  | some cache => do
+    let cache ← CacheopsRust.cache.TopTreeCache.with_layer_d2_capacity cache capacity
+    ok (some cache)
+  | none => ok none
 
 omit backend in
 private theorem configured_cache_valid {N : Usize} [b : Builders N]
-    (p : CacheopsRust.params.Params) (hp : PN (toSlhParams p) N) (family : CacheopsRust.cache.HashFamily)
+    (p : CacheopsRust.params.Params) (hp : PN (toSlhParams p) N) (family : CacheopsRust.family.HashFamily)
     (sha2 : family = .Sha2 → CacheopsRust.cache.constructor.TreeKernel b.sha2 (familyParams p family))
     (shake : family = .Shake → CacheopsRust.cache.constructor.TreeKernel b.shake (familyParams p family))
     (capacity : Usize) (sk : Slice U8) (hs : sk.length = 4*N.val)
     (key : Spec.KeyOk (familyParams p family) (bytes sk.val)) :
-    configuredCache (N:=N) p family capacity sk ⦃ next =>
+    configuredCache (N:=N) p family capacity sk ⦃ r => ∃ next, r = some next ∧
       CacheValid next (familyParams p family) (Spec.block (familyParams p family) (bytes sk.val) 0)
         (Spec.block (familyParams p family) (bytes sk.val) 2) ∧
       next.layer_d2_capacity=capacity ∧ next.family=family ⦄ := by
@@ -141,8 +145,9 @@ private theorem configured_cache_valid {N : Usize} [b : Builders N]
   have hd : p.d.val = (familyParams p family).d := by cases family <;> rfl
   have ht : p.hp.val = (familyParams p family).hp := by cases family <;> rfl
   have pos : 0 < (familyParams p family).d := by cases family <;> exact Nat.lt_of_lt_of_le (by decide : 0 < 2) hp.valid.d_ge
-  let* ⟨c,valid,hf,_,_,_⟩ ← CacheopsRust.cache.constructor.valid b.sha2 b.shake family p (familyParams p family)
-    hp.n_eq.symm hn hd ht pos sk hs key sha2 shake
+  apply WP.spec_bind (CacheopsRust.cache.constructor.valid b.sha2 b.shake family p (familyParams p family)
+    hp.n_eq.symm hn hd ht pos sk hs key sha2 shake)
+  rintro _ ⟨c,rfl,valid,hf,-,-,-⟩
   have configure : CacheopsRust.cache.TopTreeCache.with_layer_d2_capacity c capacity ⦃ next =>
       CacheValid next (familyParams p family) (Spec.block (familyParams p family) (bytes sk.val) 0)
         (Spec.block (familyParams p family) (bytes sk.val) 2) ∧
@@ -153,20 +158,23 @@ private theorem configured_cache_valid {N : Usize} [b : Builders N]
     unfold CacheopsRust.cache.TopTreeCache.with_layer_d2_capacity CacheopsRust.cache.TopTreeCache.set_layer_d2_capacity at he
     dsimp only at he
     split at he <;> simp [alloc.vec.Vec.truncate,bind_ok] at he <;> subst next <;> exact hf
-  exact configure
+  apply WP.spec_bind configure
+  rintro next ⟨va,cap,hf⟩
+  rw [WP.spec_ok]; exact ⟨next,rfl,va,cap,hf⟩
 
 /-- Construct once with the given key, choose an MRU capacity, and produce the FIPS bytes for
 every finite sequence of public messages, contexts, and deterministic or hedged randomness. -/
 theorem new_then_sign_many {N : Usize} [Closed.DispatchCorrect backend N] [b : Builders N]
-    (p : CacheopsRust.params.Params) (hp : PN (toSlhParams p) N) (family : CacheopsRust.cache.HashFamily)
+    (p : CacheopsRust.params.Params) (hp : PN (toSlhParams p) N) (family : CacheopsRust.family.HashFamily)
     (sha2 : family = .Sha2 → CacheopsRust.cache.constructor.TreeKernel b.sha2 (familyParams p family))
     (shake : family = .Shake → CacheopsRust.cache.constructor.TreeKernel b.shake (familyParams p family))
     (capacity : Usize) (sk : Slice U8) (hs : sk.length = 4*N.val)
     (key : Spec.KeyOk (familyParams p family) (bytes sk.val))
     (qs : List (Request N)) (room : ∀ q ∈ qs, family = .Sha2 → Room q.message.length (msgSlack N.val+257)) :
-    (do let c ← CacheopsRust.cache.constructor.newCache N b.sha2 b.shake family p sk
-        let c' ← CacheopsRust.cache.TopTreeCache.with_layer_d2_capacity c capacity
-        runRequests p sk c' qs) ⦃ out =>
+    (do let c ← configuredCache (N:=N) p family capacity sk
+        match c with
+        | some c' => do let out ← runRequests p sk c' qs; ok (some out)
+        | none => ok none) ⦃ r => ∃ out, r = some out ∧
       out.1.map (fun v => v.map fun sig => bytes sig.val) = qs.map (requestSpec (familyParams p family) sk) ∧
       out.2.family = family ∧ out.2.layer_d2_capacity = capacity ∧
       CacheValid out.2 (familyParams p family) (Spec.block (familyParams p family) (bytes sk.val) 0)
@@ -178,24 +186,26 @@ theorem new_then_sign_many {N : Usize} [Closed.DispatchCorrect backend N] [b : B
     | Sha2 => simpa only [h,eq] using sha2 h p.hp layer idx s k ht
     | Shake => simpa only [h,eq] using shake h p.hp layer idx s k ht
   have configured := configured_cache_valid p hp family sha2 shake capacity sk hs key
-  rw [← Std.bind_assoc]
   apply WP.spec_bind configured
-  rintro next ⟨valid,cap,hf⟩
-  simpa only [←cap] using runRequests_spec p hp family build sk hs key next hf valid qs room
+  rintro _ ⟨next,rfl,valid,cap,hf⟩
+  apply WP.spec_bind (runRequests_spec p hp family build sk hs key next hf valid qs room)
+  rintro out h
+  rw [WP.spec_ok]; exact ⟨out, rfl, by simpa only [←cap] using h⟩
 
 /-- Construct once with the given key, choose an MRU capacity, and produce the FIPS bytes for
 every finite sequence of public messages, contexts, and deterministic or hedged randomness. -/
 theorem new_then_sign_many_with {N : Usize} [b : Builders N]
     (sign : DigestSigner N) (correct : DigestSignerCorrect sign)
-    (p : CacheopsRust.params.Params) (hp : PN (toSlhParams p) N) (family : CacheopsRust.cache.HashFamily)
+    (p : CacheopsRust.params.Params) (hp : PN (toSlhParams p) N) (family : CacheopsRust.family.HashFamily)
     (sha2 : family = .Sha2 → CacheopsRust.cache.constructor.TreeKernel b.sha2 (familyParams p family))
     (shake : family = .Shake → CacheopsRust.cache.constructor.TreeKernel b.shake (familyParams p family))
     (capacity : Usize) (sk : Slice U8) (hs : sk.length = 4*N.val)
     (key : Spec.KeyOk (familyParams p family) (bytes sk.val))
     (qs : List (Request N)) (room : ∀ q ∈ qs, family = .Sha2 → Room q.message.length (msgSlack N.val+257)) :
-    (do let c ← CacheopsRust.cache.constructor.newCache N b.sha2 b.shake family p sk
-        let c' ← CacheopsRust.cache.TopTreeCache.with_layer_d2_capacity c capacity
-        runRequestsWith sign p sk c' qs) ⦃ out =>
+    (do let c ← configuredCache (N:=N) p family capacity sk
+        match c with
+        | some c' => do let out ← runRequestsWith sign p sk c' qs; ok (some out)
+        | none => ok none) ⦃ r => ∃ out, r = some out ∧
       out.1.map (fun v => v.map fun sig => bytes sig.val) = qs.map (requestSpec (familyParams p family) sk) ∧
       out.2.family = family ∧ out.2.layer_d2_capacity = capacity ∧
       CacheValid out.2 (familyParams p family) (Spec.block (familyParams p family) (bytes sk.val) 0)
@@ -207,9 +217,10 @@ theorem new_then_sign_many_with {N : Usize} [b : Builders N]
     | Sha2 => simpa only [h,eq] using sha2 h p.hp layer idx s k ht
     | Shake => simpa only [h,eq] using shake h p.hp layer idx s k ht
   have configured := configured_cache_valid p hp family sha2 shake capacity sk hs key
-  rw [← Std.bind_assoc]
   apply WP.spec_bind configured
-  rintro next ⟨valid,cap,hf⟩
-  simpa only [←cap] using runRequestsWith_spec sign correct p hp family build sk hs key next hf valid qs room
+  rintro _ ⟨next,rfl,valid,cap,hf⟩
+  apply WP.spec_bind (runRequestsWith_spec sign correct p hp family build sk hs key next hf valid qs room)
+  rintro out h
+  rw [WP.spec_ok]; exact ⟨out, rfl, by simpa only [←cap] using h⟩
 
 end CacheopsRust.Public

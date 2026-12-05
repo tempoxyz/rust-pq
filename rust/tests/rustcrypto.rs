@@ -2,15 +2,26 @@
 //! parameter sets: the same keys from the same seeds, byte-identical
 //! signatures (internal and pure interface, deterministic and hedged), each
 //! crate verifying the other's signatures and rejecting tampered ones, and
-//! byte-identical PKCS#8 and SubjectPublicKeyInfo encodings, which each
+//! byte-identical PKCS#8 and `SubjectPublicKeyInfo` encodings, which each
 //! crate decodes from the other. The algorithm identifiers are taken from
 //! `const_oid::db::fips205` through RustCrypto's `ParameterSet`.
+#![allow(
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_possible_wrap,
+    reason = "test and benchmark code: a panic is a failure report, and every input is fixed"
+)]
 
 use pkcs8::{DecodePrivateKey, DecodePublicKey, EncodePrivateKey, EncodePublicKey};
 use upstream::signature::Keypair;
 use upstream::ParameterSet;
 
-/// SplitMix64.
+/// `SplitMix64`.
 struct Rng(u64);
 
 impl Rng {

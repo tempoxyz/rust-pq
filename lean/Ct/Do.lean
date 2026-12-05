@@ -176,7 +176,7 @@ partial def elabDoIfChain (branches : Array (TSyntax ``doIfCond × TSyntax ``doS
   elabMonadicAsDoElem elabAtType rest
 
 /-- The only `match` supported: on an `Option`, with one discriminant and exactly the two arms
-`| none => …` and `| some x => …` (in either order). It becomes `Leak.matchOpt d n (fun x => s)`,
+`| none => …` and `| some x => …` (or `| some _ => …`, in either order). It becomes `Leak.matchOpt d n (fun x => s)`,
 which emits whether `d` is `some`. Every other form is rejected. -/
 partial def elabDoMatchOption (d : Term) (alts : Array (TSyntax ``Term.matchAlt))
     (rest : List Aeneas.Do.DoElem) : ElabM Expr := do
@@ -194,6 +194,9 @@ partial def elabDoMatchOption (d : Term) (alts : Array (TSyntax ``Term.matchAlt)
       | `(some $x:ident) =>
         if someArm?.isSome then throwError "Ct.Do: duplicate `some` arm"
         someArm? := some (x, ⟨body.raw⟩)
+      | `(some _) =>
+        if someArm?.isSome then throwError "Ct.Do: duplicate `some` arm"
+        someArm? := some (mkIdentFrom alt (← mkFreshUserName `_x), ⟨body.raw⟩)
       | _ => throwError "Ct.Do: unsupported `match` pattern (only `none`, `some x`){indentD alt}"
     | _ => throwError "Ct.Do: unexpected `match` arm syntax{indentD alt}"
   let (some noneSeq, some (x, someSeq)) := (noneSeq?, someArm?)

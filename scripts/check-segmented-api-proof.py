@@ -7,6 +7,7 @@ import tempfile
 
 common = runpy.run_path(str(Path(__file__).with_name("check-arm-api-proof.py")))
 ROOT, LEAN, run = common["ROOT"], common["LEAN"], common["run"]
+pins = runpy.run_path(str(Path(__file__).with_name("pins.py")))
 BINDINGS = ("slh::message::continued", "sha256::compress", "sha512::compress",
             "sha256::sha256_from", "sha512::sha512_from", "hash::mgf1_sha256", "hash::mgf1_sha512")
 
@@ -31,10 +32,9 @@ def check(scratch, target):
          "--dest-file", llbc, "--", "--locked", "--features", "platform-sha2", "--target", target], ROOT / "rust")
     run([ROOT / ".tools/aeneas/bin/aeneas", "-backend", "lean", "-abort-on-error", "-no-progress-bar",
          "-namespace", "SegmentedApiRust", "-split-files", "-dest", package, llbc], ROOT)
-    if (package / "Funs.lean").read_bytes() != (LEAN / "Segmentedapi/Funs.lean").read_bytes():
-        raise ValueError(f"message functions differ on {target}")
-    if shared_types((package / "Types.lean").read_text()) != (LEAN / "Segmentedapi/Types.lean").read_text():
-        raise ValueError(f"message types differ on {target}")
+    pins["pin"]((package / "Funs.lean").read_bytes(), LEAN / "Segmentedapi/Funs.lean", f"message functions on {target}")
+    pins["pin"](shared_types((package / "Types.lean").read_text()), LEAN / "Segmentedapi/Types.lean",
+                f"message types on {target}")
     names = set(re.findall(r"^axiom ([^ :\n]+)", (package / "FunsExternal_Template.lean").read_text(), re.MULTILINE))
     if names != {x.replace("::", ".") for x in BINDINGS}:
         raise ValueError(f"unexpected external bindings on {target}: {names}")

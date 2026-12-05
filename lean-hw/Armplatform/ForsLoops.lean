@@ -20,100 +20,156 @@ run_cmd liftCoreM do
   for (dest,target) in [(`ArmForsReplay,"arm"), (`X86ForsReplay,"x86")] do
     let select := fun suffix => Name.str `slhdsa.PlatformFors (target ++ suffix)
     PlatformProof.replay dest [
-      (`slhdsa.fors.fors_batch_loop3_loop2, select "Tree"),
-      (`slhdsa.fors_batch_loop3_loop2_spec, select "TreeSpec"),
-      (`slhdsa.fors.fors_pk_from_sig_loop2_loop2, select "Path"),
-      (`slhdsa.fors_pk_from_sig_loop2_loop2_spec, select "PathSpec")]
-      #[`slhdsa.fors_batch_loop3_spec, `slhdsa.fors_pk_from_sig_loop2_spec]
+      (`slhdsa.fors.fors_batch_loop2_loop1, select "Tree"),
+      (`slhdsa.fors_batch_loop2_loop1_spec, select "TreeSpec"),
+      (`slhdsa.fors.fors_pk_from_sig_loop1_loop1, select "Path"),
+      (`slhdsa.fors_pk_from_sig_loop1_loop1_spec, select "PathSpec")]
+      #[`slhdsa.fors_batch_loop2_spec, `slhdsa.fors_pk_from_sig_loop1_spec]
 
 namespace slhdsa.PlatformFors
 
 private theorem bindRight {α β : Type} (r : Result α) {f g : α → Result β}
     (h : ∀ a,f a = g a) : Std.bind r f = Std.bind r g := by rw [funext h]
 
-theorem armTreeEq : @ArmForsReplay.slhdsa.fors.fors_batch_loop3 = @Program.fors.fors_batch_loop3 .arm := by
-  funext N i z pk st st5 i1 i2 i3 i4 i5 i6 blocks start stop vals lvl cnt
-  unfold ArmForsReplay.slhdsa.fors.fors_batch_loop3 Program.fors.fors_batch_loop3
+private theorem logStride (logT : U32) (stride : Usize) (hst : stride.val = logT.val + 1) :
+    (UScalar.ofNatCore (stride.val - 1) (by have := stride.hBounds; omega) : Usize) = UScalar.cast .Usize logT := by
+  apply UScalar.eq_of_val_eq
+  have fits : logT.val < 2 ^ System.Platform.numBits := by scalar_tac
+  simp [hst, UScalar.cast_val_eq, Nat.mod_eq_of_lt fits]
+
+theorem armTreeEq : @ArmForsReplay.slhdsa.fors.fors_batch_loop2 = @Program.fors.fors_batch_loop2 .arm := by
+  funext N i z seed i1 i2 i3 i4 i5 i6 blocks start stop vals lvl cnt
+  unfold ArmForsReplay.slhdsa.fors.fors_batch_loop2 Program.fors.fors_batch_loop2
   congr 1
   funext q
-  rcases q with ⟨b,s,e,v,l,c⟩
-  change ArmForsReplay.slhdsa.fors.fors_batch_loop3.body i z pk st st5 i1 i2 i3 i4 i5 i6 b s e v l c =
-    Program.fors.fors_batch_loop3.body .arm i z pk st st5 i1 i2 i3 i4 i5 i6 b s e v l c
-  unfold ArmForsReplay.slhdsa.fors.fors_batch_loop3.body Program.fors.fors_batch_loop3.body
+  rcases q with ⟨sd,b,s,e,v,l,c⟩
+  change ArmForsReplay.slhdsa.fors.fors_batch_loop2.body i z i1 i2 i3 i4 i5 i6 sd b s e v l c =
+    Program.fors.fors_batch_loop2.body .arm i z i1 i2 i3 i4 i5 i6 sd b s e v l c
+  unfold ArmForsReplay.slhdsa.fors.fors_batch_loop2.body Program.fors.fors_batch_loop2.body
   split
   · split
     · rfl
     · simp only [armTree,tree,ne_eq,not_true_eq_false,ite_false,bind_tc_eq,Std.bind_assoc]
-      repeat' (apply bindRight; intro x; try rcases x with ⟨_,_⟩)
+      apply bindRight; intro _; apply bindRight; intro _; repeat' (apply bindRight; intro x; rcases x with ⟨_,_⟩)
       rfl
   · rfl
 
-theorem armPathEq : @ArmForsReplay.slhdsa.fors.fors_pk_from_sig_loop2 = @Program.fors.fors_pk_from_sig_loop2 .arm := by
-  funext N sig pk st st5 adr a k blocks idx stop vals h
-  unfold ArmForsReplay.slhdsa.fors.fors_pk_from_sig_loop2 Program.fors.fors_pk_from_sig_loop2
+theorem armPathEq {N : Usize} (sig : Slice U8) (seed : hash.Seed N) (adrs : address.Adrs) (logT : U32)
+    (k stride : Usize) (hst : stride.val = logT.val + 1) (blocks : Array (Array U8 64#usize) 35#usize)
+    (idx stop : Array U32 35#usize) (vals : Array (Array U8 N) 35#usize) (h : U32) :
+    ArmForsReplay.slhdsa.fors.fors_pk_from_sig_loop1 sig seed adrs logT k stride blocks idx stop vals h =
+      Program.fors.fors_pk_from_sig_loop1 .arm sig seed adrs logT k stride blocks idx stop vals h := by
+  unfold ArmForsReplay.slhdsa.fors.fors_pk_from_sig_loop1 Program.fors.fors_pk_from_sig_loop1
   congr 1
   funext q
-  rcases q with ⟨b,indices,e,v,l⟩
-  change ArmForsReplay.slhdsa.fors.fors_pk_from_sig_loop2.body sig pk st st5 adr a k b indices e v l =
-    Program.fors.fors_pk_from_sig_loop2.body .arm sig pk st st5 adr a k b indices e v l
-  unfold ArmForsReplay.slhdsa.fors.fors_pk_from_sig_loop2.body Program.fors.fors_pk_from_sig_loop2.body
+  rcases q with ⟨sd,b,ix,e,v,l⟩
+  change ArmForsReplay.slhdsa.fors.fors_pk_from_sig_loop1.body sig adrs logT k stride sd b ix e v l =
+    Program.fors.fors_pk_from_sig_loop1.body .arm sig adrs logT k stride sd b ix e v l
+  unfold ArmForsReplay.slhdsa.fors.fors_pk_from_sig_loop1.body Program.fors.fors_pk_from_sig_loop1.body
   split
   · split
     · rfl
-    · simp only [armPath,path,ne_eq,not_true_eq_false,ite_false,bind_tc_eq,Std.bind_assoc,lift,bind_ok]
-      simp only [Array.to_slice_mut]
-      repeat' (apply bindRight; intro x; try rcases x with ⟨_,_⟩)
-      rfl
+    · simp only [armPath,path,ne_eq,not_true_eq_false,ite_false,logStride logT stride hst]
+      rw [Std.bind_assoc, show lift (Array.to_slice_mut v) = ok (v.to_slice, v.from_slice) from rfl, bind_ok]
+      apply bindRight
+      rintro ⟨o,g⟩
+      cases o <;> simp only [bind_ok,lift,Array.to_slice_mut,address.Adrs.with_word2,Std.bind_assoc,uncurry] <;>
+        repeat' (apply bindRight; intro x; try (rcases x with ⟨_,_⟩))
   · rfl
-theorem x86TreeEq : @X86ForsReplay.slhdsa.fors.fors_batch_loop3 = @Program.fors.fors_batch_loop3 .x86 := by
-  funext N i z pk st st5 i1 i2 i3 i4 i5 i6 blocks start stop vals lvl cnt
-  unfold X86ForsReplay.slhdsa.fors.fors_batch_loop3 Program.fors.fors_batch_loop3
+
+theorem x86TreeEq : @X86ForsReplay.slhdsa.fors.fors_batch_loop2 = @Program.fors.fors_batch_loop2 .x86 := by
+  funext N i z seed i1 i2 i3 i4 i5 i6 blocks start stop vals lvl cnt
+  unfold X86ForsReplay.slhdsa.fors.fors_batch_loop2 Program.fors.fors_batch_loop2
   congr 1
   funext q
-  rcases q with ⟨b,s,e,v,l,c⟩
-  change X86ForsReplay.slhdsa.fors.fors_batch_loop3.body i z pk st st5 i1 i2 i3 i4 i5 i6 b s e v l c =
-    Program.fors.fors_batch_loop3.body .x86 i z pk st st5 i1 i2 i3 i4 i5 i6 b s e v l c
-  unfold X86ForsReplay.slhdsa.fors.fors_batch_loop3.body Program.fors.fors_batch_loop3.body
+  rcases q with ⟨sd,b,s,e,v,l,c⟩
+  change X86ForsReplay.slhdsa.fors.fors_batch_loop2.body i z i1 i2 i3 i4 i5 i6 sd b s e v l c =
+    Program.fors.fors_batch_loop2.body .x86 i z i1 i2 i3 i4 i5 i6 sd b s e v l c
+  unfold X86ForsReplay.slhdsa.fors.fors_batch_loop2.body Program.fors.fors_batch_loop2.body
   split
   · split
     · rfl
     · simp only [x86Tree,tree,ne_eq,not_true_eq_false,ite_false,bind_tc_eq,Std.bind_assoc]
-      repeat' (apply bindRight; intro x; try rcases x with ⟨_,_⟩)
+      apply bindRight; intro _; apply bindRight; intro _; repeat' (apply bindRight; intro x; rcases x with ⟨_,_⟩)
       rfl
   · rfl
 
-theorem x86PathEq : @X86ForsReplay.slhdsa.fors.fors_pk_from_sig_loop2 = @Program.fors.fors_pk_from_sig_loop2 .x86 := by
-  funext N sig pk st st5 adr a k blocks idx stop vals h
-  unfold X86ForsReplay.slhdsa.fors.fors_pk_from_sig_loop2 Program.fors.fors_pk_from_sig_loop2
+theorem x86PathEq {N : Usize} (sig : Slice U8) (seed : hash.Seed N) (adrs : address.Adrs) (logT : U32)
+    (k stride : Usize) (hst : stride.val = logT.val + 1) (blocks : Array (Array U8 64#usize) 35#usize)
+    (idx stop : Array U32 35#usize) (vals : Array (Array U8 N) 35#usize) (h : U32) :
+    X86ForsReplay.slhdsa.fors.fors_pk_from_sig_loop1 sig seed adrs logT k stride blocks idx stop vals h =
+      Program.fors.fors_pk_from_sig_loop1 .x86 sig seed adrs logT k stride blocks idx stop vals h := by
+  unfold X86ForsReplay.slhdsa.fors.fors_pk_from_sig_loop1 Program.fors.fors_pk_from_sig_loop1
   congr 1
   funext q
-  rcases q with ⟨b,indices,e,v,l⟩
-  change X86ForsReplay.slhdsa.fors.fors_pk_from_sig_loop2.body sig pk st st5 adr a k b indices e v l =
-    Program.fors.fors_pk_from_sig_loop2.body .x86 sig pk st st5 adr a k b indices e v l
-  unfold X86ForsReplay.slhdsa.fors.fors_pk_from_sig_loop2.body Program.fors.fors_pk_from_sig_loop2.body
+  rcases q with ⟨sd,b,ix,e,v,l⟩
+  change X86ForsReplay.slhdsa.fors.fors_pk_from_sig_loop1.body sig adrs logT k stride sd b ix e v l =
+    Program.fors.fors_pk_from_sig_loop1.body .x86 sig adrs logT k stride sd b ix e v l
+  unfold X86ForsReplay.slhdsa.fors.fors_pk_from_sig_loop1.body Program.fors.fors_pk_from_sig_loop1.body
   split
   · split
     · rfl
-    · simp only [x86Path,path,ne_eq,not_true_eq_false,ite_false,bind_tc_eq,Std.bind_assoc,lift,bind_ok]
-      simp only [Array.to_slice_mut]
-      repeat' (apply bindRight; intro x; try rcases x with ⟨_,_⟩)
-      rfl
+    · simp only [x86Path,path,ne_eq,not_true_eq_false,ite_false,logStride logT stride hst]
+      rw [Std.bind_assoc, show lift (Array.to_slice_mut v) = ok (v.to_slice, v.from_slice) from rfl, bind_ok]
+      apply bindRight
+      rintro ⟨o,g⟩
+      cases o <;> simp only [bind_ok,lift,Array.to_slice_mut,address.Adrs.with_word2,Std.bind_assoc,uncurry] <;>
+        repeat' (apply bindRight; intro x; try (rcases x with ⟨_,_⟩))
   · rfl
 end slhdsa.PlatformFors
 
 namespace slhdsa.PlatformFors
-abbrev armTreeLoop := @Program.fors.fors_batch_loop3 .arm
-abbrev x86TreeLoop := @Program.fors.fors_batch_loop3 .x86
-abbrev armPathLoop := @Program.fors.fors_pk_from_sig_loop2 .arm
-abbrev x86PathLoop := @Program.fors.fors_pk_from_sig_loop2 .x86
+abbrev armTreeLoop := @Program.fors.fors_batch_loop2 .arm
+abbrev x86TreeLoop := @Program.fors.fors_batch_loop2 .x86
+abbrev armPathLoop := @Program.fors.fors_pk_from_sig_loop1 .arm
+abbrev x86PathLoop := @Program.fors.fors_pk_from_sig_loop1 .x86
+
+theorem armPathLoopSpec {N : Usize} (p : params.Params) (hp : PN p N) (sig : Slice U8)
+    (seed : hash.Seed N) (hs : SeedOk seed)
+    (adrs : address.Adrs) (k : Usize) (hk : k.val = p.k.val) (stride : Usize)
+    (hst : stride.val = p.a.val + 1) (ind : List Nat)
+    (hsig : sig.length = p.k.val * (1 + p.a.val) * N.val)
+    (blocks : Array (Array U8 64#usize) 35#usize) (idx «end» : Array U32 35#usize)
+    (vals : Array (Array U8 N) 35#usize) (h : U32) (hh : h.val ≤ p.a.val)
+    (hinv : ∀ t, t < k.val →
+      bytes (vals.val[t]!).val =
+        (forsClimbAt (paramsS p) (bytes sig.val) (bytes seed.pk_seed.val) (adrsS adrs) ind t h.val).1 ∧
+      (idx.val[t]!).val =
+        (forsClimbAt (paramsS p) (bytes sig.val) (bytes seed.pk_seed.val) (adrsS adrs) ind t h.val).2 ∧
+      (idx.val[t]!).val = t * 2 ^ (p.a.val - h.val) + ind[t]! / 2 ^ h.val) :
+    armPathLoop sig seed adrs p.a k stride blocks idx «end» vals h ⦃ r =>
+      r.1 = seed ∧ ∀ t, t < k.val →
+        bytes (r.2.val[t]!).val =
+          (forsClimbAt (paramsS p) (bytes sig.val) (bytes seed.pk_seed.val) (adrsS adrs) ind t p.a.val).1 ⦄ := by
+  rw [armPathLoop, ← armPathEq sig seed adrs p.a k stride hst blocks idx «end» vals h]
+  exact ArmForsReplay.slhdsa.fors_pk_from_sig_loop1_spec p hp sig seed hs adrs k hk stride hst ind hsig blocks idx «end» vals h hh hinv
+
+theorem x86PathLoopSpec {N : Usize} (p : params.Params) (hp : PN p N) (sig : Slice U8)
+    (seed : hash.Seed N) (hs : SeedOk seed)
+    (adrs : address.Adrs) (k : Usize) (hk : k.val = p.k.val) (stride : Usize)
+    (hst : stride.val = p.a.val + 1) (ind : List Nat)
+    (hsig : sig.length = p.k.val * (1 + p.a.val) * N.val)
+    (blocks : Array (Array U8 64#usize) 35#usize) (idx «end» : Array U32 35#usize)
+    (vals : Array (Array U8 N) 35#usize) (h : U32) (hh : h.val ≤ p.a.val)
+    (hinv : ∀ t, t < k.val →
+      bytes (vals.val[t]!).val =
+        (forsClimbAt (paramsS p) (bytes sig.val) (bytes seed.pk_seed.val) (adrsS adrs) ind t h.val).1 ∧
+      (idx.val[t]!).val =
+        (forsClimbAt (paramsS p) (bytes sig.val) (bytes seed.pk_seed.val) (adrsS adrs) ind t h.val).2 ∧
+      (idx.val[t]!).val = t * 2 ^ (p.a.val - h.val) + ind[t]! / 2 ^ h.val) :
+    x86PathLoop sig seed adrs p.a k stride blocks idx «end» vals h ⦃ r =>
+      r.1 = seed ∧ ∀ t, t < k.val →
+        bytes (r.2.val[t]!).val =
+          (forsClimbAt (paramsS p) (bytes sig.val) (bytes seed.pk_seed.val) (adrsS adrs) ind t p.a.val).1 ⦄ := by
+  rw [x86PathLoop, ← x86PathEq sig seed adrs p.a k stride hst blocks idx «end» vals h]
+  exact X86ForsReplay.slhdsa.fors_pk_from_sig_loop1_spec p hp sig seed hs adrs k hk stride hst ind hsig blocks idx «end» vals h hh hinv
 end slhdsa.PlatformFors
 
 run_cmd liftTermElabM do
   for (ns,target) in [(`ArmForsReplay,"arm"), (`X86ForsReplay,"x86")] do
-    for (base,stem) in [("fors_batch_loop3","Tree"),("fors_pk_from_sig_loop2","Path")] do
-      let label := fun suffix => Name.str `slhdsa.PlatformFors (target ++ stem ++ suffix)
-      PlatformProof.transport (ns ++ Name.str `slhdsa (base ++ "_spec"))
-        (ns ++ Name.str `slhdsa.fors base) (label "Loop") (label "Eq") (label "LoopSpec")
+    let label := fun suffix => Name.str `slhdsa.PlatformFors (target ++ "Tree" ++ suffix)
+    PlatformProof.transport (ns ++ `slhdsa.fors_batch_loop2_spec)
+      (ns ++ `slhdsa.fors.fors_batch_loop2) (label "Loop") (label "Eq") (label "LoopSpec")
 
 #print axioms slhdsa.PlatformFors.armTreeLoopSpec
 #print axioms slhdsa.PlatformFors.armPathLoopSpec

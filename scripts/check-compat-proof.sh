@@ -1,6 +1,8 @@
 #!/bin/sh
 # Re-extract the adapter from its production crate, then verify the trait methods
 # against each feature build of the core. `--extract` only writes the translation.
+# The adapter is extracted with `hazmat`, a superset of the default build: it adds the
+# KAT entry points (`Core::sign_internal`, `Core::verify_internal`, `slh_*_internal`).
 set -eu
 cd "$(dirname "$0")/.."
 root=$PWD
@@ -20,7 +22,7 @@ trap 'rm -rf "$scratch"' EXIT
   --start-from '{impl core::convert::TryFrom for crate::signature_encoding::Signature}::try_from' \
   --start-from '{impl core::convert::TryFrom for crate::verifying_key::VerifyingKey}::try_from' \
   --start-from '{impl core::convert::TryFrom for crate::signing_key::SigningKey}::try_from' \
-  -- --locked)
+  -- --locked --features hazmat)
 "$root/.tools/aeneas/bin/aeneas" -backend lean -abort-on-error -no-progress-bar \
   -dest "$scratch" -split-files "$scratch/facade.llbc"
 for f in Types Funs; do

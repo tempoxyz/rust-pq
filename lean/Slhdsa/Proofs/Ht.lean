@@ -90,8 +90,15 @@ theorem htVerify_eq (p : Spec.Params) (m sig pk : Spec.Bytes) (t l : Nat) (root 
       (((List.range p.d).foldl (htVerifyStep p sig pk) (m, t, l)).1 == root) := by
   rfl
 
+theorem ht_leaf_bound (tree i3 i4 : U64) (n : Nat) (hn : n ≤ 9) (hi3 : i3.val = 2 ^ n - 1)
+    (hi4 : i4.val = (tree &&& i3).val) : i4.val ≤ U32.max := by
+  have hpow : 2 ^ n ≤ 2 ^ 9 := Nat.pow_le_pow_right (by decide) hn
+  have : tree.val % 2 ^ n < 2 ^ n := Nat.mod_lt _ (by positivity)
+  rw [hi4, ht_and_mask_val _ _ _ hi3]
+  simp [U32.max, U32.numBits]; omega
+
 theorem ht_verify_loop_spec {N : Usize} (p : params.Params) (hp : PN p N) (sig : Slice U8)
-    (seed : hash.Seed N) (hs : SeedOk seed) (xs : Usize) (m0 : Spec.Bytes)
+    (seed : hash.Seed N) (hs : SeedOk seed) (pk_root : Array U8 N) (xs : Usize) (m0 : Spec.Bytes)
     (node : Array U8 N) (tree : U64) (leaf : U32) (j : U32) (t0 l0 : Nat)
     (hxs : xs.val = (2 * N.val + 3 + p.hp.val) * N.val)
     (hxs' : xs.val = (paramsS p).xmssSigBytes)
@@ -99,10 +106,9 @@ theorem ht_verify_loop_spec {N : Usize} (p : params.Params) (hp : PN p N) (sig :
     (hinv : (bytes node.val, tree.val, leaf.val) =
       (List.range j.val).foldl (htVerifyStep (paramsS p) (bytes sig.val) (bytes seed.pk_seed.val))
         (m0, t0, l0)) :
-    ht.ht_verify_loop p sig seed xs node tree leaf j ⦃ r =>
-      ∃ t l, (bytes r.val, t, l) =
-        (List.range p.d.val).foldl (htVerifyStep (paramsS p) (bytes sig.val) (bytes seed.pk_seed.val))
-          (m0, t0, l0) ⦄ := by
+    ht.ht_verify_loop p sig seed pk_root xs node tree leaf j ⦃ b =>
+      b = (((List.range p.d.val).foldl (htVerifyStep (paramsS p) (bytes sig.val) (bytes seed.pk_seed.val))
+          (m0, t0, l0)).1 == bytes pk_root.val) ⦄ := by
   have hv := hp.valid
   have hd : p.d.val ≤ 22 := by simpa using hv.d_le
   have hhp : p.hp.val ≤ 9 := by simpa using hv.hp_le
@@ -124,44 +130,54 @@ theorem ht_verify_loop_spec {N : Usize} (p : params.Params) (hp : PN p N) (sig :
       have hb2 : j.val * xs.val + xs.val ≤ p.d.val * xs.val := by
         have : (j.val + 1) * xs.val ≤ p.d.val * xs.val := Nat.mul_le_mul_right _ (by omega)
         rw [Nat.add_mul] at this; omega
-      step
-      step
-      step
-      step
-      step
-      step
-      step
-      have hsl : s.length = (2 * N.val + 3 + p.hp.val) * N.val := by
-        rw [s_post1, i1_post, ← hxs]; omega
-      step with xmss_pk_from_sig_spec p hp leaf s node seed hs adrs hsl hl as ⟨node1, node1_post⟩
+      step as ⟨ a, a_post ⟩
+      step as ⟨ a1, a1_post ⟩
+      step as ⟨ adrs, adrs_post ⟩
+      step as ⟨ i, i_post ⟩
+      have hi : i.val = j.val := by rw [i_post]; scalar_tac
+      let* ⟨ off, off_post ⟩ ← Usize.mul_spec
+      let* ⟨ i1, i1_post ⟩ ← Usize.add_spec
+      rw [slice_get_range_some sig off i1 (by scalar_tac) (by scalar_tac)]
+      simp only [bind_ok]
+      have hsl : (Slice.from (sig.val.slice off.val i1.val) (by scalar_tac)).length =
+          (2 * N.val + 3 + p.hp.val) * N.val := by
+        simp only [Slice.length, Slice.from_val, List.slice, List.length_take, List.length_drop]
+        simp only [Slice.length] at h
+        rw [i1_post, off_post, hi, ← hxs]; omega
+      step with xmss_pk_from_sig_spec p hp leaf _ node seed hs adrs hsl hl as ⟨node1, node1_post⟩
       have hlt : p.hp.val < 64 := by omega
       step as ⟨i2, i2_post, i2_bv⟩
       have h2 : i2.val = 2 ^ p.hp.val := ht_shl_val i2 p.hp hhp i2_post
       have hpos : 0 < 2 ^ p.hp.val := by positivity
-      step as ⟨i3, i3_post⟩
+      let* ⟨ i3, i3_post, _ ⟩ ← U64.sub_spec
       step as ⟨i4, i4_post⟩
-      step as ⟨leaf1, leaf1_post⟩
-      step as ⟨tree1, tree1_post, tree1_bv⟩
-      step as ⟨j1, j1_post⟩
-      have h5 : leaf1.val = tree.val % 2 ^ p.hp.val := by
-        rw [leaf1_post]
-        exact ht_leaf_val tree i3 i4 p.hp hhp (by omega) i4_post
+      rw [core.convert.num.TryFromU32U64.try_from.eq_def,
+        tryFromUScalar_ok .U32 i4 (by simpa using ht_leaf_bound tree i3 i4 p.hp.val hhp (by omega) i4_post)]
+      simp only [bind_ok, result_expect_Ok]
+      let* ⟨ tree1, tree1_post, _ ⟩ ← U64.ShiftRight_spec
+      let* ⟨ j1, j1_post ⟩ ← U32.add_spec
+      have h5 : (UScalar.cast UScalarTy.U32 i4).val = tree.val % 2 ^ p.hp.val :=
+        ht_leaf_val tree i3 i4 p.hp hhp (by omega) i4_post
       refine ⟨by scalar_tac, ?_, ?_, by scalar_tac⟩
       · rw [h5]; exact Nat.mod_lt _ (by positivity)
       · rw [j1_post, List.range_succ, List.foldl_append, ← hinv]
         simp only [List.foldl_cons, List.foldl_nil, htVerifyStep]
-        have hs' : bytes s.val = List.take (paramsS p).xmssSigBytes
+        have hs' : bytes (sig.val.slice off.val i1.val) = List.take (paramsS p).xmssSigBytes
             (List.drop (j.val * (paramsS p).xmssSigBytes) (bytes sig.val)) := by
-          rw [s_post, ← hxs']
-          simp [List.slice, i1_post, off_post, i_post]
+          rw [← hxs']
+          simp [List.slice, i1_post, off_post, hi]
         have ha : adrsS adrs = { Spec.Adrs.zero with layer := j.val, tree := tree.val } := by
           simp [adrsS, adrs_post, a1_post, a_post, Spec.Adrs.zero]
         simp only [paramsS_hp]
-        rw [node1_post, hs', ha, h5, tree1_post]
+        rw [node1_post, Slice.from_val, hs', ha, h5, tree1_post]
     · simp only [hjd, ite_false]
       have : j.val = p.d.val := by scalar_tac
-      simp only [WP.spec_ok]
-      exact ⟨_, _, by rw [← this]; exact hinv⟩
+      step as ⟨ b, b_post ⟩
+      rw [← this, ← hinv, b_post]
+      by_cases hn : node.val = pk_root.val
+      · simp [hn]
+      · have : bytes node.val ≠ bytes pk_root.val := fun hb => hn (ht_bytes_injective hb)
+        simp [hn, this]
   · exact ⟨hj, hl, hinv⟩
 
 @[step]
@@ -176,16 +192,10 @@ theorem ht_verify_spec {N : Usize} (p : params.Params) (hp : PN p N) (m : Array 
   unfold ht.ht_verify
   let* ⟨xs, hxs, hxs'⟩ ← xmss_sig_bytes_spec p hv
   have hxs2 : xs.val = (2 * N.val + 3 + p.hp.val) * N.val := by rw [hxs, hp.n_eq]
-  let* ⟨node1, t, l, hnode1⟩ ← ht_verify_loop_spec p hp sig seed hs xs (bytes m.val) m idx_tree idx_leaf
-    0#u32 idx_tree.val idx_leaf.val hxs2 hxs' (by rw [h, hxs2]) (by simp) hl (by simp)
-  step*
-  rw [htVerify_eq]
-  simp only [paramsS_d]
-  rw [← hnode1, b_post]
-  by_cases hn : node1.val = pk_root.val
-  · simp [hn]
-  · have : bytes node1.val ≠ bytes pk_root.val := fun hb => hn (ht_bytes_injective hb)
-    simp [hn, this]
+  apply WP.spec_mono (ht_verify_loop_spec p hp sig seed hs pk_root xs (bytes m.val) m idx_tree idx_leaf
+    0#u32 idx_tree.val idx_leaf.val hxs2 hxs' (by rw [h, hxs2]) (by simp) hl (by simp))
+  intro b hb
+  rw [hb, htVerify_eq, paramsS_d]
 
 /-- One layer of `Spec.htSign`. -/
 def htSignStep (p : Spec.Params) (sk pk : Spec.Bytes) (st : Spec.Bytes × Spec.Bytes × Nat × Nat)
@@ -284,14 +294,15 @@ theorem ht_sign_loop_spec {N : Usize} (p : params.Params) (hp : PN p N) (sk : Ar
       step as ⟨i, i_post, i_bv⟩
       have h2 : i.val = 2 ^ p.hp.val := ht_shl_val i p.hp hhp i_post
       have hpos : 0 < 2 ^ p.hp.val := by positivity
-      step as ⟨i1, i1_post⟩
+      let* ⟨ i1, i1_post, _ ⟩ ← U64.sub_spec
       step as ⟨i2, i2_post⟩
-      step as ⟨leaf1, leaf1_post⟩
-      step as ⟨tree1, tree1_post, tree1_bv⟩
-      step as ⟨j1, j1_post⟩
-      have h5 : leaf1.val = tree.val % 2 ^ p.hp.val := by
-        rw [leaf1_post]
-        exact ht_leaf_val tree i1 i2 p.hp hhp (by omega) i2_post
+      rw [core.convert.num.TryFromU32U64.try_from.eq_def,
+        tryFromUScalar_ok .U32 i2 (by simpa using ht_leaf_bound tree i1 i2 p.hp.val hhp (by omega) i2_post)]
+      simp only [bind_ok, result_expect_Ok]
+      let* ⟨ tree1, tree1_post, _ ⟩ ← U64.ShiftRight_spec
+      let* ⟨ j1, j1_post ⟩ ← U32.add_spec
+      have h5 : (UScalar.cast UScalarTy.U32 i2).val = tree.val % 2 ^ p.hp.val :=
+        ht_leaf_val tree i1 i2 p.hp hhp (by omega) i2_post
       have ha : adrsS adrs = { Spec.Adrs.zero with layer := j.val, tree := tree.val } := by
         simp [adrsS, adrs_post, a1_post, a_post, Spec.Adrs.zero]
       refine ⟨by scalar_tac, ?_, ?_, ?_, by scalar_tac⟩

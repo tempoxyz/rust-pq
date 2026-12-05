@@ -9,13 +9,20 @@ description = "SLH-DSA with SHA-2 and SHAKE (FIPS 205, all twelve parameter sets
 name = "slhdsa"
 
 [features]
+# Public low-level modules (`slh`, `wots`, `fors`, `sha256`, ...) and FIPS 205's
+# internal functions (`slh_sign_internal`, `slh_verify_internal`,
+# `slh_keygen_internal`): no context string and no domain separation. For test
+# vectors, benchmarks and the proof tooling; do not enable in applications.
+hazmat = []
+# HashSLH-DSA, FIPS 205 pre-hash signing and verification (Algorithms 23, 25).
+prehash = []
 # Opt-in, off by default: compute SHA-256 with the ARMv8 SHA-256 instructions
 # and SHA-512 with the ARMv8.2 SHA-512 instructions, each when the CPU has
 # them (tested separately at run time; AArch64; a no-op elsewhere). Adds the
 # Arm `unsafe` code (modules `sha256::hw` and `sha512::hw`).
 hw-sha2 = []
 # Multi-platform tree and message kernels. The Lean proofs cover the default and hw-sha2 configurations.
-platform-sha2 = ["hw-sha2", "dep:sha2-platform", "dep:cpufeatures"]
+platform-sha2 = ["hw-sha2", "prehash", "dep:zeroize", "dep:sha2-platform", "dep:cpufeatures"]
 
 # Use hosted CPU workers for independent signature subtrees.
 parallel = ["platform-sha2", "dep:zeroize"]
@@ -30,7 +37,34 @@ sha2-platform = { package = "sha2", version = "0.11", default-features = false, 
 [target.'cfg(all(target_arch = "aarch64", target_endian = "little"))'.dependencies]
 sha2-platform = { package = "sha2", version = "0.11", default-features = false, optional = true }
 
+[lints.clippy]
+# Enforced on every feature set and target by scripts/clippy.py (run by scripts/check.sh).
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+# Panics, overflow and truncation. The opt-in backends (`hw-sha2`, `prehash`,
+# `platform-sha2`, `parallel`) are not yet converted: their module declarations
+# carry an explicit `allow` saying so. Test, bench and example crates opt out of
+# the panic group at their top (a panic is how they report failure).
+# `expect` is allowed for preconditions the callers guarantee (and the Lean
+# proofs check): its message states the precondition. `unwrap` is not.
+# Overflow freedom of the default and `hw-sha2` code is proved in Lean
+# (Aeneas extracts `+`, `-`, `*` as overflow-checked and the headline
+# theorems prove `ok`); data-valued arithmetic uses `checked_*().expect(...)`.
+indexing_slicing = "deny"
+unwrap_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+undocumented_unsafe_blocks = "deny"
+cast_lossless = "deny"
+# The SHAKE family compiles the generic modules (`slh.rs`, `xmss.rs`, ...) a
+# second time with its own hash backend (`src/shake/mod.rs`, `#[path]`).
+duplicate_mod = "allow"
+
 [dev-dependencies]
+# The tests and benchmarks use the low-level modules.
+slhdsa = { path = ".", features = ["hazmat"] }
 serde_json = "1"
 hex = "0.4"
 sha2 = { version = "0.10", features = ["compress"] }

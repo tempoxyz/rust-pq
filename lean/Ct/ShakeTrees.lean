@@ -72,6 +72,7 @@ set_option maxHeartbeats 1000000
          ct_facts
          refine ih _ ?_ _ _ rfl
          simp_all; omega)
+      | (ct_facts; simp_all)
 
 /-- `fors_node`, by strong induction on the height. -/
 @[ct_rel] theorem fors_node {N : Usize} (sk sk' : Array U8 N) (i z : U32)
@@ -87,6 +88,7 @@ set_option maxHeartbeats 1000000
          ct_facts
          refine ih _ ?_ _ _ rfl
          simp_all; omega)
+      | (ct_facts; simp_all)
 
 theorem climb_loop_body {N : Usize} (auth auth' : Slice U8) (first : Usize) (height : U32)
     (seed seed' : Array U8 N) (adrs : slhdsa.address.Adrs) (node node' : Array U8 N)
@@ -225,6 +227,6 @@ set_option maxHeartbeats 1000000 in
     Rel (shake.api.public_key N sk pk) (shake.api.public_key N sk' pk') (fun a b => a.length = b.length) := by
   unfold shake.api.public_key
   ct_steps
-  ct_side
+  all_goals (ct_clean; ct_facts; ct_facts_get; simp_all)
 
 end Ct.Shake

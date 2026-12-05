@@ -26,63 +26,101 @@ noncomputable section
 namespace TreeRust
 
 /-- [slhdsa::address::{slhdsa::address::Adrs}::with_word3]:
-    Source: 'src/address.rs', lines 63:4-65:5
+    Source: 'src/address.rs', lines 75:4-77:5
     Visibility: public -/
 def address.Adrs.with_word3
   (self : address.Adrs) (word3 : Std.U32) : Result address.Adrs := do
   ok { self with word3 }
 
 /-- [slhdsa::address::{slhdsa::address::Adrs}::compress]:
-    Source: 'src/address.rs', lines 83:4-112:5
+    Source: 'src/address.rs', lines 104:4-119:5
     Visibility: public -/
 def address.Adrs.compress
   (self : address.Adrs) : Result (Array Std.U8 22#usize) := do
-  let i ← lift (UScalar.cast .U8 self.layer)
-  let i1 ← self.tree >>> 56#i32
-  let i2 ← lift (UScalar.cast .U8 i1)
-  let i3 ← self.tree >>> 48#i32
-  let i4 ← lift (UScalar.cast .U8 i3)
-  let i5 ← self.tree >>> 40#i32
-  let i6 ← lift (UScalar.cast .U8 i5)
-  let i7 ← self.tree >>> 32#i32
-  let i8 ← lift (UScalar.cast .U8 i7)
-  let i9 ← self.tree >>> 24#i32
-  let i10 ← lift (UScalar.cast .U8 i9)
-  let i11 ← self.tree >>> 16#i32
-  let i12 ← lift (UScalar.cast .U8 i11)
-  let i13 ← self.tree >>> 8#i32
-  let i14 ← lift (UScalar.cast .U8 i13)
-  let i15 ← lift (UScalar.cast .U8 self.tree)
-  let i16 ← lift (UScalar.cast .U8 self.typ)
-  let i17 ← self.keypair >>> 24#i32
-  let i18 ← lift (UScalar.cast .U8 i17)
-  let i19 ← self.keypair >>> 16#i32
-  let i20 ← lift (UScalar.cast .U8 i19)
-  let i21 ← self.keypair >>> 8#i32
-  let i22 ← lift (UScalar.cast .U8 i21)
-  let i23 ← lift (UScalar.cast .U8 self.keypair)
-  let i24 ← self.word2 >>> 24#i32
-  let i25 ← lift (UScalar.cast .U8 i24)
-  let i26 ← self.word2 >>> 16#i32
-  let i27 ← lift (UScalar.cast .U8 i26)
-  let i28 ← self.word2 >>> 8#i32
-  let i29 ← lift (UScalar.cast .U8 i28)
-  let i30 ← lift (UScalar.cast .U8 self.word2)
-  let i31 ← self.word3 >>> 24#i32
-  let i32 ← lift (UScalar.cast .U8 i31)
-  let i33 ← self.word3 >>> 16#i32
-  let i34 ← lift (UScalar.cast .U8 i33)
-  let i35 ← self.word3 >>> 8#i32
-  let i36 ← lift (UScalar.cast .U8 i35)
-  let i37 ← lift (UScalar.cast .U8 self.word3)
+  let layer ← lift (core.num.U32.to_be_bytes self.layer)
+  let tree ← lift (core.num.U64.to_be_bytes self.tree)
+  let typ ← lift (core.num.U32.to_be_bytes self.typ)
+  let kp ← lift (core.num.U32.to_be_bytes self.keypair)
+  let w2 ← lift (core.num.U32.to_be_bytes self.word2)
+  let w3 ← lift (core.num.U32.to_be_bytes self.word3)
+  let i ← Array.index_usize layer 3#usize
+  let i1 ← Array.index_usize tree 0#usize
+  let i2 ← Array.index_usize tree 1#usize
+  let i3 ← Array.index_usize tree 2#usize
+  let i4 ← Array.index_usize tree 3#usize
+  let i5 ← Array.index_usize tree 4#usize
+  let i6 ← Array.index_usize tree 5#usize
+  let i7 ← Array.index_usize tree 6#usize
+  let i8 ← Array.index_usize tree 7#usize
+  let i9 ← Array.index_usize typ 3#usize
+  let i10 ← Array.index_usize kp 0#usize
+  let i11 ← Array.index_usize kp 1#usize
+  let i12 ← Array.index_usize kp 2#usize
+  let i13 ← Array.index_usize kp 3#usize
+  let i14 ← Array.index_usize w2 0#usize
+  let i15 ← Array.index_usize w2 1#usize
+  let i16 ← Array.index_usize w2 2#usize
+  let i17 ← Array.index_usize w2 3#usize
+  let i18 ← Array.index_usize w3 0#usize
+  let i19 ← Array.index_usize w3 1#usize
+  let i20 ← Array.index_usize w3 2#usize
+  let i21 ← Array.index_usize w3 3#usize
   ok
     (Array.make 22#usize [
-      i, i2, i4, i6, i8, i10, i12, i14, i15, i16, i18, i20, i22, i23, i25, i27,
-      i29, i30, i32, i34, i36, i37
+      i, i1, i2, i3, i4, i5, i6, i7, i8, i9, i10, i11, i12, i13, i14, i15, i16,
+      i17, i18, i19, i20, i21
       ])
 
+/-- [slhdsa::util::set_byte]:
+    Source: 'src/util.rs', lines 83:0-88:1
+    Visibility: public -/
+def util.set_byte
+  (dst : Slice Std.U8) (i : Std.Usize) (v : Std.U8) :
+  Result (Slice Std.U8)
+  := do
+  let i1 := Slice.len dst
+  massert (i < i1)
+  let (o, get_mut_back) ←
+    core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U8) dst
+      i
+  match o with
+  | none => ok (get_mut_back none)
+  | some _ => ok (get_mut_back (some v))
+
+/-- [slhdsa::util::copy_at]:
+    Source: 'src/util.rs', lines 68:0-74:1
+    Visibility: public -/
+def util.copy_at
+  (dst : Slice Std.U8) (lo : Std.Usize) (src : Slice Std.U8) :
+  Result (Slice Std.U8)
+  := do
+  let i := Slice.len src
+  let hi ← lo + i
+  let i1 := Slice.len dst
+  massert (hi <= i1)
+  let (o, get_mut_back) ←
+    core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+      Std.U8) dst { start := lo, «end» := hi }
+  match o with
+  | none => ok (get_mut_back none)
+  | some d =>
+    let d1 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 d src
+    ok (get_mut_back (some d1))
+
+/-- [slhdsa::hash::bit_len]:
+    Source: 'src/hash.rs', lines 154:0-156:1 -/
+def hash.bit_len (bytes : Std.Usize) : Result (Array Std.U8 2#usize) := do
+  let o ← lift (Usize.checked_mul bytes 8#usize)
+  let i ←
+    core.option.Option.expect o (toStr "a padded message is under 8192 bytes")
+  let r ← core.convert.num.ptr_try_from_impls.TryFromU16Usize.try_from i
+  let i1 ←
+    core.result.Result.expect core.num.error.DebugTryFromIntError r (toStr
+      "a padded message is under 8192 bytes")
+  ok (core.num.U16.to_be_bytes i1)
+
 /-- [slhdsa::hash::pair_block]:
-    Source: 'src/hash.rs', lines 121:0-131:1
+    Source: 'src/hash.rs', lines 132:0-142:1
     Visibility: public -/
 def hash.pair_block
   {N : Std.Usize} (adrs : address.Adrs) (left : Array Std.U8 N)
@@ -98,35 +136,29 @@ def hash.pair_block
   let s1 ← lift (Array.to_slice a)
   let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
   let blk1 := index_mut_back s2
-  let i ← 22#usize + N
-  let (s3, index_mut_back1) ←
-    core.array.Array.index_mut (core.ops.index.IndexMutSlice
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) blk1
-      { start := 22#usize, «end» := i }
+  let (s3, to_slice_mut_back) ← lift (Array.to_slice_mut blk1)
   let s4 ← lift (Array.to_slice left)
-  let s5 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s3 s4
-  let blk2 := index_mut_back1 s5
-  let i1 ← 2#usize * N
-  let i2 ← 22#usize + i1
-  let (s6, index_mut_back2) ←
-    core.array.Array.index_mut (core.ops.index.IndexMutSlice
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) blk2
-      { start := i, «end» := i2 }
+  let s5 ← util.copy_at s3 22#usize s4
+  let blk2 := to_slice_mut_back s5
+  let (s6, to_slice_mut_back1) ← lift (Array.to_slice_mut blk2)
+  let i ← N + 22#usize
   let s7 ← lift (Array.to_slice right)
-  let s8 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s6 s7
-  let i3 ← 22#usize + i1
-  let blk3 := index_mut_back2 s8
-  let blk4 ← Array.update blk3 i3 128#u8
-  let i4 ← 86#usize + i1
-  let bits ← i4 * 8#usize
-  let i5 ← bits >>> 8#i32
-  let i6 ← lift (UScalar.cast .U8 i5)
-  let blk5 ← Array.update blk4 62#usize i6
-  let i7 ← lift (UScalar.cast .U8 bits)
-  Array.update blk5 63#usize i7
+  let s8 ← util.copy_at s6 i s7
+  let blk3 := to_slice_mut_back1 s8
+  let (s9, to_slice_mut_back2) ← lift (Array.to_slice_mut blk3)
+  let i1 ← 2#usize * N
+  let i2 ← i1 + 22#usize
+  let s10 ← util.set_byte s9 i2 128#u8
+  let i3 ← i1 + 86#usize
+  let bits ← hash.bit_len i3
+  let i4 ← Array.index_usize bits 0#usize
+  let blk4 := to_slice_mut_back2 s10
+  let blk5 ← Array.update blk4 62#usize i4
+  let i5 ← Array.index_usize bits 1#usize
+  Array.update blk5 63#usize i5
 
 /-- [slhdsa::sha256::K]
-    Source: 'src/sha256.rs', lines 7:0-16:2 -/
+    Source: 'src/sha256.rs', lines 8:0-17:2 -/
 @[global_simps, irreducible]
 def sha256.K : Array Std.U32 64#usize :=
   Array.make 64#usize [
@@ -462,7 +494,7 @@ def sha256.x86.avx512.fors_parents
     «prefix» lanes children swap
 
 /-- [slhdsa::sha256::x86::fors_parents]:
-    Source: 'src/sha256/x86.rs', lines 215:0-229:1 -/
+    Source: 'src/sha256/x86.rs', lines 217:0-231:1 -/
 def sha256.x86.fors_parents
   {N : Std.Usize} (state : Array Std.U32 8#usize) (adrs : address.Adrs)
   (first : Std.U32) (values : Slice (Array Std.U8 N)) (count : Std.Usize) :

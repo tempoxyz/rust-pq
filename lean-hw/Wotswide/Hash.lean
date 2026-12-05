@@ -25,41 +25,40 @@ theorem thash_eq {N : Usize} (seed : WotsWideRust.hash.Seed N) (a : WotsWideRust
   have fill2 : WotsWideRust.hash.thash_values_loop2 = hash.thash_values_loop2 := rfl
   have trunc : WotsWideRust.hash.trunc = hash.trunc := rfl
   have trunc512 : WotsWideRust.hash.trunc512 = hash.trunc512 := rfl
+  have setByte : WotsWideRust.util.set_byte = _root_.slhdsa.util.set_byte := rfl
+  have bitLen : WotsWideRust.hash.bit_len = hash.bit_len := rfl
   unfold WotsWideRust.hash.thash_values hash.thash_values
-  rw [adr,fill0,fill2,trunc,trunc512]
+  rw [adr,fill0,fill2,trunc,trunc512,setByte,bitLen]
   rcases width with h|h|h
   · have w : N = 16#usize := UScalar.eq_of_val_eq h
     subst N
     have l : b.len = 35#usize := UScalar.eq_of_val_eq (by simpa using size)
     have calcLen : (16#usize * 35#usize) = ok 560#usize := mulExact _ _ _ rfl
-    have calcMsg : (22#usize + 560#usize) = ok 582#usize := addExact _ _ _ rfl
-    have pad : (582#usize + 9#usize) = ok 591#usize := addExact _ _ _ rfl
-    have align : (591#usize + 63#usize) = ok 654#usize := addExact _ _ _ rfl
+    have calcMsg : (560#usize + 22#usize) = ok 582#usize := addExact _ _ _ rfl
+    have align : (582#usize + 72#usize) = ok 654#usize := addExact _ _ _ rfl
     have div : (654#usize / 64#usize) = ok 10#usize := by rfl
     have mul : (10#usize * 64#usize) = ok 640#usize := mulExact _ _ _ rfl
-    simp only [l,calcLen,calcMsg,pad,align,div,mul,bind_ok,ite_true,coreSeed,
+    simp only [l,calcLen,calcMsg,align,div,mul,bind_ok,ite_true,coreSeed,
       same256 _ 640#usize _ (by decide) (by decide)]
   · have w : N = 24#usize := UScalar.eq_of_val_eq h
     subst N
     have l : b.len = 51#usize := UScalar.eq_of_val_eq (by simpa using size)
     have calcLen : (24#usize * 51#usize) = ok 1224#usize := mulExact _ _ _ rfl
-    have calcMsg : (22#usize + 1224#usize) = ok 1246#usize := addExact _ _ _ rfl
-    have pad : (1246#usize + 17#usize) = ok 1263#usize := addExact _ _ _ rfl
-    have align : (1263#usize + 127#usize) = ok 1390#usize := addExact _ _ _ rfl
+    have calcMsg : (1224#usize + 22#usize) = ok 1246#usize := addExact _ _ _ rfl
+    have align : (1246#usize + 144#usize) = ok 1390#usize := addExact _ _ _ rfl
     have div : (1390#usize / 128#usize) = ok 10#usize := by rfl
     have mul : (10#usize * 128#usize) = ok 1280#usize := mulExact _ _ _ rfl
-    simp only [l,calcLen,calcMsg,pad,align,div,mul,bind_ok,show 24#usize ≠ 16#usize by decide,ite_false,coreSeed,
+    simp only [l,calcLen,calcMsg,align,div,mul,bind_ok,show 24#usize ≠ 16#usize by decide,ite_false,coreSeed,
       same512 _ 1280#usize _ (by decide) (by decide)]
   · have w : N = 32#usize := UScalar.eq_of_val_eq h
     subst N
     have l : b.len = 67#usize := UScalar.eq_of_val_eq (by simpa using size)
     have calcLen : (32#usize * 67#usize) = ok 2144#usize := mulExact _ _ _ rfl
-    have calcMsg : (22#usize + 2144#usize) = ok 2166#usize := addExact _ _ _ rfl
-    have pad : (2166#usize + 17#usize) = ok 2183#usize := addExact _ _ _ rfl
-    have align : (2183#usize + 127#usize) = ok 2310#usize := addExact _ _ _ rfl
+    have calcMsg : (2144#usize + 22#usize) = ok 2166#usize := addExact _ _ _ rfl
+    have align : (2166#usize + 144#usize) = ok 2310#usize := addExact _ _ _ rfl
     have div : (2310#usize / 128#usize) = ok 18#usize := by rfl
     have mul : (18#usize * 128#usize) = ok 2304#usize := mulExact _ _ _ rfl
-    simp only [l,calcLen,calcMsg,pad,align,div,mul,bind_ok,show 32#usize ≠ 16#usize by decide,ite_false,coreSeed,
+    simp only [l,calcLen,calcMsg,align,div,mul,bind_ok,show 32#usize ≠ 16#usize by decide,ite_false,coreSeed,
       same512 _ 2304#usize _ (by decide) (by decide)]
 
 end slhdsa.X86.Wots.Wide

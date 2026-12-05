@@ -4,9 +4,17 @@ use alloc::vec::Vec;
 use crate::address::Adrs;
 use super::hash::Seed;
 use crate::params::Params;
+
 use super::xmss::{xmss_pk_from_sig, xmss_sign};
 
 /// Algorithm 12, `ht_sign`.
+///
+/// # Panics
+///
+/// Only if `p` is not one of the FIPS 205 parameter sets: an index
+/// bound stated in an `expect` would fail. The Lean proofs show it
+/// holds for every set.
+#[must_use]
 pub fn ht_sign<const N: usize>(
     p: &Params,
     m: &[u8; N],
@@ -25,7 +33,7 @@ pub fn ht_sign<const N: usize>(
         let s = xmss_sign::<N>(p, &root, sk_seed, leaf, seed, adrs);
         root = next_message(p, j, leaf, &s, &root, seed, adrs);
         sig.extend_from_slice(&s);
-        leaf = (tree & ((1u64 << p.hp) - 1)) as u32;
+        leaf = u32::try_from(tree & ((1u64 << p.hp) - 1)).expect("the leaf index is below 2^hp <= 2^9");
         tree >>= p.hp;
         j += 1;
     }
@@ -44,6 +52,13 @@ fn next_message<const N: usize>(
 }
 
 /// Algorithm 13, `ht_verify`. `sig` holds `d` XMSS signatures.
+///
+/// # Panics
+///
+/// Only if `p` is not one of the FIPS 205 parameter sets: an index
+/// bound stated in an `expect` would fail. The Lean proofs show it
+/// holds for every set.
+#[must_use]
 pub fn ht_verify<const N: usize>(
     p: &Params,
     m: &[u8; N],
@@ -60,9 +75,12 @@ pub fn ht_verify<const N: usize>(
     let mut j: u32 = 0;
     while j < p.d {
         let adrs = Adrs::new().with_layer(j).with_tree(tree);
-        let off = j as usize * xs;
-        node = xmss_pk_from_sig::<N>(p, leaf, &sig[off..off + xs], &node, seed, adrs);
-        leaf = (tree & ((1u64 << p.hp) - 1)) as u32;
+        let off = (j as usize) * xs;
+        let Some(layer) = sig.get(off..off + xs) else {
+            return false;
+        };
+        node = xmss_pk_from_sig::<N>(p, leaf, layer, &node, seed, adrs);
+        leaf = u32::try_from(tree & ((1u64 << p.hp) - 1)).expect("the leaf index is below 2^hp <= 2^9");
         tree >>= p.hp;
         j += 1;
     }

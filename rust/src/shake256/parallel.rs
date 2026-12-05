@@ -89,7 +89,7 @@ macro_rules! permutation {
             for &rc in &RC {
                 a = unsafe { round(a, rc) };
             }
-            *words = unsafe { core::mem::transmute(a) };
+            *words = unsafe { core::mem::transmute::<[V; 25], [[u64; 8]; 25]>(a) };
         }
     };
 }
@@ -543,9 +543,10 @@ mod mixed {
         }
     }
     macro_rules! xor3 {
-        ($a:expr, $b:expr, $c:expr) => {
-            unsafe { xor3($a, $b, $c) }
-        };
+        ($a:expr, $b:expr, $c:expr) => {{
+            let (a, b, c) = ($a, $b, $c);
+            unsafe { xor3(a, b, c) }
+        }};
     }
     #[inline]
     #[target_feature(enable = "neon")]

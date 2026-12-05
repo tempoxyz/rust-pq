@@ -63,6 +63,8 @@ private theorem digest_seg_spec (N : Usize) (s : slhdsa.shake256.Sponge) (x : Sp
   let* ⟨ s, hs ⟩ ← empty_spec
   let* ⟨ s1, h1 ⟩ ← append_spec s _ hs
   let* ⟨ s2, h2 ⟩ ← append_spec s1 _ h1
+  rw [try_from_u8_usize_ok _ (by simp [U8.max, U8.numBits]; scalar_tac)]
+  simp only [bind_ok, result_expect_Ok]
   let* ⟨ s3, h3 ⟩ ← append_spec s2 _ h2
   let* ⟨ s4, h4 ⟩ ← append_spec s3 _ h3
   let* ⟨ s5, h5 ⟩ ← append_spec s4 _ h4
@@ -115,6 +117,8 @@ theorem prf_msg_ctx_eq_contiguous {N : Usize} (sk_prf opt_rand : Array U8 N)
   let* ⟨ s1, h1 ⟩ ← append_spec s _ hs
   let* ⟨ s2, h2 ⟩ ← append_spec s1 _ h1
   let* ⟨ s3, h3 ⟩ ← append_spec s2 _ h2
+  rw [try_from_u8_usize_ok _ (by simp [U8.max, U8.numBits]; scalar_tac)]
+  simp only [bind_ok, result_expect_Ok]
   let* ⟨ s4, h4 ⟩ ← append_spec s3 _ h3
   let* ⟨ s5, h5 ⟩ ← append_spec s4 _ h4
   let* ⟨ s6, h6 ⟩ ← append_spec s5 _ h5

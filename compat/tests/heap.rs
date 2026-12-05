@@ -11,6 +11,19 @@
 //! Controls: copying the private key into a `Vec` and dropping it, and an
 //! HMAC that builds its key block and inner digest in `Vec`s, must both be
 //! caught, the second for the inner digest in particular.
+#![allow(
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    clippy::as_conversions,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::too_many_lines,
+    reason = "test code: a panic is a failed test"
+)]
 
 use slh_dsa::{ParameterSet, SigningKey};
 use std::alloc::{GlobalAlloc, Layout, System};
@@ -47,11 +60,13 @@ struct Watching;
 // block being freed is only read, while it is still allocated.
 unsafe impl GlobalAlloc for Watching {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        // SAFETY: forwarded unchanged.
         unsafe { System.alloc(layout) }
     }
 
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
         if WATCHING.load(Ordering::Relaxed) && layout.size() >= LEN {
+            // SAFETY: `ptr` is a live block of `layout.size()` bytes until the call below.
             let block = unsafe { std::slice::from_raw_parts(ptr, layout.size()) };
             for (pattern, count) in WANTED.iter().zip(FOUND.iter()) {
                 let mut want = [0u8; LEN];
@@ -63,6 +78,7 @@ unsafe impl GlobalAlloc for Watching {
                 }
             }
         }
+        // SAFETY: forwarded unchanged.
         unsafe { System.dealloc(ptr, layout) }
     }
     // `realloc` is the default: allocate, copy, and free the old block
@@ -131,7 +147,7 @@ fn first(bytes: &[u8]) -> [u8; LEN] {
 }
 
 fn check<P: ParameterSet>(name: &str, n: usize) {
-    let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let _one = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut seeds = vec![0u8; 3 * n];
     for (i, b) in seeds.iter_mut().enumerate() {
         *b = (i as u8).wrapping_mul(0x65).wrapping_add(0x11 + n as u8);

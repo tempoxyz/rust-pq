@@ -40,6 +40,12 @@ upstream commits, dropped once upstreamed, or cherry-picked cleanly:
    `ChunksExactMut::into_remainder`, `IntoIterator` for `&mut [T]`, `&Vec<T>`,
    and `&mut Vec<T>`, and `DoubleEndedIterator` for `RangeInclusive`,
    `slice::Iter`, `Chunks`, and `ChunksExact`.
+9. `0009-fix-lean-rename-locals-that-shadow-a-type-namespace.patch` —
+   Lean-only renaming of a local variable whose name equals the leading
+   namespace of an extracted type (`src/extract/ExtractBase.ml`). A Rust
+   parameter `family: HashFamily` in the `family` module otherwise shadows that
+   namespace, and `family.HashFamily.Sha2` stops elaborating; the local becomes
+   `family1`.
 
 ### Remaining Aeneas trait-level boundary
 

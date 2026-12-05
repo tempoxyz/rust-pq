@@ -51,7 +51,7 @@ fn rho<const DIAG: bool, const I: usize>(x: V, d: V) -> V {
         }
     });
     _mm512_rolv_epi64(_mm512_xor_si512(x, d), unsafe {
-        core::mem::transmute(rotations)
+        core::mem::transmute::<[u64; 8], __m512i>(rotations)
     })
 }
 

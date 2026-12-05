@@ -9,11 +9,11 @@ open Spec slh_dsa
 set_option maxRecDepth 8192
 attribute [local irreducible] slhSign slhVerify slhKeygenInternal
 
-abbrev Core {P : Type} (sk vk sig : Usize) :=
-  slh_dsa.params.Core P (Array U8 sk) (Array U8 vk) (Array U8 sig)
+abbrev Core {P : Type} (sk vk sig rnd : Usize) :=
+  slh_dsa.params.Core P (Array U8 sk) (Array U8 vk) (Array U8 sig) (Array U8 rnd)
 
 section
-variable {P : Type} {sk vk sig : Usize} (C : @Core P sk vk sig) (p : Spec.Params) (slack : Nat)
+variable {P : Type} {sk vk sig rnd : Usize} (C : @Core P sk vk sig rnd) (p : Spec.Params) (slack : Nat)
 include C
 
 /-- Equality of secret and public key bytes, serialized signatures and public
@@ -29,27 +29,27 @@ structure Facades : Prop where
       let peer := keygen c p (bytes a.val) (bytes b.val) (bytes d.val)
       keyBytes result.1=(peer.bytes,peer.public.bytes) ∧ result.2=r3 ⦄
   sign : ∀ (c : Children) (_ : ChildLaws c p) (k : Key) (_ : k.Shape p)
-    (ours : signing_key.SigningKey P (Array U8 sk) (Array U8 vk) (Array U8 sig)),
+    (ours : signing_key.SigningKey P (Array U8 sk) (Array U8 vk) (Array U8 sig) (Array U8 rnd)),
     bytes ours.bytes.val=k.bytes → ∀ (m ctx : Slice U8) (rnd : Option (Slice U8)),
     (∀ r ∈ rnd, r.length=p.n) → Room m.length slack →
     signing_key.SigningKey.try_sign_with_context C ours m ctx rnd ⦃ ret =>
       signatureBytes ret=(signCtx c p k [bytes m.val] (bytes ctx.val) (rnd.map fun x => bytes x.val)).map Signature.bytes ⦄
   verify : ∀ (c : Children) (_ : ChildLaws c p) (k : PublicKey) (_ : k.Shape p)
-    (ours : verifying_key.VerifyingKey P (Array U8 sk) (Array U8 vk) (Array U8 sig)),
+    (ours : verifying_key.VerifyingKey P (Array U8 sk) (Array U8 vk) (Array U8 sig) (Array U8 rnd)),
     bytes ours.bytes.val=k.bytes → ∀ (m ctx : Slice U8) (s : Signature) (_ : s.Shape p)
-    (parsed : signature_encoding.Signature P (Array U8 sk) (Array U8 vk) (Array U8 sig)),
+    (parsed : signature_encoding.Signature P (Array U8 sk) (Array U8 vk) (Array U8 sig) (Array U8 rnd)),
     bytes parsed.bytes.val=s.bytes → Room m.length slack →
     verifying_key.VerifyingKey.try_verify_with_context C ours m ctx parsed ⦃ ret =>
       ret = if verifyCtx c p k [bytes m.val] (bytes ctx.val) s then .Ok () else .Err () ⦄
 
 theorem facades_of_specs (positive : 0<p.d) (new : KeygenCorrect C p)
-    (sign : ∀ (k : signing_key.SigningKey P (Array U8 sk) (Array U8 vk) (Array U8 sig)) (m ctx : Slice U8)
+    (sign : ∀ (k : signing_key.SigningKey P (Array U8 sk) (Array U8 vk) (Array U8 sig) (Array U8 rnd)) (m ctx : Slice U8)
       (rnd : Option (Slice U8)), (∀ r ∈ rnd, r.length=p.n) → Room m.length slack →
       signing_key.SigningKey.try_sign_with_context C k m ctx rnd ⦃ ret =>
         signatureBytes ret=Spec.slhSign p (bytes m.val) (bytes ctx.val) (bytes k.bytes.val)
           (match rnd with | some r => bytes r.val | none => block p (bytes k.bytes.val) 2) ⦄)
-    (verify : ∀ (k : verifying_key.VerifyingKey P (Array U8 sk) (Array U8 vk) (Array U8 sig)) (m ctx : Slice U8)
-      (s : signature_encoding.Signature P (Array U8 sk) (Array U8 vk) (Array U8 sig)), Room m.length slack →
+    (verify : ∀ (k : verifying_key.VerifyingKey P (Array U8 sk) (Array U8 vk) (Array U8 sig) (Array U8 rnd)) (m ctx : Slice U8)
+      (s : signature_encoding.Signature P (Array U8 sk) (Array U8 vk) (Array U8 sig) (Array U8 rnd)), Room m.length slack →
       verifying_key.VerifyingKey.try_verify_with_context C k m ctx s ⦃ ret =>
         ret = if slhVerify p (bytes m.val) (bytes s.bytes.val) (bytes ctx.val) (bytes k.bytes.val)
           then .Ok () else .Err () ⦄) : Facades C p slack := by
@@ -70,51 +70,51 @@ theorem facades_of_specs (positive : 0<p.d) (new : KeygenCorrect C p)
 
 end
 
-theorem sha2_128s_facades : Facades params.Sha2_128s.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856 Spec.sha2_128s 409 :=
+theorem sha2_128s_facades : Facades params.Sha2_128s.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856ArrayU816 Spec.sha2_128s 409 :=
   facades_of_specs _ _ _ (by decide) sha2_128s_new (by
     intro k m ctx rnd hr hm; cases rnd <;> exact sha2_128s_sign_with_context _ _ _ _ hr hm) sha2_128s_verify_with_context
 
-theorem sha2_128f_facades : Facades params.Sha2_128f.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088 Spec.sha2_128f 409 :=
+theorem sha2_128f_facades : Facades params.Sha2_128f.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088ArrayU816 Spec.sha2_128f 409 :=
   facades_of_specs _ _ _ (by decide) sha2_128f_new (by
     intro k m ctx rnd hr hm; cases rnd <;> exact sha2_128f_sign_with_context _ _ _ _ hr hm) sha2_128f_verify_with_context
 
-theorem sha2_192s_facades : Facades params.Sha2_192s.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224 Spec.sha2_192s 561 :=
+theorem sha2_192s_facades : Facades params.Sha2_192s.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224ArrayU824 Spec.sha2_192s 561 :=
   facades_of_specs _ _ _ (by decide) sha2_192s_new (by
     intro k m ctx rnd hr hm; cases rnd <;> exact sha2_192s_sign_with_context _ _ _ _ hr hm) sha2_192s_verify_with_context
 
-theorem sha2_192f_facades : Facades params.Sha2_192f.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664 Spec.sha2_192f 561 :=
+theorem sha2_192f_facades : Facades params.Sha2_192f.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664ArrayU824 Spec.sha2_192f 561 :=
   facades_of_specs _ _ _ (by decide) sha2_192f_new (by
     intro k m ctx rnd hr hm; cases rnd <;> exact sha2_192f_sign_with_context _ _ _ _ hr hm) sha2_192f_verify_with_context
 
-theorem sha2_256s_facades : Facades params.Sha2_256s.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792 Spec.sha2_256s 561 :=
+theorem sha2_256s_facades : Facades params.Sha2_256s.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792ArrayU832 Spec.sha2_256s 561 :=
   facades_of_specs _ _ _ (by decide) sha2_256s_new (by
     intro k m ctx rnd hr hm; cases rnd <;> exact sha2_256s_sign_with_context _ _ _ _ hr hm) sha2_256s_verify_with_context
 
-theorem sha2_256f_facades : Facades params.Sha2_256f.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856 Spec.sha2_256f 561 :=
+theorem sha2_256f_facades : Facades params.Sha2_256f.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856ArrayU832 Spec.sha2_256f 561 :=
   facades_of_specs _ _ _ (by decide) sha2_256f_new (by
     intro k m ctx rnd hr hm; cases rnd <;> exact sha2_256f_sign_with_context _ _ _ _ hr hm) sha2_256f_verify_with_context
 
-theorem shake_128s_facades : Facades params.Shake128s.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856 Spec.shake_128s 409 :=
+theorem shake_128s_facades : Facades params.Shake128s.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856ArrayU816 Spec.shake_128s 409 :=
   facades_of_specs _ _ _ (by decide) shake_128s_new (by
     intro k m ctx rnd hr hm; cases rnd <;> exact shake_128s_sign_with_context _ _ _ _ hr hm) shake_128s_verify_with_context
 
-theorem shake_128f_facades : Facades params.Shake128f.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088 Spec.shake_128f 409 :=
+theorem shake_128f_facades : Facades params.Shake128f.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088ArrayU816 Spec.shake_128f 409 :=
   facades_of_specs _ _ _ (by decide) shake_128f_new (by
     intro k m ctx rnd hr hm; cases rnd <;> exact shake_128f_sign_with_context _ _ _ _ hr hm) shake_128f_verify_with_context
 
-theorem shake_192s_facades : Facades params.Shake192s.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224 Spec.shake_192s 561 :=
+theorem shake_192s_facades : Facades params.Shake192s.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224ArrayU824 Spec.shake_192s 561 :=
   facades_of_specs _ _ _ (by decide) shake_192s_new (by
     intro k m ctx rnd hr hm; cases rnd <;> exact shake_192s_sign_with_context _ _ _ _ hr hm) shake_192s_verify_with_context
 
-theorem shake_192f_facades : Facades params.Shake192f.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664 Spec.shake_192f 561 :=
+theorem shake_192f_facades : Facades params.Shake192f.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664ArrayU824 Spec.shake_192f 561 :=
   facades_of_specs _ _ _ (by decide) shake_192f_new (by
     intro k m ctx rnd hr hm; cases rnd <;> exact shake_192f_sign_with_context _ _ _ _ hr hm) shake_192f_verify_with_context
 
-theorem shake_256s_facades : Facades params.Shake256s.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792 Spec.shake_256s 561 :=
+theorem shake_256s_facades : Facades params.Shake256s.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792ArrayU832 Spec.shake_256s 561 :=
   facades_of_specs _ _ _ (by decide) shake_256s_new (by
     intro k m ctx rnd hr hm; cases rnd <;> exact shake_256s_sign_with_context _ _ _ _ hr hm) shake_256s_verify_with_context
 
-theorem shake_256f_facades : Facades params.Shake256f.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856 Spec.shake_256f 561 :=
+theorem shake_256f_facades : Facades params.Shake256f.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856ArrayU832 Spec.shake_256f 561 :=
   facades_of_specs _ _ _ (by decide) shake_256f_new (by
     intro k m ctx rnd hr hm; cases rnd <;> exact shake_256f_sign_with_context _ _ _ _ hr hm) shake_256f_verify_with_context
 

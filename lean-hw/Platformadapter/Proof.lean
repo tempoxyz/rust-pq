@@ -23,6 +23,14 @@ theorem sign_into_spec {N : Usize} (p : params.Params) (hp : PN p N)
     have hc' : ctx.length ≤ 255 := by scalar_tac
     have hm' := hm
     simp only [Room] at hm'
+    let* ⟨ b, hb ⟩ ← adapter_sk_ok_spec p hp sk
+    simp only [hb, hsk, decide_true, ↓reduceIte]
+    let* ⟨ b1, hb1 ⟩ ← adapter_addrnd_ok_spec
+    simp only [hb1.2 hr, ↓reduceIte]
+    let* ⟨ i2, hi2 ⟩ ← sig_bytes_spec p hp.valid
+    have hne : (Slice.len sig != i2) = false := by
+      simp only [bne_eq_false_iff_eq, len_eq_iff, hsig, hi2]
+    simp only [hne, Bool.false_eq_true, ↓reduceIte]
     let* ⟨ rand, rand_post ⟩ ← adapter_randomizer_spec p hp sk has addrnd hsk hr
     split
     · step with slh_sign_spec p hp m ctx sk rand hsk hm as ⟨out,spec⟩
@@ -34,7 +42,7 @@ theorem sign_into_spec {N : Usize} (p : params.Params) (hp : PN p N)
         simp only [Option.map_some,Option.some.injEq] at spec
         have length := congrArg List.length spec
         rw [Spec.slhSignInternal_length _ hp.valid,bytes_length] at length
-        simp only [core.option.Option.unwrap,ofOption,bind_ok]
+        simp only
         step as ⟨written,hw⟩
         all_goals try (simpa [vec_deref_length,hsig] using length.symm)
         refine ⟨by simp [hc'],fun _ => ?_,fun h => by simp at h⟩
@@ -62,11 +70,25 @@ theorem sign_into_long_ctx (N : Usize) (p : params.Params) (m ctx sk : Slice U8)
   have : Slice.len ctx > 255#usize := by simp [GT.gt, UScalar.lt_equiv]; scalar_tac
   simp [this]
 
-/-- For accepted contexts, malformed hedging randomness fails before any signature write. -/
-theorem sign_into_bad_randomness (N : Usize) (p : params.Params) (m ctx sk rnd sig : Slice U8)
-    (hc : ctx.length≤255) (wrong : rnd.length≠N.val) :
-    adapter.sign_into N p m ctx sk true rnd sig = fail .assertionFailure := by
-  have short : ¬ctx.len>255#usize := by scalar_tac
-  simp [adapter.sign_into,short,adapter_randomizer_panic N sk rnd wrong]
+/-- A private key or randomizer of the wrong length is refused, with `sig`
+untouched. -/
+theorem sign_into_bad_randomness {N : Usize} (p : params.Params) (hp : PN p N)
+    (m ctx sk : Slice U8) (has : Bool) (addrnd : Slice U8) (sig : Slice U8)
+    (h : ¬ (sk.length = 4 * N.val ∧ (has = true → addrnd.length = N.val))) :
+    adapter.sign_into N p m ctx sk has addrnd sig ⦃ r => r = (false, sig) ⦄ := by
+  unfold adapter.sign_into
+  simp only
+  split
+  · simp
+  · let* ⟨ b, hb ⟩ ← adapter_sk_ok_spec p hp sk
+    by_cases hsk : sk.length = 4 * N.val
+    · simp only [hb, hsk, decide_true, ↓reduceIte]
+      let* ⟨ b1, hb1 ⟩ ← adapter_addrnd_ok_spec
+      have : b1 = false := by
+        cases b1
+        · rfl
+        · exact absurd ⟨hsk, hb1.1 rfl⟩ h
+      simp [this]
+    · simp [hb, hsk]
 
 end slhdsa.PlatformAdapter

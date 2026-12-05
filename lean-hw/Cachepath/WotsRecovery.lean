@@ -8,11 +8,13 @@ theorem block_reject {N : Usize} (sig : Slice U8) (i : Usize)
     (room : (i.val+1)*N.val ≤ Usize.max) (truncated : sig.length < (i.val+1)*N.val) :
     util.block N sig i = fail .panic := by
   rw [Nat.add_mul,Nat.one_mul] at room truncated
-  obtain ⟨lo,mul,loe⟩ := spec_imp_exists (Usize.mul_spec (x:=i) (y:=N) (by omega))
-  obtain ⟨hi,add,hie⟩ := spec_imp_exists (Usize.add_spec (x:=lo) (y:=N) (by omega))
-  have bad : ¬(lo.val ≤ hi.val ∧ hi.val ≤ sig.val.length) := by change ¬(_ ∧ hi.val ≤ sig.length); omega
-  simp [util.block,lift,mul,add,Array.to_slice_mut,core.slice.index.Slice.index,
-    core.slice.index.SliceIndexRangeUsizeSlice.index,bad]
+  unfold util.block util.array_at
+  obtain ⟨lo, hlo, hlov⟩ := spec_imp_exists (Usize.mul_spec (x := i) (y := N) (by omega))
+  obtain ⟨hi, hhi, hhiv⟩ := spec_imp_exists (Usize.add_spec (x := lo) (y := N) (by omega))
+  have bad : ¬(lo ≤ hi ∧ hi.val ≤ sig.length) := by intro ⟨_, h⟩; omega
+  simp only [hlo, hhi, lift, bind_ok, Array.to_slice_mut, core.slice.Slice.get,
+    core.slice.index.SliceIndexRangeUsizeSlice.get, if_neg bad, core.option.Option.expect]
+  simp [Result.ofOption]
 
 private theorem reject_loop {N : Usize} (p : slhdsa.params.Params) (hp : PN p N)
     (sig : Slice U8) (seed : Array U8 N) (a : slhdsa.address.Adrs)
@@ -30,17 +32,20 @@ private theorem reject_loop {N : Usize} (p : slhdsa.params.Params) (hp : PN p N)
       simp only [shake.wots.wots_pk_from_sig_loop.body,lt,ite_true]
       let* ⟨start,_⟩ ← block_spec N sig i readable
       simp only [lift,bind_ok]
+      rw [try_from_u32_usize_ok _ (by scalar_tac)]
+      simp only [bind_ok, result_expect_Ok]
       let* ⟨addr,_⟩ ← with_word2_spec
-      let* ⟨d,hidx⟩ ← alloc.vec.Vec.index_usize_spec
+      let* ⟨d,hidx⟩ ← u32_at_spec
       simp only [W_eq]
       let* ⟨last,hend⟩ ← U32.sub_spec
       have dvalid : d.val ≤ last.val := by
+        simp only [vec_deref_val] at hidx
         rw [hidx]
         have := valid _ (List.getElem_mem (l:=ds.val) live)
         scalar_tac
       let* ⟨val,_⟩ ← chain_spec p hp start seed addr d last dvalid
       let* ⟨s',h⟩ ← append_spec s _ hs
-      let* ⟨j,hj⟩ ← Usize.add_spec
+      let* ⟨j, hj⟩ ← Usize.add_spec
       exact ⟨s',j,_,rfl,hj,h⟩
     obtain ⟨_,eq,s',j,xs,rfl,hj,h⟩ := spec_imp_exists stepok
     have more : j.val < ds.length := by

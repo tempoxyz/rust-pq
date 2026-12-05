@@ -1,13 +1,67 @@
 import Slhdsa.Proofs.ShakeApi
 import Slhdsa.Proofs.Adapter
 open Aeneas Aeneas.Std Result
-namespace slhdsa.Shake
-theorem adapter_randomizer_shake_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N)
-    (sk : Slice U8) (has : Bool) (addrnd : Slice U8) (hsk : sk.length = 4 * N.val)
-    (hr : has = true → addrnd.length = N.val) :
-    shake.adapter.randomizer N sk has addrnd ⦃ a => bytes a.val = randS (paramsS p) (bytes sk.val) has addrnd ⦄ :=
-  slhdsa.adapter_randomizer_spec p hp sk has addrnd hsk hr
 
+/-! The SHAKE copy of the adapter (`rust/src/shake/adapter.rs`): the statements
+of `Proofs/Adapter.lean` against the SHAKE parameter sets (`params p`). -/
+
+namespace slhdsa.Shake
+
+@[step]
+theorem adapter_append_spec (m : alloc.vec.Vec U8) (part : Slice U8)
+    (h : m.length + part.length ≤ Usize.max) :
+    shake.adapter.append m part ⦃ r => r.val = m.val ++ part.val ⦄ := by
+  unfold shake.adapter.append
+  exact extend_from_slice_u8_spec m part h
+
+@[step]
+theorem adapter_sk_ok_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N) (sk : Slice U8) :
+    shake.adapter.sk_ok N p sk ⦃ r => r = decide (sk.length = 4 * N.val) ⦄ := by
+  unfold shake.adapter.sk_ok
+  have := hp.le32
+  simp only [hp.n_eq, ↓reduceIte]
+  step*
+
+@[step]
+theorem adapter_pk_ok_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N) (pk : Slice U8) :
+    shake.adapter.pk_ok N p pk ⦃ r => r = decide (pk.length = 2 * N.val) ⦄ := by
+  unfold shake.adapter.pk_ok
+  have := hp.le32
+  simp only [hp.n_eq, ↓reduceIte]
+  step*
+
+@[step]
+theorem adapter_addrnd_ok_spec (N : Usize) (has : Bool) (addrnd : Slice U8) :
+    shake.adapter.addrnd_ok N has addrnd ⦃ r => r = true ↔ (has = true → addrnd.length = N.val) ⦄ := by
+  unfold shake.adapter.addrnd_ok
+  cases has <;> simp [len_eq_iff]
+
+@[step]
+theorem adapter_randomizer_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N) (sk : Slice U8)
+    (has : Bool) (addrnd : Slice U8) (hsk : sk.length = 4 * N.val)
+    (hr : has = true → addrnd.length = N.val) :
+    shake.adapter.randomizer N sk has addrnd ⦃ a => bytes a.val = randS (paramsS p) (bytes sk.val) has addrnd ⦄ := by
+  unfold shake.adapter.randomizer
+  have := hp.le32
+  cases has with
+  | false =>
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    let* ⟨ b, b_post ⟩ ← block_spec
+    simp only [randS, Bool.false_eq_true, ↓reduceIte]
+    exact bytes_block_N p hp sk b 2 b_post
+  | true =>
+    have hl := hr rfl
+    simp only [↓reduceIte]
+    let* ⟨ r1, r1_post ⟩ ← block_spec
+    have := bytes_block_N p hp addrnd r1 0 r1_post
+    rw [this]
+    simp only [randS, ↓reduceIte, Spec.block, Nat.zero_mul, List.drop_zero]
+    have hl' : addrnd.val.length = N.val := hl
+    rw [List.take_of_length_le (by simp only [bytes_length, hp.n]; omega)]
+
+/-- **Signing through the shake.adapter.** A context of more than 255 bytes is
+refused, with `sig` untouched; otherwise `sig` receives the signature of
+Algorithm 22 with the adapter's randomness. -/
 @[step]
 theorem adapter_sign_into_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N)
     (m ctx sk : Slice U8) (has : Bool) (addrnd : Slice U8) (sig : Slice U8)
@@ -28,7 +82,15 @@ theorem adapter_sign_into_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp
     have hc' : ctx.length ≤ 255 := by scalar_tac
     have hm' := hm
     simp only [Room] at hm'
-    let* ⟨ rand, rand_post ⟩ ← adapter_randomizer_shake_spec p hp sk has addrnd hsk hr
+    let* ⟨ b, hb ⟩ ← adapter_sk_ok_spec p hp sk
+    simp only [hb, hsk, decide_true, ↓reduceIte]
+    let* ⟨ b1, hb1 ⟩ ← adapter_addrnd_ok_spec
+    simp only [hb1.2 hr, ↓reduceIte]
+    let* ⟨ i2, hi2 ⟩ ← sig_bytes_spec p hp.valid
+    have hne : (Slice.len sig != i2) = false := by
+      simp only [bne_eq_false_iff_eq, len_eq_iff, hsig, hi2]
+    simp only [hne, Bool.false_eq_true, ↓reduceIte]
+    let* ⟨ rand, rand_post ⟩ ← adapter_randomizer_spec p hp sk has addrnd hsk hr
     let* ⟨ mp, mp_post, mp_len ⟩ ← with_context_spec m ctx hc' (by omega)
     have hl : (alloc.vec.Vec.deref mp).length = 2 + ctx.length + m.length := by
       simpa [alloc.vec.Vec.deref, Slice.length] using mp_len
@@ -43,13 +105,34 @@ theorem adapter_sign_into_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp
     simpa [alloc.vec.Vec.deref] using s_post.symm
 
 /-- The context test comes first: a long context is refused whatever the other
-arguments, a randomizer of the wrong length included. -/
+arguments. -/
 theorem adapter_sign_into_long_ctx (N : Usize) (p : _root_.slhdsa.params.Params) (m ctx sk : Slice U8)
     (has : Bool) (addrnd : Slice U8) (sig : Slice U8) (hc : 255 < ctx.length) :
     shake.adapter.sign_into N p m ctx sk has addrnd sig = ok (false, sig) := by
   unfold shake.adapter.sign_into
   have : Slice.len ctx > 255#usize := by simp [GT.gt, UScalar.lt_equiv]; scalar_tac
   simp [this]
+
+/-- A private key or randomizer of the wrong length is refused, with `sig`
+untouched. -/
+theorem adapter_sign_into_bad_len {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N)
+    (m ctx sk : Slice U8) (has : Bool) (addrnd : Slice U8) (sig : Slice U8)
+    (h : ¬ (sk.length = 4 * N.val ∧ (has = true → addrnd.length = N.val))) :
+    shake.adapter.sign_into N p m ctx sk has addrnd sig ⦃ r => r = (false, sig) ⦄ := by
+  unfold shake.adapter.sign_into
+  simp only
+  split
+  · simp
+  · let* ⟨ b, hb ⟩ ← adapter_sk_ok_spec p hp sk
+    by_cases hsk : sk.length = 4 * N.val
+    · simp only [hb, hsk, decide_true, ↓reduceIte]
+      let* ⟨ b1, hb1 ⟩ ← adapter_addrnd_ok_spec
+      have : b1 = false := by
+        cases b1
+        · rfl
+        · exact absurd ⟨hsk, hb1.1 rfl⟩ h
+      simp [this]
+    · simp [hb, hsk]
 
 /-- **Signing without context through the adapter**: `sig` receives the
 signature of Algorithm 19 with the adapter's randomness. -/
@@ -59,13 +142,22 @@ theorem adapter_sign_internal_into_spec {N : Usize} (p : _root_.slhdsa.params.Pa
     (hsk : sk.length = 4 * N.val) (hsig : sig.length = (paramsS p).sigBytes)
     (hr : has = true → addrnd.length = N.val) (hm : Room m.length (msgSlack N.val)) :
     shake.adapter.sign_internal_into N p m sk has addrnd sig ⦃ r =>
-      bytes r.val = Spec.slhSignInternal (params p) (bytes m.val) (bytes sk.val)
+      r.1 = true ∧ bytes r.2.val = Spec.slhSignInternal (params p) (bytes m.val) (bytes sk.val)
         (randS (paramsS p) (bytes sk.val) has addrnd) ⦄ := by
   unfold shake.adapter.sign_internal_into
-  let* ⟨ rand, rand_post ⟩ ← adapter_randomizer_shake_spec p hp sk has addrnd hsk hr
+  let* ⟨ b, hb ⟩ ← adapter_sk_ok_spec p hp sk
+  simp only [hb, hsk, decide_true, ↓reduceIte]
+  let* ⟨ b1, hb1 ⟩ ← adapter_addrnd_ok_spec
+  simp only [hb1.2 hr, ↓reduceIte]
+  let* ⟨ i1, hi1 ⟩ ← sig_bytes_spec p hp.valid
+  have hne : (Slice.len sig != i1) = false := by
+    simp only [bne_eq_false_iff_eq, len_eq_iff, hsig, hi1]
+  simp only [hne, Bool.false_eq_true, ↓reduceIte]
+  let* ⟨ rand, rand_post ⟩ ← adapter_randomizer_spec p hp sk has addrnd hsk hr
   let* ⟨ s, s_post, s_len ⟩ ← slh_sign_internal_spec p hp m sk rand hsk hm
   step*
-  rw [r_post, ← rand_post, ← s_post]
+  try refine ⟨rfl, ?_⟩
+  rw [sig1_post, ← rand_post, ← s_post]
   simp [alloc.vec.Vec.deref]
 
 /-- **Key generation from three separate seeds**: Algorithm 18. -/
@@ -75,16 +167,319 @@ theorem adapter_keygen_seeds_spec {N : Usize} (p : _root_.slhdsa.params.Params) 
     (h1 : sk_seed.length = N.val) (h2 : sk_prf.length = N.val) (h3 : pk_seed.length = N.val)
     (hsk : sk.length = 4 * N.val) (hpk : pk.length = 2 * N.val) :
     shake.adapter.keygen_seeds N p sk_seed sk_prf pk_seed sk pk ⦃ r =>
-      (bytes r.1.val, bytes r.2.val) =
+      r.1 = true ∧ (bytes r.2.1.val, bytes r.2.2.val) =
         Spec.slhKeygenInternal (params p) (bytes sk_seed.val) (bytes sk_prf.val) (bytes pk_seed.val) ⦄ := by
   unfold shake.adapter.keygen_seeds
   have := hp.le32
+  have hn : (N != p.n) = false := by simp [hp.n_eq]
+  simp only [hn, Bool.false_eq_true, ↓reduceIte]
+  have e : ∀ (s : Slice U8) (n : Usize), s.length = n.val → (Slice.len s != n) = false := by
+    intro s n h; simp [len_eq_iff, h]
+  simp only [e _ _ h1, e _ _ h2, e _ _ h3, Bool.false_eq_true, ↓reduceIte]
   step*
-  · have e : ∀ (s : Slice U8) (b : Array U8 N), s.length = N.val →
-        b.val = (s.val.drop (0 * N.val)).take N.val → bytes b.val = bytes s.val := by
-      intro s b hs hb
-      have hs' : s.val.length = N.val := hs
-      rw [hb, Nat.zero_mul, List.drop_zero, List.take_of_length_le (by omega)]
-    rw [r_post, e _ _ h1 a_post, e _ _ h2 b_post, e _ _ h3 c_post]
+  all_goals try (simp only [len_eq_iff] at *; scalar_tac)
+  try refine ⟨rfl, ?_⟩
+  rw [sk1_post, slhdsa.bytes_block0 _ _ h1 a_post, slhdsa.bytes_block0 _ _ h2 b_post, slhdsa.bytes_block0 _ _ h3 c_post]
+
+/-- Seeds or key buffers of the wrong length are refused, with the buffers
+untouched. -/
+theorem adapter_keygen_seeds_bad_len {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N)
+    (sk_seed sk_prf pk_seed sk pk : Slice U8)
+    (h : ¬ (sk_seed.length = N.val ∧ sk_prf.length = N.val ∧ pk_seed.length = N.val ∧
+      sk.length = 4 * N.val ∧ pk.length = 2 * N.val)) :
+    shake.adapter.keygen_seeds N p sk_seed sk_prf pk_seed sk pk ⦃ r => r = (false, sk, pk) ⦄ := by
+  unfold shake.adapter.keygen_seeds
+  have := hp.le32
+  have hn : (N != p.n) = false := by simp [hp.n_eq]
+  simp only [hn, Bool.false_eq_true, ↓reduceIte]
+  by_cases h1 : sk_seed.length = N.val
+  · by_cases h2 : sk_prf.length = N.val
+    · by_cases h3 : pk_seed.length = N.val
+      · simp only [(len_eq_iff _ _).2 h1, (len_eq_iff _ _).2 h2, (len_eq_iff _ _).2 h3,
+          bne_self_eq_false, Bool.false_eq_true, ↓reduceIte]
+        step*
+        all_goals simp_all [len_eq_iff, Slice.length]
+        all_goals scalar_tac
+      · simp [len_eq_iff, h1, h2, h3]
+    · simp [len_eq_iff, h1, h2]
+  · simp [len_eq_iff, h1]
+
+/-- **Key generation from `3n` bytes of seeds**: Algorithm 18 on the three
+blocks. -/
+@[step]
+theorem adapter_keygen_into_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N) (seeds sk pk : Slice U8)
+    (hseeds : seeds.length = 3 * N.val) (hsk : sk.length = 4 * N.val) (hpk : pk.length = 2 * N.val) :
+    shake.adapter.keygen_into N p seeds sk pk ⦃ r =>
+      r.1 = true ∧ (bytes r.2.1.val, bytes r.2.2.val) =
+        Spec.slhKeygenInternal (params p) (Spec.block (paramsS p) (bytes seeds.val) 0)
+          (Spec.block (paramsS p) (bytes seeds.val) 1) (Spec.block (paramsS p) (bytes seeds.val) 2) ⦄ := by
+  unfold shake.adapter.keygen_into
+  have := hp.le32
+  have hn : (N != p.n) = false := by simp [hp.n_eq]
+  simp only [hn, Bool.false_eq_true, ↓reduceIte]
+  step*
+  all_goals try (simp only [len_eq_iff] at *; scalar_tac)
+  try refine ⟨rfl, ?_⟩
+  rw [sk1_post, bytes_block_N p hp seeds a 0 a_post, bytes_block_N p hp seeds b 1 b_post,
+    bytes_block_N p hp seeds c 2 c_post]
+
+/-- **Verification through the adapter**: Algorithm 24 on a public key of the
+right length, and `false` on any other. -/
+@[step]
+theorem adapter_verify_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N) (m sig ctx pk : Slice U8)
+    (hm : Room m.length (msgSlack N.val + 257)) :
+    shake.adapter.verify N p m sig ctx pk ⦃ b =>
+      b = (decide (pk.length = 2 * N.val) &&
+        Spec.slhVerify (params p) (bytes m.val) (bytes sig.val) (bytes ctx.val) (bytes pk.val)) ⦄ := by
+  unfold shake.adapter.verify
+  let* ⟨ b, hb ⟩ ← adapter_pk_ok_spec p hp pk
+  by_cases hpk : pk.length = 2 * N.val
+  · simp only [hb, hpk, decide_true, ↓reduceIte, Bool.true_and]
+    exact slh_verify_spec p hp m sig ctx pk hpk hm
+  · simp [hb, hpk]
+
+/-- **Verification without context through the adapter**: Algorithm 20 on a
+public key of the right length, and `false` on any other. -/
+@[step]
+theorem adapter_verify_internal_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N) (m sig pk : Slice U8)
+    (hm : Room m.length (msgSlack N.val)) :
+    shake.adapter.verify_internal N p m sig pk ⦃ b =>
+      b = (decide (pk.length = 2 * N.val) &&
+        Spec.slhVerifyInternal (params p) (bytes m.val) (bytes sig.val) (bytes pk.val)) ⦄ := by
+  unfold shake.adapter.verify_internal
+  let* ⟨ b, hb ⟩ ← adapter_pk_ok_spec p hp pk
+  by_cases hpk : pk.length = 2 * N.val
+  · simp only [hb, hpk, decide_true, ↓reduceIte, Bool.true_and]
+    exact slh_verify_internal_spec p hp m sig pk hpk hm
+  · simp [hb, hpk]
+
+/-- **A private key from bytes, unchecked**: exactly the `4n`-byte strings are
+accepted; the public key is then the one the private key holds. Buffers of the
+wrong length are refused. -/
+@[step]
+theorem adapter_signing_key_from_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N) (b sk pk : Slice U8)
+    (hsk : sk.length = 4 * N.val) (hpk : pk.length = 2 * N.val) :
+    shake.adapter.signing_key_from N b sk pk ⦃ r =>
+      (r.1 = true ↔ b.length = 4 * N.val) ∧
+      (r.1 = true → r.2.1.val = b.val ∧ bytes r.2.2.val = Spec.skPk (paramsS p) (bytes b.val)) ∧
+      (r.1 = false → r.2.1 = sk ∧ r.2.2 = pk) ⦄ := by
+  unfold shake.adapter.signing_key_from
+  have := hp.le32
+  let* ⟨ i1, i1_post ⟩ ← Usize.mul_spec
+  have e1 : (Slice.len sk != i1) = false := by simp [len_eq_iff, hsk, i1_post]
+  simp only [e1, Bool.false_eq_true, ↓reduceIte]
+  let* ⟨ i3, i3_post ⟩ ← Usize.mul_spec
+  have e2 : (Slice.len pk != i3) = false := by simp [len_eq_iff, hpk, i3_post]
+  simp only [e2, Bool.false_eq_true, ↓reduceIte]
+  let* ⟨ ok1, sk1, h1, h2, h3 ⟩ ← enc_secret_key_from_spec
+  split
+  · rename_i hok
+    have hb : b.length = sk.length := by rw [h1] at hok; simpa using hok
+    have hs : sk1.val = b.val := h2 hok
+    have hs1 : sk1.length = 4 * N.val := by
+      simp only [Slice.length] at hb hsk ⊢; rw [hs]; omega
+    let* ⟨ pk1, pk1_post, pk1_len ⟩ ← api_public_key_spec p hp sk1 pk hs1 hpk
+    refine ⟨?_, fun _ => ⟨hs, ?_⟩, fun h => by simp at h⟩
+    · simp only [true_iff]; simp only [Slice.length] at hb hsk ⊢; omega
+    · rw [pk1_post, hs]
+  · rename_i hok
+    have hf : ok1 = false := by simpa using hok
+    have hb : ¬ b.length = sk.length := by rw [h1] at hf; simpa using hf
+    simp only [WP.spec_ok]
+    refine ⟨?_, fun h => by simp at h, fun _ => by simp [h3 hf]⟩
+    simp only [Bool.false_eq_true, false_iff]
+    intro e; apply hb; simp only [Slice.length] at e hsk ⊢; omega
+
+theorem signing_key_from_checked_loop_spec (sk2 : Array U8 128#usize) (i : Usize) (hi : i.val ≤ 128) :
+    shake.adapter.signing_key_from_checked_loop sk2 i ⦃ _ => True ⦄ := by
+  unfold shake.adapter.signing_key_from_checked_loop
+  apply loop.spec_decr_nat (measure := fun (q : Array U8 128#usize × Usize) => 128 - q.2.val)
+    (inv := fun q => q.2.val ≤ 128)
+  · rintro ⟨a, i⟩ hi
+    simp only [shake.adapter.signing_key_from_checked_loop.body]
+    simp only at hi
+    step as ⟨ s, s_post ⟩
+    split
+    · rename_i hlt
+      have hi' : i.val < 128 := by
+        simp only [UScalar.lt_equiv, Slice.len, s_post] at hlt; simpa using hlt
+      step as ⟨ s1, back, s1_post, back_post ⟩
+      rw [slice_get_mut_usize_some s1 i (by simp only [Slice.length, s1_post]; simpa using hi')]
+      simp only [bind_ok]
+      step*
+    · simp
+  · exact hi
+
+/-- **A private key from bytes, checked**: exactly the well-formed `4n`-byte
+strings are accepted (`Spec.KeyOk`: the last block is the root that key
+generation derives from the first three); the public key is then the one the
+private key holds. Anything else is refused with the buffers untouched. -/
+@[step]
+theorem adapter_signing_key_from_checked_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N)
+    (b sk pk : Slice U8) (hsk : sk.length = 4 * N.val) (hpk : pk.length = 2 * N.val) :
+    shake.adapter.signing_key_from_checked N p b sk pk ⦃ r =>
+      (r.1 = true ↔ b.length = 4 * N.val ∧ Spec.KeyOk (params p) (bytes b.val)) ∧
+      (r.1 = true → r.2.1.val = b.val ∧ bytes r.2.2.val = Spec.skPk (paramsS p) (bytes b.val)) ∧
+      (r.1 = false → r.2.1 = sk ∧ r.2.2 = pk) ⦄ := by
+  unfold shake.adapter.signing_key_from_checked
+  have hN := hp.le32
+  have hv : (params p).Valid := by
+    have h := hp.valid
+    exact ⟨h.n_cases, h.lgw_eq, h.d_ge, h.d_le, h.hp_pos, h.hp_le, h.h_eq, h.tree_le, h.a_pos, h.a_le,
+      h.k_pos, h.k_le, h.m_eq⟩
+  let* ⟨ i1, i1_post ⟩ ← Usize.mul_spec
+  let* ⟨ i4, i4_post ⟩ ← Usize.mul_spec
+  have hn : (N != p.n) = false := by simp [hp.n_eq]
+  simp only [hn, Bool.false_eq_true, ↓reduceIte]
+  by_cases hb : b.length = 4 * N.val
+  swap
+  · have : (Slice.len b != i1) = true := by simp [len_eq_iff, hb, i1_post]
+    simp [this, hb]
+  have e1 : (Slice.len b != i1) = false := by simp [len_eq_iff, hb, i1_post]
+  have e2 : (Slice.len sk != i1) = false := by simp [len_eq_iff, hsk, i1_post]
+  have e3 : (Slice.len pk != i4) = false := by simp [len_eq_iff, hpk, i4_post]
+  simp only [e1, e2, e3, Bool.false_eq_true, ↓reduceIte]
+  let* ⟨ a, a_post ⟩ ← block_spec
+  let* ⟨ b', b'_post ⟩ ← block_spec
+  let* ⟨ c, c_post ⟩ ← block_spec
+  step as ⟨ s, tsb, s_post, tsb_post ⟩
+  have hsl : s.val.length = 128 := by simp [s_post]
+  step with slice_get_mut_range_spec s 0#usize i1 (by rw [UScalar.le_equiv]; simp)
+    (by simp only [Slice.length, hsl, i1_post]; omega) as ⟨ o, back, o_post, back_post ⟩
+  split
+  · simp at o_post
+  rename_i sk_out
+  simp only [Option.some.injEq] at o_post
+  step as ⟨ tp, t_post, tsb1_post ⟩
+  obtain ⟨t, tsb1⟩ := tp
+  simp only at t_post tsb1_post
+  have htl : t.val.length = 64 := by simp [t_post]
+  step with slice_get_mut_range_spec t 0#usize i4 (by rw [UScalar.le_equiv]; simp)
+    (by simp only [Slice.length, htl, i4_post]; omega) as ⟨ op, o1_post, back1_post ⟩
+  obtain ⟨o1, back1⟩ := op
+  simp only at o1_post back1_post
+  subst o1_post
+  let* ⟨ kp, kg, s3_len, s4_len ⟩ ← slh_keygen_internal_spec p hp a b' c
+  · simp [o_post, Slice.length, List.slice, hsl, i1_post]; omega
+  · simp [Slice.length, List.slice, htl, i4_post]; omega
+  obtain ⟨s3, s4⟩ := kp
+  simp only at kg s3_len s4_len
+  have hbk := back_post s3 (by rw [s3_len, i1_post]; rfl)
+  have hbk1 := back1_post s4 (by rw [s4_len, i4_post]; rfl)
+  simp only [uncurry_apply_pair, bind_ok, hbk, hbk1, ↓reduceIte]
+  let* ⟨ s5a, s5a_post ⟩ ← Array.to_slice.step_spec
+  let* ⟨ s5, s5_post ⟩ ← bytes_at_spec
+  have hs5 : s5.val = s3.val := by
+    simp only [Slice.length] at s3_len
+    rw [s5_post, s5a_post, Array.val_to_slice, tsb_post, Array.from_slice_val _ _ (by simp [s_post])]
+    simp only [Slice.from_val, Nat.zero_add]
+    exact slhdsa.slice_setSlice_zero _ _ _ (by rw [s3_len, i1_post]) (by rw [hsl, i1_post]; omega)
+  let* ⟨ ok1, ok1_post ⟩ ← enc_secret_keys_equal_spec s5 b
+    (by simp only [Slice.length] at s3_len hb ⊢; rw [hs5]; omega)
+  let* ⟨⟩ ← signing_key_from_checked_loop_spec
+  have hbN : (bytes b.val).length = 4 * (paramsS p).n := by rw [bytes_length, hp.n]; exact hb
+  have hblk : bytes a.val = Spec.block (paramsS p) (bytes b.val) 0 ∧
+      bytes b'.val = Spec.block (paramsS p) (bytes b.val) 1 ∧
+      bytes c.val = Spec.block (paramsS p) (bytes b.val) 2 :=
+    ⟨bytes_block_N p hp b a 0 a_post, bytes_block_N p hp b b' 1 b'_post,
+      bytes_block_N p hp b c 2 c_post⟩
+  have kg1 : bytes s3.val = (Spec.slhKeygenInternal (params p) (Spec.block (paramsS p) (bytes b.val) 0)
+      (Spec.block (paramsS p) (bytes b.val) 1) (Spec.block (paramsS p) (bytes b.val) 2)).1 := by
+    rw [← hblk.1, ← hblk.2.1, ← hblk.2.2, ← kg]
+  have kg2 : bytes s4.val = (Spec.slhKeygenInternal (params p) (Spec.block (paramsS p) (bytes b.val) 0)
+      (Spec.block (paramsS p) (bytes b.val) 1) (Spec.block (paramsS p) (bytes b.val) 2)).2 := by
+    rw [← hblk.1, ← hblk.2.1, ← hblk.2.2, ← kg]
+  have kb := Spec.keygen_blocks_iff (params p) hv _ hbN
+  rw [show Spec.block (params p) = Spec.block (paramsS p) from rfl] at kb
+  have hiff : ok1 = true ↔ Spec.KeyOk (params p) (bytes b.val) := by
+    rw [← kb, ← kg1, ok1_post, decide_eq_true_iff, hs5]
+    exact ⟨fun h => by rw [h], fun h => (bytes_inj _ _).1 h⟩
+  split
+  · rename_i hok
+    have hk := hiff.1 hok
+    have hl1 : sk.length = b.length := by rw [hsk, hb]
+    let* ⟨ sk1, sk1_post ⟩ ← core.slice.Slice.copy_from_slice.step_spec
+    let* ⟨ s6a, s6a_post ⟩ ← Array.to_slice.step_spec
+    let* ⟨ s6, s6_post ⟩ ← bytes_at_spec
+    have hs6l : s6.length = pk.length := by
+      simp only [Slice.length, s6_post, s6a_post, Array.val_to_slice, List.slice, List.length_take,
+        List.length_drop, Array.length]
+      simp only [Slice.length] at hpk; rw [hpk, i4_post]; simp; omega
+    let* ⟨ pk1, pk1_post ⟩ ← core.slice.Slice.copy_from_slice.step_spec
+    refine ⟨⟨fun _ => ⟨hb, hk⟩, fun _ => trivial⟩, fun _ => ⟨by rw [sk1_post], ?_⟩, fun h => nomatch h⟩
+    have hkg := Spec.keygen_keyOk (params p) hv (Spec.block (paramsS p) (bytes b.val) 0)
+      (Spec.block (paramsS p) (bytes b.val) 1) (Spec.block (paramsS p) (bytes b.val) 2)
+      (slhdsa.blk_len _ _ _ (by omega)) (slhdsa.blk_len _ _ _ (by omega)) (slhdsa.blk_len _ _ _ (by omega))
+    rw [kb.2 hk] at hkg
+    change _ ∧ _ = Spec.skPk (paramsS p) _ at hkg
+    rw [← hkg.2, ← kg2, pk1_post, s6_post, s6a_post, Array.val_to_slice, tsb1_post,
+      Array.from_slice_val _ _ (by simp [t_post])]
+    congr 1
+    simp only [Slice.length] at s4_len
+    simp only [Slice.from_val, Nat.zero_add]
+    exact slhdsa.slice_setSlice_zero _ _ _ (by rw [s4_len, i4_post]) (by rw [htl, i4_post]; omega)
+  · rename_i hok
+    have hk : ¬ Spec.KeyOk (params p) (bytes b.val) := fun h => hok (hiff.2 h)
+    simp [hk]
+
+/-- **A public key from bytes**: exactly the `2n`-byte strings. -/
+@[step]
+theorem adapter_public_key_from_spec (b pk : Slice U8) :
+    shake.adapter.public_key_from b pk ⦃ r =>
+      r.1 = decide (b.length = pk.length) ∧ (r.1 = true → r.2.val = b.val) ∧ (r.1 = false → r.2 = pk) ⦄ := by
+  unfold shake.adapter.public_key_from
+  exact enc_public_key_from_spec b pk
+
+/-- **A signature from bytes**: exactly the strings of the length of Table 2. -/
+@[step]
+theorem adapter_signature_from_spec (p : _root_.slhdsa.params.Params) (hv : (paramsS p).Valid) (b sig : Slice U8)
+    (hsig : sig.length = (paramsS p).sigBytes) :
+    shake.adapter.signature_from p b sig ⦃ r =>
+      (r.1 = true ↔ b.length = (paramsS p).sigBytes) ∧
+      (r.1 = true → r.2.val = b.val) ∧ (r.1 = false → r.2 = sig) ⦄ := by
+  unfold shake.adapter.signature_from
+  let* ⟨ ok1, ok1_post ⟩ ← enc_signature_len_ok_spec p hv b
+  split
+  · rename_i hok
+    have hb : b.length = (paramsS p).sigBytes := by simpa [ok1_post] using hok
+    have e : (Slice.len sig != Slice.len b) = false := by simp [len_eq_iff, hsig, hb]
+    simp only [e, Bool.false_eq_true, ↓reduceIte]
+    step*
+  · rename_i hok
+    have hb : ¬ b.length = (paramsS p).sigBytes := by simpa [ok1_post] using hok
+    simp [hb]
+
+/-- **DER encoding into a buffer**: `prefix ‖ key` when the buffer has exactly
+that length, and a refusal otherwise. -/
+@[step]
+theorem adapter_der_encode_into_spec («prefix» key out : Slice U8)
+    (h : «prefix».length + key.length ≤ Usize.max) :
+    shake.adapter.der_encode_into «prefix» key out ⦃ r =>
+      (r.1 = true ↔ out.length = «prefix».length + key.length) ∧
+      (r.1 = true → r.2.val = «prefix».val ++ key.val) ∧ (r.1 = false → r.2 = out) ⦄ := by
+  unfold shake.adapter.der_encode_into
+  let* ⟨ i3, i3_post ⟩ ← Usize.add_spec
+  by_cases hl : out.length = «prefix».length + key.length
+  · have e : (Slice.len out != i3) = false := by simp [len_eq_iff, hl, i3_post]
+    simp only [e, Bool.false_eq_true, ↓reduceIte]
+    let* ⟨ r, r_post ⟩ ← enc_der_encode_spec «prefix» key out hl
+    simp [hl, r_post]
+  · have e : (Slice.len out != i3) = true := by simp [len_eq_iff, hl, i3_post]
+    simp [e, hl]
+
+/-- **Comparison of byte strings**: equality, strings of different lengths
+included. -/
+@[step]
+theorem adapter_bytes_equal_spec (a b : Slice U8) :
+    shake.adapter.bytes_equal a b ⦃ r => r = decide (a.val = b.val) ⦄ := by
+  unfold shake.adapter.bytes_equal
+  by_cases hl : a.length = b.length
+  · exact enc_secret_keys_equal_spec a b hl
+  · unfold encoding.secret_keys_equal
+    have : (Slice.len a != Slice.len b) = true := by
+      simp only [bne_iff_ne, ne_eq]; intro e; apply hl
+      have := congrArg UScalar.val e; simpa [Slice.length] using this
+    have hne : a.val ≠ b.val := fun e => hl (by simp [Slice.length, e])
+    simp [this, hne]
 
 end slhdsa.Shake

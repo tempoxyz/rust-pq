@@ -34,11 +34,12 @@ theorem fors_batch_loop0_body {N : Usize} (sk sk' : Array U8 N) (i z : U32) (n :
       (CFRel (fun p q => HeadsEq p.1.val q.1.val ∧ p.2 = q.2)
         (fun p q => HeadsEq p.1.val q.1.val ∧ p.2 = q.2)) := by
   unfold fors.fors_batch_loop0.body
-  ct_steps
+  ct_steps_h
   all_goals first
-    | (simp only [CFRel_cont_cont, CFRel_done_done, and_true]; heads_tac)
+    | (ct_facts; simp_all; done)
+    | heads_getmut
+    | (simp only [CFRel_cont_cont, CFRel_done_done, and_true]; assumption)
     | (simp only [CFRel_cont_cont, CFRel_done_done]; exact ⟨hb, rfl⟩)
-    | simp_all
 
 @[ct_rel] theorem fors_batch_loop0 {N : Usize} (sk sk' : Array U8 N) (i z : U32) (n : Usize)
     (a : slhdsa.address.Adrs) (b b' : Blocks) (s e : Idx) (j : Usize) (hb : HeadsEq b.val b'.val) :
@@ -50,139 +51,139 @@ theorem fors_batch_loop0_body {N : Usize} (sk sk' : Array U8 N) (i z : U32) (n :
   obtain ⟨rfl, rfl, rfl⟩ : s1 = s1' ∧ e1 = e1' ∧ j1 = j1' := by simpa using hI
   exact fors_batch_loop0_body sk sk' i z n a x x' s1 e1 j1 hx
 
-theorem fors_batch_loop1_body (t : U32) (n : Usize) (b b' : Blocks) (j : Usize)
+theorem fors_batch_loop1_body (n : Usize) (t : U8) (b b' : Blocks) (j : Usize)
     (hb : HeadsEq b.val b'.val) :
-    Rel (fors.fors_batch_loop1.body t n b j) (fors.fors_batch_loop1.body t n b' j)
+    Rel (fors.fors_batch_loop1.body n t b j) (fors.fors_batch_loop1.body n t b' j)
       (CFRel (fun p q => HeadsEq p.1.val q.1.val ∧ p.2 = q.2) (fun p q => HeadsEq p.val q.val)) := by
   unfold fors.fors_batch_loop1.body
-  ct_steps
-  all_goals first | (simp only [CFRel_cont_cont, CFRel_done_done, and_true]; heads_tac) | simp_all
+  ct_steps_h
+  all_goals first
+    | (ct_facts; simp_all; done)
+    | heads_getmut
+    | (simp only [CFRel_cont_cont, CFRel_done_done, and_true]; assumption)
 
-@[ct_rel] theorem fors_batch_loop1 (t : U32) (n : Usize) (b b' : Blocks) (j : Usize)
+@[ct_rel] theorem fors_batch_loop1 (n : Usize) (b b' : Blocks) (t : U8) (j : Usize)
     (hb : HeadsEq b.val b'.val) :
-    Rel (fors.fors_batch_loop1 t n b j) (fors.fors_batch_loop1 t n b' j)
+    Rel (fors.fors_batch_loop1 n b t j) (fors.fors_batch_loop1 n b' t j)
       (fun p q => HeadsEq p.val q.val) := by
   unfold fors.fors_batch_loop1
   refine Rel.loop (fun p q => HeadsEq p.1.val q.1.val ∧ p.2 = q.2) ?_ ⟨hb, rfl⟩
   rintro ⟨x, j1⟩ ⟨x', j1'⟩ ⟨hx, (rfl : j1 = j1')⟩
-  exact fors_batch_loop1_body t n x x' j1 hx
+  exact fors_batch_loop1_body n t x x' j1 hx
 
-theorem fors_batch_loop2_body {N : Usize} (n : Usize) (b b' : Blocks) (v v' : Vals N) (j : Usize) :
-    Rel (fors.fors_batch_loop2.body n b v j) (fors.fors_batch_loop2.body n b' v' j)
-      (CFRel (fun p q => p.2 = q.2) (fun _ _ => True)) := by
-  unfold fors.fors_batch_loop2.body
-  ct_steps
-  all_goals simp_all
+theorem values_into_loop_body {N : Usize} (b b' : Slice Block) (cnt : Usize)
+    (v v' : Slice (Array U8 N)) (j : Usize) (hb : b.length = b'.length)
+    (hv : v.length = v'.length) :
+    Rel (fors.values_into_loop.body b cnt v j) (fors.values_into_loop.body b' cnt v' j)
+      (CFRel (fun p q => p.1.length = q.1.length ∧ p.2 = q.2)
+        (fun p q => p.length = q.length)) := by
+  unfold fors.values_into_loop.body
+  repeat' (first
+    | (with_reducible refine Rel.bind (m := Ct.Leak.matchOpt _ _ _) (R := fun (x y : Slice (Array U8 N)) => x.length = y.length) ?_ (fun _ _ _ => ?_))
+    | ct_step)
+  all_goals first
+    | (ct_facts; simp_all; done)
+    | (rename_i hp hp'
+       simp only [Slice.length, (Heads.slice_get_mut_usize_ok hp).2.1,
+         (Heads.slice_get_mut_usize_ok hp').2.1, (Heads.slice_get_mut_usize_ok hp).2.2,
+         (Heads.slice_get_mut_usize_ok hp').2.2, List.length_set]
+       simpa only [Slice.length] using hv)
 
-@[ct_rel] theorem fors_batch_loop2 {N : Usize} (n : Usize) (b b' : Blocks) (v v' : Vals N)
-    (j : Usize) :
-    Rel (fors.fors_batch_loop2 n b v j) (fors.fors_batch_loop2 n b' v' j) (fun _ _ => True) := by
-  unfold fors.fors_batch_loop2
-  refine Rel.loop (fun p q => p.2 = q.2) ?_ rfl
-  rintro ⟨x, j1⟩ ⟨x', j1'⟩ (rfl : j1 = j1')
-  exact fors_batch_loop2_body n b b' x x' j1
+@[ct_rel] theorem values_into {N : Usize} (v v' : Slice (Array U8 N)) (b b' : Slice Block)
+    (cnt : Usize) (hv : v.length = v'.length) (hb : b.length = b'.length) :
+    Rel (fors.values_into v b cnt) (fors.values_into v' b' cnt)
+      (fun p q => p.length = q.length) := by
+  unfold fors.values_into fors.values_into_loop
+  refine Rel.loop (fun p q => p.1.length = q.1.length ∧ p.2 = q.2) ?_ ⟨hv, rfl⟩
+  rintro ⟨x, j1⟩ ⟨x', j1'⟩ ⟨hx, (rfl : j1 = j1')⟩
+  exact values_into_loop_body b b' cnt x x' j1 hb hx
 
-theorem fors_batch_loop3_loop0_body {N : Usize} (i z i1 : U32) (i2 : U64) (i3 i4 i5 i6 : U32)
+theorem fors_batch_loop2_loop0_body {N : Usize} (i z i1 : U32) (i2 : U64) (i3 i4 i5 i6 : U32)
     (v v' : Vals N) (lvl : U32) (cnt : Usize) (b b' : Blocks) (s e : Idx) (j : Usize)
     (hb : HeadsEq b.val b'.val) :
-    Rel (fors.fors_batch_loop3_loop0.body i z i1 i2 i3 i4 i5 i6 v lvl cnt b s e j)
-      (fors.fors_batch_loop3_loop0.body i z i1 i2 i3 i4 i5 i6 v' lvl cnt b' s e j)
+    Rel (fors.fors_batch_loop2_loop0.body i z i1 i2 i3 i4 i5 i6 v lvl cnt b s e j)
+      (fors.fors_batch_loop2_loop0.body i z i1 i2 i3 i4 i5 i6 v' lvl cnt b' s e j)
       (CFRel (fun p q => HeadsEq p.1.val q.1.val ∧ p.2 = q.2)
         (fun p q => HeadsEq p.1.val q.1.val ∧ p.2 = q.2)) := by
-  unfold fors.fors_batch_loop3_loop0.body
-  ct_steps
+  unfold fors.fors_batch_loop2_loop0.body
+  ct_steps_h
   all_goals first
-    | (simp only [CFRel_cont_cont, CFRel_done_done, and_true]; heads_tac)
+    | (ct_facts; simp_all; done)
+    | heads_getmut
+    | (simp only [CFRel_cont_cont, CFRel_done_done, and_true]; assumption)
     | (simp only [CFRel_cont_cont, CFRel_done_done]; exact ⟨hb, rfl⟩)
-    | simp_all
 
-@[ct_rel] theorem fors_batch_loop3_loop0 {N : Usize} (i z i1 : U32) (i2 : U64) (i3 i4 i5 i6 : U32)
-    (b b' : Blocks) (s e : Idx) (v v' : Vals N) (lvl : U32) (cnt : Usize) (j : Usize)
-    (hb : HeadsEq b.val b'.val) :
-    Rel (fors.fors_batch_loop3_loop0 i z i1 i2 i3 i4 i5 i6 b s e v lvl cnt j)
-      (fors.fors_batch_loop3_loop0 i z i1 i2 i3 i4 i5 i6 b' s e v' lvl cnt j)
+@[ct_rel] theorem fors_batch_loop2_loop0 {N : Usize} (i z i1 : U32) (i2 : U64)
+    (i3 i4 i5 i6 : U32) (b b' : Blocks) (s e : Idx) (v v' : Vals N) (lvl : U32) (cnt : Usize)
+    (j : Usize) (hb : HeadsEq b.val b'.val) :
+    Rel (fors.fors_batch_loop2_loop0 i z i1 i2 i3 i4 i5 i6 b s e v lvl cnt j)
+      (fors.fors_batch_loop2_loop0 i z i1 i2 i3 i4 i5 i6 b' s e v' lvl cnt j)
       (fun p q => HeadsEq p.1.val q.1.val ∧ p.2 = q.2) := by
-  unfold fors.fors_batch_loop3_loop0
+  unfold fors.fors_batch_loop2_loop0
   refine Rel.loop (fun p q => HeadsEq p.1.val q.1.val ∧ p.2 = q.2) ?_ ⟨hb, rfl⟩
   rintro ⟨x, s1, e1, j1⟩ ⟨x', s1', e1', j1'⟩ ⟨hx, hI⟩
   obtain ⟨rfl, rfl, rfl⟩ : s1 = s1' ∧ e1 = e1' ∧ j1 = j1' := by simpa using hI
-  exact fors_batch_loop3_loop0_body i z i1 i2 i3 i4 i5 i6 v v' lvl cnt x x' s1 e1 j1 hx
+  exact fors_batch_loop2_loop0_body i z i1 i2 i3 i4 i5 i6 v v' lvl cnt x x' s1 e1 j1 hx
 
-theorem fors_batch_loop3_loop1_body {N : Usize} (b b' : Blocks) (cnt : Usize) (v v' : Vals N)
+theorem fors_batch_loop2_loop1_body {N : Usize} (i z : U32) (seed seed' : slhdsa.hash.Seed N)
+    (i1 : U32) (i2 : U64) (i3 i4 i5 i6 : U32) (lvl : U32) (cnt : Usize) (v v' : Vals N)
     (j : Usize) :
-    Rel (fors.fors_batch_loop3_loop1.body b cnt v j) (fors.fors_batch_loop3_loop1.body b' cnt v' j)
+    Rel (fors.fors_batch_loop2_loop1.body i z seed i1 i2 i3 i4 i5 i6 lvl cnt v j)
+      (fors.fors_batch_loop2_loop1.body i z seed' i1 i2 i3 i4 i5 i6 lvl cnt v' j)
       (CFRel (fun p q => p.2 = q.2) (fun _ _ => True)) := by
-  unfold fors.fors_batch_loop3_loop1.body
-  ct_steps
-  all_goals simp_all
-
-@[ct_rel] theorem fors_batch_loop3_loop1 {N : Usize} (b b' : Blocks) (v v' : Vals N) (cnt : Usize)
-    (j : Usize) :
-    Rel (fors.fors_batch_loop3_loop1 b v cnt j) (fors.fors_batch_loop3_loop1 b' v' cnt j)
-      (fun _ _ => True) := by
-  unfold fors.fors_batch_loop3_loop1
-  refine Rel.loop (fun p q => p.2 = q.2) ?_ rfl
-  rintro ⟨x, j1⟩ ⟨x', j1'⟩ (rfl : j1 = j1')
-  exact fors_batch_loop3_loop1_body b b' cnt x x' j1
-
-theorem fors_batch_loop3_loop2_body {N : Usize} (i z : U32) (a a' : Array U8 N)
-    (a1 a1' : Array U32 8#usize) (a2 a2' : Array U64 8#usize) (i1 : U32) (i2 : U64)
-    (i3 i4 i5 i6 : U32) (lvl : U32) (cnt : Usize) (v v' : Vals N) (j : Usize) :
-    Rel (fors.fors_batch_loop3_loop2.body i z a a1 a2 i1 i2 i3 i4 i5 i6 lvl cnt v j)
-      (fors.fors_batch_loop3_loop2.body i z a' a1' a2' i1 i2 i3 i4 i5 i6 lvl cnt v' j)
-      (CFRel (fun p q => p.2 = q.2) (fun _ _ => True)) := by
-  unfold fors.fors_batch_loop3_loop2.body
-  ct_steps
-  all_goals simp_all
-
-@[ct_rel] theorem fors_batch_loop3_loop2 {N : Usize} (i z : U32) (a a' : Array U8 N)
-    (a1 a1' : Array U32 8#usize) (a2 a2' : Array U64 8#usize) (i1 : U32) (i2 : U64)
-    (i3 i4 i5 i6 : U32) (v v' : Vals N) (lvl : U32) (cnt : Usize) (j : Usize) :
-    Rel (fors.fors_batch_loop3_loop2 i z a a1 a2 i1 i2 i3 i4 i5 i6 v lvl cnt j)
-      (fors.fors_batch_loop3_loop2 i z a' a1' a2' i1 i2 i3 i4 i5 i6 v' lvl cnt j)
-      (fun _ _ => True) := by
-  unfold fors.fors_batch_loop3_loop2
-  refine Rel.loop (fun p q => p.2 = q.2) ?_ rfl
-  rintro ⟨x, j1⟩ ⟨x', j1'⟩ (rfl : j1 = j1')
-  exact fors_batch_loop3_loop2_body i z a a' a1 a1' a2 a2' i1 i2 i3 i4 i5 i6 lvl cnt x x' j1
-
-theorem fors_batch_loop3_body {N : Usize} (i z : U32) (a a' : Array U8 N)
-    (a1 a1' : Array U32 8#usize) (a2 a2' : Array U64 8#usize) (i1 : U32) (i2 : U64)
-    (i3 i4 i5 i6 : U32) (b b' : Blocks) (s e : Idx) (v v' : Vals N) (lvl : U32) (cnt : Usize)
-    (hb : HeadsEq b.val b'.val) :
-    Rel (fors.fors_batch_loop3.body i z a a1 a2 i1 i2 i3 i4 i5 i6 b s e v lvl cnt)
-      (fors.fors_batch_loop3.body i z a' a1' a2' i1 i2 i3 i4 i5 i6 b' s e v' lvl cnt)
-      (CFRel (fun p q => HeadsEq p.1.val q.1.val ∧ p.2.1 = q.2.1 ∧ p.2.2.1 = q.2.2.1 ∧
-          p.2.2.2.2 = q.2.2.2.2)
-        (fun _ _ => True)) := by
-  unfold fors.fors_batch_loop3.body
+  unfold fors.fors_batch_loop2_loop1.body
   ct_steps
   all_goals first
     | (ct_facts; simp_all; done)
-    | heads_tac
-    | (simp only [CFRel_cont_cont]; refine ⟨by heads_tac, ?_⟩; ct_facts; simp_all)
 
-@[ct_rel] theorem fors_batch_loop3 {N : Usize} (i z : U32) (a a' : Array U8 N)
-    (a1 a1' : Array U32 8#usize) (a2 a2' : Array U64 8#usize) (i1 : U32) (i2 : U64)
-    (i3 i4 i5 i6 : U32) (b b' : Blocks) (s e : Idx) (v v' : Vals N) (lvl : U32) (cnt : Usize)
-    (hb : HeadsEq b.val b'.val) :
-    Rel (fors.fors_batch_loop3 i z a a1 a2 i1 i2 i3 i4 i5 i6 b s e v lvl cnt)
-      (fors.fors_batch_loop3 i z a' a1' a2' i1 i2 i3 i4 i5 i6 b' s e v' lvl cnt)
+@[ct_rel] theorem fors_batch_loop2_loop1 {N : Usize} (i z : U32) (seed seed' : slhdsa.hash.Seed N)
+    (i1 : U32) (i2 : U64) (i3 i4 i5 i6 : U32) (v v' : Vals N) (lvl : U32) (cnt : Usize)
+    (j : Usize) :
+    Rel (fors.fors_batch_loop2_loop1 i z seed i1 i2 i3 i4 i5 i6 v lvl cnt j)
+      (fors.fors_batch_loop2_loop1 i z seed' i1 i2 i3 i4 i5 i6 v' lvl cnt j)
       (fun _ _ => True) := by
-  unfold fors.fors_batch_loop3
-  refine Rel.loop (fun p q => HeadsEq p.1.val q.1.val ∧ p.2.1 = q.2.1 ∧ p.2.2.1 = q.2.2.1 ∧
-    p.2.2.2.2 = q.2.2.2.2) ?_ ⟨hb, rfl, rfl, rfl⟩
-  rintro ⟨x, s1, e1, v1, l1, c1⟩ ⟨x', s1', e1', v1', l1', c1'⟩ ⟨hx, hI⟩
+  unfold fors.fors_batch_loop2_loop1
+  refine Rel.loop (fun p q => p.2 = q.2) ?_ rfl
+  rintro ⟨x, j1⟩ ⟨x', j1'⟩ (rfl : j1 = j1')
+  exact fors_batch_loop2_loop1_body i z seed seed' i1 i2 i3 i4 i5 i6 lvl cnt x x' j1
+
+theorem fors_batch_loop2_body {N : Usize} (i z i1 : U32) (i2 : U64) (i3 i4 i5 i6 : U32)
+    (seed seed' : slhdsa.hash.Seed N) (b b' : Blocks) (s e : Idx) (v v' : Vals N) (lvl : U32)
+    (cnt : Usize) (hb : HeadsEq b.val b'.val) :
+    Rel (fors.fors_batch_loop2.body i z i1 i2 i3 i4 i5 i6 seed b s e v lvl cnt)
+      (fors.fors_batch_loop2.body i z i1 i2 i3 i4 i5 i6 seed' b' s e v' lvl cnt)
+      (CFRel (fun p q => HeadsEq p.2.1.val q.2.1.val ∧ p.2.2.1 = q.2.2.1 ∧
+          p.2.2.2.1 = q.2.2.2.1 ∧ p.2.2.2.2.2 = q.2.2.2.2.2)
+        (fun _ _ => True)) := by
+  unfold fors.fors_batch_loop2.body
+  ct_steps_h
+  all_goals first
+    | (ct_facts; simp_all; done)
+    | heads_getmut
+
+@[ct_rel] theorem fors_batch_loop2 {N : Usize} (i z : U32) (seed seed' : slhdsa.hash.Seed N)
+    (i1 : U32) (i2 : U64) (i3 i4 i5 i6 : U32) (b b' : Blocks) (s e : Idx) (v v' : Vals N)
+    (lvl : U32) (cnt : Usize) (hb : HeadsEq b.val b'.val) :
+    Rel (fors.fors_batch_loop2 i z seed i1 i2 i3 i4 i5 i6 b s e v lvl cnt)
+      (fors.fors_batch_loop2 i z seed' i1 i2 i3 i4 i5 i6 b' s e v' lvl cnt)
+      (fun _ _ => True) := by
+  unfold fors.fors_batch_loop2
+  refine Rel.loop (fun p q => HeadsEq p.2.1.val q.2.1.val ∧ p.2.2.1 = q.2.2.1 ∧
+    p.2.2.2.1 = q.2.2.2.1 ∧ p.2.2.2.2.2 = q.2.2.2.2.2) ?_ ⟨hb, rfl, rfl, rfl⟩
+  rintro ⟨sd, x, s1, e1, v1, l1, c1⟩ ⟨sd', x', s1', e1', v1', l1', c1'⟩ ⟨hx, hI⟩
   obtain ⟨rfl, rfl, rfl, rfl⟩ : s1 = s1' ∧ e1 = e1' ∧ l1 = l1' ∧ c1 = c1' := by simpa using hI
-  exact fors_batch_loop3_body i z a a' a1 a1' a2 a2' i1 i2 i3 i4 i5 i6 x x' s1 e1 v1 v1' l1 c1 hx
+  exact fors_batch_loop2_body i z i1 i2 i3 i4 i5 i6 sd sd' x x' s1 e1 v1 v1' l1 c1 hx
 
 @[ct_rel] theorem fors_batch {N : Usize} (sk sk' : Array U8 N) (i z : U32)
     (seed seed' : slhdsa.hash.Seed N) (adrs : slhdsa.address.Adrs) :
     Rel (fors.fors_batch sk i z seed adrs) (fors.fors_batch sk' i z seed' adrs)
       (fun _ _ => True) := by
   unfold fors.fors_batch
-  ct_steps
-  all_goals first | (ct_facts; simp_all; done) | heads_tac
+  ct_steps_h
+  all_goals first
+    | (ct_facts; simp_all; done)
+    | heads_getmut
+    | heads_tac
 
 /-- `fors_node`, by strong induction on the height. -/
 @[ct_rel] theorem fors_node {N : Usize} (sk sk' : Array U8 N) (i z : U32)
@@ -205,163 +206,127 @@ abbrev KVals (N : Usize) := Array (Array U8 N) 35#usize
 abbrev KIdx := Array U32 35#usize
 
 theorem fors_pk_from_sig_loop0_body (N : Usize) (sig sig' : Slice U8) (adrs : slhdsa.address.Adrs)
-    (a : U32) (k : Usize) (ind : alloc.vec.Vec U32) (b b' : KBlocks) (idx e : KIdx) (i : Usize)
+    (a : U32) (k st : Usize) (ind : alloc.vec.Vec U32) (b b' : KBlocks) (idx e : KIdx) (i : Usize)
     (h : sig.length = sig'.length) (hb : HeadsEq b.val b'.val) :
-    Rel (fors.fors_pk_from_sig_loop0.body N sig adrs a k ind b idx e i)
-      (fors.fors_pk_from_sig_loop0.body N sig' adrs a k ind b' idx e i)
+    Rel (fors.fors_pk_from_sig_loop0.body N sig adrs a k st ind b idx e i)
+      (fors.fors_pk_from_sig_loop0.body N sig' adrs a k st ind b' idx e i)
       (CFRel (fun p q => HeadsEq p.1.val q.1.val ∧ p.2 = q.2)
         (fun p q => HeadsEq p.1.val q.1.val ∧ p.2 = q.2)) := by
   unfold fors.fors_pk_from_sig_loop0.body
-  ct_steps
+  ct_steps_h
   all_goals first
-    | (simp only [CFRel_cont_cont, CFRel_done_done, and_true]; heads_tac)
+    | (ct_facts; simp_all; done)
+    | heads_getmut
+    | (simp only [CFRel_cont_cont, CFRel_done_done, and_true]; assumption)
     | (simp only [CFRel_cont_cont, CFRel_done_done]; exact ⟨hb, rfl⟩)
-    | simp_all
 
 @[ct_rel] theorem fors_pk_from_sig_loop0 (N : Usize) (sig sig' : Slice U8)
-    (adrs : slhdsa.address.Adrs) (a : U32) (k : Usize) (ind : alloc.vec.Vec U32) (b b' : KBlocks)
-    (idx e : KIdx) (i : Usize) (h : sig.length = sig'.length) (hb : HeadsEq b.val b'.val) :
-    Rel (fors.fors_pk_from_sig_loop0 N sig adrs a k ind b idx e i)
-      (fors.fors_pk_from_sig_loop0 N sig' adrs a k ind b' idx e i)
+    (adrs : slhdsa.address.Adrs) (a : U32) (k st : Usize) (ind : alloc.vec.Vec U32)
+    (b b' : KBlocks) (idx e : KIdx) (i : Usize) (h : sig.length = sig'.length)
+    (hb : HeadsEq b.val b'.val) :
+    Rel (fors.fors_pk_from_sig_loop0 N sig adrs a k st ind b idx e i)
+      (fors.fors_pk_from_sig_loop0 N sig' adrs a k st ind b' idx e i)
       (fun p q => HeadsEq p.1.val q.1.val ∧ p.2 = q.2) := by
   unfold fors.fors_pk_from_sig_loop0
   refine Rel.loop (fun p q => HeadsEq p.1.val q.1.val ∧ p.2 = q.2) ?_ ⟨hb, rfl⟩
   rintro ⟨x, s1, e1, j1⟩ ⟨x', s1', e1', j1'⟩ ⟨hx, hI⟩
   obtain ⟨rfl, rfl, rfl⟩ : s1 = s1' ∧ e1 = e1' ∧ j1 = j1' := by simpa using hI
-  exact fors_pk_from_sig_loop0_body N sig sig' adrs a k ind x x' s1 e1 j1 h hx
+  exact fors_pk_from_sig_loop0_body N sig sig' adrs a k st ind x x' s1 e1 j1 h hx
 
-theorem fors_pk_from_sig_loop1_body {N : Usize} (k : Usize) (b b' : KBlocks) (v v' : KVals N)
-    (i : Usize) :
-    Rel (fors.fors_pk_from_sig_loop1.body k b v i) (fors.fors_pk_from_sig_loop1.body k b' v' i)
-      (CFRel (fun p q => p.2 = q.2) (fun _ _ => True)) := by
-  unfold fors.fors_pk_from_sig_loop1.body
-  ct_steps
-  all_goals simp_all
-
-@[ct_rel] theorem fors_pk_from_sig_loop1 {N : Usize} (k : Usize) (b b' : KBlocks) (v v' : KVals N)
-    (i : Usize) :
-    Rel (fors.fors_pk_from_sig_loop1 k b v i) (fors.fors_pk_from_sig_loop1 k b' v' i)
-      (fun _ _ => True) := by
-  unfold fors.fors_pk_from_sig_loop1
-  refine Rel.loop (fun p q => p.2 = q.2) ?_ rfl
-  rintro ⟨x, j1⟩ ⟨x', j1'⟩ (rfl : j1 = j1')
-  exact fors_pk_from_sig_loop1_body k b b' x x' j1
-
-theorem fors_pk_from_sig_loop2_loop0_body {N : Usize} (sig sig' : Slice U8)
-    (adrs : slhdsa.address.Adrs) (a : U32) (k : Usize) (v v' : KVals N) (hh : U32)
+theorem fors_pk_from_sig_loop1_loop0_body {N : Usize} (sig sig' : Slice U8)
+    (adrs : slhdsa.address.Adrs) (k st : Usize) (v v' : KVals N) (hh : U32)
     (b b' : KBlocks) (idx e : KIdx) (i : Usize)
     (h : sig.length = sig'.length) (hb : HeadsEq b.val b'.val) :
-    Rel (fors.fors_pk_from_sig_loop2_loop0.body sig adrs a k v hh b idx e i)
-      (fors.fors_pk_from_sig_loop2_loop0.body sig' adrs a k v' hh b' idx e i)
+    Rel (fors.fors_pk_from_sig_loop1_loop0.body sig adrs k st v hh b idx e i)
+      (fors.fors_pk_from_sig_loop1_loop0.body sig' adrs k st v' hh b' idx e i)
       (CFRel (fun p q => HeadsEq p.1.val q.1.val ∧ p.2 = q.2)
         (fun p q => HeadsEq p.1.val q.1.val ∧ p.2 = q.2)) := by
-  unfold fors.fors_pk_from_sig_loop2_loop0.body
+  unfold fors.fors_pk_from_sig_loop1_loop0.body
   ct_steps_h
   all_goals first
-    | (simp only [CFRel_cont_cont, CFRel_done_done, and_true]; heads_tac)
+    | (ct_facts; simp_all; done)
+    | heads_getmut
+    | (simp only [CFRel_cont_cont, CFRel_done_done, and_true]; assumption)
     | (simp only [CFRel_cont_cont, CFRel_done_done]; exact ⟨hb, rfl⟩)
-    | heads_tac
-    | simp_all
 
-@[ct_rel] theorem fors_pk_from_sig_loop2_loop0 {N : Usize} (sig sig' : Slice U8)
-    (adrs : slhdsa.address.Adrs) (a : U32) (k : Usize) (b b' : KBlocks) (idx e : KIdx)
+@[ct_rel] theorem fors_pk_from_sig_loop1_loop0 {N : Usize} (sig sig' : Slice U8)
+    (adrs : slhdsa.address.Adrs) (k st : Usize) (b b' : KBlocks) (idx e : KIdx)
     (v v' : KVals N) (hh : U32) (i : Usize)
     (h : sig.length = sig'.length) (hb : HeadsEq b.val b'.val) :
-    Rel (fors.fors_pk_from_sig_loop2_loop0 sig adrs a k b idx e v hh i)
-      (fors.fors_pk_from_sig_loop2_loop0 sig' adrs a k b' idx e v' hh i)
+    Rel (fors.fors_pk_from_sig_loop1_loop0 sig adrs k st b idx e v hh i)
+      (fors.fors_pk_from_sig_loop1_loop0 sig' adrs k st b' idx e v' hh i)
       (fun p q => HeadsEq p.1.val q.1.val ∧ p.2 = q.2) := by
-  unfold fors.fors_pk_from_sig_loop2_loop0
+  unfold fors.fors_pk_from_sig_loop1_loop0
   refine Rel.loop (fun p q => HeadsEq p.1.val q.1.val ∧ p.2 = q.2) ?_ ⟨hb, rfl⟩
   rintro ⟨x, s1, e1, j1⟩ ⟨x', s1', e1', j1'⟩ ⟨hx, hI⟩
   obtain ⟨rfl, rfl, rfl⟩ : s1 = s1' ∧ e1 = e1' ∧ j1 = j1' := by simpa using hI
-  exact fors_pk_from_sig_loop2_loop0_body sig sig' adrs a k v v' hh x x' s1 e1 j1 h hx
+  exact fors_pk_from_sig_loop1_loop0_body sig sig' adrs k st v v' hh x x' s1 e1 j1 h hx
 
-theorem fors_pk_from_sig_loop2_loop1_body {N : Usize} (k : Usize) (b b' : KBlocks)
-    (v v' : KVals N) (i : Usize) :
-    Rel (fors.fors_pk_from_sig_loop2_loop1.body k b v i)
-      (fors.fors_pk_from_sig_loop2_loop1.body k b' v' i)
-      (CFRel (fun p q => p.2 = q.2) (fun _ _ => True)) := by
-  unfold fors.fors_pk_from_sig_loop2_loop1.body
-  ct_steps
-  all_goals simp_all
-
-@[ct_rel] theorem fors_pk_from_sig_loop2_loop1 {N : Usize} (k : Usize) (b b' : KBlocks)
-    (v v' : KVals N) (i : Usize) :
-    Rel (fors.fors_pk_from_sig_loop2_loop1 k b v i) (fors.fors_pk_from_sig_loop2_loop1 k b' v' i)
-      (fun _ _ => True) := by
-  unfold fors.fors_pk_from_sig_loop2_loop1
-  refine Rel.loop (fun p q => p.2 = q.2) ?_ rfl
-  rintro ⟨x, j1⟩ ⟨x', j1'⟩ (rfl : j1 = j1')
-  exact fors_pk_from_sig_loop2_loop1_body k b b' x x' j1
-
-theorem fors_pk_from_sig_loop2_loop2_body {N : Usize} (sig sig' : Slice U8) (a a' : Array U8 N)
-    (a1 a1' : Array U32 8#usize) (a2 a2' : Array U64 8#usize) (adrs : slhdsa.address.Adrs)
-    (a3 : U32) (k : Usize) (hh : U32) (idx : KIdx) (v v' : KVals N) (i : Usize)
-    (h : sig.length = sig'.length) :
-    Rel (fors.fors_pk_from_sig_loop2_loop2.body sig a a1 a2 adrs a3 k hh idx v i)
-      (fors.fors_pk_from_sig_loop2_loop2.body sig' a' a1' a2' adrs a3 k hh idx v' i)
+theorem fors_pk_from_sig_loop1_loop1_body {N : Usize} (sig sig' : Slice U8)
+    (seed seed' : slhdsa.hash.Seed N) (adrs : slhdsa.address.Adrs) (k st : Usize) (hh : U32)
+    (idx : KIdx) (v v' : KVals N) (i : Usize) (h : sig.length = sig'.length) :
+    Rel (fors.fors_pk_from_sig_loop1_loop1.body sig seed adrs k st hh idx v i)
+      (fors.fors_pk_from_sig_loop1_loop1.body sig' seed' adrs k st hh idx v' i)
       (CFRel (fun p q => p.1 = q.1 ∧ p.2.2 = q.2.2) (fun p q => p.1 = q.1)) := by
-  unfold fors.fors_pk_from_sig_loop2_loop2.body
-  ct_steps
-  all_goals simp_all
-
-@[ct_rel] theorem fors_pk_from_sig_loop2_loop2 {N : Usize} (sig sig' : Slice U8)
-    (a a' : Array U8 N) (a1 a1' : Array U32 8#usize) (a2 a2' : Array U64 8#usize)
-    (adrs : slhdsa.address.Adrs) (a3 : U32) (k : Usize) (idx : KIdx) (v v' : KVals N) (hh : U32)
-    (i : Usize) (h : sig.length = sig'.length) :
-    Rel (fors.fors_pk_from_sig_loop2_loop2 sig a a1 a2 adrs a3 k idx v hh i)
-      (fors.fors_pk_from_sig_loop2_loop2 sig' a' a1' a2' adrs a3 k idx v' hh i)
-      (fun p q => p.1 = q.1) := by
-  unfold fors.fors_pk_from_sig_loop2_loop2
-  refine Rel.loop (fun p q => p.1 = q.1 ∧ p.2.2 = q.2.2) ?_ ⟨rfl, rfl⟩
-  rintro ⟨x, v1, j1⟩ ⟨x', v1', j1'⟩ ⟨(rfl : x = x'), (rfl : j1 = j1')⟩
-  exact fors_pk_from_sig_loop2_loop2_body sig sig' a a' a1 a1' a2 a2' adrs a3 k hh x v1 v1' j1 h
-
-theorem fors_pk_from_sig_loop2_body {N : Usize} (sig sig' : Slice U8) (a a' : Array U8 N)
-    (a1 a1' : Array U32 8#usize) (a2 a2' : Array U64 8#usize) (adrs : slhdsa.address.Adrs)
-    (a3 : U32) (k : Usize) (b b' : KBlocks) (idx e : KIdx) (v v' : KVals N) (hh : U32)
-    (h : sig.length = sig'.length) (hb : HeadsEq b.val b'.val) :
-    Rel (fors.fors_pk_from_sig_loop2.body sig a a1 a2 adrs a3 k b idx e v hh)
-      (fors.fors_pk_from_sig_loop2.body sig' a' a1' a2' adrs a3 k b' idx e v' hh)
-      (CFRel (fun p q => HeadsEq p.1.val q.1.val ∧ p.2.1 = q.2.1 ∧ p.2.2.1 = q.2.2.1 ∧
-          p.2.2.2.2 = q.2.2.2.2)
-        (fun _ _ => True)) := by
-  unfold fors.fors_pk_from_sig_loop2.body
+  unfold fors.fors_pk_from_sig_loop1_loop1.body
   ct_steps
   all_goals first
     | (ct_facts; simp_all; done)
-    | heads_tac
-    | (simp only [CFRel_cont_cont]; refine ⟨by heads_tac, ?_⟩; ct_facts; simp_all)
 
-@[ct_rel] theorem fors_pk_from_sig_loop2 {N : Usize} (sig sig' : Slice U8) (a a' : Array U8 N)
-    (a1 a1' : Array U32 8#usize) (a2 a2' : Array U64 8#usize) (adrs : slhdsa.address.Adrs)
-    (a3 : U32) (k : Usize) (b b' : KBlocks) (idx e : KIdx) (v v' : KVals N) (hh : U32)
+@[ct_rel] theorem fors_pk_from_sig_loop1_loop1 {N : Usize} (sig sig' : Slice U8)
+    (seed seed' : slhdsa.hash.Seed N) (adrs : slhdsa.address.Adrs) (k st : Usize) (idx : KIdx)
+    (v v' : KVals N) (hh : U32) (i : Usize) (h : sig.length = sig'.length) :
+    Rel (fors.fors_pk_from_sig_loop1_loop1 sig seed adrs k st idx v hh i)
+      (fors.fors_pk_from_sig_loop1_loop1 sig' seed' adrs k st idx v' hh i)
+      (fun p q => p.1 = q.1) := by
+  unfold fors.fors_pk_from_sig_loop1_loop1
+  refine Rel.loop (fun p q => p.1 = q.1 ∧ p.2.2 = q.2.2) ?_ ⟨rfl, rfl⟩
+  rintro ⟨x, v1, j1⟩ ⟨x', v1', j1'⟩ ⟨(rfl : x = x'), (rfl : j1 = j1')⟩
+  exact fors_pk_from_sig_loop1_loop1_body sig sig' seed seed' adrs k st hh x v1 v1' j1 h
+
+theorem fors_pk_from_sig_loop1_body {N : Usize} (sig sig' : Slice U8) (adrs : slhdsa.address.Adrs)
+    (a : U32) (k st : Usize) (seed seed' : slhdsa.hash.Seed N) (b b' : KBlocks) (idx e : KIdx)
+    (v v' : KVals N) (hh : U32) (h : sig.length = sig'.length) (hb : HeadsEq b.val b'.val) :
+    Rel (fors.fors_pk_from_sig_loop1.body sig adrs a k st seed b idx e v hh)
+      (fors.fors_pk_from_sig_loop1.body sig' adrs a k st seed' b' idx e v' hh)
+      (CFRel (fun p q => HeadsEq p.2.1.val q.2.1.val ∧ p.2.2.1 = q.2.2.1 ∧
+          p.2.2.2.1 = q.2.2.2.1 ∧ p.2.2.2.2.2 = q.2.2.2.2.2)
+        (fun _ _ => True)) := by
+  unfold fors.fors_pk_from_sig_loop1.body
+  ct_steps_h
+  all_goals first
+    | (ct_facts; simp_all; done)
+    | heads_getmut
+
+@[ct_rel] theorem fors_pk_from_sig_loop1 {N : Usize} (sig sig' : Slice U8)
+    (seed seed' : slhdsa.hash.Seed N) (adrs : slhdsa.address.Adrs) (a : U32) (k st : Usize)
+    (b b' : KBlocks) (idx e : KIdx) (v v' : KVals N) (hh : U32)
     (h : sig.length = sig'.length) (hb : HeadsEq b.val b'.val) :
-    Rel (fors.fors_pk_from_sig_loop2 sig a a1 a2 adrs a3 k b idx e v hh)
-      (fors.fors_pk_from_sig_loop2 sig' a' a1' a2' adrs a3 k b' idx e v' hh) (fun _ _ => True) := by
-  unfold fors.fors_pk_from_sig_loop2
-  refine Rel.loop (fun p q => HeadsEq p.1.val q.1.val ∧ p.2.1 = q.2.1 ∧ p.2.2.1 = q.2.2.1 ∧
-    p.2.2.2.2 = q.2.2.2.2) ?_ ⟨hb, rfl, rfl, rfl⟩
-  rintro ⟨x, s1, e1, v1, k1⟩ ⟨x', s1', e1', v1', k1'⟩ ⟨hx, hI⟩
+    Rel (fors.fors_pk_from_sig_loop1 sig seed adrs a k st b idx e v hh)
+      (fors.fors_pk_from_sig_loop1 sig' seed' adrs a k st b' idx e v' hh) (fun _ _ => True) := by
+  unfold fors.fors_pk_from_sig_loop1
+  refine Rel.loop (fun p q => HeadsEq p.2.1.val q.2.1.val ∧ p.2.2.1 = q.2.2.1 ∧
+    p.2.2.2.1 = q.2.2.2.1 ∧ p.2.2.2.2.2 = q.2.2.2.2.2) ?_ ⟨hb, rfl, rfl, rfl⟩
+  rintro ⟨sd, x, s1, e1, v1, k1⟩ ⟨sd', x', s1', e1', v1', k1'⟩ ⟨hx, hI⟩
   obtain ⟨rfl, rfl, rfl⟩ : s1 = s1' ∧ e1 = e1' ∧ k1 = k1' := by simpa using hI
-  exact fors_pk_from_sig_loop2_body sig sig' a a' a1 a1' a2 a2' adrs a3 k x x' s1 e1 v1 v1' k1 h hx
+  exact fors_pk_from_sig_loop1_body sig sig' adrs a k st sd sd' x x' s1 e1 v1 v1' k1 h hx
 
-theorem fors_pk_from_sig_loop3_body {N : Usize} (k : Usize) (v v' : KVals N)
+theorem fors_pk_from_sig_loop2_body {N : Usize} (k : Usize) (v v' : KVals N)
     (r r' : alloc.vec.Vec U8) (i : Usize) (h : r.length = r'.length) :
-    Rel (fors.fors_pk_from_sig_loop3.body k v r i) (fors.fors_pk_from_sig_loop3.body k v' r' i)
+    Rel (fors.fors_pk_from_sig_loop2.body k v r i) (fors.fors_pk_from_sig_loop2.body k v' r' i)
       (CFRel (fun p q => p.1.length = q.1.length ∧ p.2 = q.2) (fun p q => p.length = q.length)) := by
-  unfold fors.fors_pk_from_sig_loop3.body
+  unfold fors.fors_pk_from_sig_loop2.body
   ct_steps
   all_goals (ct_facts; simp_all)
 
-@[ct_rel] theorem fors_pk_from_sig_loop3 {N : Usize} (k : Usize) (v v' : KVals N)
+@[ct_rel] theorem fors_pk_from_sig_loop2 {N : Usize} (k : Usize) (v v' : KVals N)
     (r r' : alloc.vec.Vec U8) (i : Usize) (h : r.length = r'.length) :
-    Rel (fors.fors_pk_from_sig_loop3 k v r i) (fors.fors_pk_from_sig_loop3 k v' r' i)
+    Rel (fors.fors_pk_from_sig_loop2 k v r i) (fors.fors_pk_from_sig_loop2 k v' r' i)
       (fun p q => p.length = q.length) := by
-  unfold fors.fors_pk_from_sig_loop3
+  unfold fors.fors_pk_from_sig_loop2
   refine Rel.loop (fun p q => p.1.length = q.1.length ∧ p.2 = q.2) ?_ ⟨h, rfl⟩
   rintro ⟨x, j⟩ ⟨x', j'⟩ ⟨hx, (rfl : j = j')⟩
-  exact fors_pk_from_sig_loop3_body k v v' x x' j hx
+  exact fors_pk_from_sig_loop2_body k v v' x x' j hx
 
 /-- `fors_pkFromSig`: the digest (indices) is public; the signature is secret (length only). -/
 @[ct_rel] theorem fors_pk_from_sig {N : Usize} (p : slhdsa.params.Params) (sig sig' : Slice U8)
@@ -370,8 +335,11 @@ theorem fors_pk_from_sig_loop3_body {N : Usize} (k : Usize) (v v' : KVals N)
     Rel (fors.fors_pk_from_sig p sig md seed adrs) (fors.fors_pk_from_sig p sig' md seed' adrs)
       (fun _ _ => True) := by
   unfold fors.fors_pk_from_sig
-  ct_steps
-  all_goals first | (ct_facts; simp_all; done) | heads_tac
+  ct_steps_h
+  all_goals first
+    | (ct_facts; simp_all; done)
+    | heads_getmut
+    | heads_tac
 
 @[ct_rel] theorem fors_sk_gen {N : Usize} (sk sk' : Array U8 N) (seed seed' : slhdsa.hash.Seed N)
     (adrs : slhdsa.address.Adrs) (idx : U32) :

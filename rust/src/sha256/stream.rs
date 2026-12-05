@@ -77,7 +77,7 @@ fn expand<const I: usize>(
     }
     let wk = _mm256_add_epi32(w[I % 16], _mm256_set1_epi32(super::K[I] as i32));
     // SAFETY: the row and vector have the same size and x86 lane order.
-    (w, unsafe { core::mem::transmute(wk) })
+    (w, unsafe { core::mem::transmute::<__m256i, [u32; 8]>(wk) })
 }
 
 #[target_feature(enable = "avx512f,avx512bw,avx512vl,avx2,bmi2")]
@@ -112,6 +112,7 @@ fn schedule(blocks: &[[u8; 64]; 8]) -> [[u32; 8]; 64] {
 fn prescheduled(state: &mut [u32; 8], groups: &[[[u8; 64]; 8]]) {
     for blocks in groups {
         let ordered = schedule(blocks);
+        #[allow(clippy::needless_range_loop, reason = "`lane` selects a column of the transposed schedule; every round reads a different row")]
         for lane in 0..8 {
             let mut v = *state;
             macro_rules! step {

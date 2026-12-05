@@ -2,6 +2,17 @@
 //! checks for the hash functions. (The cross-test against the single-set crate
 //! this one replaced, `cross_128s_against_original_crate`, was removed with that
 //! crate; it last passed at git commit 26aa3d8.)
+#![allow(
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_possible_wrap,
+    reason = "test and benchmark code: a panic is a failure report, and every input is fixed"
+)]
 
 use serde_json::Value;
 use slhdsa::params::{Params, SHA2_128F, SHA2_128S, SHA2_192F, SHA2_192S, SHA2_256F, SHA2_256S};
@@ -120,30 +131,30 @@ fn prf_msg_and_h_msg_match_reference() {
     }
     fn check<const N: usize>(p: &Params) {
         let data: Vec<u8> = (0..400u32).map(|i| (i * 31 + 7) as u8).collect();
-        let k: [u8; N] = data[0..N].try_into().unwrap();
-        let o: [u8; N] = data[N..2 * N].try_into().unwrap();
+        let key: [u8; N] = data[0..N].try_into().unwrap();
+        let opt: [u8; N] = data[N..2 * N].try_into().unwrap();
         let s: [u8; N] = data[2 * N..3 * N].try_into().unwrap();
         for len in (0..=140).chain([200, 255, 256, 257, 399 - 3 * N]) {
             let m = &data[3 * N..3 * N + len];
-            let r = slhdsa::hash::prf_msg::<N>(&k, &o, m);
+            let r = slhdsa::hash::prf_msg::<N>(&key, &opt, m);
             let want = if N == 16 {
-                let mut mac = hmac::Hmac::<sha2::Sha256>::new_from_slice(&k).unwrap();
-                mac.update(&o);
+                let mut mac = hmac::Hmac::<sha2::Sha256>::new_from_slice(&key).unwrap();
+                mac.update(&opt);
                 mac.update(m);
                 mac.finalize().into_bytes()[..N].to_vec()
             } else {
-                let mut mac = hmac::Hmac::<sha2::Sha512>::new_from_slice(&k).unwrap();
-                mac.update(&o);
+                let mut mac = hmac::Hmac::<sha2::Sha512>::new_from_slice(&key).unwrap();
+                mac.update(&opt);
                 mac.update(m);
                 mac.finalize().into_bytes()[..N].to_vec()
             };
             assert_eq!(r.to_vec(), want, "PRF_msg n = {N} len {len}");
-            let dig = slhdsa::hash::h_msg::<N>(p, &r, &s, &o, m);
+            let dig = slhdsa::hash::h_msg::<N>(p, &r, &s, &opt, m);
             let want = if N == 16 {
-                let inner = sha2::Sha256::digest([&r[..], &s, &o, m].concat());
+                let inner = sha2::Sha256::digest([&r[..], &s, &opt, m].concat());
                 mgf1::<sha2::Sha256>(&[&r[..], &s, &inner].concat(), p.m)
             } else {
-                let inner = sha2::Sha512::digest([&r[..], &s, &o, m].concat());
+                let inner = sha2::Sha512::digest([&r[..], &s, &opt, m].concat());
                 mgf1::<sha2::Sha512>(&[&r[..], &s, &inner].concat(), p.m)
             };
             assert_eq!(dig, want, "H_msg n = {N} m = {} len {len}", p.m);

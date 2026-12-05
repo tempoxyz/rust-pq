@@ -26,7 +26,7 @@ noncomputable section
 namespace DigestRust
 
 /-- [slhdsa::sha256::K]
-    Source: 'src/sha256.rs', lines 7:0-16:2 -/
+    Source: 'src/sha256.rs', lines 8:0-17:2 -/
 @[global_simps, irreducible]
 def sha256.K : Array Std.U32 64#usize :=
   Array.make 64#usize [
@@ -277,7 +277,7 @@ def sha256.x86.avx512.key_digests
   sha256.x86.avx512.write_words state1 out
 
 /-- [slhdsa::sha256::x86::key_digests]:
-    Source: 'src/sha256/x86.rs', lines 231:0-246:1 -/
+    Source: 'src/sha256/x86.rs', lines 233:0-248:1 -/
 def sha256.x86.key_digests
   {N : Std.Usize} {L : Std.Usize} (state : Array Std.U32 8#usize)
   (inputs : Slice (Array Std.U8 L)) (out : Slice (Array Std.U8 N)) :

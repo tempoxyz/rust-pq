@@ -26,7 +26,7 @@ noncomputable section
 namespace KgridbulkRust
 
 /-- [slhdsa::shake256::RC]
-    Source: 'src/shake256.rs', lines 31:0-56:2 -/
+    Source: 'src/shake256.rs', lines 39:0-64:2 -/
 @[global_simps, irreducible]
 def shake256.RC : Array Std.U64 24#usize :=
   Array.make 24#usize [
@@ -40,7 +40,7 @@ def shake256.RC : Array Std.U64 24#usize :=
     ]
 
 /-- [slhdsa::shake256::RATE]
-    Source: 'src/shake256.rs', lines 30:0-30:24 -/
+    Source: 'src/shake256.rs', lines 38:0-38:24 -/
 @[global_simps, irreducible] def shake256.RATE : Std.Usize := 136#usize
 
 /-- [slhdsa::shake256::stream_x86::absorb::{impl core::ops::function::FnMut<(usize,), core::core_arch::x86::__m512i> for slhdsa::shake256::stream_x86::absorb::{closure}<'_0>}::call_mut]:

@@ -75,6 +75,10 @@ theorem secret_keys_equal_loop_spec (a b : Slice U8) (hab : a.length = b.length)
 theorem enc_secret_keys_equal_spec (a b : Slice U8) (hab : a.length = b.length) :
     encoding.secret_keys_equal a b ⦃ r => r = decide (a.val = b.val) ⦄ := by
   unfold encoding.secret_keys_equal
+  have hlen : a.len = b.len := by
+    apply UScalar.eq_of_val_eq
+    simpa [Slice.length] using hab
+  simp only [hlen, bne_self_eq_false, Bool.false_eq_true, if_false]
   let* ⟨ diff, h ⟩ ← secret_keys_equal_loop_spec a b hab 0#u8 0#usize (by simp) (by simp)
   simp [h]
 
@@ -94,10 +98,29 @@ theorem enc_der_encode_spec («prefix» key out : Slice U8)
     (h : out.length = «prefix».length + key.length) :
     encoding.der_encode «prefix» key out ⦃ r => r.val = «prefix».val ++ key.val ⦄ := by
   unfold encoding.der_encode
-  step*
+  dsimp only
   have hl : out.val.length = «prefix».val.length + key.val.length := h
-  rw [s2_post2, s3_post, s_post2, s1_post]
-  simp only [Slice.setSlice!_val]
+  rw [slice_get_mut_range_some out 0#usize «prefix».len (by scalar_tac) (by scalar_tac)]
+  simp only [bind_ok]
+  let* ⟨ d1, d1_post ⟩ ← core.slice.Slice.copy_from_slice.step_spec
+  subst d1
+  have ha := Usize.checked_add_bv_spec «prefix».len key.len
+  rcases hc : Usize.checked_add «prefix».len key.len with _ | e
+  · rw [hc] at ha; simp only at ha; scalar_tac
+  rw [hc] at ha; obtain ⟨-, he, -⟩ := ha
+  have c1 : «prefix».length = (↑«prefix».len : Nat) - (↑(0#usize) : Nat) := by simp [Slice.length]
+  simp only [lift, bind_ok, c1, ↓reduceIte]
+  clear c1
+  rw [slice_get_mut_range_some _ «prefix».len e]
+  case h0 => scalar_tac
+  case h1 => simp [Slice.length]; scalar_tac
+  simp only [bind_ok]
+  let* ⟨ d2, d2_post ⟩ ← core.slice.Slice.copy_from_slice.step_spec
+  · simp [Slice.length, List.slice]; scalar_tac
+  subst d2
+  have c2 : key.length = (↑e : Nat) - ↑«prefix».len := by simp [Slice.length] at *; scalar_tac
+  simp only [c2, ↓reduceIte, Slice.from_val, Slice.len_val]
+  change (out.val.setSlice! 0 «prefix».val).setSlice! «prefix».val.length key.val = _
   have e1 : out.val.setSlice! 0 «prefix».val = «prefix».val ++ out.val.drop «prefix».val.length := by
     conv_lhs => rw [← List.take_append_drop «prefix».val.length out.val]
     exact setSlice_prefix _ _ _ (by simp; omega)
@@ -130,6 +153,8 @@ theorem der_decode_loop_spec («prefix» der key : Slice U8) (l i : Usize) (hl :
   · rintro i ⟨hi, hp⟩
     simp only [encoding.der_decode_loop.body]
     simp only [Slice.length] at hl hlen
+    rw [slice_get_range_from_some der l (by simp [Slice.length]; omega)]
+    simp only [bind_ok]
     step*
     · have hne : i1 ≠ i2 := by simpa using ‹(i1 != i2) = true›
       refine ⟨by simp, fun _ k _ h => hne ?_⟩
@@ -142,16 +167,17 @@ theorem der_decode_loop_spec («prefix» der key : Slice U8) (l i : Usize) (hl :
       rcases Nat.lt_succ_iff_lt_or_eq.mp (i3_post ▸ hj) with hj | rfl
       · exact hp j hj
       · rw [getElem!_eq _ _ (by scalar_tac), getElem!_eq _ _ (by scalar_tac), ← i1_post, heq, i2_post]
-    · simp only [Slice.length, s_post, List.slice]; simp; omega
+    · simp [Slice.length, Slice.drop]; omega
     · have hil : i.val = l.val := by scalar_tac
       have ht := take_eq_of_getElem! der.val _ «prefix».val.length rfl (by omega)
         (fun j hj => hp j (by omega))
       refine ⟨fun _ => ⟨?_, ?_⟩, by simp⟩
-      · rw [key1_post, s_post]
+      · rw [key1_post]
+        simp only [Slice.drop, Slice.from_val]
         conv_lhs => rw [← List.take_append_drop «prefix».val.length der.val]
         rw [ht]
         simp [List.slice, hl]
-      · rw [key1_post]; simp [Slice.length, s_post, List.slice]; omega
+      · rw [key1_post]; simp [Slice.length, Slice.drop]; omega
   · exact ⟨hi, hp⟩
 
 @[step]
@@ -164,6 +190,6 @@ theorem enc_der_decode_spec («prefix» der key : Slice U8)
   unfold encoding.der_decode
   step*
   exact der_decode_loop_spec «prefix» der key _ 0#usize (by simp [Slice.length])
-    (by simp [UScalar.eq_equiv] at *; scalar_tac) (by simp) (by simp)
+    (by simp_all [UScalar.eq_equiv]) (by simp) (by simp)
 
 end slhdsa

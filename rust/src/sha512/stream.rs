@@ -113,6 +113,7 @@ fn prescheduled(state: &mut [u64; 8], groups: &[[[u8; 128]; 8]]) {
             )
         });
         let ordered = schedule_table(w);
+        #[allow(clippy::needless_range_loop, reason = "`lane` selects a column of the transposed schedule; every round reads a different row")]
         for lane in 0..8 {
             let mut v = *state;
             macro_rules! step {

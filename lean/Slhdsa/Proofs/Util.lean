@@ -17,19 +17,36 @@ theorem util_extend_from_slice_u8_spec (v : alloc.vec.Vec U8) (s : Slice U8)
   intro l hl
   simp [hl]
 
+/-- `set_block dst i src` writes `src` as the `i`-th `N`-byte block of `dst`. -/
+@[step]
+theorem set_block_spec {N : Usize} (dst : Slice U8) (i : Usize) (src : Array U8 N)
+    (h : (i.val + 1) * N.val ≤ dst.length) :
+    util.set_block dst i src ⦃ r => r.val = dst.val.setSlice! (i.val * N.val) src.val ∧
+      r.length = dst.length ⦄ := by
+  unfold util.set_block
+  have hmul : (i.val + 1) * N.val = i.val * N.val + N.val := by rw [Nat.add_mul, Nat.one_mul]
+  have hs : dst.length ≤ Usize.max := by scalar_tac
+  let* ⟨ off, off_post ⟩ ← Usize.mul_spec
+  simp only [lift, bind_ok]
+  have := copy_at_spec dst off (Array.to_slice src)
+    (by rw [off_post]; have : (Array.to_slice src).length = N.val := by simp
+        omega)
+  apply WP.spec_mono this
+  intro r ⟨h1, h2⟩
+  exact ⟨by rw [h1, off_post]; simp, h2⟩
+
 @[step]
 theorem block_spec (N : Usize) (s : Slice U8) (i : Usize) (h : (i.val + 1) * N.val ≤ s.length) :
     util.block N s i ⦃ r => r.val = (s.val.drop (i.val * N.val)).take N.val ⦄ := by
   unfold util.block
-  have hmul : (i.val + 1) * N.val = i.val * N.val + N.val := by
-    rw [Nat.add_mul, Nat.one_mul]
+  have hmul : (i.val + 1) * N.val = i.val * N.val + N.val := by rw [Nat.add_mul, Nat.one_mul]
   have hs : s.length ≤ Usize.max := by scalar_tac
-  step*
-  · simp only [Slice.length, s1_post, Array.repeat_val, List.length_replicate]; scalar_tac
-  · have hv : (Array.from_slice (Array.repeat N 0#u8) s2).val = s2.val :=
-      Array.from_slice_val _ _ (by scalar_tac)
-    simp only [to_slice_mut_back_post, s3_post, hv, s2_post, i2_post, i1_post]
-    simp [List.slice]
+  let* ⟨ off, off_post ⟩ ← Usize.mul_spec
+  have := array_at_spec N s off (by rw [off_post]; omega)
+  apply WP.spec_mono this
+  intro r hr
+  rw [hr, off_post]
+  simp [List.slice]
 
 /-- `block_spec` in the specification's terms. -/
 theorem bytes_block (p : Spec.Params) (s r : List U8) (i : Nat)
@@ -141,7 +158,7 @@ theorem to_int_loop_spec (x : Slice U8) (total : U64) (i : Usize) (h : x.length 
       have key : total1.val = 256 * total.val + ((x.val)[i.val]).val := by
         have e1 := shl8_or_eq total.bv ((x.val)[i.val]).bv htt
         have h2 : total1.bv = total.bv <<< 8 ||| BitVec.setWidth 64 ((x.val)[i.val]).bv := by
-          simp [total1_post1, i2_post1, i4_post, i3_post]
+          simp [total1_post1, i2_post1, i4_post1, i3_post]
         rw [← h2] at e1
         simpa using e1
       have hb : ((x.val)[i.val]).val < 256 := by scalar_tac
@@ -231,7 +248,7 @@ theorem base_2b_inner_spec (x : Slice U8) (b : U32) (input : Usize) (bits total 
       · rw [hf, fill_step _ _ _ _ _ hbl, bytes_getElem! _ _ hlt, input1_post, bits1_post]
       · have e1 := shl8_or_eq32 total.bv ((x.val)[input.val]).bv T' (by simpa using ht)
         have h2 : total1.bv = total.bv <<< 8 ||| BitVec.setWidth 32 ((x.val)[input.val]).bv := by
-          simp [total1_post1, i_post1, i2_post, i1_post]
+          simp [total1_post1, i_post1, i2_post1, i1_post]
         rw [← h2] at e1
         simpa using e1
     · have hbl : ¬ bits.val < b.val := by scalar_tac

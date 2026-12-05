@@ -18,16 +18,21 @@ theorem valid {p : slhdsa.params.Params} {N : Usize} (family : Spec.HashFamily) 
 
 abbrev verify (family : Spec.HashFamily) :=
   match family with
-  | .sha2 => api.verify
-  | .shake => shake.api.verify
+  | .sha2 => adapter.verify
+  | .shake => shake.adapter.verify
 
 theorem api_verify_spec (family : Spec.HashFamily) {N : Usize} (p : params.Params) (hp : PN p N) (m sig ctx pk : Slice U8)
     (hpk : pk.length = 2 * N.val) (hm : Room m.length (msgSlack N.val + 257)) :
     verify family N p m sig ctx pk ⦃ b =>
       b = Spec.slhVerify (view family p) (bytes m.val) (bytes sig.val) (bytes ctx.val) (bytes pk.val) ⦄ := by
   cases family with
-  | sha2 => exact slhdsa.api_verify_spec p hp m sig ctx pk hpk hm
-  | shake => exact Shake.api_verify_spec p hp m sig ctx pk hpk hm
+  | sha2 =>
+    apply WP.spec_mono (slhdsa.adapter_verify_spec p hp m sig ctx pk hm)
+    intro b hb; simpa [hpk] using hb
+  | shake =>
+    apply WP.spec_mono (Shake.adapter_verify_spec p hp m sig ctx pk hm)
+    intro b hb
+    rw [hb, show decide (pk.length = 2 * N.val) = true by simp [hpk], Bool.true_and]; rfl
 
 abbrev sign_into (family : Spec.HashFamily) :=
   match family with
@@ -57,11 +62,26 @@ theorem adapter_keygen_seeds_spec (family : Spec.HashFamily) {N : Usize} (p : pa
     (h1 : sk_seed.length = N.val) (h2 : sk_prf.length = N.val) (h3 : pk_seed.length = N.val)
     (hsk : sk.length = 4 * N.val) (hpk : pk.length = 2 * N.val) :
     keygen_seeds family N p sk_seed sk_prf pk_seed sk pk ⦃ r =>
-      (bytes r.1.val, bytes r.2.val) =
+      r.1 = true ∧ (bytes r.2.1.val, bytes r.2.2.val) =
         Spec.slhKeygenInternal (view family p) (bytes sk_seed.val) (bytes sk_prf.val) (bytes pk_seed.val) ⦄ := by
   cases family with
   | sha2 => exact slhdsa.adapter_keygen_seeds_spec p hp sk_seed sk_prf pk_seed sk pk h1 h2 h3 hsk hpk
   | shake => exact Shake.adapter_keygen_seeds_spec p hp sk_seed sk_prf pk_seed sk pk h1 h2 h3 hsk hpk
+
+abbrev signing_key_from_checked (family : Spec.HashFamily) :=
+  match family with
+  | .sha2 => adapter.signing_key_from_checked
+  | .shake => shake.adapter.signing_key_from_checked
+
+theorem adapter_signing_key_from_checked_spec (family : Spec.HashFamily) {N : Usize} (p : params.Params)
+    (hp : PN p N) (b sk pk : Slice U8) (hsk : sk.length = 4 * N.val) (hpk : pk.length = 2 * N.val) :
+    signing_key_from_checked family N p b sk pk ⦃ r =>
+      (r.1 = true ↔ b.length = 4 * N.val ∧ Spec.KeyOk (view family p) (bytes b.val)) ∧
+      (r.1 = true → r.2.1.val = b.val ∧ bytes r.2.2.val = Spec.skPk (paramsS p) (bytes b.val)) ∧
+      (r.1 = false → r.2.1 = sk ∧ r.2.2 = pk) ⦄ := by
+  cases family with
+  | sha2 => exact slhdsa.adapter_signing_key_from_checked_spec p hp b sk pk hsk hpk
+  | shake => exact Shake.adapter_signing_key_from_checked_spec p hp b sk pk hsk hpk
 
 end slhdsa.Suite
 

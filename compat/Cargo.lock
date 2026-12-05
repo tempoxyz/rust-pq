@@ -521,6 +521,7 @@ dependencies = [
  "signature",
  "slh-dsa",
  "slhdsa",
+ "slhdsa-compat",
  "zeroize",
 ]
 

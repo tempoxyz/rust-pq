@@ -598,6 +598,7 @@ dependencies = [
  "sha3",
  "signature",
  "slh-dsa",
+ "slhdsa",
  "zeroize",
 ]
 

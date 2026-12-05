@@ -9,6 +9,8 @@
     )
 ))]
 #[allow(unsafe_code)]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
+#[allow(clippy::needless_range_loop, clippy::explicit_counter_loop, clippy::chunks_exact_to_as_chunks, clippy::manual_is_multiple_of, clippy::manual_div_ceil, clippy::unnecessary_sort_by, reason = "kept in the form the pinned translations were extracted from (scripts/check-platform-proof.sh): Aeneas does not translate the iterator adapters or `as_chunks` loops clippy suggests (aeneas-issues/)")]
 pub(crate) mod parallel;
 
 #[cfg(all(
@@ -17,6 +19,8 @@ pub(crate) mod parallel;
     target_feature = "sse2"
 ))]
 #[allow(unsafe_code)]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
+#[allow(clippy::needless_range_loop, clippy::explicit_counter_loop, clippy::chunks_exact_to_as_chunks, clippy::manual_is_multiple_of, clippy::manual_div_ceil, clippy::unnecessary_sort_by, reason = "kept in the form the pinned translations were extracted from (scripts/check-platform-proof.sh): Aeneas does not translate the iterator adapters or `as_chunks` loops clippy suggests (aeneas-issues/)")]
 mod stream_x86;
 
 #[cfg(all(
@@ -25,38 +29,44 @@ mod stream_x86;
     target_endian = "little",
     not(target_vendor = "apple")
 ))]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
+#[allow(clippy::needless_range_loop, clippy::explicit_counter_loop, clippy::chunks_exact_to_as_chunks, clippy::manual_is_multiple_of, clippy::manual_div_ceil, clippy::unnecessary_sort_by, reason = "kept in the form the pinned translations were extracted from (scripts/check-platform-proof.sh): Aeneas does not translate the iterator adapters or `as_chunks` loops clippy suggests (aeneas-issues/)")]
 mod oriented;
+
+use crate::util::{byte_at, set_byte, u64_at};
 
 const RATE: usize = 136;
 const RC: [u64; 24] = [
-    0x0000000000000001,
-    0x0000000000008082,
-    0x800000000000808a,
-    0x8000000080008000,
-    0x000000000000808b,
-    0x0000000080000001,
-    0x8000000080008081,
-    0x8000000000008009,
-    0x000000000000008a,
-    0x0000000000000088,
-    0x0000000080008009,
-    0x000000008000000a,
-    0x000000008000808b,
-    0x800000000000008b,
-    0x8000000000008089,
-    0x8000000000008003,
-    0x8000000000008002,
-    0x8000000000000080,
-    0x000000000000800a,
-    0x800000008000000a,
-    0x8000000080008081,
-    0x8000000000008080,
-    0x0000000080000001,
-    0x8000000080008008,
+    0x0000_0000_0000_0001,
+    0x0000_0000_0000_8082,
+    0x8000_0000_0000_808a,
+    0x8000_0000_8000_8000,
+    0x0000_0000_0000_808b,
+    0x0000_0000_8000_0001,
+    0x8000_0000_8000_8081,
+    0x8000_0000_0000_8009,
+    0x0000_0000_0000_008a,
+    0x0000_0000_0000_0088,
+    0x0000_0000_8000_8009,
+    0x0000_0000_8000_000a,
+    0x0000_0000_8000_808b,
+    0x8000_0000_0000_008b,
+    0x8000_0000_0000_8089,
+    0x8000_0000_0000_8003,
+    0x8000_0000_0000_8002,
+    0x8000_0000_0000_0080,
+    0x0000_0000_0000_800a,
+    0x8000_0000_8000_000a,
+    0x8000_0000_8000_8081,
+    0x8000_0000_0000_8080,
+    0x0000_0000_8000_0001,
+    0x8000_0000_8000_8008,
 ];
 
 // FIPS 202 rho and pi. Fixed offsets let the compiler emit immediate rotations.
-#[inline(always)]
+// Linux AArch64 with `platform-sha2` permutes in `oriented` instead.
+#[cfg(any(test, not(all(feature = "platform-sha2", target_arch = "aarch64", target_endian = "little", not(target_vendor = "apple")))))]
+#[inline]
 fn rho_pi(a: &[u64; 25], d: &[u64; 5]) -> [u64; 25] {
     [
         (a[0] ^ d[0]).rotate_left(0),
@@ -87,7 +97,8 @@ fn rho_pi(a: &[u64; 25], d: &[u64; 5]) -> [u64; 25] {
     ]
 }
 
-#[inline(always)]
+#[cfg(any(test, not(all(feature = "platform-sha2", target_arch = "aarch64", target_endian = "little", not(target_vendor = "apple")))))]
+#[inline]
 fn chi(b: &[u64; 25]) -> [u64; 25] {
     [
         b[0] ^ (!b[1] & b[2]),
@@ -118,17 +129,28 @@ fn chi(b: &[u64; 25]) -> [u64; 25] {
     ]
 }
 
+#[cfg(any(test, not(all(feature = "platform-sha2", target_arch = "aarch64", target_endian = "little", not(target_vendor = "apple")))))]
 fn round(a: &[u64; 25], rc: u64) -> [u64; 25] {
     let mut parity = [0u64; 5];
-    let mut x = 0;
+    let mut x: usize = 0;
     while x < 5 {
-        parity[x] = a[x] ^ a[x + 5] ^ a[x + 10] ^ a[x + 15] ^ a[x + 20];
+        let v = u64_at(a, x)
+            ^ u64_at(a, x + 5)
+            ^ u64_at(a, x + 10)
+            ^ u64_at(a, x + 15)
+            ^ u64_at(a, x + 20);
+        if let Some(slot) = parity.get_mut(x) {
+            *slot = v;
+        }
         x += 1;
     }
     let mut d = [0u64; 5];
-    let mut x = 0;
+    let mut x: usize = 0;
     while x < 5 {
-        d[x] = parity[(x + 4) % 5] ^ parity[(x + 1) % 5].rotate_left(1);
+        let v = u64_at(&parity, (x + 4) % 5) ^ u64_at(&parity, (x + 1) % 5).rotate_left(1);
+        if let Some(slot) = d.get_mut(x) {
+            *slot = v;
+        }
         x += 1;
     }
 
@@ -171,9 +193,9 @@ fn permute(state: &mut [u64; 25]) {
         not(target_vendor = "apple")
     )))]
     {
-        let mut i = 0;
+        let mut i: usize = 0;
         while i < 24 {
-            *state = round(state, RC[i]);
+            *state = round(state, u64_at(&RC, i));
             i += 1;
         }
     }
@@ -196,9 +218,10 @@ impl Sponge {
     pub(crate) fn absorb(&mut self, data: &[u8]) {
         let mut i = 0;
         #[cfg(feature = "platform-sha2")]
+        #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
         {
             // Reach a lane boundary before reading successive little-endian words.
-            while self.pos % 8 != 0 && i < data.len() {
+            while !self.pos.is_multiple_of(8) && i < data.len() {
                 self.lanes[self.pos / 8] ^= (data[i] as u64) << (8 * (self.pos % 8));
                 self.pos += 1;
                 i += 1;
@@ -253,7 +276,10 @@ impl Sponge {
             }
         }
         while i < data.len() {
-            self.lanes[self.pos / 8] ^= (data[i] as u64) << (8 * (self.pos % 8));
+            let v = u64::from(byte_at(data, i)) << ((self.pos % 8) * 8);
+            if let Some(lane) = self.lanes.get_mut(self.pos / 8) {
+                *lane ^= v;
+            }
             self.pos += 1;
             if self.pos == RATE {
                 permute(&mut self.lanes);
@@ -264,17 +290,21 @@ impl Sponge {
     }
 
     pub(crate) fn finish(mut self, out: &mut [u8]) {
-        self.lanes[self.pos / 8] ^= 0x1fu64 << (8 * (self.pos % 8));
+        let pad = 0x1fu64 << ((self.pos % 8) * 8);
+        if let Some(lane) = self.lanes.get_mut(self.pos / 8) {
+            *lane ^= pad;
+        }
         self.lanes[RATE / 8 - 1] ^= 1u64 << 63;
         permute(&mut self.lanes);
-        let mut pos = 0;
-        let mut i = 0;
+        let mut pos: usize = 0;
+        let mut i: usize = 0;
         while i < out.len() {
             if pos == RATE {
                 permute(&mut self.lanes);
                 pos = 0;
             }
-            out[i] = (self.lanes[pos / 8] >> (8 * (pos % 8))) as u8;
+            let b = (u64_at(&self.lanes, pos / 8) >> ((pos % 8) * 8)).to_le_bytes()[0];
+            set_byte(out, i, b);
             pos += 1;
             i += 1;
         }
@@ -290,6 +320,17 @@ pub fn shake256(input: &[u8], output: &mut [u8]) {
 
 #[cfg(test)]
 mod tests {
+    #![allow(
+        clippy::arithmetic_side_effects,
+        clippy::indexing_slicing,
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        clippy::cast_possible_wrap,
+        reason = "test and benchmark code: a panic is a failure report, and every input is fixed"
+    )]
     use super::{Sponge, RATE};
     use sha3::digest::{ExtendableOutput, Update};
 

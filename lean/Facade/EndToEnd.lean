@@ -18,7 +18,7 @@ theorem extracted_session (family : Spec.HashFamily) {N : Usize} (p : params.Par
     (hr : hasRandom = true → random.length = N.val)
     (room : Room message.length (msgSlack N.val + 257)) (valid : context.length ≤ 255) :
     ∃ sk pk sig,
-      keygen_seeds family N p secret prf seed skBuf pkBuf = ok (sk, pk) ∧
+      keygen_seeds family N p secret prf seed skBuf pkBuf = ok (true, sk, pk) ∧
       sign_into family N p message context sk hasRandom random sigBuf = ok (true, sig) ∧
       verify family N p message sig context pk = ok true ∧
       Session (view family p) (bytes secret.val) (bytes prf.val) (bytes seed.val)
@@ -30,8 +30,10 @@ theorem extracted_session (family : Spec.HashFamily) {N : Usize} (p : params.Par
       (bytes seed.val).length = P.n := by simpa [vn, Slice.length] using And.intro hs (And.intro hf hd)
   have ctx : (bytes context.val).length ≤ 255 := by simpa [Slice.length] using valid
   have cx : context.val.length ≤ 255 := valid
-  obtain ⟨⟨sk, pk⟩, kg, keys⟩ := spec_imp_exists
+  obtain ⟨⟨ok1, sk, pk⟩, kg, hok, keys⟩ := spec_imp_exists
     (adapter_keygen_seeds_spec family p hp secret prf seed skBuf pkBuf hs hf hd hsk hpk)
+  simp only at hok keys
+  subst hok
   have sizes := congrArg (fun (x : Spec.Bytes × Spec.Bytes) => (x.1.length, x.2.length)) keys
   change ((bytes sk.val).length, (bytes pk.val).length) =
     ((Spec.slhKeygenInternal P _ _ _).1.length, (Spec.slhKeygenInternal P _ _ _).2.length) at sizes

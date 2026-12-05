@@ -12,10 +12,10 @@ def internalRoots : Array Name := Id.run do
   return roots
 
 def armReplacements : List (Name × Name) := [
-  (`slhdsa.fors.fors_batch_loop3,`slhdsa.PlatformFors.armTreeLoop),
-  (`slhdsa.fors_batch_loop3_spec,`slhdsa.PlatformFors.armTreeLoopSpec),
-  (`slhdsa.fors.fors_pk_from_sig_loop2,`slhdsa.PlatformFors.armPathLoop),
-  (`slhdsa.fors_pk_from_sig_loop2_spec,`slhdsa.PlatformFors.armPathLoopSpec),
+  (`slhdsa.fors.fors_batch_loop2,`slhdsa.PlatformFors.armTreeLoop),
+  (`slhdsa.fors_batch_loop2_spec,`slhdsa.PlatformFors.armTreeLoopSpec),
+  (`slhdsa.fors.fors_pk_from_sig_loop1,`slhdsa.PlatformFors.armPathLoop),
+  (`slhdsa.fors_pk_from_sig_loop1_spec,`slhdsa.PlatformFors.armPathLoopSpec),
   (`slhdsa.sha256.sha256_from,`ArmStreamRust.sha256.sha256_from),
   (`slhdsa.sha256_from_spec,`slhdsa.PlatformStream.arm256_from),
   (`slhdsa.sha512.sha512_from,`ArmStreamRust.sha512.sha512_from),

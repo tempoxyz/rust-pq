@@ -3,7 +3,7 @@ use super::hash::{digest, start, thash, thash_pair, Seed};
 use super::xmss::climb;
 use crate::address::{Adrs, FORS_PRF, FORS_ROOTS};
 use crate::params::Params;
-use crate::util::{base_2b, block};
+use crate::util::{base_2b, block, u32_at};
 use alloc::vec::Vec;
 
 pub(super) fn fors_sk_gen<const N: usize>(sk: &[u8; N], seed: &Seed<N>, adrs: Adrs, idx: u32) -> [u8; N] {
@@ -37,20 +37,20 @@ pub fn fors_sign<const N: usize>(
     seed: &Seed<N>,
     adrs: Adrs,
 ) -> Vec<u8> {
-    let a = p.a;
-    let indices = base_2b(md, a, p.k as usize);
+    let log_t = p.a;
+    let indices = base_2b(md, log_t, p.k as usize);
     #[cfg(all(feature = "platform-sha2", any(all(target_arch = "aarch64", target_endian = "little"), all(target_arch = "x86_64", target_feature = "sse2"))))]
     if super::batch::available::<N>() { return super::fors_batch::sign(p, &indices, sk_seed, seed, adrs); }
     let mut sig: Vec<u8> = Vec::new();
     let mut i: u32 = 0;
     while i < p.k {
-        let idx = indices[i as usize];
-        let sk = fors_sk_gen::<N>(sk_seed, seed, adrs, (i << a) + idx);
+        let idx = u32_at(&indices, i as usize);
+        let sk = fors_sk_gen::<N>(sk_seed, seed, adrs, (i << log_t).checked_add(idx).expect("FORS leaf index fits in u32"));
         sig.extend_from_slice(&sk);
         let mut j: u32 = 0;
-        while j < a {
-            let s = (idx >> j) ^ 1;
-            let node = fors_node::<N>(sk_seed, (i << (a - j)) + s, j, seed, adrs);
+        while j < log_t {
+            let sib = (idx >> j) ^ 1;
+            let node = fors_node::<N>(sk_seed, (i << (log_t - j)).checked_add(sib).expect("FORS node index fits in u32"), j, seed, adrs);
             sig.extend_from_slice(&node);
             j += 1;
         }
@@ -72,8 +72,8 @@ pub(super) fn fors_pk_from_sig<const N: usize>(
     let mut roots = start(seed, &adrs.with_type(FORS_ROOTS).with_keypair(adrs.keypair));
     let mut i = 0;
     while i < indices.len() {
-        let offset = i * (1 + p.a as usize);
-        let idx = ((i as u32) << p.a) + indices[i];
+        let offset = i * (p.a as usize + 1);
+        let idx = (u32::try_from(i).expect("there are at most 35 FORS trees") << p.a).checked_add(u32_at(&indices, i)).expect("FORS leaf index fits in u32");
         let value = thash(
             seed,
             &adrs.with_word2(0).with_word3(idx),

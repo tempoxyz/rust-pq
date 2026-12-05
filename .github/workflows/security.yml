@@ -13,9 +13,13 @@ concurrency:
 
 jobs:
   check:
-    name: security and security-hw proofs and axiom audit
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 360
+    name: ${{ matrix.workspace }} proofs and axiom audit
+    runs-on: depot-ubuntu-latest-32
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        workspace: [security, security-hw]
     permissions:
       id-token: write
       contents: read
@@ -40,37 +44,38 @@ jobs:
           ELAN_VERSION: v4.5.0
           # elan publishes no checksums or attestations; the release tarball digest is pinned
           # here and changes together with ELAN_VERSION.
-          ELAN_SHA256: bcbd317af7c5b6a14c55cbaa601045f4bd2513ec36ae38cc0764bd894e270695
+          ELAN_SHA256: 797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4
         run: |
           set -euo pipefail
           curl -sSfL --retry 3 -o "$RUNNER_TEMP/elan.tar.gz" \
-            "https://github.com/leanprover/elan/releases/download/$ELAN_VERSION/elan-aarch64-unknown-linux-gnu.tar.gz"
+            "https://github.com/leanprover/elan/releases/download/$ELAN_VERSION/elan-x86_64-unknown-linux-gnu.tar.gz"
           echo "$ELAN_SHA256  $RUNNER_TEMP/elan.tar.gz" | sha256sum -c
           tar -xzf "$RUNNER_TEMP/elan.tar.gz" -C "$RUNNER_TEMP"
           "$RUNNER_TEMP/elan-init" -y --default-toolchain none --no-modify-path
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
+      # Cache only compiled build outputs (not .lake/packages/mathlib, which lake exe cache get
+      # fetches in ~1 min) so caches stay small and do not evict each other.
       - name: Cache security Lean builds
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            .tools/VCVio-upstream/.lake
-            security/.lake
-            security-hw/.lake
-            .tools/aeneas/backends/lean/.lake
-          key: sec-lake-${{ runner.arch }}-${{ hashFiles('security/lake-manifest.json', 'security/lean-toolchain') }}-${{ github.sha }}
+            ${{ matrix.workspace }}/.lake/build
+            .tools/VCVio-upstream/.lake/build
+            .tools/aeneas/backends/lean/.lake/build
+          key: sec-build-${{ matrix.workspace }}-${{ runner.arch }}-${{ hashFiles('security/lake-manifest.json', 'security/lean-toolchain') }}-${{ github.sha }}
           restore-keys: |
-            sec-lake-${{ runner.arch }}-${{ hashFiles('security/lake-manifest.json', 'security/lean-toolchain') }}-
+            sec-build-${{ matrix.workspace }}-${{ runner.arch }}-${{ hashFiles('security/lake-manifest.json', 'security/lean-toolchain') }}-
 
       - name: Fetch Mathlib build cache
         working-directory: .tools/VCVio-upstream
         run: lake exe cache get
 
-      - name: Check security workspace
-        run: ./security/scripts/check.sh
-
       - name: Prune orphaned security-hw build outputs from restored cache
+        if: matrix.workspace == 'security-hw'
         run: python3 -I scripts/prune-stale-oleans.py security-hw
 
-      - name: Check security-hw workspace
-        run: ./security-hw/scripts/check.sh
+      - name: Check workspace
+        env:
+          WORKSPACE: ${{ matrix.workspace }}
+        run: ./"$WORKSPACE"/scripts/check.sh

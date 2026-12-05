@@ -6,6 +6,72 @@ ws=${1:?usage: $0 lean|lean-hw}
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.elan/bin:$PATH"
 
+max_jobs=8
+if command -v nproc >/dev/null 2>&1; then
+  ncpu=$(nproc)
+  if [ "$ncpu" -lt "$max_jobs" ]; then
+    max_jobs=$ncpu
+  fi
+fi
+
+tmpdir=$(mktemp -d)
+trap 'rm -rf "$tmpdir"' EXIT
+
+# Check `#print axioms` lines in a list of Lean files in parallel (read-only over built oleans).
+check_axiom_files() {
+  dir=$1
+  shift
+  active=0
+  pids=""
+  idx=0
+  for rel in "$@"; do
+    idx=$((idx + 1))
+    log="$tmpdir/ax-$idx.log"
+    (
+      n=$(grep -c '^#print axioms' "$dir/$rel")
+      rc=0
+      out=$(cd "$dir" && lake env lean "$rel" 2>&1) || rc=$?
+      good=$(printf '%s\n' "$out" | grep -c 'depends on axioms: \[propext, Classical.choice, Quot.sound\]' || true)
+      if [ "$rc" -ne 0 ] || [ "$good" -ne "$n" ] || printf '%s\n' "$out" | grep -q 'error'; then
+        printf '%s\n' "$out" | grep -E 'error|axioms' | head -20 > "$log"
+        printf 'axiom check FAILED for %s/%s (%s of %s, rc=%s)\n' "$dir" "$rel" "$good" "$n" "$rc" >> "$log"
+        exit 1
+      fi
+      printf '%s/%s: %s theorems ok\n' "$dir" "$rel" "$n" > "$log"
+    ) &
+    pids="$pids $!:$log"
+    active=$((active + 1))
+    if [ "$active" -ge "$max_jobs" ]; then
+      fail_batch=0
+      for entry in $pids; do
+        pid=${entry%%:*}
+        log=${entry#*:}
+        if ! wait "$pid"; then
+          [ -f "$log" ] && cat "$log" >&2
+          fail_batch=1
+        else
+          [ -f "$log" ] && cat "$log"
+        fi
+      done
+      [ "$fail_batch" -eq 0 ] || exit 1
+      pids=""
+      active=0
+    fi
+  done
+  fail_batch=0
+  for entry in $pids; do
+    pid=${entry%%:*}
+    log=${entry#*:}
+    if ! wait "$pid"; then
+      [ -f "$log" ] && cat "$log" >&2
+      fail_batch=1
+    else
+      [ -f "$log" ] && cat "$log"
+    fi
+  done
+  [ "$fail_batch" -eq 0 ] || exit 1
+}
+
 case "$ws" in
   lean)
     if ls lean/Slhdsa | grep -q External; then
@@ -23,40 +89,27 @@ case "$ws" in
       echo "FOUND sorry/axiom/native_decide/bv_decide in lean/Ct proofs" >&2; exit 1
     fi
 
-    for f in Theorems ApiTheorems EncodingTheorems Compat128 AdapterTheorems; do
-      n=$(grep -c "^#print axioms" "lean/Slhdsa/$f.lean")
-      out=$(cd lean && lake env lean "Slhdsa/$f.lean" 2>&1)
-      good=$(echo "$out" | grep -c "depends on axioms: \[propext, Classical.choice, Quot.sound\]" || true)
-      if [ "$good" -ne "$n" ] || echo "$out" | grep -q "error"; then
-        echo "$out" | grep -E "error|axioms" | head -20 >&2
-        echo "axiom check FAILED for lean/Slhdsa/$f.lean ($good of $n)" >&2; exit 1
-      fi
-      echo "lean/Slhdsa/$f.lean: $n theorems ok"
-    done
-
-    for f in Theorems ShakeEncoding ShakeSets Sets/Sha2_128s Sets/Sha2_128f Sets/Sha2_192s Sets/Sha2_192f Sets/Sha2_256s Sets/Sha2_256f; do
-      n=$(grep -c "^#print axioms" "lean/Ct/$f.lean")
-      out=$(cd lean && lake env lean "Ct/$f.lean" 2>&1)
-      good=$(echo "$out" | grep -c "depends on axioms: \[propext, Classical.choice, Quot.sound\]" || true)
-      if [ "$good" -ne "$n" ] || echo "$out" | grep -q "error"; then
-        echo "$out" | grep -E "error|axioms" | head -20 >&2
-        echo "axiom check FAILED for lean/Ct/$f.lean ($good of $n)" >&2; exit 1
-      fi
-      echo "lean/Ct/$f.lean: $n theorems ok"
-    done
+    check_axiom_files lean \
+      Slhdsa/Theorems.lean Slhdsa/ApiTheorems.lean Slhdsa/EncodingTheorems.lean Slhdsa/Compat128.lean Slhdsa/AdapterTheorems.lean \
+      Ct/Theorems.lean Ct/ShakeEncoding.lean Ct/ShakeSets.lean \
+      Ct/Sets/Sha2_128s.lean Ct/Sets/Sha2_128f.lean Ct/Sets/Sha2_192s.lean Ct/Sets/Sha2_192f.lean Ct/Sets/Sha2_256s.lean Ct/Sets/Sha2_256f.lean
 
     (cd lean && lake build spectest)
-    tmp_vectors=$(mktemp)
-    trap 'rm -f "$tmp_vectors"' EXIT
+    tmp_vectors="$tmpdir/vectors.json"
     for invalid in '{}' '{"sigVer":[]}' '{"sigVer":[{},{}]}'; do
       printf '%s\n' "$invalid" > "$tmp_vectors"
       if (cd lean && .lake/build/bin/spectest 128f ver "$tmp_vectors") >/dev/null 2>&1; then
         echo "spec test accepted malformed vectors" >&2; exit 1
       fi
     done
+    spec_pids=""
     for s in 128s 128f 192s 192f 256s 256f shake-128s shake-128f shake-192s shake-192f shake-256s shake-256f; do
-      (cd lean && .lake/build/bin/spectest "$s" ver)
+      (cd lean && .lake/build/bin/spectest "$s" ver) &
+      spec_pids="$spec_pids $!"
     done
+    spec_fail=0
+    for pid in $spec_pids; do wait "$pid" || spec_fail=1; done
+    [ "$spec_fail" -eq 0 ] || { echo "spec test FAILED" >&2; exit 1; }
     ;;
 
   lean-hw)
@@ -75,16 +128,10 @@ case "$ws" in
       echo "FOUND sorry/axiom/native_decide/bv_decide in lean-hw/Ct proofs" >&2; exit 1
     fi
 
-    for f in Theorems ApiTheorems EncodingTheorems Compat128 AdapterTheorems; do
-      n=$(grep -c "^#print axioms" "lean-hw/Slhdsa/$f.lean")
-      out=$(cd lean-hw && lake env lean "Slhdsa/$f.lean" 2>&1)
-      good=$(echo "$out" | grep -c "depends on axioms: \[propext, Classical.choice, Quot.sound\]" || true)
-      if [ "$good" -ne "$n" ] || echo "$out" | grep -q "error"; then
-        echo "$out" | grep -E "error|axioms" | head -20 >&2
-        echo "axiom check FAILED for lean-hw/Slhdsa/$f.lean ($good of $n)" >&2; exit 1
-      fi
-      echo "lean-hw/Slhdsa/$f.lean: $n theorems ok"
-    done
+    check_axiom_files lean-hw \
+      Slhdsa/Theorems.lean Slhdsa/ApiTheorems.lean Slhdsa/EncodingTheorems.lean Slhdsa/Compat128.lean Slhdsa/AdapterTheorems.lean \
+      Ct/Theorems.lean Ct/ShakeEncoding.lean Ct/ShakeSets.lean \
+      Ct/Sets/Sha2_128s.lean Ct/Sets/Sha2_128f.lean Ct/Sets/Sha2_192s.lean Ct/Sets/Sha2_192f.lean Ct/Sets/Sha2_256s.lean Ct/Sets/Sha2_256f.lean
 
     hwthms="slhdsa.chain_blocks_spec slhdsa.compress_spec slhdsa.hw_chain_all_spec
       slhdsa.hw_compress_block_spec slhdsa.compress_block_undef slhdsa.chain_all_undef
@@ -100,28 +147,19 @@ import Slhdsa.Proofs.Compress512Top"
       prog="$prog
 #print axioms $t"
     done
-    out=$(cd lean-hw && printf '%s\n' "$prog" | lake env lean --stdin 2>&1)
-    good=$(echo "$out" | grep -c "depends on axioms: \[propext, Classical.choice, Quot.sound\]" || true)
-    if [ "$good" -ne "$n" ] || echo "$out" | grep -q "error"; then
-      echo "$out" | head -20 >&2
-      echo "hw-sha2 axiom check FAILED for kernel/guard theorems ($good of $n)" >&2; exit 1
+    rc=0
+    out=$(cd lean-hw && printf '%s\n' "$prog" | lake env lean --stdin 2>&1) || rc=$?
+    good=$(printf '%s\n' "$out" | grep -c 'depends on axioms: \[propext, Classical.choice, Quot.sound\]' || true)
+    if [ "$rc" -ne 0 ] || [ "$good" -ne "$n" ] || printf '%s\n' "$out" | grep -q 'error'; then
+      printf '%s\n' "$out" | head -20 >&2
+      echo "hw-sha2 axiom check FAILED for kernel/guard theorems ($good of $n, rc=$rc)" >&2; exit 1
     fi
     echo "lean-hw kernel and guard theorems: $n ok"
 
-    out=$(cd lean-hw && printf 'import Slhdsa.Proofs.Compress512Top\n#print axioms slhdsa.sha256_hw_active_eq\n#print axioms slhdsa.sha512_hw_active_eq\n' | lake env lean --stdin 2>&1)
-    [ "$(echo "$out" | grep -c "depends on axioms: \[propext, Quot.sound\]$")" -eq 2 ] || { echo "$out" >&2; echo "hw_active check FAILED" >&2; exit 1; }
+    rc=0
+    out=$(cd lean-hw && printf 'import Slhdsa.Proofs.Compress512Top\n#print axioms slhdsa.sha256_hw_active_eq\n#print axioms slhdsa.sha512_hw_active_eq\n' | lake env lean --stdin 2>&1) || rc=$?
+    [ "$rc" -eq 0 ] && [ "$(printf '%s\n' "$out" | grep -c 'depends on axioms: \[propext, Quot.sound\]$')" -eq 2 ] || { printf '%s\n' "$out" >&2; echo "hw_active check FAILED (rc=$rc)" >&2; exit 1; }
     echo "lean-hw hw_active theorems: 2 ok"
-
-    for f in Theorems ShakeEncoding ShakeSets Sets/Sha2_128s Sets/Sha2_128f Sets/Sha2_192s Sets/Sha2_192f Sets/Sha2_256s Sets/Sha2_256f; do
-      n=$(grep -c "^#print axioms" "lean-hw/Ct/$f.lean")
-      out=$(cd lean-hw && lake env lean "Ct/$f.lean" 2>&1)
-      good=$(echo "$out" | grep -c "depends on axioms: \[propext, Classical.choice, Quot.sound\]" || true)
-      if [ "$good" -ne "$n" ] || echo "$out" | grep -q "error"; then
-        echo "$out" | grep -E "error|axioms" | head -20 >&2
-        echo "axiom check FAILED for lean-hw/Ct/$f.lean ($good of $n)" >&2; exit 1
-      fi
-      echo "lean-hw/Ct/$f.lean: $n theorems ok"
-    done
 
     (cd lean-hw && lake build Keccakasm.ReleaseWitness Slhdsa.Proofs.Hw.Wrappers Slhdsa.Proofs.Hw512.Wrappers \
       && lake env lean --run ArmTest.lean ../vectors/arm-wrappers.txt)

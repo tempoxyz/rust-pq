@@ -145,6 +145,12 @@ fn accepting_methods<const N: usize>(
         if !refused(|| c.sign_deterministic_mut(p, &m, CTX, sk)) {
             accepted.push("sign_deterministic_mut");
         }
+        if !refused(|| c.sign_internal(p, &m, sk, &addrnd)) {
+            accepted.push("sign_internal");
+        }
+        if !refused(|| c.sign_internal_mut(p, &m, sk, &addrnd)) {
+            accepted.push("sign_internal_mut");
+        }
     }
     if !refused(|| c.precompute_layer_d2(p, sk)) {
         accepted.push("precompute_layer_d2");
@@ -156,7 +162,7 @@ fn accepting_methods<const N: usize>(
 
 /// `matches_key` accepts the cache's own key and refuses any change to its
 /// `SK.seed`, `PK.seed` or `PK.root`, and any other length.
-fn matches_key_binds_the_whole_key<const N: usize>(f: HashFamily, p: &Params, _rounds: u8) {
+fn matches_key_binds_seed_and_public_key<const N: usize>(f: HashFamily, p: &Params, _rounds: u8) {
     let (sk, _, other) = keys::<N>(f, p);
     let c = new_cache::<N>(f, p, &sk);
     assert!(c.matches_key(&sk));
@@ -174,7 +180,7 @@ fn matches_key_binds_the_whole_key<const N: usize>(f: HashFamily, p: &Params, _r
         assert!(!c.matches_key(&k), "length {len}");
     }
 }
-test_parameter_sets!(matches_key_binds_the_whole_key);
+test_parameter_sets!(matches_key_binds_seed_and_public_key);
 
 /// Every method that fills or uses the cache refuses a key with another
 /// `SK.seed` and leaves the cache unchanged.

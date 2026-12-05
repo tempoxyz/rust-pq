@@ -109,7 +109,7 @@ def fors.fors_batch
         blocks4 start1 end1 vals1 1#u32 cnt
     Array.index_usize vals2 0#usize
 
-def fors.fors_node
+def fors.fors_subtree
   {N : Std.Usize} (sk_seed : Array Std.U8 N) (i : Std.U32) (z : Std.U32)
   (seed : hash.Seed N) (adrs : address.Adrs) :
   Result (Array Std.U8 N)
@@ -119,13 +119,26 @@ def fors.fors_node
   else
     let i1 ← 2#u32 * i
     let i2 ← z - 1#u32
-    let lnode ← fors.fors_node sk_seed i1 i2 seed adrs
+    let lnode ← fors.fors_subtree sk_seed i1 i2 seed adrs
     let i3 ← i1 + 1#u32
-    let rnode ← fors.fors_node sk_seed i3 i2 seed adrs
+    let rnode ← fors.fors_subtree sk_seed i3 i2 seed adrs
     let a ← address.Adrs.with_word2 adrs z
     let a1 ← address.Adrs.with_word3 a i
     xmss.hash2 seed a1 lnode rnode
 partial_fixpoint
+
+def fors.fors_node
+  {N : Std.Usize} (sk_seed : Array Std.U8 N) (i : Std.U32) (z : Std.U32)
+  (seed : hash.Seed N) (adrs : address.Adrs) :
+  Result (Array Std.U8 N)
+  := do
+  massert (z < 32#u32)
+  let i1 ← lift (UScalar.cast .U64 i)
+  let i2 ← i1 + 1#u64
+  let i3 ← i2 <<< z
+  let i4 ← lift (UScalar.cast .U64 core.num.U32.MAX)
+  massert (i3 <= i4)
+  fors.fors_subtree sk_seed i z seed adrs
 
 @[rust_loop_body]
 def fors.fors_sign_loop0_loop0.body

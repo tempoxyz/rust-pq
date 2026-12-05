@@ -19,23 +19,23 @@ theorem fors_batch_spec {N : Usize} (p : params.Params) (hp : PN p N) (sk : Arra
     | exact AppleInternal.slhdsa.fors_batch_spec p hp sk i z seed hs a hz h
     | exact subtree_fips p hp seed hs features.sha512 sk i z a tree hz (by omega)
 
-theorem fors_node_spec_aux {N : Usize} (p : params.Params) (hp : PN p N) (sk : Array U8 N)
+theorem fors_subtree_spec_aux {N : Usize} (p : params.Params) (hp : PN p N) (sk : Array U8 N)
     (seed : hash.Seed N) (hs : SeedOk seed) (a : address.Adrs) (tree : (adrsS a).typ = Spec.FORS_TREE) (n : Nat) :
     ∀ (i z : U32), z.val = n → (i.val + 1) * 2 ^ n < 2 ^ 32 →
-    fors.fors_node sk i z seed a ⦃ r =>
+    fors.fors_subtree sk i z seed a ⦃ r =>
       bytes r.val = Spec.forsNode (paramsS p) (bytes sk.val) i.val n (bytes seed.pk_seed.val)
         (adrsS a) ⦄ := by
   induction n with
   | zero =>
     intro i z hz h
     have hz7 : z ≤ fors.BATCH_HEIGHT := by simp only [global_simps]; scalar_tac
-    unfold fors.fors_node
+    unfold fors.fors_subtree
     simp only [hz7, ↓reduceIte]
     have := fors_batch_spec p hp sk i z seed hs a tree (by omega) (by rw [hz]; simpa using h)
     rw [hz] at this; exact this
   | succ n ih =>
     intro i z hz h
-    unfold fors.fors_node
+    unfold fors.fors_subtree
     by_cases hz7 : z ≤ fors.BATCH_HEIGHT
     · simp only [hz7, ↓reduceIte]
       have hz7' : z.val ≤ 7 := by simp only [global_simps] at hz7; scalar_tac
@@ -61,13 +61,35 @@ theorem fors_node_spec_aux {N : Usize} (p : params.Params) (hp : PN p N) (sk : A
       simp [Spec.forsNode, adrsS, *]
 
 @[step]
+theorem fors_subtree_spec {N : Usize} (p : params.Params) (hp : PN p N) (sk : Array U8 N) (i z : U32)
+    (seed : hash.Seed N) (hs : SeedOk seed) (a : address.Adrs) (tree : (adrsS a).typ = Spec.FORS_TREE)
+    (h : (i.val + 1) * 2 ^ z.val < 2 ^ 32) :
+    fors.fors_subtree sk i z seed a ⦃ r =>
+      bytes r.val = Spec.forsNode (paramsS p) (bytes sk.val) i.val z.val (bytes seed.pk_seed.val)
+        (adrsS a) ⦄ :=
+  fors_subtree_spec_aux p hp sk seed hs a tree z.val i z rfl h
+
+@[step]
 theorem fors_node_spec {N : Usize} (p : params.Params) (hp : PN p N) (sk : Array U8 N) (i z : U32)
     (seed : hash.Seed N) (hs : SeedOk seed) (a : address.Adrs) (tree : (adrsS a).typ = Spec.FORS_TREE)
     (h : (i.val + 1) * 2 ^ z.val < 2 ^ 32) :
     fors.fors_node sk i z seed a ⦃ r =>
       bytes r.val = Spec.forsNode (paramsS p) (bytes sk.val) i.val z.val (bytes seed.pk_seed.val)
-        (adrsS a) ⦄ :=
-  fors_node_spec_aux p hp sk seed hs a tree z.val i z rfl h
+        (adrsS a) ⦄ := by
+  have hz : z.val < 32 := by
+    by_contra hc
+    have : 2 ^ 32 ≤ 2 ^ z.val := Nat.pow_le_pow_right (by omega) (by omega)
+    nlinarith
+  unfold fors.fors_node
+  step*
+  have h1 : i1.val = i.val := by rw [i1_post]; simp
+  have h4 : i4.val = 2 ^ 32 - 1 := by rw [i4_post]; simp [U32.rMax]
+  have h3 : i3.val = (i.val + 1) * 2 ^ z.val := by
+    rw [i3_post, i2_post, h1, Nat.shiftLeft_eq]
+  have hle : i3 ≤ i4 := by
+    change i3.val ≤ i4.val
+    omega
+  scalar_tac
 
 theorem fors_sign_inner_spec {N : Usize} (p : params.Params) (hp : PN p N) (sk : Array U8 N)
     (seed : hash.Seed N) (hseed : SeedOk seed) (a : address.Adrs) (tree : (adrsS a).typ = Spec.FORS_TREE)

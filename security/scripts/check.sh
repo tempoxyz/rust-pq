@@ -100,6 +100,7 @@ open MLink MReduction
 #print axioms KeccakEq.shake256_eq
 #print axioms ShakeSecurity.primitives_eq
 #print axioms ShakeSecurity.Fips205.rust_shake128s_sufCma_127
+#print axioms ShakeSecurity.Fips205.rust_shake128s_wire_sufCma_127
 #print axioms ShakeIdeal.SLHDSA.Security.shakeStrongAdvantage_le_securityBound_validatedParams
 #print axioms ShakeIdeal.SLHDSA.Security.shakeStrongAdvantage_le_securityBound_hedged_validatedParams
 #print axioms ShakeIdeal.SLHDSA.Security.shakeAdvantage_le_securityBound_validatedParams

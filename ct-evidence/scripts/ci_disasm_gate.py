@@ -235,8 +235,9 @@ def audit_compat_eq_probe(label: str, binary: Path, objdump_cmd: list[str], arch
         if is_probe or is_compat_eq:
             seeds.append(fn_addr)
 
-    call_mnems = {"call", "callq", "jmp", "jmpq"} if arch in ("x86_64", "amd64") else {"bl", "b"}
-    branch_target_re = re.compile(r"(?:0x)?([0-9a-fA-F]+)\s+<[^>]+>")
+    direct_call_mnems = {"call", "callq", "jmp", "jmpq"} if arch in ("x86_64", "amd64") else {"bl", "b"}
+    indirect_only_mnems = set() if arch in ("x86_64", "amd64") else {"blr", "br", "blraa", "blrab", "blraaz", "blrabz", "braa", "brab", "braaz", "brabz"}
+    branch_target_re = re.compile(r"\b(?:0x)?([0-9a-fA-F]+)\s+<[^>]+>")
 
     visited: set[int] = set()
     queue = list(seeds)
@@ -251,7 +252,8 @@ def audit_compat_eq_probe(label: str, binary: Path, objdump_cmd: list[str], arch
         cur_fn, insns = funcs[fn_addr]
         for insn in insns:
             inspected_insns += 1
-            mnem = insn.split()[0].lower()
+            tokens = insn.split()
+            mnem = tokens[1].lower() if tokens[0].lower() in ("notrack", "rep", "repz", "repnz", "bnd") and len(tokens) > 1 else tokens[0].lower()
 
             if FORBIDDEN_CALL_RE.search(insn):
                 failures.append(f"[{label}] forbidden memcmp/bcmp in {cur_fn}: {insn}")
@@ -260,14 +262,19 @@ def audit_compat_eq_probe(label: str, binary: Path, objdump_cmd: list[str], arch
             if is_cond_branch(arch, mnem):
                 failures.append(f"[{label}] conditional branch in {cur_fn}: {insn}")
 
-            if mnem in call_mnems:
+            if mnem in indirect_only_mnems:
+                failures.append(f"[{label}] indirect call/jump in {cur_fn}: {insn}")
+            elif mnem in direct_call_mnems:
                 m = branch_target_re.search(insn)
                 if m:
                     callee_addr = int(m.group(1), 16)
-                    if callee_addr in funcs and callee_addr not in visited:
-                        queue.append(callee_addr)
-                elif "*" in insn or mnem in ("blr", "br"):
-                    failures.append(f"[{label}] indirect call/jump in {cur_fn}: {insn}")
+                    if callee_addr in funcs:
+                        if callee_addr not in visited:
+                            queue.append(callee_addr)
+                    else:
+                        failures.append(f"[{label}] unresolved call/jump target in {cur_fn}: {insn}")
+                else:
+                    failures.append(f"[{label}] indirect or unannotated call/jump in {cur_fn}: {insn}")
 
     audited_addrs = target_addrs & visited
     if len(probe_addrs) != EXPECTED_COMPAT_PROBES:

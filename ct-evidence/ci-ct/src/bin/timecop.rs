@@ -171,19 +171,23 @@ mod runner {
                 unpoison(&pk_c);
                 unpoison(&seeds);
                 if $full_sign {
-                    cache.set_layer_d2_capacity(4);
                     let sk_sign = black_box(sk_c);
                     let addrnd_sign = black_box([0x45u8; $N]);
                     poison(&sk_sign[..2 * $N]);
                     poison(&addrnd_sign);
-                    // First call populates layer d-2 from poisoned SK.seed (miss);
-                    // second call with identical inputs hits the layer d-2 branch.
-                    let csig_miss = cache.sign_internal_mut(&p, b"timecop cached sha2 sign", &sk_sign, &addrnd_sign);
+                    // 1) Top-tree-only cached sign (layer d-2 empty -> uncached d-2 fallback);
+                    let csig_top = cache.sign_internal(&p, b"timecop cached sha2 sign", &sk_sign, &addrnd_sign);
+                    // 2) Populate layer d-2 from poisoned SK.seed;
+                    cache.set_layer_d2_capacity(4);
+                    let csig_pop = cache.sign_internal_mut(&p, b"timecop cached sha2 sign", &sk_sign, &addrnd_sign);
                     assert!(cache.layer_d2_cached_trees() >= 1);
+                    // 3) Repeat with identical inputs to exercise the warm layer d-2 hit branch.
                     let csig_hit = cache.sign_internal(&p, b"timecop cached sha2 sign", &sk_sign, &addrnd_sign);
-                    unpoison(&csig_miss);
+                    unpoison(&csig_top);
+                    unpoison(&csig_pop);
                     unpoison(&csig_hit);
-                    assert_eq!(csig_miss, csig_hit);
+                    assert_eq!(csig_top, csig_pop);
+                    assert_eq!(csig_pop, csig_hit);
                     unpoison(&addrnd_sign);
                     unpoison(&sk_sign);
                     black_box(csig_hit.len());
@@ -298,19 +302,23 @@ mod runner {
                 unpoison(&pk_c);
                 unpoison(&seeds);
                 if $full_sign {
-                    cache.set_layer_d2_capacity(4);
                     let sk_sign = black_box(sk_c);
                     let addrnd_sign = black_box([0x47u8; $N]);
                     poison(&sk_sign[..2 * $N]);
                     poison(&addrnd_sign);
-                    // First call populates layer d-2 from poisoned SK.seed (miss);
-                    // second call with identical inputs hits the layer d-2 branch.
-                    let csig_miss = cache.sign_internal_mut(&p, b"timecop cached shake sign", &sk_sign, &addrnd_sign);
+                    // 1) Top-tree-only cached sign (layer d-2 empty -> uncached d-2 fallback);
+                    let csig_top = cache.sign_internal(&p, b"timecop cached shake sign", &sk_sign, &addrnd_sign);
+                    // 2) Populate layer d-2 from poisoned SK.seed;
+                    cache.set_layer_d2_capacity(4);
+                    let csig_pop = cache.sign_internal_mut(&p, b"timecop cached shake sign", &sk_sign, &addrnd_sign);
                     assert!(cache.layer_d2_cached_trees() >= 1);
+                    // 3) Repeat with identical inputs to exercise the warm layer d-2 hit branch.
                     let csig_hit = cache.sign_internal(&p, b"timecop cached shake sign", &sk_sign, &addrnd_sign);
-                    unpoison(&csig_miss);
+                    unpoison(&csig_top);
+                    unpoison(&csig_pop);
                     unpoison(&csig_hit);
-                    assert_eq!(csig_miss, csig_hit);
+                    assert_eq!(csig_top, csig_pop);
+                    assert_eq!(csig_pop, csig_hit);
                     unpoison(&addrnd_sign);
                     unpoison(&sk_sign);
                     black_box(csig_hit.len());

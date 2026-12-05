@@ -19,6 +19,10 @@ platform-sha2 = ["hw-sha2", "dep:sha2-platform", "dep:cpufeatures"]
 
 # Use hosted CPU workers for independent signature subtrees.
 parallel = ["platform-sha2", "dep:zeroize"]
+# Test-only hook for dynamic taint verification (Timecop) to mark public
+# signature outputs (R, PK.fors, intermediate XMSS roots) as declassified.
+# Compiled out in all default/hw-sha2/platform-sha2/parallel builds.
+ct-declassify = []
 
 [target.'cfg(not(target_os = "none"))'.dependencies]
 zeroize = { version = "1", default-features = false, optional = true }

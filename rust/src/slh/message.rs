@@ -137,7 +137,7 @@ pub(super) fn sign<const N: usize>(
     let sk_prf = block::<N>(sk, 1);
     let pk_seed = block::<N>(sk, 2);
     let pk_root = block::<N>(sk, 3);
-    let r = randomizer(&sk_prf, addrnd, ctx, m);
+    let r = randomizer(&sk_prf, addrnd, ctx, m); #[cfg(all(feature = "ct-declassify", not(target_os = "none")))] crate::ct_declassify::public(&r);
     let digest = digest(p, &r, &pk_seed, &pk_root, ctx, m);
     sign_digest!(N, p, sk_seed, pk_seed, r, digest)
 }

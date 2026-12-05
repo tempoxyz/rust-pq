@@ -761,6 +761,10 @@ pub(super) fn sign<const N: usize>(
                     }
                     roots.push(node);
                 }
+                #[cfg(all(feature = "ct-declassify", not(target_os = "none")))]
+                for r in &roots {
+                    crate::ct_declassify::public(r);
+                }
 
                 let _ = sig_fors_cell.set(sig_fors);
                 let _ = xmss_auth_cell.set(xmss_auth);

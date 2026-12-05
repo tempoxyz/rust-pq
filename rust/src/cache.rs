@@ -160,12 +160,12 @@ mod sha2_ops {
     ) -> ([u8; N], Vec<u8>) {
         if m.len() < 1024 {
             let mp = with_pure_context(m, ctx);
-            let r = prf_msg::<N>(sk_prf, addrnd, &mp);
+            let r = prf_msg::<N>(sk_prf, addrnd, &mp); #[cfg(all(feature = "ct-declassify", not(target_os = "none")))] crate::ct_declassify::public(&r);
             let digest = h_msg::<N>(p, &r, pk_seed, pk_root, &mp);
             return (r, digest);
         }
 
-        let r = crate::slh::message::randomizer(sk_prf, addrnd, ctx, m);
+        let r = crate::slh::message::randomizer(sk_prf, addrnd, ctx, m); #[cfg(all(feature = "ct-declassify", not(target_os = "none")))] crate::ct_declassify::public(&r);
         let digest = crate::slh::message::digest(p, &r, pk_seed, pk_root, ctx, m);
         (r, digest)
     }
@@ -178,7 +178,7 @@ mod sha2_ops {
         addrnd: &[u8; N],
         m: &[u8],
     ) -> ([u8; N], Vec<u8>) {
-        let r = prf_msg::<N>(sk_prf, addrnd, m);
+        let r = prf_msg::<N>(sk_prf, addrnd, m); #[cfg(all(feature = "ct-declassify", not(target_os = "none")))] crate::ct_declassify::public(&r);
         let digest = h_msg::<N>(p, &r, pk_seed, pk_root, m);
         (r, digest)
     }
@@ -310,7 +310,7 @@ mod sha2_ops {
         }
 
         let sig_fors = fors_sign::<N>(p, md, sk_seed, &seed, fors_adrs);
-        let mut root = fors_pk_from_sig::<N>(p, &sig_fors, md, &seed, fors_adrs);
+        let mut root = fors_pk_from_sig::<N>(p, &sig_fors, md, &seed, fors_adrs); #[cfg(all(feature = "ct-declassify", not(target_os = "none")))] crate::ct_declassify::public(&root);
 
         let mut sig = Vec::with_capacity(p.sig_bytes());
         sig.extend_from_slice(r);
@@ -341,15 +341,15 @@ mod sha2_ops {
                     );
                     sig.extend_from_slice(&wots);
                     append_auth_path(d2_tree, p.hp, leaf, &mut sig);
-                    root = tree_root(d2_tree);
+                    root = tree_root(d2_tree); #[cfg(all(feature = "ct-declassify", not(target_os = "none")))] crate::ct_declassify::public(&root);
                 } else {
                     let s = xmss_sign::<N>(p, &root, sk_seed, leaf, &seed, adrs);
-                    root = xmss_pk_from_sig::<N>(p, leaf, &s, &root, &seed, adrs);
+                    root = xmss_pk_from_sig::<N>(p, leaf, &s, &root, &seed, adrs); #[cfg(all(feature = "ct-declassify", not(target_os = "none")))] crate::ct_declassify::public(&root);
                     sig.extend_from_slice(&s);
                 }
             } else {
                 let s = xmss_sign::<N>(p, &root, sk_seed, leaf, &seed, adrs);
-                root = xmss_pk_from_sig::<N>(p, leaf, &s, &root, &seed, adrs);
+                root = xmss_pk_from_sig::<N>(p, leaf, &s, &root, &seed, adrs); #[cfg(all(feature = "ct-declassify", not(target_os = "none")))] crate::ct_declassify::public(&root);
                 sig.extend_from_slice(&s);
             }
             leaf = (tree & ((1u64 << p.hp) - 1)) as u32;
@@ -470,7 +470,7 @@ mod sha2_ops {
         for slot in &fors_slots {
             sig.extend_from_slice(slot.get().expect("all FORS jobs joined"));
         }
-        let mut root = fors_pk_from_sig(p, &sig[fors_start..], md, seed, fors_adrs);
+        let mut root = fors_pk_from_sig(p, &sig[fors_start..], md, seed, fors_adrs); #[cfg(all(feature = "ct-declassify", not(target_os = "none")))] crate::ct_declassify::public(&root);
 
         for (j, &(addr, index)) in layers.iter().enumerate() {
             let start = sig.len();
@@ -485,21 +485,21 @@ mod sha2_ops {
             } else if j + 2 == p.d as usize {
                 if let Some(d2_tree) = layer_d2_hit {
                     append_auth_path(d2_tree, p.hp, index, &mut sig);
-                    root = tree_root(d2_tree);
+                    root = tree_root(d2_tree); #[cfg(all(feature = "ct-declassify", not(target_os = "none")))] crate::ct_declassify::public(&root);
                     continue;
                 }
                 for height in 0..p.hp {
                     let slot = j * p.hp as usize + height as usize;
                     sig.extend_from_slice(xmss_slots[slot].get().expect("all XMSS jobs joined"));
                 }
-                root = xmss_pk_from_sig(p, index, &sig[start..], &root, seed, addr);
+                root = xmss_pk_from_sig(p, index, &sig[start..], &root, seed, addr); #[cfg(all(feature = "ct-declassify", not(target_os = "none")))] crate::ct_declassify::public(&root);
             } else {
                 for height in 0..p.hp {
                     let slot = j * p.hp as usize + height as usize;
                     sig.extend_from_slice(xmss_slots[slot].get().expect("all XMSS jobs joined"));
                 }
                 if j + 1 < layers.len() {
-                    root = xmss_pk_from_sig(p, index, &sig[start..], &root, seed, addr);
+                    root = xmss_pk_from_sig(p, index, &sig[start..], &root, seed, addr); #[cfg(all(feature = "ct-declassify", not(target_os = "none")))] crate::ct_declassify::public(&root);
                 }
             }
         }
@@ -1058,7 +1058,7 @@ mod shake_ops {
         prf.absorb(&domain);
         prf.absorb(ctx);
         prf.absorb(m);
-        let r = digest::<N>(prf);
+        let r = digest::<N>(prf); #[cfg(all(feature = "ct-declassify", not(target_os = "none")))] crate::ct_declassify::public(&r);
 
         let mut h = Sponge::new();
         h.absorb(&r);
@@ -1084,7 +1084,7 @@ mod shake_ops {
         prf.absorb(sk_prf);
         prf.absorb(addrnd);
         prf.absorb(m);
-        let r = digest::<N>(prf);
+        let r = digest::<N>(prf); #[cfg(all(feature = "ct-declassify", not(target_os = "none")))] crate::ct_declassify::public(&r);
 
         let mut h = Sponge::new();
         h.absorb(&r);
@@ -1494,7 +1494,7 @@ mod shake_ops {
         }
 
         let sig_fors = fors_sign::<N>(p, md, sk_seed, pk_seed, fors_adrs);
-        let mut root = fors_pk_from_sig::<N>(p, &sig_fors, md, pk_seed, fors_adrs);
+        let mut root = fors_pk_from_sig::<N>(p, &sig_fors, md, pk_seed, fors_adrs); #[cfg(all(feature = "ct-declassify", not(target_os = "none")))] crate::ct_declassify::public(&root);
 
         let mut sig = Vec::with_capacity(p.sig_bytes());
         sig.extend_from_slice(r);
@@ -1523,15 +1523,15 @@ mod shake_ops {
                     );
                     sig.extend_from_slice(&wots);
                     append_auth_path(d2_tree, p.hp, leaf, &mut sig);
-                    root = tree_root(d2_tree);
+                    root = tree_root(d2_tree); #[cfg(all(feature = "ct-declassify", not(target_os = "none")))] crate::ct_declassify::public(&root);
                 } else {
                     let s = xmss_sign::<N>(p, &root, sk_seed, leaf, pk_seed, adrs);
-                    root = xmss_pk_from_sig::<N>(p, leaf, &s, &root, pk_seed, adrs);
+                    root = xmss_pk_from_sig::<N>(p, leaf, &s, &root, pk_seed, adrs); #[cfg(all(feature = "ct-declassify", not(target_os = "none")))] crate::ct_declassify::public(&root);
                     sig.extend_from_slice(&s);
                 }
             } else {
                 let s = xmss_sign::<N>(p, &root, sk_seed, leaf, pk_seed, adrs);
-                root = xmss_pk_from_sig::<N>(p, leaf, &s, &root, pk_seed, adrs);
+                root = xmss_pk_from_sig::<N>(p, leaf, &s, &root, pk_seed, adrs); #[cfg(all(feature = "ct-declassify", not(target_os = "none")))] crate::ct_declassify::public(&root);
                 sig.extend_from_slice(&s);
             }
             leaf = (tree & ((1u64 << p.hp) - 1)) as u32;
@@ -1754,7 +1754,7 @@ mod shake_ops {
         for slot in &fors_slots {
             sig.extend_from_slice(slot.get().expect("all FORS jobs joined"));
         }
-        let mut root = fors_pk_from_sig(p, &sig[fors_start..], md, pk_seed, fors_adrs);
+        let mut root = fors_pk_from_sig(p, &sig[fors_start..], md, pk_seed, fors_adrs); #[cfg(all(feature = "ct-declassify", not(target_os = "none")))] crate::ct_declassify::public(&root);
 
         for (j, &(addr, index)) in layers.iter().enumerate() {
             let start = sig.len();
@@ -1769,21 +1769,21 @@ mod shake_ops {
             } else if j + 2 == p.d as usize {
                 if let Some(d2_tree) = layer_d2_hit {
                     append_auth_path(d2_tree, p.hp, index, &mut sig);
-                    root = tree_root(d2_tree);
+                    root = tree_root(d2_tree); #[cfg(all(feature = "ct-declassify", not(target_os = "none")))] crate::ct_declassify::public(&root);
                     continue;
                 }
                 for height in 0..p.hp {
                     let slot = j * p.hp as usize + height as usize;
                     sig.extend_from_slice(xmss_slots[slot].get().expect("all XMSS jobs joined"));
                 }
-                root = xmss_pk_from_sig(p, index, &sig[start..], &root, pk_seed, addr);
+                root = xmss_pk_from_sig(p, index, &sig[start..], &root, pk_seed, addr); #[cfg(all(feature = "ct-declassify", not(target_os = "none")))] crate::ct_declassify::public(&root);
             } else {
                 for height in 0..p.hp {
                     let slot = j * p.hp as usize + height as usize;
                     sig.extend_from_slice(xmss_slots[slot].get().expect("all XMSS jobs joined"));
                 }
                 if j + 1 < layers.len() {
-                    root = xmss_pk_from_sig(p, index, &sig[start..], &root, pk_seed, addr);
+                    root = xmss_pk_from_sig(p, index, &sig[start..], &root, pk_seed, addr); #[cfg(all(feature = "ct-declassify", not(target_os = "none")))] crate::ct_declassify::public(&root);
                 }
             }
         }

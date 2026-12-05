@@ -41,6 +41,7 @@ extern crate alloc;
 #[cfg(any(
     test,
     all(feature = "parallel", not(target_os = "none")),
+    all(feature = "ct-declassify", not(target_os = "none")),
     all(
         feature = "hw-sha2",
         target_arch = "aarch64",
@@ -70,6 +71,26 @@ pub mod address;
 pub mod api;
 #[cfg(all(feature = "parallel", not(target_os = "none")))]
 pub mod batch_api;
+#[cfg(all(feature = "ct-declassify", not(target_os = "none")))]
+#[doc(hidden)]
+pub mod ct_declassify {
+    use std::sync::OnceLock;
+
+    static HOOK: OnceLock<fn(&[u8])> = OnceLock::new();
+
+    /// Register a callback invoked on mathematically public signature outputs
+    /// (`R`, `PK.fors`, intermediate XMSS roots) during dynamic taint testing.
+    pub fn set_hook(f: fn(&[u8])) {
+        let _ = HOOK.set(f);
+    }
+
+    #[inline]
+    pub(crate) fn public(bytes: &[u8]) {
+        if let Some(f) = HOOK.get() {
+            f(bytes);
+        }
+    }
+}
 pub mod encoding;
 pub mod fors;
 pub mod hash;

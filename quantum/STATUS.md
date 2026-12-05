@@ -408,6 +408,10 @@ Headlines, all amplitudes, no hypothesis on the forger:
 at SLH-DSA-SHA2-128s (`SlhDsaAll128s.lean`), general-game right-hand sides
 (`SlhDsaAllGeneral.lean`), tight caps (`SlhDsaAllTight.lean`), at `randPrims f` / uniformly over a
 finite function space (`SlhDsaRandom.lean`, `SlhDsaRandomFinite.lean`).
+Many users with adaptive corruptions (`SlhDsaMultiUserCorrupt.lean`): `qCorrAdvantage Q ≤ ∑_{i<n}`
+of the quantum single-user advantage of `qReduceC i Q` for any scheme
+(`mu_corr_suf_le_sum_quantum`), and at SLH-DSA each term at the single-user quantum bound
+(`slhdsa_suf_mu_corr_quantum`, `slhdsa_suf_mu_corr_linear_quantum`); loss `n`.
 Resources: `reduction_certificate` (`SlhDsaAllCertificate.lean`): for EVERY sampler, each
 reduction machine's classicalisation is syntactically the classical reduction adversary applied
 to the forger's classicalisation (headline resource fact); trace inclusions

@@ -130,3 +130,5 @@ import Reduction.MultiUserExternal
 import Reduction.MultiUserTcrSplit
 import Reduction.MultiUserClassCaps
 import Reduction.MultiUserWotsCaps
+import Reduction.MultiUserCorrupt
+import Reduction.MultiUserCorruptFinal

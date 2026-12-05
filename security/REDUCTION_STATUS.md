@@ -254,6 +254,7 @@ earlier version.
 | `MultiUserWots` | `primsMU` (the primitives of `n` users: seeds are lists, address keys carry the user, `Thash` is the `collN` lift), `liftAdrs`, `muInsts` (every user's WOTS instances); `stepKeyInj_muInsts`, `structural_primsMU`; `udP_eq`, `preP_eq`, `tcrP_eq` (its WOTS problems are `udN`, `preN`, `tcrN`, by `rfl`); `wots_mu`: the `n`-user WOTS game is `≤ (w − 2) · Adv^{n-UD} + Adv^{n-PRE} + Adv^{n-TCR}` |
 | `MultiUserWotsEmbed` | `bWotsMU` (`bWots` once per user: user `i`'s phase 1 is translated to user `i`'s addresses and keys, phase 2 signs from each user's mirrored history); `sim_trW`, `sim_choose` (the translated runs are the single-user runs at each user's seed); `couple_user`, `couple_all` (fresh start values vs. the tables, user by user); `win_mu` (a WOTS+ event at the forged user wins at that user's history entry); `wots_embed_mu`: `Pr[g2MUW (atUser evWots)] ≤` the `n`-user WOTS game at `bWotsMU A`; `wotsBranch_mu`: `≤ (w − 2) · Adv^{n-UD} + Adv^{n-PRE} + Adv^{n-TCR}` |
 | `MultiUserTight` | `g2MU_le_tight`, `suf_mu_tight`: the tight multi-user SUF-CMA bound, `Adv_MU ≤ Adv^{n-PRF} + Adv^{n-PRF_msg} + Adv^ITSR + seedColl n + Adv^{n-OpenPRE} + Adv^{n-TCR} + (w − 2) · Adv^{n-UD} + Adv^{n-PRE} + Adv^{n-TCR_F}`, for `n ≠ 0`; `*_numTargets` (each `n`-instance problem has `n ×` the single-user targets) |
+| `MultiUserBytes` | `Coded.View.mu` (`n` users of an encoding view are a view of `n` users); `slhdsa_bytes_suf_mu_tight`, `…_128s`: `suf_mu_tight` on byte strings (FIPS 205 Alg. 18–20) at `bytesToTypedMU S`; `seedColl_uniform_le` (`≤ C(n, 2) / |PkSeed|`), `seedColl_128s_le` (`≤ 2^-65` for `n ≤ 2^32` at 128s) |
 | `MessageBinding` | BUFF message binding with an adversarial key: `messageBinding_extract` (deterministic: an `H_msg` collision on the bits verification reads, a `Thash` collision across tweaks, or a WOTS+ chain cycle) and `messageBinding_bound` (the union bound over an adversary's output) |
 | `ExclusiveOwnership` | BUFF S-CEO with `H_msg` a random oracle and `Thash` fixed: `exclusiveOwnership_bound` (at most `(q + 2) · verifyUnpredictability` for every key and every adversary with `q` queries); `signD_eq`, `verD_eq` (the game's signer and verifier are the scheme's after the digest); `signingAnswer_honest`. M-S-UEO (both keys adversarial) is not covered |
 | `MessageBindingBytes`, `ME2E/Buff` | message binding for `byteVerify` / `byteVerifyPure` (decoded key and signature, `M ≠ M'` for distinct `(m, ctx)`), and for the Rust `slh_verify` / `slh_verify_internal` at the six SHA-2 and six SHAKE sets |
@@ -288,8 +289,10 @@ earlier version.
    - `n` keys: `MultiUser.lean` loses a factor `n`. `MultiUserTight.lean` (`suf_mu_tight`)
      charges each term of the single-user bound once, as an `n`-instance advantage (ITSR stays
      single-instance, plus `seedColl n`, the chance that two users draw the same `PK.seed`).
-     Its game is the typed `n`-key game of `muAlg (realAlg …) n`; the per-function TCR split
-     and the byte-level transfer are not repeated for `n` keys.
+     Its game is the typed `n`-key game of `muAlg (realAlg …) n`, and on byte strings
+     `muAlg (bytesAlg …) n` (`MultiUserBytes.lean`). Not repeated for `n` keys: the per-function
+     TCR split, the external pure interface, and the ITSR term at concrete query counts (that
+     needs a lazy `bItsrMU`).
    - BUFF message binding and S-CEO (`MessageBinding.lean`, `ExclusiveOwnership.lean`), with message
      binding attached to the Rust verifiers (`MessageBindingBytes.lean`, `ME2E/Buff.lean`).
      M-S-UEO and non-resignability are not covered.

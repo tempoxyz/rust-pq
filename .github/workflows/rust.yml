@@ -37,8 +37,9 @@ jobs:
         with:
           toolchain: stable
 
-      - name: Cache Cargo builds
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore Cargo cache
+        id: cargo-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry/index
@@ -65,6 +66,17 @@ jobs:
           cargo test --locked --release --features platform-sha2
           cargo test --locked --release --features parallel
 
+      - name: Save Cargo cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cargo-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            rust/target
+          key: cargo-rust-${{ matrix.suite }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust/Cargo.lock') }}
+
   compat:
     name: cargo test compat (${{ matrix.suite }}, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -73,7 +85,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [depot-ubuntu-latest-16, depot-ubuntu-latest-arm-16]
-        suite: [default, no-default]
+        suite: [default, hw-sha2, platform-sha2, no-default]
     permissions:
       id-token: write
       contents: read
@@ -90,8 +102,9 @@ jobs:
         with:
           toolchain: stable
 
-      - name: Cache Cargo builds
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore Cargo cache
+        id: cargo-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry/index
@@ -102,14 +115,20 @@ jobs:
           restore-keys: |
             cargo-compat-${{ matrix.suite }}-${{ runner.os }}-${{ runner.arch }}-
 
-      - name: Test compat crate (default, hw-sha2, platform-sha2)
+      - name: Test compat crate (default)
         if: matrix.suite == 'default'
         working-directory: compat
-        run: |
-          set -euo pipefail
-          cargo test --locked --release
-          cargo test --locked --release --features hw-sha2
-          cargo test --locked --release --features platform-sha2
+        run: cargo test --locked --release
+
+      - name: Test compat crate (hw-sha2)
+        if: matrix.suite == 'hw-sha2'
+        working-directory: compat
+        run: cargo test --locked --release --features hw-sha2
+
+      - name: Test compat crate (platform-sha2)
+        if: matrix.suite == 'platform-sha2'
+        working-directory: compat
+        run: cargo test --locked --release --features platform-sha2
 
       - name: Test compat crate (no-default-features matrix)
         if: matrix.suite == 'no-default'
@@ -119,3 +138,14 @@ jobs:
           cargo test --locked --release --no-default-features
           cargo test --locked --release --no-default-features --features alloc
           cargo test --locked --release --no-default-features --features getrandom
+
+      - name: Save Cargo cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cargo-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            compat/target
+          key: cargo-compat-${{ matrix.suite }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('compat/Cargo.lock') }}

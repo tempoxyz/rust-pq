@@ -33,8 +33,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes opam
 
-      - name: Cache Aeneas and Charon
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore Aeneas and Charon cache
+        id: aeneas-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.opam
@@ -46,3 +47,12 @@ jobs:
 
       - name: Check translations
         run: ./scripts/check-translations.sh
+
+      - name: Save Aeneas and Charon cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.aeneas-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.opam
+            .tools/aeneas
+          key: aeneas-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/setup-aeneas.sh') }}

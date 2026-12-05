@@ -1,75 +1,111 @@
 #!/bin/sh
-# Audit forbidden tokens, headline #print axioms, and executable spec/wrapper tests
-# for a Lean workspace (lean or lean-hw) after build-all-lean.sh has built its modules.
+# Audit forbidden tokens, headline theorem axioms (via Lean.collectAxioms over an explicit
+# theorem manifest), and executable spec/wrapper tests for a Lean workspace (lean or lean-hw)
+# after build-all-lean.sh has built its modules.
 set -eu
 ws=${1:?usage: $0 lean|lean-hw}
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.elan/bin:$PATH"
 
-max_jobs=8
-if command -v nproc >/dev/null 2>&1; then
-  ncpu=$(nproc)
-  if [ "$ncpu" -lt "$max_jobs" ]; then
-    max_jobs=$ncpu
-  fi
-fi
-
 tmpdir=$(mktemp -d)
 trap 'rm -rf "$tmpdir"' EXIT
 
-# Check `#print axioms` lines in a list of Lean files in parallel (read-only over built oleans).
-check_axiom_files() {
+# Verify every expected headline theorem against the compiled environment using
+# Lean.collectAxioms directly (no re-elaboration of audited source files and no
+# string matching over diagnostic output).
+verify_headline_axioms() {
   dir=$1
-  shift
-  active=0
-  pids=""
-  idx=0
-  for rel in "$@"; do
-    idx=$((idx + 1))
-    log="$tmpdir/ax-$idx.log"
-    (
-      n=$(grep -c '^#print axioms' "$dir/$rel")
-      rc=0
-      out=$(cd "$dir" && lake env lean "$rel" 2>&1) || rc=$?
-      good=$(printf '%s\n' "$out" | grep -c 'depends on axioms: \[propext, Classical.choice, Quot.sound\]' || true)
-      if [ "$rc" -ne 0 ] || [ "$good" -ne "$n" ] || printf '%s\n' "$out" | grep -q 'error'; then
-        printf '%s\n' "$out" | grep -E 'error|axioms' | head -20 > "$log"
-        printf 'axiom check FAILED for %s/%s (%s of %s, rc=%s)\n' "$dir" "$rel" "$good" "$n" "$rc" >> "$log"
-        exit 1
-      fi
-      printf '%s/%s: %s theorems ok\n' "$dir" "$rel" "$n" > "$log"
-    ) &
-    pids="$pids $!:$log"
-    active=$((active + 1))
-    if [ "$active" -ge "$max_jobs" ]; then
-      fail_batch=0
-      for entry in $pids; do
-        pid=${entry%%:*}
-        log=${entry#*:}
-        if ! wait "$pid"; then
-          [ -f "$log" ] && cat "$log" >&2
-          fail_batch=1
-        else
-          [ -f "$log" ] && cat "$log"
-        fi
-      done
-      [ "$fail_batch" -eq 0 ] || exit 1
-      pids=""
-      active=0
-    fi
-  done
-  fail_batch=0
-  for entry in $pids; do
-    pid=${entry%%:*}
-    log=${entry#*:}
-    if ! wait "$pid"; then
-      [ -f "$log" ] && cat "$log" >&2
-      fail_batch=1
-    else
-      [ -f "$log" ] && cat "$log"
-    fi
-  done
-  [ "$fail_batch" -eq 0 ] || exit 1
+  manifest="scripts/lean-headline-theorems.txt"
+  prog="$tmpdir/verify-$dir.lean"
+  python3 -I - "$dir" "$manifest" "$prog" <<'PY'
+import re, sys
+
+ws, manifest_path, out_path = sys.argv[1], sys.argv[2], sys.argv[3]
+name_re = re.compile(r"^[A-Za-z_][A-Za-z0-9_'.]*$")
+
+imports = [
+    "Lean.Util.CollectAxioms",
+    "Lean.Elab.Command",
+    "Slhdsa.Theorems",
+    "Slhdsa.ApiTheorems",
+    "Slhdsa.EncodingTheorems",
+    "Slhdsa.Compat128",
+    "Slhdsa.AdapterTheorems",
+    "Ct.Theorems",
+    "Ct.ShakeEncoding",
+    "Ct.ShakeSets",
+    "Ct.Sets.Sha2_128s",
+    "Ct.Sets.Sha2_128f",
+    "Ct.Sets.Sha2_192s",
+    "Ct.Sets.Sha2_192f",
+    "Ct.Sets.Sha2_256s",
+    "Ct.Sets.Sha2_256f",
+]
+if ws == "lean-hw":
+    imports += [
+        "Slhdsa.Proofs.ChainTop",
+        "Slhdsa.Proofs.CompressTop",
+        "Slhdsa.Proofs.Compress512Top",
+    ]
+
+standard, constructive = [], []
+with open(manifest_path, encoding="utf-8") as fh:
+    for lineno, raw in enumerate(fh, 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split()
+        if len(parts) != 2 or parts[0] not in ("common", "hw", "hw-constructive") or not name_re.match(parts[1]):
+            sys.exit(f"{manifest_path}:{lineno}: invalid entry: {raw.rstrip()}")
+        scope, name = parts
+        if scope == "common":
+            standard.append(name)
+        elif ws == "lean-hw" and scope == "hw":
+            standard.append(name)
+        elif ws == "lean-hw" and scope == "hw-constructive":
+            constructive.append(name)
+
+if not standard:
+    sys.exit(f"{manifest_path}: no theorems loaded for {ws}")
+if ws == "lean-hw" and not constructive:
+    sys.exit(f"{manifest_path}: no hw-constructive theorems loaded for {ws}")
+
+def fmt_list(names):
+    return ", ".join(f"`{n}" for n in names)
+
+lines = [f"import {m}" for m in imports]
+lines += [
+    "",
+    "open Lean Elab Command in",
+    "run_cmd do",
+    "  let env ← getEnv",
+    "  let check (allowed : List Name) (decls : List Name) : CommandElabM Unit := do",
+    "    for decl in decls do",
+    "      match env.find? decl with",
+    '      | none => throwError "missing expected headline declaration: {decl}"',
+    "      | some (.thmInfo _) => pure ()",
+    '      | some _ => throwError "expected theorem, found non-theorem declaration: {decl}"',
+    "      for ax in (← Lean.collectAxioms decl) do",
+    "        unless allowed.contains ax do",
+    '          throwError "{decl} depends on unexpected axiom {ax}"',
+    f"  check [``propext, ``Classical.choice, ``Quot.sound] [{fmt_list(standard)}]",
+]
+if constructive:
+    lines.append(f"  check [``propext, ``Quot.sound] [{fmt_list(constructive)}]")
+
+with open(out_path, "w", encoding="utf-8") as out:
+    out.write("\n".join(lines) + "\n")
+
+print(f"{ws}: verifying {len(standard)} standard + {len(constructive)} constructive headline theorems")
+PY
+  rc=0
+  out=$(cd "$dir" && lake env lean "$prog" 2>&1) || rc=$?
+  if [ "$rc" -ne 0 ] || [ -n "$out" ]; then
+    printf '%s\n' "$out" >&2
+    echo "axiom verification FAILED for $dir (rc=$rc)" >&2
+    exit 1
+  fi
+  echo "$dir: all headline theorems verified ok"
 }
 
 case "$ws" in
@@ -89,10 +125,7 @@ case "$ws" in
       echo "FOUND sorry/axiom/native_decide/bv_decide in lean/Ct proofs" >&2; exit 1
     fi
 
-    check_axiom_files lean \
-      Slhdsa/Theorems.lean Slhdsa/ApiTheorems.lean Slhdsa/EncodingTheorems.lean Slhdsa/Compat128.lean Slhdsa/AdapterTheorems.lean \
-      Ct/Theorems.lean Ct/ShakeEncoding.lean Ct/ShakeSets.lean \
-      Ct/Sets/Sha2_128s.lean Ct/Sets/Sha2_128f.lean Ct/Sets/Sha2_192s.lean Ct/Sets/Sha2_192f.lean Ct/Sets/Sha2_256s.lean Ct/Sets/Sha2_256f.lean
+    verify_headline_axioms lean
 
     (cd lean && lake build spectest)
     tmp_vectors="$tmpdir/vectors.json"
@@ -128,38 +161,7 @@ case "$ws" in
       echo "FOUND sorry/axiom/native_decide/bv_decide in lean-hw/Ct proofs" >&2; exit 1
     fi
 
-    check_axiom_files lean-hw \
-      Slhdsa/Theorems.lean Slhdsa/ApiTheorems.lean Slhdsa/EncodingTheorems.lean Slhdsa/Compat128.lean Slhdsa/AdapterTheorems.lean \
-      Ct/Theorems.lean Ct/ShakeEncoding.lean Ct/ShakeSets.lean \
-      Ct/Sets/Sha2_128s.lean Ct/Sets/Sha2_128f.lean Ct/Sets/Sha2_192s.lean Ct/Sets/Sha2_192f.lean Ct/Sets/Sha2_256s.lean Ct/Sets/Sha2_256f.lean
-
-    hwthms="slhdsa.chain_blocks_spec slhdsa.compress_spec slhdsa.hw_chain_all_spec
-      slhdsa.hw_compress_block_spec slhdsa.compress_block_undef slhdsa.chain_all_undef
-      slhdsa.compress_block_no_spec slhdsa.chain_all_no_spec
-      slhdsa.S512.compress_spec slhdsa.hw_compress512_spec slhdsa.hw_compress_block512_spec
-      slhdsa.compress_block512_undef slhdsa.compress_block512_no_spec"
-    n=0
-    prog="import Slhdsa.Proofs.ChainTop
-import Slhdsa.Proofs.CompressTop
-import Slhdsa.Proofs.Compress512Top"
-    for t in $hwthms; do
-      n=$((n + 1))
-      prog="$prog
-#print axioms $t"
-    done
-    rc=0
-    out=$(cd lean-hw && printf '%s\n' "$prog" | lake env lean --stdin 2>&1) || rc=$?
-    good=$(printf '%s\n' "$out" | grep -c 'depends on axioms: \[propext, Classical.choice, Quot.sound\]' || true)
-    if [ "$rc" -ne 0 ] || [ "$good" -ne "$n" ] || printf '%s\n' "$out" | grep -q 'error'; then
-      printf '%s\n' "$out" | head -20 >&2
-      echo "hw-sha2 axiom check FAILED for kernel/guard theorems ($good of $n, rc=$rc)" >&2; exit 1
-    fi
-    echo "lean-hw kernel and guard theorems: $n ok"
-
-    rc=0
-    out=$(cd lean-hw && printf 'import Slhdsa.Proofs.Compress512Top\n#print axioms slhdsa.sha256_hw_active_eq\n#print axioms slhdsa.sha512_hw_active_eq\n' | lake env lean --stdin 2>&1) || rc=$?
-    [ "$rc" -eq 0 ] && [ "$(printf '%s\n' "$out" | grep -c 'depends on axioms: \[propext, Quot.sound\]$')" -eq 2 ] || { printf '%s\n' "$out" >&2; echo "hw_active check FAILED (rc=$rc)" >&2; exit 1; }
-    echo "lean-hw hw_active theorems: 2 ok"
+    verify_headline_axioms lean-hw
 
     (cd lean-hw && lake build Keccakasm.ReleaseWitness Slhdsa.Proofs.Hw.Wrappers Slhdsa.Proofs.Hw512.Wrappers \
       && lake env lean --run ArmTest.lean ../vectors/arm-wrappers.txt)

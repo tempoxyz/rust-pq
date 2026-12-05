@@ -54,10 +54,11 @@ jobs:
           "$RUNNER_TEMP/elan-init" -y --default-toolchain none --no-modify-path
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
-      # Cache only compiled build outputs (not .lake/packages/mathlib, which lake exe cache get
-      # fetches in ~1 min) so caches stay small and do not evict each other.
-      - name: Cache security Lean builds
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Restore compiled build outputs from main-branch caches only (saves run only on pushes
+      # to main) and exclude .lake/packages/mathlib (fetched by lake exe cache get in ~1 min).
+      - name: Restore security Lean build cache
+        id: sec-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ${{ matrix.workspace }}/.lake/build
@@ -79,3 +80,13 @@ jobs:
         env:
           WORKSPACE: ${{ matrix.workspace }}
         run: ./"$WORKSPACE"/scripts/check.sh
+
+      - name: Save security Lean build cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.sec-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ matrix.workspace }}/.lake/build
+            .tools/VCVio-upstream/.lake/build
+            .tools/aeneas/backends/lean/.lake/build
+          key: sec-build-${{ matrix.workspace }}-${{ runner.arch }}-${{ hashFiles('security/lake-manifest.json', 'security/lean-toolchain') }}-${{ github.sha }}

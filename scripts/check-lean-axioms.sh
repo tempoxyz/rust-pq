@@ -79,7 +79,7 @@ lines += [
     "open Lean Elab Command in",
     "run_cmd do",
     "  let env ← getEnv",
-    "  let check (allowed : List Name) (decls : List Name) : CommandElabM Unit := do",
+    "  let check (allowed : List Name) (decls : Array Name) : CommandElabM Unit := do",
     "    for decl in decls do",
     "      match env.find? decl with",
     '      | none => throwError "missing expected headline declaration: {decl}"',
@@ -88,10 +88,11 @@ lines += [
     "      for ax in (← Lean.collectAxioms decl) do",
     "        unless allowed.contains ax do",
     '          throwError "{decl} depends on unexpected axiom {ax}"',
-    f"  check [``propext, ``Classical.choice, ``Quot.sound] [{fmt_list(standard)}]",
 ]
+for i in range(0, len(standard), 30):
+    lines.append(f"  check [``propext, ``Classical.choice, ``Quot.sound] #[{fmt_list(standard[i:i+30])}]")
 if constructive:
-    lines.append(f"  check [``propext, ``Quot.sound] [{fmt_list(constructive)}]")
+    lines.append(f"  check [``propext, ``Quot.sound] #[{fmt_list(constructive)}]")
 
 with open(out_path, "w", encoding="utf-8") as out:
     out.write("\n".join(lines) + "\n")

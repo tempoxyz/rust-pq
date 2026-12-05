@@ -614,6 +614,13 @@ theorem hash_slh_sign_prehashed_spec {N : Usize} (family : cache.HashFamily)
         as ⟨sig, hsig, _⟩
       simp [hsig, hsb]
 
+private theorem sig_bytes_eq (p : PrehashDigestRust.params.Params) :
+    PrehashDigestRust.params.Params.sig_bytes p = slhdsa.params.Params.sig_bytes (toSlhParams p) := by
+  simp only [PrehashDigestRust.params.Params.sig_bytes, slhdsa.params.Params.sig_bytes,
+    PrehashDigestRust.params.Params.fors_sig_bytes, slhdsa.params.Params.fors_sig_bytes,
+    PrehashDigestRust.params.Params.xmss_sig_bytes, slhdsa.params.Params.xmss_sig_bytes,
+    PrehashDigestRust.params.Params.len, slhdsa.params.Params.len, global_simps, toSlhParams]
+
 /-- Extracted Rust `prehash::hash_slh_verify_prehashed` implements FIPS 205 Algorithm 25
 (pre-hashed mode) for both SHA-2 and SHAKE families and all 12 parameter sets. -/
 theorem hash_slh_verify_prehashed_spec (N : Usize) (family : cache.HashFamily)
@@ -625,33 +632,49 @@ theorem hash_slh_verify_prehashed_spec (N : Usize) (family : cache.HashFamily)
       b = Spec.PreHash.hashSlhVerifyPrehashed (familyParams family p)
           (bytes digest.val) (bytes sig.val) (bytes ctx.val) (preHashS ph) (bytes pk.val) ⦄ := by
   unfold PrehashDigestRust.prehash.hash_slh_verify_prehashed
-  step with format_prehash_message_spec ctx ph digest as ⟨o, ho⟩
-  by_cases hbad : ctx.length > 255 ∨ digest.length ≠ (preHashS ph).digestLen
-  · simp only [hbad, ↓reduceIte] at ho
-    subst o
-    simp only [Spec.PreHash.hashSlhVerifyPrehashed, bytes_length, hbad, ↓reduceIte, step_simps]
-  · simp only [hbad, ↓reduceIte] at ho
-    obtain ⟨mp, len, rfl, hlen, hle, hbytes⟩ := ho
-    simp only [Spec.PreHash.hashSlhVerifyPrehashed, bytes_length, hbad, ↓reduceIte]
-    cases family
-    · -- SHA-2
-      simp only [familyParams]
-      step as ⟨s, hs, hslen⟩
-      have hsb : bytes s.val =
-          Spec.PreHash.prehashFrame (bytes ctx.val) (preHashS ph) (bytes digest.val) := by
-        rw [hs, List.slice]; simpa using hbytes
-      have hrm : Room s.length (msgSlack N.val) := room_mp p hp (by rw [hslen]; omega)
-      step with slhdsa.slh_verify_internal_spec (toSlhParams p) hp s sig pk hpk hrm as ⟨b, hb⟩
-      rw [hb, hsb]
-    · -- SHAKE
-      simp only [familyParams]
-      step as ⟨s, hs, hslen⟩
-      have hsb : bytes s.val =
-          Spec.PreHash.prehashFrame (bytes ctx.val) (preHashS ph) (bytes digest.val) := by
-        rw [hs, List.slice]; simpa using hbytes
-      step with slhdsa.Shake.slh_verify_internal_all_lengths (toSlhParams p) hp s sig pk hpk
-        as ⟨b, hb⟩
-      rw [hb, hsb]
+  have hn := hp.le32
+  step as ⟨i1, hi1⟩
+  have hpkeq : Slice.len pk = i1 :=
+    UScalar.eq_of_val_eq (by rw [hi1]; exact hpk)
+  have hpkne : (Slice.len pk != i1) = false := by simp [hpkeq]
+  simp only [hpkne, Bool.false_eq_true, ↓reduceIte]
+  rw [sig_bytes_eq]
+  step with sig_bytes_spec (toSlhParams p) hp.valid as ⟨sb, hsb_eq, _⟩
+  split
+  · rename_i hlen
+    have : sig.val.length ≠ (paramsS (toSlhParams p)).sigBytes := by
+      simp only [bne_iff_ne, ne_eq] at hlen
+      intro h; apply hlen; scalar_tac
+    have shape : (Shake.params (toSlhParams p)).sigBytes = (paramsS (toSlhParams p)).sigBytes := rfl
+    cases family <;> simp [familyParams, Spec.PreHash.hashSlhVerifyPrehashed, Spec.slhVerifyInternal,
+      bytes_length, this, shape]
+  · step with format_prehash_message_spec ctx ph digest as ⟨o, ho⟩
+    by_cases hbad : ctx.length > 255 ∨ digest.length ≠ (preHashS ph).digestLen
+    · simp only [hbad, ↓reduceIte] at ho
+      subst o
+      simp only [Spec.PreHash.hashSlhVerifyPrehashed, bytes_length, hbad, ↓reduceIte, step_simps]
+    · simp only [hbad, ↓reduceIte] at ho
+      obtain ⟨mp, len, rfl, hlen, hle, hbytes⟩ := ho
+      simp only [Spec.PreHash.hashSlhVerifyPrehashed, bytes_length, hbad, ↓reduceIte]
+      cases family
+      · -- SHA-2
+        simp only [familyParams]
+        step as ⟨s, hs, hslen⟩
+        have hsb : bytes s.val =
+            Spec.PreHash.prehashFrame (bytes ctx.val) (preHashS ph) (bytes digest.val) := by
+          rw [hs, List.slice]; simpa using hbytes
+        have hrm : Room s.length (msgSlack N.val) := room_mp p hp (by rw [hslen]; omega)
+        step with slhdsa.slh_verify_internal_spec (toSlhParams p) hp s sig pk hpk hrm as ⟨b, hb⟩
+        rw [hb, hsb]
+      · -- SHAKE
+        simp only [familyParams]
+        step as ⟨s, hs, hslen⟩
+        have hsb : bytes s.val =
+            Spec.PreHash.prehashFrame (bytes ctx.val) (preHashS ph) (bytes digest.val) := by
+          rw [hs, List.slice]; simpa using hbytes
+        step with slhdsa.Shake.slh_verify_internal_all_lengths (toSlhParams p) hp s sig pk hpk
+          as ⟨b, hb⟩
+        rw [hb, hsb]
 
 /-- Extracted Rust `prehash::hash_slh_sign` implements FIPS 205 Algorithm 23
 for both SHA-2 and SHAKE families, all 4 pre-hash functions, and all 12 parameter sets. -/
@@ -680,13 +703,6 @@ theorem hash_slh_sign_spec {N : Usize} (family : cache.HashFamily)
     step with hash_slh_sign_prehashed_spec family p hp s ctx ph sk addrnd hsk as ⟨r, hr⟩
     rw [hr, hsb]
 
-private theorem sig_bytes_eq (p : PrehashDigestRust.params.Params) :
-    PrehashDigestRust.params.Params.sig_bytes p = slhdsa.params.Params.sig_bytes (toSlhParams p) := by
-  simp only [PrehashDigestRust.params.Params.sig_bytes, slhdsa.params.Params.sig_bytes,
-    PrehashDigestRust.params.Params.fors_sig_bytes, slhdsa.params.Params.fors_sig_bytes,
-    PrehashDigestRust.params.Params.xmss_sig_bytes, slhdsa.params.Params.xmss_sig_bytes,
-    PrehashDigestRust.params.Params.len, slhdsa.params.Params.len, global_simps, toSlhParams]
-
 /-- Extracted Rust `prehash::hash_slh_verify` implements FIPS 205 Algorithm 25
 for both SHA-2 and SHAKE families, all 4 pre-hash functions, and all 12 parameter sets. -/
 theorem hash_slh_verify_spec (N : Usize) (family : cache.HashFamily)
@@ -703,6 +719,12 @@ theorem hash_slh_verify_spec (N : Usize) (family : cache.HashFamily)
     simp only [hc, ↓reduceIte, Spec.PreHash.hashSlhVerify, bytes_length, hctx, step_simps]
   · have hc : ¬ ((Slice.len ctx) > 255#usize) := by scalar_tac
     simp only [hc, ↓reduceIte, Spec.PreHash.hashSlhVerify, bytes_length, hctx]
+    have hn := hp.le32
+    step as ⟨i2, hi2⟩
+    have hpkeq : Slice.len pk = i2 :=
+      UScalar.eq_of_val_eq (by rw [hi2]; exact hpk)
+    have hpkne : (Slice.len pk != i2) = false := by simp [hpkeq]
+    simp only [hpkne, Bool.false_eq_true, ↓reduceIte]
     rw [sig_bytes_eq]
     step with sig_bytes_spec (toSlhParams p) hp.valid as ⟨sb, hsb_eq, _⟩
     split

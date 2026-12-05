@@ -70,4 +70,4 @@ Pieces 3 and 4 are small. If 6 stalls, piece 7 can still state the bound with th
   - [x] 6b multi-user primitives: the `n` users' instances as one instance list, the hash as `thN` (`MultiUserWots.lean`, `wots_mu`)
   - [x] 6c embedding `bWotsMU` of `g2MUW … (atUser evWots)` into the WOTS game (`MultiUserWotsEmbed.lean`, `wots_embed_mu`, `wotsBranch_mu`)
 - [x] 7 headline (`MultiUserTight.lean`, `suf_mu_tight`)
-- [x] 8 byte level and 128s numbers (`MultiUserBytes.lean`); open: lazy `bItsrMU` for a concrete ITSR term, the external pure interface, the per-function TCR split
+- [x] 8 byte level and 128s numbers (`MultiUserBytes.lean`); external pure interface, typed and on byte strings (`MultiUserExternal.lean`, `slhdsa_pure_suf_mu_tight`, `slhdsa_pure_bytes_suf_mu_tight`); open: lazy `bItsrMU` for a concrete ITSR term, the per-function TCR split

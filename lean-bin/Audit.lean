@@ -15,6 +15,7 @@ import Harness.Shake.Xmss16Node
 import Harness.Shake.Xmss16Spec
 import Harness.Shake.Xmss24Spec
 import Harness.Shake.Xmss32Spec
+import Harness.Shake.ForsSpec
 import Harness.Shake.ThashPair24Ok
 import Harness.Shake.ThashPair32Ok
 import Harness.Shake.HMsg16Ok
@@ -186,3 +187,27 @@ import Harness.Shake.HMsg32Ok
 #print axioms Harness.Shake.Xmss32.xmss32_ok
 #print axioms Harness.Shake.Xmss32.xmssH_eq_spec
 #print axioms Harness.Shake.Xmss32.xmss32_eq_spec
+#print axioms Harness.Shake.Fors16.xpro
+#print axioms Harness.Shake.Fors16.xepi
+#print axioms Harness.Shake.Fors16.leafc
+#print axioms Harness.Shake.Fors16.xrec
+#print axioms Harness.Shake.Fors16.node_ok
+#print axioms Harness.Shake.Fors16.fors16_ok
+#print axioms Harness.Shake.Fors16.forsH_eq_spec
+#print axioms Harness.Shake.Fors16.fors16_eq_spec
+#print axioms Harness.Shake.Fors24.xpro
+#print axioms Harness.Shake.Fors24.xepi
+#print axioms Harness.Shake.Fors24.leafc
+#print axioms Harness.Shake.Fors24.xrec
+#print axioms Harness.Shake.Fors24.node_ok
+#print axioms Harness.Shake.Fors24.fors24_ok
+#print axioms Harness.Shake.Fors24.forsH_eq_spec
+#print axioms Harness.Shake.Fors24.fors24_eq_spec
+#print axioms Harness.Shake.Fors32.xpro
+#print axioms Harness.Shake.Fors32.xepi
+#print axioms Harness.Shake.Fors32.leafc
+#print axioms Harness.Shake.Fors32.xrec
+#print axioms Harness.Shake.Fors32.node_ok
+#print axioms Harness.Shake.Fors32.fors32_ok
+#print axioms Harness.Shake.Fors32.forsH_eq_spec
+#print axioms Harness.Shake.Fors32.fors32_eq_spec

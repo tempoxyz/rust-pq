@@ -23,6 +23,7 @@ import Harness.Shake.Xmss16Node
 import Harness.Shake.Xmss16Spec
 import Harness.Shake.Xmss24Spec
 import Harness.Shake.Xmss32Spec
+import Harness.Shake.ForsSpec
 import Harness.Shake.ThashPair24Ok
 import Harness.Shake.ThashPair32Ok
 import Harness.Shake.HMsg16Ok

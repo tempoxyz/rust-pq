@@ -7,15 +7,15 @@ Engineering, testing, and proof conventions for `rust-pq`, a Rust implementation
 - **Charon and Aeneas** extract Rust code into pure Lean 4 definitions (`Funs.lean` and `Types.lean`). Any Rust function left opaque during extraction requires a hand-written `External` Lean model (`TypesExternal.lean`, `FunsExternal.lean`) using pure Lean `def`s (never `axiom`s), which expands the trusted computing base.
 - **Refinement proofs** prove that extracted Rust functions match the pure FIPS 205 specification in `lean/Spec/` (functional equivalence, termination, and absence of panics or overflows).
 - **Constant-time (`Ct`) proofs** instrument the extracted Lean functions with a leakage model (`Ct/Model.lean` plus build-specific `Ct/ModelBuild.lean`) to prove that branches and memory accesses do not depend on secret data.
-- **Security reductions** use **VCVio** (a Lean 4 probabilistic cryptographic proof library) in `security/` to attach post-quantum unforgeability bounds to the verified Rust functions.
-- **Headline theorems** are the top-level exported correctness, API, encoding, adapter, and constant-time theorems listed in `scripts/lean-headline-theorems.txt`. CI audits them with `scripts/check-lean-axioms.sh <lean|lean-hw>`, which exports their proof terms via `leanexport` and re-checks them across independent Lean kernels using `lake check --from-export --paranoid`.
+- **Security reductions** use **VCVio** (a Lean 4 probabilistic cryptographic proof library) in `security/` to prove classical-adversary unforgeability bounds (SUF/EUF-CMA) in the standard and ideal hash models for the verified Rust functions.
+- **Headline theorems** in `lean/` (portable `default` build) and `lean-hw/` (`hw-sha2` Arm-intrinsic build) cover correctness, API, encoding, adapter, and constant-time guarantees. They are listed in `scripts/lean-headline-theorems.txt` and audited via `scripts/check-lean-axioms.sh <lean|lean-hw>`, which exports proof terms with `leanexport` and re-checks them across independent Lean kernels using `lake check --from-export --paranoid`. Security reduction headlines in `security/` (and its `hw-sha2` wrapper `security-hw/`) are audited via `#print axioms` in `security/scripts/check.sh` and `security-hw/scripts/check.sh`.
 - **Shared Lean sources via Lake `srcDir`:** Lake allows one workspace to compile source libraries in place from a sibling directory without copying files. `lean-hw/` and `security/` compile `lean/Spec/` in place, and `security-hw/` compiles `security/` in place over `lean-hw/`.
 
 ## Repository layout
 
 | Path | Role |
 | --- | --- |
-| `rust/` | Core `slhdsa` crate written in the Aeneas-translatable subset of Rust. Feature tiers: `default` (portable safe Rust), `hw-sha2` (opt-in AArch64 SHA-256/SHA-512 intrinsics), `platform-sha2` (runtime-dispatched SHA-2 and SHAKE kernels), and `parallel` (multi-threaded worker pool for independent SLH-DSA tree subtrees). |
+| `rust/` | Core `slhdsa` crate written in the Aeneas-translatable subset of Rust. Nested feature tiers: `default` (portable safe Rust) < `hw-sha2` (AArch64 SHA-256/SHA-512 intrinsics) < `platform-sha2` (runtime-dispatched SHA-2/SHAKE kernels) < `parallel` (hosted CPU worker pool). |
 | `compat/` | Standalone `slhdsa-compat` adapter crate exposing RustCrypto's `slh-dsa` trait interface (`SigningKey`, `VerifyingKey`, PKCS#8/SPKI encodings) over `../rust`, with stack and heap secret wiping. |
 | `bench/` | Benchmark workspace comparing `rust/` and `compat/` against external C (FFI) and Rust implementations. Outside the verified library surface. |
 | `vectors/` | NIST ACVP known-answer test (KAT) vectors for all twelve parameter sets. |
@@ -23,35 +23,35 @@ Engineering, testing, and proof conventions for `rust-pq`, a Rust implementation
 | `lean-hw/` | Lean 4 workspace for the `hw-sha2` build: executable Arm instruction model (`Arm`), `hw-sha2` refinement and constant-time proofs (`Slhdsa`, `Ct`, `Facade`), plus architecture-specific, cached-signer, parallel-pool, and Apple Metal proof libraries. |
 | `security/` | VCVio cryptographic security reductions for the portable build: single-set core (`Link`, `Reduction`, `E2E`, `Ideal`) and six SHA-2 set instantiations (`MLink`, `MReduction`, `ME2E`, `MIdeal`). |
 | `security-hw/` | Lake wrapper workspace with no Lean source files of its own; compiles `security/` in place via `srcDir` against `lean-hw/`'s `Slhdsa` and `Arm` libraries so the same security bounds apply to `hw-sha2`. |
-| `ct-evidence/` | Empirical constant-time measurement harnesses and recorded results. |
+| `ct-evidence/` | Empirical constant-time harnesses and CI gates: static disassembly checks (`scripts/ci_disasm_gate.py`), Valgrind Timecop taint checks (`scripts/run_timecop_ci.sh`), and `dudect` timing suites (`ct-evidence/ci-ct/`). |
 | `metal/`, `quantum/` | Apple Metal GPU kernels (proved in `lean-hw/Metal/`) and quantum-adversary bound integration checks. |
-| `scripts/` | Extraction, proof-build, axiom-audit, and verification scripts, including the headline theorem manifest `scripts/lean-headline-theorems.txt`. |
+| `scripts/` | Extraction, proof-build, axiom-audit, and pinned per-component verification scripts (`check-*.py`, `check-*.sh`), plus `scripts/lean-headline-theorems.txt`. |
 
 ## Rust code and Aeneas boundaries
 
 - **Keep `rust/`'s `default` build safe and Aeneas-translatable.** The `default` build must translate with zero opaque functions, zero custom axioms, and no `External` Lean files. Do not introduce `unsafe` into the portable `default` path.
-- **Keep feature tiers isolated:**
-  - `default`: portable pure Rust, proved in `lean/` and `security/`.
+- **Avoid Rust patterns Aeneas cannot translate in extracted code.** Keep indexed loops rather than applying `clippy` suggestions such as `iter().zip()`, `iter_mut().enumerate()`, `as_chunks`, or `first_chunk`.
+- **Feature tiers are nested, and end-to-end proof coverage follows the tier:**
+  - `default`: portable pure Rust, fully proved in `lean/` and `security/`.
   - `hw-sha2`: opt-in AArch64 SHA-256 and SHA-512 intrinsic wrappers (`sha256::hw::arm`, `sha512::hw::arm`), left opaque during extraction and proved in `lean-hw/` and `security-hw/` against executable Lean `def` models in `lean-hw/Arm.lean` and `lean-hw/Slhdsa/{Types,Funs}External.lean`.
-  - `platform-sha2`: runtime-dispatched multi-platform SHA-2 and SHAKE kernels.
-  - `parallel`: hosted CPU worker pool for parallel tree signing.
-- **Regenerate translations whenever extracted Rust changes.** After editing extracted code in `rust/` or `compat/`, run `./scripts/check-translations.sh` and commit the updated generated files:
-  - `scripts/extract.sh` → `lean/Slhdsa/{Funs,Types}.lean` (default build)
-  - `scripts/extract-hw.sh` → `lean-hw/Slhdsa/{Funs,Types}.lean` (`hw-sha2` build)
-  - `scripts/ct-gen.sh` and `scripts/ct-gen.sh hw` → `lean/Ct/Funs.lean` and `lean-hw/Ct/Funs.lean` (leakage-instrumented copies)
-  - `scripts/check-compat-proof.sh --extract` → `lean/Facade/{Funs,Types}.lean` (`compat/` adapter)
-  Never hand-edit these generated files (hand-written `*External.lean` models are separate).
+  - `platform-sha2` (enables `hw-sha2`): runtime-dispatched multi-platform SHA-2 and SHAKE kernels.
+  - `parallel` (enables `platform-sha2`): hosted CPU worker pool for parallel tree signing.
+  End-to-end functional, constant-time, and security proofs cover `default` and `hw-sha2`; targeted libraries in `lean/` and `lean-hw/` cover specific `platform-sha2`, cached-signer, parallel-pool, and Metal components.
+- **Regenerate translations and check pinned extractions whenever extracted Rust changes:**
+  - Run `./scripts/check-translations.sh` and commit updates to `lean/Slhdsa/{Funs,Types}.lean` (`scripts/extract.sh`), `lean-hw/Slhdsa/{Funs,Types}.lean` (`scripts/extract-hw.sh`), `lean/Ct/Funs.lean` and `lean-hw/Ct/Funs.lean` (`scripts/ct-gen.sh` / `scripts/ct-gen.sh hw`), and `lean/Facade/{Funs,Types}.lean` (`scripts/check-compat-proof.sh --extract`).
+  - `check-translations.sh` covers only `Slhdsa`, `Ct`, and `Facade`. Standalone `scripts/check-*.py` gates (not run in CI) also pin byte-for-byte extractions for component proofs — for example, editing `rust/src/cache.rs` requires checking `scripts/check-cache-*.py` and updating affected `lean-hw/Cache*` files.
+  - Never hand-edit generated files (Aeneas outputs, files with a `Generated by` header, or `security/` per-set files generated by `security/ME2E/gen/gen.py`, `security/scripts/gen_api_rom.py`, and `security/MReduction/gen/{gen,gen_exp,gen_res}.py`). In mixed hand-assembled program files (such as `*Program.lean`), keep extracted declarations verbatim as checked by their `scripts/check-*.py` gate.
 
 ## Rust testing standard
 
-Tests in `rust/` and `compat/` match RustCrypto's testing bar across four layers:
+Target four layers for new and updated tests in `rust/` and `compat/`:
 
 1. **Known-answer and standard vectors.** Verify every parameter set against NIST ACVP vectors (`vectors/`, `rust/tests/acvp.rs`) and inline `hex!` KATs for low-level primitives (hash compression, WOTS+, FORS, and XMSS).
 2. **Differential tests against the real oracle.**
    - Compare every accelerated backend (`hw-sha2`, `platform-sha2`, `parallel`, and SIMD/Arm/x86 kernels) directly against the crate's **actual portable function** (expose a `pub(crate)` portable entry point when needed). Never copy-paste portable logic into a `#[cfg(test)]` module to serve as an oracle.
    - Compare `compat/` call-for-call against upstream RustCrypto `slh-dsa` (`compat/tests/dropin.rs`, `compat/tests/base_api.rs`) and verify byte-for-byte agreement in `rust/tests/rustcrypto.rs`.
 3. **Property-based tests and minimized regressions.**
-   - Use `proptest` in crate `[dev-dependencies]` for arbitrary-input differential checks and algebraic/encoding invariants — for example, arbitrary FIPS 205 address (`Adrs`) fields (`layer`, `tree`, `type`, `keypair`, `word2`, `word3`), seeds, messages, and lengths across hash byte sizes `N ∈ {16, 24, 32}` (128-, 192-, and 256-bit parameter sets).
+   - Add `proptest` to crate `[dev-dependencies]` when introducing property-based differential checks and algebraic/encoding invariants — for example, arbitrary FIPS 205 address (`Adrs`) fields (`layer`, `tree`, `type`, `keypair`, `word2`, `word3`), seeds, messages, and lengths across hash byte sizes `N ∈ {16, 24, 32}` (128-, 192-, and 256-bit parameter sets).
    - Pair every bug fix with a fast, deterministic regression test covering the exact boundary or counterexample that failed.
    - Keep heavy or experimental coverage-guided property/fuzzing harnesses (such as Datadog's `ephyra` or `cargo-fuzz`) in a standalone test crate outside `rust/Cargo.toml` so Charon/Aeneas extraction and crate manifests stay unaffected; port any counterexample they find back into a deterministic unit test.
 4. **Negative, boundary, and zeroization checks.**
@@ -62,11 +62,11 @@ Tests in `rust/` and `compat/` match RustCrypto's testing bar across four layers
 
 | Write this | Avoid |
 | --- | --- |
-| Factor env or config parsing into a pure helper (`fn parse_filter(val: Option<&str>)`) and unit-test it directly. | Mutating process-global env (`std::env::set_var` / `remove_var`) or initializing `bench/` C/FFI harnesses inside a unit test. |
+| Factor env or config parsing into a pure helper (`fn parse_filter(val: Option<&str>)`) and unit-test it directly. | Mutating process-global env (`std::env::set_var` / `remove_var`) or initializing `bench/` C/FFI harnesses inside a unit test (causes cross-test races and FFI flakiness). |
 | Enforce key/buffer sizes via fixed-size arrays (`&[u8; N]`), `TryFrom` / `Result`, or `#[should_panic(expected = "...")]`. | Blanket `std::panic::catch_unwind` over FFI slice wrappers (swallows unrelated panics and hides real bugs). |
-| Call the real `pub(crate)` portable implementation as the oracle and drive it with `proptest` over arbitrary inputs. | Copy-pasting portable algorithms into `mod tests` or probing only a small hardcoded constant table. |
-| Standard Rust `#[test]` targets run by `cargo test` in CI. | Unwired bash scripts that `touch` tracked repository files or scrape `cargo build -vv` stdout. |
-| Explicit `#[cfg(target_arch = ...)]` / feature gates matched to CI runners that execute them (ARM64 and x86-64). | Silent no-op skips on unsupported CPUs without a CI job that actually runs the check. |
+| Call the real `pub(crate)` portable implementation as the oracle and drive it with `proptest` over arbitrary inputs. | Copy-pasting portable algorithms into `mod tests` (can drift from production code) or probing only a small hardcoded table. |
+| Standard Rust `#[test]` targets run by `cargo test` in CI. | Unwired bash scripts that `touch` tracked files or scrape `cargo build -vv` stdout (brittle and skipped by CI). |
+| Explicit `#[cfg(target_arch = ...)]` / feature gates matched to CI runners that execute them (ARM64 and x86-64). | Silent no-op skips on unsupported CPUs without a CI job that actually executes the check. |
 
 ## Where to put Lean code and proofs
 
@@ -76,20 +76,21 @@ All four Lake workspaces (`lean/`, `lean-hw/`, `security/`, and `security-hw/`) 
 | --- | --- | --- |
 | Pure FIPS 205 or hash specification (`Sha256`, `Sha512`, `Shake256`, `SlhDsa`, key invariants in `Keys`, spec soundness/completeness in `Correctness`) | `lean/Spec/` | Compiled in place by `lean-hw/`, `security/`, and `security-hw/` via Lake `srcDir = "../lean"`. Never duplicate spec files. |
 | Portable `default` refinement proof | `lean/Slhdsa/Proofs/` | Export headline theorems in `lean/Slhdsa/{Theorems,ApiTheorems,EncodingTheorems,AdapterTheorems,Compat128}.lean` (`Compat128` proves the six-set SHA-2 spec matches the original 128s spec). |
-| `hw-sha2` trusted intrinsic model (executable Arm instruction semantics) | `lean-hw/Arm.lean`, `lean-hw/Slhdsa/{Types,Funs}External.lean` | Scoped strictly to the `sha256::hw::arm` and `sha512::hw::arm` wrappers; written as pure Lean `def`s (no `axiom`s), kept minimal, and validated by `lean-hw/ArmTest.lean` hardware vector checks. |
-| `hw-sha2` refinement proof | `lean-hw/Slhdsa/Proofs/{Hw,Hw512}/` (SHA-256 / SHA-512) or build-specific bridges (`CompressTop`, `Compress512Top`, `ChainTop`, `Platform`, `ShaNi`) | Generated files (`Funs.lean`, `Types.lean`), `*External.lean`, and hw bridges are real files in `lean-hw/`; all other shared proof and headline files under `lean-hw/Slhdsa/` and `lean-hw/Ct/` are **symbolic links into `../lean/`**. Preserve symlinks and edit the target in `lean/`. |
+| `hw-sha2` trusted intrinsic model (executable Arm instruction semantics) | `lean-hw/Arm.lean`, `lean-hw/Slhdsa/{Types,Funs}External.lean` | Scoped strictly to `sha256::hw::arm` and `sha512::hw::arm`; written as pure Lean `def`s (no `axiom`s), kept minimal, and validated by `lean-hw/ArmTest.lean` hardware vector checks. |
+| `hw-sha2` refinement proof | `lean-hw/Slhdsa/Proofs/{Hw,Hw512}/` or build-specific bridges (`CompressTop`, `Compress512Top`, `ChainTop`, `InPlace`, `Platform`, `ShaNi`) | Generated files (`Funs.lean`, `Types.lean`), `*External.lean`, and hw bridges are real files in `lean-hw/`; most other shared files under `lean-hw/Slhdsa/` and `lean-hw/Ct/` are **symbolic links into `../lean/`**. Preserve symlinks, edit the target in `lean/`, and add a matching symlink in `lean-hw/` whenever adding a new shared file under `lean/Slhdsa/` or `lean/Ct/`. |
 | Constant-time leakage proof | `lean/Ct/` (shared) and `lean/Ct/ModelBuild.lean` or `lean-hw/Ct/ModelBuild.lean` (build-specific primitives) | Regenerate `Ct/Funs.lean` with `scripts/ct-gen.sh` and `scripts/ct-gen.sh hw`. |
 | `compat/` adapter proof | `lean/Facade/` | Regenerate adapter translation with `scripts/check-compat-proof.sh --extract`. |
-| Platform, SIMD, cached-signer, parallel-pool, Metal, or compiled-binary proof | Dedicated library in `lean/` (`Platform`, `Avx2`, `Shani`) or `lean-hw/` (for example `Armwide`, `Cachepath`, `Parallel`, `Metal`) | Register the library in the workspace's `lakefile.toml`. Do not add platform- or binary-specific witnesses into generic `lean/Spec/` files. |
-| VCVio cryptographic security reduction | `security/` (`Link`, `Reduction`, `E2E`, `Ideal`, `MLink`, `MReduction`, `ME2E`, `MIdeal`) | `security-hw/` compiles `security/` in place over `lean-hw/`; do not add Lean source files under `security-hw/`. |
+| Platform, SIMD, cached-signer, parallel-pool, Metal, or compiled-binary proof | Dedicated library in `lean/` (`Platform`, `Avx2`, `Shani`) or `lean-hw/` (for example `Armwide`, `Cachepath`, `Parallel`, `Metal`) | Register the library in the workspace's `lakefile.toml`. Do not add new platform- or binary-specific witnesses into generic `lean/Spec/` files (existing `Apple*`/`Arm*` files there are legacy; leave them in place unless asked to move them). |
+| VCVio cryptographic security reduction | `security/` (`Link`, `Reduction`, `E2E`, `Ideal`, `MLink`, `MReduction`, `ME2E`, `MIdeal`) | `security-hw/` compiles `security/` in place over `lean-hw/`; do not add Lean source files under `security-hw/`. Keep `Link`, `Reduction`, `E2E`, and `Ideal` free of `Spec`/`Slhdsa`/`M*` imports, and regenerate per-set `ME2E`/`MReduction` files with their `gen/` and `scripts/gen_api_rom.py` scripts. |
 
 ### Proof soundness and axiom audit
 
-- **Zero escape hatches.** Do not use `sorry`, custom `axiom`, `native_decide`, or `bv_decide`.
-- **Register every new headline theorem in `scripts/lean-headline-theorems.txt`** with one of three allowlist scopes:
+- **Zero escape hatches in audited libraries.** Do not use `sorry`, custom `axiom`, `native_decide`, or `bv_decide` in `lean/Spec`, `lean/Slhdsa`, `lean/Ct`, `lean-hw/Slhdsa`, `lean-hw/Arm.lean`, `lean-hw/Ct`, `security/`, or anything a headline theorem depends on. (Auxiliary `lean-hw/` libraries outside the audited headline closure have existing `bv_decide` bitvector proofs; do not remove them unasked, and do not introduce them into headline dependencies.)
+- **Register every new `lean/` or `lean-hw/` headline theorem in `scripts/lean-headline-theorems.txt`** with one of three allowlist scopes (do not add `security/` theorems here; `check-lean-axioms.sh` loads only `Slhdsa.*` and `Ct.*`):
   - `common`: checked in both `lean` and `lean-hw` against `[propext, Classical.choice, Quot.sound]`.
   - `hw`: checked in `lean-hw` only (for `hw-sha2` / platform-specific headlines) against `[propext, Classical.choice, Quot.sound]`.
   - `hw-constructive`: checked in `lean-hw` against `[propext, Quot.sound]` only (for theorems proved constructively without `Classical.choice`).
+- **Register every new `security/` headline theorem** in the `#print axioms` list of both `security/scripts/check.sh` and `security-hw/scripts/check.sh` (which enforces identical theorem lists across both builds).
 - **Build every module, not just default targets.** CI runs `./scripts/build-all-lean.sh lean` and `./scripts/build-all-lean.sh lean-hw`, followed by `./scripts/check-lean-axioms.sh lean` and `./scripts/check-lean-axioms.sh lean-hw`.
 
 ## Local verification and CI gates
@@ -102,15 +103,18 @@ Run the checks matching what you changed before opening or updating a PR:
   - `(cd rust && cargo test --release --features platform-sha2)`
   - `(cd rust && cargo test --release --features parallel)`
   - `(cd compat && cargo test --release)` (and `--no-default-features`, `--features hw-sha2`, `--features platform-sha2`)
-- **Translations:** `./scripts/check-translations.sh`
+- **Constant-time regression gates:**
+  - `python3 ct-evidence/scripts/ci_disasm_gate.py` (static disassembly check)
+  - `./ct-evidence/scripts/run_timecop_ci.sh` (Valgrind Memcheck taint check)
+- **Translations:** `./scripts/check-translations.sh` (plus any matching `scripts/check-*.py` for touched component extractions)
 - **Lean proofs and axiom audit:**
   - `./scripts/build-all-lean.sh lean && ./scripts/check-lean-axioms.sh lean`
   - `./scripts/build-all-lean.sh lean-hw && ./scripts/check-lean-axioms.sh lean-hw`
-- **Security reductions:** `(cd security && lake build)` and `(cd security-hw && lake build)`
+- **Security reductions:** `./security/scripts/check.sh` and `./security-hw/scripts/check.sh` (re-runs generators, checks root imports and `Spec` isolation, builds, scans forbidden tokens, and audits `#print axioms` — matching `.github/workflows/security.yml`)
 - **Full repository check:** `./scripts/check.sh` (pass `full` to also run the slower executable Lean specification keygen and signing vector checks via `spectest`).
 
 ### Workflow and commit conventions
 
-- **CI workflows** live in `.github/workflows/` (`rust.yml`, `proofs.yml`, `security.yml`, `translations.yml`, `scan-github-actions.yml`). Pin every third-party GitHub Action to a full 40-character commit SHA.
-- **Cache safety:** Use `actions/cache/restore` on pull requests and run `actions/cache/save` only on `push` to `main` so untrusted PR runs cannot poison shared build caches.
-- **Commits and PRs:** Use Conventional Commits (`feat(scope): ...`, `fix(scope): ...`, `ci: ...`, `docs: ...`). Keep commit messages, PR titles, descriptions, and comments strictly technical and focused on what the code does.
+- **CI workflows** live in `.github/workflows/` (`rust.yml`, `proofs.yml`, `security.yml`, `translations.yml`, `constant-time.yml`, `scan-github-actions.yml`). Pin every third-party GitHub Action to a full 40-character commit SHA.
+- **Cache safety:** Prefer `actions/cache/restore` on pull requests and `actions/cache/save` only on `push` to `main` so untrusted PR runs cannot poison shared build caches.
+- **Commits and PRs:** Use Conventional Commits going forward (`feat(scope): ...`, `fix(scope): ...`, `ci: ...`, `docs: ...`). Keep commit messages, PR titles, descriptions, and comments strictly technical and focused on what the code does.

@@ -9,14 +9,16 @@
 //! bottom layer, each in the forms the code holds them in: as bytes, and as
 //! the words of a SHA-256 or SHA-512 message schedule or state.
 //!
-//! A control scenario calls the verified functions directly, without the
-//! adapter's stack scrubbing, and measures how deep the secret computations
-//! go, which [`slh_dsa::SCRUB_BYTES`] must cover; what it happens to leave
-//! behind is reported (it varies with the allocator's state). Two controls
-//! must find something, otherwise the search proves nothing: the message PRF
-//! alone must leave HMAC's key blocks or states and its inner digest, and
-//! the direct scenario followed by every searched form written to the stack
-//! on purpose must show each form where it was written.
+//! Control scenarios call the verified functions directly, without the
+//! adapter's stack scrubbing, and measure how deep the secret computations
+//! go, which [`slh_dsa::SCRUB_BYTES`] must cover; what they happen to leave
+//! behind (both keygen+sign and `PRF_msg` alone) is reported rather than
+//! required, because compiler codegen, vectorised SHA backends, and the
+//! allocator's state determine which shallow frames survive thread exit. The
+//! planted control must succeed, otherwise the search proves nothing: the
+//! direct scenario followed by every searched form (including HMAC's key
+//! blocks, states, and `PRF_msg`'s inner digest) written to the stack on
+//! purpose must show each form where it was written.
 #![cfg(unix)]
 #![allow(
     clippy::arithmetic_side_effects,
@@ -393,8 +395,14 @@ fn check<P: ParameterSet, const N: usize>(name: &str, p: &'static Params, direct
         assert!(d + MARGIN <= slh_dsa::SCRUB_BYTES, "{name}: {what} used {d} bytes of stack; SCRUB_BYTES is too small");
     }
 
-    // Control for the HMAC forms: the message PRF alone, stopped where HMAC's
-    // key blocks and inner digest have just been on the stack.
+    // Report what the message PRF alone happens to leave on the stack without
+    // scrubbing. As with the direct scenario above, shallow locals such as
+    // `PRF_msg`'s inner digest can be overwritten by the allocator (dropping
+    // `prf_msg`'s input buffer and `framed()`) and thread-exit frames when the
+    // SHA-512 backend keeps its schedule in vector registers (e.g.
+    // `platform-sha2` on x86-64 under parallel test execution). The planted
+    // control immediately below verifies deterministically that the search
+    // finds every HMAC key block, state, and inner digest form.
     let c = case.clone();
     let stack = on_owned_stack(move |_| {
         let sk_prf: [u8; N] = block::<N>(&c.seeds, 1);
@@ -402,14 +410,10 @@ fn check<P: ParameterSet, const N: usize>(name: &str, p: &'static Params, direct
         std::hint::black_box(slhdsa::hash::prf_msg::<N>(&sk_prf, &addrnd, &c.framed()));
     });
     let left = found(&stack, &all);
-    assert!(
-        left.iter().any(|f| f.starts_with("HMAC")),
-        "{name}: the control left no HMAC key block or state to find: {left:?}"
-    );
-    assert!(
-        left.iter().any(|f| f.starts_with(INNER_DIGEST)),
-        "{name}: the control left no form of PRF_msg's inner digest to find: {left:?}"
-    );
+    println!("{name}: PRF_msg alone, without scrubbing, {} of {} searched forms found", left.len(), all.len());
+    for found in &left {
+        println!("    {found}");
+    }
 
     // Control for the search itself, which does not depend on what the
     // compiler or the allocator happen to leave: the same calls on the same

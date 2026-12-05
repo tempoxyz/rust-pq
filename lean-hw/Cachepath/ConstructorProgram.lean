@@ -30,27 +30,21 @@ def newCache
           let i1 ← p.d - 1#u32
           shake p.hp i1 0#u64 sk_seed pk_seed
       let s := alloc.vec.Vec.deref top_tree
-      let left_val1 ← cache.tree_root s
-      let b ←
-        core.array.equality.PartialEqArray.eq core.cmp.PartialEqU8 left_val1
-          pk_root
-      if b
-      then
-        ok
-          {
-            family,
-            hp := p.hp,
-            d := p.d,
-            pk_seed,
-            top_tree,
-            layer_d2 := (alloc.vec.Vec.new (cache.LayerD2Entry N)),
-            layer_d2_capacity := 0#usize
-          }
-      else
-        let _ ←
-          core.fmt.Arguments.from_str (toStr
-            "TopTreeCache: secret key PK.root does not match computed top-tree root")
-        fail panic
+      let computed_root ← cache.tree_root s
+      let s1 ← lift (Array.to_slice computed_root)
+      let s2 ← lift (Array.to_slice pk_root)
+      let b ← util.bytes_eq s1 s2
+      massert b
+      ok
+        {
+          family,
+          hp := p.hp,
+          d := p.d,
+          pk_seed,
+          top_tree,
+          layer_d2 := (alloc.vec.Vec.new (cache.LayerD2Entry N)),
+          layer_d2_capacity := 0#usize
+        }
     else
       let _ ←
         core.fmt.Arguments.from_str (toStr

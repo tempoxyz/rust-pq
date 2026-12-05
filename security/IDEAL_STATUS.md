@@ -390,6 +390,9 @@ New modules `Ideal/Inst/ItsrNumeric.lean`, `Ideal/ComposeItsr.lean`, `Ideal/Comp
   wrong (the `r ≥ 2` Stirling terms dominate); the proved values supersede them.
 * **Twelfth realiser.** `RealizesItsr`, `cfAvg_itsr_le`, `itsrSufI_le` (discharges `hI` of
   `suf_ideal_bound`), `itsrSufI_le_2_64 : itsrSufI ≤ 2^-50 + 2^-86` (messages ≤ 2^26 bytes).
+  For `n` users (`Ideal/ComposeItsrMU.lean`): `itsrMU_le`, `itsrMU_le_2_64` bound the
+  `g`-average of `Adv^ITSR(bItsrMU n (A g))` the same way, from a `RealizesItsr` realiser of the
+  lazy `bItsrMUL n (A g)`, with `qs = 2^64` the signatures of all users together.
 * **Closed headlines** (uniform seed, SUF; conditional on `SufRealizers` + `RealizesItsr` with the
   stated parameters; `N = 2^81`, messages ≤ 2^20 blocks):
 

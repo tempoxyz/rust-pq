@@ -19,13 +19,11 @@ private def scalarNode {N} (sk : Array U8 N) (i z : U32) (s : X86KeyRust.hash.Se
     let a2 ← X86KeyRust.address.Adrs.with_keypair a1 i
     X86KeyRust.wots.wots_pk_gen sk s a2
   else do
-    let i1 ← lift (core.num.U32.wrapping_mul i 2#u32)
-    let i2 ← lift (core.num.U32.saturating_sub z 1#u32)
+    let i1 ← 2#u32 * i
+    let i2 ← z - 1#u32
     let l ← X86KeyRust.xmss.xmss_node sk i1 i2 s a
-    let i3 ← lift (core.num.U32.wrapping_mul i 2#u32)
-    let i4 ← lift (core.num.U32.saturating_add i3 1#u32)
-    let i5 ← lift (core.num.U32.saturating_sub z 1#u32)
-    let r ← X86KeyRust.xmss.xmss_node sk i4 i5 s a
+    let i3 ← i1 + 1#u32
+    let r ← X86KeyRust.xmss.xmss_node sk i3 i2 s a
     let a1 ← X86KeyRust.address.Adrs.with_type a X86KeyRust.address.TREE
     let a2 ← X86KeyRust.address.Adrs.with_word2 a1 z
     let a3 ← X86KeyRust.address.Adrs.with_word3 a2 i
@@ -79,21 +77,16 @@ theorem node_fips {N} (p : params.Params) (hp : PN p N) (sk : Array U8 N)
       have h0 : (2*i.val+1)*2^n≤2^p.hp.val := le_trans (Nat.mul_le_mul_right _ (by omega)) h1
       have cap : 2^p.hp.val≤512 := Nat.pow_le_pow_right (by decide) hp.valid.hp_le
       have hb : 2*i.val+2≤512 := (Nat.le_mul_of_pos_right _ (by exact Nat.pow_pos (by decide : 0<2))).trans (h1.trans cap)
-      have hmax : U32.max = 4294967295 := by simp [U32.max, U32.numBits]
-      let* ⟨left,le⟩ ← lift_u32_wrapping_mul_spec i 2#u32 (by simp; omega)
-      let* ⟨child,ch⟩ ← lift_u32_saturating_sub_spec
-      have e1 : left.val = 2*i.val := by scalar_tac
-      step with ih left child (by scalar_tac) (by rw [e1]; exact h0) as ⟨l,lh⟩
-      let* ⟨twice,tw⟩ ← lift_u32_wrapping_mul_spec i 2#u32 (by simp; omega)
-      let* ⟨right,ri⟩ ← lift_u32_saturating_add_spec twice 1#u32 (by rw [tw]; simp; omega)
-      let* ⟨child2,ch2⟩ ← lift_u32_saturating_sub_spec
-      have e3 : right.val = 2*i.val+1 := by scalar_tac
-      step with ih right child2 (by scalar_tac) (by rw [e3]; exact h1) as ⟨r,rh⟩
+      step as ⟨left,le⟩
+      step as ⟨child,ch⟩
+      step with ih left child (by omega) (by simpa [le] using h0) as ⟨l,lh⟩
+      step as ⟨right,ri⟩
+      step with ih right child (by omega) (by simpa [ri,le] using h1) as ⟨r,rh⟩
       simp only [X86KeyRust.address.Adrs.with_type,X86KeyRust.address.Adrs.with_word2,
         X86KeyRust.address.Adrs.with_word3,bind_ok,X86KeyRust.xmss.hash2,XmssRootRust.xmss.hash2]
       apply WP.spec_mono (TreeHash.hash2_fips p hp (XmssRootRust.parentSeed (X86KeyRust.rootSeed s)) hs _ l r)
       intro out post
-      rw [post,lh,rh,e1,e3,Spec.xmssNode]
+      rw [post,lh,rh,ri,le,Spec.xmssNode]
       simp [addr,Wots.Wide.coreAddress,X86KeyRust.wideAddr,TreeHash.addr,XmssRootRust.parentAddr,
         X86KeyRust.rootAddr,XmssRootRust.parentSeed,X86KeyRust.rootSeed,adrsS,Spec.Adrs.setTypeAndClear,
         Spec.TREE,X86KeyRust.address.TREE,hz]

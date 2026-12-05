@@ -142,7 +142,7 @@ def util.array_at
   := do
   let out := Array.repeat N 0#u8
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut out)
-  let i ← lift (core.num.Usize.saturating_add lo N)
+  let i ← lo + N
   let o ←
     core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) s
       { start := lo, «end» := i }
@@ -157,7 +157,7 @@ def util.block
   (N : Std.Usize) (s : Slice Std.U8) (i : Std.Usize) :
   Result (Array Std.U8 N)
   := do
-  let i1 ← lift (core.num.Usize.saturating_mul i N)
+  let i1 ← i * N
   util.array_at N s i1
 
 /-- [slhdsa::params::W]
@@ -194,7 +194,7 @@ def util.copy_at
   Result (Slice Std.U8)
   := do
   let i := Slice.len src
-  let hi ← lift (core.num.Usize.saturating_add lo i)
+  let hi ← lo + i
   let i1 := Slice.len dst
   massert (hi <= i1)
   let (o, get_mut_back) ←
@@ -209,7 +209,9 @@ def util.copy_at
 /-- [slhdsa::hash::bit_len]:
     Source: 'src/hash.rs', lines 154:0-156:1 -/
 def hash.bit_len (bytes : Std.Usize) : Result (Array Std.U8 2#usize) := do
-  let i ← lift (core.num.Usize.saturating_mul bytes 8#usize)
+  let o ← lift (Usize.checked_mul bytes 8#usize)
+  let i ←
+    core.option.Option.expect o (toStr "a padded message is under 8192 bytes")
   let r ← core.convert.num.ptr_try_from_impls.TryFromU16Usize.try_from i
   let i1 ←
     core.result.Result.expect core.num.error.DebugTryFromIntError r (toStr
@@ -237,9 +239,9 @@ def hash.short_block
   let s4 ← util.copy_at s3 22#usize m
   let blk2 := to_slice_mut_back s4
   let (s5, to_slice_mut_back1) ← lift (Array.to_slice_mut blk2)
-  let i ← lift (core.num.Usize.saturating_add len 22#usize)
+  let i ← len + 22#usize
   let s6 ← util.set_byte s5 i 128#u8
-  let i1 ← lift (core.num.Usize.saturating_add len 86#usize)
+  let i1 ← len + 86#usize
   let bits ← hash.bit_len i1
   let i2 ← Array.index_usize bits 0#usize
   let blk3 := to_slice_mut_back1 s6
@@ -248,7 +250,7 @@ def hash.short_block
   Array.update blk4 63#usize i3
 
 /-- [slhdsa::wots::sk_blocks]: loop body 0:
-    Source: 'src/wots.rs', lines 43:4-48:5 -/
+    Source: 'src/wots.rs', lines 46:4-51:5 -/
 @[rust_loop_body]
 def wots.sk_blocks_loop0.body
   {N : Std.Usize} (sk_seed : Array Std.U8 N) (len : Std.Usize)
@@ -279,12 +281,12 @@ def wots.sk_blocks_loop0.body
         let b ← hash.short_block a s1
         let s2 := get_mut_back (some b)
         ok (to_slice_mut_back s2)
-    let i1 ← lift (core.num.Usize.saturating_add i 1#usize)
+    let i1 ← i + 1#usize
     ok (cont (blocks1, i1))
   else ok (done blocks)
 
 /-- [slhdsa::wots::sk_blocks]: loop 0:
-    Source: 'src/wots.rs', lines 43:4-48:5 -/
+    Source: 'src/wots.rs', lines 46:4-51:5 -/
 @[rust_loop]
 def wots.sk_blocks_loop0
   {N : Std.Usize} (sk_seed : Array Std.U8 N) (len : Std.Usize)
@@ -298,7 +300,7 @@ def wots.sk_blocks_loop0
     (blocks, i)
 
 /-- [slhdsa::wots::sk_blocks]: loop body 1:
-    Source: 'src/wots.rs', lines 54:4-59:5 -/
+    Source: 'src/wots.rs', lines 57:4-62:5 -/
 @[rust_loop_body]
 def wots.sk_blocks_loop1.body
   (len : Std.Usize) (typ : Std.U8)
@@ -321,12 +323,12 @@ def wots.sk_blocks_loop1.body
         let a ← Array.update b 9#usize typ
         let s1 := get_mut_back (some a)
         ok (to_slice_mut_back s1)
-    let i1 ← lift (core.num.Usize.saturating_add i 1#usize)
+    let i1 ← i + 1#usize
     ok (cont (blocks1, i1))
   else ok (done blocks)
 
 /-- [slhdsa::wots::sk_blocks]: loop 1:
-    Source: 'src/wots.rs', lines 54:4-59:5 -/
+    Source: 'src/wots.rs', lines 57:4-62:5 -/
 @[rust_loop]
 def wots.sk_blocks_loop1
   (len : Std.Usize) (blocks : Array (Array Std.U8 64#usize) 67#usize)
@@ -338,14 +340,14 @@ def wots.sk_blocks_loop1
     (blocks, i)
 
 /-- [slhdsa::wots::sk_blocks]:
-    Source: 'src/wots.rs', lines 38:0-61:1 -/
+    Source: 'src/wots.rs', lines 41:0-64:1 -/
 def wots.sk_blocks
   {N : Std.Usize} (sk_seed : Array Std.U8 N) (seed : hash.Seed N)
   (adrs : address.Adrs) :
   Result (Array (Array Std.U8 64#usize) 67#usize)
   := do
-  let i ← lift (core.num.Usize.saturating_mul 2#usize N)
-  let len ← lift (core.num.Usize.saturating_add i params.LEN2)
+  let i ← 2#usize * N
+  let len ← i + params.LEN2
   let a ← address.Adrs.with_type adrs address.WOTS_PRF
   let sk_adrs ← address.Adrs.with_keypair a adrs.keypair
   let a1 := Array.repeat 64#usize 0#u8
@@ -373,15 +375,15 @@ def wots.sk_blocks
   wots.sk_blocks_loop1 len blocks2 typ 0#usize
 
 /-- [slhdsa::wots::wots_pk_gen]:
-    Source: 'src/wots.rs', lines 65:0-80:1
+    Source: 'src/wots.rs', lines 68:0-83:1
     Visibility: public -/
 def wots.wots_pk_gen
   {N : Std.Usize} (sk_seed : Array Std.U8 N) (seed : hash.Seed N)
   (adrs : address.Adrs) :
   Result (Array Std.U8 N)
   := do
-  let i ← lift (core.num.Usize.saturating_mul 2#usize N)
-  let len ← lift (core.num.Usize.saturating_add i params.LEN2)
+  let i ← 2#usize * N
+  let len ← i + params.LEN2
   let blocks ← wots.sk_blocks sk_seed seed adrs
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut blocks)
   let (o, get_mut_back) ←
@@ -447,13 +449,11 @@ def xmss.xmss_node
           let a1 ← address.Adrs.with_keypair a i
           wots.wots_pk_gen sk_seed seed a1
         else
-          let i1 ← lift (core.num.U32.wrapping_mul i 2#u32)
-          let i2 ← lift (core.num.U32.saturating_sub z 1#u32)
+          let i1 ← 2#u32 * i
+          let i2 ← z - 1#u32
           let lnode ← xmss.xmss_node sk_seed i1 i2 seed adrs
-          let i3 ← lift (core.num.U32.wrapping_mul i 2#u32)
-          let i4 ← lift (core.num.U32.saturating_add i3 1#u32)
-          let i5 ← lift (core.num.U32.saturating_sub z 1#u32)
-          let rnode ← xmss.xmss_node sk_seed i4 i5 seed adrs
+          let i3 ← i1 + 1#u32
+          let rnode ← xmss.xmss_node sk_seed i3 i2 seed adrs
           let a ← address.Adrs.with_type adrs address.TREE
           let a1 ← address.Adrs.with_word2 a z
           let a2 ← address.Adrs.with_word3 a1 i
@@ -465,13 +465,11 @@ def xmss.xmss_node
         let a1 ← address.Adrs.with_keypair a i
         wots.wots_pk_gen sk_seed seed a1
       else
-        let i1 ← lift (core.num.U32.wrapping_mul i 2#u32)
-        let i2 ← lift (core.num.U32.saturating_sub z 1#u32)
+        let i1 ← 2#u32 * i
+        let i2 ← z - 1#u32
         let lnode ← xmss.xmss_node sk_seed i1 i2 seed adrs
-        let i3 ← lift (core.num.U32.wrapping_mul i 2#u32)
-        let i4 ← lift (core.num.U32.saturating_add i3 1#u32)
-        let i5 ← lift (core.num.U32.saturating_sub z 1#u32)
-        let rnode ← xmss.xmss_node sk_seed i4 i5 seed adrs
+        let i3 ← i1 + 1#u32
+        let rnode ← xmss.xmss_node sk_seed i3 i2 seed adrs
         let a ← address.Adrs.with_type adrs address.TREE
         let a1 ← address.Adrs.with_word2 a z
         let a2 ← address.Adrs.with_word3 a1 i
@@ -483,13 +481,11 @@ def xmss.xmss_node
       let a1 ← address.Adrs.with_keypair a i
       wots.wots_pk_gen sk_seed seed a1
     else
-      let i1 ← lift (core.num.U32.wrapping_mul i 2#u32)
-      let i2 ← lift (core.num.U32.saturating_sub z 1#u32)
+      let i1 ← 2#u32 * i
+      let i2 ← z - 1#u32
       let lnode ← xmss.xmss_node sk_seed i1 i2 seed adrs
-      let i3 ← lift (core.num.U32.wrapping_mul i 2#u32)
-      let i4 ← lift (core.num.U32.saturating_add i3 1#u32)
-      let i5 ← lift (core.num.U32.saturating_sub z 1#u32)
-      let rnode ← xmss.xmss_node sk_seed i4 i5 seed adrs
+      let i3 ← i1 + 1#u32
+      let rnode ← xmss.xmss_node sk_seed i3 i2 seed adrs
       let a ← address.Adrs.with_type adrs address.TREE
       let a1 ← address.Adrs.with_word2 a z
       let a2 ← address.Adrs.with_word3 a1 i
@@ -503,7 +499,7 @@ def util.set_block
   {N : Std.Usize} (dst : Slice Std.U8) (i : Std.Usize) (src : Array Std.U8 N) :
   Result (Slice Std.U8)
   := do
-  let i1 ← lift (core.num.Usize.saturating_mul i N)
+  let i1 ← i * N
   let s ← lift (Array.to_slice src)
   util.copy_at dst i1 s
 
@@ -554,7 +550,7 @@ def hash.seed_ctx
   else ok { pk_seed, state, state512 }
 
 /-- [slhdsa::slh::slh_keygen_internal]:
-    Source: 'src/slh.rs', lines 22:0-43:1
+    Source: 'src/slh.rs', lines 25:0-46:1
     Visibility: public -/
 def slh.slh_keygen_internal
   {N : Std.Usize} (p : params.Params) (sk_seed : Array Std.U8 N)
@@ -563,7 +559,8 @@ def slh.slh_keygen_internal
   Result ((Slice Std.U8) × (Slice Std.U8))
   := do
   let a ← address.Adrs.new
-  let i ← lift (core.num.U32.saturating_sub p.d 1#u32)
+  let o ← lift (U32.checked_sub p.d 1#u32)
+  let i ← core.option.Option.expect o (toStr "FIPS 205 sets have d >= 1")
   let adrs ← address.Adrs.with_layer a i
   let seed ← hash.seed_ctx pk_seed
   let pk_root ← xmss.xmss_node sk_seed 0#u32 p.hp seed adrs
@@ -595,8 +592,8 @@ def api.public_key
   (N : Std.Usize) (sk : Slice Std.U8) (pk : Slice Std.U8) :
   Result (Slice Std.U8)
   := do
-  let i ← lift (core.num.Usize.saturating_mul 2#usize N)
-  let i1 ← lift (core.num.Usize.saturating_mul 4#usize N)
+  let i ← 2#usize * N
+  let i1 ← 4#usize * N
   let o ←
     core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) sk
       { start := i, «end» := i1 }

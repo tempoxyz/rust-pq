@@ -24,13 +24,11 @@ def node (available : Usize → Result Bool) (fast : FastNode) (leaf : LeafNode)
       let a1 ← address.Adrs.with_keypair a i
       leaf sk seed a1
     else
-      let i1 ← lift (core.num.U32.wrapping_mul i 2#u32)
-      let i2 ← lift (core.num.U32.saturating_sub z 1#u32)
+      let i1 ← 2#u32 * i
+      let i2 ← z - 1#u32
       let l ← node available fast leaf sk i1 i2 seed adrs
-      let i3 ← lift (core.num.U32.wrapping_mul i 2#u32)
-      let i4 ← lift (core.num.U32.saturating_add i3 1#u32)
-      let i5 ← lift (core.num.U32.saturating_sub z 1#u32)
-      let r ← node available fast leaf sk i4 i5 seed adrs
+      let i3 ← i1 + 1#u32
+      let r ← node available fast leaf sk i3 i2 seed adrs
       let a ← address.Adrs.with_type adrs address.TREE
       let a1 ← address.Adrs.with_word2 a z
       let a2 ← address.Adrs.with_word3 a1 i
@@ -54,17 +52,18 @@ private theorem node_by_flag (available : Usize → Result Bool) (fast : FastNod
     · simp only [zero, ↓reduceIte, Bool.false_eq_true, hleaf, address.Adrs.with_type,
         address.Adrs.with_keypair, slhdsa.address.Adrs.with_type, slhdsa.address.Adrs.with_keypair,
         address.WOTS_HASH, slhdsa.address.WOTS_HASH, bind_ok]
-    · simp only [zero, ↓reduceIte, Bool.false_eq_true, lift, bind_ok,
+    · have hz : 1 ≤ z.val := by scalar_tac
+      obtain ⟨next, sub, hn⟩ := spec_imp_exists (U32.sub_spec (x:=z) (y:=1#u32) hz)
+      simp only [zero, ↓reduceIte, Bool.false_eq_true, sub, bind_ok,
         address.Adrs.with_type, address.Adrs.with_word2, address.Adrs.with_word3,
         slhdsa.address.Adrs.with_type, slhdsa.address.Adrs.with_word2, slhdsa.address.Adrs.with_word3,
         address.TREE, slhdsa.address.TREE]
-      have subtree (idx : U32) := node_by_flag available fast leaf false detect hfast hleaf sk idx
-        (core.num.U32.saturating_sub z 1#u32) seed a
+      have subtree (idx : U32) := node_by_flag available fast leaf false detect hfast hleaf sk idx next seed a
       simp only [subtree]
       rfl
   · exact hfast rfl sk i z seed a
 termination_by z.val
-decreasing_by rw [u32_saturating_sub_val]; scalar_tac
+decreasing_by scalar_tac
 
 /-- Either runtime decision produces the portable XMSS node under the two provider contracts. -/
 theorem node_eq (available : Usize → Result Bool) (fast : FastNode) (leaf : LeafNode)

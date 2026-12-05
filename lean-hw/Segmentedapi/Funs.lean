@@ -43,7 +43,7 @@ def util.copy_at
   Result (Slice Std.U8)
   := do
   let i := Slice.len src
-  let hi ← lift (core.num.Usize.saturating_add lo i)
+  let hi ← lo + i
   let i1 := Slice.len dst
   massert (hi <= i1)
   let (o, get_mut_back) ←
@@ -76,13 +76,13 @@ def sha256.digest_loop.body
   if i < 8#usize
   then
     let (s, to_slice_mut_back) ← lift (Array.to_slice_mut out)
-    let i1 ← lift (core.num.Usize.saturating_mul i 4#usize)
+    let i1 ← i * 4#usize
     let s1 ← lift (Array.to_slice state)
     let i2 ← util.u32_at s1 i
     let a ← lift (core.num.U32.to_be_bytes i2)
     let s2 ← lift (Array.to_slice a)
     let s3 ← util.copy_at s i1 s2
-    let i3 ← lift (core.num.Usize.saturating_add i 1#usize)
+    let i3 ← i + 1#usize
     let out1 := to_slice_mut_back s3
     ok (cont (out1, i3))
   else ok (done out)
@@ -140,13 +140,13 @@ def sha512.digest_loop.body
   if i < 8#usize
   then
     let (s, to_slice_mut_back) ← lift (Array.to_slice_mut out)
-    let i1 ← lift (core.num.Usize.saturating_mul i 8#usize)
+    let i1 ← i * 8#usize
     let s1 ← lift (Array.to_slice state)
     let i2 ← util.u64_at s1 i
     let a ← lift (core.num.U64.to_be_bytes i2)
     let s2 ← lift (Array.to_slice a)
     let s3 ← util.copy_at s i1 s2
-    let i3 ← lift (core.num.Usize.saturating_add i 1#usize)
+    let i3 ← i + 1#usize
     let out1 := to_slice_mut_back s3
     ok (cont (out1, i3))
   else ok (done out)

@@ -305,7 +305,7 @@ set_option maxHeartbeats 2000000 in
         p.d.val * ((2 * N.val + 3 + p.hp.val) * N.val) := by
       rw [sigBytes_eq p hv, hfe, hxe]; simp [hp.n_eq]
     let* ⟨ i1, i1_post, i1_post1 ⟩ ← fors_sig_bytes_spec
-    let* ⟨ fors_end, fors_end_post ⟩ ← lift_usize_saturating_add_spec
+    let* ⟨ fors_end, fors_end_post ⟩ ← Usize.add_spec
     let* ⟨ pk_seed, pk_seed_post ⟩ ← block_spec
     let* ⟨ pk_root, pk_root_post ⟩ ← block_spec
     let* ⟨ r, r_post ⟩ ← block_spec

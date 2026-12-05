@@ -31,14 +31,11 @@ namespace slhdsa.PlatformFors
 private theorem bindRight {α β : Type} (r : Result α) {f g : α → Result β}
     (h : ∀ a,f a = g a) : Std.bind r f = Std.bind r g := by rw [funext h]
 
-/-- The scalar tail's `stride` determines the height count passed to the parent reductions. -/
 private theorem logStride (logT : U32) (stride : Usize) (hst : stride.val = logT.val + 1) :
-    core.num.Usize.saturating_sub stride 1#usize = UScalar.cast .Usize logT := by
+    (UScalar.ofNatCore (stride.val - 1) (by have := stride.hBounds; omega) : Usize) = UScalar.cast .Usize logT := by
   apply UScalar.eq_of_val_eq
-  rw [usize_saturating_sub_val, hst]
-  have fits : logT.val < 2 ^ UScalarTy.Usize.numBits := by scalar_tac
-  simp only [UScalar.cast_val_eq, Nat.mod_eq_of_lt fits]
-  simp
+  have fits : logT.val < 2 ^ System.Platform.numBits := by scalar_tac
+  simp [hst, UScalar.cast_val_eq, Nat.mod_eq_of_lt fits]
 
 theorem armTreeEq : @ArmForsReplay.slhdsa.fors.fors_batch_loop2 = @Program.fors.fors_batch_loop2 .arm := by
   funext N i z seed i1 i2 i3 i4 i5 i6 blocks start stop vals lvl cnt
@@ -53,7 +50,7 @@ theorem armTreeEq : @ArmForsReplay.slhdsa.fors.fors_batch_loop2 = @Program.fors.
   · split
     · rfl
     · simp only [armTree,tree,ne_eq,not_true_eq_false,ite_false,bind_tc_eq,Std.bind_assoc]
-      repeat' (apply bindRight; intro x; rcases x with ⟨_,_⟩)
+      apply bindRight; intro _; apply bindRight; intro _; repeat' (apply bindRight; intro x; rcases x with ⟨_,_⟩)
       rfl
   · rfl
 
@@ -77,7 +74,7 @@ theorem armPathEq {N : Usize} (sig : Slice U8) (seed : hash.Seed N) (adrs : addr
       apply bindRight
       rintro ⟨o,g⟩
       cases o <;> simp only [bind_ok,lift,Array.to_slice_mut,address.Adrs.with_word2,Std.bind_assoc,uncurry] <;>
-        repeat' (apply bindRight; intro x; rcases x with ⟨_,_⟩)
+        repeat' (apply bindRight; intro x; try (rcases x with ⟨_,_⟩))
   · rfl
 
 theorem x86TreeEq : @X86ForsReplay.slhdsa.fors.fors_batch_loop2 = @Program.fors.fors_batch_loop2 .x86 := by
@@ -93,7 +90,7 @@ theorem x86TreeEq : @X86ForsReplay.slhdsa.fors.fors_batch_loop2 = @Program.fors.
   · split
     · rfl
     · simp only [x86Tree,tree,ne_eq,not_true_eq_false,ite_false,bind_tc_eq,Std.bind_assoc]
-      repeat' (apply bindRight; intro x; rcases x with ⟨_,_⟩)
+      apply bindRight; intro _; apply bindRight; intro _; repeat' (apply bindRight; intro x; rcases x with ⟨_,_⟩)
       rfl
   · rfl
 
@@ -117,7 +114,7 @@ theorem x86PathEq {N : Usize} (sig : Slice U8) (seed : hash.Seed N) (adrs : addr
       apply bindRight
       rintro ⟨o,g⟩
       cases o <;> simp only [bind_ok,lift,Array.to_slice_mut,address.Adrs.with_word2,Std.bind_assoc,uncurry] <;>
-        repeat' (apply bindRight; intro x; rcases x with ⟨_,_⟩)
+        repeat' (apply bindRight; intro x; try (rcases x with ⟨_,_⟩))
   · rfl
 end slhdsa.PlatformFors
 

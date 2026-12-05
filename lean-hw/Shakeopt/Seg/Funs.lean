@@ -74,8 +74,8 @@ def address.Adrs.with_keypair
     Source: 'src/params.rs', lines 60:4-62:5
     Visibility: public -/
 def params.Params.len (self : params.Params) : Result Std.Usize := do
-  let i ← lift (core.num.Usize.saturating_mul 2#usize self.n)
-  ok (core.num.Usize.saturating_add i params.LEN2)
+  let i ← 2#usize * self.n
+  i + params.LEN2
 
 /-- [slhdsa::params::{slhdsa::params::Params}::md_bytes]:
     Source: 'src/params.rs', lines 66:4-68:5
@@ -83,9 +83,8 @@ def params.Params.len (self : params.Params) : Result Std.Usize := do
 def params.Params.md_bytes (self : params.Params) : Result Std.Usize := do
   let i ← lift (UScalar.cast .Usize self.k)
   let i1 ← lift (UScalar.cast .Usize self.a)
-  let i2 ← lift (core.num.Usize.saturating_mul i i1)
-  let i3 ← lift (core.num.Usize.saturating_add i2 7#usize)
-  i3 / 8#usize
+  let i2 ← i * i1
+  core.num.Usize.div_ceil i2 8#usize
 
 /-- [slhdsa::params::{slhdsa::params::Params}::xmss_sig_bytes]:
     Source: 'src/params.rs', lines 90:4-92:5
@@ -94,8 +93,8 @@ def params.Params.xmss_sig_bytes
   (self : params.Params) : Result Std.Usize := do
   let i ← params.Params.len self
   let i1 ← lift (UScalar.cast .Usize self.hp)
-  let i2 ← lift (core.num.Usize.saturating_add i i1)
-  ok (core.num.Usize.saturating_mul i2 self.n)
+  let i2 ← i + i1
+  i2 * self.n
 
 /-- [slhdsa::params::{slhdsa::params::Params}::fors_sig_bytes]:
     Source: 'src/params.rs', lines 96:4-98:5
@@ -104,20 +103,20 @@ def params.Params.fors_sig_bytes
   (self : params.Params) : Result Std.Usize := do
   let i ← lift (UScalar.cast .Usize self.k)
   let i1 ← lift (UScalar.cast .Usize self.a)
-  let i2 ← lift (core.num.Usize.saturating_add i1 1#usize)
-  let i3 ← lift (core.num.Usize.saturating_mul i i2)
-  ok (core.num.Usize.saturating_mul i3 self.n)
+  let i2 ← i1 + 1#usize
+  let i3 ← i * i2
+  i3 * self.n
 
 /-- [slhdsa::params::{slhdsa::params::Params}::sig_bytes]:
-    Source: 'src/params.rs', lines 102:4-106:5
+    Source: 'src/params.rs', lines 102:4-104:5
     Visibility: public -/
 def params.Params.sig_bytes (self : params.Params) : Result Std.Usize := do
   let i ← params.Params.fors_sig_bytes self
-  let i1 ← lift (core.num.Usize.saturating_add self.n i)
+  let i1 ← self.n + i
   let i2 ← lift (UScalar.cast .Usize self.d)
   let i3 ← params.Params.xmss_sig_bytes self
-  let i4 ← lift (core.num.Usize.saturating_mul i2 i3)
-  ok (core.num.Usize.saturating_add i1 i4)
+  let i4 ← i2 * i3
+  i1 + i4
 
 /-- [slhdsa::shake::hash::h_msg_ctx]:
     Source: 'src/shake/hash.rs', lines 89:0-107:1 -/
@@ -188,7 +187,7 @@ def shake.hash.seed_ctx
   ok pk_seed
 
 /-- [slhdsa::shake::slh::shake_sign_ctx]:
-    Source: 'src/shake/../slh.rs', lines 177:4-191:5 -/
+    Source: 'src/shake/../slh.rs', lines 180:4-194:5 -/
 def shake.slh.shake_sign_ctx
   {N : Std.Usize} (p : params.Params) (m : Slice Std.U8) (ctx : Slice Std.U8)
   (sk : Slice Std.U8) (addrnd : Array Std.U8 N) :
@@ -227,7 +226,7 @@ def shake.slh.shake_sign_ctx
   alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig1 s5
 
 /-- [slhdsa::shake::slh::slh_sign]:
-    Source: 'src/shake/../slh.rs', lines 133:0-151:1
+    Source: 'src/shake/../slh.rs', lines 136:0-154:1
     Visibility: public -/
 def shake.slh.slh_sign
   {N : Std.Usize} (p : params.Params) (m : Slice Std.U8) (ctx : Slice Std.U8)
@@ -249,7 +248,7 @@ def shake.slh.slh_sign
          ok (some v)
 
 /-- [slhdsa::shake::slh::shake_verify_ctx]:
-    Source: 'src/shake/../slh.rs', lines 194:4-211:5 -/
+    Source: 'src/shake/../slh.rs', lines 197:4-214:5 -/
 def shake.slh.shake_verify_ctx
   (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (ctx : Slice Std.U8)
   (sig : Slice Std.U8) (pk : Slice Std.U8) :
@@ -261,7 +260,7 @@ def shake.slh.shake_verify_ctx
   then ok false
   else
     let i1 ← params.Params.fors_sig_bytes p
-    let fors_end ← lift (core.num.Usize.saturating_add N i1)
+    let fors_end ← N + i1
     let pk_seed ← util.block N pk 0#usize
     let pk_root ← util.block N pk 1#usize
     let r ← util.block N sig 0#usize
@@ -289,7 +288,7 @@ def shake.slh.shake_verify_ctx
     shake.ht.ht_verify p pk_fors s4 seed idx_tree idx_leaf pk_root
 
 /-- [slhdsa::shake::slh::slh_verify]:
-    Source: 'src/shake/../slh.rs', lines 155:0-173:1
+    Source: 'src/shake/../slh.rs', lines 158:0-176:1
     Visibility: public -/
 def shake.slh.slh_verify
   (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)

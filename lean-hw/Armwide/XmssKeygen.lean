@@ -17,7 +17,9 @@ def slh.slh_keygen_internal
   Result ((Slice Std.U8) × (Slice Std.U8))
   := do
   let a ← address.Adrs.new
-  let i ← lift (core.num.U32.saturating_sub p.d 1#u32)
+  let o ← lift (U32.checked_sub p.d 1#u32)
+  let i ←
+    core.option.Option.expect o (toStr "FIPS 205 sets have d >= 1")
   let adrs ← address.Adrs.with_layer a i
   let seed ← hash.seed_ctx pk_seed
   let pk_root ← xmss.xmss_node sk_seed 0#u32 p.hp seed adrs
@@ -38,8 +40,9 @@ theorem keygen_eq_scalar [Cpu] [Features] {N : Usize} (p : params.Params) (hp : 
   change 2≤p.d.val at hd
   obtain ⟨seed,hs,_,valid⟩ := spec_imp_exists (seed_ctx_spec hp.nok pkSeed)
   have cap : 2^p.hp.val≤512 := Nat.pow_le_pow_right (by decide) hp.valid.hp_le
+  obtain ⟨o,ho,r,hr,-⟩ := spec_imp_exists (lift_u32_checked_sub_spec p.d 1#u32 (by scalar_tac))
   unfold slh.slh_keygen_internal slhdsa.slh.slh_keygen_internal
-  simp only [address.Adrs.new,address.Adrs.with_layer,lift,hs,bind_ok,xmss.xmss_node]
+  simp only [address.Adrs.new,address.Adrs.with_layer,ho,hr,core.option.Option.expect,Result.ofOption,hs,bind_ok,xmss.xmss_node]
   rw [Node.node_eq_scalar p hp skSeed seed valid _ 0#u32 p.hp (by simp;omega)]
 
 theorem keygen_fips [Cpu] [Features] {N : Usize} (p : params.Params) (hp : PN p N)

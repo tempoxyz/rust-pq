@@ -14,26 +14,27 @@ def fors.fors_batch_loop2_loop1.body
   := do
   if j < cnt
   then
-    let i7 ← lift (core.num.U32.saturating_sub z lvl)
+    let i7 ← z - lvl
     let i8 ← i <<< i7
     let r ← core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from j
     let i9 ←
       core.result.Result.expect core.num.error.DebugTryFromIntError r (toStr
         "a batch has at most 128 leaves")
-    let idx ← lift (core.num.U32.saturating_add i8 i9)
+    let o ← lift (U32.checked_add i8 i9)
+    let idx ←
+      core.option.Option.expect o (toStr "FORS node index fits in u32")
     let s ← lift (Array.to_slice vals)
-    let i10 ← lift (core.num.Usize.saturating_mul j 2#usize)
+    let i10 ← 2#usize * j
     let left ← util.node_at s i10
     let s1 ← lift (Array.to_slice vals)
-    let i11 ← lift (core.num.Usize.saturating_mul j 2#usize)
-    let i12 ← lift (core.num.Usize.saturating_add i11 1#usize)
-    let right ← util.node_at s1 i12
+    let i11 ← i10 + 1#usize
+    let right ← util.node_at s1 i11
     let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut vals)
-    let (o, get_mut_back) ←
+    let (o1, get_mut_back) ←
       core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice (Array
         Std.U8 N)) s2 j
     let vals1 ←
-      match o with
+      match o1 with
       | none => let s3 := get_mut_back none
                 ok (to_slice_mut_back s3)
       | some _ =>
@@ -54,7 +55,7 @@ def fors.fors_batch_loop2_loop1.body
             right
         let s3 := get_mut_back (some v)
         ok (to_slice_mut_back s3)
-    let j1 ← lift (core.num.Usize.saturating_add j 1#usize)
+    let j1 ← j + 1#usize
     ok (cont (vals1, j1))
   else ok (done vals)
 
@@ -113,7 +114,7 @@ def fors.fors_batch_loop2.body (target : Target)
       let s2 ← lift (Array.to_slice blocks2)
       let s3 ← fors.values_into s1 s2 cnt
       let cnt1 ← cnt >>> 1#i32
-      let lvl1 ← lift (core.num.U32.saturating_add lvl 1#u32)
+      let lvl1 ← lvl + 1#u32
       let vals1 := to_slice_mut_back1 s3
       ok (cont (seed1, blocks2, start1, end1, vals1, lvl1, cnt1))
     else
@@ -127,7 +128,7 @@ def fors.fors_batch_loop2.body (target : Target)
             word2 := i5,
             word3 := i6
           } lvl
-      let i7 ← lift (core.num.U32.saturating_sub z lvl)
+      let i7 ← z - lvl
       let i8 ← i <<< i7
       let (s, to_slice_mut_back) ← lift (Array.to_slice_mut vals)
       let (j, s1) ← parents target seed.state512 a i8 s cnt
@@ -136,7 +137,7 @@ def fors.fors_batch_loop2.body (target : Target)
         fors.fors_batch_loop2_loop1 i z seed.pk_seed seed.state seed.state512
           i1 i2 i3 i4 i5 i6 vals1 lvl cnt j
       let cnt1 ← cnt >>> 1#i32
-      let lvl1 ← lift (core.num.U32.saturating_add lvl 1#u32)
+      let lvl1 ← lvl + 1#u32
       ok (cont (seed, blocks, start, «end», vals2, lvl1, cnt1))
   else ok (done vals)
 
@@ -195,7 +196,7 @@ def fors.fors_pk_from_sig_loop1.body (target : Target)
       let (s1, to_slice_mut_back1) ← lift (Array.to_slice_mut vals)
       let s2 ← lift (Array.to_slice blocks2)
       let s3 ← fors.values_into s1 s2 k
-      let height1 ← lift (core.num.U32.saturating_add height 1#u32)
+      let height1 ← height + 1#u32
       let vals1 := to_slice_mut_back1 s3
       ok (cont (seed1, blocks2, idx1, end1, vals1, height1))
     else
@@ -211,7 +212,9 @@ def fors.fors_pk_from_sig_loop1.body (target : Target)
           ok (seed, idx, vals2, 0#usize)
         | some vs =>
           do
-          let i1 ← lift (core.num.U32.saturating_add height 1#u32)
+          let o1 ← lift (U32.checked_add height 1#u32)
+          let i1 ←
+            core.option.Option.expect o1 (toStr "FORS height fits in u32")
           let a ← address.Adrs.with_word2 adrs i1
           let (s1, to_slice_mut_back1) ← lift (Array.to_slice_mut idx)
           let i2 ← lift (UScalar.cast .Usize log_t)
@@ -225,11 +228,10 @@ def fors.fors_pk_from_sig_loop1.body (target : Target)
       let (idx2, vals2) ←
         fors.fors_pk_from_sig_loop1_loop1 sig seed1 adrs k stride idx1 vals1
           height i
-      let height1 ← lift (core.num.U32.saturating_add height 1#u32)
+      let height1 ← height + 1#u32
       ok (cont (seed1, blocks, idx2, «end», vals2, height1))
   else ok (done (seed, vals))
 
-@[rust_loop]
 def fors.fors_pk_from_sig_loop1 (target : Target)
   {N : Std.Usize} (sig : Slice Std.U8) (seed : hash.Seed N)
   (adrs : address.Adrs) (log_t : Std.U32) (k : Std.Usize) (stride : Std.Usize)
@@ -243,5 +245,4 @@ def fors.fors_pk_from_sig_loop1 (target : Target)
       fors.fors_pk_from_sig_loop1.body target sig adrs log_t k stride seed1 blocks1
       idx1 end1 vals1 height1)
     (seed, blocks, idx, «end», vals, height)
-
 end slhdsa.PlatformFors.Program

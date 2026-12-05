@@ -164,13 +164,11 @@ def fors.fors_node
   if z <= fors.BATCH_HEIGHT
   then fors.fors_batch sk_seed i z seed adrs
   else
-    let i1 ← lift (core.num.U32.wrapping_mul i 2#u32)
-    let i2 ← lift (core.num.U32.saturating_sub z 1#u32)
+    let i1 ← 2#u32 * i
+    let i2 ← z - 1#u32
     let lnode ← fors.fors_node sk_seed i1 i2 seed adrs
-    let i3 ← lift (core.num.U32.wrapping_mul i 2#u32)
-    let i4 ← lift (core.num.U32.saturating_add i3 1#u32)
-    let i5 ← lift (core.num.U32.saturating_sub z 1#u32)
-    let rnode ← fors.fors_node sk_seed i4 i5 seed adrs
+    let i3 ← i1 + 1#u32
+    let rnode ← fors.fors_node sk_seed i3 i2 seed adrs
     let a ← address.Adrs.with_word2 adrs z
     let a1 ← address.Adrs.with_word3 a i
     xmss.hash2 seed a1 lnode rnode
@@ -188,13 +186,15 @@ def fors.fors_sign_loop0_loop0.body
   then
     let i1 ← idx >>> j
     let sib ← lift (i1 ^^^ 1#u32)
-    let i2 ← lift (core.num.U32.saturating_sub log_t j)
+    let i2 ← log_t - j
     let i3 ← i <<< i2
-    let i4 ← lift (core.num.U32.saturating_add i3 sib)
+    let o ← lift (U32.checked_add i3 sib)
+    let i4 ←
+      core.option.Option.expect o (toStr "FORS node index fits in u32")
     let node ← fors.fors_node sk_seed i4 j seed adrs
     let s ← lift (Array.to_slice node)
     let sig1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig s
-    let j1 ← lift (core.num.U32.saturating_add j 1#u32)
+    let j1 ← j + 1#u32
     ok (cont (sig1, j1))
   else ok (done sig)
 
@@ -224,13 +224,15 @@ def fors.fors_sign_loop0.body
     let i2 ← lift (UScalar.cast .Usize i1)
     let idx ← util.u32_at s i2
     let i3 ← i1 <<< log_t
-    let i4 ← lift (core.num.U32.saturating_add i3 idx)
+    let o ← lift (U32.checked_add i3 idx)
+    let i4 ←
+      core.option.Option.expect o (toStr "FORS leaf index fits in u32")
     let sk ← fors.fors_sk_gen sk_seed seed adrs i4
     let s1 ← lift (Array.to_slice sk)
     let sig1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig s1
     let sig2 ←
       fors.fors_sign_loop0_loop0 sk_seed seed adrs log_t sig1 i1 idx 0#u32
-    let i5 ← lift (core.num.U32.saturating_add i1 1#u32)
+    let i5 ← i1 + 1#u32
     ok (cont (sig2, i5))
   else ok (done sig)
 

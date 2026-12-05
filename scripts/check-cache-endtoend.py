@@ -48,8 +48,6 @@ OPAQUES = (
 )
 
 EXPECTED_EXTERNALS = {
-    "alloc.vec.Vec.truncate",
-    "alloc.vec.Vec.as_slice",
     "cache.append_auth_path",
     "cache.tree_root",
     "cache.lookup_cached_index",

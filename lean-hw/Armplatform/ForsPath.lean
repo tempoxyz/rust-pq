@@ -33,8 +33,10 @@ def path (target : Target) {N} (sig : Slice U8) (seed : hash.Seed N) (adrs : add
     match o with
     | none => fors.fors_pk_from_sig_loop1_loop1 sig seed adrs k stride idx (vals.from_slice (getBack none)) height 0#usize
     | some vs => do
-      let (n, out, ix) ← pathParents target seed.state512 { adrs with word2 := core.num.U32.saturating_add height 1#u32 }
-        vs idx.to_slice sig (core.num.Usize.saturating_sub stride 1#usize) (UScalar.cast .Usize height)
+      let o1 ← lift (U32.checked_add height 1#u32)
+      let i1 ← core.option.Option.expect o1 (toStr "FORS height fits in u32")
+      let (n, out, ix) ← pathParents target seed.state512 { adrs with word2 := i1 }
+        vs idx.to_slice sig (UScalar.ofNatCore (stride.val - 1) (by have := stride.hBounds; omega)) (UScalar.cast .Usize height)
       fors.fors_pk_from_sig_loop1_loop1 sig seed adrs k stride (idx.from_slice ix) (vals.from_slice (getBack (some out))) height n
 
 theorem path_spec (target : Target) {N : Usize} (p : params.Params) (hp : PN p N)
@@ -85,18 +87,19 @@ theorem path_spec (target : Target) {N : Usize} (p : params.Params) (hp : PN p N
     apply WP.spec_bind (take_prefix vals k (by scalar_tac))
     rintro ⟨o,getBack⟩ ⟨active,ho,sliced,len,restore⟩
     subst ho
-    have hval : (core.num.U32.saturating_add h 1#u32).val = h.val + 1 :=
-      u32_saturating_add_val h 1#u32 (by scalar_tac)
-    have acast : (core.num.Usize.saturating_sub stride 1#usize).val = p.a.val := by
-      rw [usize_saturating_sub_val, hst]; rfl
-    have bounds : SigBounds N.val (core.num.Usize.saturating_sub stride 1#usize).val (UScalar.cast .Usize h).val active.length sig := by
+    step as ⟨o1, r1, ho1, hr1⟩
+    step as ⟨i1, hi1⟩
+    have hval : i1.val = h.val + 1 := by rw [hi1, hr1]
+    have acast : (UScalar.ofNatCore (stride.val - 1) (by have := stride.hBounds; omega) : Usize).val = p.a.val := by
+      simp [hst]
+    have bounds : SigBounds N.val (UScalar.ofNatCore (stride.val - 1) (by have := stride.hBounds; omega) : Usize).val (UScalar.cast .Usize h).val active.length sig := by
       intro t ht
       rw [acast,hcast]
       have endPos := fors_sib_bound p.a.val p.k.val N.val t h.val sig.length (by omega) hh hsig
       unfold siblingStart
       simpa only [Nat.add_one_mul,Nat.mul_comm N.val] using endPos
     apply WP.spec_bind (path_prefix target p hp seed.pk_seed seed.state seed.state512 hs
-      {adrs with word2 := core.num.U32.saturating_add h 1#u32} active idx.to_slice sig _ _ (by rw [len]; simpa)
+      {adrs with word2 := i1} active idx.to_slice sig _ _ (by rw [len]; simpa)
       (by scalar_tac) bounds)
     rintro ⟨n,out,ix⟩ ⟨used,post⟩
     obtain ⟨⟨ixlen,indexAt⟩,outlen,atNode⟩ := post

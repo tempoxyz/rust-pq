@@ -87,9 +87,13 @@ def sha256.pad
   let p1 ← alloc.vec.Vec.push p 128#u8
   let p2 ← sha256.pad_loop p1
   let i := Slice.len msg
-  let i1 ← lift (core.num.Usize.saturating_add pre i)
+  let o ← lift (Usize.checked_add pre i)
+  let i1 ←
+    core.option.Option.expect o (toStr "SHA-256 message length fits in usize")
   let i2 ← lift (UScalar.cast .U64 i1)
-  let bitlen ← lift (core.num.U64.wrapping_mul i2 8#u64)
+  let o1 ← lift (U64.checked_mul i2 8#u64)
+  let bitlen ←
+    core.option.Option.expect o1 (toStr "SHA-256 bit length fits in u64")
   let a ← lift (core.num.U64.to_be_bytes bitlen)
   let s ← lift (Array.to_slice a)
   alloc.vec.Vec.extend_from_slice core.clone.CloneU8 p2 s
@@ -102,7 +106,7 @@ def util.copy_at
   Result (Slice Std.U8)
   := do
   let i := Slice.len src
-  let hi ← lift (core.num.Usize.saturating_add lo i)
+  let hi ← lo + i
   let i1 := Slice.len dst
   massert (hi <= i1)
   let (o, get_mut_back) ←
@@ -135,13 +139,13 @@ def sha256.digest_loop.body
   if i < 8#usize
   then
     let (s, to_slice_mut_back) ← lift (Array.to_slice_mut out)
-    let i1 ← lift (core.num.Usize.saturating_mul i 4#usize)
+    let i1 ← i * 4#usize
     let s1 ← lift (Array.to_slice state)
     let i2 ← util.u32_at s1 i
     let a ← lift (core.num.U32.to_be_bytes i2)
     let s2 ← lift (Array.to_slice a)
     let s3 ← util.copy_at s i1 s2
-    let i3 ← lift (core.num.Usize.saturating_add i 1#usize)
+    let i3 ← i + 1#usize
     let out1 := to_slice_mut_back s3
     ok (cont (out1, i3))
   else ok (done out)
@@ -168,7 +172,7 @@ def sha256.digest
   sha256.digest_loop state out 0#usize
 
 /-- [slhdsa::sha256::sha256_from]:
-    Source: 'src/sha256.rs', lines 1054:0-1072:1
+    Source: 'src/sha256.rs', lines 1053:0-1071:1
     Visibility: public -/
 def sha256.sha256_from
   (state : Array Std.U32 8#usize) (pre : Std.Usize) (msg : Slice Std.U8) :
@@ -246,9 +250,13 @@ def sha512.pad
   let p1 ← alloc.vec.Vec.push p 128#u8
   let p2 ← sha512.pad_loop p1
   let i := Slice.len msg
-  let i1 ← lift (core.num.Usize.saturating_add pre i)
+  let o ← lift (Usize.checked_add pre i)
+  let i1 ←
+    core.option.Option.expect o (toStr "SHA-512 message length fits in usize")
   let i2 ← lift (UScalar.cast .U128 i1)
-  let bitlen ← lift (core.num.U128.wrapping_mul i2 8#u128)
+  let o1 ← lift (U128.checked_mul i2 8#u128)
+  let bitlen ←
+    core.option.Option.expect o1 (toStr "SHA-512 bit length fits in u128")
   let a ← lift (core.num.U128.to_be_bytes bitlen)
   let s ← lift (Array.to_slice a)
   alloc.vec.Vec.extend_from_slice core.clone.CloneU8 p2 s
@@ -274,13 +282,13 @@ def sha512.digest_loop.body
   if i < 8#usize
   then
     let (s, to_slice_mut_back) ← lift (Array.to_slice_mut out)
-    let i1 ← lift (core.num.Usize.saturating_mul i 8#usize)
+    let i1 ← i * 8#usize
     let s1 ← lift (Array.to_slice state)
     let i2 ← util.u64_at s1 i
     let a ← lift (core.num.U64.to_be_bytes i2)
     let s2 ← lift (Array.to_slice a)
     let s3 ← util.copy_at s i1 s2
-    let i3 ← lift (core.num.Usize.saturating_add i 1#usize)
+    let i3 ← i + 1#usize
     let out1 := to_slice_mut_back s3
     ok (cont (out1, i3))
   else ok (done out)
@@ -307,7 +315,7 @@ def sha512.digest
   sha512.digest_loop state out 0#usize
 
 /-- [slhdsa::sha512::sha512_from]:
-    Source: 'src/sha512.rs', lines 438:0-456:1
+    Source: 'src/sha512.rs', lines 437:0-455:1
     Visibility: public -/
 def sha512.sha512_from
   (state : Array Std.U64 8#usize) (pre : Std.Usize) (msg : Slice Std.U8) :

@@ -28,8 +28,8 @@ def wots.wots_pk_gen
     if b1
     then wots.arm.pk_gen sk_seed seed adrs
     else
-      let i ← lift (core.num.Usize.saturating_mul 2#usize N)
-      let len ← lift (core.num.Usize.saturating_add i params.LEN2)
+      let i ← 2#usize * N
+      let len ← i + params.LEN2
       let blocks ← wots.sk_blocks sk_seed seed adrs
       let (s, to_slice_mut_back) ← lift (Array.to_slice_mut blocks)
       let (o, get_mut_back) ←
@@ -63,8 +63,8 @@ def wots.wots_pk_gen
       | none => ok (Array.repeat N 0#u8)
       | some bs => hash.thash_values seed1 pk_adrs bs
   else
-    let i ← lift (core.num.Usize.saturating_mul 2#usize N)
-    let len ← lift (core.num.Usize.saturating_add i params.LEN2)
+    let i ← 2#usize * N
+    let len ← i + params.LEN2
     let blocks ← wots.sk_blocks sk_seed seed adrs
     let (s, to_slice_mut_back) ← lift (Array.to_slice_mut blocks)
     let (o, get_mut_back) ←

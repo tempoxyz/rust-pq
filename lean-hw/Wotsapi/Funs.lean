@@ -114,7 +114,7 @@ def util.copy_at
   Result (Slice Std.U8)
   := do
   let i := Slice.len src
-  let hi ← lift (core.num.Usize.saturating_add lo i)
+  let hi ← lo + i
   let i1 := Slice.len dst
   massert (hi <= i1)
   let (o, get_mut_back) ←
@@ -129,7 +129,9 @@ def util.copy_at
 /-- [slhdsa::hash::bit_len]:
     Source: 'src/hash.rs', lines 154:0-156:1 -/
 def hash.bit_len (bytes : Std.Usize) : Result (Array Std.U8 2#usize) := do
-  let i ← lift (core.num.Usize.saturating_mul bytes 8#usize)
+  let o ← lift (Usize.checked_mul bytes 8#usize)
+  let i ←
+    core.option.Option.expect o (toStr "a padded message is under 8192 bytes")
   let r ← core.convert.num.ptr_try_from_impls.TryFromU16Usize.try_from i
   let i1 ←
     core.result.Result.expect core.num.error.DebugTryFromIntError r (toStr
@@ -157,9 +159,9 @@ def hash.short_block
   let s4 ← util.copy_at s3 22#usize m
   let blk2 := to_slice_mut_back s4
   let (s5, to_slice_mut_back1) ← lift (Array.to_slice_mut blk2)
-  let i ← lift (core.num.Usize.saturating_add len 22#usize)
+  let i ← len + 22#usize
   let s6 ← util.set_byte s5 i 128#u8
-  let i1 ← lift (core.num.Usize.saturating_add len 86#usize)
+  let i1 ← len + 86#usize
   let bits ← hash.bit_len i1
   let i2 ← Array.index_usize bits 0#usize
   let blk3 := to_slice_mut_back1 s6
@@ -191,7 +193,7 @@ def util.array_at
   := do
   let out := Array.repeat N 0#u8
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut out)
-  let i ← lift (core.num.Usize.saturating_add lo N)
+  let i ← lo + N
   let o ←
     core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) s
       { start := lo, «end» := i }
@@ -206,7 +208,7 @@ def util.block
   (N : Std.Usize) (s : Slice Std.U8) (i : Std.Usize) :
   Result (Array Std.U8 N)
   := do
-  let i1 ← lift (core.num.Usize.saturating_mul i N)
+  let i1 ← i * N
   util.array_at N s i1
 
 /-- [slhdsa::util::u32_at]:
@@ -241,8 +243,8 @@ def util.base_2b_loop0_loop0.body
     let i1 ← util.byte_at x input
     let i2 ← lift (core.convert.num.FromU32U8.from i1)
     let total1 ← lift (i ||| i2)
-    let input1 ← lift (core.num.Usize.saturating_add input 1#usize)
-    let bits1 ← lift (core.num.U32.saturating_add bits 8#u32)
+    let input1 ← input + 1#usize
+    let bits1 ← bits + 8#u32
     ok (cont (input1, bits1, total1))
   else ok (done (input, bits, total))
 
@@ -275,13 +277,13 @@ def util.base_2b_loop0.body
   then
     let (input1, bits1, total1) ←
       util.base_2b_loop0_loop0 x b input bits total
-    let bits2 ← lift (core.num.U32.saturating_sub bits1 b)
+    let bits2 ← bits1 - b
     let i1 ← total1 >>> bits2
     let i2 ← 1#u32 <<< b
-    let i3 ← lift (core.num.U32.wrapping_sub i2 1#u32)
+    let i3 ← i2 - 1#u32
     let i4 ← lift (i1 &&& i3)
     let out1 ← alloc.vec.Vec.push out i4
-    let i5 ← lift (core.num.Usize.saturating_add i 1#usize)
+    let i5 ← i + 1#usize
     ok (cont (input1, bits2, total1, out1, i5))
   else ok (done out)
 
@@ -312,7 +314,7 @@ def util.base_2b
     Std.U32) 0#usize
 
 /-- [slhdsa::wots::wots_digits]: loop body 0:
-    Source: 'src/wots.rs', lines 21:4-24:5
+    Source: 'src/wots.rs', lines 24:4-27:5
     Visibility: public -/
 @[rust_loop_body]
 def wots.wots_digits_loop.body
@@ -325,14 +327,17 @@ def wots.wots_digits_loop.body
     let i1 ← params.W - 1#u32
     let s := alloc.vec.Vec.deref msg
     let i2 ← util.u32_at s i
-    let i3 ← lift (core.num.U32.saturating_sub i1 i2)
-    let csum1 ← lift (core.num.U32.saturating_add csum i3)
-    let i4 ← lift (core.num.Usize.saturating_add i 1#usize)
+    let o ← lift (U32.checked_sub i1 i2)
+    let i3 ← core.option.Option.expect o (toStr "base-w digits are below W")
+    let o1 ← lift (U32.checked_add csum i3)
+    let csum1 ←
+      core.option.Option.expect o1 (toStr "WOTS+ checksum fits in u32")
+    let i4 ← i + 1#usize
     ok (cont (csum1, i4))
   else ok (done csum)
 
 /-- [slhdsa::wots::wots_digits]: loop 0:
-    Source: 'src/wots.rs', lines 21:4-24:5
+    Source: 'src/wots.rs', lines 24:4-27:5
     Visibility: public -/
 @[rust_loop]
 def wots.wots_digits_loop
@@ -345,15 +350,15 @@ def wots.wots_digits_loop
     (csum, i)
 
 /-- [slhdsa::wots::wots_digits]:
-    Source: 'src/wots.rs', lines 16:0-31:1
+    Source: 'src/wots.rs', lines 19:0-34:1
     Visibility: public -/
 def wots.wots_digits
   {N : Std.Usize} (m : Array Std.U8 N) : Result (alloc.vec.Vec Std.U32) := do
-  let len1 ← lift (core.num.Usize.saturating_mul 2#usize N)
+  let len1 ← 2#usize * N
   let s ← lift (Array.to_slice m)
   let msg ← util.base_2b s params.LG_W len1
   let csum ← wots.wots_digits_loop len1 msg 0#u32 0#usize
-  let csum1 ← lift (core.num.U32.wrapping_shl csum 4#u32)
+  let csum1 ← csum <<< 4#i32
   let a ← lift (core.num.U32.to_be_bytes csum1)
   let c_hi ← Array.index_usize a 2#usize
   let c_lo ← Array.index_usize a 3#usize
@@ -363,7 +368,7 @@ def wots.wots_digits
   alloc.vec.Vec.extend_from_slice core.clone.CloneU32 msg s2
 
 /-- [slhdsa::wots::wots_pk_from_sig]: loop body 0:
-    Source: 'src/wots.rs', lines 133:4-138:5
+    Source: 'src/wots.rs', lines 136:4-141:5
     Visibility: public -/
 @[rust_loop_body]
 def wots.wots_pk_from_sig_loop0.body
@@ -395,12 +400,12 @@ def wots.wots_pk_from_sig_loop0.body
         let b ← hash.short_block a s1
         let s2 := get_mut_back (some b)
         ok (to_slice_mut_back s2)
-    let i1 ← lift (core.num.Usize.saturating_add i 1#usize)
+    let i1 ← i + 1#usize
     ok (cont (blocks1, i1))
   else ok (done blocks)
 
 /-- [slhdsa::wots::wots_pk_from_sig]: loop 0:
-    Source: 'src/wots.rs', lines 133:4-138:5
+    Source: 'src/wots.rs', lines 136:4-141:5
     Visibility: public -/
 @[rust_loop]
 def wots.wots_pk_from_sig_loop0
@@ -414,7 +419,7 @@ def wots.wots_pk_from_sig_loop0
     (blocks, i)
 
 /-- [slhdsa::wots::wots_pk_from_sig]: loop body 1:
-    Source: 'src/wots.rs', lines 133:4-138:5
+    Source: 'src/wots.rs', lines 136:4-141:5
     Visibility: public -/
 @[rust_loop_body]
 def wots.wots_pk_from_sig_loop1.body
@@ -446,12 +451,12 @@ def wots.wots_pk_from_sig_loop1.body
         let b ← hash.short_block a s1
         let s2 := get_mut_back (some b)
         ok (to_slice_mut_back s2)
-    let i1 ← lift (core.num.Usize.saturating_add i 1#usize)
+    let i1 ← i + 1#usize
     ok (cont (blocks1, i1))
   else ok (done blocks)
 
 /-- [slhdsa::wots::wots_pk_from_sig]: loop 1:
-    Source: 'src/wots.rs', lines 133:4-138:5
+    Source: 'src/wots.rs', lines 136:4-141:5
     Visibility: public -/
 @[rust_loop]
 def wots.wots_pk_from_sig_loop1
@@ -465,15 +470,15 @@ def wots.wots_pk_from_sig_loop1
     (blocks, i)
 
 /-- [slhdsa::wots::wots_pk_from_sig]:
-    Source: 'src/wots.rs', lines 120:0-147:1
+    Source: 'src/wots.rs', lines 123:0-150:1
     Visibility: public -/
 def wots.wots_pk_from_sig
   {N : Std.Usize} (sig : Slice Std.U8) (m : Array Std.U8 N)
   (seed : hash.Seed N) (adrs : address.Adrs) :
   Result (Array Std.U8 N)
   := do
-  let i ← lift (core.num.Usize.saturating_mul 2#usize N)
-  let len ← lift (core.num.Usize.saturating_add i params.LEN2)
+  let i ← 2#usize * N
+  let len ← i + params.LEN2
   let msg ← wots.wots_digits m
   let b ←
     match N.val with

@@ -83,14 +83,15 @@ def slh.slh_keygen_internal
   Result ((Slice Std.U8) × (Slice Std.U8))
   := do
   let a ← address.Adrs.new
-  let i ← lift (core.num.U32.saturating_sub p.d 1#u32)
+  let o ← lift (U32.checked_sub p.d 1#u32)
+  let i ← core.option.Option.expect o (toStr "FIPS 205 sets have d >= 1")
   let adrs ← address.Adrs.with_layer a i
   let seed ← hash.seed_ctx pk_seed
-  let o ← slh.parallel.keygen p sk_seed seed adrs
+  let o1 ← slh.parallel.keygen p sk_seed seed adrs
   let pk_root ←
     core.option.Option.unwrap_or_else
       (slh.slh_keygen_internal.closure.Insts.CoreOpsFunctionFnOnceTupleArrayU8N
-      N) o (sk_seed, p, seed, adrs)
+      N) o1 (sk_seed, p, seed, adrs)
   let sk1 ← util.set_block sk 0#usize sk_seed
   let sk2 ← util.set_block sk1 1#usize sk_prf
   let sk3 ← util.set_block sk2 2#usize pk_seed
@@ -138,14 +139,15 @@ def shake.slh.slh_keygen_internal
   Result ((Slice Std.U8) × (Slice Std.U8))
   := do
   let a ← address.Adrs.new
-  let i ← lift (core.num.U32.saturating_sub p.d 1#u32)
+  let o ← lift (U32.checked_sub p.d 1#u32)
+  let i ← core.option.Option.expect o (toStr "FIPS 205 sets have d >= 1")
   let adrs ← address.Adrs.with_layer a i
   let seed ← shake.hash.seed_ctx pk_seed
-  let o ← shake.slh.parallel.keygen p sk_seed seed adrs
+  let o1 ← shake.slh.parallel.keygen p sk_seed seed adrs
   let pk_root ←
     core.option.Option.unwrap_or_else
       (shake.slh.slh_keygen_internal.closure.Insts.CoreOpsFunctionFnOnceTupleArrayU8N
-      N) o (sk_seed, p, seed, adrs)
+      N) o1 (sk_seed, p, seed, adrs)
   let sk1 ← util.set_block sk 0#usize sk_seed
   let sk2 ← util.set_block sk1 1#usize sk_prf
   let sk3 ← util.set_block sk2 2#usize pk_seed

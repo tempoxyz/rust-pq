@@ -32,11 +32,9 @@ theorem leaf_eq {N} (width : NOk N) (sk : Array U8 N) (seed : X86KeyRust.hash.Se
     (a : X86KeyRust.address.Adrs) :
     X86KeyRust.wots.wots_pk_gen sk seed a = wots.wots_pk_gen sk (seedOf seed) (addr a) := by
   have hn := width.le32
-  set L := core.num.Usize.saturating_add (core.num.Usize.saturating_mul 2#usize N) 3#usize with hL
-  have count : L.val = 2*N.val+3 := by
-    rw [hL, usize_saturating_add_val _ _ (by rw [usize_saturating_mul_val _ _ (by scalar_tac)]; scalar_tac),
-      usize_saturating_mul_val _ _ (by scalar_tac)]
-    rfl
+  obtain ⟨twice,e1,h1⟩ := spec_imp_exists (Usize.mul_spec (x:=2#usize) (y:=N) (by scalar_tac))
+  obtain ⟨L,e2,h2⟩ := spec_imp_exists (Usize.add_spec (x:=twice) (y:=3#usize) (by scalar_tac))
+  have count : L.val = 2*N.val+3 := by rw [h2,h1]; rfl
   have getAll (arr : Array (Array U8 64#usize) 67#usize) :
       core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice (Array U8 64#usize)) arr.to_slice ⟨0#usize, L⟩ =
         ok (some (Slice.from (arr.to_slice.val.slice (0#usize).val L.val) (by scalar_tac))) :=
@@ -48,7 +46,7 @@ theorem leaf_eq {N} (width : NOk N) (sk : Array U8 N) (seed : X86KeyRust.hash.Se
   unfold X86KeyRust.wots.wots_pk_gen wots.wots_pk_gen
   simp only [sk_eq,X86KeyRust.sha256.x86.chain_blocks,Wots.Api.chain_eq,X86KeyRust.address.Adrs.with_type,
     X86KeyRust.address.Adrs.with_keypair,address.Adrs.with_type,address.Adrs.with_keypair,bind_ok,lift,
-    X86KeyRust.params.LEN2,params.LEN2,Array.to_slice_mut,uncurry,← hL]
+    X86KeyRust.params.LEN2,params.LEN2,Array.to_slice_mut,uncurry,e1,e2]
   apply bindRight
   intro blocks
   rw [slice_get_mut_range_some _ _ _ (by rw [UScalar.le_equiv]; simp) (by simp [Slice.length]; omega)]

@@ -79,7 +79,7 @@ structure hash.Seed (N : Std.Usize) where
   state512 : Array Std.U64 8#usize
 
 /-- [slhdsa::cache::{slhdsa::cache::TopTreeCache<N>}::lookup_d2::{closure}]
-    Source: 'src/cache.rs', lines 1945:57-1945:98 -/
+    Source: 'src/cache.rs', lines 1946:57-1946:98 -/
 @[reducible]
 def cache.TopTreeCache.lookup_d2.closure (N : Std.Usize) :=
   cache.TopTreeCache N

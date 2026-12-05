@@ -7,7 +7,7 @@ namespace slhdsa.PlatformShake.X86
 open Keccak (words)
 
 /-- The pinned x86 driver still indexes the round constants directly; the scalar
-permutation reads them through `u64_at` and counts with `saturating_add`. -/
+permutation reads them through `u64_at` instead. -/
 theorem permuteEq : KxouterRust.shake256.permute = ShakeAbsRust.shake256.permute := by
   have rc : KxouterRust.shake256.RC = KeccakScalarRust.shake256.RC := by
     unfold KxouterRust.shake256.RC KeccakScalarRust.shake256.RC; rfl
@@ -26,13 +26,7 @@ theorem permuteEq : KxouterRust.shake256.permute = ShakeAbsRust.shake256.permute
         unfold Array.index_usize
         rw [Array.getElem?_Usize_eq, getElem?_pos _ i.val (by simp; omega)]
         simp [Array.to_slice]
-      have next : i + 1#usize = ok (core.num.Usize.saturating_add i 1#usize) := by
-        obtain ⟨z,hz,vz⟩ := spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize) (by scalar_tac))
-        rw [hz]
-        congr 1
-        apply UScalar.eq_of_val_eq
-        rw [vz, usize_saturating_add_val _ _ (by scalar_tac)]
-      simp only [lift, bind_ok, read, next]
+      simp only [lift, bind_ok, read]
     · rfl
   unfold ShakeAbsRust.shake256.permute KxouterRust.shake256.permute KeccakScalarRust.shake256.permute
     KxouterRust.shake256.permute_loop KeccakScalarRust.shake256.permute_loop

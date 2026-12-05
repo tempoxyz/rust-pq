@@ -259,19 +259,19 @@ def shake256.round_loop0.body
     let s ← lift (Array.to_slice a)
     let i ← util.u64_at s x
     let s1 ← lift (Array.to_slice a)
-    let i1 ← lift (core.num.Usize.saturating_add x 5#usize)
+    let i1 ← x + 5#usize
     let i2 ← util.u64_at s1 i1
     let i3 ← lift (i ^^^ i2)
     let s2 ← lift (Array.to_slice a)
-    let i4 ← lift (core.num.Usize.saturating_add x 10#usize)
+    let i4 ← x + 10#usize
     let i5 ← util.u64_at s2 i4
     let i6 ← lift (i3 ^^^ i5)
     let s3 ← lift (Array.to_slice a)
-    let i7 ← lift (core.num.Usize.saturating_add x 15#usize)
+    let i7 ← x + 15#usize
     let i8 ← util.u64_at s3 i7
     let i9 ← lift (i6 ^^^ i8)
     let s4 ← lift (Array.to_slice a)
-    let i10 ← lift (core.num.Usize.saturating_add x 20#usize)
+    let i10 ← x + 20#usize
     let i11 ← util.u64_at s4 i10
     let v ← lift (i9 ^^^ i11)
     let (s5, to_slice_mut_back) ← lift (Array.to_slice_mut parity)
@@ -284,7 +284,7 @@ def shake256.round_loop0.body
                 ok (to_slice_mut_back s6)
       | some _ => let s6 := get_mut_back (some v)
                   ok (to_slice_mut_back s6)
-    let x1 ← lift (core.num.Usize.saturating_add x 1#usize)
+    let x1 ← x + 1#usize
     ok (cont (parity1, x1))
   else ok (done parity)
 
@@ -312,11 +312,11 @@ def shake256.round_loop1.body
   if x < 5#usize
   then
     let s ← lift (Array.to_slice parity)
-    let i ← lift (core.num.Usize.saturating_add x 4#usize)
+    let i ← x + 4#usize
     let i1 ← i % 5#usize
     let i2 ← util.u64_at s i1
     let s1 ← lift (Array.to_slice parity)
-    let i3 ← lift (core.num.Usize.saturating_add x 1#usize)
+    let i3 ← x + 1#usize
     let i4 ← i3 % 5#usize
     let i5 ← util.u64_at s1 i4
     let i6 ← lift (core.num.U64.rotate_left i5 1#u32)
@@ -331,8 +331,7 @@ def shake256.round_loop1.body
                 ok (to_slice_mut_back s3)
       | some _ => let s3 := get_mut_back (some v)
                   ok (to_slice_mut_back s3)
-    let x1 ← lift (core.num.Usize.saturating_add x 1#usize)
-    ok (cont (d1, x1))
+    ok (cont (d1, i3))
   else ok (done d)
 
 /-- [slhdsa::shake256::round]: loop 1:
@@ -376,7 +375,7 @@ def shake256.permute_loop.body
     let s ← lift (Array.to_slice shake256.RC)
     let i1 ← util.u64_at s i
     let state1 ← shake256.round state i1
-    let i2 ← lift (core.num.Usize.saturating_add i 1#usize)
+    let i2 ← i + 1#usize
     ok (cont (state1, i2))
   else ok (done state)
 

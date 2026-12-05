@@ -77,8 +77,8 @@ def cache.shake_ops.xmss_pk_from_sig
   let a ← address.Adrs.with_type adrs address.WOTS_HASH
   let a1 ← address.Adrs.with_keypair a idx
   let node ← cache.shake_ops.wots_pk_from_sig sig m seed a1
-  let i ← lift (core.num.Usize.saturating_mul 2#usize N)
-  let i1 ← lift (core.num.Usize.saturating_add i params.LEN2)
+  let i ← 2#usize * N
+  let i1 ← i + params.LEN2
   let a2 ← address.Adrs.with_type adrs address.TREE
   cache.shake_ops.climb node idx sig i1 p.hp seed a2
 

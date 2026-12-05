@@ -13,13 +13,11 @@ private def recursive {N : Usize} (sk seed : Array U8 N) (a : address.Adrs) (i z
     let secret ← shake.fors.fors_sk_gen sk seed a i
     shake.hash.thash seed ai secret
   else do
-    let i1 ← lift (core.num.U32.wrapping_mul i 2#u32)
-    let i2 ← lift (core.num.U32.saturating_sub z 1#u32)
-    let left ← node sk i1 i2 seed a
-    let i3 ← lift (core.num.U32.wrapping_mul i 2#u32)
-    let i4 ← lift (core.num.U32.saturating_add i3 1#u32)
-    let i5 ← lift (core.num.U32.saturating_sub z 1#u32)
-    let right ← node sk i4 i5 seed a
+    let i1 ← 2#u32 * i
+    let z1 ← z-1#u32
+    let left ← node sk i1 z1 seed a
+    let i2 ← i1+1#u32
+    let right ← node sk i2 z1 seed a
     shake.hash.thash_pair seed ai left right
 
 private theorem unfold_node {N : Usize} (sk seed : Array U8 N) (a : address.Adrs) (i z : U32)
@@ -66,18 +64,15 @@ theorem node_spec {N : Usize} (p : params.Params) (hp : PN p N) (sk seed : Array
         simpa [Nat.pow_succ,Nat.mul_comm,Nat.mul_left_comm,Nat.mul_assoc] using room
       have leftBound : (2*i.val+1)*2^n≤1048576 := (Nat.mul_le_mul_right _ (by omega : 2*i.val+1≤2*i.val+1+1)).trans rightBound
       have small : 2*i.val+2≤1048576 := by nlinarith
-      have hmax : U32.max = 4294967295 := by simp [U32.max, U32.numBits]
-      let* ⟨l,lv⟩ ← lift_u32_wrapping_mul_spec i 2#u32 (by simp; omega)
-      let* ⟨lower,lowerVal⟩ ← lift_u32_saturating_sub_spec
-      have lval : l.val=2*i.val := by scalar_tac
-      step with ih l lower (by scalar_tac) (by scalar_tac) (lval ▸ leftBound) as ⟨left,L⟩
-      let* ⟨t,tv⟩ ← lift_u32_wrapping_mul_spec i 2#u32 (by simp; omega)
-      let* ⟨r,rv⟩ ← lift_u32_saturating_add_spec t 1#u32 (by rw [tv]; simp; omega)
-      let* ⟨upper,upperVal⟩ ← lift_u32_saturating_sub_spec
-      have rval : r.val=2*i.val+1 := by scalar_tac
-      step with ih r upper (by scalar_tac) (by scalar_tac) (rval ▸ rightBound) as ⟨right,R⟩
+      step as ⟨l,lv⟩
+      step as ⟨lower,lowerVal⟩
+      have lval : l.val=2*i.val := lv
+      step with ih l lower (by omega) (by scalar_tac) (lval ▸ leftBound) as ⟨left,L⟩
+      step as ⟨r,rv⟩
+      have rval : r.val=2*i.val+1 := by rw [rv,lval]
+      step with ih r lower (by omega) (by scalar_tac) (rval ▸ rightBound) as ⟨right,R⟩
       step with Shake.pair_spec as ⟨v,hash⟩
-      simpa [Spec.forsNode,Spec.H,Shake.params,hp.n_eq,paramsS_n,adrsS,level,idx,e,L,R,lval,rval] using hash
+      simpa [Spec.forsNode,Spec.H,Shake.params,hp.n_eq,paramsS_n,adrsS,level,idx,lv,rv,e,L,R,lval,rval] using hash
 
 def Writes {N : Usize} (slot : Usize) (value : Spec.Bytes) (out : Usize × Array U8 N) :=
   out.1=slot ∧ bytes out.2.val=value

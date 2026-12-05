@@ -302,8 +302,9 @@ theorem lookup_d2_spec {N : Usize} {c : CacheopsRust.cache.TopTreeCache N} {p : 
       rw [List.getElem?_eq_getElem hlt']
     rw [hget]
     simp only [bind_ok, alloc.vec.Vec.as_slice, bind_tc_ok, WP.spec_ok]
-    rw [vec_deref_len]
-    exact ⟨hnlen, hnbuilt⟩
+    have hsd : (c.layer_d2.val[idx.val]).nodes.slice = (c.layer_d2.val[idx.val]).nodes.deref := by
+      apply Slice.ext; simp [alloc.vec.Vec.deref, alloc.vec.Vec.val]
+    exact ⟨hnlen, by rw [hsd]; exact hnbuilt⟩
 
 /-- Extracted `TopTreeCache::set_layer_d2_capacity` preserves `CacheValid` and enforces
 the capacity bound `c'.layer_d2.length ≤ capacity.val`. -/

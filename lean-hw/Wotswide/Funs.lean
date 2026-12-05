@@ -92,7 +92,7 @@ def util.array_at
   := do
   let out := Array.repeat N 0#u8
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut out)
-  let i ← lift (core.num.Usize.saturating_add lo N)
+  let i ← lo + N
   let o ←
     core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) s
       { start := lo, «end» := i }
@@ -108,7 +108,7 @@ def util.copy_at
   Result (Slice Std.U8)
   := do
   let i := Slice.len src
-  let hi ← lift (core.num.Usize.saturating_add lo i)
+  let hi ← lo + i
   let i1 := Slice.len dst
   massert (hi <= i1)
   let (o, get_mut_back) ←
@@ -141,13 +141,13 @@ def sha256.digest_loop.body
   if i < 8#usize
   then
     let (s, to_slice_mut_back) ← lift (Array.to_slice_mut out)
-    let i1 ← lift (core.num.Usize.saturating_mul i 4#usize)
+    let i1 ← i * 4#usize
     let s1 ← lift (Array.to_slice state)
     let i2 ← util.u32_at s1 i
     let a ← lift (core.num.U32.to_be_bytes i2)
     let s2 ← lift (Array.to_slice a)
     let s3 ← util.copy_at s i1 s2
-    let i3 ← lift (core.num.Usize.saturating_add i 1#usize)
+    let i3 ← i + 1#usize
     let out1 := to_slice_mut_back s3
     ok (cont (out1, i3))
   else ok (done out)
@@ -203,13 +203,13 @@ def sha512.digest_loop.body
   if i < 8#usize
   then
     let (s, to_slice_mut_back) ← lift (Array.to_slice_mut out)
-    let i1 ← lift (core.num.Usize.saturating_mul i 8#usize)
+    let i1 ← i * 8#usize
     let s1 ← lift (Array.to_slice state)
     let i2 ← util.u64_at s1 i
     let a ← lift (core.num.U64.to_be_bytes i2)
     let s2 ← lift (Array.to_slice a)
     let s3 ← util.copy_at s i1 s2
-    let i3 ← lift (core.num.Usize.saturating_add i 1#usize)
+    let i3 ← i + 1#usize
     let out1 := to_slice_mut_back s3
     ok (cont (out1, i3))
   else ok (done out)
@@ -257,7 +257,9 @@ def hash.value
 /-- [slhdsa::hash::bit_len]:
     Source: 'src/hash.rs', lines 154:0-156:1 -/
 def hash.bit_len (bytes : Std.Usize) : Result (Array Std.U8 2#usize) := do
-  let i ← lift (core.num.Usize.saturating_mul bytes 8#usize)
+  let o ← lift (Usize.checked_mul bytes 8#usize)
+  let i ←
+    core.option.Option.expect o (toStr "a padded message is under 8192 bytes")
   let r ← core.convert.num.ptr_try_from_impls.TryFromU16Usize.try_from i
   let i1 ←
     core.result.Result.expect core.num.error.DebugTryFromIntError r (toStr
@@ -306,13 +308,13 @@ def hash.thash_values_loop0.body
   if i < i1
   then
     let (s, to_slice_mut_back) ← lift (Array.to_slice_mut buf)
-    let i2 ← lift (core.num.Usize.saturating_mul N i)
-    let i3 ← lift (core.num.Usize.saturating_add i2 22#usize)
+    let i2 ← N * i
+    let i3 ← i2 + 22#usize
     let a ← util.node_at blocks i
     let a1 ← hash.value N a
     let s1 ← lift (Array.to_slice a1)
     let s2 ← util.copy_at s i3 s1
-    let i4 ← lift (core.num.Usize.saturating_add i 1#usize)
+    let i4 ← i + 1#usize
     let buf1 := to_slice_mut_back s2
     ok (cont (buf1, i4))
   else ok (done buf)
@@ -344,7 +346,7 @@ def hash.thash_values_loop1.body
   then
     let s ← lift (Array.to_slice buf)
     let st1 ← sha256.compress st s off
-    let off1 ← lift (core.num.Usize.saturating_add off 64#usize)
+    let off1 ← off + 64#usize
     ok (cont (st1, off1))
   else ok (done st)
 
@@ -375,13 +377,13 @@ def hash.thash_values_loop2.body
   if i < i1
   then
     let (s, to_slice_mut_back) ← lift (Array.to_slice_mut buf)
-    let i2 ← lift (core.num.Usize.saturating_mul N i)
-    let i3 ← lift (core.num.Usize.saturating_add i2 22#usize)
+    let i2 ← N * i
+    let i3 ← i2 + 22#usize
     let a ← util.node_at blocks i
     let a1 ← hash.value N a
     let s1 ← lift (Array.to_slice a1)
     let s2 ← util.copy_at s i3 s1
-    let i4 ← lift (core.num.Usize.saturating_add i 1#usize)
+    let i4 ← i + 1#usize
     let buf1 := to_slice_mut_back s2
     ok (cont (buf1, i4))
   else ok (done buf)
@@ -413,7 +415,7 @@ def hash.thash_values_loop3.body
   then
     let s ← lift (Array.to_slice buf)
     let st1 ← sha512.compress st s off
-    let off1 ← lift (core.num.Usize.saturating_add off 128#usize)
+    let off1 ← off + 128#usize
     ok (cont (st1, off1))
   else ok (done st)
 
@@ -439,8 +441,8 @@ def hash.thash_values
   Result (Array Std.U8 N)
   := do
   let i := Slice.len blocks
-  let i1 ← lift (core.num.Usize.saturating_mul N i)
-  let mlen ← lift (core.num.Usize.saturating_add i1 22#usize)
+  let i1 ← N * i
+  let mlen ← i1 + 22#usize
   if N = 16#usize
   then
     let buf := Array.repeat 640#usize 0#u8
@@ -455,19 +457,19 @@ def hash.thash_values
     let buf2 ← hash.thash_values_loop0 N blocks buf1 0#usize
     let (s3, to_slice_mut_back) ← lift (Array.to_slice_mut buf2)
     let s4 ← util.set_byte s3 mlen 128#u8
-    let i2 ← lift (core.num.Usize.saturating_add mlen 72#usize)
+    let i2 ← mlen + 72#usize
     let i3 ← i2 / 64#usize
-    let total ← lift (core.num.Usize.saturating_mul i3 64#usize)
-    let i4 ← lift (core.num.Usize.saturating_add mlen 64#usize)
+    let total ← i3 * 64#usize
+    let i4 ← mlen + 64#usize
     let bits ← hash.bit_len i4
     let buf3 := to_slice_mut_back s4
     let (s5, to_slice_mut_back1) ← lift (Array.to_slice_mut buf3)
-    let i5 ← lift (core.num.Usize.saturating_sub total 2#usize)
+    let i5 ← total - 2#usize
     let i6 ← Array.index_usize bits 0#usize
     let s6 ← util.set_byte s5 i5 i6
     let buf4 := to_slice_mut_back1 s6
     let (s7, to_slice_mut_back2) ← lift (Array.to_slice_mut buf4)
-    let i7 ← lift (core.num.Usize.saturating_sub total 1#usize)
+    let i7 ← total - 1#usize
     let i8 ← Array.index_usize bits 1#usize
     let s8 ← util.set_byte s7 i7 i8
     let buf5 := to_slice_mut_back2 s8
@@ -486,19 +488,19 @@ def hash.thash_values
     let buf2 ← hash.thash_values_loop2 N blocks buf1 0#usize
     let (s3, to_slice_mut_back) ← lift (Array.to_slice_mut buf2)
     let s4 ← util.set_byte s3 mlen 128#u8
-    let i2 ← lift (core.num.Usize.saturating_add mlen 144#usize)
+    let i2 ← mlen + 144#usize
     let i3 ← i2 / 128#usize
-    let total ← lift (core.num.Usize.saturating_mul i3 128#usize)
-    let i4 ← lift (core.num.Usize.saturating_add mlen 128#usize)
+    let total ← i3 * 128#usize
+    let i4 ← mlen + 128#usize
     let bits ← hash.bit_len i4
     let buf3 := to_slice_mut_back s4
     let (s5, to_slice_mut_back1) ← lift (Array.to_slice_mut buf3)
-    let i5 ← lift (core.num.Usize.saturating_sub total 2#usize)
+    let i5 ← total - 2#usize
     let i6 ← Array.index_usize bits 0#usize
     let s6 ← util.set_byte s5 i5 i6
     let buf4 := to_slice_mut_back1 s6
     let (s7, to_slice_mut_back2) ← lift (Array.to_slice_mut buf4)
-    let i7 ← lift (core.num.Usize.saturating_sub total 1#usize)
+    let i7 ← total - 1#usize
     let i8 ← Array.index_usize bits 1#usize
     let s8 ← util.set_byte s7 i7 i8
     let buf5 := to_slice_mut_back2 s8

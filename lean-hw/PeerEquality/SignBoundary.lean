@@ -63,13 +63,13 @@ theorem sha2_sign_layer (set : RcSlhSha2.StandardSet) (route : RcSlhSha2.Routing
   step as ⟨i, i_post, i_bv⟩
   have h2 : i.val = 2 ^ p.hp.val := ht_shl_val i p.hp hhp i_post
   have hpos : 0 < 2 ^ p.hp.val := by positivity
-  let* ⟨ i1, i1_post ⟩ ← lift_u64_wrapping_sub_spec
+  step as ⟨ i1, i1_post ⟩
   step as ⟨i2, i2_post⟩
   rw [core.convert.num.TryFromU32U64.try_from.eq_def,
     tryFromUScalar_ok .U32 i2 (by simpa using ht_leaf_bound tree i1 i2 p.hp.val hhp (by omega) i2_post)]
   simp only [bind_ok, result_expect_Ok]
-  let* ⟨ tree1, tree1_post ⟩ ← lift_u64_wrapping_shr_spec
-  let* ⟨ j1, j1_post ⟩ ← lift_u32_saturating_add_spec
+  step as ⟨ tree1, tree1_post, tree1_bv ⟩
+  step as ⟨ j1, j1_post ⟩
   have h5 : (UScalar.cast UScalarTy.U32 i2).val = tree.val % 2 ^ p.hp.val :=
     ht_leaf_val tree i1 i2 p.hp hhp (by omega) i2_post
   have ha : adrsS adrs = { Spec.Adrs.zero with layer := j.val, tree := tree.val } := by
@@ -122,13 +122,13 @@ theorem shake_sign_layer (impl : PeerShake.Backend.Implementation) {N : Usize} (
   step as ⟨i, i_post, i_bv⟩
   have h2 : i.val = 2 ^ p.hp.val := ht_shl_val i p.hp hhp i_post
   have hpos : 0 < 2 ^ p.hp.val := by positivity
-  let* ⟨ i1, i1_post ⟩ ← lift_u64_wrapping_sub_spec
+  step as ⟨ i1, i1_post ⟩
   step as ⟨i2, i2_post⟩
   rw [core.convert.num.TryFromU32U64.try_from.eq_def,
     tryFromUScalar_ok .U32 i2 (by simpa using ht_leaf_bound tree i1 i2 p.hp.val hhp (by omega) i2_post)]
   simp only [bind_ok, result_expect_Ok]
-  let* ⟨ tree1, tree1_post ⟩ ← lift_u64_wrapping_shr_spec
-  let* ⟨ j1, j1_post ⟩ ← lift_u32_saturating_add_spec
+  step as ⟨ tree1, tree1_post, tree1_bv ⟩
+  step as ⟨ j1, j1_post ⟩
   have h5 : (UScalar.cast UScalarTy.U32 i2).val = tree.val % 2 ^ p.hp.val :=
     ht_leaf_val tree i1 i2 p.hp hhp (by omega) i2_post
   have ha : adrsS adrs = { Spec.Adrs.zero with layer := j.val, tree := tree.val } := by

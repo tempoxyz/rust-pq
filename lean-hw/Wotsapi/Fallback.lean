@@ -54,8 +54,8 @@ theorem fallback_fips {N : Usize} (p : params.Params) (hp : PN p N) (sig : Slice
   rw [loopEq,show WotsApiRust.wots.wots_digits (N := N) = wots.wots_digits by with_unfolding_all rfl]
   have hN32 := hp.le32
   rw [show WotsApiRust.params.LEN2 = 3#usize by unfold WotsApiRust.params.LEN2; rfl]
-  let* ⟨ i, i_post ⟩ ← lift_usize_saturating_mul_spec
-  let* ⟨ len, len_post ⟩ ← lift_usize_saturating_add_spec
+  step as ⟨ i, i_post ⟩
+  step as ⟨ len, len_post ⟩
   have hl : len.val = 2 * N.val + 3 := by rw [len_post, i_post]
   step with wots_digits_spec p hp m as ⟨ msg, msg_post, msg_len, msg_dig ⟩
   rcases hp.nok with w|w|w <;> simp only [w,bind_ok,ite_true]

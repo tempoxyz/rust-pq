@@ -28,13 +28,11 @@ def node
           let a2 ← shake.fors.fors_sk_gen sk seed adrs i
           shake.hash.thash seed a1 a2
         else
-          let i1 ← lift (core.num.U32.wrapping_mul i 2#u32)
-          let i2 ← lift (core.num.U32.saturating_sub z 1#u32)
+          let i1 ← 2#u32 * i
+          let i2 ← z - 1#u32
           let left ← node sk i1 i2 seed adrs
-          let i3 ← lift (core.num.U32.wrapping_mul i 2#u32)
-          let i4 ← lift (core.num.U32.saturating_add i3 1#u32)
-          let i5 ← lift (core.num.U32.saturating_sub z 1#u32)
-          let right ← node sk i4 i5 seed adrs
+          let i3 ← i1 + 1#u32
+          let right ← node sk i3 i2 seed adrs
           shake.hash.thash_pair seed a1 left right
     else
       let a ← address.Adrs.with_word2 adrs z
@@ -44,13 +42,11 @@ def node
         let a2 ← shake.fors.fors_sk_gen sk seed adrs i
         shake.hash.thash seed a1 a2
       else
-        let i1 ← lift (core.num.U32.wrapping_mul i 2#u32)
-        let i2 ← lift (core.num.U32.saturating_sub z 1#u32)
+        let i1 ← 2#u32 * i
+        let i2 ← z - 1#u32
         let left ← node sk i1 i2 seed adrs
-        let i3 ← lift (core.num.U32.wrapping_mul i 2#u32)
-        let i4 ← lift (core.num.U32.saturating_add i3 1#u32)
-        let i5 ← lift (core.num.U32.saturating_sub z 1#u32)
-        let right ← node sk i4 i5 seed adrs
+        let i3 ← i1 + 1#u32
+        let right ← node sk i3 i2 seed adrs
         shake.hash.thash_pair seed a1 left right
   else
     let a ← address.Adrs.with_word2 adrs z
@@ -60,13 +56,11 @@ def node
       let a2 ← shake.fors.fors_sk_gen sk seed adrs i
       shake.hash.thash seed a1 a2
     else
-      let i1 ← lift (core.num.U32.wrapping_mul i 2#u32)
-      let i2 ← lift (core.num.U32.saturating_sub z 1#u32)
+      let i1 ← 2#u32 * i
+      let i2 ← z - 1#u32
       let left ← node sk i1 i2 seed adrs
-      let i3 ← lift (core.num.U32.wrapping_mul i 2#u32)
-      let i4 ← lift (core.num.U32.saturating_add i3 1#u32)
-      let i5 ← lift (core.num.U32.saturating_sub z 1#u32)
-      let right ← node sk i4 i5 seed adrs
+      let i3 ← i1 + 1#u32
+      let right ← node sk i3 i2 seed adrs
       shake.hash.thash_pair seed a1 left right
 partial_fixpoint
 

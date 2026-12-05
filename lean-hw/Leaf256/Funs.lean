@@ -107,7 +107,7 @@ def util.copy_at
   Result (Slice Std.U8)
   := do
   let i := Slice.len src
-  let hi ← lift (core.num.Usize.saturating_add lo i)
+  let hi ← lo + i
   let i1 := Slice.len dst
   massert (hi <= i1)
   let (o, get_mut_back) ←
@@ -122,7 +122,9 @@ def util.copy_at
 /-- [slhdsa::hash::bit_len]:
     Source: 'src/hash.rs', lines 154:0-156:1 -/
 def hash.bit_len (bytes : Std.Usize) : Result (Array Std.U8 2#usize) := do
-  let i ← lift (core.num.Usize.saturating_mul bytes 8#usize)
+  let o ← lift (Usize.checked_mul bytes 8#usize)
+  let i ←
+    core.option.Option.expect o (toStr "a padded message is under 8192 bytes")
   let r ← core.convert.num.ptr_try_from_impls.TryFromU16Usize.try_from i
   let i1 ←
     core.result.Result.expect core.num.error.DebugTryFromIntError r (toStr
@@ -150,9 +152,9 @@ def hash.short_block
   let s4 ← util.copy_at s3 22#usize m
   let blk2 := to_slice_mut_back s4
   let (s5, to_slice_mut_back1) ← lift (Array.to_slice_mut blk2)
-  let i ← lift (core.num.Usize.saturating_add len 22#usize)
+  let i ← len + 22#usize
   let s6 ← util.set_byte s5 i 128#u8
-  let i1 ← lift (core.num.Usize.saturating_add len 86#usize)
+  let i1 ← len + 86#usize
   let bits ← hash.bit_len i1
   let i2 ← Array.index_usize bits 0#usize
   let blk3 := to_slice_mut_back1 s6

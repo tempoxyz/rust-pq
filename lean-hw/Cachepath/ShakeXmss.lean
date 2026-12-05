@@ -28,13 +28,10 @@ private theorem sign_loop_eq {N : Usize} (p : CacheopsRust.params.Params) (sk se
     have room : it.start.val + 1 ≤ U32.max := by
       have b : it.end.val ≤ U32.max := by scalar_tac
       omega
-    have sat : lift (core.num.U32.saturating_add it.start 1#u32) = ok nxt.start := by
-      simp only [lift, ok.injEq]
-      apply UScalar.eq_of_val_eq
-      rw [u32_saturating_add_val _ _ room]
-      scalar_tac
+    obtain ⟨j,add,hj⟩ := spec_imp_exists (U32.add_spec (x:=it.start) (y:=1#u32) room)
+    have jn : j=nxt.start := by scalar_tac
     subst o
-    simp only [step, uncurry, bind_ok,lt,ite_true,Std.bind_assoc,sat]
+    simp only [step, uncurry, bind_ok,lt,ite_true,Std.bind_assoc,add,jn]
     iterate 5 (apply bind_same; intro v)
     exact sign_loop_eq p sk seed idx a nxt _ (hen.trans stop)
   · obtain ⟨⟨o,nxt⟩,step,ho,_⟩ := spec_imp_exists (core.iter.range.IteratorRange.next_U32_none_spec it (by omega))
@@ -67,13 +64,14 @@ private theorem climb_loop_eq {N : Usize} (auth : Slice U8) (first : Usize)
   by_cases more : it.start < it.end
   · obtain ⟨⟨o,nxt⟩,step,ho,hn,hen⟩ := spec_imp_exists (core.iter.range.IteratorRange.next_U32_some_spec it more)
     have room : it.start.val + 1 ≤ U32.max := by scalar_tac
-    have sat : lift (core.num.U32.saturating_add it.start 1#u32) = ok nxt.start := by
-      simp only [lift, ok.injEq]
-      apply UScalar.eq_of_val_eq
-      rw [u32_saturating_add_val _ _ room]
-      scalar_tac
+    obtain ⟨j,add,hj⟩ := spec_imp_exists (U32.add_spec (x:=it.start) (y:=1#u32) room)
+    have jn : j = nxt.start := by scalar_tac
+    have chk : lift (U32.checked_add it.start 1#u32) = ok (some nxt.start) := by
+      obtain ⟨o1, h1, r, hr, hrv⟩ := spec_imp_exists (lift_u32_checked_add_spec it.start 1#u32 room)
+      rw [h1, hr, show r = nxt.start by scalar_tac]
     subst o
-    simp only [step,uncurry,bind_ok,more,ite_true,Std.bind_assoc,sat,
+    simp only [step,uncurry,bind_ok,more,ite_true,Std.bind_assoc,add,jn,chk,
+      core.option.Option.expect,Result.ofOption,
       CacheopsRust.address.Adrs.with_word2,CacheopsRust.address.Adrs.with_word3,
       address.Adrs.with_word2,address.Adrs.with_word3]
     iterate 5 (apply bind_same; intro v)
@@ -82,7 +80,8 @@ private theorem climb_loop_eq {N : Usize} (auth : Slice U8) (first : Usize)
       simpa only [←hen, CacheopsRust.cache.shake_ops.climb_loop, slhdsa.shake.xmss.climb_loop,
         CacheopsRust.cache.shake_ops.climb_loop.body, slhdsa.shake.xmss.climb_loop.body,
         CacheopsRust.address.Adrs.with_word2,CacheopsRust.address.Adrs.with_word3,
-        address.Adrs.with_word2,address.Adrs.with_word3,uncurry,Std.bind_assoc,bind_ok]
+        address.Adrs.with_word2,address.Adrs.with_word3,uncurry,Std.bind_assoc,bind_ok,
+        core.option.Option.expect,Result.ofOption]
         using climb_loop_eq auth first seed a nxt child parent
   · obtain ⟨⟨o,nxt⟩,step,ho,_⟩ := spec_imp_exists (core.iter.range.IteratorRange.next_U32_none_spec it (by scalar_tac))
     subst o

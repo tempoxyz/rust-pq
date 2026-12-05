@@ -25,8 +25,8 @@ def wots.wots_pk_from_sig
     if b1
     then wots.arm.recover sig m seed adrs
     else
-      let i ← lift (core.num.Usize.saturating_mul 2#usize N)
-      let len ← lift (core.num.Usize.saturating_add i params.LEN2)
+      let i ← 2#usize * N
+      let len ← i + params.LEN2
       let msg ← wots.wots_digits m
       let a := Array.repeat 64#usize 0#u8
       let blocks := Array.repeat 67#usize a
@@ -62,8 +62,8 @@ def wots.wots_pk_from_sig
       | none => ok (Array.repeat N 0#u8)
       | some bs => hash.thash_values seed1 pk_adrs bs
   else
-    let i ← lift (core.num.Usize.saturating_mul 2#usize N)
-    let len ← lift (core.num.Usize.saturating_add i params.LEN2)
+    let i ← 2#usize * N
+    let len ← i + params.LEN2
     let msg ← wots.wots_digits m
     let a := Array.repeat 64#usize 0#u8
     let blocks := Array.repeat 67#usize a

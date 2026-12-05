@@ -51,17 +51,14 @@ theorem fors_node_spec_aux {N : Usize} (p : params.Params) (hp : PN p N) (sk : A
       have h3 : 2 * i.val + 2 ≤ 2 ^ 32 := by nlinarith
       step as ⟨i1, i1_post⟩
       step as ⟨i2, i2_post⟩
-      step with ih i1 i2 (by scalar_tac) (by rw [i1_post]; ring_nf; ring_nf at h2; omega)
+      step with ih i1 i2 (by scalar_tac) (by simp [*]; omega)
       step as ⟨i3, i3_post⟩
-      step as ⟨i4, i4_post⟩
-      step as ⟨i5, i5_post⟩
-      step with ih i4 i5 (by scalar_tac) (by rw [i4_post, i3_post]; ring_nf; ring_nf at h1; omega)
+      step with ih i3 i2 (by scalar_tac) (by simp [*]; omega)
       step
       step
       step with hash2_spec p hp as ⟨r, r_post⟩
-      rw [r_post, fors_forsNode_succ, lnode_post, rnode_post, a1_post, a_post, i4_post, i3_post, i1_post,
-        Nat.mul_comm]
-      simp [adrsS, hz]
+      rw [r_post]
+      simp [Spec.forsNode, adrsS, *]
 
 @[step]
 theorem fors_node_spec {N : Usize} (p : params.Params) (hp : PN p N) (sk : Array U8 N) (i z : U32)
@@ -110,9 +107,10 @@ theorem fors_sign_inner_spec {N : Usize} (p : params.Params) (hp : PN p N) (sk :
         rw [s_post, UScalar.val_xor, i1_post, Nat.shiftRight_eq_div_pow]; rfl
       have hi3 : i3.val = i.val * 2 ^ (p.a.val - j.val) := by
         rw [i3_post, i2_post]; simpa [U32.size, U32.numBits] using ha1
+      step as ⟨o, r, ho, hr⟩
       step as ⟨i4, i4_post⟩
       have hi4 : i4.val = i.val * 2 ^ (p.a.val - j.val) + ((idx.val / 2 ^ j.val) ^^^ 1) := by
-        rw [i4_post, hi3, hs]
+        rw [i4_post, hr, hi3, hs]
       step with fors_node_spec p hp sk i4 j seed hseed a tree (by rw [hi4]; exact ha3)
         as ⟨node, node_post⟩
       step as ⟨s1, s1_post⟩
@@ -167,7 +165,9 @@ theorem fors_sign_loop_spec {N : Usize} (p : params.Params) (hp : PN p N) (sk : 
       step as ⟨i2, i2_post⟩
       have hi2 : i2.val = i.val * 2 ^ p.a.val := by
         rw [i2_post]; simpa [U32.size, U32.numBits] using hs1
+      step as ⟨o, r, ho, hr⟩
       step as ⟨i3, i3_post⟩
+      have hi3 : i3.val = i2.val + idx.val := by rw [i3_post, hr]
       step with fors_sk_gen_spec p hp sk seed hs a i3 as ⟨sk1, sk1_post⟩
       step as ⟨s, s_post⟩
       step as ⟨sig1, sig1_post, sig1_len⟩
@@ -180,7 +180,7 @@ theorem fors_sign_loop_spec {N : Usize} (p : params.Params) (hp : PN p N) (sk : 
       refine ⟨by scalar_tac, ?_, ?_, by scalar_tac⟩
       · rw [sig2_len, hl1, hlen, i4_post]; ring
       · rw [sig2_post, sig1_post, bytes_append, hinv, i4_post, fors_flatMap_range_succ _ i.val]
-        simp [forsSignTree, hind, sk1_post, i3_post, hi2, s_post]
+        simp [forsSignTree, hind, sk1_post, hi3, hi2, s_post]
     · simp only [hiK, ↓reduceIte]
       have hieq : i.val = p.k.val := by scalar_tac
       rw [hieq] at hlen hinv

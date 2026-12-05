@@ -50,8 +50,8 @@ theorem sha2_verify_layer (set : RcSlhSha2.StandardSet) (route : RcSlhSha2.Routi
   step as ⟨ adrs, adrs_post ⟩
   step as ⟨ i, i_post ⟩
   have hi : i.val = j.val := by rw [i_post]; scalar_tac
-  let* ⟨ off, off_post ⟩ ← lift_usize_saturating_mul_spec
-  let* ⟨ i1, i1_post ⟩ ← lift_usize_saturating_add_spec
+  step as ⟨ off, off_post ⟩
+  step as ⟨ i1, i1_post ⟩
   rw [slice_get_range_some sig off i1 (by scalar_tac) (by scalar_tac)]
   simp only [bind_ok]
   have hsl : (Slice.from (sig.val.slice off.val i1.val) (by scalar_tac)).length =
@@ -63,13 +63,13 @@ theorem sha2_verify_layer (set : RcSlhSha2.StandardSet) (route : RcSlhSha2.Routi
   have hlt : p.hp.val < 64 := by omega
   step as ⟨i2, i2_post, i2_bv⟩
   have h2 : i2.val = 2 ^ p.hp.val := ht_shl_val i2 p.hp hhp i2_post
-  let* ⟨ i3, i3_post ⟩ ← lift_u64_wrapping_sub_spec
+  step as ⟨ i3, i3_post ⟩
   step as ⟨i4, i4_post⟩
   rw [core.convert.num.TryFromU32U64.try_from.eq_def,
     tryFromUScalar_ok .U32 i4 (by simpa using ht_leaf_bound tree i3 i4 p.hp.val hhp (by omega) i4_post)]
   simp only [bind_ok, result_expect_Ok]
-  let* ⟨ tree1, tree1_post ⟩ ← lift_u64_wrapping_shr_spec
-  let* ⟨ j1, j1_post ⟩ ← lift_u32_saturating_add_spec
+  step as ⟨ tree1, tree1_post, tree1_bv ⟩
+  step as ⟨ j1, j1_post ⟩
   have h5 : (UScalar.cast UScalarTy.U32 i4).val = tree.val % 2 ^ p.hp.val :=
     ht_leaf_val tree i3 i4 p.hp hhp (by omega) i4_post
   refine ⟨by scalar_tac, ?_, ?_⟩
@@ -119,8 +119,8 @@ theorem shake_verify_layer (impl : PeerShake.Backend.Implementation) {N : Usize}
   step as ⟨ adrs, adrs_post ⟩
   step as ⟨ i, i_post ⟩
   have hi : i.val = j.val := by rw [i_post]; scalar_tac
-  let* ⟨ off, off_post ⟩ ← lift_usize_saturating_mul_spec
-  let* ⟨ i1, i1_post ⟩ ← lift_usize_saturating_add_spec
+  step as ⟨ off, off_post ⟩
+  step as ⟨ i1, i1_post ⟩
   rw [slice_get_range_some sig off i1 (by scalar_tac) (by scalar_tac)]
   simp only [bind_ok]
   have hsl : (Slice.from (sig.val.slice off.val i1.val) (by scalar_tac)).length =
@@ -132,13 +132,13 @@ theorem shake_verify_layer (impl : PeerShake.Backend.Implementation) {N : Usize}
   have hlt : p.hp.val < 64 := by omega
   step as ⟨i2, i2_post, i2_bv⟩
   have h2 : i2.val = 2 ^ p.hp.val := ht_shl_val i2 p.hp hhp i2_post
-  let* ⟨ i3, i3_post ⟩ ← lift_u64_wrapping_sub_spec
+  step as ⟨ i3, i3_post ⟩
   step as ⟨i4, i4_post⟩
   rw [core.convert.num.TryFromU32U64.try_from.eq_def,
     tryFromUScalar_ok .U32 i4 (by simpa using ht_leaf_bound tree i3 i4 p.hp.val hhp (by omega) i4_post)]
   simp only [bind_ok, result_expect_Ok]
-  let* ⟨ tree1, tree1_post ⟩ ← lift_u64_wrapping_shr_spec
-  let* ⟨ j1, j1_post ⟩ ← lift_u32_saturating_add_spec
+  step as ⟨ tree1, tree1_post, tree1_bv ⟩
+  step as ⟨ j1, j1_post ⟩
   have h5 : (UScalar.cast UScalarTy.U32 i4).val = tree.val % 2 ^ p.hp.val :=
     ht_leaf_val tree i3 i4 p.hp hhp (by omega) i4_post
   refine ⟨by scalar_tac, ?_, ?_⟩

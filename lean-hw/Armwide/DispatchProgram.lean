@@ -21,7 +21,7 @@ def wots.wots_sign_loop0.body
   then
     let s ← lift (Array.to_slice blocks)
     let sig1 ← wots.push_chain_value N sig s i
-    let i1 ← lift (core.num.Usize.saturating_add i 1#usize)
+    let i1 ← i + 1#usize
     ok (cont (sig1, i1))
   else ok (done sig)
 
@@ -48,7 +48,7 @@ def wots.wots_sign_loop1.body
   then
     let s ← lift (Array.to_slice blocks)
     let sig1 ← wots.push_chain_value N sig s i
-    let i1 ← lift (core.num.Usize.saturating_add i 1#usize)
+    let i1 ← i + 1#usize
     ok (cont (sig1, i1))
   else ok (done sig)
 
@@ -80,8 +80,8 @@ def wots.wots_sign
     if b1
     then wots.arm.sign m sk_seed seed adrs
     else
-      let i ← lift (core.num.Usize.saturating_mul 2#usize N)
-      let len ← lift (core.num.Usize.saturating_add i params.LEN2)
+      let i ← 2#usize * N
+      let len ← i + params.LEN2
       let msg ← wots.wots_digits m
       let blocks ← wots.sk_blocks sk_seed seed adrs
       let (s, to_slice_mut_back) ← lift (Array.to_slice_mut blocks)
@@ -102,8 +102,8 @@ def wots.wots_sign
           ok (to_slice_mut_back s3)
       wots.wots_sign_loop0 N len blocks1 (alloc.vec.Vec.new Std.U8) 0#usize
   else
-    let i ← lift (core.num.Usize.saturating_mul 2#usize N)
-    let len ← lift (core.num.Usize.saturating_add i params.LEN2)
+    let i ← 2#usize * N
+    let len ← i + params.LEN2
     let msg ← wots.wots_digits m
     let blocks ← wots.sk_blocks sk_seed seed adrs
     let (s, to_slice_mut_back) ← lift (Array.to_slice_mut blocks)

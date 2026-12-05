@@ -8,12 +8,11 @@ theorem block_reject {N : Usize} (sig : Slice U8) (i : Usize)
     (room : (i.val+1)*N.val ≤ Usize.max) (truncated : sig.length < (i.val+1)*N.val) :
     util.block N sig i = fail .panic := by
   rw [Nat.add_mul,Nat.one_mul] at room truncated
-  have lo := usize_saturating_mul_val i N (by omega)
-  have hi := usize_saturating_add_val (core.num.Usize.saturating_mul i N) N (by rw [lo]; omega)
-  have bad : ¬(core.num.Usize.saturating_mul i N ≤ core.num.Usize.saturating_add (core.num.Usize.saturating_mul i N) N ∧
-      (core.num.Usize.saturating_add (core.num.Usize.saturating_mul i N) N).val ≤ sig.length) := by
-    intro ⟨_, h⟩; rw [hi, lo] at h; omega
-  simp only [util.block, util.array_at, lift, bind_ok, Array.to_slice_mut, core.slice.Slice.get,
+  unfold util.block util.array_at
+  obtain ⟨lo, hlo, hlov⟩ := spec_imp_exists (Usize.mul_spec (x := i) (y := N) (by omega))
+  obtain ⟨hi, hhi, hhiv⟩ := spec_imp_exists (Usize.add_spec (x := lo) (y := N) (by omega))
+  have bad : ¬(lo ≤ hi ∧ hi.val ≤ sig.length) := by intro ⟨_, h⟩; omega
+  simp only [hlo, hhi, lift, bind_ok, Array.to_slice_mut, core.slice.Slice.get,
     core.slice.index.SliceIndexRangeUsizeSlice.get, if_neg bad, core.option.Option.expect]
   simp [Result.ofOption]
 
@@ -46,7 +45,8 @@ private theorem reject_loop {N : Usize} (p : slhdsa.params.Params) (hp : PN p N)
         scalar_tac
       let* ⟨val,_⟩ ← chain_spec p hp start seed addr d last dvalid
       let* ⟨s',h⟩ ← append_spec s _ hs
-      exact ⟨s',_,_,rfl,usize_saturating_add_val _ _ (by scalar_tac),h⟩
+      let* ⟨j, hj⟩ ← Usize.add_spec
+      exact ⟨s',j,_,rfl,hj,h⟩
     obtain ⟨_,eq,s',j,xs,rfl,hj,h⟩ := spec_imp_exists stepok
     have more : j.val < ds.length := by
       by_contra! no

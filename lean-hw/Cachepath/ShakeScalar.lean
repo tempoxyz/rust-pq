@@ -38,48 +38,28 @@ private theorem next_none (v : alloc.vec.Vec U32) (i : Usize) (h : ¬i.val < v.l
     core.slice.iter.IteratorSliceIter.next,stop,
     ↓reduceDIte, bind_ok, uncurry]
 
-private theorem at_index (v : alloc.vec.Vec U32) (i j : Usize) (h : i.val < v.length)
-    (small : v.length ≤ U32.max) (hj : j.val = i.val + 1) :
+private theorem at_index (v : alloc.vec.Vec U32) (i : Usize) (h : i.val < v.length)
+    (small : v.length ≤ U32.max) :
     core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from i = ok (.Ok (UScalar.cast .U32 i)) ∧
-      util.u32_at (alloc.vec.Vec.deref v) i = ok v.val[i.val] ∧
-      core.num.Usize.saturating_add i 1#usize = j := by
-  refine ⟨try_from_u32_usize_ok i (by omega), ?_, ?_⟩
-  · obtain ⟨x,hx,rfl⟩ := spec_imp_exists (u32_at_spec (alloc.vec.Vec.deref v) i
-      (by simpa [Slice.length, alloc.vec.Vec.length, vec_deref_val] using h))
-    rw [hx]
-    simp only [vec_deref_val]
-  · apply UScalar.eq_of_val_eq
-    rw [usize_saturating_add_val _ _ (by scalar_tac), hj]
-    rfl
+      util.u32_at (alloc.vec.Vec.deref v) i = ok v.val[i.val] := by
+  refine ⟨try_from_u32_usize_ok i (by omega), ?_⟩
+  obtain ⟨x,hx,rfl⟩ := spec_imp_exists (u32_at_spec (alloc.vec.Vec.deref v) i
+    (by simpa [Slice.length, alloc.vec.Vec.length, vec_deref_val] using h))
+  rw [hx]
+  simp only [vec_deref_val]
 
-private theorem usize_add_ok (x y : Usize) (h : x.val + y.val ≤ Usize.max) :
-    x + y = ok (core.num.Usize.saturating_add x y) := by
-  obtain ⟨z,hz,hzv⟩ := spec_imp_exists (Usize.add_spec h)
-  rw [hz]; congr 1; apply UScalar.eq_of_val_eq; rw [usize_saturating_add_val _ _ h, hzv]
+private theorem usize_add_comm_eq (x y : Usize) (h : x.val + y.val ≤ Usize.max) :
+    x + y = y + x := by
+  obtain ⟨z1, h1, hv1⟩ := spec_imp_exists (Usize.add_spec (x := x) (y := y) h)
+  obtain ⟨z2, h2, hv2⟩ := spec_imp_exists (Usize.add_spec (x := y) (y := x) (by omega))
+  rw [h1, h2]; congr 1; apply UScalar.eq_of_val_eq; omega
 
-private theorem usize_add_comm_ok (x y : Usize) (h : x.val + y.val ≤ Usize.max) :
-    x + y = ok (core.num.Usize.saturating_add y x) := by
-  rw [usize_add_ok x y h]; congr 1; apply UScalar.eq_of_val_eq
-  rw [usize_saturating_add_val _ _ h, usize_saturating_add_val _ _ (by omega)]; omega
-
-private theorem usize_mul_ok (x y : Usize) (h : x.val * y.val ≤ Usize.max) :
-    x * y = ok (core.num.Usize.saturating_mul x y) := by
-  obtain ⟨z,hz,hzv⟩ := spec_imp_exists (Usize.mul_spec h)
-  rw [hz]; congr 1; apply UScalar.eq_of_val_eq; rw [usize_saturating_mul_val _ _ h, hzv]
-
-private theorem u32_add_ok (x y : U32) (h : x.val + y.val ≤ U32.max) :
-    x + y = ok (core.num.U32.saturating_add x y) := by
-  obtain ⟨z,hz,hzv⟩ := spec_imp_exists (U32.add_spec h)
-  rw [hz]; congr 1; apply UScalar.eq_of_val_eq; rw [u32_saturating_add_val _ _ h, hzv]
-
-/-- The same rewrite where the left operand is elaborated at `UScalar .U32` rather than `U32`. -/
-private theorem u32_add_ok' (x : UScalar .U32) (y : U32) (h : x.val + y.val ≤ U32.max) :
-    x + y = ok (core.num.U32.saturating_add x y) := u32_add_ok x y h
-
-private theorem u32_sub_ok (x y : U32) (h : y.val ≤ x.val) :
-    x - y = ok (core.num.U32.saturating_sub x y) := by
-  obtain ⟨z,hz,hzv,-⟩ := spec_imp_exists (U32.sub_spec h)
-  rw [hz]; congr 1; apply UScalar.eq_of_val_eq; rw [u32_saturating_sub_val, hzv]
+private theorem u32_checked_add_eq_add (x y : U32) (h : x.val + y.val ≤ U32.max) :
+    ∃ z : U32, x + y = ok z ∧ U32.checked_add x y = some z := by
+  obtain ⟨z, hz, hzv⟩ := spec_imp_exists (U32.add_spec (x := x) (y := y) h)
+  obtain ⟨o, ho, r, hr, hrv⟩ := spec_imp_exists (lift_u32_checked_add_spec x y h)
+  simp only [lift, ok.injEq] at ho
+  exact ⟨z, hz, by rw [ho, hr, show r = z by apply UScalar.eq_of_val_eq; omega]⟩
 
 private theorem u32_max : U32.max = 4294967295 := by simp [U32.max, U32.numBits]
 
@@ -97,10 +77,10 @@ private theorem wots_sign_loop {N : Usize} (sk seed : Array U8 N) (a : address.A
   conv_rhs => rw [loop.eq_def]
   simp only [cache.shake_ops.wots_sign_loop.body, shake.wots.wots_sign_loop.body]
   by_cases h : i.val < digits.length
-  · obtain ⟨j,-,hj,step,-⟩ := next_some digits i h
+  · obtain ⟨j,add,hj,step,-⟩ := next_some digits i h
     have lt : i < alloc.vec.Vec.len digits := h
-    obtain ⟨tf,ua,sa⟩ := at_index digits i j h small hj
-    simp only [step, lt, ↓reduceIte, uncurry, bind_ok, Std.bind_assoc, tf, result_expect_Ok, ua, sa, lift]
+    obtain ⟨tf,ua⟩ := at_index digits i h small
+    simp only [step, add, lt, ↓reduceIte, uncurry, bind_ok, Std.bind_assoc, tf, result_expect_Ok, ua, lift]
     repeat' (apply bind_same; intro x)
     simpa only [cache.shake_ops.wots_sign_loop, shake.wots.wots_sign_loop,
       cache.shake_ops.wots_sign_loop.body, shake.wots.wots_sign_loop.body,
@@ -120,10 +100,10 @@ private theorem wots_pk_from_sig_loop {N : Usize} (sig : Slice U8) (seed : Array
   conv_rhs => rw [loop.eq_def]
   simp only [cache.shake_ops.wots_pk_from_sig_loop.body, shake.wots.wots_pk_from_sig_loop.body]
   by_cases h : i.val < digits.length
-  · obtain ⟨j,-,hj,step,-⟩ := next_some digits i h
+  · obtain ⟨j,add,hj,step,-⟩ := next_some digits i h
     have lt : i < alloc.vec.Vec.len digits := h
-    obtain ⟨tf,ua,sa⟩ := at_index digits i j h small hj
-    simp only [step, lt, ↓reduceIte, uncurry, bind_ok, Std.bind_assoc, tf, result_expect_Ok, ua, sa, lift]
+    obtain ⟨tf,ua⟩ := at_index digits i h small
+    simp only [step, add, lt, ↓reduceIte, uncurry, bind_ok, Std.bind_assoc, tf, result_expect_Ok, ua, lift]
     repeat' (apply bind_same; intro x)
     simpa only [cache.shake_ops.wots_pk_from_sig_loop, shake.wots.wots_pk_from_sig_loop,
       cache.shake_ops.wots_pk_from_sig_loop.body, shake.wots.wots_pk_from_sig_loop.body,
@@ -150,34 +130,24 @@ private theorem fors_pk_from_sig_loop {N : Usize} (height : U32) (ha : height.va
   conv_rhs => rw [loop.eq_def]
   simp only [cache.shake_ops.fors_pk_from_sig_loop.body, shake.fors.fors_pk_from_sig_loop.body]
   by_cases h : i.val < digits.length
-  · obtain ⟨j,-,hj,step,-⟩ := next_some digits i h
+  · obtain ⟨j,add,hj,step,-⟩ := next_some digits i h
     have lt : i < alloc.vec.Vec.len digits := h
     have hmax := u32_max
-    obtain ⟨tf,ua,sa⟩ := at_index digits i j h (by omega) hj
+    obtain ⟨tf,ua⟩ := at_index digits i h (by omega)
     have hsel : digits.val[i.val].val < 2 ^ height.val := hbd _ (List.getElem_mem _)
     obtain ⟨hs1,hs2⟩ := fors_shl_arith height.val i.val ha (by omega)
     have hc : (UScalar.cast .Usize height).val = height.val := by simp
-    have one := usize_add_comm_ok 1#usize (UScalar.cast .Usize height) (by rw [hc]; scalar_tac)
-    have hw : (core.num.Usize.saturating_add (UScalar.cast .Usize height) 1#usize).val = height.val + 1 := by
-      rw [usize_saturating_add_val _ _ (by rw [hc]; scalar_tac), hc]; rfl
-    have hprod : i.val * (height.val + 1) ≤ 35 * 15 := Nat.mul_le_mul (by omega) (by omega)
-    have mul := usize_mul_ok i (core.num.Usize.saturating_add (UScalar.cast .Usize height) 1#usize)
-      (by rw [hw]; scalar_tac)
-    have hoff : (core.num.Usize.saturating_mul i
-        (core.num.Usize.saturating_add (UScalar.cast .Usize height) 1#usize)).val = i.val * (height.val + 1) := by
-      rw [usize_saturating_mul_val _ _ (by rw [hw]; scalar_tac), hw]
-    have off := usize_add_ok (core.num.Usize.saturating_mul i
-      (core.num.Usize.saturating_add (UScalar.cast .Usize height) 1#usize)) 1#usize (by rw [hoff]; scalar_tac)
+    have one := usize_add_comm_eq 1#usize (UScalar.cast .Usize height) (by rw [hc]; scalar_tac)
     obtain ⟨sh,hsh,hshv,-⟩ := spec_imp_exists (U32.ShiftLeft_spec (UScalar.cast .U32 i) height (by scalar_tac))
     have hsh' : sh.val = i.val * 2 ^ height.val := by
       rw [hshv, cast_u32 i (by omega)]; simpa [U32.size, U32.numBits] using hs1
-    have idx := u32_add_ok' sh (digits.val[i.val]'h) (by rw [hsh', hmax]; omega)
-    simp only [step, lt, ↓reduceIte, uncurry, bind_ok, Std.bind_assoc, tf, result_expect_Ok, ua, sa, lift,
-      one, mul, off, hsh, idx, climb_eq]
+    obtain ⟨idxv, hadd, hchk⟩ := u32_checked_add_eq_add sh (digits.val[i.val]'h) (by rw [hsh', hmax]; omega)
+    simp only [step, add, lt, ↓reduceIte, uncurry, bind_ok, Std.bind_assoc, tf, result_expect_Ok, ua, lift,
+      one, hsh, hadd, hchk, core.option.Option.expect, Result.ofOption, climb_eq]
     repeat' (apply bind_same; intro x)
     simpa only [cache.shake_ops.fors_pk_from_sig_loop, shake.fors.fors_pk_from_sig_loop,
       cache.shake_ops.fors_pk_from_sig_loop.body, shake.fors.fors_pk_from_sig_loop.body,
-      uncurry, bind_ok, Std.bind_assoc, lift, climb_eq, one] using
+      uncurry, bind_ok, Std.bind_assoc, lift, core.option.Option.expect, Result.ofOption, climb_eq, one] using
       fors_pk_from_sig_loop height ha sig seed a digits hk hbd x j
   · have stop : ¬i < alloc.vec.Vec.len digits := h
     simp only [next_none digits i h, stop, ↓reduceIte, uncurry, bind_ok]
@@ -200,24 +170,22 @@ private theorem fors_path {N : Usize} (sk seed : Array U8 N) (a : address.Adrs)
     have hmax := u32_max
     obtain ⟨b1,b2,-⟩ := fors_inner_arith height.val tree.val idx.val it.start.val ha ht hidx hj
     obtain ⟨r,hr,hrv,-⟩ := spec_imp_exists (U32.ShiftRight_spec idx it.start (by scalar_tac))
-    have sub := u32_sub_ok height it.start (by omega)
-    have hd : (core.num.U32.saturating_sub height it.start).val = height.val - it.start.val :=
-      u32_saturating_sub_val _ _
-    obtain ⟨e,he,hev,-⟩ := spec_imp_exists
-      (U32.ShiftLeft_spec tree (core.num.U32.saturating_sub height it.start) (by rw [hd]; scalar_tac))
+    obtain ⟨d,sub,hd,-⟩ := spec_imp_exists (U32.sub_spec (x := height) (y := it.start) (by omega))
+    obtain ⟨e,he,hev,-⟩ := spec_imp_exists (U32.ShiftLeft_spec tree d (by rw [hd]; scalar_tac))
     have hs : (r ^^^ 1#u32).val = (idx.val / 2 ^ it.start.val) ^^^ 1 := by
       rw [UScalar.val_xor, hrv, Nat.shiftRight_eq_div_pow]; rfl
     have he' : e.val = tree.val * 2 ^ (height.val - it.start.val) := by
       rw [hev, hd]; simpa [U32.size, U32.numBits] using b1
-    have add := u32_add_ok e (r ^^^ 1#u32) (by rw [he', hs, hmax]; omega)
-    have inc : core.num.U32.saturating_add it.start 1#u32 = nxt.start := by
-      apply UScalar.eq_of_val_eq; rw [u32_saturating_add_val _ _ (by scalar_tac), hn]; rfl
+    obtain ⟨sumv, hadd, hchk⟩ := u32_checked_add_eq_add e (r ^^^ 1#u32) (by rw [he', hs, hmax]; omega)
+    obtain ⟨j, inc, hjv⟩ := spec_imp_exists (U32.add_spec (x := it.start) (y := 1#u32) (by scalar_tac))
+    have jn : j = nxt.start := by scalar_tac
     subst o
-    simp only [step, uncurry, bind_ok, lt, ↓reduceIte, Std.bind_assoc, hr, lift, sub, he, add, inc]
+    simp only [step, uncurry, bind_ok, lt, ↓reduceIte, Std.bind_assoc, hr, lift, sub, he, hadd, hchk,
+      core.option.Option.expect, Result.ofOption, inc, jn]
     repeat' (apply bind_same; intro x)
     simpa only [cache.shake_ops.fors_sign_loop0_loop0, shake.fors.fors_sign_loop0_loop0,
       cache.shake_ops.fors_sign_loop0_loop0.body, shake.fors.fors_sign_loop0_loop0.body,
-      uncurry, bind_ok, Std.bind_assoc, lift] using
+      uncurry, bind_ok, Std.bind_assoc, lift, core.option.Option.expect, Result.ofOption] using
       fors_path sk seed a nxt height (hen.trans stop) ha idx tree ht hidx x
   · obtain ⟨⟨o,nxt⟩,step,ho,_⟩ := spec_imp_exists (core.iter.range.IteratorRange.next_U32_none_spec it (by omega))
     have no : ¬it.start < height := by subst height; exact more
@@ -240,7 +208,7 @@ private theorem fors_outer {N : Usize} (k height : U32) (ha : height.val ≤ 14)
   · obtain ⟨un,-,hu,step,-⟩ := next_some indices u h
     have lt : i < k := by change i.val < k.val; omega
     have hmax := u32_max
-    obtain ⟨-,ua,-⟩ := at_index indices u un h (by omega) hu
+    obtain ⟨-,ua⟩ := at_index indices u h (by omega)
     have hsel : indices.val[u.val].val < 2 ^ height.val := hbd _ (List.getElem_mem _)
     have castI : UScalar.cast .U32 u = i := by
       apply UScalar.eq_of_val_eq; rw [cast_u32 u (by omega), count]
@@ -248,15 +216,16 @@ private theorem fors_outer {N : Usize} (k height : U32) (ha : height.val ≤ 14)
     obtain ⟨hs1,hs2⟩ := fors_shl_arith height.val i.val ha (by omega)
     obtain ⟨sh,hsh,hshv,-⟩ := spec_imp_exists (U32.ShiftLeft_spec i height (by scalar_tac))
     have hsh' : sh.val = i.val * 2 ^ height.val := by rw [hshv]; simpa [U32.size, U32.numBits] using hs1
-    have idx := u32_add_ok sh indices.val[u.val] (by rw [hsh', hmax]; omega)
-    simp only [step,uncurry,bind_ok,lt,↓reduceIte,Std.bind_assoc,castI,castU,lift,ua,hsh,idx,
+    obtain ⟨idxv, hadd, hchk⟩ := u32_checked_add_eq_add sh indices.val[u.val] (by rw [hsh', hmax]; omega)
+    obtain ⟨j, addJ, hj⟩ := spec_imp_exists (U32.add_spec (x := i) (y := 1#u32) (by scalar_tac))
+    simp only [step,uncurry,bind_ok,lt,↓reduceIte,Std.bind_assoc,castI,castU,lift,ua,hsh,hadd,hchk,
+      core.option.Option.expect,Result.ofOption,addJ,
       fors_path sk seed a ⟨0#u32,height⟩ height rfl ha indices.val[u.val] i (by omega) hsel]
     repeat' (apply bind_same; intro x)
     simpa only [cache.shake_ops.fors_sign_loop0, shake.fors.fors_sign_loop0,
       cache.shake_ops.fors_sign_loop0.body, shake.fors.fors_sign_loop0.body, uncurry,lift,bind_ok,
-      Std.bind_assoc] using
-      fors_outer k height ha hk sk seed a indices len hbd x (core.num.U32.saturating_add i 1#u32) un
-        (by rw [u32_saturating_add_val _ _ (by scalar_tac), hu, count]; rfl)
+      Std.bind_assoc, core.option.Option.expect, Result.ofOption] using
+      fors_outer k height ha hk sk seed a indices len hbd x j un (by scalar_tac)
   · have stop : ¬i < k := by change ¬i.val < k.val; omega
     simp only [next_none indices u h,stop,↓reduceIte,uncurry,bind_ok]
 termination_by indices.length - u.val
@@ -264,8 +233,7 @@ decreasing_by omega
 
 private theorem keygen_loop {N : Usize} (sk seed : Array U8 N) (a : address.Adrs)
     (it : core.ops.range.Range Usize) (pk : shake256.Sponge) (twice limit : Usize)
-    (mul : core.num.Usize.saturating_mul 2#usize N = twice)
-    (add : core.num.Usize.saturating_add twice params.LEN2 = limit)
+    (mul : 2#usize * N = ok twice) (add : twice + params.LEN2 = ok limit)
     (small : limit.val ≤ U32.max) (stop : it.end = limit) :
     cache.shake_ops.wots_pk_gen_portable_loop it sk seed a.layer a.tree a.typ a.keypair a.word2 a.word3 pk =
       shake.wots.wots_pk_gen_loop sk seed a.layer a.tree a.typ a.keypair a.word2 a.word3 pk it.start := by
@@ -278,10 +246,10 @@ private theorem keygen_loop {N : Usize} (sk seed : Array U8 N) (a : address.Adrs
     have lt : it.start < limit := by rw [← stop]; exact more
     have hlt : it.start.val < limit.val := lt
     have tf := try_from_u32_usize_ok it.start (by omega)
-    have inc : core.num.Usize.saturating_add it.start 1#usize = nxt.start := by
-      apply UScalar.eq_of_val_eq; rw [usize_saturating_add_val _ _ (by scalar_tac), hn]; rfl
+    obtain ⟨j, inc, hj⟩ := spec_imp_exists (Usize.add_spec (x := it.start) (y := 1#usize) (by scalar_tac))
+    have jn : j = nxt.start := by scalar_tac
     subst o
-    simp only [step,uncurry,bind_ok,lift,mul,add,lt,↓reduceIte,Std.bind_assoc,tf,result_expect_Ok,inc]
+    simp only [step,uncurry,bind_ok,lift,mul,add,lt,↓reduceIte,Std.bind_assoc,tf,result_expect_Ok,inc,jn]
     repeat' (apply bind_same; intro x)
     simpa only [cache.shake_ops.wots_pk_gen_portable_loop,shake.wots.wots_pk_gen_loop,
       cache.shake_ops.wots_pk_gen_portable_loop.body,shake.wots.wots_pk_gen_loop.body,
@@ -297,20 +265,14 @@ decreasing_by rw [hen,hn]; omega
 /-- The complete scalar XMSS leaf hashes the same ordered WOTS endpoints as the portable generator. -/
 theorem wots_pk_gen_eq {N : Usize} (size : N.val ≤ 32) (sk seed : Array U8 N) (a : address.Adrs) :
     cache.shake_ops.wots_pk_gen_portable sk seed a = shake.wots.wots_pk_gen sk seed a := by
-  have hm : (core.num.Usize.saturating_mul 2#usize N).val = 2 * N.val :=
-    usize_saturating_mul_val _ _ (by scalar_tac)
-  have mul := usize_mul_ok 2#usize N (by scalar_tac)
-  have add := usize_add_ok (core.num.Usize.saturating_mul 2#usize N) params.LEN2
-    (by rw [hm, LEN2_eq]; scalar_tac)
-  have hl : (core.num.Usize.saturating_add (core.num.Usize.saturating_mul 2#usize N) params.LEN2).val ≤
-      U32.max := by
-    rw [usize_saturating_add_val _ _ (by rw [hm, LEN2_eq]; scalar_tac), hm, LEN2_eq, u32_max]; simp; omega
+  obtain ⟨twice, mul, hm⟩ := spec_imp_exists (Usize.mul_spec (x := 2#usize) (y := N) (by scalar_tac))
+  obtain ⟨limit, add, hl⟩ := spec_imp_exists (Usize.add_spec (x := twice) (y := params.LEN2)
+    (by rw [hm, LEN2_eq]; scalar_tac))
+  have hlim : limit.val ≤ U32.max := by rw [hl, hm, LEN2_eq, u32_max]; simp; omega
   unfold cache.shake_ops.wots_pk_gen_portable shake.wots.wots_pk_gen
   iterate 3 (apply bind_same; intro x)
   simp only [mul,add,bind_ok]
-  rw [keygen_loop sk seed a
-    ⟨0#usize,core.num.Usize.saturating_add (core.num.Usize.saturating_mul 2#usize N) params.LEN2⟩ x
-    (core.num.Usize.saturating_mul 2#usize N) _ rfl rfl hl rfl]
+  rw [keygen_loop sk seed a ⟨0#usize,limit⟩ x twice limit mul add hlim rfl]
 
 -- A detector outcome stays a hypothesis so both hardware choices remain available.
 set_option linter.concreteInstances false

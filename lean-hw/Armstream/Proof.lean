@@ -127,7 +127,7 @@ theorem arm512_block (st : Array U64 8#usize) (data : Slice U8) (off : Usize)
   -- The crate's `util::array_at`, translated again in this package.
   have same : ArmStreamRust.util.array_at = _root_.slhdsa.util.array_at := rfl
   rw [same]
-  let* ⟨ i, hi ⟩ ← _root_.slhdsa.lift_usize_saturating_add_spec
+  let* ⟨ i, hi ⟩ ← Usize.add_spec
   simp only [massert, show i ≤ data.len by scalar_tac, ↓reduceIte, bind_ok]
   let* ⟨ blk, hblk ⟩ ← _root_.slhdsa.array_at_spec
   simp only [ArmStreamRust.core.slice.raw.from_ref,bind_tc_eq,bind_ok]

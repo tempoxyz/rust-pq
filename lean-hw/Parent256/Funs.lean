@@ -95,7 +95,7 @@ def util.copy_at
   Result (Slice Std.U8)
   := do
   let i := Slice.len src
-  let hi ← lift (core.num.Usize.saturating_add lo i)
+  let hi ← lo + i
   let i1 := Slice.len dst
   massert (hi <= i1)
   let (o, get_mut_back) ←
@@ -110,7 +110,9 @@ def util.copy_at
 /-- [slhdsa::hash::bit_len]:
     Source: 'src/hash.rs', lines 154:0-156:1 -/
 def hash.bit_len (bytes : Std.Usize) : Result (Array Std.U8 2#usize) := do
-  let i ← lift (core.num.Usize.saturating_mul bytes 8#usize)
+  let o ← lift (Usize.checked_mul bytes 8#usize)
+  let i ←
+    core.option.Option.expect o (toStr "a padded message is under 8192 bytes")
   let r ← core.convert.num.ptr_try_from_impls.TryFromU16Usize.try_from i
   let i1 ←
     core.result.Result.expect core.num.error.DebugTryFromIntError r (toStr
@@ -139,22 +141,21 @@ def hash.pair_block
   let s5 ← util.copy_at s3 22#usize s4
   let blk2 := to_slice_mut_back s5
   let (s6, to_slice_mut_back1) ← lift (Array.to_slice_mut blk2)
-  let i ← lift (core.num.Usize.saturating_add N 22#usize)
+  let i ← N + 22#usize
   let s7 ← lift (Array.to_slice right)
   let s8 ← util.copy_at s6 i s7
   let blk3 := to_slice_mut_back1 s8
   let (s9, to_slice_mut_back2) ← lift (Array.to_slice_mut blk3)
-  let i1 ← lift (core.num.Usize.saturating_mul N 2#usize)
-  let i2 ← lift (core.num.Usize.saturating_add i1 22#usize)
+  let i1 ← 2#usize * N
+  let i2 ← i1 + 22#usize
   let s10 ← util.set_byte s9 i2 128#u8
-  let i3 ← lift (core.num.Usize.saturating_mul N 2#usize)
-  let i4 ← lift (core.num.Usize.saturating_add i3 86#usize)
-  let bits ← hash.bit_len i4
-  let i5 ← Array.index_usize bits 0#usize
+  let i3 ← i1 + 86#usize
+  let bits ← hash.bit_len i3
+  let i4 ← Array.index_usize bits 0#usize
   let blk4 := to_slice_mut_back2 s10
-  let blk5 ← Array.update blk4 62#usize i5
-  let i6 ← Array.index_usize bits 1#usize
-  Array.update blk5 63#usize i6
+  let blk5 ← Array.update blk4 62#usize i4
+  let i5 ← Array.index_usize bits 1#usize
+  Array.update blk5 63#usize i5
 
 /-- [slhdsa::sha256::K]
     Source: 'src/sha256.rs', lines 8:0-17:2 -/

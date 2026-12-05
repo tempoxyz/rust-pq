@@ -41,13 +41,11 @@ def xmss.xmss_node
           let a1 ← address.Adrs.with_keypair a i
           wots.wots_pk_gen sk_seed seed a1
         else
-          let i1 ← lift (core.num.U32.wrapping_mul i 2#u32)
-          let i2 ← lift (core.num.U32.saturating_sub z 1#u32)
+          let i1 ← 2#u32 * i
+          let i2 ← z - 1#u32
           let lnode ← xmss.xmss_node sk_seed i1 i2 seed adrs
-          let i3 ← lift (core.num.U32.wrapping_mul i 2#u32)
-          let i4 ← lift (core.num.U32.saturating_add i3 1#u32)
-          let i5 ← lift (core.num.U32.saturating_sub z 1#u32)
-          let rnode ← xmss.xmss_node sk_seed i4 i5 seed adrs
+          let i3 ← i1 + 1#u32
+          let rnode ← xmss.xmss_node sk_seed i3 i2 seed adrs
           let a ← address.Adrs.with_type adrs address.TREE
           let a1 ← address.Adrs.with_word2 a z
           let a2 ← address.Adrs.with_word3 a1 i
@@ -59,13 +57,11 @@ def xmss.xmss_node
         let a1 ← address.Adrs.with_keypair a i
         wots.wots_pk_gen sk_seed seed a1
       else
-        let i1 ← lift (core.num.U32.wrapping_mul i 2#u32)
-        let i2 ← lift (core.num.U32.saturating_sub z 1#u32)
+        let i1 ← 2#u32 * i
+        let i2 ← z - 1#u32
         let lnode ← xmss.xmss_node sk_seed i1 i2 seed adrs
-        let i3 ← lift (core.num.U32.wrapping_mul i 2#u32)
-        let i4 ← lift (core.num.U32.saturating_add i3 1#u32)
-        let i5 ← lift (core.num.U32.saturating_sub z 1#u32)
-        let rnode ← xmss.xmss_node sk_seed i4 i5 seed adrs
+        let i3 ← i1 + 1#u32
+        let rnode ← xmss.xmss_node sk_seed i3 i2 seed adrs
         let a ← address.Adrs.with_type adrs address.TREE
         let a1 ← address.Adrs.with_word2 a z
         let a2 ← address.Adrs.with_word3 a1 i
@@ -77,13 +73,11 @@ def xmss.xmss_node
       let a1 ← address.Adrs.with_keypair a i
       wots.wots_pk_gen sk_seed seed a1
     else
-      let i1 ← lift (core.num.U32.wrapping_mul i 2#u32)
-      let i2 ← lift (core.num.U32.saturating_sub z 1#u32)
+      let i1 ← 2#u32 * i
+      let i2 ← z - 1#u32
       let lnode ← xmss.xmss_node sk_seed i1 i2 seed adrs
-      let i3 ← lift (core.num.U32.wrapping_mul i 2#u32)
-      let i4 ← lift (core.num.U32.saturating_add i3 1#u32)
-      let i5 ← lift (core.num.U32.saturating_sub z 1#u32)
-      let rnode ← xmss.xmss_node sk_seed i4 i5 seed adrs
+      let i3 ← i1 + 1#u32
+      let rnode ← xmss.xmss_node sk_seed i3 i2 seed adrs
       let a ← address.Adrs.with_type adrs address.TREE
       let a1 ← address.Adrs.with_word2 a z
       let a2 ← address.Adrs.with_word3 a1 i
@@ -104,13 +98,11 @@ private def scalarNode [Cpu] [Features] {N} (sk : Array U8 N) (i z : U32) (s : h
     let a2 ← address.Adrs.with_keypair a1 i
     wots.wots_pk_gen sk s a2
   else do
-    let i1 ← lift (core.num.U32.wrapping_mul i 2#u32)
-    let i2 ← lift (core.num.U32.saturating_sub z 1#u32)
+    let i1 ← 2#u32 * i
+    let i2 ← z - 1#u32
     let l ← xmss.xmss_node sk i1 i2 s a
-    let i3 ← lift (core.num.U32.wrapping_mul i 2#u32)
-    let i4 ← lift (core.num.U32.saturating_add i3 1#u32)
-    let i5 ← lift (core.num.U32.saturating_sub z 1#u32)
-    let r ← xmss.xmss_node sk i4 i5 s a
+    let i3 ← i1 + 1#u32
+    let r ← xmss.xmss_node sk i3 i2 s a
     let a1 ← address.Adrs.with_type a address.TREE
     let a2 ← address.Adrs.with_word2 a1 z
     let a3 ← address.Adrs.with_word3 a2 i
@@ -159,21 +151,15 @@ theorem node_fips [Cpu] [Features] {N} (p : params.Params) (hp : PN p N) (sk : A
       have h1 : (2*i.val+1+1)*2^n≤2^32 := by rw [← he] at limit; exact limit
       have h0 : (2*i.val+1)*2^n≤2^32 := le_trans (Nat.mul_le_mul_right _ (by omega)) h1
       have hb : 2*i.val+2≤2^32 := (Nat.le_mul_of_pos_right _ (by exact Nat.pow_pos (by decide : 0<2))).trans h1
-      have hb' : 2*i.val+2 ≤ 4294967296 := by simpa using hb
-      have hmax : U32.max = 4294967295 := by simp [U32.max, U32.numBits]
-      let* ⟨left,le⟩ ← lift_u32_wrapping_mul_spec i 2#u32 (by simp; omega)
-      let* ⟨child,ch⟩ ← lift_u32_saturating_sub_spec
-      have e1 : left.val = 2*i.val := by scalar_tac
-      step with ih left child (by scalar_tac) (by rw [e1]; exact h0) as ⟨l,lh⟩
-      let* ⟨twice,tw⟩ ← lift_u32_wrapping_mul_spec i 2#u32 (by simp; omega)
-      let* ⟨right,ri⟩ ← lift_u32_saturating_add_spec twice 1#u32 (by rw [tw]; simp; omega)
-      let* ⟨child2,ch2⟩ ← lift_u32_saturating_sub_spec
-      have e3 : right.val = 2*i.val+1 := by scalar_tac
-      step with ih right child2 (by scalar_tac) (by rw [e3]; exact h1) as ⟨r,rh⟩
+      step as ⟨left,le⟩
+      step as ⟨child,ch⟩
+      step with ih left child (by omega) (by simpa [le] using h0) as ⟨l,lh⟩
+      step as ⟨right,ri⟩
+      step with ih right child (by omega) (by simpa [ri,le] using h1) as ⟨r,rh⟩
       simp only [address.Adrs.with_type,address.Adrs.with_word2,address.Adrs.with_word3,bind_ok]
       apply WP.spec_mono (hash2_spec p hp seed hs _ l r)
       intro out post
-      rw [post,lh,rh,e1,e3,Spec.xmssNode]
+      rw [post,lh,rh,ri,le,Spec.xmssNode]
       simp [slhdsa.adrsS,Spec.Adrs.setTypeAndClear,Spec.TREE,address.TREE,hz]
 
 theorem node_eq_scalar [Cpu] [Features] {N} (p : params.Params) (hp : PN p N) (sk : Array U8 N)

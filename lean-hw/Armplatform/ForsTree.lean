@@ -15,7 +15,7 @@ def tree (target : Target) {N} (i z : U32) (seed : hash.Seed N)
     fors.fors_batch_loop2_loop1 i z seed i1 i2 i3 i4 i5 i6 vals lvl cnt j
   else
     let a ← address.Adrs.with_word2 ⟨i1,i2,i3,i4,i5,i6⟩ lvl
-    let shift ← lift (core.num.U32.saturating_sub z lvl)
+    let shift ← z - lvl
     let first ← i <<< shift
     let (s,back) ← lift (Array.to_slice_mut vals)
     let (offset,written) ← parents target seed.state512 a first s cnt
@@ -61,7 +61,7 @@ theorem tree_spec (target : Target) {N : Usize} (p : params.Params) (hp : PN p N
       rw [hcnt,←pow_succ']
       exact Nat.pow_le_pow_right (by decide) (show z.val-lvl.val+1≤7 by omega)
     simp only [address.Adrs.with_word2,bind_tc_eq,bind_ok]
-    step with lift_u32_saturating_sub_spec as ⟨shift,shiftVal⟩
+    step with U32.sub_spec as ⟨shift,shiftVal,_⟩
     step as ⟨first,firstVal⟩
     have firstEq : first.val=i.val*2^(z.val-lvl.val) := by
       rw [firstVal,shiftVal,Nat.shiftLeft_eq,U32.size_eq,Nat.mod_eq_of_lt]

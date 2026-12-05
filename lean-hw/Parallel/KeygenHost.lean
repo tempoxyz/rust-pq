@@ -73,8 +73,11 @@ theorem caller_eq [e : Engine hash.Seed] [host : Host] {N : Usize} (p : params.P
     split
     · exact actual.trans (congrArg Result.ok eq)
     · rfl
+  have hd : 2 ≤ p.d.val := hp.valid.d_ge
+  obtain ⟨o,ho,last,hr,-⟩ := spec_imp_exists (lift_u32_checked_sub_spec p.d 1#u32 (by scalar_tac))
   unfold slh.slh_keygen_internal slhdsa.slh.slh_keygen_internal
-  simp only [address.Adrs.new,address.Adrs.with_layer,lift,hash.seed_ctx,get,refCtx,bind_ok,slh.parallel.keygen]
+  simp only [address.Adrs.new,address.Adrs.with_layer,ho,hr,core.option.Option.expect,Result.ofOption,
+    hash.seed_ctx,get,refCtx,bind_ok,slh.parallel.keygen]
   rw [←same]
   rw [Std.bind_assoc]
 
@@ -114,8 +117,11 @@ theorem caller_eq [e : Engine ShakeSeed] [host : Host] {N : Usize} (p : params.P
     split
     · exact actual.trans (congrArg Result.ok eq)
     · rfl
+  have hd : 2 ≤ p.d.val := hp.valid.d_ge
+  obtain ⟨o,ho,last,hr,-⟩ := spec_imp_exists (lift_u32_checked_sub_spec p.d 1#u32 (by scalar_tac))
   unfold shake.slh.slh_keygen_internal slhdsa.shake.slh.slh_keygen_internal
-  simp only [address.Adrs.new,address.Adrs.with_layer,lift,shake.hash.seed_ctx,get,refCtx,bind_ok,shake.slh.parallel.keygen]
+  simp only [address.Adrs.new,address.Adrs.with_layer,ho,hr,core.option.Option.expect,Result.ofOption,
+    shake.hash.seed_ctx,get,refCtx,bind_ok,shake.slh.parallel.keygen]
   rw [←same]
   rw [Std.bind_assoc]
 

@@ -58,3 +58,8 @@ name = "ME2E"
 # (slhdsa.sets.sha2_128s.*).
 [[lean_lib]]
 name = "MIdeal"
+
+# `Fixtures.lean`: the headline statements written out in full, each proved by applying its
+# theorem; a headline whose statement weakens fails to build here. Built by scripts/check.sh.
+[[lean_lib]]
+name = "Fixtures"

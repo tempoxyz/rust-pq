@@ -58,7 +58,13 @@ def modelConsts : List Name := [
   ``slhdsa_leak.instHDivUScalarLeak, ``slhdsa_leak.instHModUScalarLeak,
   ``slhdsa_leak.core.array.equality.PartialEqArray.eq,
   ``slhdsa_leak.core.clone.Clone, ``slhdsa_leak.core.clone.Clone.mk,
-  ``slhdsa_leak.core.marker.Copy, ``slhdsa_leak.core.marker.Copy.mk
+  ``slhdsa_leak.core.marker.Copy, ``slhdsa_leak.core.marker.Copy.mk,
+  -- closure dictionaries, with `Leak`-valued methods: a call emits the events of the closure's
+  -- body, which is itself a definition of `Ct/Funs.lean` and checked here
+  ``slhdsa_leak.core.ops.function.FnOnce, ``slhdsa_leak.core.ops.function.FnOnce.mk,
+  ``slhdsa_leak.core.ops.function.FnMut, ``slhdsa_leak.core.ops.function.FnMut.mk,
+  ``slhdsa_leak.core.ops.function.Fn, ``slhdsa_leak.core.ops.function.Fn.mk,
+  ``slhdsa_leak.core.ops.function.Fn.call
 ] ++ Ct.Build.modelConsts   -- the build's own instrumented primitives (`Ct/ModelBuild.lean`)
 
 /-- Operations of Lean and Aeneas that the instrumented code may use without emitting events.

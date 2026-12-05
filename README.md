@@ -58,6 +58,16 @@ functions at any valid parameter set (`slhdsa.generic.*`).
 The proofs use no `sorry` and no axioms beyond Lean's three standard ones (`propext`,
 `Classical.choice`, `Quot.sound`); every headline file ends with `#print axioms` for each theorem.
 
+**Fault countermeasure.** `sign_checked` (per set, both families) computes the signature twice and
+releases it only if both computations agree: a fault in one computation otherwise lets a WOTS+ key
+sign a second message ("grafting trees"). [lean/Spec/OneTimeKeys.lean](lean/Spec/OneTimeKeys.lean)
+proves that honest signing never exposes a one-time key twice, that one unchecked fault does, and
+that the checked signer keeps the property under any fault of one of the two runs.
+[lean/Slhdsa/Checked.lean](lean/Slhdsa/Checked.lean) proves the Rust `util::compute_twice` and the
+`sign_checked` functions against it (Std.Do triples), including that the signer is called exactly
+twice, and that without faults `sign_checked` returns what `sign` returns. These proofs are about
+the translated source, not the compiled binary.
+
 **The interface, and signing then verifying.** The interface functions have their own theorems,
 in [lean/Slhdsa/ApiTheorems.lean](lean/Slhdsa/ApiTheorems.lean) (11 statements per set):
 

@@ -99,6 +99,13 @@ macro_rules! parameter_set {
                 crate::$($family::)?api::sign::<N>(&PARAMS, m, ctx, sk, addrnd)
             }
 
+            /// Algorithm 22, `slh_sign`, hedged and computed twice: released only
+            /// if both computations agree. `None` if `ctx` is longer than 255
+            /// bytes or the computations differ.
+            pub fn sign_checked(m: &[u8], ctx: &[u8], sk: &[u8; SK_BYTES], addrnd: &[u8; N]) -> Option<Vec<u8>> {
+                crate::$($family::)?api::sign_checked::<N>(&PARAMS, m, ctx, sk, addrnd)
+            }
+
             /// Algorithm 22, `slh_sign`, deterministic variant.
             pub fn sign_deterministic(m: &[u8], ctx: &[u8], sk: &[u8; SK_BYTES]) -> Option<Vec<u8>> {
                 crate::$($family::)?api::sign_deterministic::<N>(&PARAMS, m, ctx, sk)
@@ -180,7 +187,7 @@ macro_rules! parameter_set {
 
             /// The interface to use (see [`crate::api`]), at this parameter set.
             pub mod api {
-                pub use super::{keygen, public_key, sign, sign_deterministic, verify};
+                pub use super::{keygen, public_key, sign, sign_checked, sign_deterministic, verify};
             }
 
             /// Byte encodings at this parameter set (see [`crate::encoding`]).

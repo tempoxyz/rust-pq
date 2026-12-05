@@ -1,4 +1,5 @@
 module
+public import Arm
 public import Armstream.Types
 public import Chainavx2.Chunks
 public import Slhdsa.Funs
@@ -10,6 +11,8 @@ def core.slice.raw.from_ref {T : Type u} (x : T) : Result (Slice T) := ok (Slice
 
 def core.slice.Slice.as_chunks {T : Type u} (n : Usize) (b : Slice T) :=
   if n.val=0 then fail .panic else ok (ChainAvx2Rust.fullChunks n b,ChainAvx2Rust.remainder n b)
+
+abbrev sha512.hw.arm.available : Result Bool := ok Arm.haveSha512
 
 /-- RustCrypto's external block API is modeled by sequential verified portable
 compressions. The driver proof assumes the linked backend implements this contract. -/

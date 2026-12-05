@@ -13,14 +13,17 @@ abbrev BlockCompress (Word : Type) (block : Usize) :=
 
 /-- Both extracted continuations split, compress and pad in this order.
 The two supplied operations capture the selected compression route. -/
-def continueWith {Word : Type} {block size : Usize}
+def continueWith {Word Pre : Type} {block size : Usize}
+    (castPre : Usize → Result Pre) (combinePre : Pre → Pre → Result Pre)
     (runPrefix : BlockPrefix Word block) (compress : BlockCompress Word block)
-    (pad : Slice U8 → Usize → Result (alloc.vec.Vec U8))
+    (pad : Slice U8 → Pre → Result (alloc.vec.Vec U8))
     (digest : Array Word 8#usize → Result (Array U8 size))
     (state : Array Word 8#usize) (pre : Usize) (msg : Slice U8) : Result (Array U8 size) := do
   let (blocks, tail) ← ArmStreamRust.core.slice.Slice.as_chunks block msg
+  let preCast ← castPre pre
   let alignedBytes ← blocks.len * block
-  let paddedPrefix ← pre + alignedBytes
+  let alignedCast ← castPre alignedBytes
+  let paddedPrefix ← combinePre preCast alignedCast
   let (rest, afterPrefix) ← runPrefix state blocks
   let afterMessage ← compress afterPrefix rest
   let padding ← pad tail paddedPrefix
@@ -30,74 +33,14 @@ def continueWith {Word : Type} {block size : Usize}
   let final ← compress afterMessage finalBlocks
   digest final
 
-/-- The padding function of the extracted x86 stream driver, which receives the
-length of the already-compressed prefix as a `usize`. -/
-theorem x86_pad256 (msg : Slice U8) (pre : Usize) (h : Room (pre.val + msg.length) 72) :
-    X86StreamRust.sha256.pad msg pre ⦃ r =>
-      bytes r.val = slhdsa.padFrom pre.val (bytes msg.val) ⦄ := by
-  unfold X86StreamRust.sha256.pad
-  rw [show X86StreamRust.sha256.pad_loop = slhdsa.sha256.pad_loop from rfl]
-  obtain ⟨h1, h2⟩ := h
-  step with slhdsa.extend_from_slice_u8_spec as ⟨p, hp⟩
-  step as ⟨p1, hp1⟩
-  have hp1l : p1.length = msg.length + 1 := by
-    simp [alloc.vec.Vec.length, hp1, hp]
-  step with slhdsa.pad_loop_spec as ⟨p2, hp2⟩
-  have hp2l : p2.length = msg.length + 1 + (120 - (msg.length + 1) % 64) % 64 := by
-    simp only [alloc.vec.Vec.length] at hp1l ⊢
-    simp [hp2, hp1l]
-  have hp2v : p2.val.length ≤ msg.length + 64 := by
-    simp only [alloc.vec.Vec.length] at hp2l; omega
-  have hz : (120 - p1.length % 64) % 64 = (119 - msg.length % 64) % 64 := by omega
-  have hval : bytes p2.val = bytes msg.val ++ [0x80#8] ++
-      List.replicate ((119 - msg.length % 64) % 64) 0#8 := by
-    rw [hp2, hp1, hp, hz]
-    simp [bytes]
-  clear hp2 hp1 hp hp1l hp2l hz
-  step*
-  all_goals try (simp only [List.length_append, List.length_cons, List.length_nil, *]; scalar_tac)
-  have hb : bitlen.bv.toNat = 8 * (pre.val + msg.length) := by
-    have : bitlen.val = 8 * (pre.val + msg.length) := by simp [*]; scalar_tac
-    exact this
-  have ht : Spec.toByte (8 * (pre.val + msg.length)) 8 =
-      [i4.bv, i6.bv, i8.bv, i10.bv, i12.bv, i14.bv, i16.bv, i17.bv] := by
-    rw [← hb, slhdsa.toByte8]
-    simp [*]
-  simp only [slhdsa.padFrom, bytes_length, ht, ← hval]
-  simp [*, bytes]
+abbrev continue256With (runPrefix : BlockPrefix U32 64#usize) (compress : BlockCompress U32 64#usize) :=
+  continueWith (fun x => lift (UScalar.cast .U64 x))
+    (fun a b => lift (core.num.U64.wrapping_add a b))
+    runPrefix compress slhdsa.sha256.pad slhdsa.sha256.digest
 
-/-- The SHA-512 padding function of the extracted x86 stream driver (prefix length
-as a `usize`). -/
-theorem x86_pad512 (msg : Slice U8) (pre : Usize) (h : pre.val + msg.length + 144 ≤ Usize.max) :
-    X86StreamRust.sha512.pad msg pre ⦃ r =>
-      bytes r.val = slhdsa.S512.padFrom pre.val (bytes msg.val) ⦄ := by
-  unfold X86StreamRust.sha512.pad
-  rw [show X86StreamRust.sha512.pad_loop0 = slhdsa.sha512.pad_loop0 from rfl,
-    show X86StreamRust.sha512.pad_loop1 = slhdsa.sha512.pad_loop1 from rfl]
-  step with slhdsa.extend_from_slice_u8_spec as ⟨p, hp⟩
-  step as ⟨p1, hp1⟩
-  have hp1l : p1.length = msg.length + 1 := by
-    simp [alloc.vec.Vec.length, hp1, hp]
-  step with slhdsa.S512.pad_loop0_spec as ⟨p2, hp2⟩
-  have hp2l : p2.length = msg.length + 1 + (240 - (msg.length + 1) % 128) % 128 := by
-    simp only [alloc.vec.Vec.length] at hp1l ⊢
-    simp [hp2, hp1l]
-  have hp2v : p2.length ≤ msg.length + 128 := by omega
-  have hz : (240 - p1.length % 128) % 128 = (239 - msg.length % 128) % 128 := by omega
-  have hval : bytes p2.val = bytes msg.val ++ [0x80#8] ++
-      List.replicate ((239 - msg.length % 128) % 128) 0#8 := by
-    rw [hp2, hp1, hp, hz]
-    simp [bytes]
-  clear hp2 hp1 hp hp1l hp2l hz
-  have hmax : Usize.max ≤ 18446744073709551615 := slhdsa.S512.usize_max_le
-  step as ⟨i1, hi1⟩
-  step as ⟨i2, hi2⟩
-  have hi2v : i2.val = pre.val + msg.length := by simp [hi2, hi1]; scalar_tac
-  step as ⟨bitlen, hb⟩
-  have hbv : bitlen.val = 8 * (pre.val + msg.length) := by scalar_tac
-  have hfin := slhdsa.S512.pad_loop1_spec p2 p2 bitlen 0#u32 (by scalar_tac) (by simp) (by simp)
-  step with hfin as ⟨r, hr⟩
-  simp only [slhdsa.S512.padFrom, bytes_length, hr, hval, hbv]
+abbrev continue512With (runPrefix : BlockPrefix U64 128#usize) (compress : BlockCompress U64 128#usize) :=
+  continueWith (fun x => lift (UScalar.cast .U128 x)) (fun a b => a + b)
+    runPrefix compress slhdsa.sha512.pad slhdsa.sha512.digest
 
 theorem continued256With (runPrefix : BlockPrefix U32 64#usize) (compress : BlockCompress U32 64#usize)
     (st : Array U32 8#usize) (pre : Usize) (msg : Slice U8)
@@ -105,27 +48,35 @@ theorem continued256With (runPrefix : BlockPrefix U32 64#usize) (compress : Bloc
       fold256 (slhdsa.wv out.val) tail.val = fold256 (slhdsa.wv st.val) (fullChunks 64#usize msg).val ⦄)
     (compressSpec : ∀ s b, compress s b ⦃ out => slhdsa.wv out.val = fold256 (slhdsa.wv s.val) b.val ⦄)
     (aligned : pre.val%64=0) (space : Room (pre.val+msg.length) 72) :
-    continueWith runPrefix compress X86StreamRust.sha256.pad slhdsa.sha256.digest st pre msg ⦃ out =>
+    continue256With runPrefix compress st pre msg ⦃ out =>
       bytes out.val = slhdsa.ser (slhdsa.hashFrom (slhdsa.wv st.val) (slhdsa.padFrom pre.val (bytes msg.val))) ⦄ := by
-  unfold continueWith
-  simp only [ArmStreamRust.core.slice.Slice.as_chunks,show (64#usize).val ≠ 0 by decide,ite_false,bind_tc_eq,bind_ok]
+  unfold continue256With continueWith
+  simp only [ArmStreamRust.core.slice.Slice.as_chunks,show (64#usize).val ≠ 0 by decide,ite_false,bind_ok]
   have count := group_count (n := 64#usize) msg
   have tail := tail_size (n := 64#usize) msg
   change (fullChunks 64#usize msg).length = msg.length/64 at count
   change (remainder 64#usize msg).length = msg.length%64 at tail
   have limit : pre.val+msg.length ≤ Usize.max := by obtain ⟨cap,_⟩ := space; omega
+  have hmax : Usize.max ≤ 18446744073709551615 := slhdsa.S512.usize_max_le
+  step as ⟨pre64,hPre64⟩
   step as ⟨offset,hOff⟩
   all_goals try (change (fullChunks 64#usize msg).length * 64 ≤ _; omega)
   have offsetEq : offset.val = msg.length/64*64 := by rw [hOff]; change (fullChunks 64#usize msg).length * 64 = _; rw [count]
+  step as ⟨off64,hOff64⟩
   step as ⟨pos,hPos⟩
-  all_goals try omega
-  have pad := x86_pad256 (remainder 64#usize msg) pos (by obtain ⟨h₁,h₂⟩ := space; constructor <;> omega)
+  have posEq : pos.val = pre.val + msg.length/64*64 := by
+    have hp : (UScalar.cast .U64 pre).val = pre.val := by scalar_tac
+    have ho : (UScalar.cast .U64 offset).val = offset.val := by scalar_tac
+    rw [hPos, core.num.U64.wrapping_add_val_eq, hPre64, hOff64, hp, ho, offsetEq]
+    apply Nat.mod_eq_of_lt; scalar_tac
+  have pad := slhdsa.pad_spec (remainder 64#usize msg) pos (by omega)
+    (by obtain ⟨h₁,h₂⟩ := space; constructor <;> omega)
   step with prefixSpec as ⟨tailBlocks,prefixState,hprefix⟩
   step with compressSpec prefixState tailBlocks as ⟨inter,hinter⟩
   step with pad as ⟨padding,hpad⟩
   let padded := alloc.vec.Vec.deref padding
   have data : bytes padded.val = slhdsa.padFrom (pre.val+msg.length/64*64) (bytes (remainder 64#usize msg).val) := by
-    rw [← offsetEq,← hPos]; simpa only [padded,vec_deref_val] using hpad
+    rw [← posEq]; simpa only [padded,vec_deref_val] using hpad
   have multiple := slhdsa.padFrom_length (pre.val+msg.length/64*64) (bytes (remainder 64#usize msg).val)
   rw [← data] at multiple
   have empty : core.slice.Slice.is_empty (remainder 64#usize padded) = ok true := by
@@ -146,27 +97,34 @@ theorem continued512With (runPrefix : BlockPrefix U64 128#usize) (compress : Blo
       fold512 (slhdsa.S512.wv out.val) tail.val = fold512 (slhdsa.S512.wv st.val) (fullChunks 128#usize msg).val ⦄)
     (compressSpec : ∀ s b, compress s b ⦃ out => slhdsa.S512.wv out.val = fold512 (slhdsa.S512.wv s.val) b.val ⦄)
     (space : pre.val+msg.length+144 ≤ Usize.max) :
-    continueWith runPrefix compress X86StreamRust.sha512.pad slhdsa.sha512.digest st pre msg ⦃ out =>
+    continue512With runPrefix compress st pre msg ⦃ out =>
       bytes out.val = slhdsa.S512.ser (slhdsa.S512.hashFrom (slhdsa.S512.wv st.val) (slhdsa.S512.padFrom pre.val (bytes msg.val))) ⦄ := by
-  unfold continueWith
-  simp only [ArmStreamRust.core.slice.Slice.as_chunks,show (128#usize).val ≠ 0 by decide,ite_false,bind_tc_eq,bind_ok]
+  unfold continue512With continueWith
+  simp only [ArmStreamRust.core.slice.Slice.as_chunks,show (128#usize).val ≠ 0 by decide,ite_false,bind_ok]
   have count := group_count (n := 128#usize) msg
   have tail := tail_size (n := 128#usize) msg
   change (fullChunks 128#usize msg).length = msg.length/128 at count
   change (remainder 128#usize msg).length = msg.length%128 at tail
   have limit : pre.val+msg.length ≤ Usize.max := by omega
+  have hmax : Usize.max ≤ 18446744073709551615 := slhdsa.S512.usize_max_le
+  step as ⟨pre128,hPre128⟩
   step as ⟨offset,hOff⟩
   all_goals try (change (fullChunks 128#usize msg).length * 128 ≤ _; omega)
   have offsetEq : offset.val = msg.length/128*128 := by rw [hOff]; change (fullChunks 128#usize msg).length * 128 = _; rw [count]
+  step as ⟨off128,hOff128⟩
   step as ⟨pos,hPos⟩
-  all_goals try omega
-  have pad := x86_pad512 (remainder 128#usize msg) pos (by omega)
+  all_goals try scalar_tac
+  have posEq : pos.val = pre.val + msg.length/128*128 := by
+    have hp : (UScalar.cast .U128 pre).val = pre.val := by scalar_tac
+    have ho : (UScalar.cast .U128 offset).val = offset.val := by scalar_tac
+    rw [hPos, hPre128, hOff128, hp, ho, offsetEq]
+  have pad := slhdsa.S512.pad_spec (remainder 128#usize msg) pos (by omega)
   step with prefixSpec as ⟨tailBlocks,prefixState,hprefix⟩
   step with compressSpec prefixState tailBlocks as ⟨inter,hinter⟩
   step with pad as ⟨padding,hpad⟩
   let padded := alloc.vec.Vec.deref padding
   have data : bytes padded.val = slhdsa.S512.padFrom (pre.val+msg.length/128*128) (bytes (remainder 128#usize msg).val) := by
-    rw [← offsetEq,← hPos]; simpa only [padded,vec_deref_val] using hpad
+    rw [← posEq]; simpa only [padded,vec_deref_val] using hpad
   have multiple := slhdsa.S512.padFrom_length (pre.val+msg.length/128*128) (bytes (remainder 128#usize msg).val)
   rw [← data] at multiple
   have empty : core.slice.Slice.is_empty (remainder 128#usize padded) = ok true := by

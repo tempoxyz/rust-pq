@@ -64,13 +64,32 @@ private def abstractBlock (driver block dest : Name) : MetaM Unit := do
     let type ← mkForallFVars #[f] old.type
     addDecl <| .defnDecl { old with «name» := dest, type := type, value := value, all := [dest] }
 
+/-- Abstract a block API call reached through a single runtime-checked wrapper.
+Reapplying the original block function is checked by definitional equality. -/
+private def abstractBlockVia (driver wrapper block dest : Name) : MetaM Unit := do
+  let .defnInfo old ← getConstInfo driver | throwError "expected a translated function: {driver}"
+  let .defnInfo wrap ← getConstInfo wrapper | throwError "expected a translated function: {wrapper}"
+  unless old.value.getUsedConstants.contains wrapper do
+    throwError "expected {driver} to invoke {wrapper}"
+  unless wrap.value.getUsedConstants.contains block do
+    throwError "expected {wrapper} to invoke {block}"
+  withLocalDeclD `compress (← inferType (mkConst block)) fun f => do
+    let wrapped := wrap.value.replace fun
+      | .const n _ => if n == block then some f else none
+      | _ => none
+    let value ← mkLambdaFVars #[f] (old.value.replace fun
+      | .const n _ => if n == wrapper then some wrapped else none
+      | _ => none)
+    let type ← mkForallFVars #[f] old.type
+    addDecl <| .defnDecl { old with «name» := dest, type := type, value := value, all := [dest] }
+
 run_cmd liftTermElabM do
   abstractBlock `ArmStreamRust.sha256.sha256_from `ArmStreamRust.sha2.sha256.compress256
     `ArmStreamBinding.continue256
-  abstractBlock `ArmStreamRust.sha512.sha512_from `ArmStreamRust.sha2.sha512.compress512
-    `ArmStreamBinding.continue512
-  abstractBlock `ArmStreamRust.sha512.compress `ArmStreamRust.sha2.sha512.compress512
-    `ArmStreamBinding.single512
+  abstractBlockVia `ArmStreamRust.sha512.sha512_from `ArmStreamRust.sha512.compress512_checked
+    `ArmStreamRust.sha2.sha512.compress512 `ArmStreamBinding.continue512
+  abstractBlockVia `ArmStreamRust.sha512.compress `ArmStreamRust.sha512.compress512_checked
+    `ArmStreamRust.sha2.sha512.compress512 `ArmStreamBinding.single512
 
 open slhdsa.PlatformStream slhdsa.RcSlhSha2
 

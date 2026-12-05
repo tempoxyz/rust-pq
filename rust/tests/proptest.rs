@@ -209,7 +209,7 @@ proptest! {
         msg32 in prop::array::uniform32(any::<u8>()),
         fields in arb_adrs(),
     ) {
-        let adrs = fields.to_adrs();
+        let adrs = fields.to_adrs().with_type(0);
         for d in wots_digits(&msg16) { prop_assert!(d < 16); }
         for d in wots_digits(&msg24) { prop_assert!(d < 16); }
         for d in wots_digits(&msg32) { prop_assert!(d < 16); }

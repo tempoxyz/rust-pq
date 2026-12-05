@@ -1,3 +1,1541 @@
+diff --git a/backends/lean/Aeneas/Std/Alloc/Vec.lean b/backends/lean/Aeneas/Std/Alloc/Vec.lean
+index 3d6b053c..f16011e0 100644
+--- a/backends/lean/Aeneas/Std/Alloc/Vec.lean
++++ b/backends/lean/Aeneas/Std/Alloc/Vec.lean
+@@ -658,6 +658,84 @@ def core.fmt.DebugVec {T : Type _} (DebugInst : core.fmt.Debug
+   fmt := alloc.vec.DebugVec.fmt DebugInst
+ }
+ 
++@[expose, rust_fun "alloc::vec::{alloc::vec::Vec<@T>}::as_slice" (keepParams := [true, false])]
++def alloc.vec.Vec.as_slice {T : Type _} (v : alloc.vec.Vec T) : Result (Slice T) :=
++  .ok v.slice
++
++@[step]
++theorem alloc.vec.Vec.as_slice.spec {T : Type _} (v : alloc.vec.Vec T) :
++    alloc.vec.Vec.as_slice v ⦃ s => s.val = v.val ⦄ := by
++  simp [alloc.vec.Vec.as_slice, alloc.vec.Vec.val]
++
++@[expose, rust_fun "alloc::vec::{alloc::vec::Vec<@T>}::as_mut_slice" (keepParams := [true, false])]
++def alloc.vec.Vec.as_mut_slice {T : Type _} (v : alloc.vec.Vec T) :
++    Result (Slice T × (Slice T → alloc.vec.Vec T)) :=
++  .ok (v.slice, fun s => ⟨ s ⟩)
++
++@[step]
++theorem alloc.vec.Vec.as_mut_slice.spec {T : Type _} (v : alloc.vec.Vec T) :
++    alloc.vec.Vec.as_mut_slice v ⦃ res =>
++      res.1.val = v.val ∧ ∀ s, (res.2 s).val = s.val ⦄ := by
++  simp [alloc.vec.Vec.as_mut_slice, alloc.vec.Vec.val]
++
++@[expose, rust_fun "alloc::vec::{alloc::vec::Vec<@T>}::clear" (keepParams := [true, false])]
++def alloc.vec.Vec.clear {T : Type _} (_v : alloc.vec.Vec T) : Result (alloc.vec.Vec T) :=
++  .ok (alloc.vec.Vec.new T)
++
++@[step]
++theorem alloc.vec.Vec.clear.spec {T : Type _} (v : alloc.vec.Vec T) :
++    alloc.vec.Vec.clear v ⦃ v' => v'.val = [] ⦄ := by
++  simp [alloc.vec.Vec.clear, alloc.vec.Vec.new]
++
++@[expose, rust_fun "alloc::vec::{alloc::vec::Vec<@T>}::truncate" (keepParams := [true, false])]
++def alloc.vec.Vec.truncate {T : Type _} (v : alloc.vec.Vec T) (len : Usize) :
++    Result (alloc.vec.Vec T) :=
++  .ok (.from (v.val.take len.val) (by have := v.property; simp only [List.length_take]; omega))
++
++@[step]
++theorem alloc.vec.Vec.truncate.spec {T : Type _} (v : alloc.vec.Vec T) (len : Usize) :
++    alloc.vec.Vec.truncate v len ⦃ v' => v'.val = v.val.take len.val ⦄ := by
++  simp [alloc.vec.Vec.truncate]
++
++@[expose, rust_fun "alloc::vec::{alloc::vec::Vec<@T>}::pop" (keepParams := [true, false])]
++def alloc.vec.Vec.pop {T : Type _} (v : alloc.vec.Vec T) :
++    Result (Option T × alloc.vec.Vec T) :=
++  match h : v.val.reverse with
++  | [] => .ok (none, v)
++  | x :: rest =>
++    .ok (some x, .from rest.reverse (by
++      have hv := v.property
++      have hlen : v.val.length = rest.length + 1 := by
++        have := congrArg List.length h
++        simp at this
++        omega
++      simp; omega))
++
++@[step]
++theorem alloc.vec.Vec.pop.spec {T : Type _} (v : alloc.vec.Vec T) :
++    alloc.vec.Vec.pop v ⦃ res =>
++      (v.val = [] → res.1 = none ∧ res.2 = v) ∧
++      (∀ (init : List T) (x : T), v.val = init ++ [x] →
++        res.1 = some x ∧ res.2.val = init) ⦄ := by
++  unfold alloc.vec.Vec.pop
++  split
++  · next h =>
++    simp only [spec_ok]
++    refine ⟨fun _ => ⟨trivial, trivial⟩, fun init x hEq => ?_⟩
++    have := congrArg List.reverse hEq
++    simp [h] at this
++  · next y rest h =>
++    simp only [spec_ok, alloc.vec.Vec.from_val]
++    refine ⟨fun hnil => ?_, fun init x hEq => ?_⟩
++    · simp [hnil] at h
++    · have hrev := congrArg List.reverse hEq
++      simp [h] at hrev
++      rcases hrev with ⟨rfl, hrest⟩
++      refine ⟨rfl, ?_⟩
++      have := congrArg List.reverse hrest
++      simp at this
++      exact this
++
+ namespace Tests
+   example
+     (α : Type _)
+diff --git a/backends/lean/Aeneas/Std/Alloc/Vec/IntoIter.lean b/backends/lean/Aeneas/Std/Alloc/Vec/IntoIter.lean
+index b9791d6e..8a76ee08 100644
+--- a/backends/lean/Aeneas/Std/Alloc/Vec/IntoIter.lean
++++ b/backends/lean/Aeneas/Std/Alloc/Vec/IntoIter.lean
+@@ -2,6 +2,7 @@
+ module
+ public import Aeneas.Std.Core.Iter
+ public import Aeneas.Std.Alloc.Vec
++public import Aeneas.Std.SliceIter
+ public section
+ 
+ namespace Aeneas.Std
+@@ -90,4 +91,27 @@ def alloc.vec.into_iter.IntoIter.Insts.CoreIterTraitsIteratorIterator.map
+   Result (core.iter.adapters.map.Map (alloc.vec.into_iter.IntoIter T) F) :=
+   fun it f => .ok ⟨ it, f ⟩
+ 
++@[expose, rust_fun
++  "alloc::vec::{core::iter::traits::collect::IntoIterator<&'a alloc::vec::Vec<@T>, &'a @T, core::slice::iter::Iter<'a, @T>>}::into_iter"
++  (keepParams := [true, false])]
++def alloc.vec.IntoIteratorVecRef.into_iter {T : Type _} (v : alloc.vec.Vec T) :
++    Result (core.slice.iter.Iter T) :=
++  .ok { slice := v.slice, i := 0 }
++
++@[expose, reducible, rust_trait_impl
++  "core::iter::traits::collect::IntoIterator<&'a alloc::vec::Vec<@T>, &'a @T, core::slice::iter::Iter<'a, @T>>"
++  (keepParams := [true, false])]
++def core.iter.traits.collect.IntoIteratorVecRef (T : Type _) :
++    core.iter.traits.collect.IntoIterator (alloc.vec.Vec T) T (core.slice.iter.Iter T) := {
++  iteratorInst := core.iter.traits.iterator.IteratorSliceIter T
++  into_iter := alloc.vec.IntoIteratorVecRef.into_iter
++}
++
++@[expose, rust_fun
++  "alloc::vec::{core::iter::traits::collect::IntoIterator<&'a mut alloc::vec::Vec<@T>, &'a mut @T, core::slice::iter::IterMut<'a, @T>>}::into_iter"
++  (keepParams := [true, false])]
++def alloc.vec.IntoIteratorVecMut.into_iter {T : Type _} (v : alloc.vec.Vec T) :
++    Result (core.slice.iter.IterMut T × (core.slice.iter.IterMut T → alloc.vec.Vec T)) :=
++  .ok ({ slice := v.slice, i := 0 }, fun it => ⟨ it.slice ⟩)
++
+ end Aeneas.Std
+diff --git a/backends/lean/Aeneas/Std/Array/ArraySlice.lean b/backends/lean/Aeneas/Std/Array/ArraySlice.lean
+index 606bc25d..88e09e4f 100644
+--- a/backends/lean/Aeneas/Std/Array/ArraySlice.lean
++++ b/backends/lean/Aeneas/Std/Array/ArraySlice.lean
+@@ -489,4 +489,385 @@ def Array.Insts.CoreConvertAsMutSlice (T : Type _) (N : Std.Usize) :
+   as_mut := Array.Insts.CoreConvertAsMutSlice.as_mut
+ }
+ 
++-- ============================================================================
++-- Slice fixed-size chunk accessors (first_chunk, last_chunk, split_*_chunk, as_chunks)
++-- ============================================================================
++
++@[expose, rust_fun "core::slice::{[@T]}::first_chunk"]
++def core.slice.Slice.first_chunk {T : Type _} (N : Usize) (s : Slice T) :
++    Result (Option (Array T N)) :=
++  if h : N.val ≤ s.length then
++    ok (some (.from (s.val.take N.val) (by simp [Slice.length] at *; omega)))
++  else ok none
++
++@[step]
++theorem core.slice.Slice.first_chunk.spec {T : Type _} (N : Usize) (s : Slice T) :
++    core.slice.Slice.first_chunk N s ⦃ o =>
++      if N.val ≤ s.length then
++        ∃ a, o = some a ∧ a.val = s.val.take N.val
++      else o = none ⦄ := by
++  unfold core.slice.Slice.first_chunk
++  split
++  · simp_all
++  · simp_all
++
++@[expose, rust_fun "core::slice::{[@T]}::first_chunk_mut"]
++def core.slice.Slice.first_chunk_mut {T : Type _} (N : Usize) (s : Slice T) :
++    Result ((Option (Array T N)) × (Option (Array T N) → Slice T)) :=
++  if h : N.val ≤ s.length then
++    let chunk : Array T N := .from (s.val.take N.val) (by simp [Slice.length] at *; omega)
++    let rest := s.val.drop N.val
++    let back (o : Option (Array T N)) : Slice T :=
++      match o with
++      | some a' =>
++        .from (a'.val ++ rest) (by
++          have h' : N.val ≤ s.val.length := h
++          have ha : a'.val.length = N.val := a'.property
++          have hs : s.val.length ≤ Usize.max := s.property
++          simp only [rest, List.length_append, List.length_drop]
++          omega)
++      | none => s
++    ok (some chunk, back)
++  else ok (none, fun _ => s)
++
++@[step]
++theorem core.slice.Slice.first_chunk_mut.spec {T : Type _} (N : Usize) (s : Slice T) :
++    core.slice.Slice.first_chunk_mut N s ⦃ o back =>
++      if N.val ≤ s.length then
++        ∃ a, o = some a ∧ a.val = s.val.take N.val ∧
++          ∀ a', (back (some a')).val = a'.val ++ s.val.drop N.val
++      else o = none ⦄ := by
++  unfold core.slice.Slice.first_chunk_mut
++  split
++  · simp_all
++  · simp_all
++
++@[expose, rust_fun "core::slice::{[@T]}::last_chunk"]
++def core.slice.Slice.last_chunk {T : Type _} (N : Usize) (s : Slice T) :
++    Result (Option (Array T N)) :=
++  if h : N.val ≤ s.length then
++    ok (some (.from (s.val.drop (s.length - N.val)) (by simp [Slice.length] at *; omega)))
++  else ok none
++
++@[step]
++theorem core.slice.Slice.last_chunk.spec {T : Type _} (N : Usize) (s : Slice T) :
++    core.slice.Slice.last_chunk N s ⦃ o =>
++      if N.val ≤ s.length then
++        ∃ a, o = some a ∧ a.val = s.val.drop (s.length - N.val)
++      else o = none ⦄ := by
++  unfold core.slice.Slice.last_chunk
++  split
++  · simp_all
++  · simp_all
++
++@[expose, rust_fun "core::slice::{[@T]}::last_chunk_mut"]
++def core.slice.Slice.last_chunk_mut {T : Type _} (N : Usize) (s : Slice T) :
++    Result ((Option (Array T N)) × (Option (Array T N) → Slice T)) :=
++  if h : N.val ≤ s.length then
++    let prefixList := s.val.take (s.length - N.val)
++    let chunk : Array T N := .from (s.val.drop (s.length - N.val)) (by simp [Slice.length] at *; omega)
++    let back (o : Option (Array T N)) : Slice T :=
++      match o with
++      | some a' =>
++        .from (prefixList ++ a'.val) (by
++          have h' : N.val ≤ s.val.length := h
++          have ha : a'.val.length = N.val := a'.property
++          have hs : s.val.length ≤ Usize.max := s.property
++          simp only [prefixList, Slice.length, List.length_append, List.length_take]
++          omega)
++      | none => s
++    ok (some chunk, back)
++  else ok (none, fun _ => s)
++
++@[step]
++theorem core.slice.Slice.last_chunk_mut.spec {T : Type _} (N : Usize) (s : Slice T) :
++    core.slice.Slice.last_chunk_mut N s ⦃ o back =>
++      if N.val ≤ s.length then
++        ∃ a, o = some a ∧ a.val = s.val.drop (s.length - N.val) ∧
++          ∀ a', (back (some a')).val = s.val.take (s.length - N.val) ++ a'.val
++      else o = none ⦄ := by
++  unfold core.slice.Slice.last_chunk_mut
++  split
++  · simp_all
++  · simp_all
++
++/-- Rust `split_first_chunk<const N: usize>(&self) -> Option<(&[T; N], &[T])>`. -/
++@[expose, rust_fun "core::slice::{[@T]}::split_first_chunk"]
++def core.slice.Slice.split_first_chunk {T : Type _} (N : Usize) (s : Slice T) :
++    Result (Option (Array T N × Slice T)) :=
++  if h : N.val ≤ s.length then
++    let chunk : Array T N := .from (s.val.take N.val) (by simp [Slice.length] at *; omega)
++    let rest : Slice T := .from (s.val.drop N.val) (by scalar_tac)
++    ok (some (chunk, rest))
++  else ok none
++
++@[step]
++theorem core.slice.Slice.split_first_chunk.spec {T : Type _} (N : Usize) (s : Slice T) :
++    core.slice.Slice.split_first_chunk N s ⦃ o =>
++      if N.val ≤ s.length then
++        ∃ a rest, o = some (a, rest) ∧
++          a.val = s.val.take N.val ∧ rest.val = s.val.drop N.val
++      else o = none ⦄ := by
++  unfold core.slice.Slice.split_first_chunk
++  split
++  · simp_all
++  · simp_all
++
++/-- Rust `split_first_chunk_mut<const N: usize>(&mut self) -> Option<(&mut [T; N], &mut [T])>`. -/
++@[expose, rust_fun "core::slice::{[@T]}::split_first_chunk_mut"]
++def core.slice.Slice.split_first_chunk_mut {T : Type _} (N : Usize) (s : Slice T) :
++    Result ((Option (Array T N × Slice T)) × (Option (Array T N × Slice T) → Slice T)) :=
++  if h : N.val ≤ s.length then
++    let chunk : Array T N := .from (s.val.take N.val) (by simp [Slice.length] at *; omega)
++    let rest : Slice T := .from (s.val.drop N.val) (by scalar_tac)
++    let back (o : Option (Array T N × Slice T)) : Slice T :=
++      match o with
++      | some (a', rest') =>
++        if hlen : rest'.length = rest.length then
++          .from (a'.val ++ rest'.val) (by
++            have h' : N.val ≤ s.val.length := h
++            have ha : a'.val.length = N.val := a'.property
++            have hs : s.val.length ≤ Usize.max := s.property
++            have hlen' : rest'.val.length = (s.val.drop N.val).length := by
++              simpa [Slice.length, rest] using hlen
++            simp only [List.length_append, List.length_drop] at hlen' ⊢
++            omega)
++        else s
++      | none => s
++    ok (some (chunk, rest), back)
++  else ok (none, fun _ => s)
++
++@[step]
++theorem core.slice.Slice.split_first_chunk_mut.spec {T : Type _} (N : Usize) (s : Slice T) :
++    core.slice.Slice.split_first_chunk_mut N s ⦃ o back =>
++      if N.val ≤ s.length then
++        ∃ a rest, o = some (a, rest) ∧
++          a.val = s.val.take N.val ∧ rest.val = s.val.drop N.val ∧
++          ∀ a' rest', rest'.length = s.length - N.val →
++            (back (some (a', rest'))).val = a'.val ++ rest'.val
++      else o = none ⦄ := by
++  unfold core.slice.Slice.split_first_chunk_mut
++  split
++  · next h =>
++    simp only [spec_ok]
++    refine ⟨.from (s.val.take N.val) _, .from (s.val.drop N.val) (by scalar_tac), rfl, by simp, by simp, ?_⟩
++    intro a' rest' hlen
++    simp [Slice.length, hlen]
++  · next h => simp
++
++/-- Rust `split_last_chunk<const N: usize>(&self) -> Option<(&[T], &[T; N])>`:
++    prefix slice first, trailing array second. -/
++@[expose, rust_fun "core::slice::{[@T]}::split_last_chunk"]
++def core.slice.Slice.split_last_chunk {T : Type _} (N : Usize) (s : Slice T) :
++    Result (Option (Slice T × Array T N)) :=
++  if h : N.val ≤ s.length then
++    let pref : Slice T := .from (s.val.take (s.length - N.val)) (by scalar_tac)
++    let chunk : Array T N := .from (s.val.drop (s.length - N.val)) (by simp [Slice.length] at *; omega)
++    ok (some (pref, chunk))
++  else ok none
++
++@[step]
++theorem core.slice.Slice.split_last_chunk.spec {T : Type _} (N : Usize) (s : Slice T) :
++    core.slice.Slice.split_last_chunk N s ⦃ o =>
++      if N.val ≤ s.length then
++        ∃ pref a, o = some (pref, a) ∧
++          pref.val = s.val.take (s.length - N.val) ∧ a.val = s.val.drop (s.length - N.val)
++      else o = none ⦄ := by
++  unfold core.slice.Slice.split_last_chunk
++  split
++  · simp_all
++  · simp_all
++
++/-- Rust `split_last_chunk_mut<const N: usize>(&mut self) -> Option<(&mut [T], &mut [T; N])>`. -/
++@[expose, rust_fun "core::slice::{[@T]}::split_last_chunk_mut"]
++def core.slice.Slice.split_last_chunk_mut {T : Type _} (N : Usize) (s : Slice T) :
++    Result ((Option (Slice T × Array T N)) × (Option (Slice T × Array T N) → Slice T)) :=
++  if h : N.val ≤ s.length then
++    let pref : Slice T := .from (s.val.take (s.length - N.val)) (by scalar_tac)
++    let chunk : Array T N := .from (s.val.drop (s.length - N.val)) (by simp [Slice.length] at *; omega)
++    let back (o : Option (Slice T × Array T N)) : Slice T :=
++      match o with
++      | some (pref', a') =>
++        if hlen : pref'.length = pref.length then
++          .from (pref'.val ++ a'.val) (by
++            have h' : N.val ≤ s.val.length := h
++            have ha : a'.val.length = N.val := a'.property
++            have hs : s.val.length ≤ Usize.max := s.property
++            have hlen' : pref'.val.length = (s.val.take (s.val.length - N.val)).length := by
++              simpa [Slice.length, pref] using hlen
++            simp only [List.length_append, List.length_take] at hlen' ⊢
++            omega)
++        else s
++      | none => s
++    ok (some (pref, chunk), back)
++  else ok (none, fun _ => s)
++
++@[step]
++theorem core.slice.Slice.split_last_chunk_mut.spec {T : Type _} (N : Usize) (s : Slice T) :
++    core.slice.Slice.split_last_chunk_mut N s ⦃ o back =>
++      if N.val ≤ s.length then
++        ∃ pref a, o = some (pref, a) ∧
++          pref.val = s.val.take (s.length - N.val) ∧ a.val = s.val.drop (s.length - N.val) ∧
++          ∀ pref' a', pref'.length = s.length - N.val →
++            (back (some (pref', a'))).val = pref'.val ++ a'.val
++      else o = none ⦄ := by
++  unfold core.slice.Slice.split_last_chunk_mut
++  split
++  · next h =>
++    simp only [spec_ok]
++    refine ⟨.from (s.val.take (s.length - N.val)) (by scalar_tac),
++      .from (s.val.drop (s.length - N.val)) _, rfl, by simp, by simp, ?_⟩
++    intro pref' a' hlen
++    simp [Slice.length, hlen]
++  · next h => simp
++
++/-- Split a list into non-overlapping fixed-size `Array T N` chunks and a trailing remainder. -/
++@[expose] def List.toArrayChunks {T : Type _} (N : Usize) (hN : 0 < N.val) (l : List T) :
++    List (Array T N) × List T :=
++  if h : l.length < N.val then ([], l)
++  else
++    let hd : Array T N := .from (l.take N.val) (by simp; omega)
++    let (chunks, rem) := List.toArrayChunks N hN (l.drop N.val)
++    (hd :: chunks, rem)
++termination_by l.length
++decreasing_by simp [List.length_drop]; omega
++
++theorem List.toArrayChunks_length_eq {T : Type _} (N : Usize) (hN : 0 < N.val) (l : List T) :
++    (List.toArrayChunks N hN l).1.length * N.val + (List.toArrayChunks N hN l).2.length = l.length := by
++  unfold List.toArrayChunks
++  split
++  · simp
++  · next h =>
++    have ih := List.toArrayChunks_length_eq N hN (l.drop N.val)
++    simp only [List.length_cons, List.length_drop] at *
++    rw [Nat.add_mul, Nat.one_mul]
++    omega
++termination_by l.length
++decreasing_by simp [List.length_drop]; omega
++
++theorem List.toArrayChunks_chunks_le {T : Type _} (N : Usize) (hN : 0 < N.val) (l : List T) :
++    (List.toArrayChunks N hN l).1.length ≤ l.length := by
++  have h := List.toArrayChunks_length_eq N hN l
++  have h1 : (List.toArrayChunks N hN l).1.length ≤ (List.toArrayChunks N hN l).1.length * N.val :=
++    Nat.le_mul_of_pos_right _ hN
++  omega
++
++theorem List.toArrayChunks_rem_le {T : Type _} (N : Usize) (hN : 0 < N.val) (l : List T) :
++    (List.toArrayChunks N hN l).2.length ≤ l.length := by
++  have h := List.toArrayChunks_length_eq N hN l
++  omega
++
++theorem List.toArrayChunks_rem_lt {T : Type _} (N : Usize) (hN : 0 < N.val) (l : List T) :
++    (List.toArrayChunks N hN l).2.length < N.val := by
++  unfold List.toArrayChunks
++  split
++  · next h => exact h
++  · exact List.toArrayChunks_rem_lt N hN (l.drop N.val)
++termination_by l.length
++decreasing_by simp [List.length_drop]; omega
++
++theorem List.toArrayChunks_flatten {T : Type _} (N : Usize) (hN : 0 < N.val) (l : List T) :
++    ((List.toArrayChunks N hN l).1.flatMap fun a => a.val) ++ (List.toArrayChunks N hN l).2 = l := by
++  unfold List.toArrayChunks
++  split
++  · simp
++  · next h =>
++    have ih := List.toArrayChunks_flatten N hN (l.drop N.val)
++    simp only [List.flatMap_cons, List.append_assoc, Array.from_val]
++    rw [ih, List.take_append_drop]
++termination_by l.length
++decreasing_by simp [List.length_drop]; omega
++
++private theorem List.flatMap_array_length {T : Type _} {N : Usize} (cs : List (Array T N)) :
++    (cs.flatMap fun a => a.val).length = cs.length * N.val := by
++  induction cs with
++  | nil => simp
++  | cons a tl ih =>
++    simp only [List.flatMap_cons, List.length_append, List.length_cons, ih, a.property]
++    rw [Nat.add_mul, Nat.one_mul, Nat.add_comm]
++
++/-- Rust `<[T]>::as_chunks<const N: usize>(&self) -> (&[[T; N]], &[T])`. Panics when `N == 0`. -/
++@[expose, rust_fun "core::slice::{[@T]}::as_chunks"]
++def core.slice.Slice.as_chunks {T : Type _} (N : Usize) (s : Slice T) :
++    Result ((Slice (Array T N)) × (Slice T)) :=
++  if hN : 0 < N.val then
++    let res := List.toArrayChunks N hN s.val
++    let chunks : Slice (Array T N) := .from res.1 (by
++      have h1 : res.1.length ≤ s.val.length := List.toArrayChunks_chunks_le N hN s.val
++      have hs : s.val.length ≤ Usize.max := s.property
++      omega)
++    let rem : Slice T := .from res.2 (by
++      have h2 : res.2.length ≤ s.val.length := List.toArrayChunks_rem_le N hN s.val
++      have hs : s.val.length ≤ Usize.max := s.property
++      omega)
++    ok (chunks, rem)
++  else fail .panic
++
++@[step]
++theorem core.slice.Slice.as_chunks.spec {T : Type _} (N : Usize) (s : Slice T) (hN : 0 < N.val) :
++    core.slice.Slice.as_chunks N s ⦃ chunks rem =>
++      chunks.length * N.val + rem.length = s.length ∧
++      rem.length < N.val ∧
++      (chunks.val.flatMap fun a => a.val) ++ rem.val = s.val ⦄ := by
++  unfold core.slice.Slice.as_chunks
++  simp [hN, Slice.length]
++  exact ⟨List.toArrayChunks_length_eq N hN s.val,
++         List.toArrayChunks_rem_lt N hN s.val,
++         List.toArrayChunks_flatten N hN s.val⟩
++
++/-- Rust `<[T]>::as_chunks_mut<const N: usize>(&mut self) -> (&mut [[T; N]], &mut [T])`.
++    Panics when `N == 0`. -/
++@[expose, rust_fun "core::slice::{[@T]}::as_chunks_mut"]
++def core.slice.Slice.as_chunks_mut {T : Type _} (N : Usize) (s : Slice T) :
++    Result (((Slice (Array T N)) × (Slice T)) ×
++      (((Slice (Array T N)) × (Slice T)) → Slice T)) :=
++  if hN : 0 < N.val then
++    let res := List.toArrayChunks N hN s.val
++    let chunks : Slice (Array T N) := .from res.1 (by
++      have h1 : res.1.length ≤ s.val.length := List.toArrayChunks_chunks_le N hN s.val
++      have hs : s.val.length ≤ Usize.max := s.property
++      omega)
++    let rem : Slice T := .from res.2 (by
++      have h2 : res.2.length ≤ s.val.length := List.toArrayChunks_rem_le N hN s.val
++      have hs : s.val.length ≤ Usize.max := s.property
++      omega)
++    let back (p : Slice (Array T N) × Slice T) : Slice T :=
++      if hlen : p.1.length = chunks.length ∧ p.2.length = rem.length then
++        .from ((p.1.val.flatMap fun a => a.val) ++ p.2.val) (by
++          have htot : res.1.length * N.val + res.2.length = s.val.length :=
++            List.toArrayChunks_length_eq N hN s.val
++          have hfm := List.flatMap_array_length p.1.val
++          have hs : s.val.length ≤ Usize.max := s.property
++          have h1 : p.1.val.length = res.1.length := by
++            simpa [Slice.length, chunks] using hlen.1
++          have h2 : p.2.val.length = res.2.length := by
++            simpa [Slice.length, rem] using hlen.2
++          simp only [List.length_append, hfm, h1, h2]
++          omega)
++      else s
++    ok ((chunks, rem), back)
++  else fail .panic
++
++@[step]
++theorem core.slice.Slice.as_chunks_mut.spec {T : Type _} (N : Usize) (s : Slice T) (hN : 0 < N.val) :
++    core.slice.Slice.as_chunks_mut N s ⦃ p back =>
++      p.1.length * N.val + p.2.length = s.length ∧
++      p.2.length < N.val ∧
++      (p.1.val.flatMap fun a => a.val) ++ p.2.val = s.val ∧
++      ∀ cs' rem', cs'.length = p.1.length → rem'.length = p.2.length →
++        (back (cs', rem')).val = (cs'.val.flatMap fun a => a.val) ++ rem'.val ⦄ := by
++  unfold core.slice.Slice.as_chunks_mut
++  simp [hN, Slice.length]
++  refine ⟨List.toArrayChunks_length_eq N hN s.val,
++          List.toArrayChunks_rem_lt N hN s.val,
++          List.toArrayChunks_flatten N hN s.val, ?_⟩
++  intro cs' rem' h1 h2
++  simp [h1, h2]
++
++example :
++    (do
++      let (cs, rem) ← core.slice.Slice.as_chunks (Usize.ofNat 2) (Slice.from [1, 2, 3, 4, 5] (by scalar_tac))
++      ok (cs.val.map (fun (a : Array Nat (Usize.ofNat 2)) => a.val), rem.val)) = ok ([[1, 2], [3, 4]], [5]) := by
++  simp [core.slice.Slice.as_chunks, List.toArrayChunks]
++
+ end Aeneas.Std
+diff --git a/backends/lean/Aeneas/Std/Array/FromFn.lean b/backends/lean/Aeneas/Std/Array/FromFn.lean
+index 3ef2b939..baa0201d 100644
+--- a/backends/lean/Aeneas/Std/Array/FromFn.lean
++++ b/backends/lean/Aeneas/Std/Array/FromFn.lean
+@@ -109,4 +109,49 @@ theorem core.array.from_fn.spec_stateless {T F : Type u} (N : Usize)
+     obtain rfl : g' = g := hstate _ _ hp
+     exact ⟨hp, rfl⟩)
+ 
++/-! # `core::array::{[T; N]}::{map, each_ref, each_mut}` -/
++
++/-- Rust `[T; N]::map<F, U>(self, f: F) -> [U; N] where F: FnMut(T) -> U`. -/
++@[expose, rust_fun "core::array::{[@T; @N]}::map"]
++def core.array.Array.map {T F U : Type u} {N : Usize}
++    (inst : core.ops.function.FnMut F T U) (a : Array T N) (f : F) : Result (Array U N) := do
++  let (v, _) ← StateT.run (Vector.ofFnM (m := StateT F Result) (n := N.val) fun i g =>
++    inst.call_mut g (a.val[i.val]'(by have := a.property; omega))) f
++  ok (Array.from v.toList (by simp))
++
++theorem core.array.Array.map.spec {T F U : Type u} {N : Usize}
++    (inst : core.ops.function.FnMut F T U) (a : Array T N) (f : F)
++    (inv : Nat → F → Prop) (post : Nat → U → Prop) (hinv : inv 0 f)
++    (h : ∀ (i : Nat) (hi : i < N.val) (g : F), inv i g →
++      inst.call_mut g (a.val[i]'(by have := a.property; omega))
++        ⦃ (v : U) (g' : F) => post i v ∧ inv (i + 1) g' ⦄) :
++    core.array.Array.map inst a f ⦃ (b : Array U N) =>
++      ∀ j (hj : j < b.val.length), post j b.val[j] ⦄ := by
++  simp only [core.array.Array.map, bind_tc_eq]
++  apply spec_bind (core.array.from_fn.ofFnM_spec _ inv (fun i g hg => by
++    simpa [StateT.run] using h i.val i.isLt g hg) f hinv)
++  rintro ⟨v, g'⟩ ⟨hv, _⟩
++  simpa using hv
++
++/-- Rust `[T; N]::each_ref(&self) -> [&T; N]`. -/
++@[expose, rust_fun "core::array::{[@T; @N]}::each_ref"]
++def core.array.Array.each_ref {T : Type u} {N : Usize} (a : Array T N) : Result (Array T N) :=
++  ok a
++
++@[step]
++theorem core.array.Array.each_ref.spec {T : Type u} {N : Usize} (a : Array T N) :
++    core.array.Array.each_ref a ⦃ b => b = a ⦄ := by
++  simp [core.array.Array.each_ref]
++
++/-- Rust `[T; N]::each_mut(&mut self) -> [&mut T; N]`. -/
++@[expose, rust_fun "core::array::{[@T; @N]}::each_mut"]
++def core.array.Array.each_mut {T : Type u} {N : Usize} (a : Array T N) :
++    Result ((Array T N) × (Array T N → Array T N)) :=
++  ok (a, fun a' => a')
++
++@[step]
++theorem core.array.Array.each_mut.spec {T : Type u} {N : Usize} (a : Array T N) :
++    core.array.Array.each_mut a ⦃ b back => b = a ∧ ∀ a', back a' = a' ⦄ := by
++  simp [core.array.Array.each_mut]
++
+ end Aeneas.Std
+diff --git a/backends/lean/Aeneas/Std/Core/Core.lean b/backends/lean/Aeneas/Std/Core/Core.lean
+index 999934ec..eaff2e1a 100644
+--- a/backends/lean/Aeneas/Std/Core/Core.lean
++++ b/backends/lean/Aeneas/Std/Core/Core.lean
+@@ -115,6 +115,10 @@ inductive core.panicking.AssertKind where
+ @[expose, rust_fun "core::clone::impls::{core::clone::Clone<&'0 @T>}::clone"]
+ def core.clone.impls.CloneShared.clone {T : Type _} (x : T) : Result T := .ok x
+ 
++/- [core::mem::drop] -/
++@[expose, simp, step_simps, rust_fun "core::mem::drop" -canFail -lift]
++def core.mem.drop {T : Type _} (_ : T) : Unit := ()
++
+ end Std
+ 
+ end Aeneas
+diff --git a/backends/lean/Aeneas/Std/Core/CoreOption.lean b/backends/lean/Aeneas/Std/Core/CoreOption.lean
+index 011fa2aa..ddb25b3c 100644
+--- a/backends/lean/Aeneas/Std/Core/CoreOption.lean
++++ b/backends/lean/Aeneas/Std/Core/CoreOption.lean
+@@ -1,5 +1,6 @@
+ module
+ public import Aeneas.Std.Core.Core
++public import Aeneas.Std.Core.Default
+ public import Aeneas.Std.Core.Ops
+ public import Aeneas.Std.Core.Result
+ public import Aeneas.Std.String
+@@ -157,4 +158,255 @@ theorem core.bool.Bool.then.spec {T F : Type _}
+     intro value h
+     simp [h]
+ 
++/-- `Option<&T>::copied`: copies the inner value of an `Option<&T>`. -/
++@[expose, rust_fun "core::option::{core::option::Option<&'0 @T>}::copied"]
++def core.option.OptionShared0T.copied
++  {T : Type _} (_copyInst : core.marker.Copy T) (x : Option T) : Result (Option T) :=
++  ok x
++
++@[simp]
++theorem core.option.OptionShared0T.copied_eq
++  {T : Type _} (copyInst : core.marker.Copy T) (x : Option T) :
++  core.option.OptionShared0T.copied copyInst x = ok x := rfl
++
++@[step]
++theorem core.option.OptionShared0T.copied.spec
++  {T : Type _} (copyInst : core.marker.Copy T) (x : Option T) :
++  core.option.OptionShared0T.copied copyInst x ⦃ y => y = x ⦄ := by
++  simp [core.option.OptionShared0T.copied]
++
++/-- `Option<&T>::cloned`: clones the inner value of an `Option<&T>`. -/
++@[expose, rust_fun "core::option::{core::option::Option<&'0 @T>}::cloned"]
++def core.option.OptionShared0T.cloned
++  {T : Type _} (cloneInst : core.clone.Clone T) (x : Option T) : Result (Option T) :=
++  match x with
++  | none => ok none
++  | some value => do
++      let cloned ← cloneInst.clone value
++      ok (some cloned)
++
++@[simp]
++theorem core.option.OptionShared0T.cloned_none
++  {T : Type _} (cloneInst : core.clone.Clone T) :
++  core.option.OptionShared0T.cloned cloneInst (none : Option T) = ok none := rfl
++
++@[step]
++theorem core.option.OptionShared0T.cloned.spec
++  {T : Type _} (cloneInst : core.clone.Clone T) (x : Option T) {post : T → T → Prop}
++  (hc : ∀ value, x = some value → cloneInst.clone value ⦃ post value ⦄) :
++  core.option.OptionShared0T.cloned cloneInst x ⦃ y =>
++    match x with
++    | none => y = none
++    | some value => ∃ v', y = some v' ∧ post value v' ⦄ := by
++  cases x with
++  | none => simp [core.option.OptionShared0T.cloned]
++  | some value =>
++    simp only [core.option.OptionShared0T.cloned]
++    apply WP.spec_bind (hc value rfl)
++    intro v' hv'
++    simp [hv']
++
++/-- `Option<T>::as_ref`: borrows the inner value as `Option<&T>`. -/
++@[expose, rust_fun "core::option::{core::option::Option<@T>}::as_ref"]
++def core.option.Option.as_ref {T : Type _} (x : Option T) : Result (Option T) :=
++  ok x
++
++@[simp]
++theorem core.option.Option.as_ref_eq {T : Type _} (x : Option T) :
++  core.option.Option.as_ref x = ok x := rfl
++
++@[step]
++theorem core.option.Option.as_ref.spec {T : Type _} (x : Option T) :
++  core.option.Option.as_ref x ⦃ y => y = x ⦄ := by
++  simp [core.option.Option.as_ref]
++
++/-- `Option<T>::as_mut`: mutably borrows the inner value as `Option<&mut T>`. -/
++@[expose, rust_fun "core::option::{core::option::Option<@T>}::as_mut"]
++def core.option.Option.as_mut {T : Type _} (x : Option T) :
++  Result ((Option T) × (Option T → Option T)) :=
++  ok (x, fun x' => x')
++
++@[step]
++theorem core.option.Option.as_mut.spec {T : Type _} (x : Option T) :
++  core.option.Option.as_mut x ⦃ y back => y = x ∧ ∀ x', back x' = x' ⦄ := by
++  simp [core.option.Option.as_mut]
++
++/-- `Option::and_then`: monadic bind on `Option`. -/
++@[expose, rust_fun "core::option::{core::option::Option<@T>}::and_then"]
++def core.option.Option.and_then
++  {T U F : Type _} (fnOnce : core.ops.function.FnOnce F T (Option U))
++  (x : Option T) (f : F) : Result (Option U) :=
++  match x with
++  | none => ok none
++  | some value => fnOnce.call_once f value
++
++@[simp]
++theorem core.option.Option.and_then_none
++  {T U F : Type _} (fnOnce : core.ops.function.FnOnce F T (Option U)) (f : F) :
++  core.option.Option.and_then fnOnce (none : Option T) f = ok none := rfl
++
++@[simp]
++theorem core.option.Option.and_then_some
++  {T U F : Type _} (fnOnce : core.ops.function.FnOnce F T (Option U)) (value : T) (f : F) :
++  core.option.Option.and_then fnOnce (some value) f = fnOnce.call_once f value := rfl
++
++@[step]
++theorem core.option.Option.and_then.spec
++  {T U F : Type _} (fnOnce : core.ops.function.FnOnce F T (Option U))
++  (x : Option T) (f : F) {post : T → Option U → Prop}
++  (hf : ∀ value, x = some value → fnOnce.call_once f value ⦃ post value ⦄) :
++  core.option.Option.and_then fnOnce x f ⦃ y =>
++    match x with
++    | none => y = none
++    | some value => post value y ⦄ := by
++  cases x with
++  | none => simp [core.option.Option.and_then]
++  | some value => exact hf value rfl
++
++/-- `Option::map_or`: returns `default` on `none`, or applies `f` on `some`. -/
++@[expose, rust_fun "core::option::{core::option::Option<@T>}::map_or"]
++def core.option.Option.map_or
++  {T U F : Type _} (fnOnce : core.ops.function.FnOnce F T U)
++  (x : Option T) (default : U) (f : F) : Result U :=
++  match x with
++  | none => ok default
++  | some value => fnOnce.call_once f value
++
++@[simp]
++theorem core.option.Option.map_or_none
++  {T U F : Type _} (fnOnce : core.ops.function.FnOnce F T U) (default : U) (f : F) :
++  core.option.Option.map_or fnOnce (none : Option T) default f = ok default := rfl
++
++@[simp]
++theorem core.option.Option.map_or_some
++  {T U F : Type _} (fnOnce : core.ops.function.FnOnce F T U) (value : T) (default : U) (f : F) :
++  core.option.Option.map_or fnOnce (some value) default f = fnOnce.call_once f value := rfl
++
++@[step]
++theorem core.option.Option.map_or.spec
++  {T U F : Type _} (fnOnce : core.ops.function.FnOnce F T U)
++  (x : Option T) (default : U) (f : F) {post : T → U → Prop}
++  (hf : ∀ value, x = some value → fnOnce.call_once f value ⦃ post value ⦄) :
++  core.option.Option.map_or fnOnce x default f ⦃ y =>
++    match x with
++    | none => y = default
++    | some value => post value y ⦄ := by
++  cases x with
++  | none => simp [core.option.Option.map_or]
++  | some value => exact hf value rfl
++
++/-- `Option::map_or_else`: lazily computes default on `none`, or applies `f` on `some`. -/
++@[expose, rust_fun "core::option::{core::option::Option<@T>}::map_or_else"]
++def core.option.Option.map_or_else
++  {T U D F : Type _}
++  (fnOnceD : core.ops.function.FnOnce D Unit U)
++  (fnOnceF : core.ops.function.FnOnce F T U)
++  (x : Option T) (default : D) (f : F) : Result U :=
++  match x with
++  | none => fnOnceD.call_once default ()
++  | some value => fnOnceF.call_once f value
++
++@[step]
++theorem core.option.Option.map_or_else.spec
++  {T U D F : Type _}
++  (fnOnceD : core.ops.function.FnOnce D Unit U)
++  (fnOnceF : core.ops.function.FnOnce F T U)
++  (x : Option T) (default : D) (f : F)
++  {postD : U → Prop} {postF : T → U → Prop}
++  (hd : x = none → fnOnceD.call_once default () ⦃ postD ⦄)
++  (hf : ∀ value, x = some value → fnOnceF.call_once f value ⦃ postF value ⦄) :
++  core.option.Option.map_or_else fnOnceD fnOnceF x default f ⦃ y =>
++    match x with
++    | none => postD y
++    | some value => postF value y ⦄ := by
++  cases x with
++  | none => exact hd rfl
++  | some value => exact hf value rfl
++
++/-- `Option::ok_or_else`: converts `some v` to `Ok v` and `none` to `Err (err ())`. -/
++@[expose, rust_fun "core::option::{core::option::Option<@T>}::ok_or_else"]
++def core.option.Option.ok_or_else
++  {T E F : Type _} (fnOnce : core.ops.function.FnOnce F Unit E)
++  (x : Option T) (err : F) : Result (core.result.Result T E) :=
++  match x with
++  | some value => ok (.Ok value)
++  | none => do
++      let e ← fnOnce.call_once err ()
++      ok (.Err e)
++
++@[step]
++theorem core.option.Option.ok_or_else.spec
++  {T E F : Type _} (fnOnce : core.ops.function.FnOnce F Unit E)
++  (x : Option T) (err : F) {post : E → Prop}
++  (he : x = none → fnOnce.call_once err () ⦃ post ⦄) :
++  core.option.Option.ok_or_else fnOnce x err ⦃ y =>
++    match x with
++    | some value => y = .Ok value
++    | none => ∃ e, y = .Err e ∧ post e ⦄ := by
++  cases x with
++  | some value => simp [core.option.Option.ok_or_else]
++  | none =>
++    simp only [core.option.Option.ok_or_else]
++    apply WP.spec_bind (he rfl)
++    intro e he'
++    simp [he']
++
++/-- `Option::unwrap_or_else`: returns payload of `some`, or invokes `f ()` on `none`. -/
++@[expose, rust_fun "core::option::{core::option::Option<@T>}::unwrap_or_else"]
++def core.option.Option.unwrap_or_else
++  {T F : Type _} (fnOnce : core.ops.function.FnOnce F Unit T)
++  (x : Option T) (f : F) : Result T :=
++  match x with
++  | some value => ok value
++  | none => fnOnce.call_once f ()
++
++@[step]
++theorem core.option.Option.unwrap_or_else.spec
++  {T F : Type _} (fnOnce : core.ops.function.FnOnce F Unit T)
++  (x : Option T) (f : F) {post : T → Prop}
++  (hf : x = none → fnOnce.call_once f () ⦃ post ⦄) :
++  core.option.Option.unwrap_or_else fnOnce x f ⦃ y =>
++    match x with
++    | some value => y = value
++    | none => post y ⦄ := by
++  cases x with
++  | some value => simp [core.option.Option.unwrap_or_else]
++  | none => exact hf rfl
++
++/-- `Option::unwrap_or_default`: returns payload of `some`, or `T::default()` on `none`. -/
++@[expose, rust_fun "core::option::{core::option::Option<@T>}::unwrap_or_default"]
++def core.option.Option.unwrap_or_default
++  {T : Type _} (defaultInst : core.default.Default T) (x : Option T) : Result T :=
++  match x with
++  | some value => ok value
++  | none => defaultInst.default
++
++@[step]
++theorem core.option.Option.unwrap_or_default.spec
++  {T : Type _} (defaultInst : core.default.Default T) (x : Option T) {post : T → Prop}
++  (hd : x = none → defaultInst.default ⦃ post ⦄) :
++  core.option.Option.unwrap_or_default defaultInst x ⦃ y =>
++    match x with
++    | some value => y = value
++    | none => post y ⦄ := by
++  cases x with
++  | some value => simp [core.option.Option.unwrap_or_default]
++  | none => exact hd rfl
++
++/-- Pure model of `bool::then_some`: `some t` on `true`, `none` on `false`. -/
++@[expose, step_pure_def, rust_fun "core::bool::{bool}::then_some" -canFail]
++def core.bool.Bool.then_some {T : Type _} (b : Bool) (t : T) : Option T :=
++  if b then some t else none
++
++@[simp]
++theorem core.bool.Bool.then_some_true {T : Type _} (t : T) :
++  core.bool.Bool.then_some true t = some t := rfl
++
++@[simp]
++theorem core.bool.Bool.then_some_false {T : Type _} (t : T) :
++  core.bool.Bool.then_some false t = none := rfl
++
++example : core.bool.Bool.then_some true 42 = some 42 := rfl
++example : core.bool.Bool.then_some false 42 = none := rfl
++
+ end Aeneas.Std
+diff --git a/backends/lean/Aeneas/Std/Core/CoreResult.lean b/backends/lean/Aeneas/Std/Core/CoreResult.lean
+index 69c14de0..0a090d44 100644
+--- a/backends/lean/Aeneas/Std/Core/CoreResult.lean
++++ b/backends/lean/Aeneas/Std/Core/CoreResult.lean
+@@ -1,5 +1,6 @@
+ module
+ public import Aeneas.Std.Core.Ops
++public import Aeneas.Std.Core.Default
+ public import Aeneas.Std.Core.Result
+ public meta import Aeneas.Tactic.Step.Init
+ 
+@@ -110,4 +111,147 @@ theorem core.result.Result.unwrap_or_ok {T E : Type _} (value default : T) :
+ theorem core.result.Result.unwrap_or_err {T E : Type _} (error : E) (default : T) :
+   core.result.Result.unwrap_or (.Err error : core.result.Result T E) default = default := rfl
+ 
++/-- `Result::is_err`: `false` on `Ok`, `true` on `Err`. -/
++@[expose, rust_fun "core::result::{core::result::Result<@T, @E>}::is_err"]
++def core.result.Result.is_err {T E : Type _} :
++    core.result.Result T E → Std.Result Bool
++  | .Ok _ => ok false
++  | .Err _ => ok true
++
++@[simp]
++theorem core.result.Result.is_err_ok {T E : Type _} (v : T) :
++    core.result.Result.is_err (.Ok v : core.result.Result T E) = ok false := rfl
++
++@[simp]
++theorem core.result.Result.is_err_err {T E : Type _} (e : E) :
++    core.result.Result.is_err (.Err e : core.result.Result T E) = ok true := rfl
++
++/-- `Result::ok`: converts `Result<T, E>` to `Option<T>`. -/
++@[expose, step_pure_def, rust_fun "core::result::{core::result::Result<@T, @E>}::ok" -canFail]
++def core.result.Result.ok_opt {T E : Type _} : core.result.Result T E → Option T
++  | .Ok v => some v
++  | .Err _ => none
++
++@[simp]
++theorem core.result.Result.ok_opt_ok {T E : Type _} (v : T) :
++    core.result.Result.ok_opt (.Ok v : core.result.Result T E) = some v := rfl
++
++@[simp]
++theorem core.result.Result.ok_opt_err {T E : Type _} (e : E) :
++    core.result.Result.ok_opt (.Err e : core.result.Result T E) = none := rfl
++
++/-- `Result::err`: converts `Result<T, E>` to `Option<E>`. -/
++@[expose, step_pure_def, rust_fun "core::result::{core::result::Result<@T, @E>}::err" -canFail]
++def core.result.Result.err_opt {T E : Type _} : core.result.Result T E → Option E
++  | .Ok _ => none
++  | .Err e => some e
++
++@[simp]
++theorem core.result.Result.err_opt_ok {T E : Type _} (v : T) :
++    core.result.Result.err_opt (.Ok v : core.result.Result T E) = none := rfl
++
++@[simp]
++theorem core.result.Result.err_opt_err {T E : Type _} (e : E) :
++    core.result.Result.err_opt (.Err e : core.result.Result T E) = some e := rfl
++
++/-- `Result::as_ref`: borrows the inner value as `Result<&T, &E>`. -/
++@[expose, rust_fun "core::result::{core::result::Result<@T, @E>}::as_ref"]
++def core.result.Result.as_ref {T E : Type _} (x : core.result.Result T E) :
++    Std.Result (core.result.Result T E) :=
++  ok x
++
++@[step]
++theorem core.result.Result.as_ref.spec {T E : Type _} (x : core.result.Result T E) :
++    core.result.Result.as_ref x ⦃ y => y = x ⦄ := by
++  simp [core.result.Result.as_ref]
++
++/-- `Result::as_mut`: mutably borrows the inner value as `Result<&mut T, &mut E>`. -/
++@[expose, rust_fun "core::result::{core::result::Result<@T, @E>}::as_mut"]
++def core.result.Result.as_mut {T E : Type _} (x : core.result.Result T E) :
++    Std.Result ((core.result.Result T E) × (core.result.Result T E → core.result.Result T E)) :=
++  ok (x, fun x' => x')
++
++@[step]
++theorem core.result.Result.as_mut.spec {T E : Type _} (x : core.result.Result T E) :
++    core.result.Result.as_mut x ⦃ y back => y = x ∧ ∀ x', back x' = x' ⦄ := by
++  simp [core.result.Result.as_mut]
++
++/-- `Result::and_then`: monadic bind on `Result`. -/
++@[expose, rust_fun "core::result::{core::result::Result<@T, @E>}::and_then"]
++def core.result.Result.and_then
++  {T E U F : Type _} (fnOnce : core.ops.function.FnOnce F T (core.result.Result U E))
++  (x : core.result.Result T E) (f : F) : Std.Result (core.result.Result U E) :=
++  match x with
++  | .Ok value => fnOnce.call_once f value
++  | .Err error => ok (.Err error)
++
++@[simp]
++theorem core.result.Result.and_then_ok
++  {T E U F : Type _} (fnOnce : core.ops.function.FnOnce F T (core.result.Result U E))
++  (value : T) (f : F) :
++  core.result.Result.and_then fnOnce (.Ok value) f = fnOnce.call_once f value := rfl
++
++@[simp]
++theorem core.result.Result.and_then_err
++  {T E U F : Type _} (fnOnce : core.ops.function.FnOnce F T (core.result.Result U E))
++  (error : E) (f : F) :
++  core.result.Result.and_then fnOnce (.Err error : core.result.Result T E) f =
++    ok (.Err error) := rfl
++
++@[step]
++theorem core.result.Result.and_then.spec
++  {T E U F : Type _} (fnOnce : core.ops.function.FnOnce F T (core.result.Result U E))
++  (x : core.result.Result T E) (f : F) {post : T → core.result.Result U E → Prop}
++  (hf : ∀ value, x = .Ok value → fnOnce.call_once f value ⦃ post value ⦄) :
++  core.result.Result.and_then fnOnce x f ⦃ y =>
++    match x with
++    | .Ok value => post value y
++    | .Err error => y = .Err error ⦄ := by
++  cases x with
++  | Ok value => exact hf value rfl
++  | Err error => simp [core.result.Result.and_then]
++
++/-- `Result::unwrap_or_else`: returns `Ok` payload or calls `f err` on `Err`. -/
++@[expose, rust_fun "core::result::{core::result::Result<@T, @E>}::unwrap_or_else"]
++def core.result.Result.unwrap_or_else
++  {T E F : Type _} (fnOnce : core.ops.function.FnOnce F E T)
++  (x : core.result.Result T E) (f : F) : Std.Result T :=
++  match x with
++  | .Ok value => ok value
++  | .Err error => fnOnce.call_once f error
++
++@[step]
++theorem core.result.Result.unwrap_or_else.spec
++  {T E F : Type _} (fnOnce : core.ops.function.FnOnce F E T)
++  (x : core.result.Result T E) (f : F) {post : E → T → Prop}
++  (hf : ∀ error, x = .Err error → fnOnce.call_once f error ⦃ post error ⦄) :
++  core.result.Result.unwrap_or_else fnOnce x f ⦃ y =>
++    match x with
++    | .Ok value => y = value
++    | .Err error => post error y ⦄ := by
++  cases x with
++  | Ok value => simp [core.result.Result.unwrap_or_else]
++  | Err error => exact hf error rfl
++
++/-- `Result::unwrap_or_default`: returns `Ok` payload or `T::default()` on `Err`. -/
++@[expose, rust_fun "core::result::{core::result::Result<@T, @E>}::unwrap_or_default"]
++def core.result.Result.unwrap_or_default
++  {T E : Type _} (defaultInst : core.default.Default T) (x : core.result.Result T E) :
++  Std.Result T :=
++  match x with
++  | .Ok value => ok value
++  | .Err _ => defaultInst.default
++
++@[step]
++theorem core.result.Result.unwrap_or_default.spec
++  {T E : Type _} (defaultInst : core.default.Default T) (x : core.result.Result T E)
++  {post : T → Prop} (hd : (∃ e, x = .Err e) → defaultInst.default ⦃ post ⦄) :
++  core.result.Result.unwrap_or_default defaultInst x ⦃ y =>
++    match x with
++    | .Ok value => y = value
++    | .Err _ => post y ⦄ := by
++  cases x with
++  | Ok value => simp [core.result.Result.unwrap_or_default]
++  | Err error => exact hd ⟨error, rfl⟩
++
+ end Aeneas.Std
+diff --git a/backends/lean/Aeneas/Std/Core/Iter.lean b/backends/lean/Aeneas/Std/Core/Iter.lean
+index 3dc17a21..0098bae5 100644
+--- a/backends/lean/Aeneas/Std/Core/Iter.lean
++++ b/backends/lean/Aeneas/Std/Core/Iter.lean
+@@ -1001,3 +1001,344 @@ def core.ops.range.RangeInclusive.Insts.CoreIterTraitsDoubleEndedIterator.next_b
+ structure core.iter.adapters.map.Map (I : Type u) (F : Type v) where
+   iter : I
+   f : F
++
++-- ============================================================================
++-- Missing Iterator trait impls for existing adapters (Zip, Rev, TakeWhile)
++-- ============================================================================
++
++@[reducible, rust_trait_impl
++  "core::iter::traits::iterator::Iterator<core::iter::adapters::zip::Zip<@A, @B>, (@Clause0_Item, @Clause1_Item)>"]
++impl_def core.iter.traits.iterator.IteratorZip
++  {A B Item_A Item_B : Type _}
++  (IA : core.iter.traits.iterator.Iterator A Item_A)
++  (IB : core.iter.traits.iterator.Iterator B Item_B) :
++  core.iter.traits.iterator.Iterator (core.iter.adapters.zip.Zip A B) (Item_A × Item_B) := {
++  next := core.iter.adapters.zip.Zip.Insts.CoreIterTraitsIteratorIteratorPair.next IA IB
++  step_by := core.iter.traits.iterator.Iterator.step_by.trait_default
++    (core.iter.traits.iterator.IteratorZip IA IB)
++  enumerate := core.iter.traits.iterator.Iterator.enumerate.trait_default
++    (core.iter.traits.iterator.IteratorZip IA IB)
++  take := core.iter.traits.iterator.Iterator.take.trait_default
++    (core.iter.traits.iterator.IteratorZip IA IB)
++}
++
++@[reducible, rust_trait_impl
++  "core::iter::traits::iterator::Iterator<core::iter::adapters::rev::Rev<@I>, @Clause0_Clause0_Item>"]
++impl_def core.iter.traits.iterator.IteratorRev
++  {I Item : Type _}
++  (DEInst : core.iter.traits.double_ended.DoubleEndedIterator I Item) :
++  core.iter.traits.iterator.Iterator (core.iter.adapters.rev.Rev I) Item := {
++  next := core.iter.adapters.rev.Rev.Insts.CoreIterTraitsIteratorIterator.next DEInst
++  step_by := core.iter.traits.iterator.Iterator.step_by.trait_default
++    (core.iter.traits.iterator.IteratorRev DEInst)
++  enumerate := core.iter.traits.iterator.Iterator.enumerate.trait_default
++    (core.iter.traits.iterator.IteratorRev DEInst)
++  take := core.iter.traits.iterator.Iterator.take.trait_default
++    (core.iter.traits.iterator.IteratorRev DEInst)
++}
++
++@[reducible, rust_trait_impl
++  "core::iter::traits::iterator::Iterator<core::iter::adapters::take_while::TakeWhile<@I, @P>, @Clause0_Item>"]
++impl_def core.iter.traits.iterator.IteratorTakeWhile
++  {I P Item : Type _}
++  (IterInst : core.iter.traits.iterator.Iterator I Item)
++  (PredInst : core.ops.function.FnMut P Item Bool) :
++  core.iter.traits.iterator.Iterator (core.iter.adapters.take_while.TakeWhile I P) Item := {
++  next := core.iter.adapters.take_while.TakeWhile.Insts.CoreIterTraitsIteratorIterator.next IterInst PredInst
++  step_by := core.iter.traits.iterator.Iterator.step_by.trait_default
++    (core.iter.traits.iterator.IteratorTakeWhile IterInst PredInst)
++  enumerate := core.iter.traits.iterator.Iterator.enumerate.trait_default
++    (core.iter.traits.iterator.IteratorTakeWhile IterInst PredInst)
++  take := core.iter.traits.iterator.Iterator.take.trait_default
++    (core.iter.traits.iterator.IteratorTakeWhile IterInst PredInst)
++}
++
++-- ============================================================================
++-- Iterator::map and Map
++-- ============================================================================
++
++@[trait_default, rust_fun "core::iter::traits::iterator::Iterator::map"]
++def core.iter.traits.iterator.Iterator.map.default
++  {Self B F Clause0_Item : Type _}
++  (_IteratorInst : core.iter.traits.iterator.Iterator Self Clause0_Item)
++  (_FnMutInst : core.ops.function.FnMut F Clause0_Item B)
++  (self : Self) (f : F) :
++  Result (core.iter.adapters.map.Map Self F) :=
++  ok ⟨self, f⟩
++
++@[rust_fun
++  "core::iter::adapters::map::{core::iter::traits::iterator::Iterator<core::iter::adapters::map::Map<@I, @F>, @B>}::next"]
++def core.iter.adapters.map.Map.Insts.CoreIterTraitsIteratorIterator.next
++  {B I F Clause0_Item : Type _}
++  (IterInst : core.iter.traits.iterator.Iterator I Clause0_Item)
++  (FnMutInst : core.ops.function.FnMut F Clause0_Item B)
++  (self : core.iter.adapters.map.Map I F) :
++  Result ((Option B) × (core.iter.adapters.map.Map I F)) := do
++  let (o, it) ← IterInst.next self.iter
++  match o with
++  | none => ok (none, ⟨it, self.f⟩)
++  | some x => do
++      let (y, f') ← FnMutInst.call_mut self.f x
++      ok (some y, ⟨it, f'⟩)
++
++@[reducible, rust_trait_impl
++  "core::iter::traits::iterator::Iterator<core::iter::adapters::map::Map<@I, @F>, @B>"]
++impl_def core.iter.traits.iterator.IteratorMap
++  {B I F Clause0_Item : Type _}
++  (IterInst : core.iter.traits.iterator.Iterator I Clause0_Item)
++  (FnMutInst : core.ops.function.FnMut F Clause0_Item B) :
++  core.iter.traits.iterator.Iterator (core.iter.adapters.map.Map I F) B := {
++  next := core.iter.adapters.map.Map.Insts.CoreIterTraitsIteratorIterator.next IterInst FnMutInst
++  step_by := core.iter.traits.iterator.Iterator.step_by.trait_default
++    (core.iter.traits.iterator.IteratorMap IterInst FnMutInst)
++  enumerate := core.iter.traits.iterator.Iterator.enumerate.trait_default
++    (core.iter.traits.iterator.IteratorMap IterInst FnMutInst)
++  take := core.iter.traits.iterator.Iterator.take.trait_default
++    (core.iter.traits.iterator.IteratorMap IterInst FnMutInst)
++}
++
++-- ============================================================================
++-- Iterator::chain and Chain
++-- ============================================================================
++
++@[rust_type "core::iter::adapters::chain::Chain" (body := .opaque)]
++structure core.iter.adapters.chain.Chain (A : Type u) (B : Type v) where
++  a : Option A
++  b : Option B
++
++@[trait_default, rust_fun "core::iter::traits::iterator::Iterator::chain"]
++def core.iter.traits.iterator.Iterator.chain.default
++  {Self U Clause0_Item IntoIter : Type _}
++  (_IteratorInst : core.iter.traits.iterator.Iterator Self Clause0_Item)
++  (IntoIterInst : core.iter.traits.collect.IntoIterator U Clause0_Item IntoIter)
++  (self : Self) (other : U) :
++  Result (core.iter.adapters.chain.Chain Self IntoIter) := do
++  let b ← IntoIterInst.into_iter other
++  ok ⟨some self, some b⟩
++
++@[rust_fun
++  "core::iter::adapters::chain::{core::iter::traits::iterator::Iterator<core::iter::adapters::chain::Chain<@A, @B>, @Clause0_Item>}::next"]
++def core.iter.adapters.chain.Chain.Insts.CoreIterTraitsIteratorIterator.next
++  {A B Item : Type _}
++  (IA : core.iter.traits.iterator.Iterator A Item)
++  (IB : core.iter.traits.iterator.Iterator B Item)
++  (self : core.iter.adapters.chain.Chain A B) :
++  Result ((Option Item) × (core.iter.adapters.chain.Chain A B)) := do
++  match self.a with
++  | some a =>
++      let (oa, a') ← IA.next a
++      match oa with
++      | some x => ok (some x, ⟨some a', self.b⟩)
++      | none =>
++          match self.b with
++          | none => ok (none, ⟨none, none⟩)
++          | some b =>
++              let (ob, b') ← IB.next b
++              ok (ob, ⟨none, some b'⟩)
++  | none =>
++      match self.b with
++      | none => ok (none, ⟨none, none⟩)
++      | some b =>
++          let (ob, b') ← IB.next b
++          ok (ob, ⟨none, some b'⟩)
++
++@[reducible, rust_trait_impl
++  "core::iter::traits::iterator::Iterator<core::iter::adapters::chain::Chain<@A, @B>, @Clause0_Item>"]
++impl_def core.iter.traits.iterator.IteratorChain
++  {A B Item : Type _}
++  (IA : core.iter.traits.iterator.Iterator A Item)
++  (IB : core.iter.traits.iterator.Iterator B Item) :
++  core.iter.traits.iterator.Iterator (core.iter.adapters.chain.Chain A B) Item := {
++  next := core.iter.adapters.chain.Chain.Insts.CoreIterTraitsIteratorIterator.next IA IB
++  step_by := core.iter.traits.iterator.Iterator.step_by.trait_default
++    (core.iter.traits.iterator.IteratorChain IA IB)
++  enumerate := core.iter.traits.iterator.Iterator.enumerate.trait_default
++    (core.iter.traits.iterator.IteratorChain IA IB)
++  take := core.iter.traits.iterator.Iterator.take.trait_default
++    (core.iter.traits.iterator.IteratorChain IA IB)
++}
++
++-- ============================================================================
++-- Iterator::skip and Skip
++-- ============================================================================
++
++@[rust_type "core::iter::adapters::skip::Skip" (body := .opaque)]
++structure core.iter.adapters.skip.Skip (I : Type u) where
++  iter : I
++  n : Usize
++
++@[trait_default, rust_fun "core::iter::traits::iterator::Iterator::skip"]
++def core.iter.traits.iterator.Iterator.skip.default
++  {Self Item : Type _}
++  (_IteratorInst : core.iter.traits.iterator.Iterator Self Item)
++  (self : Self) (n : Usize) :
++  Result (core.iter.adapters.skip.Skip Self) :=
++  ok ⟨self, n⟩
++
++@[rust_fun
++  "core::iter::adapters::skip::{core::iter::traits::iterator::Iterator<core::iter::adapters::skip::Skip<@I>, @Clause0_Item>}::next"]
++def core.iter.adapters.skip.Skip.Insts.CoreIterTraitsIteratorIterator.next
++  {I Item : Type _}
++  (IterInst : core.iter.traits.iterator.Iterator I Item)
++  (self : core.iter.adapters.skip.Skip I) :
++  Result ((Option Item) × (core.iter.adapters.skip.Skip I)) := do
++  let iter ← core.iter.adapters.step_by.skipN IterInst self.iter self.n.val
++  let (o, iter') ← IterInst.next iter
++  ok (o, ⟨iter', 0#usize⟩)
++
++@[reducible, rust_trait_impl
++  "core::iter::traits::iterator::Iterator<core::iter::adapters::skip::Skip<@I>, @Clause0_Item>"]
++impl_def core.iter.traits.iterator.IteratorSkip
++  {I Item : Type _}
++  (IterInst : core.iter.traits.iterator.Iterator I Item) :
++  core.iter.traits.iterator.Iterator (core.iter.adapters.skip.Skip I) Item := {
++  next := core.iter.adapters.skip.Skip.Insts.CoreIterTraitsIteratorIterator.next IterInst
++  step_by := core.iter.traits.iterator.Iterator.step_by.trait_default
++    (core.iter.traits.iterator.IteratorSkip IterInst)
++  enumerate := core.iter.traits.iterator.Iterator.enumerate.trait_default
++    (core.iter.traits.iterator.IteratorSkip IterInst)
++  take := core.iter.traits.iterator.Iterator.take.trait_default
++    (core.iter.traits.iterator.IteratorSkip IterInst)
++}
++
++-- ============================================================================
++-- Iterator::copied / Copied and Iterator::cloned / Cloned
++-- ============================================================================
++
++@[rust_type "core::iter::adapters::copied::Copied" (body := .opaque)]
++structure core.iter.adapters.copied.Copied (I : Type u) where
++  it : I
++
++@[trait_default, rust_fun "core::iter::traits::iterator::Iterator::copied"]
++def core.iter.traits.iterator.Iterator.copied.default
++  {Self T : Type _}
++  (_IteratorInst : core.iter.traits.iterator.Iterator Self T)
++  (_CopyInst : core.marker.Copy T)
++  (self : Self) :
++  Result (core.iter.adapters.copied.Copied Self) :=
++  ok ⟨self⟩
++
++@[rust_fun
++  "core::iter::adapters::copied::{core::iter::traits::iterator::Iterator<core::iter::adapters::copied::Copied<@I>, @T>}::next"]
++def core.iter.adapters.copied.Copied.Insts.CoreIterTraitsIteratorIterator.next
++  {I T : Type _}
++  (IterInst : core.iter.traits.iterator.Iterator I T)
++  (_CopyInst : core.marker.Copy T)
++  (self : core.iter.adapters.copied.Copied I) :
++  Result ((Option T) × (core.iter.adapters.copied.Copied I)) := do
++  let (o, it') ← IterInst.next self.it
++  ok (o, ⟨it'⟩)
++
++@[reducible, rust_trait_impl
++  "core::iter::traits::iterator::Iterator<core::iter::adapters::copied::Copied<@I>, @T>"]
++impl_def core.iter.traits.iterator.IteratorCopied
++  {I T : Type _}
++  (IterInst : core.iter.traits.iterator.Iterator I T)
++  (CopyInst : core.marker.Copy T) :
++  core.iter.traits.iterator.Iterator (core.iter.adapters.copied.Copied I) T := {
++  next := core.iter.adapters.copied.Copied.Insts.CoreIterTraitsIteratorIterator.next IterInst CopyInst
++  step_by := core.iter.traits.iterator.Iterator.step_by.trait_default
++    (core.iter.traits.iterator.IteratorCopied IterInst CopyInst)
++  enumerate := core.iter.traits.iterator.Iterator.enumerate.trait_default
++    (core.iter.traits.iterator.IteratorCopied IterInst CopyInst)
++  take := core.iter.traits.iterator.Iterator.take.trait_default
++    (core.iter.traits.iterator.IteratorCopied IterInst CopyInst)
++}
++
++@[rust_type "core::iter::adapters::cloned::Cloned" (body := .opaque)]
++structure core.iter.adapters.cloned.Cloned (I : Type u) where
++  it : I
++
++@[trait_default, rust_fun "core::iter::traits::iterator::Iterator::cloned"]
++def core.iter.traits.iterator.Iterator.cloned.default
++  {Self T : Type _}
++  (_IteratorInst : core.iter.traits.iterator.Iterator Self T)
++  (_CloneInst : core.clone.Clone T)
++  (self : Self) :
++  Result (core.iter.adapters.cloned.Cloned Self) :=
++  ok ⟨self⟩
++
++@[rust_fun
++  "core::iter::adapters::cloned::{core::iter::traits::iterator::Iterator<core::iter::adapters::cloned::Cloned<@I>, @T>}::next"]
++def core.iter.adapters.cloned.Cloned.Insts.CoreIterTraitsIteratorIterator.next
++  {I T : Type _}
++  (IterInst : core.iter.traits.iterator.Iterator I T)
++  (CloneInst : core.clone.Clone T)
++  (self : core.iter.adapters.cloned.Cloned I) :
++  Result ((Option T) × (core.iter.adapters.cloned.Cloned I)) := do
++  let (o, it') ← IterInst.next self.it
++  match o with
++  | none => ok (none, ⟨it'⟩)
++  | some x => do
++      let x' ← CloneInst.clone x
++      ok (some x', ⟨it'⟩)
++
++@[reducible, rust_trait_impl
++  "core::iter::traits::iterator::Iterator<core::iter::adapters::cloned::Cloned<@I>, @T>"]
++impl_def core.iter.traits.iterator.IteratorCloned
++  {I T : Type _}
++  (IterInst : core.iter.traits.iterator.Iterator I T)
++  (CloneInst : core.clone.Clone T) :
++  core.iter.traits.iterator.Iterator (core.iter.adapters.cloned.Cloned I) T := {
++  next := core.iter.adapters.cloned.Cloned.Insts.CoreIterTraitsIteratorIterator.next IterInst CloneInst
++  step_by := core.iter.traits.iterator.Iterator.step_by.trait_default
++    (core.iter.traits.iterator.IteratorCloned IterInst CloneInst)
++  enumerate := core.iter.traits.iterator.Iterator.enumerate.trait_default
++    (core.iter.traits.iterator.IteratorCloned IterInst CloneInst)
++  take := core.iter.traits.iterator.Iterator.take.trait_default
++    (core.iter.traits.iterator.IteratorCloned IterInst CloneInst)
++}
++
++-- ============================================================================
++-- Iterator::fold, Iterator::for_each, Iterator::sum
++-- ============================================================================
++
++def core.iter.traits.iterator.Iterator.fold.loop
++  {Self B F Item : Type _}
++  (IterInst : core.iter.traits.iterator.Iterator Self Item)
++  (FnMutInst : core.ops.function.FnMut F (B × Item) B)
++  (self : Self) (acc : B) (f : F) : Result B := do
++  let (o, self') ← IterInst.next self
++  match o with
++  | none => ok acc
++  | some x => do
++      let (acc', f') ← FnMutInst.call_mut f (acc, x)
++      core.iter.traits.iterator.Iterator.fold.loop IterInst FnMutInst self' acc' f'
++partial_fixpoint
++
++@[trait_default, rust_fun "core::iter::traits::iterator::Iterator::fold"]
++def core.iter.traits.iterator.Iterator.fold.default
++  {Self B F Item : Type _}
++  (IterInst : core.iter.traits.iterator.Iterator Self Item)
++  (FnMutInst : core.ops.function.FnMut F (B × Item) B)
++  (self : Self) (init : B) (f : F) : Result B :=
++  core.iter.traits.iterator.Iterator.fold.loop IterInst FnMutInst self init f
++
++def core.iter.traits.iterator.Iterator.for_each.loop
++  {Self F Item : Type _}
++  (IterInst : core.iter.traits.iterator.Iterator Self Item)
++  (FnMutInst : core.ops.function.FnMut F Item Unit)
++  (self : Self) (f : F) : Result Unit := do
++  let (o, self') ← IterInst.next self
++  match o with
++  | none => ok ()
++  | some x => do
++      let (_, f') ← FnMutInst.call_mut f x
++      core.iter.traits.iterator.Iterator.for_each.loop IterInst FnMutInst self' f'
++partial_fixpoint
++
++@[trait_default, rust_fun "core::iter::traits::iterator::Iterator::for_each"]
++def core.iter.traits.iterator.Iterator.for_each.default
++  {Self F Item : Type _}
++  (IterInst : core.iter.traits.iterator.Iterator Self Item)
++  (FnMutInst : core.ops.function.FnMut F Item Unit)
++  (self : Self) (f : F) : Result Unit :=
++  core.iter.traits.iterator.Iterator.for_each.loop IterInst FnMutInst self f
++
++@[rust_fun "core::iter::traits::iterator::Iterator::sum"]
++def core.iter.traits.iterator.Iterator.sum.default
++  {Self S Item : Type}
++  (IterInst : core.iter.traits.iterator.Iterator Self Item)
++  (SumInst : core.iter.traits.accum.Sum S Item)
++  (self : Self) : Result S :=
++  SumInst.sum IterInst self
+diff --git a/backends/lean/Aeneas/Std/RangeIter.lean b/backends/lean/Aeneas/Std/RangeIter.lean
+index 946dea63..a1a81d9f 100644
+--- a/backends/lean/Aeneas/Std/RangeIter.lean
++++ b/backends/lean/Aeneas/Std/RangeIter.lean
+@@ -577,4 +577,13 @@ impl_def core.ops.range.RangeInclusive.Insts.CoreIterTraitsIteratorIterator
+     (core.ops.range.RangeInclusive.Insts.CoreIterTraitsIteratorIterator StepInst)
+ }
+ 
++@[expose, reducible,
++  rust_trait_impl "core::iter::traits::double_ended::DoubleEndedIterator<core::ops::range::RangeInclusive<@A>, @A>"]
++def core.ops.range.RangeInclusive.Insts.DoubleEndedIterator
++  {A : Type _} (StepInst : core.iter.range.Step A) :
++  core.iter.traits.double_ended.DoubleEndedIterator (core.ops.range.RangeInclusive A) A := {
++  iteratorInst := core.ops.range.RangeInclusive.Insts.CoreIterTraitsIteratorIterator StepInst
++  next_back := core.ops.range.RangeInclusive.Insts.CoreIterTraitsDoubleEndedIterator.next_back StepInst
++}
++
+ end Aeneas.Std
+diff --git a/backends/lean/Aeneas/Std/Scalar/CheckedOps.lean b/backends/lean/Aeneas/Std/Scalar/CheckedOps.lean
+index c7826543..9f1cc7b9 100644
+--- a/backends/lean/Aeneas/Std/Scalar/CheckedOps.lean
++++ b/backends/lean/Aeneas/Std/Scalar/CheckedOps.lean
+@@ -4,3 +4,5 @@ public import Aeneas.Std.Scalar.CheckedOps.Div
+ public import Aeneas.Std.Scalar.CheckedOps.Mul
+ public import Aeneas.Std.Scalar.CheckedOps.Rem
+ public import Aeneas.Std.Scalar.CheckedOps.Sub
++public import Aeneas.Std.Scalar.CheckedOps.Shl
++public import Aeneas.Std.Scalar.CheckedOps.Shr
+diff --git a/backends/lean/Aeneas/Std/Scalar/CheckedOps/Shl.lean b/backends/lean/Aeneas/Std/Scalar/CheckedOps/Shl.lean
+new file mode 100644
+index 00000000..6754ac57
+--- /dev/null
++++ b/backends/lean/Aeneas/Std/Scalar/CheckedOps/Shl.lean
+@@ -0,0 +1,67 @@
++module
++public import Aeneas.Std.Scalar.Core
++public import Aeneas.Std.Scalar.Elab
++public section
++
++namespace Aeneas.Std
++
++open Result Error ScalarElab
++
++/-!
++# Checked Shl
++
++Checked shift left: computes `self << rhs`, returning `none` if `rhs >= BITS`.
++-/
++
++@[expose] def UScalar.checked_shl {ty} (x : UScalar ty) (s : U32) : Option (UScalar ty) :=
++  if s.val < ty.numBits then some ⟨x.bv.shiftLeft s.val⟩ else none
++
++@[expose] def IScalar.checked_shl {ty} (x : IScalar ty) (s : U32) : Option (IScalar ty) :=
++  if s.val < ty.numBits then some ⟨x.bv.shiftLeft s.val⟩ else none
++
++uscalar @[expose, step_pure_def]
++def «%S».checked_shl (x : «%S») (s : U32) : Option «%S» := @UScalar.checked_shl UScalarTy.«%S» x s
++
++iscalar @[expose, step_pure_def]
++def «%S».checked_shl (x : «%S») (s : U32) : Option «%S» := @IScalar.checked_shl IScalarTy.«%S» x s
++
++uscalar @[expose, step_pure_def]
++def core.num.«%S».checked_shl : «%S» → U32 → Option «%S» := @UScalar.checked_shl UScalarTy.«%S»
++
++iscalar @[expose, step_pure_def]
++def core.num.«%S».checked_shl : «%S» → U32 → Option «%S» := @IScalar.checked_shl IScalarTy.«%S»
++
++attribute [rust_fun "core::num::{u8}::checked_shl" -canFail] core.num.U8.checked_shl
++attribute [rust_fun "core::num::{u16}::checked_shl" -canFail] core.num.U16.checked_shl
++attribute [rust_fun "core::num::{u32}::checked_shl" -canFail] core.num.U32.checked_shl
++attribute [rust_fun "core::num::{u64}::checked_shl" -canFail] core.num.U64.checked_shl
++attribute [rust_fun "core::num::{u128}::checked_shl" -canFail] core.num.U128.checked_shl
++attribute [rust_fun "core::num::{usize}::checked_shl" -canFail] core.num.Usize.checked_shl
++
++attribute [rust_fun "core::num::{i8}::checked_shl" -canFail] core.num.I8.checked_shl
++attribute [rust_fun "core::num::{i16}::checked_shl" -canFail] core.num.I16.checked_shl
++attribute [rust_fun "core::num::{i32}::checked_shl" -canFail] core.num.I32.checked_shl
++attribute [rust_fun "core::num::{i64}::checked_shl" -canFail] core.num.I64.checked_shl
++attribute [rust_fun "core::num::{i128}::checked_shl" -canFail] core.num.I128.checked_shl
++attribute [rust_fun "core::num::{isize}::checked_shl" -canFail] core.num.Isize.checked_shl
++
++theorem UScalar.checked_shl_spec {ty} (x : UScalar ty) (s : U32) :
++    match UScalar.checked_shl x s with
++    | some z => s.val < ty.numBits ∧ z.bv = x.bv.shiftLeft s.val
++    | none => ty.numBits ≤ s.val := by
++  by_cases h : s.val < ty.numBits
++  · simp [UScalar.checked_shl, h]
++  · simp [UScalar.checked_shl, h]; omega
++
++theorem IScalar.checked_shl_spec {ty} (x : IScalar ty) (s : U32) :
++    match IScalar.checked_shl x s with
++    | some z => s.val < ty.numBits ∧ z.bv = x.bv.shiftLeft s.val
++    | none => ty.numBits ≤ s.val := by
++  by_cases h : s.val < ty.numBits
++  · simp [IScalar.checked_shl, h]
++  · simp [IScalar.checked_shl, h]; omega
++
++example : core.num.U8.checked_shl (U8.ofNat 1) (U32.ofNat 7) = some (U8.ofNat 128) := by decide
++example : core.num.U8.checked_shl (U8.ofNat 1) (U32.ofNat 8) = none := by decide
++
++end Aeneas.Std
+diff --git a/backends/lean/Aeneas/Std/Scalar/CheckedOps/Shr.lean b/backends/lean/Aeneas/Std/Scalar/CheckedOps/Shr.lean
+new file mode 100644
+index 00000000..9bcd01f1
+--- /dev/null
++++ b/backends/lean/Aeneas/Std/Scalar/CheckedOps/Shr.lean
+@@ -0,0 +1,68 @@
++module
++public import Aeneas.Std.Scalar.Core
++public import Aeneas.Std.Scalar.Elab
++public section
++
++namespace Aeneas.Std
++
++open Result Error ScalarElab
++
++/-!
++# Checked Shr
++
++Checked shift right: computes `self >> rhs`, returning `none` if `rhs >= BITS`.
++For unsigned types this is a logical shift; for signed types an arithmetic shift.
++-/
++
++@[expose] def UScalar.checked_shr {ty} (x : UScalar ty) (s : U32) : Option (UScalar ty) :=
++  if s.val < ty.numBits then some ⟨x.bv.ushiftRight s.val⟩ else none
++
++@[expose] def IScalar.checked_shr {ty} (x : IScalar ty) (s : U32) : Option (IScalar ty) :=
++  if s.val < ty.numBits then some ⟨x.bv.sshiftRight s.val⟩ else none
++
++uscalar @[expose, step_pure_def]
++def «%S».checked_shr (x : «%S») (s : U32) : Option «%S» := @UScalar.checked_shr UScalarTy.«%S» x s
++
++iscalar @[expose, step_pure_def]
++def «%S».checked_shr (x : «%S») (s : U32) : Option «%S» := @IScalar.checked_shr IScalarTy.«%S» x s
++
++uscalar @[expose, step_pure_def]
++def core.num.«%S».checked_shr : «%S» → U32 → Option «%S» := @UScalar.checked_shr UScalarTy.«%S»
++
++iscalar @[expose, step_pure_def]
++def core.num.«%S».checked_shr : «%S» → U32 → Option «%S» := @IScalar.checked_shr IScalarTy.«%S»
++
++attribute [rust_fun "core::num::{u8}::checked_shr" -canFail] core.num.U8.checked_shr
++attribute [rust_fun "core::num::{u16}::checked_shr" -canFail] core.num.U16.checked_shr
++attribute [rust_fun "core::num::{u32}::checked_shr" -canFail] core.num.U32.checked_shr
++attribute [rust_fun "core::num::{u64}::checked_shr" -canFail] core.num.U64.checked_shr
++attribute [rust_fun "core::num::{u128}::checked_shr" -canFail] core.num.U128.checked_shr
++attribute [rust_fun "core::num::{usize}::checked_shr" -canFail] core.num.Usize.checked_shr
++
++attribute [rust_fun "core::num::{i8}::checked_shr" -canFail] core.num.I8.checked_shr
++attribute [rust_fun "core::num::{i16}::checked_shr" -canFail] core.num.I16.checked_shr
++attribute [rust_fun "core::num::{i32}::checked_shr" -canFail] core.num.I32.checked_shr
++attribute [rust_fun "core::num::{i64}::checked_shr" -canFail] core.num.I64.checked_shr
++attribute [rust_fun "core::num::{i128}::checked_shr" -canFail] core.num.I128.checked_shr
++attribute [rust_fun "core::num::{isize}::checked_shr" -canFail] core.num.Isize.checked_shr
++
++theorem UScalar.checked_shr_spec {ty} (x : UScalar ty) (s : U32) :
++    match UScalar.checked_shr x s with
++    | some z => s.val < ty.numBits ∧ z.bv = x.bv.ushiftRight s.val
++    | none => ty.numBits ≤ s.val := by
++  by_cases h : s.val < ty.numBits
++  · simp [UScalar.checked_shr, h]
++  · simp [UScalar.checked_shr, h]; omega
++
++theorem IScalar.checked_shr_spec {ty} (x : IScalar ty) (s : U32) :
++    match IScalar.checked_shr x s with
++    | some z => s.val < ty.numBits ∧ z.bv = x.bv.sshiftRight s.val
++    | none => ty.numBits ≤ s.val := by
++  by_cases h : s.val < ty.numBits
++  · simp [IScalar.checked_shr, h]
++  · simp [IScalar.checked_shr, h]; omega
++
++example : core.num.U8.checked_shr (U8.ofNat 128) (U32.ofNat 7) = some (U8.ofNat 1) := by decide
++example : core.num.U8.checked_shr (U8.ofNat 128) (U32.ofNat 8) = none := by decide
++
++end Aeneas.Std
 diff --git a/backends/lean/Aeneas/Std/Scalar/CoreConvertNum.lean b/backends/lean/Aeneas/Std/Scalar/CoreConvertNum.lean
 index 91b4d1d7..948f4b5b 100644
 --- a/backends/lean/Aeneas/Std/Scalar/CoreConvertNum.lean
@@ -326,6 +1864,131 @@ index 91b4d1d7..948f4b5b 100644
  
  end Std
  
+diff --git a/backends/lean/Aeneas/Std/Scalar/DivCeil.lean b/backends/lean/Aeneas/Std/Scalar/DivCeil.lean
+index 9d9f5e40..ac50fc90 100644
+--- a/backends/lean/Aeneas/Std/Scalar/DivCeil.lean
++++ b/backends/lean/Aeneas/Std/Scalar/DivCeil.lean
+@@ -84,4 +84,120 @@ theorem core.num.«%S».div_ceil.spec_bounds (x y : «%S») (hy : y.val ≠ 0) :
+       x.val ≤ z.val * y.val ∧ z.val * y.val < x.val + y.val ⦄ :=
+   UScalar.div_ceil.spec_bounds x y hy
+ 
++/-! ## `{u8,u16,...}::next_multiple_of`
++
++Rust defines `next_multiple_of` on unsigned integers
++(<https://doc.rust-lang.org/std/primitive.usize.html#method.next_multiple_of>).
++It panics when `rhs == 0` or when the smallest multiple of `rhs` greater than or equal to `self`
++overflows the type. -/
++
++@[expose] def UScalar.next_multiple_of {ty : UScalarTy} (x y : UScalar ty) : Result (UScalar ty) :=
++  if y.val = 0 then fail divisionByZero
++  else
++    let rem := x.val % y.val
++    if rem = 0 then ok x
++    else
++      let res := x.val + (y.val - rem)
++      if h : res < 2 ^ ty.numBits then
++        ok (UScalar.ofNatCore res h)
++      else fail integerOverflow
++
++@[expose, rust_fun "core::num::{u8}::next_multiple_of"]
++def core.num.U8.next_multiple_of (x y : U8) : Result U8 := UScalar.next_multiple_of x y
++
++@[expose, rust_fun "core::num::{u16}::next_multiple_of"]
++def core.num.U16.next_multiple_of (x y : U16) : Result U16 := UScalar.next_multiple_of x y
++
++@[expose, rust_fun "core::num::{u32}::next_multiple_of"]
++def core.num.U32.next_multiple_of (x y : U32) : Result U32 := UScalar.next_multiple_of x y
++
++@[expose, rust_fun "core::num::{u64}::next_multiple_of"]
++def core.num.U64.next_multiple_of (x y : U64) : Result U64 := UScalar.next_multiple_of x y
++
++@[expose, rust_fun "core::num::{u128}::next_multiple_of"]
++def core.num.U128.next_multiple_of (x y : U128) : Result U128 := UScalar.next_multiple_of x y
++
++@[expose, rust_fun "core::num::{usize}::next_multiple_of"]
++def core.num.Usize.next_multiple_of (x y : Usize) : Result Usize := UScalar.next_multiple_of x y
++
++theorem UScalar.next_multiple_of_zero {ty : UScalarTy} (x y : UScalar ty) (hy : y.val = 0) :
++    UScalar.next_multiple_of x y = fail divisionByZero := by
++  simp [UScalar.next_multiple_of, hy]
++
++theorem UScalar.next_multiple_of.spec {ty : UScalarTy} (x y : UScalar ty)
++    (hy : y.val ≠ 0)
++    (hbound : (x.val ⌈/⌉ y.val) * y.val ≤ UScalar.max ty) :
++    UScalar.next_multiple_of x y ⦃ (z : UScalar ty) =>
++      z.val = (x.val ⌈/⌉ y.val) * y.val ∧ x.val ≤ z.val ∧ z.val < x.val + y.val ∧ y.val ∣ z.val ⦄ := by
++  have hypos : 0 < y.val := Nat.pos_of_ne_zero hy
++  have hceil := ceilDiv_bounds x.val hypos
++  have hlt : (x.val ⌈/⌉ y.val) * y.val < 2 ^ ty.numBits := by
++    simp only [UScalar.max] at hbound
++    have hpow : 0 < 2 ^ ty.numBits := Nat.two_pow_pos _
++    omega
++  have hdiv_eq : (if x.val % y.val = 0 then x.val else x.val + (y.val - x.val % y.val)) =
++      (x.val ⌈/⌉ y.val) * y.val := by
++    split
++    · next hrem =>
++      have h1 : x.val = (x.val / y.val) * y.val := by
++        have := Nat.div_add_mod x.val y.val
++        rw [hrem, Nat.add_zero, Nat.mul_comm] at this
++        exact this.symm
++      have hle : x.val / y.val * y.val ≤ x.val ⌈/⌉ y.val * y.val := by omega
++      have hlt2 : x.val ⌈/⌉ y.val * y.val < (x.val / y.val + 1) * y.val := by
++        rw [Nat.add_mul, Nat.one_mul]; omega
++      have hq : x.val ⌈/⌉ y.val = x.val / y.val := by
++        have hq1 : x.val / y.val ≤ x.val ⌈/⌉ y.val := Nat.le_of_mul_le_mul_right hle hypos
++        have hq2 : x.val ⌈/⌉ y.val < x.val / y.val + 1 := Nat.lt_of_mul_lt_mul_right hlt2
++        omega
++      rw [hq, ← h1]
++    · next hrem =>
++      have hmodlt : x.val % y.val < y.val := Nat.mod_lt x.val hypos
++      have h1 : x.val + (y.val - x.val % y.val) = (x.val / y.val + 1) * y.val := by
++        have := Nat.div_add_mod x.val y.val
++        rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm y.val (x.val / y.val)] at *
++        omega
++      have h2 : (x.val / y.val) * y.val < x.val := by
++        have := Nat.div_add_mod x.val y.val
++        rw [Nat.mul_comm] at this
++        omega
++      have hq1 : x.val / y.val < x.val ⌈/⌉ y.val := by
++        by_contra hle
++        have : x.val ⌈/⌉ y.val * y.val ≤ (x.val / y.val) * y.val :=
++          Nat.mul_le_mul_right y.val (Nat.not_lt.mp hle)
++        omega
++      have hq2 : x.val ⌈/⌉ y.val ≤ x.val / y.val + 1 := by
++        have hlt2 : x.val ⌈/⌉ y.val * y.val < (x.val / y.val + 2) * y.val := by
++          have := Nat.div_add_mod x.val y.val
++          rw [Nat.add_mul, Nat.mul_comm y.val (x.val / y.val)] at *
++          omega
++        have := Nat.lt_of_mul_lt_mul_right hlt2
++        omega
++      have hq : x.val ⌈/⌉ y.val = x.val / y.val + 1 := by omega
++      rw [hq, ← h1]
++  unfold UScalar.next_multiple_of
++  simp only [hy, ↓reduceIte]
++  split
++  · next hrem =>
++    simp only [hrem, ↓reduceIte] at hdiv_eq
++    simp only [WP.spec_ok, ← hdiv_eq]
++    exact ⟨trivial, Nat.le_refl _, by omega, Nat.dvd_of_mod_eq_zero hrem⟩
++  · next hrem =>
++    simp only [hrem, ↓reduceIte] at hdiv_eq
++    simp only [hdiv_eq, hlt, ↓reduceDIte, WP.spec_ok, UScalar.ofNatCore_val_eq]
++    exact ⟨trivial, hceil.1, hceil.2, Nat.dvd_mul_left y.val (x.val ⌈/⌉ y.val)⟩
++
++uscalar
++@[step]
++theorem core.num.«%S».next_multiple_of.spec (x y : «%S»)
++    (hy : y.val ≠ 0) (hbound : (x.val ⌈/⌉ y.val) * y.val ≤ UScalar.max UScalarTy.«%S») :
++    core.num.«%S».next_multiple_of x y ⦃ (z : «%S») =>
++      z.val = (x.val ⌈/⌉ y.val) * y.val ∧ x.val ≤ z.val ∧ z.val < x.val + y.val ∧ y.val ∣ z.val ⦄ :=
++  UScalar.next_multiple_of.spec x y hy hbound
++
++example : core.num.U32.next_multiple_of (U32.ofNat 16) (U32.ofNat 8) = ok (U32.ofNat 16) := by
++  simp [core.num.U32.next_multiple_of, UScalar.next_multiple_of]
++example : core.num.U32.next_multiple_of (U32.ofNat 23) (U32.ofNat 8) = ok (U32.ofNat 24) := by
++  simp [core.num.U32.next_multiple_of, UScalar.next_multiple_of, UScalar.ofNatCore, U32.ofNat, UScalar.ofNat, UScalar.val]
++
+ end Aeneas.Std
 diff --git a/backends/lean/Aeneas/Std/Scalar/Fmt.lean b/backends/lean/Aeneas/Std/Scalar/Fmt.lean
 index 90d14f0f..3751295c 100644
 --- a/backends/lean/Aeneas/Std/Scalar/Fmt.lean
@@ -410,6 +2073,564 @@ index fad4eed0..d45f9cda 100644
 +  exact Nat.mod_eq_of_lt (by omega)
 +
  end Aeneas.Std
+diff --git a/backends/lean/Aeneas/Std/Slice.lean b/backends/lean/Aeneas/Std/Slice.lean
+index 5737e084..69ef4dfe 100644
+--- a/backends/lean/Aeneas/Std/Slice.lean
++++ b/backends/lean/Aeneas/Std/Slice.lean
+@@ -1090,4 +1090,279 @@ theorem core.slice.Slice.fill.spec {T : Type _} (cloneInst : core.clone.Clone T)
+       exact hl' i h1
+   simp [hrep, Slice.length]
+ 
++-- ============================================================================
++-- Slice head / tail / checked-split accessors
++-- ============================================================================
++
++@[expose, rust_fun "core::slice::{[@T]}::first"]
++def core.slice.Slice.first {T : Type _} (s : Slice T) : Result (Option T) :=
++  ok s.val.head?
++
++@[step]
++theorem core.slice.Slice.first.spec {T : Type _} (s : Slice T) :
++    core.slice.Slice.first s ⦃ o =>
++      o = s.val.head? ∧ (s.length = 0 → o = none) ∧
++      (∀ (h : 0 < s.length), o = some s.val[0]) ⦄ := by
++  simp only [core.slice.Slice.first, spec_ok, Slice.length]
++  refine ⟨trivial, ?_, ?_⟩
++  · intro h0; simp [List.eq_nil_of_length_eq_zero h0]
++  · intro hpos
++    rw [List.head?_eq_getElem?, List.getElem?_eq_getElem hpos]
++
++@[expose, rust_fun "core::slice::{[@T]}::first_mut"]
++def core.slice.Slice.first_mut {T : Type _} (s : Slice T) :
++    Result ((Option T) × (Option T → Slice T)) :=
++  match h : s.val with
++  | [] => ok (none, fun _ => s)
++  | x :: xs =>
++    let back (o : Option T) : Slice T :=
++      match o with
++      | some x' => .from (x' :: xs) (by have := s.property; simp [h] at this; exact this)
++      | none => s
++    ok (some x, back)
++
++@[step]
++theorem core.slice.Slice.first_mut.spec {T : Type _} (s : Slice T) :
++    core.slice.Slice.first_mut s ⦃ o back =>
++      o = s.val.head? ∧
++      (∀ x', (h : 0 < s.length) → (back (some x')).val = x' :: s.val.tail) ⦄ := by
++  unfold core.slice.Slice.first_mut
++  split <;> simp_all [Slice.length]
++
++@[expose, rust_fun "core::slice::{[@T]}::last"]
++def core.slice.Slice.last {T : Type _} (s : Slice T) : Result (Option T) :=
++  ok s.val.getLast?
++
++@[step]
++theorem core.slice.Slice.last.spec {T : Type _} (s : Slice T) :
++    core.slice.Slice.last s ⦃ o => o = s.val.getLast? ⦄ := by
++  simp [core.slice.Slice.last]
++
++@[expose, rust_fun "core::slice::{[@T]}::last_mut"]
++def core.slice.Slice.last_mut {T : Type _} (s : Slice T) :
++    Result ((Option T) × (Option T → Slice T)) :=
++  if h : s.val = [] then
++    ok (none, fun _ => s)
++  else
++    let x := s.val.getLast h
++    let init := s.val.dropLast
++    let back (o : Option T) : Slice T :=
++      match o with
++      | some x' =>
++        .from (init ++ [x']) (by
++          have hs := s.property
++          have hlen : init.length + 1 = s.val.length := by
++            simp only [init, List.length_dropLast]
++            have : 0 < s.val.length := List.length_pos_iff.mpr h
++            omega
++          simp [hlen, hs])
++      | none => s
++    ok (some x, back)
++
++@[step]
++theorem core.slice.Slice.last_mut.spec {T : Type _} (s : Slice T) :
++    core.slice.Slice.last_mut s ⦃ o back =>
++      o = s.val.getLast? ∧
++      (∀ x', s.val ≠ [] → (back (some x')).val = s.val.dropLast ++ [x']) ⦄ := by
++  unfold core.slice.Slice.last_mut
++  split
++  · next h => simp [h]
++  · next h => simp [List.getLast?_eq_some_getLast h, h]
++
++@[expose, rust_fun "core::slice::{[@T]}::split_first"]
++def core.slice.Slice.split_first {T : Type _} (s : Slice T) :
++    Result (Option (T × Slice T)) :=
++  match h : s.val with
++  | [] => ok none
++  | x :: xs =>
++    ok (some (x, .from xs (by have := s.property; simp [h] at this; omega)))
++
++@[step]
++theorem core.slice.Slice.split_first.spec {T : Type _} (s : Slice T) :
++    core.slice.Slice.split_first s ⦃ o =>
++      match s.val with
++      | [] => o = none
++      | x :: xs => ∃ rest, o = some (x, rest) ∧ rest.val = xs ⦄ := by
++  unfold core.slice.Slice.split_first
++  split <;> simp_all
++
++@[expose, rust_fun "core::slice::{[@T]}::split_first_mut"]
++def core.slice.Slice.split_first_mut {T : Type _} (s : Slice T) :
++    Result ((Option (T × Slice T)) × (Option (T × Slice T) → Slice T)) :=
++  match h : s.val with
++  | [] => ok (none, fun _ => s)
++  | x :: xs =>
++    let tail : Slice T := .from xs (by have := s.property; simp [h] at this; omega)
++    let back (o : Option (T × Slice T)) : Slice T :=
++      match o with
++      | some (x', xs') =>
++        if hlen : xs'.length = xs.length then
++          .from (x' :: xs'.val) (by have := s.property; simp [h, Slice.length] at *; omega)
++        else s
++      | none => s
++    ok (some (x, tail), back)
++
++@[step]
++theorem core.slice.Slice.split_first_mut.spec {T : Type _} (s : Slice T) :
++    core.slice.Slice.split_first_mut s ⦃ o back =>
++      match s.val with
++      | [] => o = none
++      | x :: xs =>
++        ∃ rest, o = some (x, rest) ∧ rest.val = xs ∧
++        ∀ x' xs', xs'.length = xs.length → (back (some (x', xs'))).val = x' :: xs'.val ⦄ := by
++  unfold core.slice.Slice.split_first_mut
++  split
++  · simp_all
++  · next x xs h =>
++    simp only [h, spec_ok]
++    refine ⟨.from xs (by have := s.property; simp [h] at this; omega), rfl, by simp, ?_⟩
++    intro x' xs' hlen
++    simp [hlen]
++
++/-- Rust `split_last(&self) -> Option<(&T, &[T])>`: last element first, prefix slice second. -/
++@[expose, rust_fun "core::slice::{[@T]}::split_last"]
++def core.slice.Slice.split_last {T : Type _} (s : Slice T) :
++    Result (Option (T × Slice T)) :=
++  if h : s.val = [] then
++    ok none
++  else
++    let lastElem := s.val.getLast h
++    let init : Slice T := .from s.val.dropLast (by
++      have := s.property
++      simp only [List.length_dropLast]
++      omega)
++    ok (some (lastElem, init))
++
++@[step]
++theorem core.slice.Slice.split_last.spec {T : Type _} (s : Slice T) :
++    core.slice.Slice.split_last s ⦃ o =>
++      if h : s.val = [] then o = none
++      else ∃ init, o = some (s.val.getLast h, init) ∧ init.val = s.val.dropLast ⦄ := by
++  unfold core.slice.Slice.split_last
++  split
++  · simp
++  · simp
++
++/-- Rust `split_last_mut(&mut self) -> Option<(&mut T, &mut [T])>`. -/
++@[expose, rust_fun "core::slice::{[@T]}::split_last_mut"]
++def core.slice.Slice.split_last_mut {T : Type _} (s : Slice T) :
++    Result ((Option (T × Slice T)) × (Option (T × Slice T) → Slice T)) :=
++  if h : s.val = [] then
++    ok (none, fun _ => s)
++  else
++    let lastElem := s.val.getLast h
++    let initList := s.val.dropLast
++    let init : Slice T := .from initList (by
++      have := s.property
++      simp only [initList, List.length_dropLast]
++      omega)
++    let back (o : Option (T × Slice T)) : Slice T :=
++      match o with
++      | some (x', init') =>
++        if hlen : init'.length = initList.length then
++          .from (init'.val ++ [x']) (by
++            have hs := s.property
++            have hpos : 0 < s.val.length := List.length_pos_iff.mpr h
++            simp only [initList, Slice.length, List.length_dropLast] at hlen
++            simp [hlen]; omega)
++        else s
++      | none => s
++    ok (some (lastElem, init), back)
++
++@[step]
++theorem core.slice.Slice.split_last_mut.spec {T : Type _} (s : Slice T) :
++    core.slice.Slice.split_last_mut s ⦃ o back =>
++      if h : s.val = [] then o = none
++      else
++        ∃ init, o = some (s.val.getLast h, init) ∧ init.val = s.val.dropLast ∧
++        ∀ x' init', init'.length = s.val.dropLast.length →
++          (back (some (x', init'))).val = init'.val ++ [x'] ⦄ := by
++  unfold core.slice.Slice.split_last_mut
++  split
++  · simp
++  · next h =>
++    simp only [spec_ok]
++    refine ⟨.from s.val.dropLast (by have := s.property; simp; omega), rfl, by simp, ?_⟩
++    intro x' init' hlen
++    simp [hlen]
++
++@[expose, rust_fun "core::slice::{[@T]}::split_at_checked"]
++def core.slice.Slice.split_at_checked {T : Type _} (s : Slice T) (n : Usize) :
++    Result (Option (Slice T × Slice T)) :=
++  if h0 : n ≤ s.length then
++    let s0 : Slice T := .from (s.val.take n.val) (by scalar_tac)
++    let s1 : Slice T := .from (s.val.drop n.val) (by scalar_tac)
++    ok (some (s0, s1))
++  else ok none
++
++@[step]
++theorem core.slice.Slice.split_at_checked.spec {T : Type _} (s : Slice T) (n : Usize) :
++    core.slice.Slice.split_at_checked s n ⦃ o =>
++      if n ≤ s.length then
++        ∃ s0 s1, o = some (s0, s1) ∧
++          s0.length = n.val ∧ s1.length = s.length - n.val ∧
++          s0.val = s.val.take n.val ∧ s1.val = s.val.drop n.val
++      else o = none ⦄ := by
++  unfold core.slice.Slice.split_at_checked
++  split
++  · next h =>
++    simp only [spec_ok]
++    refine ⟨.from (s.val.take n.val) (by scalar_tac), .from (s.val.drop n.val) (by scalar_tac),
++      rfl, ?_, ?_, by simp, by simp⟩
++    · simp [Slice.length]; omega
++    · simp [Slice.length]
++  · next h => simp
++
++@[expose, rust_fun "core::slice::{[@T]}::split_at_mut_checked"]
++def core.slice.Slice.split_at_mut_checked {T : Type _} (s : Slice T) (n : Usize) :
++    Result ((Option (Slice T × Slice T)) × (Option (Slice T × Slice T) → Slice T)) :=
++  if h0 : n ≤ s.length then
++    let s0List := s.val.take n.val
++    let s1List := s.val.drop n.val
++    let s0 : Slice T := .from s0List (by scalar_tac)
++    let s1 : Slice T := .from s1List (by scalar_tac)
++    let back (o : Option (Slice T × Slice T)) : Slice T :=
++      match o with
++      | some (s0', s1') =>
++        if h1 : s0'.length = s0.length ∧ s1'.length = s1.length then
++          .from (s0'.val ++ s1'.val) (by
++            have hs := s.property
++            simp only [s0, s1, s0List, s1List, Slice.length] at h1
++            simp [List.length_append, h1.1, h1.2]
++            omega)
++        else s
++      | none => s
++    ok (some (s0, s1), back)
++  else ok (none, fun _ => s)
++
++@[step]
++theorem core.slice.Slice.split_at_mut_checked.spec {T : Type _} (s : Slice T) (n : Usize) :
++    core.slice.Slice.split_at_mut_checked s n ⦃ o back =>
++      if n ≤ s.length then
++        ∃ s0 s1, o = some (s0, s1) ∧
++          s0.length = n.val ∧ s1.length = s.length - n.val ∧
++          s0.val = s.val.take n.val ∧ s1.val = s.val.drop n.val ∧
++          ∀ s0' s1', s0'.length = n.val → s1'.length = s.length - n.val →
++            (back (some (s0', s1'))).val = s0'.val ++ s1'.val
++      else o = none ⦄ := by
++  unfold core.slice.Slice.split_at_mut_checked
++  split
++  · next h =>
++    simp only [spec_ok]
++    refine ⟨.from (s.val.take n.val) (by scalar_tac), .from (s.val.drop n.val) (by scalar_tac),
++      rfl, ?_, ?_, by simp, by simp, ?_⟩
++    · simp [Slice.length]; omega
++    · simp [Slice.length]
++    · intro s0' s1' h0' h1'
++      have h' : n.val ≤ s.val.length := h
++      simp [h0', h1', Slice.length, h']
++  · next h => simp
++
++example : core.slice.Slice.first (Slice.from [10, 20, 30] (by scalar_tac)) = ok (some 10) := by
++  simp [core.slice.Slice.first]
++example : core.slice.Slice.last (Slice.from [10, 20, 30] (by scalar_tac)) = ok (some 30) := by
++  simp [core.slice.Slice.last]
++example : core.slice.Slice.split_at_checked (Slice.from [1, 2, 3] (by scalar_tac)) (Usize.ofNat 5) = ok none := by
++  simp [core.slice.Slice.split_at_checked, Slice.length]
++
+ end Aeneas.Std
+diff --git a/backends/lean/Aeneas/Std/SliceIter.lean b/backends/lean/Aeneas/Std/SliceIter.lean
+index 2f9511f4..70ba9ce6 100644
+--- a/backends/lean/Aeneas/Std/SliceIter.lean
++++ b/backends/lean/Aeneas/Std/SliceIter.lean
+@@ -545,6 +545,269 @@ theorem iter.IterMut.loop_updateBody.spec {T : Type _} [Inhabited T]
+   exact iter.IterMut.loop_updateBody.spec_gen g P it.slice hg it _
+     ⟨rfl, by simp [hi], fun it' hl => ⟨hl, by simp [hi], fun _ _ _ => rfl⟩⟩
+ 
++-- ============================================================================
++-- DoubleEndedIterator for core::slice::iter::Iter
++-- ============================================================================
++
++@[reducible, rust_trait_impl
++  "core::iter::traits::double_ended::DoubleEndedIterator<core::slice::iter::Iter<'a, @T>, &'_ @T>"]
++def iter.Iter.Insts.CoreIterTraitsDouble_endedDoubleEndedIteratorSharedT
++    (T : Type _) :
++    core.iter.traits.double_ended.DoubleEndedIterator (core.slice.iter.Iter T) T := {
++  iteratorInst := core.iter.traits.iterator.IteratorSliceIter T
++  next_back := core.slice.iter.IteratorSliceIter.next_back
++}
++
++-- ============================================================================
++-- IntoIterator for mutable slice references: &mut [T] → IterMut<T>
++-- ============================================================================
++
++@[rust_fun
++  "core::slice::iter::{core::iter::traits::collect::IntoIterator<&'a mut [@T], &'a mut @T, core::slice::iter::IterMut<'a, @T>>}::into_iter"]
++def MutSlice.Insts.CoreIterTraitsCollectIntoIteratorMutIterMut.into_iter
++    {T : Type _} (s : Slice T) :
++    Result ((core.slice.iter.IterMut T) × (core.slice.iter.IterMut T → Slice T)) :=
++  ok ({ slice := s, i := 0 }, fun it => it.slice)
++
++-- ============================================================================
++-- DoubleEndedIterator for ChunksExact
++-- ============================================================================
++
++@[rust_fun
++  "core::slice::iter::{core::iter::traits::double_ended::DoubleEndedIterator<core::slice::iter::ChunksExact<'a, @T>, &'a [@T]>}::next_back"]
++def iter.ChunksExact.Insts.CoreIterTraitsDoubleEndedIterator.next_back
++    {T : Type _} (self : core.slice.iter.ChunksExact T) :
++    Result ((Option (Slice T)) × (core.slice.iter.ChunksExact T)) :=
++  if h : self.chunks = [] then
++    ok (none, self)
++  else
++    ok (some (self.chunks.getLast h), { chunks := self.chunks.dropLast, remainder := self.remainder })
++
++@[reducible, rust_trait_impl
++  "core::iter::traits::double_ended::DoubleEndedIterator<core::slice::iter::ChunksExact<'a, @T>, &'a [@T]>"]
++def iter.ChunksExact.Insts.CoreIterTraitsDoubleEndedIterator
++    (T : Type _) :
++    core.iter.traits.double_ended.DoubleEndedIterator (core.slice.iter.ChunksExact T) (Slice T) := {
++  iteratorInst := core.iter.traits.iterator.IteratorChunksExact T
++  next_back := iter.ChunksExact.Insts.CoreIterTraitsDoubleEndedIterator.next_back
++}
++
++-- ============================================================================
++-- Chunks<'a, T> (<[T]>::chunks)
++-- ============================================================================
++
++@[rust_type "core::slice::iter::Chunks" (body := .opaque)]
++structure iter.Chunks (T : Type _) where
++  chunks : List (Slice T)
++
++def List.toChunks {α : Type _} (n : Nat) (hn : 0 < n) (l : List α) : List (List α) :=
++  if l = [] then []
++  else l.take n :: List.toChunks n hn (l.drop n)
++termination_by l.length
++decreasing_by
++  have hpos : 0 < l.length := List.length_pos_iff.mpr ‹l ≠ []›
++  simp [List.length_drop]; omega
++
++theorem List.toChunks_chunk_length {α : Type _} {n : Nat} (hn : 0 < n) (l : List α) :
++    ∀ c ∈ List.toChunks n hn l, c.length ≤ n := by
++  cases l with
++  | nil =>
++    unfold List.toChunks
++    simp
++  | cons hd tl =>
++    unfold List.toChunks
++    simp only [List.cons_ne_nil, ↓reduceIte, List.mem_cons]
++    intro c hc
++    rcases hc with rfl | hc
++    · simp [List.length_take]
++    · exact List.toChunks_chunk_length hn ((hd :: tl).drop n) c hc
++termination_by l.length
++decreasing_by
++  simp only [List.length_drop, List.length_cons]
++  omega
++
++@[rust_fun "core::slice::{[@T]}::chunks"]
++def Slice.chunks {T : Type _} (s : Slice T) (chunk_size : Usize) :
++    Result (core.slice.iter.Chunks T) :=
++  if hcs : chunk_size.val > 0 then
++    let raw := List.toChunks chunk_size.val hcs s.val
++    let sliceChunks := raw.attach.map fun ⟨c, hc⟩ => .from c (by
++      have := List.toChunks_chunk_length hcs s.val c hc
++      scalar_tac)
++    ok { chunks := sliceChunks }
++  else fail .panic
++
++@[rust_fun
++  "core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::Chunks<'a, @T>, &'a [@T]>}::next"]
++def iter.IteratorChunks.next {T : Type _} (self : core.slice.iter.Chunks T) :
++    Result ((Option (Slice T)) × (core.slice.iter.Chunks T)) :=
++  match self.chunks with
++  | [] => ok (none, self)
++  | chunk :: chunks => ok (some chunk, { chunks })
++
++@[reducible, rust_trait_impl
++  "core::iter::traits::iterator::Iterator<core::slice::iter::Chunks<'a, @T>, &'a [@T]>"]
++impl_def _root_.Aeneas.Std.core.iter.traits.iterator.IteratorChunks (T : Type _) :
++    core.iter.traits.iterator.Iterator (core.slice.iter.Chunks T) (Slice T) := {
++  next := core.slice.iter.IteratorChunks.next
++  step_by := core.iter.traits.iterator.Iterator.step_by.trait_default
++    (core.iter.traits.iterator.IteratorChunks T)
++  enumerate := core.iter.traits.iterator.Iterator.enumerate.trait_default
++    (core.iter.traits.iterator.IteratorChunks T)
++  take := core.iter.traits.iterator.Iterator.take.trait_default
++    (core.iter.traits.iterator.IteratorChunks T)
++}
++
++@[rust_fun
++  "core::slice::iter::{core::iter::traits::double_ended::DoubleEndedIterator<core::slice::iter::Chunks<'a, @T>, &'a [@T]>}::next_back"]
++def iter.Chunks.Insts.CoreIterTraitsDoubleEndedIterator.next_back
++    {T : Type _} (self : core.slice.iter.Chunks T) :
++    Result ((Option (Slice T)) × (core.slice.iter.Chunks T)) :=
++  if h : self.chunks = [] then
++    ok (none, self)
++  else
++    ok (some (self.chunks.getLast h), { chunks := self.chunks.dropLast })
++
++@[reducible, rust_trait_impl
++  "core::iter::traits::double_ended::DoubleEndedIterator<core::slice::iter::Chunks<'a, @T>, &'a [@T]>"]
++def iter.Chunks.Insts.CoreIterTraitsDoubleEndedIterator
++    (T : Type _) :
++    core.iter.traits.double_ended.DoubleEndedIterator (core.slice.iter.Chunks T) (Slice T) := {
++  iteratorInst := core.iter.traits.iterator.IteratorChunks T
++  next_back := iter.Chunks.Insts.CoreIterTraitsDoubleEndedIterator.next_back
++}
++
++-- ============================================================================
++-- ChunksMut<'a, T> (<[T]>::chunks_mut) and ChunksExactMut<'a, T> (<[T]>::chunks_exact_mut)
++-- ============================================================================
++
++@[rust_type "core::slice::iter::ChunksMut" (mutRegions := #[0]) (body := .opaque)]
++structure iter.ChunksMut (T : Type _) where
++  slice : Slice T
++  chunk_size : Nat
++  i : Nat := 0
++
++@[rust_fun "core::slice::{[@T]}::chunks_mut"]
++def Slice.chunks_mut {T : Type _} (s : Slice T) (chunk_size : Usize) :
++    Result ((core.slice.iter.ChunksMut T) × (core.slice.iter.ChunksMut T → Slice T)) :=
++  if chunk_size.val > 0 then
++    ok ({ slice := s, chunk_size := chunk_size.val, i := 0 }, fun it => it.slice)
++  else fail .panic
++
++@[rust_fun
++  "core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::ChunksMut<'a, @T>, &'a mut [@T]>}::next"]
++def iter.IteratorChunksMut.next {T : Type _} (self : core.slice.iter.ChunksMut T) :
++    Result ((Option (Slice T)) × (core.slice.iter.ChunksMut T) ×
++      ((core.slice.iter.ChunksMut T) → (Option (Slice T)) → (core.slice.iter.ChunksMut T))) :=
++  if self.i < self.slice.length then
++    let len := min self.chunk_size (self.slice.length - self.i)
++    let chunk : Slice T := .from ((self.slice.val.drop self.i).take len) (by
++      have := self.slice.property
++      simp only [List.length_take, List.length_drop]
++      omega)
++    let nextIt : core.slice.iter.ChunksMut T :=
++      { self with i := self.i + len }
++    let back (it' : core.slice.iter.ChunksMut T) (o' : Option (Slice T)) : core.slice.iter.ChunksMut T :=
++      match o' with
++      | some c' =>
++        if h : c'.length = len ∧ self.i + len ≤ it'.slice.length then
++          let newList := it'.slice.val.take self.i ++ c'.val ++ it'.slice.val.drop (self.i + len)
++          { it' with
++            slice := .from newList (by
++              have hs : it'.slice.val.length ≤ Usize.max := it'.slice.property
++              have h1 : c'.val.length = len := h.1
++              have h2 : self.i + len ≤ it'.slice.val.length := h.2
++              simp only [newList, List.length_append, List.length_take, List.length_drop]
++              omega) }
++        else it'
++      | none => it'
++    ok (some chunk, nextIt, back)
++  else
++    ok (none, self, fun it' _ => it')
++
++@[rust_type "core::slice::iter::ChunksExactMut" (mutRegions := #[0]) (body := .opaque)]
++structure iter.ChunksExactMut (T : Type _) where
++  slice : Slice T
++  chunk_size : Nat
++  i : Nat := 0
++
++@[rust_fun "core::slice::{[@T]}::chunks_exact_mut"]
++def Slice.chunks_exact_mut {T : Type _} (s : Slice T) (chunk_size : Usize) :
++    Result ((core.slice.iter.ChunksExactMut T) × (core.slice.iter.ChunksExactMut T → Slice T)) :=
++  if chunk_size.val > 0 then
++    ok ({ slice := s, chunk_size := chunk_size.val, i := 0 }, fun it => it.slice)
++  else fail .panic
++
++@[rust_fun
++  "core::slice::iter::{core::slice::iter::ChunksExactMut<'a, @T>}::into_remainder"]
++def iter.ChunksExactMut.into_remainder {T : Type _} (self : core.slice.iter.ChunksExactMut T) :
++    Result ((Slice T) × (Slice T → core.slice.iter.ChunksExactMut T)) :=
++  let remLen := self.slice.length % self.chunk_size
++  let remStart := self.slice.length - remLen
++  let rem : Slice T := .from (self.slice.val.drop remStart) (by
++    have := self.slice.property
++    simp only [List.length_drop]; omega)
++  let back (rem' : Slice T) : core.slice.iter.ChunksExactMut T :=
++    if h : rem'.length = remLen then
++      let newList := self.slice.val.take remStart ++ rem'.val
++      { self with
++        slice := .from newList (by
++          have hs : self.slice.val.length ≤ Usize.max := self.slice.property
++          have h1 : rem'.val.length = remLen := h
++          have hmod : remLen ≤ self.slice.val.length := Nat.mod_le _ _
++          simp only [newList, remStart, Slice.length, List.length_append, List.length_take]
++          omega) }
++    else self
++  ok (rem, back)
++
++@[rust_fun
++  "core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::ChunksExactMut<'a, @T>, &'a mut [@T]>}::next"]
++def iter.IteratorChunksExactMut.next {T : Type _} (self : core.slice.iter.ChunksExactMut T) :
++    Result ((Option (Slice T)) × (core.slice.iter.ChunksExactMut T) ×
++      ((core.slice.iter.ChunksExactMut T) → (Option (Slice T)) → (core.slice.iter.ChunksExactMut T))) :=
++  if self.i + self.chunk_size ≤ self.slice.length then
++    let chunk : Slice T := .from ((self.slice.val.drop self.i).take self.chunk_size) (by
++      have := self.slice.property
++      simp only [List.length_take, List.length_drop]
++      omega)
++    let nextIt : core.slice.iter.ChunksExactMut T :=
++      { self with i := self.i + self.chunk_size }
++    let back (it' : core.slice.iter.ChunksExactMut T) (o' : Option (Slice T)) :
++        core.slice.iter.ChunksExactMut T :=
++      match o' with
++      | some c' =>
++        if h : c'.length = self.chunk_size ∧ self.i + self.chunk_size ≤ it'.slice.length then
++          let newList :=
++            it'.slice.val.take self.i ++ c'.val ++ it'.slice.val.drop (self.i + self.chunk_size)
++          { it' with
++            slice := .from newList (by
++              have hs : it'.slice.val.length ≤ Usize.max := it'.slice.property
++              have h1 : c'.val.length = self.chunk_size := h.1
++              have h2 : self.i + self.chunk_size ≤ it'.slice.val.length := h.2
++              simp only [newList, List.length_append, List.length_take, List.length_drop]
++              omega) }
++        else it'
++      | none => it'
++    ok (some chunk, nextIt, back)
++  else
++    ok (none, self, fun it' _ => it')
++
++-- Smoke tests for new slice iterators & adapters
++example : List.toChunks 2 (by decide) [1, 2, 3, 4, 5] = [[1, 2], [3, 4], [5]] := by
++  unfold List.toChunks; simp only [List.cons_ne_nil, ↓reduceIte, List.take_succ_cons, List.take_zero, List.drop_succ_cons, List.drop_zero]
++  unfold List.toChunks; simp only [List.cons_ne_nil, ↓reduceIte, List.take_succ_cons, List.take_zero, List.drop_succ_cons, List.drop_zero]
++  unfold List.toChunks; simp only [List.cons_ne_nil, ↓reduceIte, List.take_succ_cons, List.drop_succ_cons, List.drop_nil, List.take_nil]
++  unfold List.toChunks; simp
++
++example :
++    (do
++      let cs : core.slice.iter.Chunks Nat :=
++        { chunks := [Slice.from [1, 2] (by scalar_tac), Slice.from [3, 4] (by scalar_tac), Slice.from [5] (by scalar_tac)] }
++      let (o1, cs1) ← iter.IteratorChunks.next cs
++      let (o2, _) ← iter.Chunks.Insts.CoreIterTraitsDoubleEndedIterator.next_back cs1
++      ok (o1.map (·.val), o2.map (·.val))) = ok (some [1, 2], some [5]) := by
++  simp [iter.IteratorChunks.next, iter.Chunks.Insts.CoreIterTraitsDoubleEndedIterator.next_back]
++
+ end core.slice
+ 
+ end Aeneas.Std
 diff --git a/src/extract/ExtractBuiltin.ml b/src/extract/ExtractBuiltin.ml
 index 8d959753..145ebfc9 100644
 --- a/src/extract/ExtractBuiltin.ml
@@ -423,10 +2644,10 @@ index 8d959753..145ebfc9 100644
                     (false, "wrapping_sub");
                     (false, "wrapping_mul");
 diff --git a/src/extract/ExtractBuiltinLean.ml b/src/extract/ExtractBuiltinLean.ml
-index f4a2d3b9..4b4433a5 100644
+index f4a2d3b9..b1da0667 100644
 --- a/src/extract/ExtractBuiltinLean.ml
 +++ b/src/extract/ExtractBuiltinLean.ml
-@@ -1,1854 +1,1100 @@
+@@ -1,1854 +1,1348 @@
  (** THIS FILE WAS AUTOMATICALLY GENERATED FROM LEAN: DO NOT MODIFY DIRECTLY *)
  open ExtractBuiltinCore
  
@@ -628,7 +2849,7 @@ index f4a2d3b9..4b4433a5 100644
 +  mk_type "alloc::string::String" "String";
 +  (* file: "Aeneas/Std/Alloc/Vec.lean", line: 30 *)
 +  mk_type "alloc::vec::Vec" "alloc.vec.Vec" ~kind:(KStruct [("slice", Some "slice")]);
-+  (* file: "Aeneas/Std/Alloc/Vec/IntoIter.lean", line: 11 *)
++  (* file: "Aeneas/Std/Alloc/Vec/IntoIter.lean", line: 12 *)
 +  mk_type "alloc::vec::into_iter::IntoIter" "alloc.vec.into_iter.IntoIter" ~keep_params:(Some [true; false]);
 +  (* file: "Aeneas/Std/Core/Alloc.lean", line: 8 *)
 +  mk_type "core::alloc::layout::Layout" "core.alloc.layout.Layout" ~kind:(KStruct [("size", Some "size"); ("align", Some "align")]);
@@ -644,12 +2865,20 @@ index f4a2d3b9..4b4433a5 100644
 +  mk_type "core::fmt::Formatter" "core.fmt.Formatter";
 +  (* file: "Aeneas/Std/Core/Fmt.lean", line: 52 *)
 +  mk_type "core::fmt::rt::Argument" "core.fmt.rt.Argument";
++  (* file: "Aeneas/Std/Core/Iter.lean", line: 1104 *)
++  mk_type "core::iter::adapters::chain::Chain" "core.iter.adapters.chain.Chain";
++  (* file: "Aeneas/Std/Core/Iter.lean", line: 1248 *)
++  mk_type "core::iter::adapters::cloned::Cloned" "core.iter.adapters.cloned.Cloned";
++  (* file: "Aeneas/Std/Core/Iter.lean", line: 1208 *)
++  mk_type "core::iter::adapters::copied::Copied" "core.iter.adapters.copied.Copied";
 +  (* file: "Aeneas/Std/Core/Iter.lean", line: 46 *)
 +  mk_type "core::iter::adapters::enumerate::Enumerate" "core.iter.adapters.enumerate.Enumerate" ~kind:(KStruct [("iter", Some "iter"); ("count", Some "count")]);
 +  (* file: "Aeneas/Std/Core/Iter.lean", line: 1000 *)
 +  mk_type "core::iter::adapters::map::Map" "core.iter.adapters.map.Map" ~kind:(KStruct [("iter", Some "iter"); ("f", Some "f")]);
 +  (* file: "Aeneas/Std/Core/Iter.lean", line: 56 *)
 +  mk_type "core::iter::adapters::rev::Rev" "core.iter.adapters.rev.Rev" ~kind:(KStruct [("iter", Some "iter")]);
++  (* file: "Aeneas/Std/Core/Iter.lean", line: 1165 *)
++  mk_type "core::iter::adapters::skip::Skip" "core.iter.adapters.skip.Skip";
 +  (* file: "Aeneas/Std/Core/Iter.lean", line: 40 *)
 +  mk_type "core::iter::adapters::step_by::StepBy" "core.iter.adapters.step_by.StepBy";
 +  (* file: "Aeneas/Std/Core/Iter.lean", line: 51 *)
@@ -688,8 +2917,14 @@ index f4a2d3b9..4b4433a5 100644
 +  mk_type "core::ptr::alignment::AlignmentEnum" "core.ptr.alignment.AlignmentEnum" ~kind:(KEnum [("_Align1Shl0", Some "_Align1Shl0"); ("_Align1Shl1", Some "_Align1Shl1"); ("_Align1Shl2", Some "_Align1Shl2"); ("_Align1Shl3", Some "_Align1Shl3"); ("_Align1Shl4", Some "_Align1Shl4"); ("_Align1Shl5", Some "_Align1Shl5"); ("_Align1Shl6", Some "_Align1Shl6"); ("_Align1Shl7", Some "_Align1Shl7"); ("_Align1Shl8", Some "_Align1Shl8"); ("_Align1Shl9", Some "_Align1Shl9"); ("_Align1Shl10", Some "_Align1Shl10"); ("_Align1Shl11", Some "_Align1Shl11"); ("_Align1Shl12", Some "_Align1Shl12"); ("_Align1Shl13", Some "_Align1Shl13"); ("_Align1Shl14", Some "_Align1Shl14"); ("_Align1Shl15", Some "_Align1Shl15"); ("_Align1Shl16", Some "_Align1Shl16"); ("_Align1Shl17", Some "_Align1Shl17"); ("_Align1Shl18", Some "_Align1Shl18"); ("_Align1Shl19", Some "_Align1Shl19"); ("_Align1Shl20", Some "_Align1Shl20"); ("_Align1Shl21", Some "_Align1Shl21"); ("_Align1Shl22", Some "_Align1Shl22"); ("_Align1Shl23", Some "_Align1Shl23"); ("_Align1Shl24", Some "_Align1Shl24"); ("_Align1Shl25", Some "_Align1Shl25"); ("_Align1Shl26", Some "_Align1Shl26"); ("_Align1Shl27", Some "_Align1Shl27"); ("_Align1Shl28", Some "_Align1Shl28"); ("_Align1Shl29", Some "_Align1Shl29"); ("_Align1Shl30", Some "_Align1Shl30"); ("_Align1Shl31", Some "_Align1Shl31"); ("_Align1Shl32", Some "_Align1Shl32"); ("_Align1Shl33", Some "_Align1Shl33"); ("_Align1Shl34", Some "_Align1Shl34"); ("_Align1Shl35", Some "_Align1Shl35"); ("_Align1Shl36", Some "_Align1Shl36"); ("_Align1Shl37", Some "_Align1Shl37"); ("_Align1Shl38", Some "_Align1Shl38"); ("_Align1Shl39", Some "_Align1Shl39"); ("_Align1Shl40", Some "_Align1Shl40"); ("_Align1Shl41", Some "_Align1Shl41"); ("_Align1Shl42", Some "_Align1Shl42"); ("_Align1Shl43", Some "_Align1Shl43"); ("_Align1Shl44", Some "_Align1Shl44"); ("_Align1Shl45", Some "_Align1Shl45"); ("_Align1Shl46", Some "_Align1Shl46"); ("_Align1Shl47", Some "_Align1Shl47"); ("_Align1Shl48", Some "_Align1Shl48"); ("_Align1Shl49", Some "_Align1Shl49"); ("_Align1Shl50", Some "_Align1Shl50"); ("_Align1Shl51", Some "_Align1Shl51"); ("_Align1Shl52", Some "_Align1Shl52"); ("_Align1Shl53", Some "_Align1Shl53"); ("_Align1Shl54", Some "_Align1Shl54"); ("_Align1Shl55", Some "_Align1Shl55"); ("_Align1Shl56", Some "_Align1Shl56"); ("_Align1Shl57", Some "_Align1Shl57"); ("_Align1Shl58", Some "_Align1Shl58"); ("_Align1Shl59", Some "_Align1Shl59"); ("_Align1Shl60", Some "_Align1Shl60"); ("_Align1Shl61", Some "_Align1Shl61"); ("_Align1Shl62", Some "_Align1Shl62"); ("_Align1Shl63", Some "_Align1Shl63")]);
 +  (* file: "Aeneas/Std/Core/Result.lean", line: 7 *)
 +  mk_type "core::result::Result" "core.result.Result" ~kind:(KEnum [("Ok", Some "Ok"); ("Err", Some "Err")]);
++  (* file: "Aeneas/Std/SliceIter.lean", line: 599 *)
++  mk_type "core::slice::iter::Chunks" "core.slice.iter.Chunks";
 +  (* file: "Aeneas/Std/SliceIter.lean", line: 186 *)
 +  mk_type "core::slice::iter::ChunksExact" "core.slice.iter.ChunksExact";
++  (* file: "Aeneas/Std/SliceIter.lean", line: 728 *)
++  mk_type "core::slice::iter::ChunksExactMut" "core.slice.iter.ChunksExactMut" ~mut_regions:([0]);
++  (* file: "Aeneas/Std/SliceIter.lean", line: 684 *)
++  mk_type "core::slice::iter::ChunksMut" "core.slice.iter.ChunksMut" ~mut_regions:([0]);
 +  (* file: "Aeneas/Std/SliceIter.lean", line: 23 *)
 +  mk_type "core::slice::iter::Iter" "core.slice.iter.Iter" ~kind:(KStruct [("slice", Some "slice"); ("i", Some "i")]);
 +  (* file: "Aeneas/Std/SliceIter.lean", line: 30 *)
@@ -1909,14 +4144,20 @@ index f4a2d3b9..4b4433a5 100644
 +  mk_fun "alloc::slice::{[@T]}::to_vec" "alloc.slice.Slice.to_vec";
 +  (* file: "Aeneas/Std/Alloc/Vec.lean", line: 387 *)
 +  mk_fun "alloc::vec::from_elem" "alloc.vec.from_elem";
-+  (* file: "Aeneas/Std/Alloc/Vec/IntoIter.lean", line: 84 *)
++  (* file: "Aeneas/Std/Alloc/Vec/IntoIter.lean", line: 85 *)
 +  mk_fun "alloc::vec::into_iter::{core::iter::traits::iterator::Iterator<alloc::vec::into_iter::IntoIter<@T, @A>, @T>}::map" "alloc.vec.into_iter.IntoIter.Insts.CoreIterTraitsIteratorIterator.map";
-+  (* file: "Aeneas/Std/Alloc/Vec/IntoIter.lean", line: 14 *)
++  (* file: "Aeneas/Std/Alloc/Vec/IntoIter.lean", line: 15 *)
 +  mk_fun "alloc::vec::into_iter::{core::iter::traits::iterator::Iterator<alloc::vec::into_iter::IntoIter<@T, @A>, @T>}::next" "alloc.vec.into_iter.IteratorIntoIter.next" ~keep_params:(Some [true; false]);
 +  (* file: "Aeneas/Std/Alloc/Vec.lean", line: 613 *)
 +  mk_fun "alloc::vec::partial_eq::{core::cmp::PartialEq<alloc::vec::Vec<@T>, alloc::vec::Vec<@U>>}::eq" "alloc.vec.partial_eq.PartialEqVec.eq" ~keep_params:(Some [true; true; false; false]);
 +  (* file: "Aeneas/Std/Alloc/Vec.lean", line: 623 *)
 +  mk_fun "alloc::vec::partial_eq::{core::cmp::PartialEq<alloc::vec::Vec<@T>, alloc::vec::Vec<@U>>}::ne" "alloc.vec.partial_eq.PartialEqVec.ne" ~keep_params:(Some [true; true; false; false]);
++  (* file: "Aeneas/Std/Alloc/Vec.lean", line: 670 *)
++  mk_fun "alloc::vec::{alloc::vec::Vec<@T>}::as_mut_slice" "alloc.vec.Vec.as_mut_slice" ~keep_params:(Some [true; false]);
++  (* file: "Aeneas/Std/Alloc/Vec.lean", line: 661 *)
++  mk_fun "alloc::vec::{alloc::vec::Vec<@T>}::as_slice" "alloc.vec.Vec.as_slice" ~keep_params:(Some [true; false]);
++  (* file: "Aeneas/Std/Alloc/Vec.lean", line: 681 *)
++  mk_fun "alloc::vec::{alloc::vec::Vec<@T>}::clear" "alloc.vec.Vec.clear" ~keep_params:(Some [true; false]);
 +  (* file: "Aeneas/Std/Alloc/Vec.lean", line: 408 *)
 +  mk_fun "alloc::vec::{alloc::vec::Vec<@T>}::extend_from_slice" "alloc.vec.Vec.extend_from_slice" ~keep_params:(Some [true; false]);
 +  (* file: "Aeneas/Std/Alloc/Vec.lean", line: 181 *)
@@ -1927,10 +4168,14 @@ index f4a2d3b9..4b4433a5 100644
 +  mk_fun "alloc::vec::{alloc::vec::Vec<@T>}::len" "alloc.vec.Vec.len" ~keep_params:(Some [true; false]) ~can_fail:false ~lift:false;
 +  (* file: "Aeneas/Std/Alloc/Vec.lean", line: 81 *)
 +  mk_fun "alloc::vec::{alloc::vec::Vec<@T>}::new" "alloc.vec.Vec.new" ~can_fail:false ~lift:false;
++  (* file: "Aeneas/Std/Alloc/Vec.lean", line: 700 *)
++  mk_fun "alloc::vec::{alloc::vec::Vec<@T>}::pop" "alloc.vec.Vec.pop" ~keep_params:(Some [true; false]);
 +  (* file: "Aeneas/Std/Alloc/Vec.lean", line: 166 *)
 +  mk_fun "alloc::vec::{alloc::vec::Vec<@T>}::push" "alloc.vec.Vec.push" ~keep_params:(Some [true; false]);
 +  (* file: "Aeneas/Std/Alloc/Vec.lean", line: 441 *)
 +  mk_fun "alloc::vec::{alloc::vec::Vec<@T>}::resize" "alloc.vec.Vec.resize" ~keep_params:(Some [true; false]);
++  (* file: "Aeneas/Std/Alloc/Vec.lean", line: 690 *)
++  mk_fun "alloc::vec::{alloc::vec::Vec<@T>}::truncate" "alloc.vec.Vec.truncate" ~keep_params:(Some [true; false]);
 +  (* file: "Aeneas/Std/Alloc/Vec.lean", line: 405 *)
 +  mk_fun "alloc::vec::{alloc::vec::Vec<@T>}::with_capacity" "alloc.vec.Vec.with_capacity" ~can_fail:false ~lift:false;
 +  (* file: "Aeneas/Std/Alloc/Vec.lean", line: 599 *)
@@ -1941,9 +4186,13 @@ index f4a2d3b9..4b4433a5 100644
 +  mk_fun "alloc::vec::{core::convert::From<alloc::vec::Vec<@T>, [@T; @N]>}::from" "alloc.vec.FromVecArray.from";
 +  (* file: "Aeneas/Std/Alloc/Vec.lean", line: 644 *)
 +  mk_fun "alloc::vec::{core::fmt::Debug<alloc::vec::Vec<@T>>}::fmt" "alloc.vec.DebugVec.fmt" ~keep_params:(Some [true; false]);
-+  (* file: "Aeneas/Std/Alloc/Vec/IntoIter.lean", line: 63 *)
++  (* file: "Aeneas/Std/Alloc/Vec/IntoIter.lean", line: 64 *)
 +  mk_fun "alloc::vec::{core::iter::traits::collect::FromIterator<alloc::vec::Vec<@T>, @T>}::from_iter" "alloc.vec.FromIteratorVec.from_iter";
-+  (* file: "Aeneas/Std/Alloc/Vec/IntoIter.lean", line: 37 *)
++  (* file: "Aeneas/Std/Alloc/Vec/IntoIter.lean", line: 94 *)
++  mk_fun "alloc::vec::{core::iter::traits::collect::IntoIterator<&'a alloc::vec::Vec<@T>, &'a @T, core::slice::iter::Iter<'a, @T>>}::into_iter" "alloc.vec.IntoIteratorVecRef.into_iter" ~keep_params:(Some [true; false]);
++  (* file: "Aeneas/Std/Alloc/Vec/IntoIter.lean", line: 110 *)
++  mk_fun "alloc::vec::{core::iter::traits::collect::IntoIterator<&'a mut alloc::vec::Vec<@T>, &'a mut @T, core::slice::iter::IterMut<'a, @T>>}::into_iter" "alloc.vec.IntoIteratorVecMut.into_iter" ~keep_params:(Some [true; false]);
++  (* file: "Aeneas/Std/Alloc/Vec/IntoIter.lean", line: 38 *)
 +  mk_fun "alloc::vec::{core::iter::traits::collect::IntoIterator<alloc::vec::Vec<@T>, @T, alloc::vec::into_iter::IntoIter<@T, @A>>}::into_iter" "alloc.vec.IntoIteratorVec.into_iter" ~keep_params:(Some [true; false]);
 +  (* file: "Aeneas/Std/Alloc/Vec.lean", line: 418 *)
 +  mk_fun "alloc::vec::{core::ops::deref::Deref<alloc::vec::Vec<@T>, [@T]>}::deref" "alloc.vec.Vec.deref" ~keep_params:(Some [true; false]) ~can_fail:false ~lift:false;
@@ -1965,6 +4214,12 @@ index f4a2d3b9..4b4433a5 100644
 +  mk_fun "core::array::{[@T; @N]}::as_mut_slice" "Array.to_slice_mut" ~can_fail:false;
 +  (* file: "Aeneas/Std/Array/ArraySlice.lean", line: 22 *)
 +  mk_fun "core::array::{[@T; @N]}::as_slice" "Array.to_slice" ~can_fail:false;
++  (* file: "Aeneas/Std/Array/FromFn.lean", line: 147 *)
++  mk_fun "core::array::{[@T; @N]}::each_mut" "core.array.Array.each_mut";
++  (* file: "Aeneas/Std/Array/FromFn.lean", line: 137 *)
++  mk_fun "core::array::{[@T; @N]}::each_ref" "core.array.Array.each_ref";
++  (* file: "Aeneas/Std/Array/FromFn.lean", line: 115 *)
++  mk_fun "core::array::{[@T; @N]}::map" "core.array.Array.map";
 +  (* file: "Aeneas/Std/Array/Array.lean", line: 351 *)
 +  mk_fun "core::array::{core::clone::Clone<[@T; @N]>}::clone" "core.array.CloneArray.clone";
 +  (* file: "Aeneas/Std/Array/Array.lean", line: 365 *)
@@ -1995,8 +4250,10 @@ index f4a2d3b9..4b4433a5 100644
 +  mk_fun "core::array::{core::ops::index::Index<[@T; @N], @I, @O>}::index" "core.array.Array.index";
 +  (* file: "Aeneas/Std/Array/ArraySlice.lean", line: 103 *)
 +  mk_fun "core::array::{core::ops::index::IndexMut<[@T; @N], @I, @O>}::index_mut" "core.array.Array.index_mut";
-+  (* file: "Aeneas/Std/Core/CoreOption.lean", line: 122 *)
++  (* file: "Aeneas/Std/Core/CoreOption.lean", line: 123 *)
 +  mk_fun "core::bool::{bool}::then" "core.bool.Bool.then";
++  (* file: "Aeneas/Std/Core/CoreOption.lean", line: 397 *)
++  mk_fun "core::bool::{bool}::then_some" "core.bool.Bool.then_some" ~can_fail:false;
 +  (* file: "Aeneas/Std/Core/Borrow.lean", line: 17 *)
 +  mk_fun "core::borrow::{core::borrow::Borrow<@T, @T>}::borrow" "core.borrow.Borrow.Blanket.borrow";
 +  (* file: "Aeneas/Std/Core/Core.lean", line: 115 *)
@@ -2177,10 +4434,20 @@ index f4a2d3b9..4b4433a5 100644
 +  mk_fun "core::fmt::{core::fmt::Formatter<'a>}::write_str" "core.fmt.Formatter.write_str";
 +  (* file: "Aeneas/Std/Core/Discriminant.lean", line: 28 *)
 +  mk_fun "core::intrinsics::discriminant_value" "core.intrinsics.discriminant_value";
++  (* file: "Aeneas/Std/Core/Iter.lean", line: 1119 *)
++  mk_fun "core::iter::adapters::chain::{core::iter::traits::iterator::Iterator<core::iter::adapters::chain::Chain<@A, @B>, @Clause0_Item>}::next" "core.iter.adapters.chain.Chain.Insts.CoreIterTraitsIteratorIterator.next";
++  (* file: "Aeneas/Std/Core/Iter.lean", line: 1261 *)
++  mk_fun "core::iter::adapters::cloned::{core::iter::traits::iterator::Iterator<core::iter::adapters::cloned::Cloned<@I>, @T>}::next" "core.iter.adapters.cloned.Cloned.Insts.CoreIterTraitsIteratorIterator.next";
++  (* file: "Aeneas/Std/Core/Iter.lean", line: 1221 *)
++  mk_fun "core::iter::adapters::copied::{core::iter::traits::iterator::Iterator<core::iter::adapters::copied::Copied<@I>, @T>}::next" "core.iter.adapters.copied.Copied.Insts.CoreIterTraitsIteratorIterator.next";
 +  (* file: "Aeneas/Std/Core/Iter.lean", line: 541 *)
 +  mk_fun "core::iter::adapters::enumerate::{core::iter::traits::iterator::Iterator<core::iter::adapters::enumerate::Enumerate<@I>, (usize, @Clause0_Item)>}::next" "core.iter.adapters.enumerate.IteratorEnumerate.next";
++  (* file: "Aeneas/Std/Core/Iter.lean", line: 1069 *)
++  mk_fun "core::iter::adapters::map::{core::iter::traits::iterator::Iterator<core::iter::adapters::map::Map<@I, @F>, @B>}::next" "core.iter.adapters.map.Map.Insts.CoreIterTraitsIteratorIterator.next";
 +  (* file: "Aeneas/Std/Core/Iter.lean", line: 934 *)
 +  mk_fun "core::iter::adapters::rev::{core::iter::traits::iterator::Iterator<core::iter::adapters::rev::Rev<@I>, @Clause0_Clause0_Item>}::next" "core.iter.adapters.rev.Rev.Insts.CoreIterTraitsIteratorIterator.next";
++  (* file: "Aeneas/Std/Core/Iter.lean", line: 1178 *)
++  mk_fun "core::iter::adapters::skip::{core::iter::traits::iterator::Iterator<core::iter::adapters::skip::Skip<@I>, @Clause0_Item>}::next" "core.iter.adapters.skip.Skip.Insts.CoreIterTraitsIteratorIterator.next";
 +  (* file: "Aeneas/Std/Core/Iter.lean", line: 143 *)
 +  mk_fun "core::iter::adapters::step_by::{core::iter::traits::iterator::Iterator<core::iter::adapters::step_by::StepBy<@I>, @Clause0_Item>}::next" "core.iter.adapters.step_by.IteratorStepBy.next";
 +  (* file: "Aeneas/Std/Core/Iter.lean", line: 574 *)
@@ -2319,20 +4586,38 @@ index f4a2d3b9..4b4433a5 100644
 +  mk_fun "core::iter::range::{core::iter::traits::iterator::Iterator<core::ops::range::RangeInclusive<@A>, @A>}::next" "core.ops.range.RangeInclusive.Insts.CoreIterTraitsIteratorIterator.next";
 +  (* file: "Aeneas/Std/Core/Iter.lean", line: 193 *)
 +  mk_fun "core::iter::traits::collect::{core::iter::traits::collect::IntoIterator<@I, @Item, @I>}::into_iter" "core.iter.traits.collect.IntoIterator.Blanket.into_iter";
++  (* file: "Aeneas/Std/Core/Iter.lean", line: 1109 *)
++  mk_fun "core::iter::traits::iterator::Iterator::chain" "core.iter.traits.iterator.Iterator.chain.default";
++  (* file: "Aeneas/Std/Core/Iter.lean", line: 1252 *)
++  mk_fun "core::iter::traits::iterator::Iterator::cloned" "core.iter.traits.iterator.Iterator.cloned.default";
 +  (* file: "Aeneas/Std/Core/Iter.lean", line: 210 *)
 +  mk_fun "core::iter::traits::iterator::Iterator::collect" "core.iter.traits.iterator.Iterator.collect.default";
++  (* file: "Aeneas/Std/Core/Iter.lean", line: 1212 *)
++  mk_fun "core::iter::traits::iterator::Iterator::copied" "core.iter.traits.iterator.Iterator.copied.default";
 +  (* file: "Aeneas/Std/Core/Iter.lean", line: 115 *)
 +  mk_fun "core::iter::traits::iterator::Iterator::enumerate" "core.iter.traits.iterator.Iterator.enumerate.trait_default";
++  (* file: "Aeneas/Std/Core/Iter.lean", line: 1309 *)
++  mk_fun "core::iter::traits::iterator::Iterator::fold" "core.iter.traits.iterator.Iterator.fold.default";
++  (* file: "Aeneas/Std/Core/Iter.lean", line: 1330 *)
++  mk_fun "core::iter::traits::iterator::Iterator::for_each" "core.iter.traits.iterator.Iterator.for_each.default";
++  (* file: "Aeneas/Std/Core/Iter.lean", line: 1060 *)
++  mk_fun "core::iter::traits::iterator::Iterator::map" "core.iter.traits.iterator.Iterator.map.default";
 +  (* file: "Aeneas/Std/Core/Iter.lean", line: 731 *)
 +  mk_fun "core::iter::traits::iterator::Iterator::rev" "core.iter.traits.iterator.Iterator.rev.trait_default";
++  (* file: "Aeneas/Std/Core/Iter.lean", line: 1170 *)
++  mk_fun "core::iter::traits::iterator::Iterator::skip" "core.iter.traits.iterator.Iterator.skip.default";
 +  (* file: "Aeneas/Std/Core/Iter.lean", line: 107 *)
 +  mk_fun "core::iter::traits::iterator::Iterator::step_by" "core.iter.traits.iterator.Iterator.step_by.trait_default";
++  (* file: "Aeneas/Std/Core/Iter.lean", line: 1338 *)
++  mk_fun "core::iter::traits::iterator::Iterator::sum" "core.iter.traits.iterator.Iterator.sum.default";
 +  (* file: "Aeneas/Std/Core/Iter.lean", line: 123 *)
 +  mk_fun "core::iter::traits::iterator::Iterator::take" "core.iter.traits.iterator.Iterator.take.trait_default";
 +  (* file: "Aeneas/Std/Core/Iter.lean", line: 745 *)
 +  mk_fun "core::iter::traits::iterator::Iterator::take_while" "core.iter.traits.iterator.Iterator.take_while.trait_default";
 +  (* file: "Aeneas/Std/Core/Iter.lean", line: 717 *)
 +  mk_fun "core::iter::traits::iterator::Iterator::zip" "core.iter.traits.iterator.Iterator.zip.trait_default";
++  (* file: "Aeneas/Std/Core/Core.lean", line: 119 *)
++  mk_fun "core::mem::drop" "core.mem.drop" ~can_fail:false ~lift:false;
 +  (* file: "Aeneas/Std/Core/Core.lean", line: 56 *)
 +  mk_fun "core::mem::replace" "core.mem.replace" ~can_fail:false ~lift:false;
 +  (* file: "Aeneas/Std/Core/Core.lean", line: 60 *)
@@ -2341,108 +4626,168 @@ index f4a2d3b9..4b4433a5 100644
 +  mk_fun "core::num::error::{core::fmt::Debug<core::num::error::TryFromIntError>}::fmt" "core.num.error.DebugTryFromIntError.fmt";
 +  (* file: "Aeneas/Std/Scalar/CoreConvertNum.lean", line: 696 *)
 +  mk_fun "core::num::{i128}::cast_unsigned" "core.num.I128.cast_unsigned";
++  (* file: "Aeneas/Std/Scalar/CheckedOps/Shl.lean", line: 45 *)
++  mk_fun "core::num::{i128}::checked_shl" "core.num.I128.checked_shl" ~can_fail:false;
++  (* file: "Aeneas/Std/Scalar/CheckedOps/Shr.lean", line: 46 *)
++  mk_fun "core::num::{i128}::checked_shr" "core.num.I128.checked_shr" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/WrappingOps/Shl.lean", line: 46 *)
 +  mk_fun "core::num::{i128}::wrapping_shl" "core.num.I128.wrapping_shl" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/WrappingOps/Shr.lean", line: 47 *)
 +  mk_fun "core::num::{i128}::wrapping_shr" "core.num.I128.wrapping_shr" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/CoreConvertNum.lean", line: 678 *)
 +  mk_fun "core::num::{i16}::cast_unsigned" "core.num.I16.cast_unsigned";
++  (* file: "Aeneas/Std/Scalar/CheckedOps/Shl.lean", line: 42 *)
++  mk_fun "core::num::{i16}::checked_shl" "core.num.I16.checked_shl" ~can_fail:false;
++  (* file: "Aeneas/Std/Scalar/CheckedOps/Shr.lean", line: 43 *)
++  mk_fun "core::num::{i16}::checked_shr" "core.num.I16.checked_shr" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/WrappingOps/Shl.lean", line: 43 *)
 +  mk_fun "core::num::{i16}::wrapping_shl" "core.num.I16.wrapping_shl" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/WrappingOps/Shr.lean", line: 44 *)
 +  mk_fun "core::num::{i16}::wrapping_shr" "core.num.I16.wrapping_shr" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/CoreConvertNum.lean", line: 684 *)
 +  mk_fun "core::num::{i32}::cast_unsigned" "core.num.I32.cast_unsigned";
++  (* file: "Aeneas/Std/Scalar/CheckedOps/Shl.lean", line: 43 *)
++  mk_fun "core::num::{i32}::checked_shl" "core.num.I32.checked_shl" ~can_fail:false;
++  (* file: "Aeneas/Std/Scalar/CheckedOps/Shr.lean", line: 44 *)
++  mk_fun "core::num::{i32}::checked_shr" "core.num.I32.checked_shr" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/WrappingOps/Shl.lean", line: 44 *)
 +  mk_fun "core::num::{i32}::wrapping_shl" "core.num.I32.wrapping_shl" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/WrappingOps/Shr.lean", line: 45 *)
 +  mk_fun "core::num::{i32}::wrapping_shr" "core.num.I32.wrapping_shr" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/CoreConvertNum.lean", line: 690 *)
 +  mk_fun "core::num::{i64}::cast_unsigned" "core.num.I64.cast_unsigned";
++  (* file: "Aeneas/Std/Scalar/CheckedOps/Shl.lean", line: 44 *)
++  mk_fun "core::num::{i64}::checked_shl" "core.num.I64.checked_shl" ~can_fail:false;
++  (* file: "Aeneas/Std/Scalar/CheckedOps/Shr.lean", line: 45 *)
++  mk_fun "core::num::{i64}::checked_shr" "core.num.I64.checked_shr" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/WrappingOps/Shl.lean", line: 45 *)
 +  mk_fun "core::num::{i64}::wrapping_shl" "core.num.I64.wrapping_shl" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/WrappingOps/Shr.lean", line: 46 *)
 +  mk_fun "core::num::{i64}::wrapping_shr" "core.num.I64.wrapping_shr" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/CoreConvertNum.lean", line: 672 *)
 +  mk_fun "core::num::{i8}::cast_unsigned" "core.num.I8.cast_unsigned";
++  (* file: "Aeneas/Std/Scalar/CheckedOps/Shl.lean", line: 41 *)
++  mk_fun "core::num::{i8}::checked_shl" "core.num.I8.checked_shl" ~can_fail:false;
++  (* file: "Aeneas/Std/Scalar/CheckedOps/Shr.lean", line: 42 *)
++  mk_fun "core::num::{i8}::checked_shr" "core.num.I8.checked_shr" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/WrappingOps/Shl.lean", line: 42 *)
 +  mk_fun "core::num::{i8}::wrapping_shl" "core.num.I8.wrapping_shl" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/WrappingOps/Shr.lean", line: 43 *)
 +  mk_fun "core::num::{i8}::wrapping_shr" "core.num.I8.wrapping_shr" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/CoreConvertNum.lean", line: 702 *)
 +  mk_fun "core::num::{isize}::cast_unsigned" "core.num.Isize.cast_unsigned";
++  (* file: "Aeneas/Std/Scalar/CheckedOps/Shl.lean", line: 46 *)
++  mk_fun "core::num::{isize}::checked_shl" "core.num.Isize.checked_shl" ~can_fail:false;
++  (* file: "Aeneas/Std/Scalar/CheckedOps/Shr.lean", line: 47 *)
++  mk_fun "core::num::{isize}::checked_shr" "core.num.Isize.checked_shr" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/WrappingOps/Shl.lean", line: 47 *)
 +  mk_fun "core::num::{isize}::wrapping_shl" "core.num.Isize.wrapping_shl" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/WrappingOps/Shr.lean", line: 48 *)
 +  mk_fun "core::num::{isize}::wrapping_shr" "core.num.Isize.wrapping_shr" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/CoreConvertNum.lean", line: 693 *)
 +  mk_fun "core::num::{u128}::cast_signed" "core.num.U128.cast_signed";
++  (* file: "Aeneas/Std/Scalar/CheckedOps/Shl.lean", line: 38 *)
++  mk_fun "core::num::{u128}::checked_shl" "core.num.U128.checked_shl" ~can_fail:false;
++  (* file: "Aeneas/Std/Scalar/CheckedOps/Shr.lean", line: 39 *)
++  mk_fun "core::num::{u128}::checked_shr" "core.num.U128.checked_shr" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/DivCeil.lean", line: 37 *)
 +  mk_fun "core::num::{u128}::div_ceil" "core.num.U128.div_ceil";
 +  (* file: "Aeneas/Std/Scalar/CoreConvertNum.lean", line: 786 *)
 +  mk_fun "core::num::{u128}::is_multiple_of" "core.num.U128.is_multiple_of";
 +  (* file: "Aeneas/Std/Scalar/Pow.lean", line: 29 *)
 +  mk_fun "core::num::{u128}::is_power_of_two" "core.num.U128.is_power_of_two";
++  (* file: "Aeneas/Std/Scalar/DivCeil.lean", line: 117 *)
++  mk_fun "core::num::{u128}::next_multiple_of" "core.num.U128.next_multiple_of";
 +  (* file: "Aeneas/Std/Scalar/WrappingOps/Shl.lean", line: 40 *)
 +  mk_fun "core::num::{u128}::wrapping_shl" "core.num.U128.wrapping_shl" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/WrappingOps/Shr.lean", line: 41 *)
 +  mk_fun "core::num::{u128}::wrapping_shr" "core.num.U128.wrapping_shr" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/CoreConvertNum.lean", line: 675 *)
 +  mk_fun "core::num::{u16}::cast_signed" "core.num.U16.cast_signed";
++  (* file: "Aeneas/Std/Scalar/CheckedOps/Shl.lean", line: 35 *)
++  mk_fun "core::num::{u16}::checked_shl" "core.num.U16.checked_shl" ~can_fail:false;
++  (* file: "Aeneas/Std/Scalar/CheckedOps/Shr.lean", line: 36 *)
++  mk_fun "core::num::{u16}::checked_shr" "core.num.U16.checked_shr" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/DivCeil.lean", line: 28 *)
 +  mk_fun "core::num::{u16}::div_ceil" "core.num.U16.div_ceil";
 +  (* file: "Aeneas/Std/Scalar/CoreConvertNum.lean", line: 777 *)
 +  mk_fun "core::num::{u16}::is_multiple_of" "core.num.U16.is_multiple_of";
 +  (* file: "Aeneas/Std/Scalar/Pow.lean", line: 20 *)
 +  mk_fun "core::num::{u16}::is_power_of_two" "core.num.U16.is_power_of_two";
++  (* file: "Aeneas/Std/Scalar/DivCeil.lean", line: 108 *)
++  mk_fun "core::num::{u16}::next_multiple_of" "core.num.U16.next_multiple_of";
 +  (* file: "Aeneas/Std/Scalar/WrappingOps/Shl.lean", line: 37 *)
 +  mk_fun "core::num::{u16}::wrapping_shl" "core.num.U16.wrapping_shl" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/WrappingOps/Shr.lean", line: 38 *)
 +  mk_fun "core::num::{u16}::wrapping_shr" "core.num.U16.wrapping_shr" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/CoreConvertNum.lean", line: 681 *)
 +  mk_fun "core::num::{u32}::cast_signed" "core.num.U32.cast_signed";
++  (* file: "Aeneas/Std/Scalar/CheckedOps/Shl.lean", line: 36 *)
++  mk_fun "core::num::{u32}::checked_shl" "core.num.U32.checked_shl" ~can_fail:false;
++  (* file: "Aeneas/Std/Scalar/CheckedOps/Shr.lean", line: 37 *)
++  mk_fun "core::num::{u32}::checked_shr" "core.num.U32.checked_shr" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/DivCeil.lean", line: 31 *)
 +  mk_fun "core::num::{u32}::div_ceil" "core.num.U32.div_ceil";
 +  (* file: "Aeneas/Std/Scalar/CoreConvertNum.lean", line: 780 *)
 +  mk_fun "core::num::{u32}::is_multiple_of" "core.num.U32.is_multiple_of";
 +  (* file: "Aeneas/Std/Scalar/Pow.lean", line: 23 *)
 +  mk_fun "core::num::{u32}::is_power_of_two" "core.num.U32.is_power_of_two";
++  (* file: "Aeneas/Std/Scalar/DivCeil.lean", line: 111 *)
++  mk_fun "core::num::{u32}::next_multiple_of" "core.num.U32.next_multiple_of";
 +  (* file: "Aeneas/Std/Scalar/WrappingOps/Shl.lean", line: 38 *)
 +  mk_fun "core::num::{u32}::wrapping_shl" "core.num.U32.wrapping_shl" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/WrappingOps/Shr.lean", line: 39 *)
 +  mk_fun "core::num::{u32}::wrapping_shr" "core.num.U32.wrapping_shr" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/CoreConvertNum.lean", line: 687 *)
 +  mk_fun "core::num::{u64}::cast_signed" "core.num.U64.cast_signed";
++  (* file: "Aeneas/Std/Scalar/CheckedOps/Shl.lean", line: 37 *)
++  mk_fun "core::num::{u64}::checked_shl" "core.num.U64.checked_shl" ~can_fail:false;
++  (* file: "Aeneas/Std/Scalar/CheckedOps/Shr.lean", line: 38 *)
++  mk_fun "core::num::{u64}::checked_shr" "core.num.U64.checked_shr" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/DivCeil.lean", line: 34 *)
 +  mk_fun "core::num::{u64}::div_ceil" "core.num.U64.div_ceil";
 +  (* file: "Aeneas/Std/Scalar/CoreConvertNum.lean", line: 783 *)
 +  mk_fun "core::num::{u64}::is_multiple_of" "core.num.U64.is_multiple_of";
 +  (* file: "Aeneas/Std/Scalar/Pow.lean", line: 26 *)
 +  mk_fun "core::num::{u64}::is_power_of_two" "core.num.U64.is_power_of_two";
++  (* file: "Aeneas/Std/Scalar/DivCeil.lean", line: 114 *)
++  mk_fun "core::num::{u64}::next_multiple_of" "core.num.U64.next_multiple_of";
 +  (* file: "Aeneas/Std/Scalar/WrappingOps/Shl.lean", line: 39 *)
 +  mk_fun "core::num::{u64}::wrapping_shl" "core.num.U64.wrapping_shl" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/WrappingOps/Shr.lean", line: 40 *)
 +  mk_fun "core::num::{u64}::wrapping_shr" "core.num.U64.wrapping_shr" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/CoreConvertNum.lean", line: 669 *)
 +  mk_fun "core::num::{u8}::cast_signed" "core.num.U8.cast_signed";
++  (* file: "Aeneas/Std/Scalar/CheckedOps/Shl.lean", line: 34 *)
++  mk_fun "core::num::{u8}::checked_shl" "core.num.U8.checked_shl" ~can_fail:false;
++  (* file: "Aeneas/Std/Scalar/CheckedOps/Shr.lean", line: 35 *)
++  mk_fun "core::num::{u8}::checked_shr" "core.num.U8.checked_shr" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/DivCeil.lean", line: 25 *)
 +  mk_fun "core::num::{u8}::div_ceil" "core.num.U8.div_ceil";
 +  (* file: "Aeneas/Std/Scalar/CoreConvertNum.lean", line: 774 *)
 +  mk_fun "core::num::{u8}::is_multiple_of" "core.num.U8.is_multiple_of";
 +  (* file: "Aeneas/Std/Scalar/Pow.lean", line: 17 *)
 +  mk_fun "core::num::{u8}::is_power_of_two" "core.num.U8.is_power_of_two";
++  (* file: "Aeneas/Std/Scalar/DivCeil.lean", line: 105 *)
++  mk_fun "core::num::{u8}::next_multiple_of" "core.num.U8.next_multiple_of";
 +  (* file: "Aeneas/Std/Scalar/WrappingOps/Shl.lean", line: 36 *)
 +  mk_fun "core::num::{u8}::wrapping_shl" "core.num.U8.wrapping_shl" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/WrappingOps/Shr.lean", line: 37 *)
 +  mk_fun "core::num::{u8}::wrapping_shr" "core.num.U8.wrapping_shr" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/CoreConvertNum.lean", line: 699 *)
 +  mk_fun "core::num::{usize}::cast_signed" "core.num.Usize.cast_signed";
++  (* file: "Aeneas/Std/Scalar/CheckedOps/Shl.lean", line: 39 *)
++  mk_fun "core::num::{usize}::checked_shl" "core.num.Usize.checked_shl" ~can_fail:false;
++  (* file: "Aeneas/Std/Scalar/CheckedOps/Shr.lean", line: 40 *)
++  mk_fun "core::num::{usize}::checked_shr" "core.num.Usize.checked_shr" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/DivCeil.lean", line: 40 *)
 +  mk_fun "core::num::{usize}::div_ceil" "core.num.Usize.div_ceil";
 +  (* file: "Aeneas/Std/Scalar/CoreConvertNum.lean", line: 789 *)
 +  mk_fun "core::num::{usize}::is_multiple_of" "core.num.Usize.is_multiple_of";
 +  (* file: "Aeneas/Std/Scalar/Pow.lean", line: 32 *)
 +  mk_fun "core::num::{usize}::is_power_of_two" "core.num.Usize.is_power_of_two";
++  (* file: "Aeneas/Std/Scalar/DivCeil.lean", line: 120 *)
++  mk_fun "core::num::{usize}::next_multiple_of" "core.num.Usize.next_multiple_of";
 +  (* file: "Aeneas/Std/Scalar/WrappingOps/Shl.lean", line: 41 *)
 +  mk_fun "core::num::{usize}::wrapping_shl" "core.num.Usize.wrapping_shl" ~can_fail:false;
 +  (* file: "Aeneas/Std/Scalar/WrappingOps/Shr.lean", line: 42 *)
@@ -2465,24 +4810,44 @@ index f4a2d3b9..4b4433a5 100644
 +  mk_fun "core::ops::range::{core::ops::range::RangeInclusive<@Idx>}::is_empty" "core.ops.range.RangeInclusive.is_empty";
 +  (* file: "Aeneas/Std/Core/Iter.lean", line: 655 *)
 +  mk_fun "core::ops::range::{core::ops::range::RangeInclusive<@Idx>}::new" "core.ops.range.RangeInclusive.new";
-+  (* file: "Aeneas/Std/Core/CoreOption.lean", line: 14 *)
++  (* file: "Aeneas/Std/Core/CoreOption.lean", line: 179 *)
++  mk_fun "core::option::{core::option::Option<&'0 @T>}::cloned" "core.option.OptionShared0T.cloned";
++  (* file: "Aeneas/Std/Core/CoreOption.lean", line: 162 *)
++  mk_fun "core::option::{core::option::Option<&'0 @T>}::copied" "core.option.OptionShared0T.copied";
++  (* file: "Aeneas/Std/Core/CoreOption.lean", line: 235 *)
++  mk_fun "core::option::{core::option::Option<@T>}::and_then" "core.option.Option.and_then";
++  (* file: "Aeneas/Std/Core/CoreOption.lean", line: 224 *)
++  mk_fun "core::option::{core::option::Option<@T>}::as_mut" "core.option.Option.as_mut";
++  (* file: "Aeneas/Std/Core/CoreOption.lean", line: 210 *)
++  mk_fun "core::option::{core::option::Option<@T>}::as_ref" "core.option.Option.as_ref";
++  (* file: "Aeneas/Std/Core/CoreOption.lean", line: 15 *)
 +  mk_fun "core::option::{core::option::Option<@T>}::expect" "core.option.Option.expect";
 +  (* file: "Aeneas/Std/Core/Core.lean", line: 98 *)
 +  mk_fun "core::option::{core::option::Option<@T>}::is_none" "core.option.Option.is_none" ~can_fail:false ~lift:false;
 +  (* file: "Aeneas/Std/Core/Core.lean", line: 102 *)
 +  mk_fun "core::option::{core::option::Option<@T>}::is_some" "core.option.Option.is_some" ~can_fail:false ~lift:false;
-+  (* file: "Aeneas/Std/Core/CoreOption.lean", line: 84 *)
++  (* file: "Aeneas/Std/Core/CoreOption.lean", line: 85 *)
 +  mk_fun "core::option::{core::option::Option<@T>}::is_some_and" "core.option.Option.is_some_and";
-+  (* file: "Aeneas/Std/Core/CoreOption.lean", line: 41 *)
++  (* file: "Aeneas/Std/Core/CoreOption.lean", line: 42 *)
 +  mk_fun "core::option::{core::option::Option<@T>}::map" "core.option.Option.map";
-+  (* file: "Aeneas/Std/Core/CoreOption.lean", line: 24 *)
++  (* file: "Aeneas/Std/Core/CoreOption.lean", line: 267 *)
++  mk_fun "core::option::{core::option::Option<@T>}::map_or" "core.option.Option.map_or";
++  (* file: "Aeneas/Std/Core/CoreOption.lean", line: 299 *)
++  mk_fun "core::option::{core::option::Option<@T>}::map_or_else" "core.option.Option.map_or_else";
++  (* file: "Aeneas/Std/Core/CoreOption.lean", line: 25 *)
 +  mk_fun "core::option::{core::option::Option<@T>}::ok_or" "core.option.Option.ok_or";
++  (* file: "Aeneas/Std/Core/CoreOption.lean", line: 327 *)
++  mk_fun "core::option::{core::option::Option<@T>}::ok_or_else" "core.option.Option.ok_or_else";
 +  (* file: "Aeneas/Std/Core/Core.lean", line: 95 *)
 +  mk_fun "core::option::{core::option::Option<@T>}::take" "core.option.Option.take" ~can_fail:false ~lift:false;
 +  (* file: "Aeneas/Std/Core/Core.lean", line: 74 *)
 +  mk_fun "core::option::{core::option::Option<@T>}::unwrap" "core.option.Option.unwrap";
 +  (* file: "Aeneas/Std/Core/Core.lean", line: 83 *)
 +  mk_fun "core::option::{core::option::Option<@T>}::unwrap_or" "core.option.Option.unwrap_or" ~can_fail:false;
++  (* file: "Aeneas/Std/Core/CoreOption.lean", line: 377 *)
++  mk_fun "core::option::{core::option::Option<@T>}::unwrap_or_default" "core.option.Option.unwrap_or_default";
++  (* file: "Aeneas/Std/Core/CoreOption.lean", line: 355 *)
++  mk_fun "core::option::{core::option::Option<@T>}::unwrap_or_else" "core.option.Option.unwrap_or_else";
 +  (* file: "Aeneas/Std/Core/Panic.lean", line: 27 *)
 +  mk_fun "core::panicking::assert_failed" "core.panicking.assert_failed";
 +  (* file: "Aeneas/Std/Core/Panic.lean", line: 15 *)
@@ -2497,18 +4862,34 @@ index f4a2d3b9..4b4433a5 100644
 +  mk_fun "core::result::{core::ops::try_trait::FromResidual<core::result::Result<@T, @F>, core::result::Result<!, @E>>}::from_residual" "core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual";
 +  (* file: "Aeneas/Std/Core/Convert.lean", line: 96 *)
 +  mk_fun "core::result::{core::ops::try_trait::Try<core::result::Result<@T, @E>>}::branch" "core.result.Result.Insts.CoreOpsTry.branch";
++  (* file: "Aeneas/Std/Core/CoreResult.lean", line: 180 *)
++  mk_fun "core::result::{core::result::Result<@T, @E>}::and_then" "core.result.Result.and_then";
++  (* file: "Aeneas/Std/Core/CoreResult.lean", line: 169 *)
++  mk_fun "core::result::{core::result::Result<@T, @E>}::as_mut" "core.result.Result.as_mut";
++  (* file: "Aeneas/Std/Core/CoreResult.lean", line: 158 *)
++  mk_fun "core::result::{core::result::Result<@T, @E>}::as_ref" "core.result.Result.as_ref";
++  (* file: "Aeneas/Std/Core/CoreResult.lean", line: 144 *)
++  mk_fun "core::result::{core::result::Result<@T, @E>}::err" "core.result.Result.err_opt" ~can_fail:false;
 +  (* file: "Aeneas/Std/Core/Fmt.lean", line: 116 *)
 +  mk_fun "core::result::{core::result::Result<@T, @E>}::expect" "core.result.Result.expect";
++  (* file: "Aeneas/Std/Core/CoreResult.lean", line: 115 *)
++  mk_fun "core::result::{core::result::Result<@T, @E>}::is_err" "core.result.Result.is_err";
 +  (* file: "Aeneas/Std/Core/Convert.lean", line: 76 *)
 +  mk_fun "core::result::{core::result::Result<@T, @E>}::is_ok" "core.result.Result.is_ok";
-+  (* file: "Aeneas/Std/Core/CoreResult.lean", line: 14 *)
++  (* file: "Aeneas/Std/Core/CoreResult.lean", line: 15 *)
 +  mk_fun "core::result::{core::result::Result<@T, @E>}::map" "core.result.Result.map";
-+  (* file: "Aeneas/Std/Core/CoreResult.lean", line: 72 *)
++  (* file: "Aeneas/Std/Core/CoreResult.lean", line: 73 *)
 +  mk_fun "core::result::{core::result::Result<@T, @E>}::map_err" "core.result.Result.map_err";
++  (* file: "Aeneas/Std/Core/CoreResult.lean", line: 130 *)
++  mk_fun "core::result::{core::result::Result<@T, @E>}::ok" "core.result.Result.ok_opt" ~can_fail:false;
 +  (* file: "Aeneas/Std/Core/Fmt.lean", line: 22 *)
 +  mk_fun "core::result::{core::result::Result<@T, @E>}::unwrap" "core.result.Result.unwrap";
-+  (* file: "Aeneas/Std/Core/CoreResult.lean", line: 99 *)
++  (* file: "Aeneas/Std/Core/CoreResult.lean", line: 100 *)
 +  mk_fun "core::result::{core::result::Result<@T, @E>}::unwrap_or" "core.result.Result.unwrap_or" ~can_fail:false;
++  (* file: "Aeneas/Std/Core/CoreResult.lean", line: 237 *)
++  mk_fun "core::result::{core::result::Result<@T, @E>}::unwrap_or_default" "core.result.Result.unwrap_or_default";
++  (* file: "Aeneas/Std/Core/CoreResult.lean", line: 215 *)
++  mk_fun "core::result::{core::result::Result<@T, @E>}::unwrap_or_else" "core.result.Result.unwrap_or_else";
 +  (* file: "Aeneas/Std/Array/ArraySlice.lean", line: 156 *)
 +  mk_fun "core::slice::cmp::{core::cmp::PartialEq<[@T], [@U]>}::eq" "core.slice.cmp.PartialEqSlice.eq";
 +  (* file: "Aeneas/Std/Array/ArraySlice.lean", line: 224 *)
@@ -2579,24 +4960,56 @@ index f4a2d3b9..4b4433a5 100644
 +  mk_fun "core::slice::index::{core::slice::index::SliceIndex<usize, [@T], @T>}::index_mut" "core.slice.index.Usize.index_mut";
 +  (* file: "Aeneas/Std/SliceIter.lean", line: 171 *)
 +  mk_fun "core::slice::iter::{core::iter::traits::collect::IntoIterator<&'a [@T], &'a @T, core::slice::iter::Iter<'a, @T>>}::into_iter" "SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter";
++  (* file: "Aeneas/Std/SliceIter.lean", line: 565 *)
++  mk_fun "core::slice::iter::{core::iter::traits::collect::IntoIterator<&'a mut [@T], &'a mut @T, core::slice::iter::IterMut<'a, @T>>}::into_iter" "core.slice.MutSlice.Insts.CoreIterTraitsCollectIntoIteratorMutIterMut.into_iter";
++  (* file: "Aeneas/Std/SliceIter.lean", line: 661 *)
++  mk_fun "core::slice::iter::{core::iter::traits::double_ended::DoubleEndedIterator<core::slice::iter::Chunks<'a, @T>, &'a [@T]>}::next_back" "core.slice.iter.Chunks.Insts.CoreIterTraitsDoubleEndedIterator.next_back";
++  (* file: "Aeneas/Std/SliceIter.lean", line: 576 *)
++  mk_fun "core::slice::iter::{core::iter::traits::double_ended::DoubleEndedIterator<core::slice::iter::ChunksExact<'a, @T>, &'a [@T]>}::next_back" "core.slice.iter.ChunksExact.Insts.CoreIterTraitsDoubleEndedIterator.next_back";
 +  (* file: "Aeneas/Std/SliceIter.lean", line: 94 *)
 +  mk_fun "core::slice::iter::{core::iter::traits::double_ended::DoubleEndedIterator<core::slice::iter::Iter<'a, @T>, &'_ @T>}::next_back" "core.slice.iter.IteratorSliceIter.next_back";
++  (* file: "Aeneas/Std/SliceIter.lean", line: 640 *)
++  mk_fun "core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::Chunks<'a, @T>, &'a [@T]>}::next" "core.slice.iter.IteratorChunks.next";
 +  (* file: "Aeneas/Std/SliceIter.lean", line: 197 *)
 +  mk_fun "core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::ChunksExact<'a, @T>, &'a [@T]>}::next" "core.slice.iter.IteratorChunksExact.next";
++  (* file: "Aeneas/Std/SliceIter.lean", line: 763 *)
++  mk_fun "core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::ChunksExactMut<'a, @T>, &'a mut [@T]>}::next" "core.slice.iter.IteratorChunksExactMut.next";
++  (* file: "Aeneas/Std/SliceIter.lean", line: 697 *)
++  mk_fun "core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::ChunksMut<'a, @T>, &'a mut [@T]>}::next" "core.slice.iter.IteratorChunksMut.next";
 +  (* file: "Aeneas/Std/SliceIter.lean", line: 69 *)
 +  mk_fun "core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::Iter<'a, @T>, &'a @T>}::next" "core.slice.iter.IteratorSliceIter.next";
 +  (* file: "Aeneas/Std/SliceIter.lean", line: 46 *)
 +  mk_fun "core::slice::iter::{core::iter::traits::iterator::Iterator<core::slice::iter::IterMut<'a, @T>, &'a mut @T>}::next" "core.slice.iter.IteratorIterMut.next";
 +  (* file: "Aeneas/Std/SliceIter.lean", line: 191 *)
 +  mk_fun "core::slice::iter::{core::slice::iter::ChunksExact<'a, @T>}::remainder" "core.slice.iter.ChunksExact.getRemainder";
++  (* file: "Aeneas/Std/SliceIter.lean", line: 741 *)
++  mk_fun "core::slice::iter::{core::slice::iter::ChunksExactMut<'a, @T>}::into_remainder" "core.slice.iter.ChunksExactMut.into_remainder";
++  (* file: "Aeneas/Std/Array/ArraySlice.lean", line: 790 *)
++  mk_fun "core::slice::{[@T]}::as_chunks" "core.slice.Slice.as_chunks";
++  (* file: "Aeneas/Std/Array/ArraySlice.lean", line: 820 *)
++  mk_fun "core::slice::{[@T]}::as_chunks_mut" "core.slice.Slice.as_chunks_mut";
++  (* file: "Aeneas/Std/SliceIter.lean", line: 629 *)
++  mk_fun "core::slice::{[@T]}::chunks" "core.slice.Slice.chunks";
 +  (* file: "Aeneas/Std/SliceIter.lean", line: 258 *)
 +  mk_fun "core::slice::{[@T]}::chunks_exact" "core.slice.Slice.chunks_exact";
++  (* file: "Aeneas/Std/SliceIter.lean", line: 734 *)
++  mk_fun "core::slice::{[@T]}::chunks_exact_mut" "core.slice.Slice.chunks_exact_mut";
++  (* file: "Aeneas/Std/SliceIter.lean", line: 690 *)
++  mk_fun "core::slice::{[@T]}::chunks_mut" "core.slice.Slice.chunks_mut";
 +  (* file: "Aeneas/Std/SliceIter.lean", line: 41 *)
 +  mk_fun "core::slice::{[@T]}::contains" "core.slice.Slice.contains";
 +  (* file: "Aeneas/Std/Slice.lean", line: 629 *)
 +  mk_fun "core::slice::{[@T]}::copy_from_slice" "core.slice.Slice.copy_from_slice";
 +  (* file: "Aeneas/Std/Slice.lean", line: 1055 *)
 +  mk_fun "core::slice::{[@T]}::fill" "core.slice.Slice.fill";
++  (* file: "Aeneas/Std/Slice.lean", line: 1097 *)
++  mk_fun "core::slice::{[@T]}::first" "core.slice.Slice.first";
++  (* file: "Aeneas/Std/Array/ArraySlice.lean", line: 496 *)
++  mk_fun "core::slice::{[@T]}::first_chunk" "core.slice.Slice.first_chunk";
++  (* file: "Aeneas/Std/Array/ArraySlice.lean", line: 514 *)
++  mk_fun "core::slice::{[@T]}::first_chunk_mut" "core.slice.Slice.first_chunk_mut";
++  (* file: "Aeneas/Std/Slice.lean", line: 1112 *)
++  mk_fun "core::slice::{[@T]}::first_mut" "core.slice.Slice.first_mut";
 +  (* file: "Aeneas/Std/Slice.lean", line: 361 *)
 +  mk_fun "core::slice::{[@T]}::get" "core.slice.Slice.get";
 +  (* file: "Aeneas/Std/Slice.lean", line: 374 *)
@@ -2609,14 +5022,42 @@ index f4a2d3b9..4b4433a5 100644
 +  mk_fun "core::slice::{[@T]}::iter" "core.slice.Slice.iter";
 +  (* file: "Aeneas/Std/SliceIter.lean", line: 64 *)
 +  mk_fun "core::slice::{[@T]}::iter_mut" "core.slice.Slice.iter_mut";
++  (* file: "Aeneas/Std/Slice.lean", line: 1132 *)
++  mk_fun "core::slice::{[@T]}::last" "core.slice.Slice.last";
++  (* file: "Aeneas/Std/Array/ArraySlice.lean", line: 545 *)
++  mk_fun "core::slice::{[@T]}::last_chunk" "core.slice.Slice.last_chunk";
++  (* file: "Aeneas/Std/Array/ArraySlice.lean", line: 563 *)
++  mk_fun "core::slice::{[@T]}::last_chunk_mut" "core.slice.Slice.last_chunk_mut";
++  (* file: "Aeneas/Std/Slice.lean", line: 1141 *)
++  mk_fun "core::slice::{[@T]}::last_mut" "core.slice.Slice.last_mut";
 +  (* file: "Aeneas/Std/Slice.lean", line: 52 *)
 +  mk_fun "core::slice::{[@T]}::len" "Slice.len" ~can_fail:false ~lift:false;
 +  (* file: "Aeneas/Std/Slice.lean", line: 342 *)
 +  mk_fun "core::slice::{[@T]}::reverse" "core.slice.Slice.reverse" ~can_fail:false;
 +  (* file: "Aeneas/Std/Slice.lean", line: 728 *)
 +  mk_fun "core::slice::{[@T]}::split_at" "core.slice.Slice.split_at";
++  (* file: "Aeneas/Std/Slice.lean", line: 1289 *)
++  mk_fun "core::slice::{[@T]}::split_at_checked" "core.slice.Slice.split_at_checked";
 +  (* file: "Aeneas/Std/Slice.lean", line: 739 *)
 +  mk_fun "core::slice::{[@T]}::split_at_mut" "core.slice.Slice.split_at_mut";
++  (* file: "Aeneas/Std/Slice.lean", line: 1316 *)
++  mk_fun "core::slice::{[@T]}::split_at_mut_checked" "core.slice.Slice.split_at_mut_checked";
++  (* file: "Aeneas/Std/Slice.lean", line: 1172 *)
++  mk_fun "core::slice::{[@T]}::split_first" "core.slice.Slice.split_first";
++  (* file: "Aeneas/Std/Array/ArraySlice.lean", line: 595 *)
++  mk_fun "core::slice::{[@T]}::split_first_chunk" "core.slice.Slice.split_first_chunk";
++  (* file: "Aeneas/Std/Array/ArraySlice.lean", line: 617 *)
++  mk_fun "core::slice::{[@T]}::split_first_chunk_mut" "core.slice.Slice.split_first_chunk_mut";
++  (* file: "Aeneas/Std/Slice.lean", line: 1189 *)
++  mk_fun "core::slice::{[@T]}::split_first_mut" "core.slice.Slice.split_first_mut";
++  (* file: "Aeneas/Std/Slice.lean", line: 1223 *)
++  mk_fun "core::slice::{[@T]}::split_last" "core.slice.Slice.split_last";
++  (* file: "Aeneas/Std/Array/ArraySlice.lean", line: 660 *)
++  mk_fun "core::slice::{[@T]}::split_last_chunk" "core.slice.Slice.split_last_chunk";
++  (* file: "Aeneas/Std/Array/ArraySlice.lean", line: 682 *)
++  mk_fun "core::slice::{[@T]}::split_last_chunk_mut" "core.slice.Slice.split_last_chunk_mut";
++  (* file: "Aeneas/Std/Slice.lean", line: 1247 *)
++  mk_fun "core::slice::{[@T]}::split_last_mut" "core.slice.Slice.split_last_mut";
 +  (* file: "Aeneas/Std/Slice.lean", line: 799 *)
 +  mk_fun "core::slice::{[@T]}::swap" "core.slice.Slice.swap";
 +  (* file: "Aeneas/Std/StringIter.lean", line: 18 *)
@@ -3037,30 +5478,58 @@ index f4a2d3b9..4b4433a5 100644
 +  mk_trait_impl "core::iter::range::Step<u8>" "core.iter.range.StepU8";
 +  (* file: "Aeneas/Std/Core/Iter.lean", line: 390 *)
 +  mk_trait_impl "core::iter::range::Step<usize>" "core.iter.range.StepUsize";
-+  (* file: "Aeneas/Std/Alloc/Vec/IntoIter.lean", line: 75 *)
++  (* file: "Aeneas/Std/Alloc/Vec/IntoIter.lean", line: 76 *)
 +  mk_trait_impl "core::iter::traits::collect::FromIterator<alloc::vec::Vec<@T>, @T>" "core.iter.traits.collect.FromIteratorVec";
 +  (* file: "Aeneas/Std/SliceIter.lean", line: 143 *)
 +  mk_trait_impl "core::iter::traits::collect::IntoIterator<&'a [@T; @N], &'a @T, core::slice::iter::Iter<'a, @T>>" "SharedArray.Insts.CoreIterTraitsCollectIntoIteratorSharedIter";
 +  (* file: "Aeneas/Std/SliceIter.lean", line: 177 *)
 +  mk_trait_impl "core::iter::traits::collect::IntoIterator<&'a [@T], &'a @T, core::slice::iter::Iter<'a, @T>>" "SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter";
++  (* file: "Aeneas/Std/Alloc/Vec/IntoIter.lean", line: 101 *)
++  mk_trait_impl "core::iter::traits::collect::IntoIterator<&'a alloc::vec::Vec<@T>, &'a @T, core::slice::iter::Iter<'a, @T>>" "core.iter.traits.collect.IntoIteratorVecRef" ~keep_params:(Some [true; false]);
 +  (* file: "Aeneas/Std/Core/Iter.lean", line: 201 *)
 +  mk_trait_impl "core::iter::traits::collect::IntoIterator<@I, @Item, @I>" "core.iter.traits.collect.IntoIterator.Blanket";
-+  (* file: "Aeneas/Std/Alloc/Vec/IntoIter.lean", line: 42 *)
++  (* file: "Aeneas/Std/Alloc/Vec/IntoIter.lean", line: 43 *)
 +  mk_trait_impl "core::iter::traits::collect::IntoIterator<alloc::vec::Vec<@T>, @T, alloc::vec::into_iter::IntoIter<@T, @A>>" "core.iter.traits.collect.IntoIteratorVec" ~keep_params:(Some [true; false]);
 +  (* file: "Aeneas/Std/RangeIter.lean", line: 555 *)
 +  mk_trait_impl "core::iter::traits::double_ended::DoubleEndedIterator<core::ops::range::Range<@A>, @A>" "core.ops.range.Range.Insts.DoubleEndedIterator";
-+  (* file: "Aeneas/Std/Alloc/Vec/IntoIter.lean", line: 23 *)
++  (* file: "Aeneas/Std/RangeIter.lean", line: 581 *)
++  mk_trait_impl "core::iter::traits::double_ended::DoubleEndedIterator<core::ops::range::RangeInclusive<@A>, @A>" "core.ops.range.RangeInclusive.Insts.DoubleEndedIterator";
++  (* file: "Aeneas/Std/SliceIter.lean", line: 671 *)
++  mk_trait_impl "core::iter::traits::double_ended::DoubleEndedIterator<core::slice::iter::Chunks<'a, @T>, &'a [@T]>" "core.slice.iter.Chunks.Insts.CoreIterTraitsDoubleEndedIterator";
++  (* file: "Aeneas/Std/SliceIter.lean", line: 586 *)
++  mk_trait_impl "core::iter::traits::double_ended::DoubleEndedIterator<core::slice::iter::ChunksExact<'a, @T>, &'a [@T]>" "core.slice.iter.ChunksExact.Insts.CoreIterTraitsDoubleEndedIterator";
++  (* file: "Aeneas/Std/SliceIter.lean", line: 552 *)
++  mk_trait_impl "core::iter::traits::double_ended::DoubleEndedIterator<core::slice::iter::Iter<'a, @T>, &'_ @T>" "core.slice.iter.Iter.Insts.CoreIterTraitsDouble_endedDoubleEndedIteratorSharedT";
++  (* file: "Aeneas/Std/Alloc/Vec/IntoIter.lean", line: 24 *)
 +  mk_trait_impl "core::iter::traits::iterator::Iterator<alloc::vec::into_iter::IntoIter<@T, @A>, @T>" "core.iter.traits.iterator.IteratorVecIntoIter" ~keep_params:(Some [true; false]);
++  (* file: "Aeneas/Std/Core/Iter.lean", line: 1145 *)
++  mk_trait_impl "core::iter::traits::iterator::Iterator<core::iter::adapters::chain::Chain<@A, @B>, @Clause0_Item>" "core.iter.traits.iterator.IteratorChain";
++  (* file: "Aeneas/Std/Core/Iter.lean", line: 1276 *)
++  mk_trait_impl "core::iter::traits::iterator::Iterator<core::iter::adapters::cloned::Cloned<@I>, @T>" "core.iter.traits.iterator.IteratorCloned";
++  (* file: "Aeneas/Std/Core/Iter.lean", line: 1232 *)
++  mk_trait_impl "core::iter::traits::iterator::Iterator<core::iter::adapters::copied::Copied<@I>, @T>" "core.iter.traits.iterator.IteratorCopied";
 +  (* file: "Aeneas/Std/Core/Iter.lean", line: 555 *)
 +  mk_trait_impl "core::iter::traits::iterator::Iterator<core::iter::adapters::enumerate::Enumerate<@I>, (usize, @Clause0_Item)>" "core.iter.traits.iterator.IteratorEnumerate";
++  (* file: "Aeneas/Std/Core/Iter.lean", line: 1084 *)
++  mk_trait_impl "core::iter::traits::iterator::Iterator<core::iter::adapters::map::Map<@I, @F>, @B>" "core.iter.traits.iterator.IteratorMap";
++  (* file: "Aeneas/Std/Core/Iter.lean", line: 1025 *)
++  mk_trait_impl "core::iter::traits::iterator::Iterator<core::iter::adapters::rev::Rev<@I>, @Clause0_Clause0_Item>" "core.iter.traits.iterator.IteratorRev";
++  (* file: "Aeneas/Std/Core/Iter.lean", line: 1189 *)
++  mk_trait_impl "core::iter::traits::iterator::Iterator<core::iter::adapters::skip::Skip<@I>, @Clause0_Item>" "core.iter.traits.iterator.IteratorSkip";
 +  (* file: "Aeneas/Std/Core/Iter.lean", line: 158 *)
 +  mk_trait_impl "core::iter::traits::iterator::Iterator<core::iter::adapters::step_by::StepBy<@I>, @Clause0_Item>" "core.iter.traits.iterator.IteratorStepBy";
 +  (* file: "Aeneas/Std/Core/Iter.lean", line: 588 *)
 +  mk_trait_impl "core::iter::traits::iterator::Iterator<core::iter::adapters::take::Take<@I>, @Clause0_Item>" "core.iter.traits.iterator.IteratorTake";
++  (* file: "Aeneas/Std/Core/Iter.lean", line: 1040 *)
++  mk_trait_impl "core::iter::traits::iterator::Iterator<core::iter::adapters::take_while::TakeWhile<@I, @P>, @Clause0_Item>" "core.iter.traits.iterator.IteratorTakeWhile";
++  (* file: "Aeneas/Std/Core/Iter.lean", line: 1009 *)
++  mk_trait_impl "core::iter::traits::iterator::Iterator<core::iter::adapters::zip::Zip<@A, @B>, (@Clause0_Item, @Clause1_Item)>" "core.iter.traits.iterator.IteratorZip";
 +  (* file: "Aeneas/Std/Core/Iter.lean", line: 617 *)
 +  mk_trait_impl "core::iter::traits::iterator::Iterator<core::ops::range::Range<@A>, @A>" "core.iter.traits.iterator.IteratorRange";
 +  (* file: "Aeneas/Std/RangeIter.lean", line: 566 *)
 +  mk_trait_impl "core::iter::traits::iterator::Iterator<core::ops::range::RangeInclusive<@A>, @A>" "core.ops.range.RangeInclusive.Insts.CoreIterTraitsIteratorIterator";
++  (* file: "Aeneas/Std/SliceIter.lean", line: 648 *)
++  mk_trait_impl "core::iter::traits::iterator::Iterator<core::slice::iter::Chunks<'a, @T>, &'a [@T]>" "core.iter.traits.iterator.IteratorChunks";
 +  (* file: "Aeneas/Std/SliceIter.lean", line: 206 *)
 +  mk_trait_impl "core::iter::traits::iterator::Iterator<core::slice::iter::ChunksExact<'a, @T>, &'a [@T]>" "core.iter.traits.iterator.IteratorChunksExact";
 +  (* file: "Aeneas/Std/SliceIter.lean", line: 117 *)

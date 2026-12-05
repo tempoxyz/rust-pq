@@ -347,6 +347,9 @@ pub fn hash_slh_verify_prehashed<const N: usize>(
     ph: PreHash,
     pk: &[u8],
 ) -> bool {
+    if pk.len() != 2 * N || sig.len() != p.sig_bytes() {
+        return false;
+    }
     let Some((mp, len)) = format_prehash_message(ctx, ph, digest) else {
         return false;
     };
@@ -368,7 +371,7 @@ pub fn hash_slh_verify<const N: usize>(
     ph: PreHash,
     pk: &[u8],
 ) -> bool {
-    if ctx.len() > 255 || sig.len() != p.sig_bytes() {
+    if ctx.len() > 255 || pk.len() != 2 * N || sig.len() != p.sig_bytes() {
         return false;
     }
     let (digest, dlen) = ph.hash_stack(m);

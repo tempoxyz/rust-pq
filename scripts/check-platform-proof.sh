@@ -199,7 +199,6 @@ job_Parent512() {
 extract Parent512 ParentsRust parent512 --start-from 'crate::sha512::x86::compress_parents'
 cat > "$scratch/expected" <<'NAMES'
 Array.Insts.CoreIterTraitsCollectIntoIteratorTIntoIter.into_iter
-core.array.Array.map
 core.array.iter.IntoIter
 core.array.iter.IntoIter.Insts.CoreIterTraitsIteratorIterator.next
 core.core_arch.x86.__m512i
@@ -223,7 +222,6 @@ job_Gather512() {
 extract Gather512 GatherRust gather512 --start-from 'crate::sha512::x86::key_digests' \
   --opaque 'crate::sha256::x86::avx512_available'
 cat > "$scratch/expected" <<'NAMES'
-core.array.Array.map
 core.core_arch.x86.__m128i
 core.core_arch.x86.__m256i
 core.core_arch.x86.__m512i
@@ -299,7 +297,6 @@ extract Digest256 DigestRust digest256 --start-from 'crate::sha256::x86::key_dig
   --opaque 'crate::sha256::x86::avx512_available' --opaque 'crate::sha256::x86::avx512::compress' \
   --opaque 'crate::sha256::x86::avx512::round' --opaque 'crate::sha256::x86::avx512::write_words'
 cat > "$scratch/expected" <<'NAMES'
-core.array.Array.map
 core.core_arch.x86.__m128i
 core.core_arch.x86.__m512i
 core.core_arch.x86.avx512bw._mm512_shuffle_epi8
@@ -380,7 +377,6 @@ extract Leaf256 LeafRust leaf256 --start-from 'crate::sha256::x86::fors_leaves' 
   --opaque 'crate::sha256::x86::avx512_available' --opaque 'crate::sha256::x86::avx512::compress' \
   --opaque 'crate::sha256::x86::avx512::round' --opaque 'crate::sha256::x86::avx512::write_words'
 cat > "$scratch/expected" <<'NAMES'
-core.array.Array.map
 core.core_arch.x86.__m512i
 core.core_arch.x86.avx512f._mm512_add_epi32
 core.core_arch.x86.avx512f._mm512_and_si512
@@ -417,7 +413,6 @@ extract Parent256 TreeRust parent256 --start-from 'crate::sha256::x86::fors_pare
   --opaque 'crate::sha256::x86::avx512_available' --opaque 'crate::sha256::x86::avx512::compress' \
   --opaque 'crate::sha256::x86::avx512::round' --opaque 'crate::sha256::x86::avx512::write_words'
 cat > "$scratch/expected" <<'NAMES'
-core.array.Array.map
 core.core_arch.x86.__m128i
 core.core_arch.x86.__m512i
 core.core_arch.x86.avx512bw._mm512_shuffle_epi8
@@ -554,7 +549,6 @@ extract Chainwide ChainWideRust chainwide --start-from 'crate::sha256::x86::avx5
   --opaque 'crate::sha256::x86::avx512::chain_done' \
   --opaque 'crate::sha256::x86::sha_ni::get'
 cat > "$scratch/expected" <<'NAMES'
-core.array.Array.map
 core.core_arch.x86.__m128i
 core.core_arch.x86.__m512i
 core.core_arch.x86.__m512i.Insts.CoreCloneClone.clone
@@ -606,11 +600,9 @@ job_Chainavx2() {
 extract Chainavx2 ChainAvx2Rust chainavx2 --start-from 'crate::sha256::x86::avx2::chains' \
   --opaque 'crate::sha256::x86::avx2::compress8' --opaque 'crate::hash::chain_blocks_portable'
 cat > "$scratch/expected" <<'NAMES'
-core.array.Array.map
 core.core_arch.x86.__m256i
 core.core_arch.x86.avx._mm256_set1_epi32
 core.intrinsics.transmute
-core.slice.Slice.as_chunks_mut
 hash.chain_blocks_portable
 sha256.x86.avx2.compress8
 NAMES
@@ -669,7 +661,6 @@ extract Wots WotsRust wots --start-from 'crate::sha256::x86::avx512::wots_endpoi
   --opaque 'crate::sha256::x86::avx512::round' --opaque 'crate::sha256::x86::avx512::compression_step' \
   --opaque 'crate::hash::short_block'
 cat > "$scratch/expected" <<'NAMES'
-core.array.Array.map
 core.core_arch.x86.__m128i
 core.core_arch.x86.__m512i
 core.core_arch.x86.__m512i.Insts.CoreCloneClone.clone
@@ -820,7 +811,6 @@ extract Armstream ArmStreamRust armstream --start-from 'crate::sha256::sha256_fr
   --opaque 'sha2::sha256::compress256' --opaque 'sha2::sha512::compress512'
 unset platform_arch
 cat > "$scratch/expected" <<'NAMES'
-core.slice.Slice.as_chunks
 core.slice.raw.from_ref
 sha2.sha256.compress256
 sha2.sha512.compress512
@@ -982,7 +972,6 @@ extract X86stream X86StreamRust x86stream --start-from 'crate::sha256::sha256_fr
   --opaque 'crate::sha512::stream::prescheduled' --opaque 'crate::sha256::stream::available::get' \
   --opaque 'crate::sha512::stream::available::get' --opaque 'crate::sha256::stream::dedicated::get'
 cat > "$scratch/expected" <<'NAMES'
-core.slice.Slice.as_chunks
 sha256.stream.available.get
 sha256.stream.dedicated.get
 sha256.stream.prescheduled
@@ -1200,6 +1189,11 @@ LEAN
 grep -Fx "'slhdsa.X86.Stream.Eight.prescheduled256' depends on axioms: [propext, Classical.choice, Quot.sound]" "$scratch/stream8-driver-axioms"
 }
 
+job_KeccakscalarX86() {
+platform_arch=x86_64-unknown-linux-gnu
+extract Keccakscalar KeccakScalarRust keccakscalar --start-from 'crate::shake256::permute'
+}
+
 job_Shakeabs() {
 platform_arch=i686-unknown-linux-gnu
 extract Keccakscalar KeccakScalarRust keccakscalar --start-from 'crate::shake256::permute'
@@ -1336,7 +1330,6 @@ job_Kdiag() {
 platform_arch=x86_64-unknown-linux-gnu
 extract Kdiag KdiagRust kdiag --start-from 'crate::shake256::stream_x86::even' --start-from 'crate::shake256::stream_x86::odd'
 cat > "$scratch/expected" <<'NAMES'
-core.array.Array.map
 core.core_arch.x86.__m512i
 core.core_arch.x86.avx512f._mm512_mask_blend_epi64
 core.core_arch.x86.avx512f._mm512_mask_xor_epi64
@@ -1587,8 +1580,13 @@ others="Shakeabs ArmApi PlatformEncoding PortableShake KeccakAssembly Kavx
 nested="Armplatform.LinuxMessageDigest Armplatform.Replay Armwide.LinuxSignature
         Keccakasm.Proof PeerEquality.Outputs Shakebatch.PortableSegmented
         Slhdsa.Proofs.Sets"
+verify_shake="Kavx Kavxperm Kxdispatch Kgridbulk Kdiag Kxouter KeccakscalarX86"
 if [ "${KERNEL_SCOPE:-all}" = sha2 ]; then
   selected=$sha2
+  nested=""
+elif [ "${KERNEL_SCOPE:-all}" = verify ]; then
+  verify_sha2=$(printf '%s\n' $sha2 | grep -vx Xmsskeys | tr '\n' ' ')
+  selected="$verify_sha2 $verify_shake"
   nested=""
 else
   selected="$sha2 $others"

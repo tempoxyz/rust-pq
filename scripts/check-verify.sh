@@ -1,35 +1,30 @@
 #!/bin/sh
-# One check for what a verifier runs: `verify` of the six SLH-DSA SHA-2 parameter
-# sets, as the crate verify/ builds it for Linux on x86-64 and on AArch64.
+# One check for what a verifier runs: `verify`, `hash_slh_verify`, and
+# `hash_slh_verify_prehashed` across all 12 SLH-DSA FIPS 205 parameter sets
+# (6 SHA-2 and 6 SHAKE), as the crate verify/ builds it for Linux on x86-64
+# and on AArch64.
 #
 # Passing means, for each of the two targets:
 #
-#   - the six functions `sets::sha2_*::verify` were translated afresh from rust/
-#     by Charon and Aeneas, for that target and the feature verify/ selects, and
-#     Lean checked for the fresh translation that `verify` returns exactly what
-#     FIPS 205 `slh_verify` returns and does not panic, for every message shorter
-#     than 2^61 bytes, with no axioms beyond propext, Classical.choice, Quot.sound;
-#   - every other translated file those six functions reach was also compared
-#     with a fresh translation for that target (step 3 fails on one that was not);
+#   - all 12 `sets::*::verify` functions and `prehash::hash_slh_verify*` were
+#     translated afresh from rust/ by Charon and Aeneas, for that target and
+#     the feature verify/ selects, and Lean checked that they return exactly
+#     what FIPS 205 specifies and do not panic, with no axioms beyond propext,
+#     Classical.choice, Quot.sound;
+#   - every other translated file those functions reach was also compared with
+#     a fresh translation for that target (step 3 fails on one that was not);
 #   - what is left to trust is the list in verify/proof/<target>.txt, and it has
 #     not changed: the hand-written models of processor instructions, the
 #     processor-feature constants, and the FIPS 205 specification in lean/Spec.
 #
-# It does not cover signing, key generation, the SHAKE sets, macOS or Windows:
-# scripts/check.sh does. It also trusts what every such proof trusts: Lean,
-# Charon and Aeneas, rustc, and the Aeneas model of the Rust core library.
-#
-# Needs Rust, Lean and Aeneas as README.md describes under Reproducing. The Lean
-# proofs are built first; the checks then run at the same time, one per processor
-# (CHECK_JOBS sets another number, CHECK_LOGS a directory to keep their output in).
-# With the proofs built it takes as long as its slowest check, the translation of
-# the SHA-512 block driver: 8 minutes on a 36-core machine, where the same checks
-# one after another took 41. With nothing built yet it took 15. Every check runs
-# even after one has failed.
+# It does not cover signing, key generation, macOS or Windows: scripts/check.sh
+# does. It also trusts what every such proof trusts: Lean, Charon and Aeneas,
+# rustc, and the Aeneas model of the Rust core library.
 set -eu
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.cargo/bin:$HOME/.elan/bin:$PATH"
 x86=x86_64-unknown-linux-gnu
+arm=aarch64-unknown-linux-gnu
 
 # The NIST vectors through verify/, and the build of slhdsa each target gets.
 job_tests() {
@@ -64,7 +59,7 @@ trap 'rm -rf "$scratch"' EXIT
 logs=${CHECK_LOGS:-$scratch/logs}
 bound="$scratch/bound"
 : > "$bound"
-export KERNEL_SCOPE=sha2 BOUND_TRANSLATIONS="$bound"
+export KERNEL_SCOPE=verify BOUND_TRANSLATIONS="$bound"
 step() { printf '\n== %s\n' "$1"; }
 # The Lean build directories, which nothing may write while the checks of step 2 run.
 frozen="--frozen lean/.lake/build --frozen lean-hw/.lake/build --frozen .tools/aeneas/backends/lean/.lake/build"
@@ -76,30 +71,34 @@ step "1. Lean: the proofs build"
 kernels_lean=$(./scripts/check-platform-proof.sh --modules lean)
 kernels_hw=$(./scripts/check-platform-proof.sh --modules lean-hw)
 {
-  (cd lean && lake build $kernels_lean) &&
-  (cd lean-hw && lake build Slhdsa X86platform.Public Rcni.Top Rcavx.Top X86stream.Top Segmented.Instances \
+  (cd lean && lake build $kernels_lean Spec.PreHash) &&
+  (cd lean-hw && lake build Slhdsa X86platform.Public Shakebatch.Sets Shakebatch.X86Api Shakebatch.X86SegmentedVerify \
+     Prehash.Digest Prehash.X86Digest Rcni.Top Rcavx.Top X86stream.Top Segmented.Instances \
      Segmentedapi.Top Keccakasm.ReleaseWitness Slhdsa.Proofs.Hw.Wrappers Slhdsa.Proofs.Hw512.Wrappers Paired.Wrappers \
      $kernels_hw)
 } > "$scratch/lean.log" 2>&1 || { tail -40 "$scratch/lean.log"; echo "FAILED: the Lean build"; exit 1; }
 echo "lean and lean-hw: every module the checks import is built"
 
 step "2. the checks, at the same time"
-# binding      both targets: the six verify theorems against a fresh translation, and what
-#              they rest on (verify/proof/<target>.txt)
-# kernel-*     x86-64 and AArch64: each SHA-2 kernel against a fresh translation
+# binding          both targets: all 12 pure verify + HashSLH-DSA prehash theorems against
+#                  fresh translations, and what they rest on (verify/proof/<target>.txt)
+# kernel-*         x86-64 and AArch64: each SHA-2 and x86 SHAKE kernel against a fresh translation
+# Prehashdigest-*  x86-64 and AArch64: HashSLH-DSA prehash framing/digest translation + axiom audit
 # Rcni ... Segmentedapi
-#              x86-64: the RustCrypto compression functions it falls back to, and the
-#              message digest. Each compares the stored translation named after it with
-#              a fresh one for x86_64-unknown-linux-gnu, and stops if they differ.
-# tests        verify/: the NIST vectors, and the build of slhdsa each target gets
-# wrappers     AArch64: the hand-written model of the wrappers, on the cases recorded
-#              from a processor
+#                  x86-64: the RustCrypto compression functions it falls back to, and the
+#                  message digest. Each compares the stored translation named after it with
+#                  a fresh one for x86_64-unknown-linux-gnu, and stops if they differ.
+# tests            verify/: the NIST vectors, and the build of slhdsa each target gets
+# wrappers         AArch64: the hand-written model of the wrappers, on the cases recorded
+#                  from a processor
 # The slow ones are listed first so that they start first.
 {
-  printf 'binding\tpython3 scripts/check-verify-binding.py --needs "%s"\n' "$scratch/needs"
+  printf 'binding\tpython3 scripts/check-verify-binding.py --no-build --needs "%s"\n' "$scratch/needs"
   for name in $(./scripts/check-platform-proof.sh --list); do
     printf 'kernel-%s\tsh scripts/check-platform-proof.sh --job %s\n' "$name" "$name"
   done
+  printf 'Prehashdigest-x86\tpython3 scripts/check-prehash-digest.py --no-build --target %s --feature platform-sha2 --bound "%s"\n' "$x86" "$bound"
+  printf 'Prehashdigest-arm\tpython3 scripts/check-prehash-digest.py --translations-only --target %s --feature platform-sha2 --bound "%s"\n' "$arm" "$bound"
   printf 'Rcni\tpython3 scripts/check-rustcrypto-shani.py && echo "Rcni %s" >> "%s"\n' "$x86" "$bound"
   printf 'Rcavx\tpython3 scripts/check-rustcrypto-avx2.py && echo "Rcavx %s" >> "%s"\n' "$x86" "$bound"
   printf 'Rcdispatch\tpython3 scripts/check-x86-sha-dispatch.py --target %s && echo "Rcdispatch %s" >> "%s"\n' "$x86" "$x86" "$bound"

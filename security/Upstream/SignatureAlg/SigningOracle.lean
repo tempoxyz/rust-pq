@@ -30,6 +30,8 @@ program and the log of the `(message, signature)` pairs the signing oracle retur
   nothing.
 * `SignatureAlg.runWithSigningOracle_signingQuery_bind`: a signing query on `m` runs
   `sigAlg.sign pk sk m` and logs the returned pair first.
+* `SignatureAlg.mem_support_sign_of_mem_log`: every pair in a possible log is a possible output
+  of `sign`.
 -/
 
 public section
@@ -121,5 +123,29 @@ theorem runWithSigningOracle_signingQuery_bind {α : Type} (m : M)
           sigAlg.runWithSigningOracle pk sk (ob σ) := by
   rw [runWithSigningOracle_bind, runWithSigningOracle_signingQuery, bind_assoc]
   exact bind_congr fun σ => (pure_bind _ _).trans rfl
+
+/-- Every pair in a possible log is a possible output of `sign`. -/
+theorem mem_support_sign_of_mem_log {α : Type} (oa : OracleComp (spec + (M →ₒ S)) α)
+    {z : α × QueryLog (M →ₒ S)} (hz : z ∈ support (sigAlg.runWithSigningOracle pk sk oa))
+    {entry : (_ : M) × S} (he : entry ∈ z.2) : entry.2 ∈ support (sigAlg.sign pk sk entry.1) := by
+  induction oa using OracleComp.inductionOn generalizing z with
+  | pure a =>
+    simp only [runWithSigningOracle_pure, support_pure, Set.mem_singleton_iff] at hz
+    subst hz
+    simp at he
+  | query_bind t k ih =>
+    cases t with
+    | inl t =>
+      rw [runWithSigningOracle_ambientQuery_bind] at hz
+      obtain ⟨u, -, hz⟩ := (mem_support_bind_iff _ _ _).1 hz
+      exact ih u hz he
+    | inr m =>
+      rw [runWithSigningOracle_signingQuery_bind] at hz
+      obtain ⟨σ, hσ, hz⟩ := (mem_support_bind_iff _ _ _).1 hz
+      rw [support_map] at hz
+      obtain ⟨z', hz', rfl⟩ := hz
+      rcases List.mem_cons.1 he with rfl | he
+      · exact hσ
+      · exact ih σ hz' he
 
 end SignatureAlg

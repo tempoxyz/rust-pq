@@ -77,9 +77,10 @@ def kind : ℕ ⊕ (ι ⊕ (D ⊕ κ)) → Kind
 /-- The lazy cache, resource-explicit form: unif / game / hash queries are forwarded unchanged;
 a secret query at `d` is answered from the association list if `d` is present, and otherwise by
 ONE query to the draw oracle `Unit →ₒ V`, whose answer is stored at the head of the list. -/
+@[simps -isSimp]
 def lazyImplR [DecidableEq D] :
     QueryImpl (RSpec gspec D V hspec)
-      (StateT (List (D × V)) (OracleComp (RSpec gspec Unit V hspec)))
+      (StateT (List (D × V)) (OracleComp (RSpec gspec Unit V hspec))) := .mk fun
   | .inl n => (liftM ((RSpec gspec Unit V hspec).query (.inl n)) :
       OracleComp (RSpec gspec Unit V hspec) _)
   | .inr (.inl t) => (liftM ((RSpec gspec Unit V hspec).query (.inr (.inl t))) :
@@ -99,8 +100,9 @@ def lazyImplR [DecidableEq D] :
 
 /-- Interpretation of a resource-explicit program: a draw is a fresh uniform sample, a hash
 query is evaluated by `hI`; uniform bits and game queries are forwarded. -/
+@[simps -isSimp]
 noncomputable def interp [SampleableType V] (hI : QueryImpl hspec Id) :
-    QueryImpl (RSpec gspec Unit V hspec) (OracleComp (unifSpec + gspec))
+    QueryImpl (RSpec gspec Unit V hspec) (OracleComp (unifSpec + gspec)) := .mk fun
   | .inl n => (liftM ((unifSpec + gspec).query (.inl n)) : OracleComp (unifSpec + gspec) _)
   | .inr (.inl t) => (liftM ((unifSpec + gspec).query (.inr t)) : OracleComp (unifSpec + gspec) _)
   | .inr (.inr (.inl _)) => (liftM ($ᵗ V : ProbComp V) : OracleComp (unifSpec + gspec) V)
@@ -108,8 +110,10 @@ noncomputable def interp [SampleableType V] (hI : QueryImpl hspec Id) :
 
 /-- The lazy cache in one step (`interp` after `lazyImplR`, see `simulateQ_interp_lazyImplR`):
 sample on a miss, look up on a hit. -/
+@[simps -isSimp]
 noncomputable def lazyImpl [DecidableEq D] [SampleableType V] (hI : QueryImpl hspec Id) :
-    QueryImpl (RSpec gspec D V hspec) (StateT (List (D × V)) (OracleComp (unifSpec + gspec)))
+    QueryImpl (RSpec gspec D V hspec) (StateT (List (D × V)) (OracleComp (unifSpec + gspec))) :=
+  .mk fun
   | .inl n => (liftM ((unifSpec + gspec).query (.inl n)) : OracleComp (unifSpec + gspec) _)
   | .inr (.inl t) => (liftM ((unifSpec + gspec).query (.inr t)) : OracleComp (unifSpec + gspec) _)
   | .inr (.inr (.inr q)) => pure (hI q)
@@ -125,7 +129,7 @@ noncomputable def lazyImpl [DecidableEq D] [SampleableType V] (hI : QueryImpl hs
 
 /-- The eager handler: the secret oracle is the fixed function `h` (a table). -/
 def tblImpl (hI : QueryImpl hspec Id) (h : D → V) :
-    QueryImpl (RSpec gspec D V hspec) (OracleComp (unifSpec + gspec))
+    QueryImpl (RSpec gspec D V hspec) (OracleComp (unifSpec + gspec)) := .mk fun
   | .inl n => (liftM ((unifSpec + gspec).query (.inl n)) : OracleComp (unifSpec + gspec) _)
   | .inr (.inl t) => (liftM ((unifSpec + gspec).query (.inr t)) : OracleComp (unifSpec + gspec) _)
   | .inr (.inr (.inl d)) => pure (h d)
@@ -176,12 +180,12 @@ theorem simulateQ_interp_lazyImplR (hI : QueryImpl hspec Id)
   | pure a => simp
   | query_bind t k ih =>
       rcases t with n | t | d | q
-      · simp [lazyImplR, lazyImpl, interp, StateT.run_bind, ih]
-      · simp [lazyImplR, lazyImpl, interp, StateT.run_bind, ih]
+      · simp [lazyImplR_apply, lazyImpl_apply, interp_apply, StateT.run_bind, ih]
+      · simp [lazyImplR_apply, lazyImpl_apply, interp_apply, StateT.run_bind, ih]
       · rcases hc : c.lookup d with _ | v
-        · simp [lazyImplR, lazyImpl, interp, StateT.run_bind, ih, hc]
-        · simp [lazyImplR, lazyImpl, interp, StateT.run_bind, ih, hc]
-      · simp [lazyImplR, lazyImpl, interp, StateT.run_bind, ih]
+        · simp [lazyImplR_apply, lazyImpl_apply, interp_apply, StateT.run_bind, ih, hc]
+        · simp [lazyImplR_apply, lazyImpl_apply, StateT.run_bind, ih, hc]
+      · simp [lazyImplR_apply, lazyImpl_apply, interp_apply, StateT.run_bind, ih]
 
 /-- `lazyRun` is the one-step lazy handler started from the empty cache. -/
 theorem lazyRun_eq (hI : QueryImpl hspec Id) (P : OracleComp (RSpec gspec D V hspec) α) :

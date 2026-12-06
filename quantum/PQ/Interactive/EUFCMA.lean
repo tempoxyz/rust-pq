@@ -28,7 +28,7 @@ variable {W : Type} [Fintype W] {M PK SK S : Type} {α : Type}
 is forwarded, signing queries are answered by `sigAlg.sign pk sk` and the returned
 `(message, signature)` pair is appended to the log. -/
 def signImpl (sigAlg : SignatureAlg ProbComp M PK SK S) (pk : PK) (sk : SK) :
-    QueryImpl (unifSpec + (M →ₒ S)) (StateT (QueryLog (M →ₒ S)) ProbComp)
+    QueryImpl (unifSpec + (M →ₒ S)) (StateT (QueryLog (M →ₒ S)) ProbComp) := .mk fun
   | .inl n => fun log ↦ (fun u ↦ (u, log)) <$> (liftM (unifSpec.query n) : ProbComp _)
   | .inr m => fun log ↦ (fun σ ↦ (σ, log ++ [⟨m, σ⟩])) <$> sigAlg.sign pk sk m
 

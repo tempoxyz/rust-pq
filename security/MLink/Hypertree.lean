@@ -101,13 +101,14 @@ theorem recover_eq (pk : S.Node) :
     | 0, sigs, h =>
       have : sigs.toList = [] := by
         apply List.eq_nil_of_length_eq_zero; simp
-      simp [GeneralHypertree.recoverFromPosition, this, htGo]
+      rw [GeneralHypertree.recoverFromPosition_zero S.vp S.prims pk pos h msg sigs]
+      simp [this, htGo]
     | 1, sigs, h =>
       obtain ⟨s, rfl⟩ : ∃ s, sigs = #v[s] := ⟨sigs.head, by
         apply Vector.ext; intro i hi
         have : i = 0 := by omega
         subst this; simp [Vector.head]⟩
-      simp only [GeneralHypertree.recoverFromPosition]
+      rw [GeneralHypertree.recoverFromPosition_one S.vp S.prims pk pos h msg #v[s]]
       rw [show (#v[s] : Vector _ 1).head = s from rfl, hx]
       simp [htGo]
     | layers + 2, sigs, h =>
@@ -118,7 +119,7 @@ theorem recover_eq (pk : S.Node) :
           cases i with
           | zero => simp [Vector.head]
           | succ i => simp [Vector.tail, Nat.add_comm]
-      simp only [GeneralHypertree.recoverFromPosition]
+      rw [GeneralHypertree.recoverFromPosition_add_two S.vp S.prims pk pos layers h msg sigs]
       refine (ih (layers + 1) (by omega) _ _ _ sigs.tail).trans ?_
       rw [hs, List.map_cons, htGo, hx]
       simp [LayerPosition.next, Nat.shiftRight_eq_div_pow, S.hp_eq]

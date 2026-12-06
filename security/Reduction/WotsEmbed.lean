@@ -197,7 +197,7 @@ def HistGood (tbl : SecretTable vp prims) (pk : prims.PkSeed)
 def signOracleIn {m : Type → Type} [Monad m]
     (samp : Adrs → m (Vector prims.Y vp.params.len)) (insts : List Adrs) (pk : prims.PkSeed) :
     QueryImpl (WotsGame.signSpec prims) (StateT (List (WotsGame.Entry prims)) m) :=
-  fun q => do
+  .mk fun q => do
     let hist ← get
     if q.1 ∉ insts ∨ q.1 ∈ hist.map (·.1) then
       return none
@@ -212,7 +212,7 @@ def signOracleIn {m : Type → Type} [Monad m]
 /-- `WotsGame.collOracle` over a base monad `m`. -/
 def collOracleIn {m : Type → Type} [Monad m] (insts : List Adrs) (pk : prims.PkSeed) :
     QueryImpl (WotsGame.collSpec prims) (StateT (List (WotsGame.Entry prims)) m) :=
-  fun q => pure (if WotsGame.reservedKey insts q.1 then none else some (prims.Thash pk q.1 q.2))
+  .mk fun q => pure (if WotsGame.reservedKey insts q.1 then none else some (prims.Thash pk q.1 q.2))
 
 /-- `WotsGame.oracles 0` over a base monad `m`: uniform sampling by `u`, start values by `samp`. -/
 def oraclesIn {m : Type → Type} [Monad m] (u : QueryImpl unifSpec m)
@@ -256,11 +256,11 @@ def x1_free (tbl : SecretTable vp prims) (adrs : Adrs) : OracleComp (x1_spec pri
 
 /-- Handler in the adversary monad. -/
 def x1_implW : QueryImpl (x1_spec prims) (WM prims) :=
-  fun q => wColl (prims.adrsToKey q.1) q.2
+  .mk fun q => wColl (prims.adrsToKey q.1) q.2
 
 /-- Pure handler. -/
 def x1_implId (pk : prims.PkSeed) : QueryImpl (x1_spec prims) Id :=
-  fun q => prims.Thash pk (prims.adrsToKey q.1) q.2
+  .mk fun q => prims.Thash pk (prims.adrsToKey q.1) q.2
 
 /-- Addresses whose key is never reserved. -/
 def x1_Good (vp : ValidatedParams) (a : Adrs) : Prop :=
@@ -830,8 +830,7 @@ theorem y_S_wsig (sec : Adrs → prims.Y) (pk : prims.PkSeed) (msg : prims.Y) (a
         (wotsSignWithSecret prims.core (PublicHash.f prims.core pk) (fun a => pure (sec a)) msg adrs :
           OracleComp (publicHashSpec prims.core) (WotsSig vp.params prims.core)) =
       y_wsig sec pk msg adrs := by
-  unfold wotsSignWithSecret
-  rw [simulateQ_ofFnM]
+  rw [wotsSignWithSecret_eq, simulateQ_ofFnM]
   simp only [pure_bind]
   exact Vector.idRun_ofFnM
 
@@ -840,8 +839,7 @@ theorem y_S_tops (sec : Adrs → prims.Y) (pk : prims.PkSeed) (adrs : Adrs) :
         (wotsPkGenTopsWithSecret prims.core (PublicHash.f prims.core pk) (fun a => pure (sec a)) adrs :
           OracleComp (publicHashSpec prims.core) (Vector prims.Y vp.params.len)) =
       y_tops sec pk adrs := by
-  unfold wotsPkGenTopsWithSecret
-  rw [simulateQ_ofFnM]
+  rw [wotsPkGenTopsWithSecret_eq, simulateQ_ofFnM]
   simp only [pure_bind]
   exact Vector.idRun_ofFnM
 
@@ -850,8 +848,8 @@ theorem y_S_leaf (sec : Adrs → prims.Y) (pk : prims.PkSeed) (adrs : Adrs) (t :
         (xmssLeafWithSecret prims.core (PublicHash.f prims.core pk) (PublicHash.tl prims.core pk)
           (fun a => pure (sec a)) adrs t : OracleComp (publicHashSpec prims.core) prims.Y) =
       y_leaf sec pk adrs t := by
-  unfold xmssLeafWithSecret wotsPkGenWithSecret
-  rw [y_sim_bind, PublicHash.simulateQ_tl, y_S_tops]
+  unfold xmssLeafWithSecret
+  rw [wotsPkGenWithSecret_eq, y_sim_bind, PublicHash.simulateQ_tl, y_S_tops]
   rfl
 
 theorem y_S_root (sec : Adrs → prims.Y) (pk : prims.PkSeed) (adrs : Adrs) :
@@ -1040,7 +1038,7 @@ theorem y_sign_getElem (sec : Adrs → prims.Y) (pk : prims.PkSeed) (parts : Dig
           rf pos 1 hrem msg :
             OracleComp (publicHashSpec prims.core) (Vector (XmssSig vp.params prims.core) 1)) =
         #v[y_xsig sec pk msg pos.toAdrs pos.leaf.val] := by
-      rw [← y_S_xsig, GeneralHypertree.signFromPositionWithSecret]
+      rw [← y_S_xsig, GeneralHypertree.signFromPositionWithSecret_one]
       cases rf <;> simp only [simulateQ_bind, simulateQ_pure, Bool.false_eq_true, ite_false,
         ite_true] <;> rfl
     have hi0 : i = 0 := by omega
@@ -1069,7 +1067,7 @@ theorem y_sign_getElem (sec : Adrs → prims.Y) (pk : prims.PkSeed) (parts : Dig
             OracleComp (publicHashSpec prims.core)
               (Vector (XmssSig vp.params prims.core) (layers + 1)))).insertIdx 0
           (y_xsig sec pk msg pos.toAdrs pos.leaf.val) := by
-      rw [← y_S_xsig, GeneralHypertree.signFromPositionWithSecret]
+      rw [← y_S_xsig, GeneralHypertree.signFromPositionWithSecret_add_two]
       simp only [simulateQ_bind, simulateQ_pure]
       rfl
     subst hpos
@@ -1101,7 +1099,7 @@ theorem y_idealSign_eq (tbl : SecretTable vp prims) (msg : List Byte)
               OracleComp (publicHashSpec prims.core)
                 (GeneralHypertree.Signature vp prims.core))⟩ := by
   rw [← y_fors_correct _ _ (digestParts pk R msg).md.toList, ← y_S_fsig]
-  unfold idealSign GeneralScheme.signInternalWithSecretRandomizerM
+  unfold idealSign GeneralScheme.signInternalWithSecretRandomizerM Scheme.Program.sign
   simp only [simulateQ_bind, simulateQ_pure]
   rfl
 

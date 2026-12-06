@@ -224,7 +224,7 @@ theorem wots_logImpl_run_eq {ι' : Type} {spec : OracleSpec ι'} (pk : PublicKey
       simp [ih]
       rfl
     | inr m =>
-      simp [logSignOracle, g2SignOracle, lazyRandomizerLift, ih]
+      simp [logSignOracle_apply, g2SignOracle_apply, lazyRandomizerLift, ih]
 
 theorem wots_runForgerLog_pure_eq_liftM_g2RunWith {ι' : Type} {spec : OracleSpec ι'}
     (A : Forger vp prims optRand pkSeedDist) (pk : PublicKeyCore prims.core)
@@ -250,7 +250,7 @@ theorem wots_runForgerLog_tbl (A : Forger vp prims optRand pkSeedDist) (g : Secr
   unfold runForgerLog
   rw [QueryImpl.simulateQ_mapStateTBase_run]
   congr 2
-  funext t
+  ext t : 1
   cases t with
   | inl n =>
     refine StateT.ext fun s => ?_

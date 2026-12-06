@@ -35,7 +35,7 @@ abbrev SignState := G2Log P₀ × List ℕ × List (Adrs × ℕ)
 
 private noncomputable def signClip (L : ℕ) (st : PhaseState S f) (pk root : S.Node) (H : Input → Output) :
     QueryImpl (unifSpec + (List Byte →ₒ GeneralScheme.SignatureCore S.vp (P₀).core))
-      (StateT (SignState S f) ProbComp)
+      (StateT (SignState S f) ProbComp) := .mk fun
   | .inl n => fSignS (fun k => rand k.pkSeed k.pkRoot) (hashPort S f H) st.1 st.2.1 st.2.2 pk root (.inl n)
   | .inr m => fSignS (fun k => rand k.pkSeed k.pkRoot) (hashPort S f H) st.1 st.2.1 st.2.2 pk root (.inr (m.take L))
 

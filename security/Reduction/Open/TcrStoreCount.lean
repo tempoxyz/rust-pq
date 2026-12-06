@@ -56,7 +56,7 @@ attribute [local instance] Lazy.openQ Lazy.closedQ
 /-- **The lookup handler.**  A `Thash` query at the seed `pk` whose `(tweak, input)` is in the
 store is answered by the stored value — no query; every other query is forwarded unchanged. -/
 def memoImpl (pk : prims.PkSeed) (S : Store prims) :
-    QueryImpl (Lazy.OSpec prims gspec) (OracleComp (Lazy.OSpec prims gspec))
+    QueryImpl (Lazy.OSpec prims gspec) (OracleComp (Lazy.OSpec prims gspec)) := .mk fun
   | .inl n => liftM ((Lazy.OSpec prims gspec).query (.inl n))
   | .inr (.inl t) => liftM ((Lazy.OSpec prims gspec).query (.inr (.inl t)))
   | .inr (.inr (.inl i)) => liftM ((Lazy.OSpec prims gspec).query (.inr (.inr (.inl i))))
@@ -152,7 +152,7 @@ but the program continues with the real value `PublicHash.impl prims q`; uniform
 queries are forwarded.  `simulateQ (pinImpl tbl) P` is the execution of `P` in which the two
 deterministic oracles answer as in the actual adversary. -/
 def pinImpl (tbl : SecretTable vp prims) :
-    QueryImpl (Lazy.OSpec prims gspec) (OracleComp (Lazy.OSpec prims gspec))
+    QueryImpl (Lazy.OSpec prims gspec) (OracleComp (Lazy.OSpec prims gspec)) := .mk fun
   | .inl n => liftM ((Lazy.OSpec prims gspec).query (.inl n))
   | .inr (.inl t) => liftM ((Lazy.OSpec prims gspec).query (.inr (.inl t)))
   | .inr (.inr (.inl i)) => pure (tbl i)

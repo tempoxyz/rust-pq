@@ -158,7 +158,7 @@ noncomputable def upd (k : Bytes 16) (t : (QT Dsk).Domain) (d : DS) (a : (QT Dsk
     | none => (r, false)
 
 /-- **The joint handler.** -/
-noncomputable def J (k : Bytes 16) : QueryImpl (QT Dsk) (StateT σJ ProbComp) := fun t =>
+noncomputable def J (k : Bytes 16) : QueryImpl (QT Dsk) (StateT σJ ProbComp) := .mk fun t =>
   StateT.mk fun s => do
     let z ← (defH k t).run s.1
     let h ← ($ᵗ St : ProbComp St)

@@ -242,14 +242,14 @@ theorem prfMsgC_bound (k r : Bytes 16) (M : List UInt8) :
 /-! ## The handler of the public hash interface -/
 
 /-- The public hash interface of the 128s core, interpreted by compression queries. -/
-def hashC : QueryImpl (publicHashSpec core₀) (OracleComp CSpec)
+def hashC : QueryImpl (publicHashSpec core₀) (OracleComp CSpec) := .mk fun
   | .thash pk a xs => thashC pk a xs
   | .hmsg R pk root M => hmsgC R pk root M
 
 /-- The public hash interface of the 128s core answered by two functions `T`, `H`. -/
 def implTH (T : Bytes 16 → Bytes 22 → List (Bytes 16) → Bytes 16)
     (H : Bytes 16 → Bytes 16 → Bytes 16 → List Byte → Bytes 30) :
-    QueryImpl (publicHashSpec core₀) Id
+    QueryImpl (publicHashSpec core₀) Id := .mk fun
   | .thash pk a xs => T pk a xs
   | .hmsg R pk root M => H R pk root M
 
@@ -257,7 +257,7 @@ def implTH (T : Bytes 16 → Bytes 22 → List (Bytes 16) → Bytes 16)
 theorem impl_R₀ (T : Bytes 16 → Bytes 22 → List (Bytes 16) → Bytes 16)
     (H : Bytes 16 → Bytes 16 → Bytes 16 → List Byte → Bytes 30) :
     PublicHash.impl (R₀ T H) = implTH T H := by
-  funext q
+  ext q : 1
   cases q <;> rfl
 
 /-- **Correctness of `hashC` at the table `g`.** -/
@@ -293,7 +293,7 @@ abbrev PSpecC (D V : Type) :=
 /-- Interpretation of an open program with a compression port: uniform bits and port queries
 are forwarded, secrets are read from `tbl`, hash queries are issued as chains of compression
 queries. -/
-def chainImpl (tbl : D → V) : QueryImpl (PSpecC D V) (OracleComp CSpec)
+def chainImpl (tbl : D → V) : QueryImpl (PSpecC D V) (OracleComp CSpec) := .mk fun
   | .inl n => (liftM (CSpec.query (.inl n)) : OracleComp CSpec _)
   | .inr (.inl q) => cq q
   | .inr (.inr (.inl d)) => pure (tbl d)

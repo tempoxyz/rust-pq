@@ -72,7 +72,8 @@ private theorem verify_ok (pk : PublicKeyCore (P₀).core) (s : GeneralScheme.Si
   have hh := okH S base L pk.pkSeed
   have hd : IsQueryBoundP (PublicHash.hmsg (P₀).core s.randomness pk.pkSeed pk.pkRoot m : OracleComp ROM _) p 0 :=
     query_ok S base L (Nat.not_lt.mpr hm)
-  unfold GeneralScheme.verifyInternalM GeneralHypertree.verifyM GeneralHypertree.pkFromSigM
+  rw [GeneralScheme.verifyInternalM_components]
+  unfold GeneralHypertree.verifyM GeneralHypertree.pkFromSigM
     GeneralHypertree.recoverFromPositionM forsPkFromSigM
   exact isQueryBoundP_bind_zero _ _ hd fun digest =>
     isQueryBoundP_bind_zero _ _ (np_forsPk p (P₀).core hf ht hh _ _ _) fun forsPk =>

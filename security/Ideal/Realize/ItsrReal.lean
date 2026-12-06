@@ -59,7 +59,7 @@ def thBlocks (pk : Bytes 16) (a : Bytes 22) (xs : List (Bytes 16)) : List Blk :=
   sb128 pk :: (tblocks a xs).1 :: (tblocks a xs).2
 
 /-- A hash query of `core₀` as chain queries. -/
-def hashCh : QueryImpl (publicHashSpec core₀) (OracleComp ASpec)
+def hashCh : QueryImpl (publicHashSpec core₀) (OracleComp ASpec) := .mk fun
   | .thash pk a xs => out16 <$> chQ (thBlocks pk a xs)
   | .hmsg R pk root M => do
       let s ← chQ (iblocksH R pk root M)
@@ -70,7 +70,7 @@ def hashCh : QueryImpl (publicHashSpec core₀) (OracleComp ASpec)
 abbrev USpec := RSpec (gI P₀) Unit (Bytes 16) (publicHashSpec core₀)
 
 /-- **The interpretation of the resource-explicit open program in the fine ITSR game.** -/
-noncomputable def outerImpl : QueryImpl USpec (OracleComp ASpec)
+noncomputable def outerImpl : QueryImpl USpec (OracleComp ASpec) := .mk fun
   | .inl n => (liftM (ASpec.query (.inl n)) : OracleComp ASpec _)
   | .inr (.inl (.inl x)) => (liftM (ASpec.query (.inr (.inr x))) : OracleComp ASpec _)
   | .inr (.inl (.inr q)) => (liftM (ASpec.query (.inr (.inl (.inl q)))) : OracleComp ASpec _)

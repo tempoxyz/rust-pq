@@ -7,7 +7,7 @@ open Resources2
 variable (S : Sha2Set) (f : RandFns S.vp.params)
 
 private def dispatch (value : RandFns S.vp.params) :
-    QueryImpl (publicHashSpec (randPrims f).core) Id
+    QueryImpl (publicHashSpec (randPrims f).core) Id := .mk fun
   | .thash pk a xs => value.thash pk a xs
   | .hmsg r pk root m => value.hmsg r pk root m
 
@@ -24,7 +24,7 @@ theorem hashPort_cost (t : (publicHashSpec (randPrims f).core).Domain) :
   | hmsg r pk root m => exact hmsg_cost S r pk root m
 
 private theorem dispatch_self : dispatch S f f = PublicHash.impl (randPrims f) := by
-  funext q
+  ext q : 1
   cases q <;> rfl
 
 theorem hashPort_oracle (g : CompressionTables) : hashPort S (functions S g) (oracle g) =

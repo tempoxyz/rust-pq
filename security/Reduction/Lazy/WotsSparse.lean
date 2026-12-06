@@ -348,7 +348,7 @@ theorem bWotsS_chooseBody_signed (hS : Structural vp prims) (tbl : SecretTable v
       pure ((idealRoot vp prims tbl pk, hist), hist) := hI.trans hrun
   have hinv : HistInv vp hist :=
     q_histInv pk _ _ [] histInv_nil ((idealRoot vp prims tbl pk, hist), hist)
-      (by rw [hI']; exact Set.mem_singleton _)
+      (by rw [hI']; simp)
   exact ⟨hist, hrun, hg, hinv.1, fun a => ⟨hinv.2 a, hg.2 a⟩⟩
 
 end Lazy

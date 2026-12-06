@@ -50,7 +50,7 @@ def foldR (c : St) (bs : List Blk) : OracleComp (unifSpec + hS St Blk) St :=
   bs.foldlM (fun c b => rawQ (c, b)) c
 
 /-- Chain queries issued as their raw compression queries. -/
-def expandImpl (IV : St) : QueryImpl (pcS St Blk) (OracleComp (unifSpec + hS St Blk))
+def expandImpl (IV : St) : QueryImpl (pcS St Blk) (OracleComp (unifSpec + hS St Blk)) := .mk fun
   | .inl n => (liftM ((unifSpec + hS St Blk).query (.inl n)) :
       OracleComp (unifSpec + hS St Blk) _)
   | .inr (.inl q) => rawQ q

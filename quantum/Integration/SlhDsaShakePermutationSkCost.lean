@@ -75,7 +75,7 @@ theorem sign_cost (fixed : S.Node × Adrs → S.Node) (r : PublicKeyCore (P₀).
 
 theorem check_cost (pk : PublicKeyCore (P₀).core) (z : List SLHDSA.Byte × GeneralScheme.SignatureCore S.vp (P₀).core)
     (log : SigLog S.vp P₀) (cap : N ≤ ShakeApi.rawCap S 67 65536) :
-    EvalCost (fun H => simulateQ (fun t => pure (ShakeApi.hashPort S N base (table S N H) t) : QueryImpl _ ProbComp)
+    EvalCost (fun H => simulateQ (⟨fun t => pure (ShakeApi.hashPort S N base (table S N H) t)⟩ : QueryImpl _ ProbComp)
       (sufCheckOpen pk z log)) (483*(1+Resources2.verifyHashes S.vp)) := by
   apply EvalCost.simulateQ _ (fun _ => 483) (hash_cost S N base cap)
   simpa only [ite_true,Nat.mul_one] using scale (fun _ => 1) _ _ 483

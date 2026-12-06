@@ -58,7 +58,7 @@ def instr {ι : Type} {spec : OracleSpec ι} {n : ℕ} (I : SubInstrument W W (F
 
 /-- Embed classical probabilistic code into closed machines. -/
 def liftU (oa : ProbComp α) : Closed W α :=
-  simulateQ (fun n ↦ liftM ((instrSpec W + unifSpec).query (Sum.inr n))) oa
+  simulateQ ⟨fun n ↦ liftM ((instrSpec W + unifSpec).query (Sum.inr n))⟩ oa
 
 @[simp] lemma liftU_pure (a : α) : (liftU (pure a) : Closed W α) = pure a := by
   simp [liftU]
@@ -236,7 +236,7 @@ variable {ι : Type} {spec : OracleSpec ι} {σ : Type}
 /-- The handler that closes a machine: instrument nodes are kept, classical queries are answered
 by the stateful probabilistic code `impl`. -/
 def closeImpl (W : Type) [Fintype W] (impl : QueryImpl spec (StateT σ ProbComp)) :
-    QueryImpl (instrSpec W + spec) (StateT σ (Closed W))
+    QueryImpl (instrSpec W + spec) (StateT σ (Closed W)) := .mk fun
   | .inl j => fun s ↦ (fun i ↦ (i, s)) <$>
       (liftM ((instrSpec W + unifSpec).query (Sum.inl j)) : Closed W _)
   | .inr t => fun s ↦ liftU ((impl t).run s)

@@ -125,7 +125,7 @@ input (real world) or its response (ideal world) by lifting `$ᵗ M'` / `$ᵗ Y`
 `SM_DT_UD_State`. -/
 def udGameM [DecidableEq Tweak] [SampleableType M'] [SampleableType Y] (world : SM_DT_UD_World)
     (emb : M' → M) :
-    QueryImpl F.padvS (StateT (SM_DT_UD_State Tweak) (OracleComp (gS St Blk))) := fun
+    QueryImpl F.padvS (StateT (SM_DT_UD_State Tweak) (OracleComp (gS St Blk))) := .mk fun
   | .inl n => liftM ((gS St Blk).query (.inl n))
   | .inr (.inl q) => liftM ((gS St Blk).query (.inr (.inl q)))
   | .inr (.inr (.inl t)) => do

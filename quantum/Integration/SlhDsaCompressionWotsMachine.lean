@@ -12,7 +12,7 @@ abbrev WAnswer := ℕ × S.Node × WotsSig S.vp.params (P₀).core
 
 private noncomputable def clip (L : ℕ) (st : WState S f) (pk : S.Node) (H : Input → Output) :
     QueryImpl (unifSpec + (List Byte →ₒ GeneralScheme.SignatureCore S.vp (P₀).core))
-      (StateT (G2Log P₀) ProbComp)
+      (StateT (G2Log P₀) ProbComp) := .mk fun
   | .inl n => qmSignG (fun k => rand k.pkSeed k.pkRoot) (hashPort S f H) st.1 ⟨pk,st.2.2⟩
       (wotsSignFromHistO st.2.1 ⟨pk,st.2.2⟩) (.inl n)
   | .inr m => qmSignG (fun k => rand k.pkSeed k.pkRoot) (hashPort S f H) st.1 ⟨pk,st.2.2⟩

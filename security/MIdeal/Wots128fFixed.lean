@@ -26,7 +26,7 @@ private def pm (g : CompressionTables) : Bytes 16 → Bytes 16 → List Byte →
 private def publicAnswers {p : Params} (base : Primitives p)
     (T : base.PkSeed → base.AdrsKey → List base.Y → base.Y)
     (H : base.Y → base.PkSeed → base.Y → List Byte → Bytes p.m) :
-    QueryImpl (publicHashSpec base.core) Id
+    QueryImpl (publicHashSpec base.core) Id := .mk fun
   | .thash pk a xs => T pk a xs
   | .hmsg r pk root msg => H r pk root msg
 
@@ -41,7 +41,7 @@ private theorem reader_transport {v : ValidatedParams} (base : Primitives v.para
       simulateQ (instImpl₀ g) (Lazy.tblImpl (gspec := hS St Blk) (PublicHash.impl (withTH base T H)) tbl t) := by
   have e : @Eq (QueryImpl (publicHashSpec base.core) Id)
       (PublicHash.impl (withTH base T H)) (publicAnswers base T H) := by
-    funext q
+    ext q : 1
     cases q <;> rfl
   rw [e]
   exact he

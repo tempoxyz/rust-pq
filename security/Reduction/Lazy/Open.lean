@@ -84,7 +84,11 @@ noncomputable def tblHom (g : SecretTable vp prims) :
       (OracleComp (unifSpec + gspec)) :=
   { toMonadHom := simulateQ' (tblImpl (PublicHash.impl prims) g)
     map_query' := fun q => by
-      simp [tblImpl] }
+      change simulateQ (tblImpl (PublicHash.impl prims) g)
+          (liftM ((OSpec prims gspec).query (.inr (.inr (.inr q))))) =
+        pure (PublicHash.impl prims q)
+      rw [simulateQ_spec_query]
+      rfl }
 
 theorem free_apply {α : Type} (oa : OracleComp (publicHashSpec prims.core) α) :
     (HasQuery.QueryHom.ofSimulateQ (spec := publicHashSpec prims.core)
@@ -93,7 +97,7 @@ theorem free_apply {α : Type} (oa : OracleComp (publicHashSpec prims.core) α) 
   have hImpl : HasQuery.toQueryImpl (spec := publicHashSpec prims.core)
       (m := OracleComp (unifSpec + gspec)) =
       (PublicHash.impl prims).liftTarget (OracleComp (unifSpec + gspec)) := by
-    funext q
+    ext q : 1
     rfl
   rw [HasQuery.QueryHom.ofSimulateQ_apply, hImpl, simulateQ_liftTarget]
   rfl
@@ -388,10 +392,10 @@ theorem qb_signFromPos (recoverFinal : Bool) (pos : LayerPosition vp) :
         secret recoverFinal pos layers h msg) p
         (layers * (xmssSignB vp cF cT cH cS + xmssPkB vp cF cT cH))
   | 0, _, _ => by
-      rw [GeneralHypertree.signFromPositionWithSecret]
+      rw [GeneralHypertree.signFromPositionWithSecret_zero]
       exact isQueryBoundP_pure _ _ _
   | 1, _, msg => by
-      rw [GeneralHypertree.signFromPositionWithSecret]
+      rw [GeneralHypertree.signFromPositionWithSecret_one]
       refine (qb_bind p (m := xmssPkB vp cF cT cH)
         (qb_xmssSign p core cF cT cH cS hhash hcompress hnode hsecret msg _ _) fun sig => ?_).mono
           (by omega)
@@ -400,7 +404,7 @@ theorem qb_signFromPos (recoverFinal : Bool) (pos : LayerPosition vp) :
       · exact (qb_bind p (m := 0) (qb_xmssPk p core cF cT cH hhash hcompress hnode _ sig msg _)
           fun _ => isQueryBoundP_pure _ _ _).mono (by omega)
   | layers + 2, _, msg => by
-      rw [GeneralHypertree.signFromPositionWithSecret]
+      rw [GeneralHypertree.signFromPositionWithSecret_add_two]
       refine (qb_bind p (qb_xmssSign p core cF cT cH cS hhash hcompress hnode hsecret msg _ _)
         fun sig => qb_bind p (qb_xmssPk p core cF cT cH hhash hcompress hnode _ sig msg _)
           fun root => qb_bind p (m := 0)

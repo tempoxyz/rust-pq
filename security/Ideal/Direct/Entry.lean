@@ -34,7 +34,8 @@ set_option linter.unusedSectionVars false
 /-- The `PRF` game oracle at the key `k`, answered by two compression queries; coins and
 compression queries forwarded. -/
 def prfOI (k : Bytes 16) :
-    QueryImpl (unifSpec + (hS St Blk + (Dsk →ₒ Bytes 16))) (OracleComp (unifSpec + hS St Blk))
+    QueryImpl (unifSpec + (hS St Blk + (Dsk →ₒ Bytes 16))) (OracleComp (unifSpec + hS St Blk)) :=
+  .mk fun
   | .inl n => (unifSpec + hS St Blk).query (.inl n)
   | .inr (.inl q) => (unifSpec + hS St Blk).query (.inr q)
   | .inr (.inr d) => do

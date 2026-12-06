@@ -155,7 +155,7 @@ theorem ud_open :
   rw [instImpl₀_liftM] at op
   refine Eq.trans ?_ op.symm
   rw [Wots.simulateQ_comp,Wots.simulateQ_comp,funext he]
-  let φ := fun t => simulateQ (instImpl₀ g) (Lazy.tblImpl (gspec := hS St Blk) (PublicHash.impl W) tbl t)
+  let φ := instImpl₀ g ∘ₛ Lazy.tblImpl (gspec := hS St Blk) (PublicHash.impl W) tbl
   have hf := wUdP_fusion (vp := v) (prims := W) rb seeds φ g (fun _ => rfl)
     (typedP (vp := v) (prims := W) codec mb) hist hist2 root pk
   have same : instForger (prims := W) rb seeds g (typedP codec mb) = b := by
@@ -182,7 +182,7 @@ theorem pre_open :
   rw [instImpl₀_liftM] at op
   refine Eq.trans ?_ op.symm
   rw [Wots.simulateQ_comp,Wots.simulateQ_comp,funext he]
-  let φ := fun t => simulateQ (instImpl₀ g) (Lazy.tblImpl (gspec := hS St Blk) (PublicHash.impl W) tbl t)
+  let φ := instImpl₀ g ∘ₛ Lazy.tblImpl (gspec := hS St Blk) (PublicHash.impl W) tbl
   have hf := wPreP_fusion (vp := v) (prims := W) rb seeds φ g (fun _ => rfl)
     (typedP (vp := v) (prims := W) codec mb) hist hist2 root pk
   have same : instForger (prims := W) rb seeds g (typedP codec mb) = b := by
@@ -209,7 +209,7 @@ theorem tcr_open :
   rw [instImpl₀_liftM] at op
   refine Eq.trans ?_ op.symm
   rw [Wots.simulateQ_comp,Wots.simulateQ_comp,funext he]
-  let φ := fun t => simulateQ (instImpl₀ g) (Lazy.tblImpl (gspec := hS St Blk) (PublicHash.impl W) tbl t)
+  let φ := instImpl₀ g ∘ₛ Lazy.tblImpl (gspec := hS St Blk) (PublicHash.impl W) tbl
   have hf := wTcrP_fusion (vp := v) (prims := W) rb seeds φ g (fun _ => rfl)
     (typedP (vp := v) (prims := W) codec mb) hist hist2 root pk
   have same : instForger (prims := W) rb seeds g (typedP codec mb) = b := by

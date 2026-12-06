@@ -117,10 +117,10 @@ theorem np_signFromPos (recoverFinal : Bool) (pos : LayerPosition vp) :
       IsQueryBoundP (GeneralHypertree.signFromPositionWithSecret core hash compress nodeHash
         secret recoverFinal pos layers h msg) p 0
   | 0, _, _ => by
-      rw [GeneralHypertree.signFromPositionWithSecret]
+      rw [GeneralHypertree.signFromPositionWithSecret_zero]
       exact isQueryBoundP_pure _ _ _
   | 1, _, msg => by
-      rw [GeneralHypertree.signFromPositionWithSecret]
+      rw [GeneralHypertree.signFromPositionWithSecret_one]
       refine isQueryBoundP_bind_zero _ _
         (np_xmssSign p core hhash hcompress hnode hsecret msg _ _) fun sig => ?_
       cases recoverFinal
@@ -128,7 +128,7 @@ theorem np_signFromPos (recoverFinal : Bool) (pos : LayerPosition vp) :
       · exact isQueryBoundP_bind_zero _ _ (np_xmssPk p core hhash hcompress hnode _ sig msg _)
           fun _ => isQueryBoundP_pure _ _ _
   | layers + 2, _, msg => by
-      rw [GeneralHypertree.signFromPositionWithSecret]
+      rw [GeneralHypertree.signFromPositionWithSecret_add_two]
       exact isQueryBoundP_bind_zero _ _ (np_xmssSign p core hhash hcompress hnode hsecret msg _ _)
         fun sig => isQueryBoundP_bind_zero _ _ (np_xmssPk p core hhash hcompress hnode _ sig msg _)
           fun root => isQueryBoundP_bind_zero _ _
@@ -164,16 +164,16 @@ include hhash hcompress hnode in
 theorem np_recover (pk : core.PkSeed) :
     ∀ (layers : ℕ) (pos : LayerPosition vp) (h : pos.layer.val + layers = vp.params.d)
       (msg : core.Y) (sigs : Vector (XmssSig vp.params core) layers),
-      IsQueryBoundP (GeneralHypertree.recoverFromPositionWith vp core hash compress nodeHash pk
+      IsQueryBoundP (GeneralHypertree.recoverFromPositionWith vp core hash compress nodeHash
         pos layers h msg sigs) p 0
   | 0, pos, h, msg, sigs => by
-      rw [GeneralHypertree.recoverFromPositionWith]
+      rw [GeneralHypertree.recoverFromPositionWith_zero]
       exact isQueryBoundP_pure _ _ _
   | 1, pos, h, msg, sigs => by
-      rw [GeneralHypertree.recoverFromPositionWith]
+      rw [GeneralHypertree.recoverFromPositionWith_one]
       exact np_xmssPk p core hhash hcompress hnode _ _ _ _
   | layers + 2, pos, h, msg, sigs => by
-      rw [GeneralHypertree.recoverFromPositionWith]
+      rw [GeneralHypertree.recoverFromPositionWith_add_two]
       exact isQueryBoundP_bind_zero _ _ (np_xmssPk p core hhash hcompress hnode _ _ _ _)
         fun root => np_recover pk (layers + 1) _ _ _ _
 

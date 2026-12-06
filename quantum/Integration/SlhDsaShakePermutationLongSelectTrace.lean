@@ -9,7 +9,7 @@ set_option maxRecDepth 8192
 variable {D Z T : Type}
 abbrev Trace := EdgeTrace Words
 
-def port : QueryImpl (Tagged T) (OracleComp (TwoWay Words))
+def port : QueryImpl (Tagged T) (OracleComp (TwoWay Words)) := .mk fun
   | .inl n => liftM ((TwoWay Words).query (.inl n))
   | .inr (_,x) => liftM ((TwoWay Words).query (.inr (false,x)))
 

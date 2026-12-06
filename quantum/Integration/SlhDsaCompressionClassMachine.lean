@@ -11,7 +11,7 @@ abbrev State := SecretTable S.vp P₀ × List (Bytes 22 × List S.Node)
 
 private noncomputable def signClip (L : ℕ) (st : State S f) (pk root : S.Node) (H : Input → Output) :
     QueryImpl (unifSpec + (List Byte →ₒ GeneralScheme.SignatureCore S.vp (P₀).core))
-      (StateT (G2Log P₀) ProbComp) := fun
+      (StateT (G2Log P₀) ProbComp) := .mk fun
   | .inl n => qmImplS (fun k => rand k.pkSeed k.pkRoot) (hashPort S f H) st.1 pk root (.inl n)
   | .inr m => qmImplS (fun k => rand k.pkSeed k.pkRoot) (hashPort S f H) st.1 pk root (.inr (m.take L))
 

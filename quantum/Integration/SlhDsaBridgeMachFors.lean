@@ -67,7 +67,7 @@ def compImpl {ι ι' : Type} {spec : OracleSpec ι} {spec' : OracleSpec ι'} {τ
     (O : QueryImpl (unifSpec + spec') (StateT σ ProbComp))
     (I : QueryImpl spec (StateT τ (OracleComp (unifSpec + spec')))) :
     QueryImpl spec (StateT (τ × σ) ProbComp) :=
-  fun q ↦ StateT.mk fun ts ↦
+  .mk fun q ↦ StateT.mk fun ts ↦
     (fun p ↦ (p.1.1, (p.1.2, p.2))) <$> (simulateQ O ((I q).run ts.1)).run ts.2
 
 /-- Closing a wrapped machine is closing the machine with the composite implementation. -/
@@ -114,7 +114,7 @@ open TweakableHash.SM_DT_OpenPRE_SourceFinalValidity (findOracles)
 `findOracles tg` (state: the opened indices), secrets from the table, hash queries by `ans`. -/
 noncomputable def fImpl (ans : QueryImpl (publicHashSpec prims.core) Id)
     (tbl : SecretTable vp prims) (tg : List (prims.AdrsKey × prims.Y)) :
-    QueryImpl (Lazy.OSpec prims (forsG prims)) (StateT (List ℕ) ProbComp)
+    QueryImpl (Lazy.OSpec prims (forsG prims)) (StateT (List ℕ) ProbComp) := .mk fun
   | .inl n => StateT.mk fun s ↦ (fun u ↦ (u, s)) <$> (liftM (unifSpec.query n) : ProbComp _)
   | .inr (.inl t) => findOracles tg (.inr t)
   | .inr (.inr (.inl d)) => StateT.mk fun s ↦ pure (tbl d, s)
@@ -231,7 +231,7 @@ noncomputable def fSignS (optRand : PublicKeyCore prims.core → ProbComp prims.
     (tg : List (prims.AdrsKey × prims.Y)) (ys : List prims.Y) (pkSeed : prims.PkSeed)
     (root : prims.Y) :
     QueryImpl (unifSpec + (List Byte →ₒ GeneralScheme.SignatureCore vp prims.core))
-      (StateT (G2Log prims × List ℕ × List (Adrs × ℕ)) ProbComp)
+      (StateT (G2Log prims × List ℕ × List (Adrs × ℕ)) ProbComp) := .mk fun
   | .inl n => StateT.mk fun s ↦ (fun p ↦ (p.1, (s.1, p.2, s.2.2))) <$>
       (simulateQ (findOracles tg)
         (liftM (unifSpec.query n) : OracleComp (unifSpec + forsG prims) _)).run s.2.1

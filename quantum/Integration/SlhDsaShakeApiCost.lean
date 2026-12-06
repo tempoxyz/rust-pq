@@ -16,13 +16,13 @@ theorem read_cost {α : Type} (xs : List SLHDSA.Byte) (decode : Bytes S.vp.param
 variable (base : Xof S)
 local notation "P₀" => primitives S base
 
-def hashPort (H : RawTable S N) : QueryImpl (publicHashSpec (P₀).core) Id
+def hashPort (H : RawTable S N) : QueryImpl (publicHashSpec (P₀).core) Id := .mk fun
   | .thash pk a xs => (primitives S (extend H)).Thash pk a xs
   | .hmsg r pk root m => (primitives S (extend H)).Hmsg r pk root m
 
 theorem hashPort_self (H : RawTable S N) :
     hashPort S N (extend H) H = PublicHash.impl (primitives S (extend H)) := by
-  funext t
+  ext t : 1
   cases t <;> rfl
 
 theorem hash_cost (t : (publicHashSpec (P₀).core).Domain) :

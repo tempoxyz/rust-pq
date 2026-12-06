@@ -101,12 +101,16 @@ theorem classTcrLeg_fine (n : ℕ) (hn : n = 1 ∨ n = 2) :
       epsTcrF γ (Tcr.tcrP3 qf qs ℓ) (Tcr.qMT qf) := by
   let R := Tcr.realizesTcr3S S oR pkSeedDist n hqf hqs hlong hout
   rw [R.avg]
+  have hfC := fun (st : R.A.State) (pk : Bytes 16) =>
+    Tcr.forgeP3G_eq_expand S oR n st.1 (clampL Tcr.Bmax st.2.1) st.2.2 pk
+  have hqM := fun (st : R.A.State) (pk : Bytes 16) (h : ¬ pk = Wots.zero16) =>
+    Tcr.forgeP3GC_boundR S oR n hqf hqs hlong hout st.1 (clampL Tcr.Bmax st.2.1)
+      (clampL_mem _ _) st.2.2 pk h
+  have hfree := fun (st : R.A.State) (pk : Bytes 16) (_ : ¬ pk = Wots.zero16) =>
+    Tcr.forgeP3GC_free S oR n st.1 (clampL Tcr.Bmax st.2.1) st.2.2 pk
   refine (tcrArityT_bound_128s_fine pkSeedDist n hn γ hγ R.A _ _ _ _ _ R.hq₁ R.hch R.hc R.hL R.hq₂
     (fun st pk => Tcr.forgeP3GC S oR n st.1 (clampL Tcr.Bmax st.2.1) st.2.2 pk)
-    (fun st pk => Tcr.forgeP3G_eq_expand S oR n _ _ _ pk) (· = Wots.zero16) γ (hγ _) (Tcr.qMT qf)
-    (fun st pk h => Tcr.forgeP3GC_boundR S oR n hqf hqs hlong hout st.1 _
-      (clampL_mem _ _) st.2.2 pk h)
-    (fun st pk _ => Tcr.forgeP3GC_free S oR n _ _ _ pk)).trans (le_of_eq ?_)
+    hfC (· = Wots.zero16) γ (hγ _) (Tcr.qMT qf) hqM hfree).trans (le_of_eq ?_)
   rw [epsTcrF]
 
 /-- **The class-TCR leg at arity `1` or `2` with the message blocks uncharged (EUF).** -/
@@ -116,12 +120,16 @@ theorem classTcrLeg_fineE (n : ℕ) (hn : n = 1 ∨ n = 2) :
       epsTcrF γ (Tcr.tcrP3 qf qs ℓ) (Tcr.qMT qf) := by
   let R := Tcr.realizesTcr3E S oR pkSeedDist n hqf hqs hlong hout
   rw [R.avg]
+  have hfC := fun (st : R.A.State) (pk : Bytes 16) =>
+    Tcr.forgeP3G_eq_expand S oR n st.1 (clampL Tcr.Bmax st.2.1) st.2.2 pk
+  have hqM := fun (st : R.A.State) (pk : Bytes 16) (h : ¬ pk = Wots.zero16) =>
+    Tcr.forgeP3GC_boundR S oR n hqf hqs hlong hout st.1 (clampL Tcr.Bmax st.2.1)
+      (clampL_mem _ _) st.2.2 pk h
+  have hfree := fun (st : R.A.State) (pk : Bytes 16) (_ : ¬ pk = Wots.zero16) =>
+    Tcr.forgeP3GC_free S oR n st.1 (clampL Tcr.Bmax st.2.1) st.2.2 pk
   refine (tcrArityT_bound_128s_fine pkSeedDist n hn γ hγ R.A _ _ _ _ _ R.hq₁ R.hch R.hc R.hL R.hq₂
     (fun st pk => Tcr.forgeP3GC S oR n st.1 (clampL Tcr.Bmax st.2.1) st.2.2 pk)
-    (fun st pk => Tcr.forgeP3G_eq_expand S oR n _ _ _ pk) (· = Wots.zero16) γ (hγ _) (Tcr.qMT qf)
-    (fun st pk h => Tcr.forgeP3GC_boundR S oR n hqf hqs hlong hout st.1 _
-      (clampL_mem _ _) st.2.2 pk h)
-    (fun st pk _ => Tcr.forgeP3GC_free S oR n _ _ _ pk)).trans (le_of_eq ?_)
+    hfC (· = Wots.zero16) γ (hγ _) (Tcr.qMT qf) hqM hfree).trans (le_of_eq ?_)
   rw [epsTcrF]
 
 /-- **The WOTS-chain TCR leg with the message blocks uncharged (SUF).** -/

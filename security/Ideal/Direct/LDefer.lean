@@ -50,11 +50,10 @@ theorem simulateQ_eagerImpl_liftComp {α : Type} (oa : OracleComp (pub.withDeriv
   | query_bind t k ih =>
     simp only [liftComp_bind, liftComp_query, simulateQ_bind, ih]
     congr 1
-    rcases t with (n | t) | x <;> rfl
 
 /-- **The deferred game.** -/
 noncomputable def deferredImpl : QueryImpl (pub.withLabels X K R)
-    (StateT (RelabelState pub X K R × List (X ⊕ K)) ProbComp) := fun
+    (StateT (RelabelState pub X K R × List (X ⊕ K)) ProbComp) := .mk fun
   | .inl t => StateT.mk fun s ↦ (fun z ↦ (z.1, (z.2, s.2))) <$> (G.relabelImpl t).run s.1
   | .inr (.inl c) => StateT.mk fun s ↦ pure ((), (s.1, s.2 ++ [c]))
   | .inr (.inr k) => StateT.mk fun s ↦
@@ -63,7 +62,7 @@ noncomputable def deferredImpl : QueryImpl (pub.withLabels X K R)
 open Classical in
 /-- **The masked game.** -/
 noncomputable def maskedImpl : QueryImpl (pub.withLabels X K R)
-    (StateT (RelabelState pub X K R × Finset (X ⊕ K)) ProbComp) := fun
+    (StateT (RelabelState pub X K R × Finset (X ⊕ K)) ProbComp) := .mk fun
   | .inl (.inl (.inl n)) => StateT.mk fun s ↦ (fun u ↦ (u, s)) <$> (unifSpec.query n : ProbComp _)
   | .inl (.inl (.inr t)) => StateT.mk fun s ↦
       if h : ∃ k vs, G.childVals (RelabelState.mask s) k = some vs ∧ G.pt k vs = t then

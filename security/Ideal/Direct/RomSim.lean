@@ -146,7 +146,7 @@ def hq (t : (hashSpec Cr).Domain) : OracleComp BSpec ((hashSpec Cr).Range t) :=
   (query (spec := BSpec) (.inl (.inr t)) : OracleComp BSpec _)
 
 /-- The adversary's coins. -/
-def coinI : QueryImpl unifSpec (OracleComp BSpec) := fun n =>
+def coinI : QueryImpl unifSpec (OracleComp BSpec) := .mk fun n =>
   (query (spec := BSpec) (.inl (.inl n)) : OracleComp BSpec _)
 
 /-- A fresh 256-bit value, drawn by the adversary's coins. -/
@@ -170,7 +170,7 @@ noncomputable def simStep (pk : PublicKeyCore Cr) (q : St × Blk) :
 /-- **The simulator**: coins forwarded, compression queries by `simStep`, a signing query by one
 typed signing query, its answer encoded. -/
 noncomputable def simImpl (pk : PublicKeyCore Cr) :
-    QueryImpl (FSpecP (List Byte)) (StateT (hS St Blk).QueryCache (OracleComp BSpec))
+    QueryImpl (FSpecP (List Byte)) (StateT (hS St Blk).QueryCache (OracleComp BSpec)) := .mk fun
   | .inl n => liftM (query (spec := BSpec) (.inl (.inl n)) : OracleComp BSpec _)
   | .inr (.inl q) => simStep pk q
   | .inr (.inr m) => liftM (encodeSignature Link.vp Ideal.Realize.Wots.codec₀ <$>

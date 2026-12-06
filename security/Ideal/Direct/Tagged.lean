@@ -49,12 +49,12 @@ abbrev hT : OracleSpec (Tag × (St × Blk)) := (Tag × (St × Blk)) →ₒ St
 abbrev TSpec := unifSpec + hT
 
 /-- Forget the tags. -/
-def untagI : QueryImpl TSpec (OracleComp (unifSpec + hS St Blk))
+def untagI : QueryImpl TSpec (OracleComp (unifSpec + hS St Blk)) := .mk fun
   | .inl n => (unifSpec + hS St Blk).query (.inl n)
   | .inr tq => (unifSpec + hS St Blk).query (.inr tq.2)
 
 /-- Tag every compression query with `τ`. -/
-def tagWith (τ : Tag) : QueryImpl (unifSpec + hS St Blk) (OracleComp TSpec)
+def tagWith (τ : Tag) : QueryImpl (unifSpec + hS St Blk) (OracleComp TSpec) := .mk fun
   | .inl n => TSpec.query (.inl n)
   | .inr q => TSpec.query (.inr (τ, q))
 
@@ -109,7 +109,7 @@ theorem tagWith_count_le (τ : Tag) {α : Type} (X : OracleComp (unifSpec + hS S
 
 /-- The port program's interpretation (`chainP`, then the `PRF` oracle by `prfOI k`). -/
 noncomputable def fullH (k : Bytes 16) :
-    QueryImpl (QSpec Ideal.Realize.Msg.Rd Dsk) (OracleComp (unifSpec + hS St Blk)) := fun t =>
+    QueryImpl (QSpec Ideal.Realize.Msg.Rd Dsk) (OracleComp (unifSpec + hS St Blk)) := .mk fun t =>
   simulateQ (prfOI k) (chainP t)
 
 /-- The tag of a port-program query: port `F`, `PRF` game `H`, otherwise (hash chains) `τ`. -/
@@ -120,7 +120,7 @@ def qTag (τ : Tag) : (QSpec Ideal.Realize.Msg.Rd Dsk).Domain → Tag
 
 /-- The tagged interpretation. -/
 noncomputable def fullT (k : Bytes 16) (τ : Tag) :
-    QueryImpl (QSpec Ideal.Realize.Msg.Rd Dsk) (OracleComp TSpec) := fun t =>
+    QueryImpl (QSpec Ideal.Realize.Msg.Rd Dsk) (OracleComp TSpec) := .mk fun t =>
   simulateQ (tagWith (qTag τ t)) (fullH k t)
 
 theorem untag_fullT (k : Bytes 16) (τ : Tag) {α : Type}
@@ -373,7 +373,7 @@ abbrev TCache := (hS St Blk).QueryCache × (St × Blk → Option Tag)
 
 /-- **The tagged lazy table**: a cached cell is answered from the cache; a fresh cell is sampled,
 cached, and its first reader's tag recorded. -/
-noncomputable def tagRom : QueryImpl TSpec (StateT TCache ProbComp)
+noncomputable def tagRom : QueryImpl TSpec (StateT TCache ProbComp) := .mk fun
   | .inl n => StateT.mk fun s => (fun u => (u, s)) <$> (unifSpec.query n : ProbComp (Fin (n + 1)))
   | .inr tq => StateT.mk fun s =>
       match s.1 tq.2 with
@@ -412,9 +412,8 @@ theorem tagRom_step (t : TSpec.Domain) (s : TCache) :
 theorem untag_eq {α : Type} (X : OracleComp TSpec α) (s : TCache) :
     (fun z => (z.1, z.2.1)) <$> (simulateQ tagRom X).run s =
       (simulateQ (hS St Blk).romImpl (simulateQ untagI X)).run s.1 := by
-  rw [run_proj (fun t => simulateQ (hS St Blk).romImpl (untagI t)) tagRom Prod.fst tagRom_step]
+  rw [run_proj ((hS St Blk).romImpl ∘ₛ untagI) tagRom Prod.fst tagRom_step]
   rw [← QueryImpl.simulateQ_compose]
-  rfl
 
 /-- The entry program's success probability over the tagged table. -/
 theorem prT_lazy_eq_tag (X : OracleComp TSpec Bool) :

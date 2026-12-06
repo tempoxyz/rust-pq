@@ -469,7 +469,7 @@ theorem wrapS_runGO_closed (w : QueryImpl (unifSpec + G) (OracleComp (unifSpec +
       (liftM ((H t).run s) : OracleComp (unifSpec + G2) _))
     (oa : OracleComp ((ds + unifSpec) + X) α) (s : σ) :
     wrapS ds w (runGO ds impl oa s) = liftG ds (runG ds H oa s) :=
-  (wrapS_runGO ds w impl (fun t ↦ StateT.mk fun s ↦ liftM ((H t).run s)) hstep oa s).trans
+  (wrapS_runGO ds w impl ⟨fun t ↦ StateT.mk fun s ↦ liftM ((H t).run s)⟩ hstep oa s).trans
     (runGO_closed ds _ H (fun _ _ ↦ rfl) oa s)
 
 end generic
@@ -631,7 +631,7 @@ theorem memoTailO_tbl (tbl : SecretTable vp prims) (L : List (prims.AdrsKey × L
           OracleComp (Lazy.OSpec prims gspec) (Bytes vp.params.m)) =
       pure (prims.Hmsg R pkSeed root m) := by
     intro R root m
-    simp [PublicHash.hmsg, Lazy.tblImpl, PublicHash.impl]
+    exact simulateQ_spec_query _ _
   unfold memoTailO
   simp only [simulateQ_bind, simulateQ_pure]
   rw [hmsg, pure_bind]

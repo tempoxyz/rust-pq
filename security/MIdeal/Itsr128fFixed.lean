@@ -15,7 +15,7 @@ open Class128f (vp P)
 
 noncomputable def handler {ι κ : Type} {G : OracleSpec ι} {H : OracleSpec κ}
     {V : Type} [SampleableType V] (hash : QueryImpl H (OracleComp CSpec)) :
-    QueryImpl (RSpec (G + hS St Blk) Unit V H) (OracleComp (unifSpec + (hS St Blk + G)))
+    QueryImpl (RSpec (G + hS St Blk) Unit V H) (OracleComp (unifSpec + (hS St Blk + G))) := .mk fun
   | .inl n => (unifSpec + (hS St Blk + G)).query (.inl n)
   | .inr (.inl (.inl x)) => (unifSpec + (hS St Blk + G)).query (.inr (.inr x))
   | .inr (.inl (.inr c)) => (unifSpec + (hS St Blk + G)).query (.inr (.inl c))
@@ -52,7 +52,7 @@ variable {v : ValidatedParams} (base : Primitives v.params)
   (pm : base.SkPrf → base.Y → List Byte → base.Y)
   (hash : QueryImpl (publicHashSpec base.core) (OracleComp CSpec))
 
-private def answers : QueryImpl (publicHashSpec base.core) Id
+private def answers : QueryImpl (publicHashSpec base.core) Id := .mk fun
   | .thash pk a xs => T pk a xs
   | .hmsg a b c m => H a b c m
 

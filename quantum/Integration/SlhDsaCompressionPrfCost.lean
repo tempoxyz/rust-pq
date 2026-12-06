@@ -7,7 +7,7 @@ variable (S : Sha2Set) (f : RandFns S.vp.params)
 local notation "P₀" => randPrims f
 local notation "Spec" => PSpec P₀ (S.Node × Adrs)
 
-def handler (answer : S.Node × Adrs → S.Node) (H : Input → Output) : QueryImpl Spec ProbComp
+def handler (answer : S.Node × Adrs → S.Node) (H : Input → Output) : QueryImpl Spec ProbComp := .mk fun
   | .inl n => liftM (unifSpec.query n)
   | .inr (.inl d) => pure (answer d)
   | .inr (.inr (.inl t)) => pure (hashPort S f H t)
@@ -86,7 +86,7 @@ theorem sign_cost (answer : S.Node × Adrs → S.Node) (rand : PublicKeyCore (P�
 
 theorem check_cost (pk : PublicKeyCore (P₀).core)
     (z : List Byte × GeneralScheme.SignatureCore S.vp (P₀).core) (log : SigLog S.vp P₀) :
-    EvalCost (fun H => simulateQ (fun t => pure (hashPort S f H t) : QueryImpl _ ProbComp)
+    EvalCost (fun H => simulateQ (⟨fun t => pure (hashPort S f H t)⟩ : QueryImpl _ ProbComp)
       (sufCheckOpen pk z log)) ((1 + Resources2.verifyHashes S.vp) * signMax S z.1.length) := by
   apply EvalCost.simulateQ _ (hashCalls S f) (hashPort_cost S f)
   refine cappedCount _ (fun _ => True) _ (fun _ h => (h trivial).elim) _ _ (sufCheckOpen_bound pk z log) ?_

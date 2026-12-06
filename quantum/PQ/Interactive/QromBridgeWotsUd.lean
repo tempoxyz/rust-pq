@@ -50,7 +50,7 @@ abbrev UdSpecG (P : SM_DT_UD_Problem ι PkSeed Tw M M' Y) :=
 /-- The planted challenge oracle. -/
 noncomputable def udPlantChal (N : ℕ) (ans : Tw → Y) :
     QueryImpl (SM_DT_UD_challengeSpec Tw Y) (StateT (SM_DT_UD_State Tw) ProbComp) :=
-  fun t => do
+  .mk fun t => do
     let s ← get
     if N ≤ s.1.length ∨ ¬ TweakFresh id s.1 s.2 t then
       return none

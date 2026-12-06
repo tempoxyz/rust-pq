@@ -101,8 +101,9 @@ variable {alg : SignatureAlg ProbComp M PK SK S} {balg : SignatureAlg ProbComp M
 /-- How the typed forger answers the byte forger's queries: uniform-sampling queries are
 forwarded; a signing query `m` is answered by exactly one query `m` to the typed signing oracle,
 whose answer is encoded. -/
+@[simps -isSimp]
 def signingImpl (v : View alg balg) :
-    QueryImpl (unifSpec + (M →ₒ Sb)) (OracleComp (unifSpec + (M →ₒ S)))
+    QueryImpl (unifSpec + (M →ₒ Sb)) (OracleComp (unifSpec + (M →ₒ S))) := .mk fun
   | .inl t => (query (spec := unifSpec + (M →ₒ S)) (.inl t) : OracleComp _ (unifSpec.Range t))
   | .inr m => v.encS <$> (query (spec := unifSpec + (M →ₒ S)) (.inr m) : OracleComp _ S)
 
@@ -149,10 +150,10 @@ theorem runWithSigningOracle_signingImpl (v : View alg balg) (pk : PK) (sk : SK)
       QueryImpl.passthrough_add, encodeLog] at ih
     cases t with
     | inl t =>
-      simp [SignatureAlg.runWithSigningOracle, signingImpl, SignatureAlg.signingOracle,
+      simp [SignatureAlg.runWithSigningOracle, signingImpl_apply, SignatureAlg.signingOracle,
         QueryImpl.passthrough_add, ih, encodeLog]
     | inr m =>
-      simp [SignatureAlg.runWithSigningOracle, signingImpl, SignatureAlg.signingOracle,
+      simp [SignatureAlg.runWithSigningOracle, signingImpl_apply, SignatureAlg.signingOracle,
         QueryImpl.passthrough_add, ih, encodeLog, v.sign_eq]
 
 /-- Message freshness is the same in both logs. -/

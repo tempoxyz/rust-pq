@@ -104,7 +104,7 @@ variable {E : Type} [Fintype E] [DecidableEq E] (c : Caps)
 
 theorem impl_primsΩ_withHmsg (ω₀ : Ω128 c) (Hm) :
     PublicHash.impl (primsΩ { ω₀ with hmsg := Hm }) = hashH c ω₀ (encΩ { ω₀ with hmsg := Hm }) := by
-  funext q
+  ext q : 1
   cases q <;> rfl
 
 theorem internalΩ_main_withHmsg (ω₀ : Ω128 c) (Hm) :

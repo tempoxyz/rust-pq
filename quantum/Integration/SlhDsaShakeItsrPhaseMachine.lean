@@ -18,7 +18,7 @@ responses already issued. A target is forwarded before its response is recorded.
 noncomputable def handler (honest : List S.Node → ShakeApi.RawTable S N) :
     QueryImpl (Lazy.RSpec Game Unit (P).Y (publicHashSpec (P).core))
       (StateT (List S.Node) (OracleComp (unifSpec + Game))) :=
-  fun t hist => match t with
+  .mk fun t hist => match t with
   | .inr (.inl req) => (fun (r : S.Node) => (r,hist ++ [r])) <$> liftM ((unifSpec + Game).query (.inr req))
   | t => (fun x => (x,hist)) <$> Lazy.interp (gspec := Game) (V := (P).Y)
       (ShakeApi.hashPort S N base (honest hist)) t

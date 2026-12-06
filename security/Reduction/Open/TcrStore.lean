@@ -57,7 +57,7 @@ def routeA (th : TweakableHash PkSeed Tweak (List Y) Y) (P : List Y → Prop) [D
     (N : ℕ) : QueryImpl (spec₀ th N)
       (StateT (List (Tweak × List Y) × List ((Tweak × List Y) × Y))
         (OracleComp (spec₁ th P N))) :=
-  fun q => StateT.mk (routeStepA th P N q)
+  .mk fun q => StateT.mk (routeStepA th P N q)
 
 /-- The targets `L` annotated with their hash values at the seed `pk`. -/
 def ann (th : TweakableHash PkSeed Tweak (List Y) Y) (pk : PkSeed) (L : List (Tweak × List Y)) :

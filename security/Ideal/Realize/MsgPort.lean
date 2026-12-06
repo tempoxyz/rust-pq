@@ -35,7 +35,7 @@ noncomputable def portHom (g : CF St Blk) :
     HasQuery.QueryHom (publicHashSpec prims.core) (OracleComp (OSpec prims (hS St Blk + G)))
       (OracleComp (OSpec prims G)) :=
   { toMonadHom := simulateQ' (portR g)
-    map_query' := fun q => by simp [portR] }
+    map_query' := fun q => simulateQ_spec_query _ _ }
 
 theorem portHom_apply (g : CF St Blk) {α : Type} (oa : OracleComp (OSpec prims (hS St Blk + G)) α) :
     (portHom (prims := prims) (G := G) g).toMonadHom oa = simulateQ (portR g) oa := rfl
@@ -227,7 +227,7 @@ variable {vp : ValidatedParams} {core : CorePrimitives vp.params}
 
 /-- `signP` over a core bundle. -/
 def signPC (codec : CoreWireCodec vp.params core) : QueryImpl (FSpecP (List Byte))
-    (OracleComp (FSpecP (GeneralScheme.SignatureCore vp core)))
+    (OracleComp (FSpecP (GeneralScheme.SignatureCore vp core))) := .mk fun
   | .inl n => (liftM ((FSpecP (GeneralScheme.SignatureCore vp core)).query (.inl n)) :
       OracleComp (FSpecP (GeneralScheme.SignatureCore vp core)) _)
   | .inr (.inl q) =>

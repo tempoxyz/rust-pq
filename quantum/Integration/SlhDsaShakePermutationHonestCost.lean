@@ -51,7 +51,8 @@ private theorem verifyCore (pk : PublicKeyCore (P₀).core) (s : GeneralScheme.S
   have ht (a : Adrs) (z : List S.Node) : IsQueryBoundP (PublicHash.tl (P₀).core pk.pkSeed a z : OracleComp ROM _) fee 1 := single S base
   have hh (a : Adrs) (x y : S.Node) : IsQueryBoundP (PublicHash.h (P₀).core pk.pkSeed a x y : OracleComp ROM _) fee 1 := single S base
   have hm : IsQueryBoundP (PublicHash.hmsg (P₀).core s.randomness pk.pkSeed pk.pkRoot m : OracleComp ROM _) fee 1 := single S base
-  unfold GeneralScheme.verifyInternalM GeneralHypertree.verifyM GeneralHypertree.pkFromSigM
+  rw [GeneralScheme.verifyInternalM_components]
+  unfold GeneralHypertree.verifyM GeneralHypertree.pkFromSigM
     GeneralHypertree.recoverFromPositionM forsPkFromSigM
   refine (Lazy.qb_bind fee hm fun digest =>
     Lazy.qb_bind fee (Lazy.qb_forsPk fee (P₀).core 1 1 1 hf ht hh _ _ _) fun forsPk =>

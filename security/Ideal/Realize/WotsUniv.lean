@@ -29,7 +29,7 @@ variable {ι : Type} {spec : OracleSpec ι}
 /-- The universal counting oracle: answers from `samp t`, counter raised by `c t`. -/
 noncomputable def univO (samp : (t : ι) → ProbComp (spec.Range t)) (c : ι → ℕ) :
     QueryImpl spec (StateT ℕ ProbComp) :=
-  fun t => StateT.mk fun σ => (fun r => (r, σ + c t)) <$> samp t
+  .mk fun t => StateT.mk fun σ => (fun r => (r, σ + c t)) <$> samp t
 
 variable (samp : (t : ι) → ProbComp (spec.Range t)) (c : ι → ℕ)
 

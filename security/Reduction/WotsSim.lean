@@ -22,7 +22,7 @@ def simSignOracle {ι : Type} {spec : OracleSpec ι} (insts : List Adrs)
     (startVal : Adrs → ℕ → OracleComp spec prims.Y)
     (chainHash : Adrs → prims.Y → OracleComp spec prims.Y) :
     QueryImpl (signSpec prims) (StateT (List (Entry prims)) (OracleComp spec)) :=
-  fun q => do
+  .mk fun q => do
     let hist ← get
     if q.1 ∉ insts ∨ q.1 ∈ hist.map (·.1) then
       return none
@@ -41,7 +41,7 @@ def simSignOracle {ι : Type} {spec : OracleSpec ι} (insts : List Adrs)
 def simCollOracle {ι : Type} {spec : OracleSpec ι} [DecidableEq prims.AdrsKey]
     (insts : List Adrs) (coll : prims.AdrsKey → List prims.Y → OracleComp spec prims.Y) :
     QueryImpl (collSpec prims) (StateT (List (Entry prims)) (OracleComp spec)) :=
-  fun q =>
+  .mk fun q =>
     if reservedKey insts q.1 then pure none
     else (monadLift (some <$> coll q.1 q.2 : OracleComp spec (Option prims.Y)) :
       StateT (List (Entry prims)) (OracleComp spec) (Option prims.Y))

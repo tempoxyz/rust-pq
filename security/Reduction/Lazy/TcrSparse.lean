@@ -149,7 +149,7 @@ theorem tcrExperiment_bTcrWith (hS : Structural vp prims)
   generalize (findCollision pkSeed (honestCalls tbl pkSeed)
     (verifyCalls (idealPk vp prims tbl pkSeed) msg sig)).getD (0, []) = jm
   obtain ⟨j, m⟩ := jm
-  dsimp only
+  dsimp only [TweakableHash.SM_DT_TCR_IsCollision]
   cases (honestCalls tbl pkSeed)[j]? with
   | none => rfl
   | some t => rfl

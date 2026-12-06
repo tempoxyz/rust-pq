@@ -27,7 +27,7 @@ variable {X Y E : Type} [Fintype X] [DecidableEq X] [Fintype Y] [DecidableEq Y] 
 
 /-- The handler compiling an oracle-port program with further oracles `spec`. -/
 noncomputable def compileImplQ (H : X → Y) :
-    QueryImpl (instrSpec ((X × Y) × E) + (portSpec + spec)) (QOC (WS X Y E) spec)
+    QueryImpl (instrSpec ((X × Y) × E) + (portSpec + spec)) (QOC (WS X Y E) spec) := .mk fun
   | .inl j => liftM ((instrSpec (WS X Y E) + spec).query (Sum.inl (framedIdx j)))
   | .inr (.inl ()) => (fun _ ↦ ()) <$>
       (liftM ((instrSpec (WS X Y E) + spec).query (Sum.inl (portIdx H))) : QOC (WS X Y E) spec _)

@@ -20,7 +20,7 @@ theorem pureEvalQ {ι α : Type} {sp : OracleSpec ι} (cnt : (unifSpec + sp).Dom
     EvalCostQ E cnt (fun H => (pure (d H) : OracleComp (unifSpec + sp) α)) n := by
   have hc := h E α (fun a _ => (pure a : Closed Work α)) 0 (fun a => PUE.pure a 0)
   simp only [liftU_pure, pure_bind, Nat.zero_add] at hc
-  let emb : QueryImpl unifSpec (OracleComp (unifSpec + sp)) := fun i => liftM ((unifSpec + sp).query (.inl i))
+  let emb : QueryImpl unifSpec (OracleComp (unifSpec + sp)) := ⟨fun i => liftM ((unifSpec + sp).query (.inl i))⟩
   have ho := PUE.wrap0 (cnt' := cnt) emb (fun t => wCount_liftM_query _ _ (le_of_eq (hu t))) hc
   simp only [wrap0_pure] at ho
   intro β B q hB

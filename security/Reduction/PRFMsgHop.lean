@@ -56,7 +56,7 @@ private theorem realRun_eq (A : Forger vp prims optRand pkSeedDist)
       (fun z => (z.1, z.2.map (fun e => e.1))) <$>
         ((tableAlg vp prims optRand pkSeedDist).runWithSigningOracle pk (tbl, k) (A.main pk)) := by
   have h := QueryImpl.map_run_withLogging_inputs_eq_run_appendInputLog (spec₀ := unifSpec)
-    ((tableAlg vp prims optRand pkSeedDist).sign pk (tbl, k)) (A.main pk) []
+    ⟨(tableAlg vp prims optRand pkSeedDist).sign pk (tbl, k)⟩ (A.main pk) []
   dsimp only at h
   unfold runForger
   rw [QueryImpl.simulateQ_mapStateTBase_run]
@@ -68,8 +68,8 @@ private theorem realRun_eq (A : Forger vp prims optRand pkSeedDist)
         harnessSignOracle (bSign (optRand := optRand) pk tbl)) =
       (QueryImpl.liftTarget (StateT (List (List Byte)) ProbComp)
           (HasQuery.toQueryImpl (spec := unifSpec) (m := ProbComp)) +
-        QueryImpl.appendInputLog ((tableAlg vp prims optRand pkSeedDist).sign pk (tbl, k))) := by
-    funext t
+        QueryImpl.appendInputLog ⟨(tableAlg vp prims optRand pkSeedDist).sign pk (tbl, k)⟩) := by
+    ext t : 1
     cases t with
     | inl n =>
       refine StateT.ext fun s => ?_

@@ -30,7 +30,7 @@ variable [DecidableEq St] [DecidableEq Blk] [SampleableType St]
 noncomputable def fuse {ι₀ : Type} {spec₀ : OracleSpec ι₀} {σ : Type}
     (inner : QueryImpl spec₀ (StateT σ (OracleComp (gS St Blk)))) :
     QueryImpl spec₀ (StateT (σ × Cache St Blk) ProbComp) :=
-  fun t => StateT.mk fun p =>
+  .mk fun t => StateT.mk fun p =>
     (fun y => (y.1.1, (y.1.2, y.2))) <$> (simulateQ chainRO ((inner t).run p.1)).run p.2
 
 variable [DecidableEq Tweak]
@@ -62,7 +62,7 @@ instance (F : THFam St Blk PkSeed Tweak M Y ι) (t : F.advS.Domain)
 noncomputable def symE (F : THFam St Blk PkSeed Tweak M Y ι) (L : ℕ) :
     QueryImpl F.advS
       (StateT ((SM_DT_TCR_State Tweak M × Cache St Blk) × List (List St)) ProbComp) :=
-  fun t => StateT.mk fun S =>
+  .mk fun t => StateT.mk fun S =>
     if accepts F t S.1.1 then
       drawV L >>= fun h => (fun z => (z.1, (z.2, S.2 ++ [h]))) <$> (symD F t).run S.1
     else (fun z => (z.1, (z.2, S.2))) <$> (symD F t).run S.1

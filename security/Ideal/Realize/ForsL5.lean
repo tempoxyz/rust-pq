@@ -226,13 +226,14 @@ theorem phase2C_boundL {β : Type} (post : List (P₀.AdrsKey × P₀.Y) → (�
     IsQueryBoundP (phase2C post optRand mainP tbl tg ys pk) (fun i => i.isRight = true)
       (q2ForsL qf qs ℓ) := by
   unfold phase2C
-  refine (isQueryBoundP_bind (m := 0) (outerC_bound tg _ _ (chainImplP_boundL tbl
-    Link.vp.params.len ℓ _
+  have h := chainImplP_boundL tbl Link.vp.params.len ℓ _
     (forsFindOpenP_bad optRand mainP pk ys _ ℓ okLen_le hlong hout)
     (forsFindOpenP_port optRand mainP pk ys qf hqf)
     (forsFindOpenP_hashes optRand mainP pk ys qs hqs)
     (forsFindOpenP_hmsg optRand mainP pk ys qs hqs)
-    (forsFindOpenP_long optRand mainP pk ys qs hqs) le_rfl) []) fun z _ =>
+    (forsFindOpenP_long optRand mainP pk ys qs hqs) le_rfl
+  generalize forsFindOpenP optRand mainP pk ys = prog at h ⊢
+  refine (isQueryBoundP_bind (m := 0) (outerC_bound tg _ _ h []) fun z _ =>
       isQueryBoundP_pure _ _ _).mono ?_
   unfold q2ForsL forsHashes
   omega

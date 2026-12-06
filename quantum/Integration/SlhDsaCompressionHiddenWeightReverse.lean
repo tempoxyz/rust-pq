@@ -11,7 +11,7 @@ private theorem mean_const_one {α : Type} (p : ProbComp α) : mean p (fun _ => 
   intro b hb
   rw [mem_support_bind_iff] at hb
   obtain ⟨_,_,hp⟩ := hb
-  exact hp
+  simpa using hp
 
 private theorem complement {α : Type} (p : ProbComp α) (w : α → ℝ≥0∞) (hw : ∀ x, w x ≤ 1) :
     mean p w + mean p (fun x => 1 - w x) = 1 := by

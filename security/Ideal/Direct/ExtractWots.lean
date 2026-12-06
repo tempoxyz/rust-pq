@@ -155,11 +155,9 @@ theorem wots_chain_honest_mem (tbl : SecretTable vp prims) (pkSeed : prims.PkSee
   rw [Nat.div_eq_of_lt hidx] at ml
   refine ml _ ?_
   show _ ∈ calls (wotsPkGenWithSecret prims.core _ _ _ (layerWotsAdrs parts j))
-  unfold wotsPkGenWithSecret
-  rw [calls_bind]
+  rw [wotsPkGenWithSecret_eq, calls_bind]
   refine List.mem_append_left _ ?_
-  unfold wotsPkGenTopsWithSecret
-  rw [mem_calls_ofFnM]
+  rw [wotsPkGenTopsWithSecret_eq, mem_calls_ofFnM]
   refine ⟨i, ?_⟩
   rw [calls_bind, calls_pure, List.nil_append, val_pure]
   have h := (sub_chain_mem pkSeed (wotsChainAdrs (layerWotsAdrs parts j) i.val)

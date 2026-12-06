@@ -78,7 +78,7 @@ already used; otherwise fresh start values are drawn and the entry is recorded. 
 noncomputable def signOracle [SampleableType prims.Y] (k : ℕ) (insts : List Adrs)
     (pk : prims.PkSeed) :
     QueryImpl (signSpec prims) (StateT (List (Entry prims)) ProbComp) :=
-  fun q => do
+  .mk fun q => do
     let hist ← get
     if q.1 ∉ insts ∨ q.1 ∈ hist.map (·.1) then
       return none
@@ -94,7 +94,7 @@ noncomputable def signOracle [SampleableType prims.Y] (k : ℕ) (insts : List Ad
 /-- The collection oracle: `Thash` at the game's seed, refused at reserved chain-step tweaks. -/
 def collOracle [DecidableEq prims.AdrsKey] (insts : List Adrs) (pk : prims.PkSeed) :
     QueryImpl (collSpec prims) (StateT (List (Entry prims)) ProbComp) :=
-  fun q => pure (if reservedKey insts q.1 then none else some (prims.Thash pk q.1 q.2))
+  .mk fun q => pure (if reservedKey insts q.1 then none else some (prims.Thash pk q.1 q.2))
 
 /-- All phase-1 oracles. -/
 noncomputable def oracles [SampleableType prims.Y] [DecidableEq prims.AdrsKey] (k : ℕ)

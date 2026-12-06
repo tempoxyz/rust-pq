@@ -11,7 +11,7 @@ abbrev History := SM_DT_PRE_State (Bytes 32) S.Node
 attribute [local irreducible] wotsChainTargets
 
 def draw {A : Type} (p : ProbComp A) : Select.Prog A :=
-  simulateQ (fun n => liftM ((Tagged (Bytes 32)).query (.inl n))) p
+  simulateQ ⟨fun n => liftM ((Tagged (Bytes 32)).query (.inl n))⟩ p
 
 theorem draw_close {A : Type} (f : Bytes 32 → Words → Words) (p : ProbComp A) :
     simulateQ (Select.close f) (draw p) = p := by
@@ -32,10 +32,10 @@ theorem draw_cost {A : Type} (p : ProbComp A) : WCount Select.wt (simulateQ eras
   induction p using OracleComp.inductionOn with
   | pure x => simp only [draw,simulateQ_pure]; trivial
   | query_bind n k ih =>
-    simp only [draw,simulateQ_bind,simulateQ_spec_query,erase,wCount_query_bind]
+    simp only [draw,simulateQ_bind,simulateQ_spec_query,erase_apply,wCount_query_bind]
     exact ⟨Nat.zero_le _,fun i => ih i⟩
 
-def handler (pk : S.Node) : QueryImpl (Spec S) (StateT (History S) Select.Prog)
+def handler (pk : S.Node) : QueryImpl (Spec S) (StateT (History S) Select.Prog) := .mk fun
   | .inl n => StateT.mk fun s => do
     let v ← (Tagged (Bytes 32)).query (.inl n)
     pure (v,s)
@@ -107,7 +107,7 @@ private theorem charge (pk : S.Node) (i : (Spec S).Domain) (s : History S) :
     WCount Select.wt (simulateQ erase ((handler S pk i).run s)) (if i.isRight then 483 else 0) := by
   obtain ⟨l,c⟩ := s
   rcases i with n|d|t
-  · simp only [handler,StateT.run_mk,simulateQ_bind,simulateQ_spec_query,erase,simulateQ_pure,wCount_query_bind]
+  · simp only [handler,StateT.run_mk,simulateQ_bind,simulateQ_spec_query,erase_apply,simulateQ_pure,wCount_query_bind]
     exact ⟨Nat.zero_le _,fun _ => trivial⟩
   · change WCount _ (simulateQ erase (if _ then _ else _)) 483
     split

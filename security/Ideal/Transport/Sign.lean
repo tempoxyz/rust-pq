@@ -98,16 +98,17 @@ theorem signFromPositionWithSecret_tr (hash : Adrs → core.Y → m core.Y)
           GeneralHypertree.signFromPositionWithSecret core hash compress nodeHash secret
             recoverFinal pos layers h msg
   | 0, _, _, _, _ => by
-      rw [GeneralHypertree.signFromPositionWithSecret, GeneralHypertree.signFromPositionWithSecret]
+      rw [GeneralHypertree.signFromPositionWithSecret_zero,
+        GeneralHypertree.signFromPositionWithSecret_zero]
       simp
   | 1, rf, pos, _, msg => by
-      rw [GeneralHypertree.signFromPositionWithSecret, GeneralHypertree.signFromPositionWithSecret,
-        xmssSignWithSecret_tr]
+      rw [GeneralHypertree.signFromPositionWithSecret_one,
+        GeneralHypertree.signFromPositionWithSecret_one, xmssSignWithSecret_tr]
       cases rf <;>
         simp [xmssPkFromSigWith_tr]
   | layers + 2, _, pos, hremaining, msg => by
-      rw [GeneralHypertree.signFromPositionWithSecret, GeneralHypertree.signFromPositionWithSecret,
-        xmssSignWithSecret_tr]
+      rw [GeneralHypertree.signFromPositionWithSecret_add_two,
+        GeneralHypertree.signFromPositionWithSecret_add_two, xmssSignWithSecret_tr]
       simp only [map_bind, bind_map_left, xmssPkFromSigWith_tr, map_pure,
         signFromPositionWithSecret_tr hash compress nodeHash secret (layers + 1), vector_map_insertIdx]
 
@@ -159,7 +160,8 @@ theorem signInternalWithSecretRandomizerM_tr (sec : Adrs → m core.Y) (msg : Li
       trSig core prf pm <$>
         @GeneralScheme.signInternalWithSecretRandomizerM vp core m _ inst sec msg pkSeed pkRoot
           R := by
-  unfold GeneralScheme.signInternalWithSecretRandomizerM forsSignWithSecretM forsPkFromSigM
+  unfold GeneralScheme.signInternalWithSecretRandomizerM Scheme.Program.sign forsSignWithSecretM
+    forsPkFromSigM
     GeneralHypertree.signWithSecretM
   rw [publicHash_hmsg_tr core prf pm inst inst' hM]
   simp only [publicHash_f_tr core prf pm inst inst' hT, publicHash_h_tr core prf pm inst inst' hT,
@@ -296,7 +298,7 @@ theorem fusedImpl_tr (tbl : SecretTable vp prims) (pk : PublicKeyCore prims.core
     ((QueryImpl.liftTarget (StateT (G2Log prims) ProbComp) (QueryImpl.ofLift unifSpec ProbComp) +
         g2SignOracle optRand pk fun m R => idealSign vp prims tbl m pk R) ∘ₛ
       Coded.signingImpl (bytesView vp prims codec optRand pkSeedDist)) := by
-  funext t
+  ext t : 1
   rcases t with n | msg
   · rfl
   · simp only [QueryImpl.apply_compose, Coded.signingImpl, simulateQ_map]

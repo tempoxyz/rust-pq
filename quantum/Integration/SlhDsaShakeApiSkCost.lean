@@ -8,7 +8,7 @@ local notation "P₀" => primitives S base
 local notation "Spec" => PSpec P₀ (S.Node × Adrs)
 
 /-- Fixed replies on the secret-oracle interface. Both other interfaces read the same raw XOF. -/
-def handler (answer : S.Node × Adrs → S.Node) (H : RawTable S N) : QueryImpl Spec ProbComp
+def handler (answer : S.Node × Adrs → S.Node) (H : RawTable S N) : QueryImpl Spec ProbComp := .mk fun
   | .inl n => liftM (unifSpec.query n)
   | .inr (.inl d) => pure (answer d)
   | .inr (.inr (.inl t)) => pure (hashPort S N base H t)
@@ -48,7 +48,7 @@ theorem sign_cost (a : S.Node × Adrs → S.Node) (r : PublicKeyCore (P₀).core
 
 theorem check_cost (pk : PublicKeyCore (P₀).core)
     (z : List SLHDSA.Byte × GeneralScheme.SignatureCore S.vp (P₀).core) (log : SigLog S.vp P₀) :
-    EvalCost (fun H => simulateQ (fun t => pure (hashPort S N base H t) : QueryImpl _ ProbComp)
+    EvalCost (fun H => simulateQ (⟨fun t => pure (hashPort S N base H t)⟩ : QueryImpl _ ProbComp)
       (sufCheckOpen pk z log)) (1 + Resources2.verifyHashes S.vp) := by
   apply EvalCost.simulateQ _ (fun _ => 1) (hash_cost S N base)
   simpa only [ite_true] using wCount_of_isQueryBoundP (fun _ => True) _ _ (sufCheckOpen_bound pk z log)

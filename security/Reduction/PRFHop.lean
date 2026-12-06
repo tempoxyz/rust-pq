@@ -96,14 +96,16 @@ private noncomputable def fnHom (h : prims.PkSeed × Adrs → prims.Y) :
       (OracleComp (PRFScheme.PRFOracleSpec (prims.PkSeed × Adrs) prims.Y)) ProbComp :=
   { toMonadHom := simulateQ' (Tables.fnImpl h)
     map_query' := fun q => by
-      simp }
+      change simulateQ (Tables.fnImpl h) (pure (PublicHash.impl prims q)) =
+        pure (PublicHash.impl prims q)
+      exact simulateQ_pure _ _ }
 
 private theorem free_apply {α : Type} (oa : OracleComp (publicHashSpec prims.core) α) :
     (HasQuery.QueryHom.ofSimulateQ (spec := publicHashSpec prims.core)
       (m := ProbComp)).toMonadHom oa = pure (simulateQ (PublicHash.impl prims) oa) := by
   have hImpl : HasQuery.toQueryImpl (spec := publicHashSpec prims.core) (m := ProbComp) =
       (PublicHash.impl prims).liftTarget ProbComp := by
-    funext q
+    ext q : 1
     rfl
   rw [HasQuery.QueryHom.ofSimulateQ_apply, hImpl, simulateQ_liftTarget]
   rfl
@@ -192,7 +194,7 @@ private theorem run_eq {SK : Type} (A : Forger vp prims optRand pkSeedDist)
       (fun z => (z.1, z.2.map (fun e => e.1))) <$>
         (alg.runWithSigningOracle pk sk (A.main pk)) := by
   have hh := QueryImpl.map_run_withLogging_inputs_eq_run_appendInputLog (spec₀ := unifSpec)
-    (alg.sign pk sk) (A.main pk) []
+    ⟨alg.sign pk sk⟩ (A.main pk) []
   dsimp only at hh
   unfold runForger
   rw [QueryImpl.simulateQ_mapStateTBase_run]
@@ -204,8 +206,8 @@ private theorem run_eq {SK : Type} (A : Forger vp prims optRand pkSeedDist)
         harnessSignOracle sign) =
       (QueryImpl.liftTarget (StateT (List (List Byte)) ProbComp)
           (HasQuery.toQueryImpl (spec := unifSpec) (m := ProbComp)) +
-        QueryImpl.appendInputLog (alg.sign pk sk)) := by
-    funext t
+        QueryImpl.appendInputLog ⟨alg.sign pk sk⟩) := by
+    ext t : 1
     cases t with
     | inl n =>
       refine StateT.ext fun s => ?_
@@ -271,7 +273,7 @@ private theorem keygenInternal_eq (k : prims.SkSeed) (skPrf : prims.SkPrf) (pkSe
           OracleComp (publicHashSpec prims.core) prims.Y)⟩) := by
   unfold GeneralScheme.keygenInternalWithSecretM
   rw [GeneralHypertree.rootWithSecretM_eq_rootM]
-  unfold GeneralScheme.keygenInternal GeneralScheme.keygenInternalM
+  unfold GeneralScheme.keygenInternal GeneralScheme.keygenInternalM Scheme.Program.keygen
   simp only [simulateQ_bind, simulateQ_pure]
   rfl
 

@@ -74,14 +74,14 @@ theorem chal_run_refuse (prob : SM_DT_TCR_Problem ι PkSeed Tweak M Y) (pk : PkS
     (m : M) (L : List (Tweak × M)) (C : List Tweak)
     (h : prob.numTargets ≤ L.length ∨ ¬ TweakFresh Prod.fst L C t) :
     (SM_DT_TCR_challengeOracle prob pk (t, m)).run (L, C) = pure (none, (L, C)) := by
-  simp [SM_DT_TCR_challengeOracle, h]
+  simp [SM_DT_TCR_challengeOracle_apply, h]
 
 theorem chal_run_accept (prob : SM_DT_TCR_Problem ι PkSeed Tweak M Y) (pk : PkSeed) (t : Tweak)
     (m : M) (L : List (Tweak × M)) (C : List Tweak)
     (h : ¬ (prob.numTargets ≤ L.length ∨ ¬ TweakFresh Prod.fst L C t)) :
     (SM_DT_TCR_challengeOracle prob pk (t, m)).run (L, C) =
       pure (some (prob.th.eval pk t m), (L ++ [(t, m)], C)) := by
-  simp [SM_DT_TCR_challengeOracle, h]
+  simp [SM_DT_TCR_challengeOracle_apply, h]
 
 /-- Every oracle step keeps or extends the list of accepted targets. -/
 theorem step_mono (prob : SM_DT_TCR_Problem ι PkSeed Tweak M Y) (pk : PkSeed)
@@ -452,7 +452,7 @@ theorem thashArityT_trivial_adv_zero (pkSeedDist : ProbComp prims.PkSeed) (n : �
       ⟨Unit, pure (), fun _ _ => pure (0, arityDefault prims n)⟩ = 0 := by
   apply prTrue_eq_zero_of_support
   intro x hx
-  simp [SM_DT_TCR_Experiment] at hx
+  simp [SM_DT_TCR_Experiment, SM_DT_TCR_IsCollision] at hx
   exact hx.2
 
 /-- The adversary against the tight arity-`n` game that commits to `(t, x)` and answers `y`. -/
@@ -481,7 +481,8 @@ theorem thashArityColliderT_adv_one (pkSeedDist : ProbComp prims.PkSeed) (n : �
         {xs : List prims.Y // xs.length = n}) = _ :=
     fun pk => SM_DT_TCR_challengeOracle_run_of_fresh (by exact h0)
       (by simp [TweakFresh, TweakReserved])
-  simp [SM_DT_TCR_Experiment, thashArityColliderT, SM_DT_TCR_oracles, hrun] at hb
+  simp [SM_DT_TCR_Experiment, SM_DT_TCR_IsCollision, thashArityColliderT, SM_DT_TCR_oracles,
+    -SM_DT_TCR_challengeOracle_apply, hrun] at hb
   obtain ⟨pk, -, rfl⟩ := hb
   have h : (thashArityProblemT vp prims pkSeedDist n).th.eval pk t y =
       (thashArityProblemT vp prims pkSeedDist n).th.eval pk t x := hcol pk
@@ -517,7 +518,7 @@ theorem wotsTcrT_trivial_adv_zero (pkSeedDist : ProbComp prims.PkSeed) :
       ⟨Unit, pure (), fun _ _ => pure (0, default)⟩ = 0 := by
   apply prTrue_eq_zero_of_support
   intro x hx
-  simp [SM_DT_TCR_Experiment] at hx
+  simp [SM_DT_TCR_Experiment, SM_DT_TCR_IsCollision] at hx
   exact hx.2
 
 /-- The adversary against the tight WOTS+ SM-TCR game that commits to `(t, x)` and answers
@@ -543,7 +544,8 @@ theorem wotsTcrColliderT_adv_one (pkSeedDist : ProbComp prims.PkSeed)
       (t, x)).run (([], []) : SM_DT_TCR_State prims.AdrsKey prims.Y) = _ :=
     fun pk => SM_DT_TCR_challengeOracle_run_of_fresh (by exact h0)
       (by simp [TweakFresh, TweakReserved])
-  simp [SM_DT_TCR_Experiment, wotsTcrColliderT, SM_DT_TCR_oracles, hrun] at hb
+  simp [SM_DT_TCR_Experiment, SM_DT_TCR_IsCollision, wotsTcrColliderT, SM_DT_TCR_oracles,
+    -SM_DT_TCR_challengeOracle_apply, hrun] at hb
   obtain ⟨pk, -, rfl⟩ := hb
   have h : (wotsTcrProblemT vp prims pkSeedDist).th.eval pk t y =
       (wotsTcrProblemT vp prims pkSeedDist).th.eval pk t x := hcol pk

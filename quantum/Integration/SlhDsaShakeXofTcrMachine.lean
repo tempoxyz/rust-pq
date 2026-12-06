@@ -47,7 +47,7 @@ theorem refMain (ω₀ T : RawTable S N) :
 
 theorem refHash (ω₀ T : RawTable S N) :
     hashPort S N (extend ω₀) T = PublicHash.impl (refPrims S N ω₀ T) := by
-  funext t
+  ext t : 1
   cases t <;> rfl
 
 theorem tcrMach_oracle (ω₀ : RawTable S N) (n : ℕ)

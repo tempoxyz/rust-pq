@@ -240,7 +240,7 @@ theorem epsRom_le_num {qf qs ℓ Qf Qs : ℕ} (hf : qf ≤ Qf) (hs : qs ≤ Qs) 
     (hw : Qf * Qs ≤ 2 ^ 128) :
     epsRom qf qs ℓ ≤ (numRom Qf Qs : ℝ≥0∞) / 2 ^ 1050 := by
   have hw' : qf * qs ≤ 2 ^ 128 := (Nat.mul_le_mul hf hs).trans hw
-  have hV : GeneralScheme.verifyInternalQueryBound Link.vp.params = 3929 := by decide
+  have hV : GeneralScheme.verifyInternalQueryBound Link.vp.params ≤ 3929 := by decide
   -- the coverage term
   have hcov : ((qf : ℝ≥0∞) + 1) * weightedTargetCoverBound Link.vp.params.h Link.vp.params.a
       Link.vp.params.k qs qf ((qs : ℝ≥0∞) / ((256 ^ 16 : ℕ) : ℝ≥0∞)) ≤
@@ -258,8 +258,8 @@ theorem epsRom_le_num {qf qs ℓ Qf Qs : ℕ} (hf : qf ≤ Qf) (hs : qs ≤ Qs) 
     have e : ((256 ^ 16 : ℕ) : ℝ≥0∞) = 2 ^ 128 := by norm_num
     have hn : ((2 : ℕ) * (qf : ℝ≥0∞) + (((1 + 1) * GeneralScheme.verifyInternalQueryBound
         Link.vp.params : ℕ) : ℝ≥0∞)) ≤ ((2 * Qf + 7858 : ℕ) : ℝ≥0∞) := by
-      rw [hV]
-      have : 2 * qf + (1 + 1) * 3929 ≤ 2 * Qf + 7858 := by omega
+      have : 2 * qf + (1 + 1) * GeneralScheme.verifyInternalQueryBound Link.vp.params ≤
+          2 * Qf + 7858 := by omega
       exact_mod_cast this
     rw [← frac_toD _ 128 1050 (by norm_num), ← div_eq_mul_inv, e]
     gcongr

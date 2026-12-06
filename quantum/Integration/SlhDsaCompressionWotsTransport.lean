@@ -10,7 +10,7 @@ variable {W : Type} [Fintype W]
 private theorem close_wrap0 {ι ι' τ α : Type} {sp : OracleSpec ι} {sp' : OracleSpec ι'}
     (h : QueryImpl sp (OracleComp (unifSpec + sp')))
     (impl : QueryImpl (unifSpec + sp') (StateT τ ProbComp)) (P : QOC W sp α) (s : τ) :
-    close impl (wrap0 h P) s = close (fun t => simulateQ impl (h t)) P s := by
+    close impl (wrap0 h P) s = close ⟨fun t => simulateQ impl (h t)⟩ P s := by
   induction P using OracleComp.inductionOn generalizing s with
   | pure a => simp
   | query_bind t k ih =>

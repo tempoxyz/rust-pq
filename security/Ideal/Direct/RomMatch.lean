@@ -32,7 +32,8 @@ open Ideal.Realize.Msg (Rd mainC optRand₀ harnP)
 PRF-game query at an in-domain address `(PK.seed, a)` is the `Thash` oracle at
 `(PK.seed, key a, [k])` (out of the domain: `default`, as the restriction does), hash and
 `PRF_msg` queries are oracle queries. -/
-noncomputable def romO (k : Bytes 16) : QueryImpl (Reduction.Open.PSpec Rd (D₀ Rd)) (OracleComp RS)
+noncomputable def romO (k : Bytes 16) :
+    QueryImpl (Reduction.Open.PSpec Rd (D₀ Rd)) (OracleComp RS) := .mk fun
   | .inl n => rq (.inl n)
   | .inr (.inl d) =>
     match skRestrict Link.vp Rd d with
@@ -124,7 +125,7 @@ noncomputable def romOHom (k : Bytes 16) :
 abbrev SecM := publicHashSpec Cr + (Adrs →ₒ Cr.Y)
 
 /-- Answer the public hash by the ROM and the secrets by `s`. -/
-def secI (s : Adrs → OracleComp RS Cr.Y) : QueryImpl SecM (OracleComp RS)
+def secI (s : Adrs → OracleComp RS Cr.Y) : QueryImpl SecM (OracleComp RS) := .mk fun
   | .inl q => rq (.inr (.inl q))
   | .inr a => s a
 
@@ -239,7 +240,7 @@ theorem verify_romO (k : Bytes 16) (msg : List Byte) (sig : GeneralScheme.Signat
   rw [← QueryImpl.simulateQ_compose]
   have e : (romO k ∘ₛ hashEmb Rd (D₀ Rd)) =
       HasQuery.toQueryImpl (spec := publicHashSpec Cr) (m := OracleComp RS) := by
-    funext q
+    ext q : 1
     simp only [QueryImpl.apply_compose, hashEmb]
     rw [simulateQ_spec_query]
     rfl
@@ -284,10 +285,10 @@ noncomputable abbrev HT : QueryImpl (FSpecP (List Byte))
 /-- VCVio's signing run as a `StateT` log. -/
 noncomputable abbrev PV : QueryImpl BSpec (StateT (SigLog Link.vp Rd) (OracleComp RS)) :=
   (QueryImpl.id' RS).liftTarget (StateT (SigLog Link.vp Rd) (OracleComp RS)) +
-    appendLog ((romS oR ($ᵗ (Bytes 16))).sign pk ⟨k, skPrf, pk.pkSeed, pk.pkRoot⟩)
+    appendLog ⟨(romS oR ($ᵗ (Bytes 16))).sign pk ⟨k, skPrf, pk.pkSeed, pk.pkRoot⟩⟩
 
 theorem liftM_eq_simulateQ {α : Type} (X : ProbComp α) :
-    (liftM X : OracleComp RS α) = simulateQ (fun n => rq (.inl n)) X := by
+    (liftM X : OracleComp RS α) = simulateQ ⟨fun n => rq (.inl n)⟩ X := by
   induction X using OracleComp.inductionOn with
   | pure x => simp
   | query_bind n f ih =>
@@ -376,7 +377,7 @@ section Assembly
 
 theorem liftM_eq_simulateQ_gen {ι : Type} {X : OracleSpec ι} {α : Type} (ob : ProbComp α) :
     (liftM ob : OracleComp (unifSpec + X) α) =
-      simulateQ (fun n => (liftM ((unifSpec + X).query (.inl n)) : OracleComp (unifSpec + X) _))
+      simulateQ ⟨fun n => (liftM ((unifSpec + X).query (.inl n)) : OracleComp (unifSpec + X) _)⟩
         ob := by
   induction ob using OracleComp.inductionOn with
   | pure x => simp
@@ -454,7 +455,7 @@ theorem runWS_eq (k skPrf : Bytes 16) (pk : PublicKeyCore Cr) {α : Type}
     (romS oR ($ᵗ (Bytes 16))).runWithSigningOracle pk ⟨k, skPrf, pk.pkSeed, pk.pkRoot⟩ oa =
       (simulateQ (PV k skPrf oR pk) oa).run [] := by
   have h := Reduction.run_withLogging_eq_run_appendLog (spec₀ := RS) (m₀ := OracleComp RS)
-    ((romS oR ($ᵗ (Bytes 16))).sign pk ⟨k, skPrf, pk.pkSeed, pk.pkRoot⟩) oa []
+    ⟨(romS oR ($ᵗ (Bytes 16))).sign pk ⟨k, skPrf, pk.pkSeed, pk.pkRoot⟩⟩ oa []
   simp only [List.nil_append, Prod.mk.eta, id_map'] at h
   refine Eq.trans ?_ h
   simp [SignatureAlg.runWithSigningOracle, SignatureAlg.signingOracle]

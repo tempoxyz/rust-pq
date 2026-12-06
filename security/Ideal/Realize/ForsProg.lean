@@ -69,7 +69,7 @@ def liftIdx : ℕ ⊕ (ℕ ⊕ (SecIdx ⊕ PublicHashQuery prims.PkSeed prims.Ad
   | .inr (.inr t) => .inr (.inr t)
 
 /-- Every query of an open program over `forsG`, issued over `GP`. -/
-def liftG : QueryImpl (OSpec prims (forsG prims)) (OracleComp (OSpec prims (GP prims)))
+def liftG : QueryImpl (OSpec prims (forsG prims)) (OracleComp (OSpec prims (GP prims))) := .mk fun
   | .inl n => (liftM ((OSpec prims (GP prims)).query (.inl n)) :
       OracleComp (OSpec prims (GP prims)) _)
   | .inr (.inl i) => (liftM ((OSpec prims (GP prims)).query (.inr (.inl (.inl i)))) :
@@ -94,7 +94,7 @@ set_option synthInstance.maxHeartbeats 400000 in
 noncomputable def portImplF (optRand : PublicKeyCore prims.core → ProbComp prims.Y)
     (pk : PublicKeyCore prims.core) (ys : List prims.Y) :
     QueryImpl (FSpecP (GeneralScheme.SignatureCore vp prims.core))
-      (StateT (G2Log prims) (OracleComp (OSpec prims (GP prims))))
+      (StateT (G2Log prims) (OracleComp (OSpec prims (GP prims)))) := .mk fun
   | .inl n => stdF optRand pk ys (.inl n)
   | .inr (.inl q) => (liftM (Lazy.gameQ prims (GP prims) (.inr q)) :
       StateT (G2Log prims) (OracleComp (OSpec prims (GP prims))) St)
@@ -120,7 +120,8 @@ noncomputable def forsFindOpenP (optRand : PublicKeyCore prims.core → ProbComp
 /-! ## Answering the port -/
 
 /-- Answer port queries by the table `g`; forward sampling and openings. -/
-def portAns (g : CF St Blk) : QueryImpl (unifSpec + GP prims) (OracleComp (unifSpec + forsG prims))
+def portAns (g : CF St Blk) :
+    QueryImpl (unifSpec + GP prims) (OracleComp (unifSpec + forsG prims)) := .mk fun
   | .inl n => (liftM ((unifSpec + forsG prims).query (.inl n)) :
       OracleComp (unifSpec + forsG prims) _)
   | .inr (.inl i) => (liftM ((unifSpec + forsG prims).query (.inr i)) :

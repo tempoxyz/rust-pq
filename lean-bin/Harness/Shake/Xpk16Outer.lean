@@ -54,7 +54,7 @@ abbrev InvP (sp seedp sigp dp : BitVec 64) (seed sig : List (BitVec 8)) (ds : Li
 structure RegsP (s : State) (seedp : BitVec 64) (layer kp : BitVec 32) : Prop where
   r19 : s.readReg64 (.gpr 19#5) = s.sp + 432#64
   r21 : (s.readReg64 (.gpr 21#5)).truncate 32 = layer
-  r23 : (s.readReg64 (.gpr 23#5)).truncate 32 = kp
+  r23 : s.readReg64 (.gpr 23#5) = BitVec.setWidth 64 kp
   r24 : s.readReg64 (.gpr 24#5) = s.sp + 368#64
   r25 : s.readReg64 (.gpr 25#5) = 31#64
   r26 : s.readReg64 (.gpr 26#5) = seedp
@@ -240,7 +240,7 @@ theorem obody (hmc : MemcpyOk) (h16 : subroutine_ok Harness.Text.textProg 0x2254
        (sigp ↦ₛ sig.take (16 * c)) ∗
        ((sigp + BitVec.ofNat 64 (16 * c + 16)) ↦ₛ sig.drop (16 * c + 16)) ∗ F)
       target post (by simp) (by omega) hpc1 hrun1 hal1 hR1.r19 hR1.r28 hR1.r24 hR1.r25 hR1.r21
-      hR1.r23 (by rw [e22, hcC]) h29 ?_)
+      (by rw [hR1.r23]; apply BitVec.eq_of_toNat_eq; simp) (by rw [e22, hcC]) h29 ?_)
     · rw [hR1.r26]; simp only [TabP, Tables]; ac_rfl
     intro s2 hpc2 hrun2 hal2 hsp2 hk2
     have hR2 : RegsP s2 seedp layer kp := hR1.of_keep hsp2 fun r hr => hk2.1 r (sub_KS r hr)

@@ -90,7 +90,7 @@ abbrev VecMem (sp ptr : BitVec 64) (ds : List Nat) (cap off0 g off : Nat) : SepP
 /-- The facts that go with `VecMem`: the buffer is dangling (`4`) while the capacity is 0, else it
 sits right after the garbage and ends at the arena offset. -/
 def VecOk (ptr : BitVec 64) (len cap off0 g off : Nat) : Prop :=
-  len ≤ cap ∧ off ≤ off0 + 12 * cap ∧ off ≤ 0x1000000 ∧
+  len ≤ cap ∧ cap ≤ 2 * len + 4 ∧ off ≤ off0 + 12 * cap ∧ off ≤ 0x1000000 ∧
   ((cap = 0 ∧ ptr = 4#64 ∧ off = off0 ∧ g = 0) ∨
    (0 < cap ∧ ptr = 0x230000#64 + BitVec.ofNat 64 (off0 + g) ∧ off = off0 + g + 4 * cap))
 
@@ -106,7 +106,7 @@ theorem garbage_merge (ptr : BitVec 64) (ds : List Nat) (cap off0 g off : Nat)
     memRegion (0x230000#64 + BitVec.ofNat 64 off0) g ∗ (ptr ↦ₛ enc ds) ∗
       memRegion (0x230000#64 + BitVec.ofNat 64 off) (r4 off - off) ⊢
     memRegion (0x230000#64 + BitVec.ofNat 64 off0) (r4 off - off0) := by
-  obtain ⟨_, _, hoff, ⟨hc, hp, ho, hg⟩ | ⟨hc, hp, ho⟩⟩ := hok
+  obtain ⟨_, _, _, hoff, ⟨hc, hp, ho, hg⟩ | ⟨hc, hp, ho⟩⟩ := hok
   · subst hp ho hg
     have : ds = [] := List.eq_nil_of_length_eq_zero (hlen.trans hc)
     subst this
@@ -155,7 +155,7 @@ theorem emit (hgo : subroutine_ok Harness.Text.textProg 0x218c24#64 growOneSpec)
       (VecMem s.sp ptr ds cap off0 g off ∗ ((s.sp + 64#64) ↦₆₄ BitVec.ofNat 64 k) ∗
         ((s.sp + 336#64) ↦₆₄ w0) ∗ stackFrameAt s.sp 112 ∗ F) post := by
   have hcode := fpk16_hasCode
-  obtain ⟨hlc, hoff12, hoff, hcase⟩ := hok
+  obtain ⟨hlc, hcb, hoff12, hoff, hcase⟩ := hok
   have hcap : cap < 2 ^ 23 := by
     rcases hcase with ⟨hc, -⟩ | ⟨-, -, ho⟩ <;> omega
   have hoff0 : off0 ≤ off := by
@@ -212,9 +212,9 @@ theorem emit (hgo : subroutine_ok Harness.Text.textProg 0x218c24#64 growOneSpec)
     · simp only [VecMem, List.length_append, List.length_singleton, wp_norm, -reduceStackFrameAt,
         hspf, Nat.sub_self, memRegion_zero, hfull]
       sep_frame_apply entails_frame_left (garbage_merge ptr ds cap off0 g off
-        ⟨hlc, hoff12, hoff, hcase⟩ hfull)
+        ⟨hlc, hcb, hoff12, hoff, hcase⟩ hfull)
       sep_entail
-    · refine ⟨by omega, by unfold r4; omega, hfit, Or.inr ⟨by omega, ?_, by unfold r4; omega⟩⟩
+    · refine ⟨by omega, by omega, by unfold r4; omega, hfit, Or.inr ⟨by omega, ?_, by unfold r4; omega⟩⟩
       simp only [newPtr]; congr 2; unfold r4; omega
     · rw [hk'.1 8#5 (by simp)]; simp [wp_norm]
     · refine ⟨fun r hr => ?_, ?_, ?_⟩
@@ -234,7 +234,7 @@ theorem emit (hgo : subroutine_ok Harness.Text.textProg 0x218c24#64 growOneSpec)
       (by simp [wp_norm, hx27]) (by simp [wp_norm, hx28]) ?_)
     · simp only [wp_norm]; ac_rfl
     · intro s' hpc' hrun' hal' hsp' h20 h22 hk'
-      refine sepWP_of_pre_eq ?_ (hnext s' ptr cap g off ⟨by omega, hoff12, hoff, ?_⟩ hpc' hrun' hal'
+      refine sepWP_of_pre_eq ?_ (hnext s' ptr cap g off ⟨by omega, by omega, hoff12, hoff, ?_⟩ hpc' hrun' hal'
         (by rw [hsp']; simp [wp_norm]) (by rw [hk'.1 8#5 (by simp)]; simp [wp_norm, hx8]) h20 h22
         (KeepRegs.trans ?_ (KeepRegs.mono ?_ hk')))
       · simp only [VecMem, List.length_append, List.length_singleton, hsp', wp_norm]; ac_rfl

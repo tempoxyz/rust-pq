@@ -35,7 +35,7 @@ def fpk32Spec : Spec (BitVec 64 × BitVec 64 × BitVec 64 × BitVec 64 × BitVec
       (rootsSt seed layer tree typ kp sig (Fpk16.digits bytes a K) a K).2 32) ∗
     (md ↦ₛ bytes) ∗ (sigp ↦ₛ sig) ∗ (seedp ↦ₛ seed) ∗ (s0.sp ↦₆₄ adrsp) ∗
     At adrsp layer tree typ kp w2 w3 ∗ Tables ∗ rc ∗
-    (∃∗ off : Nat, ⌜off0 ≤ off ∧ off ≤ 0x1000000⌝ ∗
+    (∃∗ off : Nat, ⌜off0 ≤ off ∧ off ≤ 0x1000000 ∧ off ≤ off0 + 24 * K + 48⌝ ∗
       memRegion (0x230000#64 + BitVec.ofNat 64 off0) (off - off0) ∗ HeapAt off) ∗
     stackFrameAt s0.sp 1712
 
@@ -270,8 +270,8 @@ theorem fpk32_ok (hgo : subroutine_ok Harness.Text.textProg 0x218c24#64 Harness.
   refine ⟨fun hmf => ?_, hsp', r19, r20, r21, r22, r23, r24, r25, r26, r27, r28, r29, hv'⟩
   simp only [fpk32Spec]
   have hdl : (Fpk16.digits bytes a K).length = K := Fpk16.b2bGo_length _ _ _ _ _ _
-  have hoff : off0 ≤ off ∧ off ≤ 0x1000000 := by
-    obtain ⟨_, _, h3, ⟨_, _, h, _⟩ | ⟨_, _, h⟩⟩ := hok <;> omega
+  have hoff : off0 ≤ off ∧ off ≤ 0x1000000 ∧ off ≤ off0 + 24 * K + 48 := by
+    obtain ⟨h1, h2, h12, h3, ⟨_, _, h, _⟩ | ⟨_, _, h⟩⟩ := hok <;> omega
   have h1 := Satisfies.mono (sepConj_mono_left (Entails.trans (Entails.of_eq (by ac_rfl : _ =
       (((ptr ↦ₛ Fpk16.enc (Fpk16.digits bytes a K)) ∗ memRegion (ptr + BitVec.ofNat 64 (4 * K)) (4 * cap - 4 * K) ∗
         memRegion (0x230000#64 + BitVec.ofNat 64 off0) g) ∗ (memRegion (s0.sp - 688#64 + 528#64) 32 ∗
@@ -301,7 +301,7 @@ theorem fpk32_ok (hgo : subroutine_ok Harness.Text.textProg 0x218c24#64 Harness.
     (sepConj_mono_right (sepConj_mono_right (sepConj_mono_right (sepConj_mono_right
       (sepConj_mono_right (sepConj_mono_right (sepConj_mono_left
         (Entails.trans (Entails.pure_right hoff (Entails.refl _))
-          (Entails.sepExists_intro (P := fun off' : Nat => ⌜off0 ≤ off' ∧ off' ≤ 0x1000000⌝ ∗
+          (Entails.sepExists_intro (P := fun off' : Nat => ⌜off0 ≤ off' ∧ off' ≤ 0x1000000 ∧ off' ≤ off0 + 24 * K + 48⌝ ∗
             memRegion (0x230000#64 + BitVec.ofNat 64 off0) (off' - off0) ∗ Harness.Alloc.HeapAt off') off))))))))))))
     ?_
   rw [show stackFrameAt s0.sp 1712 = (stackFrameAt s0.sp 688 ∗ stackFrameAt (s0.sp - 688#64) 1024)

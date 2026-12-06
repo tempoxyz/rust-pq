@@ -180,7 +180,7 @@ theorem body (hgo : subroutine_ok Harness.Text.textProg 0x218c24#64 growOneSpec)
   rw [e, hx3, hx4, hx7]
   -- the digits
   have hvok : VecOk 4#64 0 0 off0 0 off0 :=
-    ⟨Nat.le_refl _, by omega, by omega, Or.inl ⟨rfl, rfl, rfl, rfl⟩⟩
+    ⟨Nat.le_refl _, by omega, by omega, by omega, Or.inl ⟨rfl, rfl, rfl, rfl⟩⟩
   refine sepWP_of_pre_eq ?_ (b2b_loop hgo md bytes a K off0 ha ha0 hbl hk20 hheap hL K [] 0 0 0 s1
     4#64 (BitVec.ofNat 64 0) 0 0 off0
     (Saved s.sp (s.readReg64 (.gpr 19#5)) (s.readReg64 (.gpr 20#5)) (s.readReg64 (.gpr 21#5))

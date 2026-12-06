@@ -4,7 +4,6 @@ namespace Reduction.ShakePermutation.ItsrLabel
 open MLink Quantum ENNReal
 set_option exponentiation.threshold 2048
 set_option maxRecDepth 10000
-set_option maxHeartbeats 1400000
 private theorem lanes_count (n : ℕ) : Fintype.card (Fin n → UInt64) = (2^64)^n := by
   rw [Fintype.card_fun,Fintype.card_fin,← FinEnum.card_eq_fintypeCard,FinEnum.card_UInt64]
 

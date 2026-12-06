@@ -5,7 +5,6 @@ namespace Reduction.ShakeAdaptive.Phase
 open MLink SLHDSA SLHDSA.Security OracleComp OracleSpec PQ.Interactive PQ.QROM Quantum QMsg QItsr
 open scoped ENNReal Kronecker
 set_option maxRecDepth 8192
-set_option maxHeartbeats 1200000
 
 set_option allowUnsafeReducibility true in
 attribute [local reducible] ShakeApi.primitives ShakeSecurity.primitives

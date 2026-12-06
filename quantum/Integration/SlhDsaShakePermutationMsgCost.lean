@@ -5,7 +5,6 @@ namespace Reduction.ShakePermutation.MsgCost
 open Classical MLink SLHDSA SLHDSA.Security OracleComp OracleSpec PQ.Interactive Quantum Open QMsg ShakeApi
 set_option allowUnsafeReducibility true in
 attribute [local reducible] ShakeSecurity.primitives
-set_option maxHeartbeats 1600000
 set_option maxRecDepth 8192
 variable (S : Sha2Set) (N : ℕ) (base : Xof S) {E : Type} [Fintype E] [DecidableEq E]
 local notation "P₀" => ShakeApi.primitives S base

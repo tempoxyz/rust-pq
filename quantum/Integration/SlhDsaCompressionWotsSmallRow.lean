@@ -5,7 +5,6 @@ import Ideal.Inst.WotsPre128
 import Ideal.Inst.SkPrf128
 
 set_option maxRecDepth 768
-set_option maxHeartbeats 800000
 namespace Reduction.Compression.Wots256
 open MLink Ideal Ideal.HP SLHDSA OracleComp OracleSpec PQ.Interactive PQ.QROM Quantum ENNReal
 open scoped ComplexOrder Kronecker

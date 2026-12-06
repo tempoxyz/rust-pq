@@ -11,7 +11,6 @@ set_option allowUnsafeReducibility true in
 attribute [local reducible] ShakeSecurity.primitives
 attribute [local irreducible] arityTargets tcrTargets Select.choice
 set_option maxRecDepth 12000
-set_option maxHeartbeats 1750000
 variable (S : Sha2Set) (ar : ℕ) (seeds : ProbComp S.Node)
 local notation "N" => ShakeApi.rawCap S 67 65536
 local notation "tab" => SkCost.table S N

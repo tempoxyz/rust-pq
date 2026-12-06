@@ -9,7 +9,6 @@ open Compression.Recording.Database (Growth assemble Rest occupied assemble_at a
 open scoped ComplexOrder
 noncomputable section
 set_option maxRecDepth 10000
-set_option maxHeartbeats 1200000
 set_option allowUnsafeReducibility true in
 attribute [local irreducible] Graph.support label Good key targets SetOracle.uniformMean Fintype.card
 

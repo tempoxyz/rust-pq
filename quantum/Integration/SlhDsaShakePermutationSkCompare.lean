@@ -6,7 +6,6 @@ import Integration.SlhDsaShakePermutationSkMarginal
 real/ideal ensemble inequality, with the collision loss paid once. -/
 namespace Reduction.ShakePermutation.SkCompare
 set_option maxRecDepth 8192
-set_option maxHeartbeats 2000000
 open Classical MLink SLHDSA ENNReal SetOracle
 open SkFormat
 noncomputable section

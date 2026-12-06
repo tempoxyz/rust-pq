@@ -7,7 +7,6 @@ open Classical OracleSpec OracleComp MLink SLHDSA PQ.Interactive
 open SetOracle (uniformMean)
 open scoped ENNReal
 noncomputable section
-set_option maxHeartbeats 1600000
 
 def publicIdx {S : Sha2Set} {N : ℕ} : (Outer S N).Domain → Bool
   | .inr (.inl _) => true

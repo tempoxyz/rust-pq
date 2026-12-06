@@ -4,7 +4,6 @@ namespace Reduction.ShakePermutation.Long.BankRun
 open Classical ItsrLabel SparsePort MLink SLHDSA OracleSpec OracleComp PQ.Interactive Tails
 noncomputable section
 set_option maxRecDepth 8192
-set_option maxHeartbeats 1600000
 variable (S : Sha2Set) (pk : S.Node) (π : Permutation) (H : Table)
 
 def report (p : List Rate) := replay π H p.reverse

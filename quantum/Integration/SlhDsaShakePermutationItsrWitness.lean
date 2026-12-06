@@ -5,7 +5,6 @@ namespace Reduction.ShakePermutation.ItsrLabel
 open Classical Tails MLink SLHDSA
 noncomputable section
 set_option maxRecDepth 10000
-set_option maxHeartbeats 1000000
 
 theorem cap_mask_eq (k : Mask) (w : Words) :
     capOf (ShakePermutation.mask k w) = xorCap (capOf w) (k (rateOf w)) := by

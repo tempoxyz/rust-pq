@@ -67,7 +67,6 @@ theorem main_eq_any (base : Xof S) (H : RawTable S N) :
     PortForger.at,qmCSign_eq,qmCRead_eq,pureBytesView]
   rfl
 
-set_option maxHeartbeats 2500000 in
 /-- With explicit interfaces for every honest hash, the closed branch has the same
 output for either choice of the secret functions stored in the core's type. -/
 theorem answered_eq (base : Xof S) (H : RawTable S N) (a : S.Node × Adrs → S.Node) (pk : S.Node) :

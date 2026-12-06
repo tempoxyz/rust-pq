@@ -7,7 +7,6 @@ Along a compatible transcript, new uniform permutation answers have at
 least the mass of independent uniform words. -/
 namespace Reduction.ShakePermutation.Classic
 open OracleComp OracleSpec PermutationConditioning Classical
-set_option maxHeartbeats 4000000
 open SetOracle (uniformMean)
 open scoped ENNReal
 noncomputable section

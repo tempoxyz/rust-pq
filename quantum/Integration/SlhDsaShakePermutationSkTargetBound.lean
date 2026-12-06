@@ -7,7 +7,6 @@ inputs. Suffix randomness is independent for each (key, public seed, address);
 the target's SHAKE prefix is shared across keys at the same public row. -/
 namespace Reduction.ShakePermutation.SkFormat
 set_option maxRecDepth 8192
-set_option maxHeartbeats 2000000
 open Classical MLink SLHDSA ENNReal PrfTargets
 variable (S : Sha2Set)
 

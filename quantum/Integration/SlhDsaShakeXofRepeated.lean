@@ -4,7 +4,6 @@ namespace Reduction.ShakeXof
 open MLink SLHDSA SLHDSA.Security OracleComp OracleSpec PQ.Interactive Quantum ENNReal
 open SetOracle (uniformMean)
 set_option maxRecDepth 12000
-set_option maxHeartbeats 1800000
 set_option allowUnsafeReducibility true in
 attribute [local reducible] ShakeSecurity.primitives ShakeApi.primitives ShakeApi.scheme
 attribute [local irreducible] arityTargets tcrTargets

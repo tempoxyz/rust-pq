@@ -225,7 +225,6 @@ theorem qmItsrOpen_games (ω₀ : FinFns S.vp.params c) (qs : ℕ) (hqs : ∀ pk
   simp only [liftQ_pure]
   exact trivial
 
-set_option maxHeartbeats 1000000 in
 
 theorem itsrMach_games (ω₀ : FinFns S.vp.params c) (qs : ℕ) (hqs : ∀ pk, CountBound isSign (F.main pk) qs)
     (H : Input S c → (Output S)) :

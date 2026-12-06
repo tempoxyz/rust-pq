@@ -47,7 +47,6 @@ theorem walk_cost (tbl : SecretTable S.vp P₀) (pk : S.Node) :
     EvalCost (fun H => (pure (walk S tbl pk H) : ProbComp (CallLog S))) (tcrTargets S.vp * walkMax S) := by
   exact record_cost S pk _ _ (walk_count S tbl) []
 
-set_option maxHeartbeats 1500000 in
 theorem walk_oracle (g : CompressionTables) (tbl : SecretTable S.vp P₀) (pk : S.Node) :
     walk S tbl pk (oracle g) = honestCalls (vp := S.vp) (prims := randPrims (functions S g)) tbl pk := by
   rw [honestCalls_eq_free]
@@ -107,7 +106,6 @@ private theorem honest_len (g : CompressionTables)
   unfold arityOf
   split_ifs <;> omega
 
-set_option maxHeartbeats 1000000 in
 theorem signatureCandidates_oracle (g : CompressionTables) :
     signatureCandidates S rand seeds F arity (oracle g) =
       candidates (arity := arity) (E := E) S seeds g (qbTcrArM arity (reduced S rand seeds F g)) := by

@@ -8,7 +8,6 @@ set_option allowUnsafeReducibility true in
 attribute [local reducible] ShakeSecurity.primitives
 set_option linter.unusedSectionVars false
 set_option maxRecDepth 10000
-set_option maxHeartbeats 2000000
 variable (S : Sha2Set)
 section mach
 
@@ -89,7 +88,6 @@ abbrev WotsSt (ω₀ : RawTable S N) : Type :=
   (SecretTable S.vp (ShakeApi.primitives S (extend ω₀)) × List (WotsGame.Entry (ShakeApi.primitives S (extend ω₀))) × (ShakeApi.primitives S (extend ω₀)).Y) ×
     List (WotsGame.Entry (ShakeApi.primitives S (extend ω₀)))
 
-set_option maxHeartbeats 2500000 in
 private theorem wOracle {β : Type} (ω₀ : RawTable S N) (H : Port → Words) (st : Open.WState S.vp (ShakeApi.primitives S (extend ω₀))) (pk : S.Node)
     (post : ℕ × S.Node × WotsSig S.vp.params (ShakeApi.primitives S (extend ω₀)).core →
       OracleComp (Lazy.OSpec (ShakeApi.primitives S (extend ω₀)) []ₒ) β)

@@ -7,7 +7,6 @@ namespace Reduction.ShakePermutation.Relabel
 open Quantum Tails Classical
 set_option maxRecDepth 8192
 set_option exponentiation.threshold 1024
-set_option maxHeartbeats 2000000
 set_option allowUnsafeReducibility true in
 attribute [local irreducible] Graph.intermediate Graph.reached Graph.support badRight
 set_option linter.constructorNameAsVariable false

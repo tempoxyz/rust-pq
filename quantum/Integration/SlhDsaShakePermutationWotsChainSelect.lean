@@ -5,7 +5,6 @@ namespace Reduction.ShakePermutation.SparsePort.Wots.Chain
 open Classical OracleComp OracleSpec SLHDSA SLHDSA.Security MLink TweakableHash PQ.Interactive SetOracle Phase
 noncomputable section
 set_option maxRecDepth 8192
-set_option maxHeartbeats 1500000
 variable (S : Sha2Set)
 abbrev Spec := Open.tcrSpecC (Bytes 32) S.Node
 abbrev History := SM_DT_TCR_State (Bytes 32) S.Node

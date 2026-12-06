@@ -123,7 +123,6 @@ theorem prT_mean {α : Type} (p : ProbComp α) (k : α → ProbComp Bool) :
 
 variable [Fintype St] [SampleableType St] [Fintype Blk] [SampleableType (CF St Blk)]
 
-set_option maxHeartbeats 800000 in
 /-- Open the chaining state's first row for the choosing phase while keeping
 the actual table in every measured continuation. The error charges classical
 queries made in the choosing phase. -/

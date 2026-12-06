@@ -5,7 +5,6 @@ namespace Reduction.ShakeAdaptive
 open MLink SLHDSA SLHDSA.Security OracleComp OracleSpec PQ.Interactive PQ.QROM Quantum QMsg QItsr KeyedHash
 open scoped ComplexOrder Kronecker ENNReal
 set_option maxRecDepth 10000
-set_option maxHeartbeats 1800000
 set_option allowUnsafeReducibility true in
 attribute [local reducible] ShakeApi.primitives ShakeSecurity.primitives
 variable (S : Sha2Set) (N : ℕ) {E : Type} [Fintype E] [DecidableEq E]

@@ -12,7 +12,6 @@ namespace Reduction.ShakePermutation
 open Classical MLink SLHDSA SLHDSA.Security OracleComp OracleSpec PQ.Interactive Quantum ENNReal SetOracle
 open SparsePort
 set_option maxRecDepth 12000
-set_option maxHeartbeats 1800000
 set_option allowUnsafeReducibility true in
 attribute [local reducible] ShakeSecurity.primitives
 attribute [local irreducible] arityTargets tcrTargets

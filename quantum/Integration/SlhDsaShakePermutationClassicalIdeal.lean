@@ -5,7 +5,6 @@ open OracleSpec OracleComp Classical SLHDSA MLink
 open SetOracle (uniformMean)
 open scoped ENNReal
 noncomputable section
-set_option maxHeartbeats 3000000
 set_option maxRecDepth 8192
 
 def visible (T : ℕ) (H : Row T → Words) (t : EdgeTrace Words) (d : Bool) (x : Words) :

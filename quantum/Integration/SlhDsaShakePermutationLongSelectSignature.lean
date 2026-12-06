@@ -9,7 +9,6 @@ set_option allowUnsafeReducibility true in
 attribute [local reducible] ShakeSecurity.primitives
 attribute [local irreducible] arityTargets tcrTargets Select.choice Phase.erase Select.prog
 set_option maxRecDepth 8192
-set_option maxHeartbeats 1600000
 attribute [local instance] extFT
 variable (S : Sha2Set) (ar : ℕ) (rand : S.Node → S.Node → ProbComp S.Node) (seeds : ProbComp S.Node)
     {E : Type} [Fintype E] [DecidableEq E] (F : PortForger Port Words E)

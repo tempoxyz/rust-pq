@@ -276,6 +276,41 @@ pub(crate) fn sha2_xmss_node<const N: usize>(
     None
 }
 
+/// A whole-tree SHA-2 XMSS signature and its root, for trees of at most 16 leaves.
+#[inline]
+pub(crate) fn sha2_xmss_sign_root<const N: usize>(
+    p: &Params,
+    m: &[u8; N],
+    sk_seed: &[u8; N],
+    idx: u32,
+    seed: &Sha2Seed<N>,
+    adrs: Adrs,
+) -> Option<(Vec<u8>, [u8; N])> {
+    #[cfg(all(target_arch = "x86_64", target_feature = "sse2"))]
+    if matches!(N, 16 | 24 | 32) && (1..=4).contains(&p.hp) && crate::sha256::x86::avx512_available() {
+        return Some(crate::xmss::wide::sign_tree(p, m, sk_seed, idx, seed, adrs));
+    }
+    let _ = (p, m, sk_seed, idx, seed, adrs);
+    None
+}
+
+/// FORS signing for `n > 16` with the short top levels of all subtrees batched.
+#[inline]
+pub(crate) fn sha2_fors_sign<const N: usize>(
+    p: &Params,
+    md: &[u8],
+    sk_seed: &[u8; N],
+    seed: &Sha2Seed<N>,
+    adrs: Adrs,
+) -> Option<Vec<u8>> {
+    #[cfg(all(target_arch = "x86_64", target_feature = "sse2"))]
+    if matches!(N, 24 | 32) && crate::sha256::x86::avx512_available() {
+        return Some(crate::fors::wide::sign(p, md, sk_seed, seed, adrs));
+    }
+    let _ = (p, md, sk_seed, seed, adrs);
+    None
+}
+
 #[inline]
 pub(crate) fn sha2_fors_batch<const N: usize>(
     sk_seed: &[u8; N],
@@ -474,6 +509,28 @@ pub(crate) fn shake_xmss_node<const N: usize>(
         return Some(crate::shake::batch::xmss_subtree(sk_seed, seed, i, z, adrs));
     }
     let _ = (sk_seed, seed, i, z, adrs);
+    None
+}
+
+/// A fused SHAKE XMSS signature together with the root it authenticates.
+#[inline]
+pub(crate) fn shake_xmss_sign_root<const N: usize>(
+    p: &Params,
+    m: &[u8; N],
+    sk_seed: &[u8; N],
+    idx: u32,
+    seed: &ShakeSeed<N>,
+    adrs: Adrs,
+) -> Option<(Vec<u8>, [u8; N])> {
+    #[cfg(any(all(target_arch = "aarch64", target_endian = "little"), all(target_arch = "x86_64", target_feature = "sse2")))]
+    if p.hp >= 3 && crate::shake::batch::available::<N>() {
+        let (sig, leaf) = crate::shake::batch::xmss_sign_batch_leaf(p, m, sk_seed, idx, seed, adrs);
+        let leaf = leaf?;
+        let first = 2 * N + crate::params::LEN2;
+        let root = crate::shake::xmss::climb(leaf, idx, &sig, first, p.hp, seed, adrs.with_type(crate::address::TREE));
+        return Some((sig, root));
+    }
+    let _ = (p, m, sk_seed, idx, seed, adrs);
     None
 }
 

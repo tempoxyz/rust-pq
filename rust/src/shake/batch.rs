@@ -753,6 +753,20 @@ pub(crate) fn xmss_sign_batch<const N: usize>(
     seed: &[u8; N],
     addr: Adrs,
 ) -> Vec<u8> {
+    xmss_sign_batch_leaf(p, m, sk, idx, seed, addr).0
+}
+
+/// [`xmss_sign_batch`], and the public key of the signing leaf where the
+/// 8-lane pass computed it: the root is then `hp` hashes up the
+/// authentication path, with no need to recover the key from the signature.
+pub(crate) fn xmss_sign_batch_leaf<const N: usize>(
+    p: &Params,
+    m: &[u8; N],
+    sk: &[u8; N],
+    idx: u32,
+    seed: &[u8; N],
+    addr: Adrs,
+) -> (Vec<u8>, Option<[u8; N]>) {
     let digits = wots_digits(m);
     if WIDTH != 8 {
         let mut sig = sign(sk, seed, addr.with_type(WOTS_HASH).with_keypair(idx), &digits);
@@ -761,7 +775,7 @@ pub(crate) fn xmss_sign_batch<const N: usize>(
             let node = xmss_subtree_fallback(sk, seed, k, j, addr);
             sig.extend_from_slice(&node);
         }
-        return sig;
+        return (sig, None);
     }
 
     let len = digits.len();
@@ -873,5 +887,5 @@ pub(crate) fn xmss_sign_batch<const N: usize>(
         sig[out_pos..out_pos + N].copy_from_slice(&node);
         out_pos += N;
     }
-    sig
+    (sig, Some(nodes[sig_lane]))
 }

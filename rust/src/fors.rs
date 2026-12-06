@@ -126,6 +126,10 @@ pub fn fors_node<const N: usize>(sk_seed: &[u8; N], i: u32, z: u32, seed: &Seed<
 ///
 /// Panics if FORS leaf or node indices overflow `u32` (unreachable for FIPS 205 parameters).
 pub fn fors_sign<const N: usize>(p: &Params, md: &[u8], sk_seed: &[u8; N], seed: &Seed<N>, adrs: Adrs) -> Vec<u8> {
+    #[cfg(feature = "simd")]
+    if let Some(sig) = crate::backend::sha2_fors_sign(p, md, sk_seed, seed, adrs) {
+        return sig;
+    }
     let log_t = p.a;
     let indices = base_2b(md, log_t, p.k as usize);
     let mut sig: Vec<u8> = Vec::new();

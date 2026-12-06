@@ -498,6 +498,21 @@ pub(crate) trait XmssOps<const N: usize> {
         seed: &Self::Seed,
         adrs: Adrs,
     ) -> [u8; N];
+
+    /// `xmss_sign` together with the root the signature authenticates, where
+    /// a batched signer already holds the signing leaf's public key.
+    #[cfg(feature = "simd")]
+    #[inline]
+    fn xmss_sign_root(
+        _p: &Params,
+        _m: &[u8; N],
+        _sk_seed: &[u8; N],
+        _idx: u32,
+        _seed: &Self::Seed,
+        _adrs: Adrs,
+    ) -> Option<(Vec<u8>, [u8; N])> {
+        None
+    }
 }
 
 impl<const N: usize> XmssOps<N> for Sha2 {
@@ -513,6 +528,19 @@ impl<const N: usize> XmssOps<N> for Sha2 {
         adrs: Adrs,
     ) -> Vec<u8> {
         crate::xmss::xmss_sign::<N>(p, m, sk_seed, idx, seed, adrs)
+    }
+
+    #[cfg(feature = "simd")]
+    #[inline]
+    fn xmss_sign_root(
+        p: &Params,
+        m: &[u8; N],
+        sk_seed: &[u8; N],
+        idx: u32,
+        seed: &Self::Seed,
+        adrs: Adrs,
+    ) -> Option<(Vec<u8>, [u8; N])> {
+        crate::backend::sha2_xmss_sign_root(p, m, sk_seed, idx, seed, adrs)
     }
 
     #[inline]
@@ -541,6 +569,19 @@ impl<const N: usize> XmssOps<N> for Shake {
         adrs: Adrs,
     ) -> Vec<u8> {
         crate::shake::xmss::xmss_sign::<N>(p, m, sk_seed, idx, seed, adrs)
+    }
+
+    #[cfg(feature = "simd")]
+    #[inline]
+    fn xmss_sign_root(
+        p: &Params,
+        m: &[u8; N],
+        sk_seed: &[u8; N],
+        idx: u32,
+        seed: &Self::Seed,
+        adrs: Adrs,
+    ) -> Option<(Vec<u8>, [u8; N])> {
+        crate::backend::shake_xmss_sign_root(p, m, sk_seed, idx, seed, adrs)
     }
 
     #[inline]

@@ -29,6 +29,15 @@ pub(crate) fn ht_sign_with<F: XmssOps<N>, const N: usize>(
     let mut j: u32 = 0;
     while j < p.d {
         let adrs = Adrs::new().with_layer(j).with_tree(tree);
+        #[cfg(feature = "simd")]
+        if let Some((s, next)) = F::xmss_sign_root(p, &root, sk_seed, leaf, seed, adrs) {
+            root = next;
+            sig.extend_from_slice(&s);
+            leaf = u32::try_from(tree & ((1u64 << p.hp) - 1)).expect("the leaf index is below 2^hp <= 2^9");
+            tree >>= p.hp;
+            j += 1;
+            continue;
+        }
         let s = F::xmss_sign(p, &root, sk_seed, leaf, seed, adrs);
         root = next_message_with::<F, N>(p, j, leaf, &s, &root, seed, adrs);
         sig.extend_from_slice(&s);

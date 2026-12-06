@@ -202,26 +202,34 @@ fn main() {
         |(a, b)| { black_box(slhdsa::encoding::secret_keys_equal(a, b)); },
     ));
 
+    let compat_pool: Vec<slh_dsa::SigningKey<slh_dsa::Sha2_256f>> = (0u8..16)
+        .map(|idx| {
+            let mut sk_seed = [0u8; 32];
+            let mut sk_prf = [0u8; 32];
+            let mut pk_seed = [0u8; 32];
+            sk_seed[0] = idx.wrapping_mul(3).wrapping_add(1);
+            sk_prf[0] = idx.wrapping_mul(5).wrapping_add(2);
+            pk_seed[0] = idx.wrapping_mul(7).wrapping_add(3);
+            slh_dsa::SigningKey::<slh_dsa::Sha2_256f>::slh_keygen_internal(&sk_seed, &sk_prf, &pk_seed)
+        })
+        .collect();
+
     check(run_dudect(
-        "compat::SigningKey<Sha2_256f>::eq (eq vs diff[0])",
-        "equal vs byte 0 diff",
+        "compat::SigningKey<Sha2_256f>::eq (eq vs neq)",
+        "equal vs distinct valid keys",
         30000,
         512,
         104,
         |rng, is_cls0| {
-            let mut a = [0u8; 128];
-            rng.fill(&mut a);
-            let mut b = a;
-            if !is_cls0 { b[0] ^= 1; }
-            let ka = slh_dsa::SigningKey::<slh_dsa::Sha2_256f>::try_from(a.as_slice()).unwrap();
-            let kb = slh_dsa::SigningKey::<slh_dsa::Sha2_256f>::try_from(b.as_slice()).unwrap();
-            (ka, kb)
+            let i = (rng.next_u64() as usize) % compat_pool.len();
+            let j = if is_cls0 { i } else { (i + 1 + (rng.next_u64() as usize) % (compat_pool.len() - 1)) % compat_pool.len() };
+            (compat_pool[i].clone(), compat_pool[j].clone())
         },
         |(ka, kb)| { black_box(ka == kb); },
     ));
 
     check(run_dudect(
-        "compat::SigningKey<Sha2_256f>::eq (diff[0] vs diff[127])",
+        "adapter::bytes_equal<128> (diff[0] vs diff[127])",
         "byte 0 diff vs byte 127 diff",
         30000,
         512,
@@ -231,11 +239,9 @@ fn main() {
             rng.fill(&mut a);
             let mut b = a;
             b[if is_cls0 { 0 } else { 127 }] ^= 1;
-            let ka = slh_dsa::SigningKey::<slh_dsa::Sha2_256f>::try_from(a.as_slice()).unwrap();
-            let kb = slh_dsa::SigningKey::<slh_dsa::Sha2_256f>::try_from(b.as_slice()).unwrap();
-            (ka, kb)
+            (a, b)
         },
-        |(ka, kb)| { black_box(ka == kb); },
+        |(a, b)| { black_box(slhdsa::adapter::bytes_equal(a, b)); },
     ));
 
     let fixed_msg = [0x5au8; 256];
@@ -422,17 +428,15 @@ fn main() {
         }
     }
 
-    let fixed_raw = [0x3du8; 128];
     check(run_dudect(
         "compat::SigningKey<Sha2_256f> PKCS8 roundtrip",
-        "SK bytes (fixed vs random)",
+        "SK bytes (fixed vs random valid key)",
         8000,
         32,
         116,
         |rng, is_cls0| {
-            let mut raw = [0u8; 128]; rng.fill(&mut raw);
-            if is_cls0 { raw = fixed_raw; }
-            slh_dsa::SigningKey::<slh_dsa::Sha2_256f>::try_from(raw.as_slice()).unwrap()
+            let idx = if is_cls0 { 0 } else { 1 + (rng.next_u64() as usize) % (compat_pool.len() - 1) };
+            compat_pool[idx].clone()
         },
         |k| {
             let doc = k.to_pkcs8_der().unwrap();

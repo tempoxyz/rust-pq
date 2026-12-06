@@ -23,7 +23,7 @@ hw = ["slhdsa/hw-sha2", "slhdsa_api/hw-sha2"]
 slhdsa = { path = "../rust", features = ["hazmat"] }
 # The interface programs are meant to use: RustCrypto's types and traits around the verified
 # crate, wiping afterwards. Entry `verified-api`.
-slhdsa_api = { package = "slhdsa-compat", path = "../compat" }
+slhdsa_api = { package = "slhdsa-compat", path = "../compat", features = ["hazmat"] }
 # `verified-before`: the pre-optimisation single-set verified crate. Cargo cannot depend on two
 # path packages both named `slhdsa`, so this is variants/base, a frozen copy of
 # opt/original/rust/src of git commit 26aa3d8 whose only difference is a compression counter

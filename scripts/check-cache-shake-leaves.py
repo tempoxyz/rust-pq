@@ -41,11 +41,54 @@ pub mod parallel {
     }
 }
 """
-        root = "extern crate alloc;\nmacro_rules! sha2_only { ($($tt:tt)*) => {} }\nmacro_rules! shake_only { ($($tt:tt)*) => {$($tt)*} }\n"
-        for name in ("address", "params", "util", "xmss"):
+        root = "extern crate alloc;\nmod ctutils { pub trait CtEq { fn ct_eq(&self, other: &Self) -> Choice; } pub struct Choice(bool); impl Choice { pub fn to_bool(self) -> bool { self.0 } } impl CtEq for [u8] { fn ct_eq(&self, other: &Self) -> Choice { Choice(self == other) } } }\n"
+        for name in ("address", "params"):
             root += module(name, SRC / (name + ".rs"))
+        (folder / "util.rs").write_text((SRC / "util.rs").read_text().replace("ctutils::CtEq", "crate::ctutils::CtEq"))
+        root += "mod util;\n"
         for name in ("hash", "fors"):
             root += module(name, SRC / "shake" / (name + ".rs"))
+        xmss_src = (SRC / "xmss.rs").read_text()
+        xmss_src = xmss_src.replace("use crate::family::{Family, Sha2, XmssNode};", "use crate::family::{Family, Shake as Sha2, XmssNode};")
+        (folder / "xmss.rs").write_text(xmss_src)
+        family_shim = """
+pub mod family {
+    use alloc::vec::Vec;
+    use crate::address::Adrs;
+    pub struct Shake;
+    pub trait Family<const N: usize> {
+        type Seed;
+        fn thash_pair(seed: &Self::Seed, adrs: &Adrs, left: &[u8; N], right: &[u8; N]) -> [u8; N];
+        fn wots_pk_gen(sk_seed: &[u8; N], seed: &Self::Seed, adrs: Adrs) -> [u8; N];
+        fn wots_sign(m: &[u8; N], sk_seed: &[u8; N], seed: &Self::Seed, adrs: Adrs) -> Vec<u8>;
+        fn wots_pk_from_sig(sig: &[u8], m: &[u8; N], seed: &Self::Seed, adrs: Adrs) -> [u8; N];
+    }
+    pub trait XmssNode<const N: usize>: Family<N> {
+        fn xmss_node(sk_seed: &[u8; N], i: u32, z: u32, seed: &Self::Seed, adrs: Adrs) -> [u8; N];
+    }
+    impl<const N: usize> Family<N> for Shake {
+        type Seed = [u8; N];
+        fn thash_pair(seed: &[u8; N], adrs: &Adrs, left: &[u8; N], right: &[u8; N]) -> [u8; N] {
+            crate::hash::thash_pair(seed, adrs, left, right)
+        }
+        fn wots_pk_gen(sk_seed: &[u8; N], seed: &[u8; N], adrs: Adrs) -> [u8; N] {
+            crate::wots::wots_pk_gen(sk_seed, seed, adrs)
+        }
+        fn wots_sign(m: &[u8; N], sk_seed: &[u8; N], seed: &[u8; N], adrs: Adrs) -> Vec<u8> {
+            crate::wots::wots_sign(m, sk_seed, seed, adrs)
+        }
+        fn wots_pk_from_sig(sig: &[u8], m: &[u8; N], seed: &[u8; N], adrs: Adrs) -> [u8; N] {
+            crate::wots::wots_pk_from_sig(sig, m, seed, adrs)
+        }
+    }
+    impl<const N: usize> XmssNode<N> for Shake {
+        fn xmss_node(sk_seed: &[u8; N], i: u32, z: u32, seed: &Self::Seed, adrs: Adrs) -> [u8; N] {
+            crate::xmss::xmss_node(sk_seed, i, z, seed, adrs)
+        }
+    }
+}
+"""
+        root += family_shim + "mod xmss;\n"
         digits = body((SRC / "wots.rs").read_text(), "wots_digits")
         wots = (
             (SRC / "shake/wots.rs")

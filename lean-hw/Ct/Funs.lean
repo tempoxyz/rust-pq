@@ -725,7 +725,7 @@ def address.Adrs.with_word2
   ok { self with word2 }
 
 /-- [slhdsa::xmss::climb_with]: loop body 0:
-    Source: 'src/xmss.rs', lines 80:4-93:5 -/
+    Source: 'src/xmss.rs', lines 84:4-97:5 -/
 @[rust_loop_body]
 def xmss.climb_with_loop.body
   {F : Type _} {Clause0_Seed : Type _} {N : Std.Usize} (familyFamilyInst :
@@ -755,7 +755,7 @@ def xmss.climb_with_loop.body
   else ok (done node)
 
 /-- [slhdsa::xmss::climb_with]: loop 0:
-    Source: 'src/xmss.rs', lines 80:4-93:5 -/
+    Source: 'src/xmss.rs', lines 84:4-97:5 -/
 @[rust_loop]
 def xmss.climb_with_loop
   {F : Type _} {Clause0_Seed : Type _} {N : Std.Usize} (familyFamilyInst :
@@ -770,7 +770,7 @@ def xmss.climb_with_loop
     (node, index, k)
 
 /-- [slhdsa::xmss::climb_with]:
-    Source: 'src/xmss.rs', lines 68:0-95:1 -/
+    Source: 'src/xmss.rs', lines 72:0-99:1 -/
 @[reducible]
 def xmss.climb_with
   {F : Type _} {Clause0_Seed : Type _} {N : Std.Usize} (familyFamilyInst :
@@ -793,7 +793,7 @@ def xmss.climb_with
 @[global_simps, irreducible] def address.WOTS_HASH : Std.U32 := 0#u32
 
 /-- [slhdsa::xmss::xmss_pk_from_sig_with]:
-    Source: 'src/xmss.rs', lines 99:0-109:1 -/
+    Source: 'src/xmss.rs', lines 103:0-113:1 -/
 def xmss.xmss_pk_from_sig_with
   {F : Type _} {Clause0_Seed : Type _} {N : Std.Usize} (familyFamilyInst :
   family.Family F Clause0_Seed N) (p : params.Params) (idx : Std.U32)
@@ -2327,7 +2327,7 @@ def hash.h_msg
     hash.mgf1_sha512 s3 p.m
 
 /-- [slhdsa::family::{impl slhdsa::family::Family<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}::h_msg]:
-    Source: 'src/family.rs', lines 181:4-183:5 -/
+    Source: 'src/family.rs', lines 191:4-193:5 -/
 def family.Sha2.Insts.SlhdsaFamilyFamilySeedN.h_msg
   {N : Std.Usize} (p : params.Params) (r : Array Std.U8 N)
   (pk_seed : Array Std.U8 N) (pk_root : Array Std.U8 N) (m : Slice Std.U8) :
@@ -2521,7 +2521,7 @@ def hash.prf_msg
     ok (to_slice_mut_back s11)
 
 /-- [slhdsa::family::{impl slhdsa::family::Family<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}::prf_msg]:
-    Source: 'src/family.rs', lines 176:4-178:5 -/
+    Source: 'src/family.rs', lines 186:4-188:5 -/
 def family.Sha2.Insts.SlhdsaFamilyFamilySeedN.prf_msg
   {N : Std.Usize} (sk_prf : Array Std.U8 N) (opt_rand : Array Std.U8 N)
   (m : Slice Std.U8) :
@@ -4480,7 +4480,7 @@ def fors.fors_pk_from_sig
   hash.thash seed pk_adrs s9
 
 /-- [slhdsa::family::{impl slhdsa::family::Family<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}::fors_pk_from_sig]:
-    Source: 'src/family.rs', lines 171:4-173:5 -/
+    Source: 'src/family.rs', lines 181:4-183:5 -/
 def family.Sha2.Insts.SlhdsaFamilyFamilySeedN.fors_pk_from_sig
   {N : Std.Usize} (p : params.Params) (sig : Slice Std.U8) (md : Slice Std.U8)
   (seed : hash.Seed N) (adrs : address.Adrs) :
@@ -5063,7 +5063,7 @@ def fors.fors_sign
     Std.U8) 0#u32
 
 /-- [slhdsa::family::{impl slhdsa::family::Family<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}::fors_sign]:
-    Source: 'src/family.rs', lines 166:4-168:5 -/
+    Source: 'src/family.rs', lines 176:4-178:5 -/
 def family.Sha2.Insts.SlhdsaFamilyFamilySeedN.fors_sign
   {N : Std.Usize} (p : params.Params) (md : Slice Std.U8)
   (sk_seed : Array Std.U8 N) (seed : hash.Seed N) (adrs : address.Adrs) :
@@ -5507,7 +5507,7 @@ def wots.wots_pk_from_sig
   hash.thash_values seed pk_adrs s7
 
 /-- [slhdsa::family::{impl slhdsa::family::Family<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}::wots_pk_from_sig]:
-    Source: 'src/family.rs', lines 161:4-163:5 -/
+    Source: 'src/family.rs', lines 171:4-173:5 -/
 def family.Sha2.Insts.SlhdsaFamilyFamilySeedN.wots_pk_from_sig
   {N : Std.Usize} (sig : Slice Std.U8) (m : Array Std.U8 N)
   (seed : hash.Seed N) (adrs : address.Adrs) :
@@ -5715,7 +5715,7 @@ def wots.wots_sign
   wots.wots_sign_loop N len a1 (alloc.vec.Vec.new Std.U8) 0#usize
 
 /-- [slhdsa::family::{impl slhdsa::family::Family<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}::wots_sign]:
-    Source: 'src/family.rs', lines 156:4-158:5 -/
+    Source: 'src/family.rs', lines 166:4-168:5 -/
 def family.Sha2.Insts.SlhdsaFamilyFamilySeedN.wots_sign
   {N : Std.Usize} (m : Array Std.U8 N) (sk_seed : Array Std.U8 N)
   (seed : hash.Seed N) (adrs : address.Adrs) :
@@ -5760,7 +5760,7 @@ def wots.wots_pk_gen
   hash.thash_values seed pk_adrs s7
 
 /-- [slhdsa::family::{impl slhdsa::family::Family<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}::wots_pk_gen]:
-    Source: 'src/family.rs', lines 151:4-153:5 -/
+    Source: 'src/family.rs', lines 161:4-163:5 -/
 def family.Sha2.Insts.SlhdsaFamilyFamilySeedN.wots_pk_gen
   {N : Std.Usize} (sk_seed : Array Std.U8 N) (seed : hash.Seed N)
   (adrs : address.Adrs) :
@@ -5769,7 +5769,7 @@ def family.Sha2.Insts.SlhdsaFamilyFamilySeedN.wots_pk_gen
   wots.wots_pk_gen sk_seed seed adrs
 
 /-- [slhdsa::family::{impl slhdsa::family::Family<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}::thash_pair]:
-    Source: 'src/family.rs', lines 146:4-148:5 -/
+    Source: 'src/family.rs', lines 156:4-158:5 -/
 def family.Sha2.Insts.SlhdsaFamilyFamilySeedN.thash_pair
   {N : Std.Usize} (seed : hash.Seed N) (adrs : address.Adrs)
   (left : Array Std.U8 N) (right : Array Std.U8 N) :
@@ -5816,13 +5816,13 @@ def hash.seed_ctx
   else ok { pk_seed, state, state512 }
 
 /-- [slhdsa::family::{impl slhdsa::family::Family<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}::seed_ctx]:
-    Source: 'src/family.rs', lines 141:4-143:5 -/
+    Source: 'src/family.rs', lines 151:4-153:5 -/
 def family.Sha2.Insts.SlhdsaFamilyFamilySeedN.seed_ctx
   {N : Std.Usize} (pk_seed : Array Std.U8 N) : Result (hash.Seed N) := do
   hash.seed_ctx pk_seed
 
 /-- Trait implementation: [slhdsa::family::{impl slhdsa::family::Family<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}]
-    Source: 'src/family.rs', lines 137:0-277:1 -/
+    Source: 'src/family.rs', lines 147:0-299:1 -/
 @[reducible]
 def family.Sha2.Insts.SlhdsaFamilyFamilySeedN (N : Std.Usize) : family.Family
   family.Sha2 (hash.Seed N) N := {
@@ -5851,7 +5851,7 @@ def xmss.xmss_pk_from_sig
     idx sig m seed adrs
 
 /-- [slhdsa::family::{impl slhdsa::family::XmssOps<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}::xmss_pk_from_sig]:
-    Source: 'src/family.rs', lines 485:4-494:5 -/
+    Source: 'src/family.rs', lines 519:4-528:5 -/
 def family.Sha2.Insts.SlhdsaFamilyXmssOpsSeedN.xmss_pk_from_sig
   {N : Std.Usize} (p : params.Params) (idx : Std.U32) (sig : Slice Std.U8)
   (m : Array Std.U8 N) (seed : hash.Seed N) (adrs : address.Adrs) :
@@ -5860,7 +5860,7 @@ def family.Sha2.Insts.SlhdsaFamilyXmssOpsSeedN.xmss_pk_from_sig
   xmss.xmss_pk_from_sig p idx sig m seed adrs
 
 /-- [slhdsa::xmss::xmss_sign_with]: loop body 0:
-    Source: 'src/xmss.rs', lines 53:4-58:5 -/
+    Source: 'src/xmss.rs', lines 57:4-62:5 -/
 @[rust_loop_body]
 def xmss.xmss_sign_with_loop.body
   {F : Type _} {Clause0_Clause0_Seed : Type _} {N : Std.Usize}
@@ -5883,7 +5883,7 @@ def xmss.xmss_sign_with_loop.body
   else ok (done sig)
 
 /-- [slhdsa::xmss::xmss_sign_with]: loop 0:
-    Source: 'src/xmss.rs', lines 53:4-58:5 -/
+    Source: 'src/xmss.rs', lines 57:4-62:5 -/
 @[rust_loop]
 def xmss.xmss_sign_with_loop
   {F : Type _} {Clause0_Clause0_Seed : Type _} {N : Std.Usize}
@@ -5899,7 +5899,7 @@ def xmss.xmss_sign_with_loop
     (sig, j)
 
 /-- [slhdsa::xmss::xmss_sign_with]:
-    Source: 'src/xmss.rs', lines 43:0-60:1 -/
+    Source: 'src/xmss.rs', lines 47:0-64:1 -/
 def xmss.xmss_sign_with
   {F : Type _} {Clause0_Clause0_Seed : Type _} {N : Std.Usize}
   (familyXmssNodeInst : family.XmssNode F Clause0_Clause0_Seed N)
@@ -5913,7 +5913,7 @@ def xmss.xmss_sign_with
   xmss.xmss_sign_with_loop familyXmssNodeInst p sk_seed idx seed adrs sig 0#u32
 
 /-- [slhdsa::xmss::xmss_node_with]:
-    Source: 'src/xmss.rs', lines 24:0-39:1 -/
+    Source: 'src/xmss.rs', lines 24:0-43:1 -/
 def xmss.xmss_node_with
   {F : Type _} {Clause0_Seed : Type _} {N : Std.Usize} (familyFamilyInst :
   family.Family F Clause0_Seed N) (sk_seed : Array Std.U8 N) (i : Std.U32)
@@ -5938,7 +5938,7 @@ def xmss.xmss_node_with
 partial_fixpoint
 
 /-- [slhdsa::xmss::xmss_node]:
-    Source: 'src/xmss.rs', lines 119:0-125:1
+    Source: 'src/xmss.rs', lines 123:0-125:1
     Visibility: public -/
 def xmss.xmss_node
   {N : Std.Usize} (sk_seed : Array Std.U8 N) (i : Std.U32) (z : Std.U32)
@@ -5949,7 +5949,7 @@ def xmss.xmss_node
     seed adrs
 
 /-- [slhdsa::family::{impl slhdsa::family::XmssNode<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}::xmss_node]:
-    Source: 'src/family.rs', lines 431:4-433:5 -/
+    Source: 'src/family.rs', lines 465:4-467:5 -/
 def family.Sha2.Insts.SlhdsaFamilyXmssNodeSeedN.xmss_node
   {N : Std.Usize} (sk_seed : Array Std.U8 N) (i : Std.U32) (z : Std.U32)
   (seed : hash.Seed N) (adrs : address.Adrs) :
@@ -5958,7 +5958,7 @@ def family.Sha2.Insts.SlhdsaFamilyXmssNodeSeedN.xmss_node
   xmss.xmss_node sk_seed i z seed adrs
 
 /-- Trait implementation: [slhdsa::family::{impl slhdsa::family::XmssNode<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}]
-    Source: 'src/family.rs', lines 429:0-434:1 -/
+    Source: 'src/family.rs', lines 463:0-468:1 -/
 @[reducible]
 def family.Sha2.Insts.SlhdsaFamilyXmssNodeSeedN (N : Std.Usize) :
   family.XmssNode family.Sha2 (hash.Seed N) N := {
@@ -5979,7 +5979,7 @@ def xmss.xmss_sign
     sk_seed idx seed adrs
 
 /-- [slhdsa::family::{impl slhdsa::family::XmssOps<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}::xmss_sign]:
-    Source: 'src/family.rs', lines 473:4-482:5 -/
+    Source: 'src/family.rs', lines 507:4-516:5 -/
 def family.Sha2.Insts.SlhdsaFamilyXmssOpsSeedN.xmss_sign
   {N : Std.Usize} (p : params.Params) (m : Array Std.U8 N)
   (sk_seed : Array Std.U8 N) (idx : Std.U32) (seed : hash.Seed N)
@@ -5989,7 +5989,7 @@ def family.Sha2.Insts.SlhdsaFamilyXmssOpsSeedN.xmss_sign
   xmss.xmss_sign p m sk_seed idx seed adrs
 
 /-- Trait implementation: [slhdsa::family::{impl slhdsa::family::XmssOps<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}]
-    Source: 'src/family.rs', lines 469:0-495:1 -/
+    Source: 'src/family.rs', lines 503:0-529:1 -/
 @[reducible]
 def family.Sha2.Insts.SlhdsaFamilyXmssOpsSeedN (N : Std.Usize) : family.XmssOps
   family.Sha2 (hash.Seed N) N := {
@@ -6011,7 +6011,7 @@ def ht.ht_verify
     idx_tree idx_leaf pk_root
 
 /-- [slhdsa::family::{impl slhdsa::family::HtOps<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}::ht_verify]:
-    Source: 'src/family.rs', lines 563:4-573:5 -/
+    Source: 'src/family.rs', lines 597:4-607:5 -/
 def family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN.ht_verify
   {N : Std.Usize} (p : params.Params) (m : Array Std.U8 N) (sig : Slice Std.U8)
   (seed : hash.Seed N) (idx_tree : Std.U64) (idx_leaf : Std.U32)
@@ -6109,7 +6109,7 @@ def ht.ht_sign
     seed idx_tree idx_leaf
 
 /-- [slhdsa::family::{impl slhdsa::family::HtOps<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}::ht_sign]:
-    Source: 'src/family.rs', lines 551:4-560:5 -/
+    Source: 'src/family.rs', lines 585:4-594:5 -/
 def family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN.ht_sign
   {N : Std.Usize} (p : params.Params) (m : Array Std.U8 N)
   (sk_seed : Array Std.U8 N) (seed : hash.Seed N) (idx_tree : Std.U64)
@@ -6119,7 +6119,7 @@ def family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN.ht_sign
   ht.ht_sign p m sk_seed seed idx_tree idx_leaf
 
 /-- Trait implementation: [slhdsa::family::{impl slhdsa::family::HtOps<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}]
-    Source: 'src/family.rs', lines 549:0-574:1 -/
+    Source: 'src/family.rs', lines 583:0-608:1 -/
 @[reducible]
 def family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN (N : Std.Usize) : family.HtOps
   family.Sha2 (hash.Seed N) N := {
@@ -6140,7 +6140,7 @@ def slh.slh_verify_internal
     sig pk
 
 /-- [slhdsa::family::{impl slhdsa::family::SlhInternalOps<N> for slhdsa::family::Sha2}::slh_verify_internal]:
-    Source: 'src/family.rs', lines 662:4-664:5 -/
+    Source: 'src/family.rs', lines 696:4-698:5 -/
 def family.Sha2.Insts.SlhdsaFamilySlhInternalOps.slh_verify_internal
   (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
   (pk : Slice Std.U8) :
@@ -6201,7 +6201,7 @@ def slh.slh_sign_internal
     sk addrnd
 
 /-- [slhdsa::family::{impl slhdsa::family::SlhInternalOps<N> for slhdsa::family::Sha2}::slh_sign_internal]:
-    Source: 'src/family.rs', lines 657:4-659:5 -/
+    Source: 'src/family.rs', lines 691:4-693:5 -/
 def family.Sha2.Insts.SlhdsaFamilySlhInternalOps.slh_sign_internal
   {N : Std.Usize} (p : params.Params) (m : Slice Std.U8) (sk : Slice Std.U8)
   (addrnd : Array Std.U8 N) :
@@ -6264,7 +6264,7 @@ def slh.slh_keygen_internal
     p sk_seed sk_prf pk_seed sk pk
 
 /-- [slhdsa::family::{impl slhdsa::family::SlhInternalOps<N> for slhdsa::family::Sha2}::slh_keygen_internal]:
-    Source: 'src/family.rs', lines 645:4-654:5 -/
+    Source: 'src/family.rs', lines 679:4-688:5 -/
 def family.Sha2.Insts.SlhdsaFamilySlhInternalOps.slh_keygen_internal
   {N : Std.Usize} (p : params.Params) (sk_seed : Array Std.U8 N)
   (sk_prf : Array Std.U8 N) (pk_seed : Array Std.U8 N) (sk : Slice Std.U8)
@@ -6274,7 +6274,7 @@ def family.Sha2.Insts.SlhdsaFamilySlhInternalOps.slh_keygen_internal
   slh.slh_keygen_internal p sk_seed sk_prf pk_seed sk pk
 
 /-- Trait implementation: [slhdsa::family::{impl slhdsa::family::SlhInternalOps<N> for slhdsa::family::Sha2}]
-    Source: 'src/family.rs', lines 643:0-697:1 -/
+    Source: 'src/family.rs', lines 677:0-731:1 -/
 @[reducible]
 def family.Sha2.Insts.SlhdsaFamilySlhInternalOps (N : Std.Usize) :
   family.SlhInternalOps family.Sha2 N := {
@@ -6298,7 +6298,7 @@ def slh.slh_verify
     ctx pk
 
 /-- [slhdsa::family::{impl slhdsa::family::SlhPublicOps<N> for slhdsa::family::Sha2}::slh_verify]:
-    Source: 'src/family.rs', lines 774:4-776:5 -/
+    Source: 'src/family.rs', lines 808:4-810:5 -/
 def family.Sha2.Insts.SlhdsaFamilySlhPublicOps.slh_verify
   (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
   (ctx : Slice Std.U8) (pk : Slice Std.U8) :
@@ -6307,7 +6307,7 @@ def family.Sha2.Insts.SlhdsaFamilySlhPublicOps.slh_verify
   slh.slh_verify N p m sig ctx pk
 
 /-- Trait implementation: [slhdsa::family::{impl slhdsa::family::SlhPublicOps<N> for slhdsa::family::Sha2}]
-    Source: 'src/family.rs', lines 772:0-800:1 -/
+    Source: 'src/family.rs', lines 806:0-834:1 -/
 @[reducible]
 def family.Sha2.Insts.SlhdsaFamilySlhPublicOps (N : Std.Usize) :
   family.SlhPublicOps family.Sha2 N := {
@@ -7315,7 +7315,7 @@ def shake.hash.h_msg
   ok (deref_mut_back s4)
 
 /-- [slhdsa::family::{impl slhdsa::family::Family<[u8; N], N> for slhdsa::family::Shake}::h_msg]:
-    Source: 'src/family.rs', lines 323:4-325:5 -/
+    Source: 'src/family.rs', lines 345:4-347:5 -/
 def family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.h_msg
   {N : Std.Usize} (p : params.Params) (r : Array Std.U8 N)
   (pk_seed : Array Std.U8 N) (pk_root : Array Std.U8 N) (m : Slice Std.U8) :
@@ -7348,7 +7348,7 @@ def shake.hash.prf_msg
   shake.hash.digest N sponge3
 
 /-- [slhdsa::family::{impl slhdsa::family::Family<[u8; N], N> for slhdsa::family::Shake}::prf_msg]:
-    Source: 'src/family.rs', lines 318:4-320:5 -/
+    Source: 'src/family.rs', lines 340:4-342:5 -/
 def family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.prf_msg
   {N : Std.Usize} (sk_prf : Array Std.U8 N) (opt_rand : Array Std.U8 N)
   (m : Slice Std.U8) :
@@ -7533,7 +7533,7 @@ def shake.fors.fors_pk_from_sig
   shake.hash.digest N roots1
 
 /-- [slhdsa::family::{impl slhdsa::family::Family<[u8; N], N> for slhdsa::family::Shake}::fors_pk_from_sig]:
-    Source: 'src/family.rs', lines 313:4-315:5 -/
+    Source: 'src/family.rs', lines 335:4-337:5 -/
 def family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.fors_pk_from_sig
   {N : Std.Usize} (p : params.Params) (sig : Slice Std.U8) (md : Slice Std.U8)
   (seed : Array Std.U8 N) (adrs : address.Adrs) :
@@ -7680,7 +7680,7 @@ def shake.fors.fors_sign
     (alloc.vec.Vec.new Std.U8) 0#u32
 
 /-- [slhdsa::family::{impl slhdsa::family::Family<[u8; N], N> for slhdsa::family::Shake}::fors_sign]:
-    Source: 'src/family.rs', lines 308:4-310:5 -/
+    Source: 'src/family.rs', lines 330:4-332:5 -/
 def family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.fors_sign
   {N : Std.Usize} (p : params.Params) (md : Slice Std.U8)
   (sk_seed : Array Std.U8 N) (seed : Array Std.U8 N) (adrs : address.Adrs) :
@@ -7797,7 +7797,7 @@ def shake.wots.wots_pk_from_sig
   shake.hash.digest N pk1
 
 /-- [slhdsa::family::{impl slhdsa::family::Family<[u8; N], N> for slhdsa::family::Shake}::wots_pk_from_sig]:
-    Source: 'src/family.rs', lines 303:4-305:5 -/
+    Source: 'src/family.rs', lines 325:4-327:5 -/
 def family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.wots_pk_from_sig
   {N : Std.Usize} (sig : Slice Std.U8) (m : Array Std.U8 N)
   (seed : Array Std.U8 N) (adrs : address.Adrs) :
@@ -7877,7 +7877,7 @@ def shake.wots.wots_sign
     0#usize
 
 /-- [slhdsa::family::{impl slhdsa::family::Family<[u8; N], N> for slhdsa::family::Shake}::wots_sign]:
-    Source: 'src/family.rs', lines 298:4-300:5 -/
+    Source: 'src/family.rs', lines 320:4-322:5 -/
 def family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.wots_sign
   {N : Std.Usize} (m : Array Std.U8 N) (sk_seed : Array Std.U8 N)
   (seed : Array Std.U8 N) (adrs : address.Adrs) :
@@ -7960,7 +7960,7 @@ def shake.wots.wots_pk_gen
   shake.hash.digest N pk1
 
 /-- [slhdsa::family::{impl slhdsa::family::Family<[u8; N], N> for slhdsa::family::Shake}::wots_pk_gen]:
-    Source: 'src/family.rs', lines 293:4-295:5 -/
+    Source: 'src/family.rs', lines 315:4-317:5 -/
 def family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.wots_pk_gen
   {N : Std.Usize} (sk_seed : Array Std.U8 N) (seed : Array Std.U8 N)
   (adrs : address.Adrs) :
@@ -7969,7 +7969,7 @@ def family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.wots_pk_gen
   shake.wots.wots_pk_gen sk_seed seed adrs
 
 /-- [slhdsa::family::{impl slhdsa::family::Family<[u8; N], N> for slhdsa::family::Shake}::thash_pair]:
-    Source: 'src/family.rs', lines 288:4-290:5 -/
+    Source: 'src/family.rs', lines 310:4-312:5 -/
 def family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.thash_pair
   {N : Std.Usize} (seed : Array Std.U8 N) (adrs : address.Adrs)
   (left : Array Std.U8 N) (right : Array Std.U8 N) :
@@ -7985,13 +7985,13 @@ def shake.hash.seed_ctx
   ok pk_seed
 
 /-- [slhdsa::family::{impl slhdsa::family::Family<[u8; N], N> for slhdsa::family::Shake}::seed_ctx]:
-    Source: 'src/family.rs', lines 283:4-285:5 -/
+    Source: 'src/family.rs', lines 305:4-307:5 -/
 def family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.seed_ctx
   {N : Std.Usize} (pk_seed : Array Std.U8 N) : Result (Array Std.U8 N) := do
   shake.hash.seed_ctx pk_seed
 
 /-- Trait implementation: [slhdsa::family::{impl slhdsa::family::Family<[u8; N], N> for slhdsa::family::Shake}]
-    Source: 'src/family.rs', lines 279:0-419:1 -/
+    Source: 'src/family.rs', lines 301:0-453:1 -/
 @[reducible]
 def family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN (N : Std.Usize) :
   family.Family family.Shake (Array Std.U8 N) N := {
@@ -8009,7 +8009,7 @@ def family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN (N : Std.Usize) :
 }
 
 /-- [slhdsa::shake::xmss::xmss_node]:
-    Source: 'src/shake/mod.rs', lines 46:4-52:5
+    Source: 'src/shake/mod.rs', lines 46:4-48:5
     Visibility: public -/
 def shake.xmss.xmss_node
   {N : Std.Usize} (sk_seed : Array Std.U8 N) (i : Std.U32) (z : Std.U32)
@@ -8020,7 +8020,7 @@ def shake.xmss.xmss_node
     sk_seed i z seed adrs
 
 /-- [slhdsa::family::{impl slhdsa::family::XmssNode<[u8; N], N> for slhdsa::family::Shake}::xmss_node]:
-    Source: 'src/family.rs', lines 438:4-440:5 -/
+    Source: 'src/family.rs', lines 472:4-474:5 -/
 def family.Shake.Insts.SlhdsaFamilyXmssNodeArrayU8NN.xmss_node
   {N : Std.Usize} (sk_seed : Array Std.U8 N) (i : Std.U32) (z : Std.U32)
   (seed : Array Std.U8 N) (adrs : address.Adrs) :
@@ -8029,7 +8029,7 @@ def family.Shake.Insts.SlhdsaFamilyXmssNodeArrayU8NN.xmss_node
   shake.xmss.xmss_node sk_seed i z seed adrs
 
 /-- Trait implementation: [slhdsa::family::{impl slhdsa::family::XmssNode<[u8; N], N> for slhdsa::family::Shake}]
-    Source: 'src/family.rs', lines 436:0-441:1 -/
+    Source: 'src/family.rs', lines 470:0-475:1 -/
 @[reducible]
 def family.Shake.Insts.SlhdsaFamilyXmssNodeArrayU8NN (N : Std.Usize) :
   family.XmssNode family.Shake (Array Std.U8 N) N := {
@@ -8038,7 +8038,7 @@ def family.Shake.Insts.SlhdsaFamilyXmssNodeArrayU8NN (N : Std.Usize) :
 }
 
 /-- [slhdsa::shake::xmss::xmss_pk_from_sig]:
-    Source: 'src/shake/mod.rs', lines 95:4-104:5
+    Source: 'src/shake/mod.rs', lines 91:4-100:5
     Visibility: public -/
 def shake.xmss.xmss_pk_from_sig
   {N : Std.Usize} (p : params.Params) (idx : Std.U32) (sig : Slice Std.U8)
@@ -8049,7 +8049,7 @@ def shake.xmss.xmss_pk_from_sig
     p idx sig m seed adrs
 
 /-- [slhdsa::family::{impl slhdsa::family::XmssOps<[u8; N], N> for slhdsa::family::Shake}::xmss_pk_from_sig]:
-    Source: 'src/family.rs', lines 513:4-522:5 -/
+    Source: 'src/family.rs', lines 547:4-556:5 -/
 def family.Shake.Insts.SlhdsaFamilyXmssOpsArrayU8NN.xmss_pk_from_sig
   {N : Std.Usize} (p : params.Params) (idx : Std.U32) (sig : Slice Std.U8)
   (m : Array Std.U8 N) (seed : Array Std.U8 N) (adrs : address.Adrs) :
@@ -8058,7 +8058,7 @@ def family.Shake.Insts.SlhdsaFamilyXmssOpsArrayU8NN.xmss_pk_from_sig
   shake.xmss.xmss_pk_from_sig p idx sig m seed adrs
 
 /-- [slhdsa::shake::xmss::xmss_sign]:
-    Source: 'src/shake/mod.rs', lines 56:4-73:5
+    Source: 'src/shake/mod.rs', lines 52:4-69:5
     Visibility: public -/
 def shake.xmss.xmss_sign
   {N : Std.Usize} (p : params.Params) (m : Array Std.U8 N)
@@ -8070,7 +8070,7 @@ def shake.xmss.xmss_sign
     sk_seed idx seed adrs
 
 /-- [slhdsa::family::{impl slhdsa::family::XmssOps<[u8; N], N> for slhdsa::family::Shake}::xmss_sign]:
-    Source: 'src/family.rs', lines 501:4-510:5 -/
+    Source: 'src/family.rs', lines 535:4-544:5 -/
 def family.Shake.Insts.SlhdsaFamilyXmssOpsArrayU8NN.xmss_sign
   {N : Std.Usize} (p : params.Params) (m : Array Std.U8 N)
   (sk_seed : Array Std.U8 N) (idx : Std.U32) (seed : Array Std.U8 N)
@@ -8080,7 +8080,7 @@ def family.Shake.Insts.SlhdsaFamilyXmssOpsArrayU8NN.xmss_sign
   shake.xmss.xmss_sign p m sk_seed idx seed adrs
 
 /-- Trait implementation: [slhdsa::family::{impl slhdsa::family::XmssOps<[u8; N], N> for slhdsa::family::Shake}]
-    Source: 'src/family.rs', lines 497:0-523:1 -/
+    Source: 'src/family.rs', lines 531:0-557:1 -/
 @[reducible]
 def family.Shake.Insts.SlhdsaFamilyXmssOpsArrayU8NN (N : Std.Usize) :
   family.XmssOps family.Shake (Array Std.U8 N) N := {
@@ -8090,7 +8090,7 @@ def family.Shake.Insts.SlhdsaFamilyXmssOpsArrayU8NN (N : Std.Usize) :
 }
 
 /-- [slhdsa::shake::ht::ht_verify]:
-    Source: 'src/shake/mod.rs', lines 137:4-147:5
+    Source: 'src/shake/mod.rs', lines 133:4-143:5
     Visibility: public -/
 def shake.ht.ht_verify
   {N : Std.Usize} (p : params.Params) (m : Array Std.U8 N) (sig : Slice Std.U8)
@@ -8102,7 +8102,7 @@ def shake.ht.ht_verify
     seed idx_tree idx_leaf pk_root
 
 /-- [slhdsa::family::{impl slhdsa::family::HtOps<[u8; N], N> for slhdsa::family::Shake}::ht_verify]:
-    Source: 'src/family.rs', lines 590:4-600:5 -/
+    Source: 'src/family.rs', lines 624:4-634:5 -/
 def family.Shake.Insts.SlhdsaFamilyHtOpsArrayU8NN.ht_verify
   {N : Std.Usize} (p : params.Params) (m : Array Std.U8 N) (sig : Slice Std.U8)
   (seed : Array Std.U8 N) (idx_tree : Std.U64) (idx_leaf : Std.U32)
@@ -8112,7 +8112,7 @@ def family.Shake.Insts.SlhdsaFamilyHtOpsArrayU8NN.ht_verify
   shake.ht.ht_verify p m sig seed idx_tree idx_leaf pk_root
 
 /-- [slhdsa::shake::ht::ht_sign]:
-    Source: 'src/shake/mod.rs', lines 120:4-129:5
+    Source: 'src/shake/mod.rs', lines 116:4-125:5
     Visibility: public -/
 def shake.ht.ht_sign
   {N : Std.Usize} (p : params.Params) (m : Array Std.U8 N)
@@ -8124,7 +8124,7 @@ def shake.ht.ht_sign
     sk_seed seed idx_tree idx_leaf
 
 /-- [slhdsa::family::{impl slhdsa::family::HtOps<[u8; N], N> for slhdsa::family::Shake}::ht_sign]:
-    Source: 'src/family.rs', lines 578:4-587:5 -/
+    Source: 'src/family.rs', lines 612:4-621:5 -/
 def family.Shake.Insts.SlhdsaFamilyHtOpsArrayU8NN.ht_sign
   {N : Std.Usize} (p : params.Params) (m : Array Std.U8 N)
   (sk_seed : Array Std.U8 N) (seed : Array Std.U8 N) (idx_tree : Std.U64)
@@ -8134,7 +8134,7 @@ def family.Shake.Insts.SlhdsaFamilyHtOpsArrayU8NN.ht_sign
   shake.ht.ht_sign p m sk_seed seed idx_tree idx_leaf
 
 /-- Trait implementation: [slhdsa::family::{impl slhdsa::family::HtOps<[u8; N], N> for slhdsa::family::Shake}]
-    Source: 'src/family.rs', lines 576:0-601:1 -/
+    Source: 'src/family.rs', lines 610:0-635:1 -/
 @[reducible]
 def family.Shake.Insts.SlhdsaFamilyHtOpsArrayU8NN (N : Std.Usize) :
   family.HtOps family.Shake (Array Std.U8 N) N := {
@@ -8144,7 +8144,7 @@ def family.Shake.Insts.SlhdsaFamilyHtOpsArrayU8NN (N : Std.Usize) :
 }
 
 /-- [slhdsa::shake::slh::slh_verify_internal]:
-    Source: 'src/shake/mod.rs', lines 182:4-184:5
+    Source: 'src/shake/mod.rs', lines 178:4-180:5
     Visibility: public -/
 def shake.slh.slh_verify_internal
   (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
@@ -8155,7 +8155,7 @@ def shake.slh.slh_verify_internal
     N) p m sig pk
 
 /-- [slhdsa::family::{impl slhdsa::family::SlhInternalOps<N> for slhdsa::family::Shake}::slh_verify_internal]:
-    Source: 'src/family.rs', lines 718:4-720:5 -/
+    Source: 'src/family.rs', lines 752:4-754:5 -/
 def family.Shake.Insts.SlhdsaFamilySlhInternalOps.slh_verify_internal
   (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
   (pk : Slice Std.U8) :
@@ -8164,7 +8164,7 @@ def family.Shake.Insts.SlhdsaFamilySlhInternalOps.slh_verify_internal
   shake.slh.slh_verify_internal N p m sig pk
 
 /-- [slhdsa::shake::slh::slh_sign_internal]:
-    Source: 'src/shake/mod.rs', lines 176:4-178:5
+    Source: 'src/shake/mod.rs', lines 172:4-174:5
     Visibility: public -/
 def shake.slh.slh_sign_internal
   {N : Std.Usize} (p : params.Params) (m : Slice Std.U8) (sk : Slice Std.U8)
@@ -8175,7 +8175,7 @@ def shake.slh.slh_sign_internal
     p m sk addrnd
 
 /-- [slhdsa::family::{impl slhdsa::family::SlhInternalOps<N> for slhdsa::family::Shake}::slh_sign_internal]:
-    Source: 'src/family.rs', lines 713:4-715:5 -/
+    Source: 'src/family.rs', lines 747:4-749:5 -/
 def family.Shake.Insts.SlhdsaFamilySlhInternalOps.slh_sign_internal
   {N : Std.Usize} (p : params.Params) (m : Slice Std.U8) (sk : Slice Std.U8)
   (addrnd : Array Std.U8 N) :
@@ -8184,7 +8184,7 @@ def family.Shake.Insts.SlhdsaFamilySlhInternalOps.slh_sign_internal
   shake.slh.slh_sign_internal p m sk addrnd
 
 /-- [slhdsa::shake::slh::slh_keygen_internal]:
-    Source: 'src/shake/mod.rs', lines 162:4-171:5
+    Source: 'src/shake/mod.rs', lines 158:4-167:5
     Visibility: public -/
 def shake.slh.slh_keygen_internal
   {N : Std.Usize} (p : params.Params) (sk_seed : Array Std.U8 N)
@@ -8197,7 +8197,7 @@ def shake.slh.slh_keygen_internal
     pk_seed sk pk
 
 /-- [slhdsa::family::{impl slhdsa::family::SlhInternalOps<N> for slhdsa::family::Shake}::slh_keygen_internal]:
-    Source: 'src/family.rs', lines 701:4-710:5 -/
+    Source: 'src/family.rs', lines 735:4-744:5 -/
 def family.Shake.Insts.SlhdsaFamilySlhInternalOps.slh_keygen_internal
   {N : Std.Usize} (p : params.Params) (sk_seed : Array Std.U8 N)
   (sk_prf : Array Std.U8 N) (pk_seed : Array Std.U8 N) (sk : Slice Std.U8)
@@ -8207,7 +8207,7 @@ def family.Shake.Insts.SlhdsaFamilySlhInternalOps.slh_keygen_internal
   shake.slh.slh_keygen_internal p sk_seed sk_prf pk_seed sk pk
 
 /-- Trait implementation: [slhdsa::family::{impl slhdsa::family::SlhInternalOps<N> for slhdsa::family::Shake}]
-    Source: 'src/family.rs', lines 699:0-753:1 -/
+    Source: 'src/family.rs', lines 733:0-787:1 -/
 @[reducible]
 def family.Shake.Insts.SlhdsaFamilySlhInternalOps (N : Std.Usize) :
   family.SlhInternalOps family.Shake N := {
@@ -8220,7 +8220,7 @@ def family.Shake.Insts.SlhdsaFamilySlhInternalOps (N : Std.Usize) :
 }
 
 /-- [slhdsa::shake::slh::slh_verify]:
-    Source: 'src/shake/mod.rs', lines 194:4-196:5
+    Source: 'src/shake/mod.rs', lines 190:4-192:5
     Visibility: public -/
 def shake.slh.slh_verify
   (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
@@ -8231,7 +8231,7 @@ def shake.slh.slh_verify
     ctx pk
 
 /-- [slhdsa::family::{impl slhdsa::family::SlhPublicOps<N> for slhdsa::family::Shake}::slh_verify]:
-    Source: 'src/family.rs', lines 804:4-806:5 -/
+    Source: 'src/family.rs', lines 838:4-840:5 -/
 def family.Shake.Insts.SlhdsaFamilySlhPublicOps.slh_verify
   (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
   (ctx : Slice Std.U8) (pk : Slice Std.U8) :
@@ -8240,7 +8240,7 @@ def family.Shake.Insts.SlhdsaFamilySlhPublicOps.slh_verify
   shake.slh.slh_verify N p m sig ctx pk
 
 /-- Trait implementation: [slhdsa::family::{impl slhdsa::family::SlhPublicOps<N> for slhdsa::family::Shake}]
-    Source: 'src/family.rs', lines 802:0-820:1 -/
+    Source: 'src/family.rs', lines 836:0-854:1 -/
 @[reducible]
 def family.Shake.Insts.SlhdsaFamilySlhPublicOps (N : Std.Usize) :
   family.SlhPublicOps family.Shake N := {
@@ -11033,7 +11033,7 @@ def sets.shake_128s.slh_verify_internal
   shake.slh.slh_verify_internal 16#usize sets.shake_128s.params.PARAMS m sig s
 
 /-- [slhdsa::shake::slh::slh_sign]:
-    Source: 'src/shake/mod.rs', lines 188:4-190:5
+    Source: 'src/shake/mod.rs', lines 184:4-186:5
     Visibility: public -/
 def shake.slh.slh_sign
   {N : Std.Usize} (p : params.Params) (m : Slice Std.U8) (ctx : Slice Std.U8)
@@ -11066,7 +11066,7 @@ def sets.shake_128s.slh_verify
   shake.slh.slh_verify 16#usize sets.shake_128s.params.PARAMS m sig ctx s
 
 /-- [slhdsa::shake::api::keygen]:
-    Source: 'src/shake/mod.rs', lines 210:4-215:5
+    Source: 'src/shake/mod.rs', lines 206:4-211:5
     Visibility: public -/
 def shake.api.keygen
   (N : Std.Usize) (p : params.Params) (seeds : Slice Std.U8)
@@ -11107,7 +11107,7 @@ def sets.shake_128s.public_key
   ok (to_slice_mut_back s2)
 
 /-- [slhdsa::shake::api::sign]:
-    Source: 'src/shake/mod.rs', lines 219:4-221:5
+    Source: 'src/shake/mod.rs', lines 215:4-217:5
     Visibility: public -/
 def shake.api.sign
   {N : Std.Usize} (p : params.Params) (m : Slice Std.U8) (ctx : Slice Std.U8)
@@ -11128,7 +11128,7 @@ def sets.shake_128s.sign
   shake.api.sign sets.shake_128s.params.PARAMS m ctx s addrnd
 
 /-- [slhdsa::shake::api::sign_deterministic]:
-    Source: 'src/shake/mod.rs', lines 225:4-228:5
+    Source: 'src/shake/mod.rs', lines 221:4-224:5
     Visibility: public -/
 def shake.api.sign_deterministic
   (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (ctx : Slice Std.U8)
@@ -11149,7 +11149,7 @@ def sets.shake_128s.sign_deterministic
   shake.api.sign_deterministic 16#usize sets.shake_128s.params.PARAMS m ctx s
 
 /-- [slhdsa::shake::api::verify]:
-    Source: 'src/shake/mod.rs', lines 232:4-234:5
+    Source: 'src/shake/mod.rs', lines 228:4-230:5
     Visibility: public -/
 def shake.api.verify
   (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
@@ -11295,7 +11295,7 @@ def sets.shake_128s.SigningKey.generate
   ok ({ bytes := a1 }, { bytes := pk1 })
 
 /-- [slhdsa::shake::adapter::signing_key_from_checked]:
-    Source: 'src/shake/mod.rs', lines 315:4-322:5
+    Source: 'src/shake/mod.rs', lines 311:4-318:5
     Visibility: public -/
 def shake.adapter.signing_key_from_checked
   (N : Std.Usize) (p : params.Params) (bytes : Slice Std.U8)
@@ -13802,7 +13802,7 @@ def shake.xmss.hash2
   shake.hash.thash_pair seed adrs left right
 
 /-- [slhdsa::shake::xmss::climb]:
-    Source: 'src/shake/mod.rs', lines 81:4-91:5
+    Source: 'src/shake/mod.rs', lines 77:4-87:5
     Visibility: public -/
 def shake.xmss.climb
   {N : Std.Usize} (node : Array Std.U8 N) (idx : Std.U32) (auth : Slice Std.U8)
@@ -13814,7 +13814,7 @@ def shake.xmss.climb
     auth first height seed adrs
 
 /-- [slhdsa::shake::adapter::sign_into]:
-    Source: 'src/shake/mod.rs', lines 248:4-258:5
+    Source: 'src/shake/mod.rs', lines 244:4-254:5
     Visibility: public -/
 def shake.adapter.sign_into
   (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (ctx : Slice Std.U8)
@@ -13826,7 +13826,7 @@ def shake.adapter.sign_into
     ctx sk has_addrnd addrnd sig
 
 /-- [slhdsa::shake::adapter::sign_internal_into]:
-    Source: 'src/shake/mod.rs', lines 263:4-272:5
+    Source: 'src/shake/mod.rs', lines 259:4-268:5
     Visibility: public -/
 def shake.adapter.sign_internal_into
   (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sk : Slice Std.U8)
@@ -13838,7 +13838,7 @@ def shake.adapter.sign_internal_into
     sig
 
 /-- [slhdsa::shake::adapter::verify_internal]:
-    Source: 'src/shake/mod.rs', lines 277:4-279:5
+    Source: 'src/shake/mod.rs', lines 273:4-275:5
     Visibility: public -/
 def shake.adapter.verify_internal
   (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
@@ -13849,7 +13849,7 @@ def shake.adapter.verify_internal
     N) p m sig pk
 
 /-- [slhdsa::shake::adapter::keygen_into]:
-    Source: 'src/shake/mod.rs', lines 284:4-286:5
+    Source: 'src/shake/mod.rs', lines 280:4-282:5
     Visibility: public -/
 def shake.adapter.keygen_into
   (N : Std.Usize) (p : params.Params) (seeds : Slice Std.U8)
@@ -13860,7 +13860,7 @@ def shake.adapter.keygen_into
     seeds sk pk
 
 /-- [slhdsa::shake::adapter::keygen_seeds]:
-    Source: 'src/shake/mod.rs', lines 291:4-300:5
+    Source: 'src/shake/mod.rs', lines 287:4-296:5
     Visibility: public -/
 def shake.adapter.keygen_seeds
   (N : Std.Usize) (p : params.Params) (sk_seed : Slice Std.U8)
@@ -13872,7 +13872,7 @@ def shake.adapter.keygen_seeds
     sk_seed sk_prf pk_seed sk pk
 
 /-- [slhdsa::shake::adapter::verify]:
-    Source: 'src/shake/mod.rs', lines 304:4-306:5
+    Source: 'src/shake/mod.rs', lines 300:4-302:5
     Visibility: public -/
 def shake.adapter.verify
   (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
@@ -13901,7 +13901,7 @@ def util.bytes_eq (a : Slice Std.U8) (b : Slice Std.U8) : Result Bool := do
   ctutils.choice.Choice.to_bool c
 
 /-- [slhdsa::xmss::hash2]:
-    Source: 'src/xmss.rs', lines 113:0-115:1
+    Source: 'src/xmss.rs', lines 117:0-119:1
     Visibility: public -/
 def xmss.hash2
   {N : Std.Usize} (seed : hash.Seed N) (adrs : address.Adrs)

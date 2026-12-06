@@ -12,9 +12,9 @@ profiles = ("128s", "128f", "192s", "192f", "256s", "256f")
 rules = (
     ("shake/batch.rs", "fn available<const N: usize>() -> bool { matches!(N, 16 | 24 | 32) && parallel::available() }",
      "16 | 24 | 32", "16 | 24"),
-    ("xmss.rs", "if p.hp >= 3 && super::batch::available::<N>() { return super::batch::xmss_sign_batch(p, m, sk_seed, idx, seed, adrs); }",
+    ("backend.rs", "if p.hp >= 3 && crate::shake::batch::available::<N>() { return Some(crate::shake::batch::xmss_sign_batch(p, m, sk_seed, idx, seed, adrs)); }",
      "p.hp >= 3", "p.hp >= 4"),
-    ("shake/fors.rs", "if super::batch::available::<N>() { return super::fors_batch::sign(p, &indices, sk_seed, seed, adrs); }",
+    ("backend.rs", "if crate::shake::batch::available::<N>() { return Some(crate::shake::fors_batch::sign(p, indices, sk_seed, seed, adrs)); }",
      "sk_seed, seed, adrs", "seed, sk_seed, adrs"),
 )
 

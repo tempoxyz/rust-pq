@@ -44,10 +44,6 @@ pub mod xmss {
     /// Algorithm 9, `xmss_node`.
     #[must_use]
     pub fn xmss_node<const N: usize>(sk_seed: &[u8; N], i: u32, z: u32, seed: &Seed<N>, adrs: Adrs) -> [u8; N] {
-        #[cfg(feature = "simd")]
-        if let Some(root) = crate::backend::shake_xmss_node(sk_seed, seed, i, z, adrs) {
-            return root;
-        }
         crate::xmss::xmss_node_with::<Shake, N>(sk_seed, i, z, seed, adrs)
     }
 

@@ -28,6 +28,10 @@ pub(crate) fn xmss_node_with<F: Family<N>, const N: usize>(
     seed: &F::Seed,
     adrs: Adrs,
 ) -> [u8; N] {
+    #[cfg(feature = "simd")]
+    if let Some(root) = F::xmss_node_simd(sk_seed, i, z, seed, adrs) {
+        return root;
+    }
     if z == 0 {
         F::wots_pk_gen(sk_seed, seed, adrs.with_type(WOTS_HASH).with_keypair(i))
     } else {
@@ -117,10 +121,6 @@ pub fn hash2<const N: usize>(seed: &Seed<N>, adrs: &Adrs, left: &[u8; N], right:
 /// Algorithm 9, `xmss_node`: the node at height `z`, index `i`.
 #[must_use]
 pub fn xmss_node<const N: usize>(sk_seed: &[u8; N], i: u32, z: u32, seed: &Seed<N>, adrs: Adrs) -> [u8; N] {
-    #[cfg(feature = "simd")]
-    if let Some(root) = crate::backend::sha2_xmss_node(sk_seed, i, z, seed, adrs) {
-        return root;
-    }
     xmss_node_with::<Sha2, N>(sk_seed, i, z, seed, adrs)
 }
 

@@ -53,6 +53,16 @@ pub(crate) trait Family<const N: usize> {
     /// `H_msg(R, PK.seed, PK.root, M)`.
     fn h_msg(p: &Params, r: &[u8; N], pk_seed: &[u8; N], pk_root: &[u8; N], m: &[u8]) -> Vec<u8>;
 
+    /// Optional SIMD fast path for `xmss_node` at every recursive level.
+    #[cfg(feature = "simd")]
+    fn xmss_node_simd(
+        sk_seed: &[u8; N],
+        i: u32,
+        z: u32,
+        seed: &Self::Seed,
+        adrs: Adrs,
+    ) -> Option<[u8; N]>;
+
 
 
 
@@ -180,6 +190,18 @@ impl<const N: usize> Family<N> for Sha2 {
     #[inline]
     fn h_msg(p: &Params, r: &[u8; N], pk_seed: &[u8; N], pk_root: &[u8; N], m: &[u8]) -> Vec<u8> {
         crate::hash::h_msg::<N>(p, r, pk_seed, pk_root, m)
+    }
+
+    #[cfg(feature = "simd")]
+    #[inline]
+    fn xmss_node_simd(
+        sk_seed: &[u8; N],
+        i: u32,
+        z: u32,
+        seed: &Self::Seed,
+        adrs: Adrs,
+    ) -> Option<[u8; N]> {
+        crate::backend::sha2_xmss_node(sk_seed, i, z, seed, adrs)
     }
 
 
@@ -322,6 +344,18 @@ impl<const N: usize> Family<N> for Shake {
     #[inline]
     fn h_msg(p: &Params, r: &[u8; N], pk_seed: &[u8; N], pk_root: &[u8; N], m: &[u8]) -> Vec<u8> {
         crate::shake::hash::h_msg::<N>(p, r, pk_seed, pk_root, m)
+    }
+
+    #[cfg(feature = "simd")]
+    #[inline]
+    fn xmss_node_simd(
+        sk_seed: &[u8; N],
+        i: u32,
+        z: u32,
+        seed: &Self::Seed,
+        adrs: Adrs,
+    ) -> Option<[u8; N]> {
+        crate::backend::shake_xmss_node(sk_seed, seed, i, z, adrs)
     }
 
 

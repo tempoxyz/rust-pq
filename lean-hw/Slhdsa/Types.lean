@@ -34,7 +34,7 @@ structure params.Params where
   m : Std.Usize
 
 /-- Trait declaration: [slhdsa::family::SlhInternalOps]
-    Source: 'src/family.rs', lines 605:0-641:1 -/
+    Source: 'src/family.rs', lines 639:0-675:1 -/
 structure family.SlhInternalOps (Self : Type _) (N : Std.Usize) where
   slh_keygen_internal : params.Params → Array Std.U8 N → Array Std.U8 N →
     Array Std.U8 N → Slice Std.U8 → Slice Std.U8 → Result ((Slice Std.U8)
@@ -45,7 +45,7 @@ structure family.SlhInternalOps (Self : Type _) (N : Std.Usize) where
     Slice Std.U8 → Result Bool
 
 /-- Trait declaration: [slhdsa::family::SlhPublicOps]
-    Source: 'src/family.rs', lines 756:0-770:1 -/
+    Source: 'src/family.rs', lines 790:0-804:1 -/
 structure family.SlhPublicOps (Self : Type _) (N : Std.Usize) where
   SlhInternalOpsInst : family.SlhInternalOps Self N
   slh_verify : params.Params → Slice Std.U8 → Slice Std.U8 → Slice Std.U8
@@ -63,7 +63,7 @@ structure address.Adrs where
   word3 : Std.U32
 
 /-- Trait declaration: [slhdsa::family::Family]
-    Source: 'src/family.rs', lines 25:0-135:1 -/
+    Source: 'src/family.rs', lines 25:0-145:1 -/
 structure family.Family (Self : Type _) (Self_Seed : Type _) (N : Std.Usize)
   where
   seed_ctx : Array Std.U8 N → Result Self_Seed
@@ -85,7 +85,7 @@ structure family.Family (Self : Type _) (Self_Seed : Type _) (N : Std.Usize)
     N → Slice Std.U8 → Result (alloc.vec.Vec Std.U8)
 
 /-- Trait declaration: [slhdsa::family::HtOps]
-    Source: 'src/family.rs', lines 526:0-547:1 -/
+    Source: 'src/family.rs', lines 560:0-581:1 -/
 structure family.HtOps (Self : Type _) (Self_Clause0_Seed : Type _) (N :
   Std.Usize) where
   FamilyInst : family.Family Self Self_Clause0_Seed N
@@ -104,7 +104,7 @@ structure hash.Seed (N : Std.Usize) where
   state512 : Array Std.U64 8#usize
 
 /-- Trait declaration: [slhdsa::family::XmssOps]
-    Source: 'src/family.rs', lines 444:0-467:1 -/
+    Source: 'src/family.rs', lines 478:0-501:1 -/
 structure family.XmssOps (Self : Type _) (Self_Seed : Type _) (N : Std.Usize)
   where
   xmss_sign : params.Params → Array Std.U8 N → Array Std.U8 N → Std.U32
@@ -151,7 +151,7 @@ structure sha256.hw.First where
 def family.Sha2 := Unit
 
 /-- Trait declaration: [slhdsa::family::XmssNode]
-    Source: 'src/family.rs', lines 424:0-427:1 -/
+    Source: 'src/family.rs', lines 458:0-461:1 -/
 structure family.XmssNode (Self : Type _) (Self_Clause0_Seed : Type _) (N :
   Std.Usize) where
   FamilyInst : family.Family Self Self_Clause0_Seed N

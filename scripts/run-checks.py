@@ -94,6 +94,12 @@ def path_keys(path):
     for prefix in ('rust/src/', 'rust/', 'lean-hw/', 'lean/'):
         if path.startswith(prefix):
             keys.add(path[len(prefix):])
+    if path.startswith('rust/src/') and path.endswith('.rs'):
+        stem = path[len('rust/src/'):-3]
+        if stem.endswith('/mod'):
+            stem = stem[:-4]
+        if stem not in ('lib', 'mod'):
+            keys.add('crate::' + stem.replace('/', '::') + '::')
     parts = path.split('/')
     if len(parts) >= 2:
         keys.add('/'.join(parts[-2:]))

@@ -213,6 +213,11 @@ sha2_only! {
     pub(crate) mod message;
 }
 
+sha2_only! {
+    #[cfg(all(feature = "parallel", not(target_os = "none")))]
+    pub(crate) mod lockstep;
+}
+
 #[cfg(all(feature = "parallel", not(target_os = "none")))]
 mod parallel {
     include!("slh/parallel.rs");

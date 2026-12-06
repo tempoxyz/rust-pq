@@ -429,6 +429,55 @@ pub(super) fn key_digests<const N: usize, const L: usize>(
     write_words(&state, out);
 }
 
+/// Up to sixteen independent hashes, each continuing from its own state over the first `len`
+/// bytes of its own padded input. Lane `i` computes what `len / 64` scalar compressions of
+/// `inputs[i]` from `seeds[i]` compute, truncated to `N` bytes.
+#[cfg(all(feature = "parallel", not(target_os = "none")))]
+#[target_feature(enable = "avx512f,avx512bw")]
+pub(super) fn lane_digests<const N: usize, const L: usize>(
+    seeds: &[[u32; 8]],
+    inputs: &[[u8; L]],
+    len: usize,
+    out: &mut [[u8; N]],
+) {
+    let mask = u16::MAX >> (16 - inputs.len());
+    let lanes = _mm512_set_epi32(15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0);
+    let seed_stride = _mm512_slli_epi32::<3>(lanes);
+    // SAFETY: each enabled lane reads word `i` of its own eight-word state.
+    let mut state: [__m512i; 8] = core::array::from_fn(|i| unsafe {
+        _mm512_mask_i32gather_epi32::<4>(
+            _mm512_setzero_si512(),
+            mask,
+            seed_stride,
+            seeds.as_ptr().cast::<u8>().add(4 * i).cast(),
+        )
+    });
+    let stride = _mm512_mullo_epi32(lanes, _mm512_set1_epi32((L / 4) as i32));
+    let swap = _mm512_broadcast_i32x4(_mm_set_epi32(
+        0x0c0d0e0f, 0x08090a0b, 0x04050607, 0x00010203,
+    ));
+    for off in (0..len).step_by(64) {
+        // SAFETY: each enabled lane reads four bytes inside its own `L`-byte row.
+        let words = core::array::from_fn(|i| unsafe {
+            _mm512_shuffle_epi8(
+                _mm512_mask_i32gather_epi32::<4>(
+                    _mm512_setzero_si512(),
+                    mask,
+                    stride,
+                    inputs.as_ptr().cast::<u8>().add(off + 4 * i).cast(),
+                ),
+                swap,
+            )
+        });
+        let mut prefix = state;
+        for i in 0..4 {
+            prefix = round(prefix, words[i], super::super::K[i]);
+        }
+        state = compress(state, prefix, words);
+    }
+    write_words(&state, out);
+}
+
 #[target_feature(enable = "avx512f,avx512bw")]
 pub(super) fn wots_endpoints<const N: usize, const L: usize>(
     state: &[u32; 8],

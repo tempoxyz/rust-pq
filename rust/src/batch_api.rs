@@ -91,9 +91,67 @@ where
     all_ok.load(Ordering::Relaxed)
 }
 
+/// Fewest items per worker for which stepping them together is used.
+const LOCKSTEP_MIN: usize = 4;
+
+/// The verdicts of an `n = 16` SHA-2 batch, each worker advancing up to sixteen
+/// verifications together (`slh::lockstep`). `None` where that is not the faster way:
+/// other sets, CPUs without the sixteen-lane kernel, or too few items per worker.
+/// With `stop_on_failure`, workers stop taking groups once any item fails, and items in
+/// groups not taken are reported as `false`.
+fn lockstep_verdicts<const N: usize>(
+    p: &Params,
+    items: &[VerifyItem<'_>],
+    stop_on_failure: bool,
+) -> Option<Vec<bool>> {
+    use crate::slh::lockstep::{self, Item, LANES};
+    if N != 16 || !lockstep::available() {
+        return None;
+    }
+    let threads = pool::available_threads().max(1);
+    let size = items.len().div_ceil(threads).min(LANES);
+    if size < LOCKSTEP_MIN {
+        return None;
+    }
+    let groups = items.len().div_ceil(size);
+    let results: Vec<AtomicBool> = (0..items.len()).map(|_| AtomicBool::new(false)).collect();
+    let failed = AtomicBool::new(false);
+    let next = AtomicUsize::new(0);
+    let work = || loop {
+        if stop_on_failure && failed.load(Ordering::Relaxed) {
+            break;
+        }
+        let group = next.fetch_add(1, Ordering::Relaxed);
+        if group >= groups {
+            break;
+        }
+        let first = group * size;
+        let count = size.min(items.len() - first);
+        const EMPTY: &[u8] = &[];
+        let mut lanes: [Item<'_>; LANES] = [(EMPTY, EMPTY, EMPTY, EMPTY); LANES];
+        for (lane, item) in lanes.iter_mut().zip(&items[first..first + count]) {
+            *lane = (item.msg, item.sig, item.ctx, item.pk);
+        }
+        let mut verdicts = [false; LANES];
+        lockstep::verify_group(p, &lanes[..count], &mut verdicts[..count]);
+        for (offset, &ok) in verdicts[..count].iter().enumerate() {
+            results[first + offset].store(ok, Ordering::Relaxed);
+            if !ok {
+                failed.store(true, Ordering::Relaxed);
+            }
+        }
+    };
+    // Public verification handles no secret key material, so stack scrubbing is unnecessary.
+    pool::execute(threads.min(groups), false, &work);
+    Some(results.into_iter().map(AtomicBool::into_inner).collect())
+}
+
 /// Verify a batch of SHA-2 SLH-DSA signatures in parallel, returning one `bool`
 /// verdict per input item in matching order.
 pub fn verify_batch_sha2<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) -> Vec<bool> {
+    if let Some(verdicts) = lockstep_verdicts::<N>(p, items, false) {
+        return verdicts;
+    }
     verify_batch_with(items, |item| {
         item.pk.len() == 2 * N && crate::api::verify::<N>(p, item.msg, item.sig, item.ctx, item.pk)
     })
@@ -102,6 +160,9 @@ pub fn verify_batch_sha2<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) -
 /// Verify a batch of SHA-2 SLH-DSA signatures in parallel, returning `true` iff
 /// every signature is valid (short-circuiting on the first invalid item).
 pub fn verify_batch_all_sha2<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) -> bool {
+    if let Some(verdicts) = lockstep_verdicts::<N>(p, items, true) {
+        return verdicts.iter().all(|&ok| ok);
+    }
     verify_batch_all_with(items, |item| {
         item.pk.len() == 2 * N && crate::api::verify::<N>(p, item.msg, item.sig, item.ctx, item.pk)
     })

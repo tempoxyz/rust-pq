@@ -45,3 +45,7 @@ pkcs8 = { version = "0.11", features = ["alloc"] }
 [[bench]]
 name = "platforms"
 harness = false
+
+[[example]]
+name = "batch_verify"
+required-features = ["parallel"]

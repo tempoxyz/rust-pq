@@ -245,6 +245,29 @@ pub(crate) fn key_digests<const N: usize, const L: usize>(
     unsafe { avx512::key_digests(state, inputs, out) }
 }
 
+/// Up to sixteen independent SHA-256 continuations, one state and one padded input per lane.
+#[cfg(all(feature = "parallel", not(target_os = "none")))]
+pub(crate) fn lane_digests<const N: usize, const L: usize>(
+    seeds: &[[u32; 8]],
+    inputs: &[[u8; L]],
+    len: usize,
+    out: &mut [[u8; N]],
+) {
+    assert!(
+        avx512_available()
+            && N == 16
+            && !inputs.is_empty()
+            && inputs.len() <= 16
+            && seeds.len() == inputs.len()
+            && out.len() == inputs.len()
+            && L % 64 == 0
+            && len % 64 == 0
+            && len <= L
+    );
+    // SAFETY: feature detection, the lane count and every row length were checked above.
+    unsafe { avx512::lane_digests(seeds, inputs, len, out) }
+}
+
 pub(crate) fn wots_endpoints<const N: usize, const L: usize>(
     state: &[u32; 8],
     sk_seed: &[u8; N],

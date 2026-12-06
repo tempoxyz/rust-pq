@@ -60,7 +60,6 @@ private theorem reader (m g : CompressionTables) (tbl : SecIdx → Bytes 16) (t 
         ((thG_shape g.1 pk a xs).trans (Hash128f.shape g pk a xs).symm))
     | hmsg r pk root msg => exact Class128f.hmsg_at g r pk root msg
 
-set_option maxHeartbeats 1200000 in
 theorem ud_fixed (ref : CF St Blk) (g : CompressionTables) (seeds : ProbComp (Bytes 16)) (st : PhaseState) (pk : Bytes 16) :
     simulateQ (instImpl₀ g.1) (udPhase rand A (ref,g.2) st pk) =
       (rUd (prims := P g) seeds (Lazy.bWotsS (reduced rand A seeds g))).distinguish st pk := by
@@ -73,7 +72,6 @@ theorem ud_fixed (ref : CF St Blk) (g : CompressionTables) (seeds : ProbComp (By
     trCodec,setPrf,setPrfC,withTH,m,th,hm,prf,pm,P,tablePrimitives,sha2PrimitivesMixed] at h ⊢
   kexact h
 
-set_option maxHeartbeats 1200000 in
 theorem pre_fixed (ref : CF St Blk) (g : CompressionTables) (seeds : ProbComp (Bytes 16)) (st : PhaseState) (pk : Bytes 16) :
     simulateQ (instImpl₀ g.1) (prePhase rand A (ref,g.2) st pk) =
       (rPre (prims := P g) seeds (Lazy.bWotsS (reduced rand A seeds g))).invert st pk := by
@@ -86,7 +84,6 @@ theorem pre_fixed (ref : CF St Blk) (g : CompressionTables) (seeds : ProbComp (B
     trCodec,setPrf,setPrfC,withTH,m,th,hm,prf,pm,P,tablePrimitives,sha2PrimitivesMixed] at h ⊢
   kexact h
 
-set_option maxHeartbeats 1200000 in
 theorem tcr_fixed (ref : CF St Blk) (g : CompressionTables) (seeds : ProbComp (Bytes 16)) (st : PhaseState) (pk : Bytes 16) :
     simulateQ (instImpl₀ g.1) (tcrPhase rand A (ref,g.2) st pk) =
       (rTcrT (prims := P g) seeds (Lazy.bWotsS (reduced rand A seeds g))).forge st pk := by

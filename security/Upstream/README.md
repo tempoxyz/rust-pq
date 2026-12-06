@@ -19,5 +19,7 @@ file conventions, and checks that `../Upstream.lean` imports every module. Steps
 | File | Contents |
 | --- | --- |
 | `SignatureAlg/SigningOracle.lean` | `runWithSigningOracle` lemmas: `pure`, `bind`, `map`, lifted computations, ambient and signing queries |
+| `SignatureAlg/Guarded.lean` | a scheme behind a partial injective message encoding; SUF-CMA transfer under every stateful oracle interpretation and in the ROM, `romQueryBound_reduceS` |
+| `SignatureAlg/Coded.lean` | a scheme seen through encodings of keys and signatures (`View`); the same transfers and query budgets |
 | `MultiUser/Basic.lean` | the `n`-user scheme `muAlg`, the reduction for user `i`, the guessing bound `mu_suf_le_sum`, `reduce_queryBound` |
 | `MultiUser/Corrupt.lean` | the game with adaptive corruptions, `reduceC`, the identical-until-corruption step, `mu_corr_suf_le_sum`, `reduceC_queryBound` |

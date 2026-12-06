@@ -239,7 +239,7 @@ theorem vfy24_ok (hmc : MemcmpOk)
     rw [hv.m_eq, hmd, htb, hlb]
   have hfsB : p.forsSigBytes = 24 * (p.k * (p.a + 1)) := by
     unfold Spec.Params.forsSigBytes; rw [hn, Nat.add_comm 1 p.a, Nat.mul_comm (p.k * (p.a + 1)) 24]
-  have hsB := sig_eq24 p hn hl hv
+  have hsB := sig_eq24 p hn hv
   have hfr : stackFrameAt s0.sp 2192 =
       (stackFrameAt s0.sp 240 ∗ stackFrameAt (s0.sp - BitVec.ofNat 64 240) 1952) :=
     stackFrameAt_split s0.sp 240 1952
@@ -308,7 +308,7 @@ theorem vfy24_ok (hmc : MemcmpOk)
       e19, e20, e21, e22, e23, e24, e25, e26, e27, e28, e29, hv'.trans gv⟩
     have hres : s'.readReg64 (.gpr 0#5) =
         if _root_.Spec.slhVerifyInternal p msg sig pk then 1#64 else 0#64 := by
-      rw [h0, vfy24_eq_spec p hfam hn hl hv msg sig pk (hlen.trans hsB.symm)]
+      rw [h0, vfy24_eq_spec p hfam hn hv msg sig pk (hlen.trans hsB.symm)]
       have hnode : foldF24 (pk.take 24) ((sig.drop 24).take (24 * (p.k * (p.a + 1))))
           (sig.drop (24 + 24 * (p.k * (p.a + 1))))
           (digF24 (sig.take 24) (pk.take 24) ((pk.drop 24).take 24) msg p.m) p.h p.hp p.a p.k p.d =

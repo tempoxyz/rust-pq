@@ -62,7 +62,7 @@ theorem fold_len24 (seed htsig : List (BitVec 8)) (hp X : Nat) :
     exact fold_len24 seed htsig hp X js _ (Xpk24.rootP_length _ _ _ _ _ _ _)
 
 set_option maxHeartbeats 64000000 in
-/-- `0x22d928` to the return: `d > 0` layers, then `x0 = 1` exactly when the last node is
+/-- `0x22dda8` to the return: `d > 0` layers, then `x0 = 1` exactly when the last node is
 `PK.root`. -/
 theorem vfin (hmc : MemcmpOk) (hx : subroutine_ok Harness.Text.textProg 0x22ae88#64 Xpk24.xpk24Spec)
     (s : State) (r19 r20 r21 r22 r23 r24 r25 r26 r27 r28 r29 r30 w : BitVec 64)

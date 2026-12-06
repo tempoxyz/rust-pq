@@ -69,3 +69,8 @@ srcDir = "../security"
 [[lean_lib]]
 name = "MIdeal"
 srcDir = "../security"
+
+# ../security's headline restatements; not a default target, built by ../security/scripts/check.sh.
+[[lean_lib]]
+name = "Fixtures"
+srcDir = "../security"

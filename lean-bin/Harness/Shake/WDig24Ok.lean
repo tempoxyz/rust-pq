@@ -53,14 +53,14 @@ theorem wdig24_ok (hgo : subroutine_ok Harness.Text.textProg 0x218c24#64 growOne
   intro s1 hpc1 hrun1 hal1 hsp1 h8 h19 h20 h21 h22 h23 h24 hk1
   refine sepWP_of_pre_eq ?_ (loop hgo msgp msg off0 hl (by omega) 24 0 0 s1 4#64 0#64 0 0 off0
     (((s0.sp - 304#64 + 248#64) ↦₆₄ s0.readReg64 (.gpr 30#5)) ∗ ((s0.sp - 304#64 + 256#64) ↦₆₄ s0.readReg64 (.gpr 24#5)) ∗ ((s0.sp - 304#64 + 264#64) ↦₆₄ s0.readReg64 (.gpr 23#5)) ∗ ((s0.sp - 304#64 + 272#64) ↦₆₄ s0.readReg64 (.gpr 22#5)) ∗ ((s0.sp - 304#64 + 280#64) ↦₆₄ s0.readReg64 (.gpr 21#5)) ∗ ((s0.sp - 304#64 + 288#64) ↦₆₄ s0.readReg64 (.gpr 20#5)) ∗ ((s0.sp - 304#64 + 296#64) ↦₆₄ s0.readReg64 (.gpr 19#5)) ∗ ((s0.sp - 304#64) ↦₆₄ z0) ∗ ((s0.sp - 304#64 + 8#64) ↦₆₄ z1) ∗ ((s0.sp - 304#64 + 16#64) ↦₆₄ z2) ∗ ((s0.sp - 304#64 + 24#64) ↦₆₄ z3) ∗ ((s0.sp - 304#64 + 32#64) ↦₆₄ z4) ∗ ((s0.sp - 304#64 + 40#64) ↦₆₄ z5) ∗ ((s0.sp - 304#64 + 48#64) ↦₆₄ z6) ∗ ((s0.sp - 304#64 + 56#64) ↦₆₄ z7) ∗ ((s0.sp - 304#64 + 64#64) ↦₆₄ z8) ∗ ((s0.sp - 304#64 + 72#64) ↦₆₄ z9) ∗ ((s0.sp - 304#64 + 80#64) ↦₆₄ z10) ∗ ((s0.sp - 304#64 + 88#64) ↦₆₄ z11) ∗ ((s0.sp - 304#64 + 96#64) ↦₆₄ z12) ∗ ((s0.sp - 304#64 + 104#64) ↦₆₄ z13) ∗ ((s0.sp - 304#64 + 112#64) ↦₆₄ z14) ∗ ((s0.sp - 304#64 + 120#64) ↦₆₄ z15) ∗ ((s0.sp - 304#64 + 128#64) ↦₆₄ z16) ∗ ((s0.sp - 304#64 + 136#64) ↦₆₄ z17) ∗ ((s0.sp - 304#64 + 144#64) ↦₆₄ z18) ∗ ((s0.sp - 304#64 + 152#64) ↦₆₄ z19) ∗ ((s0.sp - 304#64 + 160#64) ↦₆₄ z20) ∗ ((s0.sp - 304#64 + 168#64) ↦₆₄ z21) ∗ ((s0.sp - 304#64 + 176#64) ↦₆₄ z22) ∗ ((s0.sp - 304#64 + 184#64) ↦₆₄ z23) ∗ ((s0.sp - 304#64 + 192#64) ↦₆₄ a0) ∗ ((s0.sp - 304#64 + 200#64) ↦₆₄ a1) ∗ ((s0.sp - 304#64 + 208#64) ↦₆₄ a2) ∗ ((s0.sp - 304#64 + 240#64) ↦₆₄ s0.readReg64 (.gpr 29#5)) ∗ (out ↦₆₄ w0) ∗ ((out + 8#64) ↦₆₄ w1) ∗ ((out + 16#64) ↦₆₄ w2)) _ _ (by omega) (by omega) (by decide)
-    ⟨⟨by omega, by omega, by omega, Or.inl ⟨rfl, rfl, rfl, rfl⟩⟩, by omega⟩ hpc1 hrun1 hal1 h8 h20 h21
+    ⟨⟨by omega, by omega, by omega, by omega, Or.inl ⟨rfl, rfl, rfl, rfl⟩⟩, by omega⟩ hpc1 hrun1 hal1 h8 h20 h21
     h22 h23 h24 ?_)
   · simp only [VM, List.take_zero, digs, List.flatMap_nil, enc, pointsToBytes_nil, List.length_nil,
       Nat.mul_zero, Nat.sub_zero, memRegion_zero, sepConj_emp, emp_sepConj, hsp1, BitVec.add_assoc,
       BitVec.reduceAdd]
     ac_rfl
   intro s2 ptr cap g off hvb hpc2 hrun2 hal2 hsp2 h8' hk2
-  obtain ⟨⟨h32, hoff12, hoffle, hcase⟩, hcb⟩ := hvb
+  obtain ⟨⟨h32, hcb0, hoff12, hoffle, hcase⟩, hcb⟩ := hvb
   obtain ⟨hp, ho⟩ : ptr = 0x230000#64 + BitVec.ofNat 64 (off0 + g) ∧ off = off0 + g + 4 * cap := by
     rcases hcase with ⟨hc, -⟩ | ⟨-, hp, ho⟩
     · omega

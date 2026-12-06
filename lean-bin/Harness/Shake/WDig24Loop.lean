@@ -126,7 +126,7 @@ theorem emit (hgo : subroutine_ok Harness.Text.textProg 0x218c24#64 growOneSpec)
       (VM (s.sp + 216#64) ptr ds cap off0 g off ∗ ((s.sp + 232#64) ↦₆₄ w0) ∗
         stackFrameAt s.sp 112 ∗ F) post := by
   have hcode := wdig24_hasCode
-  obtain ⟨⟨hlc, hoff12, hoff, hcase⟩, hcb⟩ := hok
+  obtain ⟨⟨hlc, hcb0, hoff12, hoff, hcase⟩, hcb⟩ := hok
   have hcap : cap < 2 ^ 23 := by
     rcases hcase with ⟨hc, -⟩ | ⟨-, -, ho⟩ <;> omega
   have hoff0 : off0 ≤ off := by
@@ -183,9 +183,9 @@ theorem emit (hgo : subroutine_ok Harness.Text.textProg 0x218c24#64 growOneSpec)
         hspf, Nat.sub_self, memRegion_zero, hfull]
       try rw [show s.sp + 216#64 + 8#64 = s.sp + 224#64 from by bv_omega]
       sep_frame_apply entails_frame_left (garbage_merge ptr ds cap off0 g off
-        ⟨hlc, hoff12, hoff, hcase⟩ hfull)
+        ⟨hlc, hcb0, hoff12, hoff, hcase⟩ hfull)
       sep_entail
-    · refine ⟨⟨by omega, by unfold r4; omega, hfit, Or.inr ⟨by omega, ?_, by unfold r4; omega⟩⟩, by omega⟩
+    · refine ⟨⟨by omega, by omega, by unfold r4; omega, hfit, Or.inr ⟨by omega, ?_, by unfold r4; omega⟩⟩, by omega⟩
       simp only [newPtr]; congr 2; unfold r4; omega
     · rw [hk'.1 8#5 (by simp)]; simp [wp_norm]
     · refine ⟨fun r hr => ?_, ?_, ?_⟩
@@ -203,7 +203,7 @@ theorem emit (hgo : subroutine_ok Harness.Text.textProg 0x218c24#64 growOneSpec)
       (by simp [wp_norm, hx22]) (by simp [wp_norm, hx23]) (by simp [wp_norm, hx24]) ?_)
     · simp only [wp_norm]; ac_rfl
     · intro s' hpc' hrun' hal' hsp' h22 h23 hk'
-      refine sepWP_of_pre_eq ?_ (hnext s' ptr cap g off ⟨⟨by omega, hoff12, hoff, ?_⟩, by omega⟩ hpc' hrun' hal'
+      refine sepWP_of_pre_eq ?_ (hnext s' ptr cap g off ⟨⟨by omega, by omega, hoff12, hoff, ?_⟩, by omega⟩ hpc' hrun' hal'
         (by rw [hsp']; simp [wp_norm]) (by rw [hk'.1 8#5 (by simp)]; simp [wp_norm, hx8]) h22 h23
         (KeepRegs.trans ?_ (KeepRegs.mono ?_ hk')))
       · simp only [VM, List.length_append, List.length_singleton, wp_norm]

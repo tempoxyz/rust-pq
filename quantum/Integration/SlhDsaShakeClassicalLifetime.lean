@@ -27,7 +27,7 @@ private theorem sameWorld {α : Type} (p : OracleComp (Game.World Answer) α) :
   induction p using OracleComp.inductionOn with
   | pure => simp
   | query_bind i k ih =>
-    rcases i with n|x <;> simp [simulateQ_bind,Bridge.relabel,ih]
+    rcases i with n|x <;> simp [simulateQ_bind,ih]
 
 /-- SUF-CMA with at most 2^64 signing queries. Work charges the adversary's
 own hash calls, its signing requests and the hash calls of final verification. -/
@@ -41,8 +41,7 @@ theorem strong_lifetime : Game.HasSecurityBits byteScheme Game.adversaryWork 127
       apply Bridge.keygen_of_map_eq
       simp only [sameWorld]
       rfl }
-  apply Bridge.hasSecurityBits_of_bridge b _ slhDsa_sufCma_127
-  simp
+  exact Bridge.hasSecurityBits_of_bridge b slhDsa_sufCma_127
 
 /-- At the full signing limit, success probability at least one half requires a
 worst-case work budget of at least 2^126 in the classical shared-oracle game.

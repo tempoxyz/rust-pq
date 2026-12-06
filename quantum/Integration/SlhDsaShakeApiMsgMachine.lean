@@ -24,7 +24,7 @@ private theorem liftDet {ι α : Type} {sp : OracleSpec ι} (cnt : (unifSpec + s
     EvalCostQ E cnt (fun H => (pure (d H) : OracleComp (unifSpec + sp) α)) n := by
   have hc := h E α (fun a _ => (pure a : Closed Work α)) 0 (fun a => PUE.pure a 0)
   simp only [liftU_pure,pure_bind,Nat.zero_add] at hc
-  let emb : QueryImpl unifSpec (OracleComp (unifSpec + sp)) := fun i => liftM ((unifSpec + sp).query (.inl i))
+  let emb : QueryImpl unifSpec (OracleComp (unifSpec + sp)) := ⟨fun i => liftM ((unifSpec + sp).query (.inl i))⟩
   have ho := PUE.wrap0 (cnt' := cnt) emb (fun t => wCount_liftM_query _ _ (le_of_eq (hu t))) hc
   simp only [wrap0_pure] at ho
   intro β B q hB
@@ -61,8 +61,8 @@ noncomputable def verdict (H : RawTable S N) (pk : PublicKeyCore (P₀).core)
 private theorem verdict_cost (pk : PublicKeyCore (P₀).core) (z : (List SLHDSA.Byte × Sig) × SigLog S.vp P₀) :
     EvalCostQ E Wc (fun H => (pure (verdict S N base H pk z) : OracleComp OS Bool)) (1 + Resources2.verifyHashes S.vp) := by
   apply liftDet S N Wc (fun _ => rfl)
-  have hi (H : RawTable S N) : (fun t => pure (hashPort S N base H t) : QueryImpl _ ProbComp) =
-      (hashPort S N base H).liftTarget ProbComp := by funext t; rfl
+  have hi (H : RawTable S N) : (⟨fun t => pure (hashPort S N base H t)⟩ : QueryImpl _ ProbComp) =
+      (hashPort S N base H).liftTarget ProbComp := by ext t : 1; rfl
   have h := Sk.check_cost S N base pk z.1 z.2
   simp only [hi,simulateQ_liftTarget] at h
   kexact h

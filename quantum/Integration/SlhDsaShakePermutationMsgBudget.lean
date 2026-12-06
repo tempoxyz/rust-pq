@@ -14,7 +14,7 @@ theorem machine_oracle (base : Xof S) (H : Port → Words) :
   let r := fun (k : PublicKeyCore P.core) => rand k.pkSeed k.pkRoot
   let r' := fun (k : PublicKeyCore real.core) => rand k.pkSeed k.pkRoot
   let B := F.at H (pureBytesAlg S.vp P c r seeds)
-  have hp : hashPort S N base (SkCost.table S N H) = PublicHash.impl P := by funext t; cases t <;> rfl
+  have hp : hashPort S N base (SkCost.table S N H) = PublicHash.impl P := by ext t : 1; cases t <;> rfl
   have hm : machine S N base rand seeds F H = qbPrfMsgWL sufCheck (qPureBytesToInternal B) := by
     unfold machine qbPrfMsgWL
     rw [hp]

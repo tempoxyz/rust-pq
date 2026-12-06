@@ -36,7 +36,8 @@ variable {X Y E : Type} [Fintype X] [DecidableEq X] [Fintype Y] [DecidableEq Y] 
 noncomputable def detImpl {St : Type} (ch : Req → St → Resp × St) :
     QueryImpl (unifSpec + (Req →ₒ Resp)) (StateT St ProbComp) :=
   (QueryImpl.ofLift unifSpec ProbComp).liftTarget (StateT St ProbComp) +
-    fun r ↦ StateT.mk fun s ↦ (pure (ch r s) : ProbComp (Resp × St))
+    (⟨fun r ↦ StateT.mk fun s ↦ (pure (ch r s) : ProbComp (Resp × St))⟩ :
+      QueryImpl (Req →ₒ Resp) (StateT St ProbComp))
 
 /-- Game queries of a machine over `unifSpec + (Req →ₒ Resp)`. -/
 def isGameQ {W : Type} [Fintype W] :
@@ -359,7 +360,7 @@ abbrev qw (W : Type) [Fintype W] (w : ι → ℕ) : (instrSpec W + spec).Domain 
 theorem WCount.liftQ {w : spec.Domain → ℕ} {ob : OracleComp spec α} {n : ℕ} (h : WCount w ob n) :
     WCount (qw W (spec := spec) w) (PQ.Interactive.liftQ (W := W) ob) n :=
   WCount.simulateQ (w' := qw W (spec := spec) w)
-    (fun t ↦ (liftM ((instrSpec W + spec).query (Sum.inr t)) : QOC W spec _))
+    ⟨fun t ↦ (liftM ((instrSpec W + spec).query (Sum.inr t)) : QOC W spec _)⟩
     (fun _ ↦ wCount_liftM_query _ _ le_rfl) h
 
 theorem WCount.wrap0 (h : QueryImpl spec (OracleComp (unifSpec + spec')))

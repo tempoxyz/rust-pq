@@ -41,7 +41,7 @@ private theorem wOracle {β : Type} (g : CompressionTables) (st : WState S f₀)
   have interp : hashPort S (ref S g) (oracle g) = PublicHash.impl (randPrims (ref S g)) := by
     unfold hashPort
     rw [tablesOf_oracle]
-    funext t
+    ext t : 1
     cases t <;> rfl
   rw [interp, mainAt_eq S (ref S g) F rand seeds]
 

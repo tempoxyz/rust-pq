@@ -74,7 +74,7 @@ structure FidPreAdv (Ω Sd Tw Msg Mp Y : Type) where
 def fidPreInst (cap : ℕ) (emb : Mp ↪ Msg) (Th : Dom Sd Tw Msg → Y) :
     QueryImpl ((Dom Sd Tw Msg →ₒ Y) + fidPreReqSpec Tw Msg Y) (OracleComp (unifSpec +
       (SM_DT_PRE_challengeSpec Tw Y + collectionSpec (fidPreProblem cap emb Th).thColl))) :=
-  fun t ↦ match t with
+  .mk fun t ↦ match t with
     | .inl q => pure (Th q)
     | .inr r => liftM (OracleSpec.query (spec := unifSpec +
       (SM_DT_PRE_challengeSpec Tw Y + collectionSpec (fidPreProblem cap emb Th).thColl)) (.inr r))
@@ -87,13 +87,13 @@ noncomputable def FidPreAdv.honest (cap : ℕ) (emb : Mp ↪ Msg) (A : FidPreAdv
     let ω ← (liftM ($ᵗ Ω : ProbComp Ω) : OracleComp (unifSpec +
       (SM_DT_PRE_challengeSpec Tw Y + collectionSpec (fidPreProblem cap emb Th).thColl)) Ω)
     simulateQ (fidPreInst cap emb Th) (A.choose ω)
-  invert st P := simulateQ (fun q ↦ (pure (Th q) : ProbComp Y)) (A.invert st P)
+  invert st P := simulateQ ⟨fun q ↦ (pure (Th q) : ProbComp Y)⟩ (A.invert st P)
 
 /-- VCVio's oracles with hash queries answered by `Th`, as one implementation. -/
 noncomputable def fidPreImpl (cap : ℕ) (emb : Mp ↪ Msg) (Th : Dom Sd Tw Msg → Y) (P : Sd) :
     QueryImpl ((Dom Sd Tw Msg →ₒ Y) + fidPreReqSpec Tw Msg Y)
       (StateT (SM_DT_PRE_State Tw Mp) ProbComp) :=
-  fun t ↦ match t with
+  .mk fun t ↦ match t with
     | .inl q => pure (Th q)
     | .inr r => SM_DT_PRE_oracles (fidPreProblem cap emb Th) P (.inr r)
 
@@ -260,7 +260,7 @@ theorem avg_reverse4 {A B C D : Type} [Fintype A] [Fintype B] [Fintype C] [Finty
 noncomputable def fidPreCont (cap : ℕ) (emb : Mp ↪ Msg) (Th : Dom Sd Tw Msg → Y)
     (A : FidPreAdv Ω Sd Tw Msg Mp Y) (P : Sd) (z : A.State × SM_DT_PRE_State Tw Mp) :
     ProbComp Bool := do
-  let (j, m) ← simulateQ (fun q ↦ (pure (Th q) : ProbComp Y)) (A.invert z.1 P)
+  let (j, m) ← simulateQ ⟨fun q ↦ (pure (Th q) : ProbComp Y)⟩ (A.invert z.1 P)
   match z.2.1[j]? with
   | none => return false
   | some (t, x) =>

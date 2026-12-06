@@ -55,7 +55,7 @@ noncomputable def FidCoinAdv.honest (cap : ℕ) (A : FidCoinAdv Ω Sd Tw Msg Y)
     let ω ← (liftM ($ᵗ Ω : ProbComp Ω) : OracleComp (unifSpec +
       (SM_DT_TCR_challengeSpec Tw Msg Y + collectionSpec (fidProblem cap Th).thColl)) Ω)
     simulateQ (fidInst cap Th) (A.choose ω)
-  forge st P := simulateQ (fun q ↦ (pure (Th q) : ProbComp Y)) (A.forge st P)
+  forge st P := simulateQ ⟨fun q ↦ (pure (Th q) : ProbComp Y)⟩ (A.forge st P)
 
 /-- The embedding: a uniform coin, then the embedding of `choose ω`. -/
 noncomputable def fidCoinEmb {State : Type} (choose : Ω → OracleComp (fidSpec Sd Tw Msg Y) State) :
@@ -164,7 +164,7 @@ noncomputable def fidCoinRest (cap : ℕ) (Th : Dom Sd Tw Msg → Y) (A : FidCoi
     (P : Sd) (ω : Ω) : ProbComp Bool := do
   let (st, qsChal, _) ← (simulateQ (SM_DT_TCR_oracles (fidProblem cap Th) P)
     (simulateQ (fidInst cap Th) (A.choose ω))).run ([], [])
-  let (j, m) ← simulateQ (fun q ↦ (pure (Th q) : ProbComp Y)) (A.forge st P)
+  let (j, m) ← simulateQ ⟨fun q ↦ (pure (Th q) : ProbComp Y)⟩ (A.forge st P)
   match qsChal[j]? with
   | none => return false
   | some (t, mj) => return decide (m ≠ mj ∧
@@ -182,9 +182,23 @@ theorem fid_coin_advantage (cap : ℕ) (Th : Dom Sd Tw Msg → Y) (A : FidCoinAd
     simp only [FidCoinAdv.honest]
     rw [simulateQ_bind, StateT.run_bind, fidCoin_run_lift]
     simp only [bind_assoc, pure_bind]
-    rfl
+    refine bind_congr fun ω ↦ ?_
+    unfold fidCoinRest SM_DT_TCR_IsCollision
+    refine bind_congr fun r ↦ ?_
+    obtain ⟨st, qs, tw⟩ := r
+    refine bind_congr fun jm ↦ ?_
+    obtain ⟨j, m⟩ := jm
+    dsimp only
+    cases qs[j]? <;> rfl
   have h2 : ∀ ω, SM_DT_TCR_Experiment ((A.at ω).honest cap Th) =
-      (do let P ← $ᵗ Sd; fidCoinRest cap Th A P ω : ProbComp Bool) := fun ω ↦ rfl
+      (do let P ← $ᵗ Sd; fidCoinRest cap Th A P ω : ProbComp Bool) := fun ω ↦ by
+    unfold SM_DT_TCR_Experiment fidCoinRest SM_DT_TCR_IsCollision
+    refine bind_congr fun P ↦ bind_congr fun r ↦ ?_
+    obtain ⟨st, qs, tw⟩ := r
+    refine bind_congr fun jm ↦ ?_
+    obtain ⟨j, m⟩ := jm
+    dsimp only
+    cases qs[j]? <;> rfl
   unfold SM_DT_TCR_Advantage avg
   simp only [h2]
   rw [h1]

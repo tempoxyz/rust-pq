@@ -35,7 +35,7 @@ def effective (r : Read U T) (f : List Rate → Rate) : Equiv.Perm U where
     rw [h,Equiv.apply_symm_apply]
 
 noncomputable def idealImpl (f : List Rate → Rate) :
-    QueryImpl (instrSpec U + (reads U T + sp)) (QOC U sp)
+    QueryImpl (instrSpec U + (reads U T + sp)) (QOC U sp) := .mk fun
   | .inl j => liftM ((instrSpec U + sp).query (.inl j))
   | .inr (.inl r) => do
     let _ ← (instrSpec U + sp).query (.inl (unitaryIdx (basisMatrix (effective r f))
@@ -43,8 +43,9 @@ noncomputable def idealImpl (f : List Rate → Rate) :
     pure ()
   | .inr (.inr i) => liftM ((instrSpec U + sp).query (.inr i))
 
+@[simps -isSimp]
 noncomputable def rawImpl (A : Access X Y) (L : ℕ) (base : X) : QueryImpl (instrSpec U + (reads U T + sp))
-    (QOC (Workspace.W X Y T U) (portSpec + sp))
+    (QOC (Workspace.W X Y T U) (portSpec + sp)) := .mk fun
   | .inl j => liftM ((instrSpec (Workspace.W X Y T U) + (portSpec + sp)).query (.inl (Workspace.liftIdx (X := X) (Y := Y) (T := T) j)))
   | .inr (.inl r) => (A.selected L base r.sel r.act).program (pure ())
   | .inr (.inr t) => liftM ((instrSpec (Workspace.W X Y T U) + (portSpec + sp)).query (.inr (.inr t)))

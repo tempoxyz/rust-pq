@@ -58,7 +58,7 @@ noncomputable def signer (pk : PublicKeyCore (P₀).core) :
         (fun m R => Lazy.openSign P₀ Game m pk.pkSeed pk.pkRoot R)
 
 private noncomputable def clip (L : ℕ) (pk : PublicKeyCore (P₀).core) :
-    QueryImpl SG (StateT (G2Log P₀) (OracleComp OS))
+    QueryImpl SG (StateT (G2Log P₀) (OracleComp OS)) := .mk fun
   | .inl n => signer S f r pk (.inl n)
   | .inr m => signer S f r pk (.inr (m.take L))
 
@@ -107,7 +107,8 @@ private theorem open_cost (c : Caps) (q qs : ℕ) (hq : ∀ pk, CountBound isPor
     · rintro (n|m) ht
       · rfl
       · change m.length ≤ c.ml at ht
-        rw [clip,List.take_of_length_le ht]
+        change _ = signer S f r ⟨pk,root⟩ (.inr (m.take c.ml))
+        rw [List.take_of_length_le ht]
         rfl
     · intro z _; rfl
     · exact mainAt_cap S f F c hc H ⟨pk,root⟩

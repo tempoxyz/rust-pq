@@ -8,7 +8,7 @@ open scoped ENNReal
 noncomputable section
 set_option maxRecDepth 8192
 
-def liftRaw (S : Sha2Set) (N : ℕ) : QueryImpl (RawSpec S N) (OracleComp (Outer S N))
+def liftRaw (S : Sha2Set) (N : ℕ) : QueryImpl (RawSpec S N) (OracleComp (Outer S N)) := .mk fun
   | .inl n => (Outer S N).query (.inl n)
   | .inr x => (Outer S N).query (.inr (.inr x))
 

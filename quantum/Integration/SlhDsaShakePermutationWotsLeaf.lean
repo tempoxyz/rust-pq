@@ -64,7 +64,7 @@ private theorem absorb_cost (d : Bytes 32) (rs : List Rate) (w : Words) :
   induction rs generalizing w with
   | nil => simp [Phase.absorb,wCount_pure]
   | cons r rs ih =>
-    simp only [Phase.absorb,simulateQ_bind,simulateQ_spec_query,erase,wCount_query_bind]
+    simp only [Phase.absorb,simulateQ_bind,simulateQ_spec_query,erase_apply,wCount_query_bind]
     exact ⟨by simp [Select.wt],fun y => by simpa [Select.wt] using ih y⟩
 
 theorem eval_cost (pk : S.Node) (d : Bytes 32) (xs : List S.Node) :

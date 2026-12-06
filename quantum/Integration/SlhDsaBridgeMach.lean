@@ -44,14 +44,14 @@ variable {W : Type} [Fintype W]
 attribute [local instance] Lazy.openQ
 
 /-- Uniform bits and the empty game, as probabilistic computations. -/
-noncomputable def qmToProb : QueryImpl (unifSpec + []ₒ) ProbComp
+noncomputable def qmToProb : QueryImpl (unifSpec + []ₒ) ProbComp := .mk fun
   | .inl n => (liftM (unifSpec.query n) : ProbComp _)
   | .inr t => PEmpty.elim t
 
 /-- The query-by-query interpretation of an open program (empty game): uniform bits are uniform
 bits, secrets are read from the table, hash queries are answered by `ans`. -/
 noncomputable def qmImpl (ans : QueryImpl (publicHashSpec prims.core) Id)
-    (tbl : SecretTable vp prims) : QueryImpl (Lazy.OSpec prims []ₒ) ProbComp
+    (tbl : SecretTable vp prims) : QueryImpl (Lazy.OSpec prims []ₒ) ProbComp := .mk fun
   | .inl n => (liftM (unifSpec.query n) : ProbComp _)
   | .inr (.inl t) => PEmpty.elim t
   | .inr (.inr (.inl d)) => pure (tbl d)
@@ -96,7 +96,7 @@ noncomputable def qmSignO (optRand : PublicKeyCore prims.core → ProbComp prims
     (pkSeed : prims.PkSeed) (root : prims.Y) :
     QueryImpl (List Byte →ₒ GeneralScheme.SignatureCore vp prims.core)
       (StateT (G2Log prims) ProbComp) :=
-  fun msg => StateT.mk fun log => do
+  .mk fun msg => StateT.mk fun log => do
     let addrnd ← optRand ⟨pkSeed, root⟩
     let R ← lazyRandomizer log msg addrnd
     let sig ← simulateQ (qmImpl ans tbl) (Lazy.openSign prims []ₒ msg pkSeed root R)
@@ -151,7 +151,7 @@ theorem qmImpl_tail (tbl : SecretTable vp prims) (pkSeed : prims.PkSeed)
           OracleComp (Lazy.OSpec prims []ₒ) (Bytes vp.params.m)) =
       pure (prims.Hmsg R pkSeed root m) := by
     intro R root m
-    simp [PublicHash.hmsg, Lazy.tblImpl, PublicHash.impl]
+    exact simulateQ_spec_query _ _
   unfold qmTail
   simp only [simulateQ_bind, simulateQ_pure]
   rw [hmsg, simulateQ_qmToProb_pure, pure_bind]
@@ -168,7 +168,7 @@ theorem qmSignO_ideal (optRand : PublicKeyCore prims.core → ProbComp prims.Y)
     qmSignO optRand (PublicHash.impl prims) tbl pkSeed (idealRoot vp prims tbl pkSeed) =
       g2SignOracle optRand (idealPk vp prims tbl pkSeed)
         (fun m R => idealSign vp prims tbl m (idealPk vp prims tbl pkSeed) R) := by
-  funext msg
+  ext msg : 1
   refine StateT.ext fun log => ?_
   have h := fun R ↦ qmImpl_openSign tbl msg (idealPk vp prims tbl pkSeed) R
   simp only [qmSignO, StateT.run_mk]
@@ -208,7 +208,7 @@ elab "qm_kernel_rfl" : tactic => Lean.Elab.Tactic.withMainContext do
 
 /-- `Coded.signingImpl` without the (unused) scheme arguments. -/
 def qmCSign {M S Sb : Type} (encS : S → Sb) :
-    QueryImpl (unifSpec + (M →ₒ Sb)) (OracleComp (unifSpec + (M →ₒ S)))
+    QueryImpl (unifSpec + (M →ₒ Sb)) (OracleComp (unifSpec + (M →ₒ S))) := .mk fun
   | .inl t => (query (spec := unifSpec + (M →ₒ S)) (.inl t) : OracleComp _ (unifSpec.Range t))
   | .inr m => encS <$> (query (spec := unifSpec + (M →ₒ S)) (.inr m) : OracleComp _ S)
 
@@ -219,7 +219,7 @@ def qmCRead {M S Sb : Type} (decS : Sb → Option S) (fallback : S) (out : M × 
 theorem qmCSign_eq {M PK SK S PKb SKb Sb : Type} {alg : SignatureAlg ProbComp M PK SK S}
     {balg : SignatureAlg ProbComp M PKb SKb Sb} (v : Coded.View alg balg) :
     Coded.signingImpl v = qmCSign v.encS := by
-  funext t
+  ext t : 1
   rcases t with t | t <;> rfl
 
 theorem qmCRead_eq {M PK SK S PKb SKb Sb : Type} {alg : SignatureAlg ProbComp M PK SK S}
@@ -236,7 +236,7 @@ variable {E : Type} [Fintype E] [DecidableEq E] (c : Caps)
 /-- **Each public-hash query as ONE evaluation of the port function** (`Thash` in the first
 coordinate of the `.inl` component, `H_msg` in the second coordinate of the `.inr (.inl _)`
 component); out-of-cap inputs get the constant `default`, as in `FinFns.toRand`. -/
-def hashH (ω₀ : Ω128 c) (H : EncX c → EncY) : QueryImpl (publicHashSpec (primsΩ ω₀).core) Id
+def hashH (ω₀ : Ω128 c) (H : EncX c → EncY) : QueryImpl (publicHashSpec (primsΩ ω₀).core) Id := .mk fun
   | .thash pk a xs =>
       if h : xs.length ≤ c.tl then (H (.inl (pk, a, BList.ofList xs h))).1 else default
   | .hmsg r pk root m =>
@@ -246,7 +246,7 @@ def hashH (ω₀ : Ω128 c) (H : EncX c → EncY) : QueryImpl (publicHashSpec (p
 that world. -/
 theorem impl_primsΩ_withThash (ω₀ : Ω128 c) (T) :
     PublicHash.impl (primsΩ { ω₀ with thash := T }) = hashH c ω₀ (encΩ { ω₀ with thash := T }) := by
-  funext q
+  ext q : 1
   cases q <;> rfl
 
 /-- The internal forger of the reduction (`qPureBytesToInternal` around the compiled port

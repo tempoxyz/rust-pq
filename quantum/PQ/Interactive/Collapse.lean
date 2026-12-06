@@ -186,7 +186,7 @@ variable {ι' : Type} {spec' : OracleSpec ι'}
 
 /-- Embed classical probabilistic code into computations with further oracles. -/
 def liftL (oa : ProbComp α) : OracleComp (unifSpec + spec') α :=
-  simulateQ (fun n ↦ liftM ((unifSpec + spec').query (Sum.inl n))) oa
+  simulateQ ⟨fun n ↦ liftM ((unifSpec + spec').query (Sum.inl n))⟩ oa
 
 /-- The classical strategy of the quantum machine `Q` started in the (unnormalised) state `ρ`:
 each instrument node is replaced by a classical sample of its outcome with the Born

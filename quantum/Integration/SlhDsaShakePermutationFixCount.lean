@@ -75,11 +75,11 @@ theorem raw_count (read : Bool) (cc : ι → Bool) (p : Source U T sp α) (q : �
     rw [countBound_query_bind] at h
     rw [simulateQ_bind,simulateQ_spec_query]
     rcases t with j | r | t
-    · simp only [rawImpl]
+    · simp only [rawImpl_apply]
       erw [countBound_query_bind]
       simp only [Bool.false_eq_true,ite_false] at h ⊢
       exact fun i => ih i q (h i)
-    · simp only [rawImpl,program_bind,pure_bind]
+    · simp only [rawImpl_apply,program_bind,pure_bind]
       cases read with
       | true =>
         simp only [ite_true] at h
@@ -93,7 +93,7 @@ theorem raw_count (read : Bool) (cc : ι → Bool) (p : Source U T sp α) (q : �
         simp only [Bool.false_eq_true,ite_false] at h
         have tail := circuit_count (A.selected L base r.sel r.act) false cc _ _ (ih () q (h ()))
         simpa only [Bool.false_eq_true,ite_false,Nat.zero_add] using tail
-    · simp only [rawImpl]
+    · simp only [rawImpl_apply]
       erw [countBound_query_bind]
       by_cases hcc : cc t = true
       · rw [ite_eq_left hcc] at h ⊢
@@ -116,7 +116,7 @@ theorem raw_cap (ok : ι → Prop) (out : α → Prop) (p : Source U T sp α)
     rw [simulateQ_bind,simulateQ_spec_query]
     rcases t with j | r | t
     · exact ⟨trivial,fun i => ih i (h.2 i)⟩
-    · simp only [rawImpl,program_bind,pure_bind]
+    · simp only [rawImpl_apply,program_bind,pure_bind]
       exact circuit_cap _ _ _ _ (ih () (h.2 ()))
     · exact ⟨h.1,fun z => ih z (h.2 z)⟩
 

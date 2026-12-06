@@ -37,7 +37,7 @@ abbrev truncate := Ideal.out16
 
 private def handler (g : CompressionTables) (start : St) :
     QueryImpl (PRFScheme.PRFOracleSpec ((Bytes 16) × List Byte) (Bytes 16))
-      (OracleComp (PRFScheme.PRFOracleSpec St St))
+      (OracleComp (PRFScheme.PRFOracleSpec St St)) := .mk fun
   | .inl n => liftM ((PRFScheme.PRFOracleSpec St St).query (.inl n))
   | .inr d => truncate <$> liftM ((PRFScheme.PRFOracleSpec St St).query (.inr (innerDigest g start d)))
 

@@ -140,7 +140,7 @@ theorem fidG_leafProb (cd : FidCodec rspec Req Resp) (G : Bool → X → Y)
 noncomputable def fidGProg {β : Type} (prog : OracleComp (X →ₒ Y) β) (u : QReg)
     (h : u = QReg.of Unit) :
     QuantumComp LocalSig.instruments.{0} (qrom2Spec X Y) (fun _ ↦ β) u :=
-  h ▸ (prog.toQuantumAt fun q ↦ fidQuery true q).forgetReg
+  h ▸ (prog.toQuantumAt ⟨fun q ↦ fidQuery true q⟩).forgetReg
 
 theorem fidG_forgetReg {α : Type}
     (x : QComp (qrom2Spec X Y) (QReg.of Unit) (QReg.of Unit) α) :
@@ -163,12 +163,12 @@ theorem fidG_leafProb_prog {β : Type} (G : Bool → X → Y) (prog : OracleComp
     leafProb (twoRuntime G) .instruments (fidGProg prog (QReg.of Unit) rfl) fidσ E =
       ind (E ⟨QReg.of Unit, evalWithAnswerFn (QueryImpl.ofFn (G true)) prog⟩) := by
   have e : fidGProg prog (QReg.of Unit) rfl =
-      fidBind (W := fun _ ↦ β) (prog.toQuantumAt fun q ↦ fidQuery true q)
+      fidBind (W := fun _ ↦ β) (prog.toQuantumAt ⟨fun q ↦ fidQuery true q⟩)
         fun r ↦ QuantumComp.pure r := fidG_forgetReg _
   unfold leafProb
   rw [e]
   have hbr : ∀ c, ((twoRuntime G).run .instruments
-      (fidBind (W := fun _ ↦ β) (prog.toQuantumAt fun q ↦ fidQuery true q)
+      (fidBind (W := fun _ ↦ β) (prog.toQuantumAt ⟨fun q ↦ fidQuery true q⟩)
         fun r ↦ QuantumComp.pure r)).branch c fidσ =
       ((twoRuntime G).run .instruments (QuantumComp.pure (X := fun _ ↦ β)
         (evalWithAnswerFn (QueryImpl.ofFn (G true)) prog))).branch c fidσ := fun c ↦ by

@@ -1,5 +1,6 @@
 import Integration.SlhDsaAllResources
 import Reduction.ResourcesFinal
+import Reduction.Tactic
 
 /-!
 # Classical resource counts of the machines of the final unconditional headlines (integration)
@@ -397,7 +398,6 @@ theorem first_phase_qToDspr_state :
 theorem first_phase_qToDspr :
     HEq (qToDspr Q).choose (toDspr (Lazy.bOpenPreS Q.toClassical)).choose := HEq.rfl
 
-set_option maxHeartbeats 4000000 in
 /-- Accepted targets of the first phase of `qrTcrT Q` in the tight-cap game. -/
 theorem qrTcrT_cap_of {n : ℕ}
     (h : ∀ pk, ∀ z ∈ support ((simulateQ
@@ -406,8 +406,8 @@ theorem qrTcrT_cap_of {n : ℕ}
       z.2.1.length ≤ n) :
     ∀ pk, ∀ z ∈ support ((simulateQ
       (SM_DT_TCR_oracles (wotsTcrProblemT vp prims pkSeedDist) pk)
-      (qrTcrT Q).choose).run ([], [])), z.2.1.length ≤ n :=
-  h
+      (qrTcrT Q).choose).run ([], [])), z.2.1.length ≤ n := by
+  kexact h
 
 end firstPhases
 

@@ -1,4 +1,5 @@
 import PQ.Interactive.Resources
+import Reduction.Tactic
 import Integration.SlhDsaApprox
 
 /-!
@@ -363,10 +364,9 @@ structure QFinalResources (Q : QForger W (internalAlg vp prims optRand pkSeedDis
 
 /-! The first phases of the six two-phase machines are, by definition, the first phases of the
 classical reduction adversaries at `Q.toClassical`.  The following lemmas transport the classical
-count statements to the fields of the machines; they are definitional unfoldings (the elaborator
-needs a larger budget for some of them: VCVio's `toTCR` is stated for `prob.toTCR`). -/
+count statements to the fields of the machines; they are definitional unfoldings, which the
+`kexact` proofs leave to the kernel (VCVio's `toTCR` is stated for `prob.toTCR`). -/
 
-set_option maxHeartbeats 4000000 in
 theorem qToDspr_targets_of {n : ℕ} (Q : QForger W (internalAlg vp prims optRand pkSeedDist))
     (h : ∀ (B : ForsOpenPreAdv vp prims pkSeedDist) pk, ∀ z ∈ support ((simulateQ
       (SM_DT_DSPR_SourceFinalValidity.oracles (forsDsprProblem vp prims pkSeedDist) pk)
@@ -374,9 +374,8 @@ theorem qToDspr_targets_of {n : ℕ} (Q : QForger W (internalAlg vp prims optRan
     ∀ pk, ∀ z ∈ support ((simulateQ
       (SM_DT_DSPR_SourceFinalValidity.oracles (forsDsprProblem vp prims pkSeedDist) pk)
       (qToDspr Q).choose).run .initial), z.2.challenges.length ≤ n :=
-  fun pk ↦ h (Lazy.bOpenPreS Q.toClassical) pk
+  fun pk ↦ by kexact h (Lazy.bOpenPreS Q.toClassical) pk
 
-set_option maxHeartbeats 4000000 in
 theorem qToTcr_targets_of {n : ℕ} (Q : QForger W (internalAlg vp prims optRand pkSeedDist))
     (h : ∀ (B : ForsOpenPreAdv vp prims pkSeedDist) pk, ∀ z ∈ support ((simulateQ
       (SM_DT_TCR_SourceFinalValidity.oracles (forsTcrProblem vp prims pkSeedDist) pk)
@@ -384,7 +383,7 @@ theorem qToTcr_targets_of {n : ℕ} (Q : QForger W (internalAlg vp prims optRand
     ∀ pk, ∀ z ∈ support ((simulateQ
       (SM_DT_TCR_SourceFinalValidity.oracles (forsTcrProblem vp prims pkSeedDist) pk)
       (qToTcr Q).choose).run .initial), z.2.challenges.length ≤ n :=
-  fun pk ↦ h (Lazy.bOpenPreS Q.toClassical) pk
+  fun pk ↦ by kexact h (Lazy.bOpenPreS Q.toClassical) pk
 
 theorem qbTcrS_choose_of (Q : QForger W (internalAlg vp prims optRand pkSeedDist))
     (h : ∀ pk, (simulateQ (SM_DT_TCR_oracles (tcrProblem vp prims pkSeedDist) pk)
@@ -404,7 +403,6 @@ theorem qrUd_challenges_of {n : ℕ} (Q : QForger W (internalAlg vp prims optRan
       (qrUd Q).pick).run ([], [])), z.2.1.length ≤ n :=
   fun world pk ↦ h (Lazy.bWotsS Q.toClassical) world pk
 
-set_option maxHeartbeats 4000000 in
 theorem qrPre_challenges_of {n : ℕ} (Q : QForger W (internalAlg vp prims optRand pkSeedDist))
     (h : ∀ (W' : WotsGame.Adversary prims) pk, ∀ z ∈ support ((simulateQ
       (SM_DT_PRE_oracles (wotsPreProblem vp prims pkSeedDist) pk)
@@ -412,9 +410,8 @@ theorem qrPre_challenges_of {n : ℕ} (Q : QForger W (internalAlg vp prims optRa
     ∀ pk, ∀ z ∈ support ((simulateQ
       (SM_DT_PRE_oracles (wotsPreProblem vp prims pkSeedDist) pk)
       (qrPre Q).choose).run ([], [])), z.2.1.length ≤ n :=
-  fun pk ↦ h (Lazy.bWotsS Q.toClassical) pk
+  fun pk ↦ by kexact h (Lazy.bWotsS Q.toClassical) pk
 
-set_option maxHeartbeats 4000000 in
 theorem qrTcr_targets_of {n : ℕ} (Q : QForger W (internalAlg vp prims optRand pkSeedDist))
     (h : ∀ (W' : WotsGame.Adversary prims) pk, ∀ z ∈ support ((simulateQ
       (SM_DT_TCR_oracles (wotsTcrProblem vp prims pkSeedDist) pk)
@@ -422,7 +419,7 @@ theorem qrTcr_targets_of {n : ℕ} (Q : QForger W (internalAlg vp prims optRand 
     ∀ pk, ∀ z ∈ support ((simulateQ
       (SM_DT_TCR_oracles (wotsTcrProblem vp prims pkSeedDist) pk)
       (qrTcr Q).choose).run ([], [])), z.2.1.length ≤ n :=
-  fun pk ↦ h (Lazy.bWotsS Q.toClassical) pk
+  fun pk ↦ by kexact h (Lazy.bWotsS Q.toClassical) pk
 
 /-- For every sampler, the classical strategy of a forger with at most `qs` classical signing
 queries per run makes at most `qs` signing queries. -/

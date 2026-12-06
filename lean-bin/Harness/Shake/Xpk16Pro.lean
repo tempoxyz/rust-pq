@@ -102,7 +102,7 @@ registers. -/
 theorem pset (h16 : subroutine_ok Harness.Text.textProg 0x2254fc#64 start16Spec)
     (s : State) (seedp tree cap ptr siglen : BitVec 64) (seed : List (BitVec 8))
     (hseed : seed.length = 16) (layer kp : BitVec 32)
-    (o0 : BitVec 64) (o1 o2 o3 o4 o5 : BitVec 32) (u0 u1 u2 u3 t0 t1 t2 t3 t4 t5 t6 t7 : BitVec 64)
+    (u0 u1 u2 u3 t0 t1 t2 t3 t4 t5 t6 t7 : BitVec 64)
     (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop)
     (hpc : s.pc = 0x228f28#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
     (h19 : s.readReg64 (.gpr 19#5) = tree) (h20 : s.readReg64 (.gpr 20#5) = seedp)
@@ -120,7 +120,7 @@ theorem pset (h16 : subroutine_ok Harness.Text.textProg 0x2254fc#64 start16Spec)
          ((s.sp + 40#64) ↦₆₄ (siglen >>> 4)) ∗ ((s.sp + 48#64) ↦₆₄ 35#64) ∗ TabP s.sp ∗
          (seedp ↦ₛ seed) ∗ Tables ∗ Thash16.Tables2 ∗ rc ∗ stackFrameAt s.sp 512 ∗ F) post) :
     SepWP Harness.Text.textProg target s
-      (memRegion (s.sp + 160#64) 208 ∗ Cells (s.sp + 640#64) o0 o1 o2 o3 o4 o5 ∗
+      (memRegion (s.sp + 160#64) 208 ∗ memRegion (s.sp + 640#64) 28 ∗
        ((s.sp + 128#64) ↦₆₄ u0) ∗ ((s.sp + 136#64) ↦₆₄ cap) ∗ ((s.sp + 144#64) ↦₆₄ ptr) ∗
        ((s.sp + 152#64) ↦₆₄ 35#64) ∗ ((s.sp + 24#64) ↦₆₄ siglen) ∗ ((s.sp + 32#64) ↦₆₄ u1) ∗
        ((s.sp + 40#64) ↦₆₄ u2) ∗ ((s.sp + 48#64) ↦₆₄ u3) ∗
@@ -129,6 +129,9 @@ theorem pset (h16 : subroutine_ok Harness.Text.textProg 0x2254fc#64 start16Spec)
        ((s.sp + 112#64) ↦₆₄ t6) ∗ ((s.sp + 120#64) ↦₆₄ t7) ∗
        (seedp ↦ₛ seed) ∗ Tables ∗ Thash16.Tables2 ∗ rc ∗ stackFrameAt s.sp 512 ∗ F) post := by
   have hcode := xpk16_hasCode
+  rw [sepConj_left_comm]
+  refine sepWP_mem28 fun o0 o1 o2 o3 o4 o5 => ?_
+  rw [sepConj_left_comm]
   simp only [Cells]
   wp_sym_steps 16
   rw [show s.sp + 640#64 + 12#64 = s.sp + 640#64 + 8#64 + 4#64 from by bv_omega, merge32R]

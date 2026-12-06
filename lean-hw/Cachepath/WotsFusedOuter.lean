@@ -5,9 +5,6 @@ namespace slhdsa.cache.builder.nativeShake.Vector.Fused
 set_option linter.concreteInstances false
 variable [machine : Machine]
 
-theorem ofProgramEq {α : Type} {f g : Result α} {P : α → Prop}
-    (eq : f = g) (proof : g ⦃ x => P x ⦄) : f ⦃ x => P x ⦄ := eq ▸ proof
-
 theorem all_chains {N : Usize} (p : params.Params) (hp : PN p N) (count offset last : Usize)
     (countEq : count.val=N.val/8) (off : offset.val=N.val/8+4) (bound : last.val<2^32)
     (seed sk : Array U8 N) (prfA hashA : Array address.Adrs machine.width)

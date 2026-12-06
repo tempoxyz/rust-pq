@@ -1,13 +1,10 @@
 import Cachepath.WotsFusedProgram
-import Shakebatch.WotsLayout
+import Cachepath.WotsFusedLayout
 open Aeneas Aeneas.Std Result ControlFlow
 namespace slhdsa.cache.builder.nativeShake.Vector.Fused
 open ShakeBatch
 set_option linter.concreteInstances false
 variable [machine : Machine]
-
-def addressLow (x : U32) : BitVec 64 :=
-  (x.bv.extractLsb' 0 8 ++ x.bv.extractLsb' 8 8 ++ x.bv.extractLsb' 16 8 ++ x.bv.extractLsb' 24 8).zeroExtend 64
 
 def compose (input state : Matrix machine.width) (count offset : Nat) (tag : BitVec 64) (k j : Nat) :=
   if offset ≤ k ∧ k < offset+count then cell state (k-offset) j
@@ -30,15 +27,6 @@ def round (count offset : Usize) (id : U64) (index : U32) (input state : Matrix 
   let packed := dstBack.2 copied
   let hashed ← machine.permute packed
   ok (packed,hashed)
-
-theorem write_tag (s : Matrix machine.width) (atRow : Usize) (tag : U64) (hr : atRow.val<25)
-    (k j : Nat) (hj : j<machine.width.val) : cell (s.set atRow (Array.repeat machine.width tag)) k j =
-      if k=atRow.val then tag.bv else cell s k j := by
-  unfold cell
-  rw [Array.set_val_eq]
-  by_cases same : k=atRow.val
-  · subst k; rw [setSame _ _ _ (by simpa using hr),Array.repeat_val]; simp [hj]
-  · rw [setOther _ _ _ _ (Ne.symm same),ite_eq_right same]
 
 theorem round_spec (count offset : Usize) (id : U64) (index : U32) (input state : Matrix machine.width)
     (pos : 0<offset.val) (fits : offset.val+count.val≤25) (permutes : PermutationCorrect) :

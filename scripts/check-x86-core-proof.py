@@ -99,7 +99,7 @@ def bind(target, scratch, entries, bindings, module, namespace, audit=None):
         # What the bound statements rest on, read off the statements themselves.
         names = lambda suffix: " ".join(f"`{namespace}.{entry}{suffix}," for entry, _, _ in entries).rstrip(",")
         source += [AUDIT.read_text(), "set_option pp.fieldNotation false",
-                   f"#check @{namespace}.{entries[0][0]}_fips",
+                   *(f"#check @{namespace}.{entry}_fips" for entry, _, _ in entries),
                    "run_cmd Lean.Elab.Command.liftCoreM <| VerifyAudit.report "
                    f"#[{names('')}] #[{names('_fips')}]"]
     proof = scratch / "SourceBinding.lean"

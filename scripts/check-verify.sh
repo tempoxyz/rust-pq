@@ -1,8 +1,8 @@
 #!/bin/sh
 # One check for what a verifier runs: `verify`, `hash_slh_verify`, and
 # `hash_slh_verify_prehashed` across all 12 SLH-DSA FIPS 205 parameter sets
-# (6 SHA-2 and 6 SHAKE), as the crate verify/ builds it for Linux on x86-64
-# and on AArch64.
+# (6 SHA-2 and 6 SHAKE) on x86-64, and `verify` across all 12 parameter sets
+# on AArch64, as the crate verify/ builds it for Linux.
 #
 # Passing means, for each of the two targets:
 #
@@ -106,8 +106,14 @@ kernels_lean=$(./scripts/check-platform-proof.sh --modules lean)
 kernels_hw=$(./scripts/check-platform-proof.sh --modules lean-hw)
 {
   (cd lean && lake build $kernels_lean Spec.PreHash) &&
-  (cd lean-hw && lake build Slhdsa X86platform.Public Shakebatch.Sets Shakebatch.X86Api Shakebatch.X86SegmentedVerify \
-     Prehash.Digest Prehash.X86Digest Rcni.Top Rcavx.Top X86stream.Top Segmented.Instances \
+  (cd lean-hw && lake build Slhdsa X86platform.Public Shakebatch.Sets Shakebatch.X86NativeVerify \
+     Shakebatch.X86SegmentedVerify Shakebatch.Available Prehash.X86Digest \
+     Cachepath.NativeVerify.Active Cachepath.NativeVerify.Words \
+     Cachepath.NativeVerify.ForsIndices Cachepath.NativeVerify.ForsPayload Cachepath.NativeVerify.ForsRows \
+     Cachepath.NativeVerify.ForsLeafHash Cachepath.NativeVerify.ForsParents Cachepath.NativeVerify.ForsPairFips \
+     Cachepath.NativeVerify.ForsRecovery Cachepath.NativeVerify.ForsPadding Cachepath.NativeVerify.ForsDigest \
+     Cachepath.NativeVerify.WotsDispatch Shakeopt.WotsRefill \
+     Rcni.Top Rcavx.Top X86stream.Top Segmented.Instances \
      Segmentedapi.Top Keccakasm.ReleaseWitness Slhdsa.Proofs.Hw.Wrappers Slhdsa.Proofs.Hw512.Wrappers Paired.Wrappers \
      $kernels_hw)
 } > "$scratch/lean.log" 2>&1 || { tail -40 "$scratch/lean.log"; echo "FAILED: the Lean build"; exit 1; }
@@ -115,9 +121,11 @@ echo "lean and lean-hw: every module the checks import is built"
 
 step "2. the checks, at the same time"
 # binding          both targets: all 12 pure verify + HashSLH-DSA prehash theorems against
-#                  fresh translations, and what they rest on (verify/proof/<target>.txt)
+#                  fresh translations on x86-64, and all 12 pure verify theorems on AArch64,
+#                  and what they rest on (verify/proof/<target>.txt)
 # kernel-*         x86-64 and AArch64: each SHA-2 and x86 SHAKE kernel against a fresh translation
-# Prehashdigest-*  x86-64 and AArch64: HashSLH-DSA prehash framing/digest translation + axiom audit
+# Prehashdigest-x86  x86-64: HashSLH-DSA prehash framing/digest translation + axiom audit
+# NativeVerify-*   x86-64: active-lane SHAKE FORS/WOTS verifier + sort_descending translations + axioms
 # Rcni ... Segmentedapi
 #                  x86-64: the RustCrypto compression functions it falls back to, and the
 #                  message digest. Each compares the stored translation named after it with
@@ -132,7 +140,10 @@ step "2. the checks, at the same time"
     printf 'kernel-%s\tsh scripts/check-platform-proof.sh --job %s\n' "$name" "$name"
   done
   printf 'Prehashdigest-x86\tpython3 scripts/check-prehash-digest.py --no-build --target %s --feature platform-sha2 --bound "%s"\n' "$x86" "$bound"
-  printf 'Prehashdigest-arm\tpython3 scripts/check-prehash-digest.py --translations-only --target %s --feature platform-sha2 --bound "%s"\n' "$arm" "$bound"
+  printf 'NativeVerify-active\tpython3 scripts/check-native-verify-active.py --no-build --target %s --bound "%s"\n' "$x86" "$bound"
+  printf 'NativeVerify-fors\tpython3 scripts/check-native-verify-fors.py --no-build --target %s --bound "%s"\n' "$x86" "$bound"
+  printf 'NativeVerify-wots\tpython3 scripts/check-native-wots-recovery.py --no-build --target %s --bound "%s"\n' "$x86" "$bound"
+  printf 'Shakeopt-sort\tpython3 scripts/check-shake-wots-refill.py --sort-only --no-build --target %s --bound "%s"\n' "$x86" "$bound"
   printf 'Rcni\tpython3 scripts/check-rustcrypto-shani.py && echo "Rcni %s" >> "%s"\n' "$x86" "$bound"
   printf 'Rcavx\tpython3 scripts/check-rustcrypto-avx2.py && echo "Rcavx %s" >> "%s"\n' "$x86" "$bound"
   printf 'Rcdispatch\tpython3 scripts/check-x86-sha-dispatch.py --target %s && echo "Rcdispatch %s" >> "%s"\n' "$x86" "$x86" "$bound"

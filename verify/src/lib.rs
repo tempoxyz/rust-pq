@@ -5,11 +5,20 @@
 //! Each `verify`, `hash_slh_verify`, and `hash_slh_verify_prehashed` below is
 //! the function of the same name in the `slhdsa` crate, re-exported, not
 //! wrapped (`hash_slh_verify` and `hash_slh_verify_prehashed` are exported on
-//! x86-64). For every input it returns the verdict FIPS 205 defines and it
-//! does not panic. That is a Lean theorem about the Rust source.
-//! `scripts/check-verify.sh` checks the theorems against the source as
-//! compiled for Linux on x86-64 and on AArch64, and `proof/` lists what they
-//! rest on.
+//! x86-64). Within the Lean message-length bounds, each returns the verdict
+//! FIPS 205 defines and does not panic:
+//!
+//! - SHA-2 `verify`: `m.len() + 409 <= usize::MAX` and `m.len() + 409 < 2^61` (`Room m.len() 409`)
+//! - SHAKE `verify`: `ctx.len() <= 255` implies `2 + ctx.len() + m.len() <= usize::MAX` (`ContextFits`)
+//! - `hash_slh_verify`: `m.len() + 72 <= usize::MAX` and `< 2^61` for `PreHash::Sha256`,
+//!   `m.len() + 144 <= usize::MAX` for `PreHash::Sha512`, and unconditional for
+//!   `PreHash::Shake128` / `PreHash::Shake256` (`HashRoom`)
+//! - `hash_slh_verify_prehashed`: unconditional (any slice lengths)
+//!
+//! Each statement is a Lean theorem about the Rust source, recorded in
+//! `proof/<target>.txt`. `scripts/check-verify.sh` checks the theorems against
+//! the source as compiled for Linux on x86-64 and on AArch64, and `proof/`
+//! lists what they rest on.
 //!
 //! A verifier holds no secret, so this crate has no key generation, signing,
 //! caching or thread pool. Verifying many signatures is one call per

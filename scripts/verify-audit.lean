@@ -78,14 +78,44 @@ def link (env : Environment) (value : Expr) : Bool :=
 inductive Kind | fresh | extracted | model | support
   deriving BEq
 
-def kind (m : Option Name) : Kind :=
+/-- Extracted native SHAKE verifier modules checked by
+`scripts/check-native-verify-active.py`, `scripts/check-native-verify-fors.py`,
+and `scripts/check-native-wots-recovery.py`. -/
+def nativeVerifyExtracted (m : Name) (n : Name) : Bool :=
+  let s := n.toString
+  match m with
+  | `Cachepath.NativeVerify.ForsProgram =>
+    s.startsWith "slhdsa.NativeVerify.Fors.recover"
+  | `Cachepath.NativeVerify.ForsRecovery =>
+    n == `slhdsa.NativeVerify.Fors.dispatched
+  | `Cachepath.NativeVerify.WotsProgram =>
+    s.startsWith "slhdsa.NativeVerify.Wots.recover" ||
+      s.startsWith "slhdsa.NativeVerify.Wots.extract_lane"
+  | `Cachepath.NativeVerify.WotsDispatch =>
+    n == `slhdsa.NativeVerify.Wots.dispatch
+  | `Cachepath.NativeVerify.Active =>
+    n == `slhdsa.NativeVerify.fullActive
+  | `Cachepath.NativeVerify.WordsProgram =>
+    s.startsWith "slhdsa.NativeVerify.seed_words" ||
+      s.startsWith "slhdsa.NativeVerify.adrs_words"
+  | `Shakebatch.Available =>
+    n == `slhdsa.ShakeBatch.shake.batch.available
+  | `Shakebatch.Program =>
+    n == `slhdsa.ShakeBatch.shake.batch.word
+  | _ => false
+
+def kind (m : Option Name) (n : Name) : Kind :=
   match m with
   | none => .fresh
   | some m =>
     match m with
     | .str _ "Funs" | .str _ "Types" => .extracted
     | .str _ "FunsExternal" | .str _ "TypesExternal" => .model
-    | _ => .support
+    | _ =>
+      if nativeVerifyExtracted m n then
+        .extracted
+      else
+        .support
 
 def sorted (xs : Array String) : Array String := xs.qsort (· < ·)
 
@@ -97,14 +127,68 @@ def minor (env : Environment) (n : Name) (info : ConstantInfo) : Bool :=
     | .thmInfo _ | .ctorInfo _ | .recInfo _ => true
     | _ => false
 
+/-- Check that `dst` matches `src` under a consistent renaming of project constants
+(matching `PlatformProof.substitute` in `Armplatform/Replay.lean`). -/
+partial def matchExpr (env : Environment) (map : Std.HashMap Name Name) (src dst : Expr) :
+    Option (Std.HashMap Name Name) :=
+  match src.consumeMData, dst.consumeMData with
+  | .bvar i, .bvar j => if i == j then some map else none
+  | .fvar i, .fvar j => if i == j then some map else none
+  | .mvar i, .mvar j => if i == j then some map else none
+  | .sort u, .sort v => if u == v then some map else none
+  | .lit l1, .lit l2 => if l1 == l2 then some map else none
+  | .const s us, .const d vs =>
+    if us != vs then none
+    else match map.get? s with
+      | some prev => if prev == d then some map else none
+      | none => if s == d || (project env s && project env d) then some (map.insert s d) else none
+  | .app f1 a1, .app f2 a2 => do
+    let map ← matchExpr env map f1 f2
+    matchExpr env map a1 a2
+  | .lam _ t1 b1 _, .lam _ t2 b2 _ => do
+    let map ← matchExpr env map t1 t2
+    matchExpr env map b1 b2
+  | .forallE _ t1 b1 _, .forallE _ t2 b2 _ => do
+    let map ← matchExpr env map t1 t2
+    matchExpr env map b1 b2
+  | .letE _ t1 v1 b1 _, .letE _ t2 v2 b2 _ => do
+    let map ← matchExpr env map t1 t2
+    let map ← matchExpr env map v1 v2
+    matchExpr env map b1 b2
+  | .proj s i1 e1, .proj d i2 e2 => do
+    if i1 != i2 then none
+    let map ← match map.get? s with
+      | some prev => if prev == d then some map else none
+      | none => if s == d || (project env s && project env d) then some (map.insert s d) else none
+    matchExpr env map e1 e2
+  | _, _ => none
+
+def sameReplaySkeleton (env : Environment) (srcInfo dstInfo : ConstantInfo) : Bool :=
+  match srcInfo, dstInfo with
+  | .defnInfo s, .defnInfo d =>
+    s.levelParams == d.levelParams &&
+      match matchExpr env {} s.type d.type with
+      | some map => (matchExpr env map s.value d.value).isSome
+      | none => false
+  | _, _ => false
+
 /-- The translated definition that `n` was rebuilt from, if `n` is such a copy:
-`Armplatform/Replay.lean` names the copy of `a.b` under `D` as `D.a.b`. -/
-def origin (env : Environment) (n : Name) : Option Name :=
-  match n.components with
-  | _ :: rest@(_ :: _) =>
-    let source := rest.foldl (· ++ ·) Name.anonymous
-    if env.contains source && project env source && (home env source).isSome then some source else none
-  | _ => none
+`Armplatform/Replay.lean` names the copy of `a.b` under `D` as `D.a.b` and only
+renames project constants inside its type and body. -/
+partial def origin (env : Environment) (n : Name) : Option Name := do
+  let dstInfo ← env.find? n
+  let rec go : List Name → Option Name
+    | _ :: rest@(_ :: _) =>
+      let candidate := rest.foldl (· ++ ·) Name.anonymous
+      match env.find? candidate with
+      | some srcInfo =>
+        if project env candidate && (home env candidate).isSome && sameReplaySkeleton env srcInfo dstInfo then
+          some ((origin env candidate).getD candidate)
+        else
+          go rest
+      | none => go rest
+    | _ => none
+  go n.components
 
 def report (entries statements : Array Name) : CoreM Unit := do
   let env ← getEnv
@@ -126,7 +210,7 @@ def report (entries statements : Array Name) : CoreM Unit := do
     unless program.contains n do
       if let some m := m then lines := lines.push s!"specification {m}"
       continue
-    match kind m with
+    match kind m n with
     | .fresh => fresh := fresh + 1
     | .extracted =>
       lines := lines.push s!"extracted {m.get!}"
@@ -134,7 +218,7 @@ def report (entries statements : Array Name) : CoreM Unit := do
     | .support =>
       if minor env n info || info matches .opaqueInfo _ then continue
       let from? := origin env n
-      match from?.map (fun source => kind (home env source)) with
+      match from?.map (fun source => kind (home env source) source) with
       | some .extracted =>
         lines := lines.push s!"extracted {(home env from?.get!).get!}"
         lines := lines.push s!"translated {(home env from?.get!).get!} {from?.get!}"

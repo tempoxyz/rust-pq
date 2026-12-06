@@ -5,6 +5,7 @@ Machine code of `slhdsa::shake256::permute` in the pinned harness ELF (generated
 -/
 import Harness.Text
 import KeccakBin.Data
+import Harness.Layout
 
 namespace Harness.Permute.Code
 open Arm64 ProofLib.ProgramReflection ProofLib.GenDecodes
@@ -61,5 +62,16 @@ theorem permuteProg_hasCode : permuteProg.hasCode 0x2258fc#64 permuteWords :=
 set_option maxRecDepth 4000000 in
 theorem rcTable_eq_elf : (Harness.elfBytes.drop 0xa28).take 192 = KeccakBin.Data.rcBytes := by
   rfl_kernel
+
+/-! ## Position-independent constants (regenerated with the words) -/
+
+/-- The data addresses the code forms from its own pc, as `Layout` fields:
+  adr x10 at +0x264;
+in the form the stepper produces them. -/
+def permuteRel (base : BitVec 64) (L : Harness.Layout) : Prop :=
+  base - 0x24ed4#64 = L.rc
+
+theorem permuteRel_harness : permuteRel 0x2258fc#64 Harness.Layout.harness := by
+  unfold permuteRel; decide
 
 end Harness.Permute.Code

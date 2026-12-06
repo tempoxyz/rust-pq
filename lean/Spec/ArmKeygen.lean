@@ -163,13 +163,22 @@ def step (c : Config) (s : State) (w : Nat) (regions : Option Regions := none) :
     let ld := w/2^22%2 == 1
     let mode := mask 0xff800000
     let a ← baseVal s n
-    if mode == 0xa9000000 || mode == 0xad000000 || mode == 0x29000000 then
-      let k : Nat := if mode == 0xa9000000 then 8 else if mode == 0xad000000 then 16 else 4
+    -- Signed-offset pairs, and pre-indexed pairs that write the address back.
+    let pre := [0xa9800000,0xad800000,0x29800000].contains mode
+    let pair := if pre then mode-0x800000 else mode
+    if pair == 0xa9000000 || pair == 0xad000000 || pair == 0x29000000 then
+      let k : Nat := if pair == 0xa9000000 then 8 else if pair == 0xad000000 then 16 else 4
       let a := addr a (k * signExt (w/2^15%128) 7)
       let r := w/1024%32
       guard (!ld || d != r)
+      guard (!pre || (n != d && n != r) || k == 16)
       let s ← transfer c s ld (k==16) d a k regions
-      transfer c s ld (k==16) r (a+k) k regions
+      let s ← transfer c s ld (k==16) r (a+k) k regions
+      if !pre then return s
+      if n == 31 then
+        guard (stack-2048 ≤ a && a ≤ stack && a%16 == 0)
+        return {s with sp := a}
+      return put s n (num a)
     else
       let mode := mask 0xff800c00
       let kind := mask 0xff800000
@@ -239,6 +248,18 @@ def relocated (template : List Nat) (actual : List (Nat × Nat)) (uses : List (N
     let (pc,a) ← actual[p]?
     guard (w/32%32 == a%32)
     return (← adrpPage pc a) + (← pageOffset w)
+
+/-- Message-ring words of an inline seed whose ring is at SP+r with pointer Xd:
+    STP Q0,Q1,[SP,#r]; STP Q1,Q1,[SP,#r+32]; ADD Xd,SP,#r. -/
+def ringWords (r d : Nat) : List Nat :=
+  [0xad0007e0 + r/16*2^15, 0xad0007e1 + (r+32)/16*2^15, 0x910003e0 + d + r*2^10]
+
+/-- Ring offset of an `ADD Xd,SP,#r` ring pointer, when it suits `ringWords`. -/
+def ringOffset (d w : Nat) : Option Nat := do
+  guard (w &&& 0xffc003ff == 0x910003e0 + d)
+  let r := w/1024%4096
+  guard (r%16 == 0 && r+32 < 1024)
+  return r
 
 /-- IV (EFGH, ABCD) and round-table loads of the inline seed templates, as
     `(use, ADRP)` word indices. -/

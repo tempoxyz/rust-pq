@@ -144,6 +144,57 @@ structure CertifiedComparison (n : Nat) where
     some (if LinkedArm.RootComparison.byteSlice m (lhs s) n =
       LinkedArm.RootComparison.byteSlice m (rhs m s) n then 1 else 0)
 
+/-- LDR Xt,[SP,#8k]. -/
+def ldrSp (t k : Nat) : Nat := 0xf94003e0 + t + k*2^10
+
+/-- The slot `k` of an `LDR Xt,[SP,#8k]` word, for the slots `savedCompare` admits. -/
+def ldrSpSlot (t w : Nat) : Option Nat :=
+  (List.range 64).find? (fun k => ldrSp t k == w)
+
+theorem ldrSp_decode : ∀ t, t < 31 → ∀ k, k < 64 →
+    (ldrSp t k &&& 0xffc00000 == 0xa9400000) = false ∧ (ldrSp t k &&& 0xffc00000 == 0xf9400000) = true ∧
+    ldrSp t k % 32 = t ∧ ldrSp t k / 32 % 32 = 31 ∧ ldrSp t k / 1024 % 4096 = k := by decide
+
+theorem ldrSp_step (mem : LinkedArm.RootComparison.Memory) (s : LinkedArm.RootComparison.State)
+    {t k : Nat} (ht : t < 31) (hk : k < 64) :
+    LinkedArm.RootComparison.step mem s (ldrSp t k) =
+      some (LinkedArm.RootComparison.write s t (mem (s.sp + BitVec.ofNat 64 (8*k)))) := by
+  obtain ⟨h1,h2,h3,h4,h5⟩ := ldrSp_decode t ht k hk
+  simp only [LinkedArm.RootComparison.step, h1, h2, h3, h4, h5, Bool.false_eq_true, ↓reduceIte,
+    LinkedArm.RootComparison.base]
+  rfl
+
+/-- SHA2-128 comparison of a 16-byte root, loaded by `first` into X9,X8, against two
+public-root words saved at SP+8a and SP+8b. -/
+def savedCompare (first a b : Nat) : List Nat :=
+  [first, ldrSp 10 a, 0xeb0a013f, ldrSp 9 b, 0xfa490100, 0x1a9f17e0]
+
+/-- Root at X29-160 (LDP X9,X8,[X29,#-160]). -/
+theorem compareSavedFrame (a b : Nat) (ha : a < 64) (hb : b < 64)
+    (m : LinkedArm.RootComparison.ByteMemory) (s : LinkedArm.RootComparison.State) :
+    LinkedArm.RootComparison.verdict (savedCompare 0xa97623a9 a b) (LinkedArm.RootComparison.load64 m) s =
+      some (if LinkedArm.RootComparison.byteSlice m (s.regs 29 - 160) 16 =
+        LinkedArm.RootComparison.byteSlice m (s.sp + BitVec.ofNat 64 (8*a)) 8 ++
+          LinkedArm.RootComparison.byteSlice m (s.sp + BitVec.ofNat 64 (8*b)) 8 then 1 else 0) := by
+  simp only [savedCompare, LinkedArm.RootComparison.verdict, List.foldlM,
+    ldrSp_step _ _ (by decide : 10 < 31) ha, ldrSp_step _ _ (by decide : 9 < 31) hb]
+  simp [LinkedArm.RootComparison.step, LinkedArm.RootComparison.base, LinkedArm.RootComparison.operand,
+    LinkedArm.RootComparison.write, LinkedArm.RootComparison.load64_eq, LinkedArm.RootComparison.byteSlice,
+    List.range_succ, Bool.and_eq_true, and_assoc, BitVec.sub_eq_add_neg, BitVec.add_assoc]
+
+/-- Root at SP+160 (LDP X9,X8,[SP,#160]). -/
+theorem compareSavedStack (a b : Nat) (ha : a < 64) (hb : b < 64)
+    (m : LinkedArm.RootComparison.ByteMemory) (s : LinkedArm.RootComparison.State) :
+    LinkedArm.RootComparison.verdict (savedCompare 0xa94a23e9 a b) (LinkedArm.RootComparison.load64 m) s =
+      some (if LinkedArm.RootComparison.byteSlice m (s.sp + 160) 16 =
+        LinkedArm.RootComparison.byteSlice m (s.sp + BitVec.ofNat 64 (8*a)) 8 ++
+          LinkedArm.RootComparison.byteSlice m (s.sp + BitVec.ofNat 64 (8*b)) 8 then 1 else 0) := by
+  simp only [savedCompare, LinkedArm.RootComparison.verdict, List.foldlM,
+    ldrSp_step _ _ (by decide : 10 < 31) ha, ldrSp_step _ _ (by decide : 9 < 31) hb]
+  simp [LinkedArm.RootComparison.step, LinkedArm.RootComparison.base, LinkedArm.RootComparison.operand,
+    LinkedArm.RootComparison.write, LinkedArm.RootComparison.load64_eq, LinkedArm.RootComparison.byteSlice,
+    List.range_succ, Bool.and_eq_true, and_assoc, BitVec.sub_eq_add_neg, BitVec.add_assoc]
+
 def cmp16 : CertifiedComparison 16 :=
   ⟨compareWords,fun s => s.regs 29-160,fun _ s => s.sp+64,compareBytes⟩
 def cmp24 : CertifiedComparison 24 :=
@@ -199,7 +250,8 @@ def tick (im : Image) (c : Control) : Option Control := do
     let seq := if im.p.n == 24 then cmp24.words else cmp32.words
     guard ((← (List.range seq.length).mapM (fun j => code im (pc+4*j))) == seq && c.layers == im.p.d)
     let pkRoot ← natVal (← read s.m (s.sp+8) 8)
-    guard (cellBuffer s (s.sp+32) (root im.p.n c.layers) && cellBuffer s pkRoot (ArmKeygen.block im.p.n 2))
+    guard (cellBuffer s (s.sp+32) (root im.p.n c.layers) && (cellBuffer s pkRoot (ArmKeygen.block im.p.n 2) ||
+      pkRoot == base+im.p.n && has s pkRoot (ArmKeygen.block im.p.n 2)))
     let next := (List.range 8).foldl (fun t j => put t (8+j) (unknown (9008+j) 2)) next
     return {c with machine := {put next 0 verdict with pc := pc+4*seq.length},
                    actions := c.actions ++ [.compare], flags := none}
@@ -210,6 +262,15 @@ def tick (im : Image) (c : Control) : Option Control := do
     -- All comparison temporaries/flags are forgotten except the output W0.
     let next := [8,9,10,11].foldl (fun t r => put t r (unknown (9000+r) 2)) next
     return {c with machine := {put next 0 verdict with pc := pc+20}, actions := c.actions ++ [.compare], flags := none}
+  if im.p.n == 16 && w == 0xa94a23e9 then
+    let pk := ArmKeygen.block 16 2
+    let lo ← ldrSpSlot 10 (← code im (pc+4))
+    let hi ← ldrSpSlot 9 (← code im (pc+12))
+    guard ((← (List.range 6).mapM (fun j => code im (pc+4*j))) == savedCompare w lo hi &&
+      c.layers == im.p.d && cellBuffer s (s.sp+160) (root 16 c.layers) &&
+      cellBuffer s (s.sp+8*lo) (pk.take 2) && cellBuffer s (s.sp+8*hi) (pk.drop 2))
+    let next := [8,9,10].foldl (fun t r => put t r (unknown (9000+r) 2)) next
+    return {c with machine := {put next 0 verdict with pc := pc+24}, actions := c.actions ++ [.compare], flags := none}
   if mask 0xff000010 == 0x54000000 then
     let (zero,carry) ← c.flags
     let cond ← match w%16 with

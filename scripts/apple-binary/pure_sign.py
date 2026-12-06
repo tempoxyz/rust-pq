@@ -492,13 +492,19 @@ def paths(
 
 
 def verify(image, path):
-    frame_pc, words = image.function(b"12with_context", b"6slhdsa5shake3slh")
     callees = {
         memcpy_address(image, path): "memcpy",
         symbol(image, b"5alloc7raw_vec", b"6RawVechE8grow_oneB7_"): "grow",
         symbol(image, b"7reserve21do_reserve_and_handle", b"6slhdsa"): "reserve",
     }
-    frame_paths = paths(image, path, frame_pc, words, callees, "frame")
+    # `with_context` is compiled once per module that includes slh.rs. Each copy is
+    # checked on its own and must give the same framing paths.
+    frames = {}
+    for module in (b"6slhdsa5shake3slh", b"6slhdsa3slh"):
+        frame_pc, words = image.function(b"12with_context", module)
+        frames[module] = (frame_pc, paths(image, path, frame_pc, words, callees, "frame"))
+    frame_paths = frames[b"6slhdsa5shake3slh"][1]
+    require(frames[b"6slhdsa3slh"][1] == frame_paths, "framer copies differ")
     free = symbol(image, b"___rustc", b"___rust_dealloc")
     checked_dispatchers = set()
     for family in ("shake", "sha2"):
@@ -511,6 +517,7 @@ def verify(image, path):
                 + mono
             )
             core_pc, _ = image.function(core, b"6slhdsa")
+            frame_pc = frames[b"6slhdsa5shake3slh" if shake else b"6slhdsa3slh"][0]
             calls = {frame_pc: "frame", core_pc: "sign", free: "free"}
             dispatcher, dispatch_words = image.function(
                 (b"6slhdsa5shake" if shake else b"6slhdsa") + b"3slh8slh_sign" + mono,

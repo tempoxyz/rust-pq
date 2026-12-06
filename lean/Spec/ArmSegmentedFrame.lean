@@ -192,13 +192,15 @@ def atDigest (im : Image) : Option (State × Frame) := do
     pref+l.n+2+255 ≤ stack && (← read s pref l.n) == bytes l.n .random &&
     (← read s (pref+l.n) 2) == [.lit 0,.ctxSize 0])
   let t ← window im (cutpoint l.n s (im.entry+4*im.innerStart)) im.innerStart im.innerEnd im.continued
-  guard (g t 0 == lit (s.sp+l.inner) && g t 1 == lit (s.sp+l.state) &&
-    g t 2 == lit (if l.n == 16 then 64 else 128) && g t 3 == lit pref &&
-    g t 4 == bytes 8 (.prefixSize (l.n+2)) && g t 5 == lit msg && g t 6 == bytes 8 .msgSize)
+  -- continued(state, block, prefix, msg) under the Rust ABI, returning the inner hash in X8's slot.
+  guard (g t 8 == lit (s.sp+l.inner) && g t 0 == lit (s.sp+l.state) &&
+    g t 1 == lit (if l.n == 16 then 64 else 128) && g t 2 == lit pref &&
+    g t 3 == bytes 8 (.prefixSize (l.n+2)) && g t 4 == lit msg && g t 5 == bytes 8 .msgSize)
   let u ← window im (cutpoint l.n t (im.entry+4*im.digestStart)) im.digestStart im.digestEnd im.digest
-  guard (g u 0 == lit (s.sp+l.vec) && g u 1 == lit im.p.m && g u 2 == lit (s.sp+l.outer) &&
-    g u 3 == lit (key+2*l.n) && g u 4 == lit (key+3*l.n) && g u 5 == lit ctx &&
-    g u 6 == bytes 8 .ctxSize && g u 7 == lit msg && (← read u s.sp 8) == bytes 8 .msgSize)
+  -- digest(p, R, PK.seed, PK.root, ctx, msg) under the Rust ABI, returning the digest Vec in X8's slot.
+  guard (g u 8 == lit (s.sp+l.vec) && g u 0 == lit im.param && g u 1 == lit (s.sp+l.outer) &&
+    g u 2 == lit (key+2*l.n) && g u 3 == lit (key+3*l.n) && g u 4 == lit ctx &&
+    g u 5 == bytes 8 .ctxSize && g u 6 == lit msg && g u 7 == bytes 8 .msgSize)
   return (u,⟨[.random,.zero,.size,.context,.message],[.zero,.size,.context,.message]⟩)
 
 def checked (im : Image) : Option Frame := (atDigest im).map Prod.snd

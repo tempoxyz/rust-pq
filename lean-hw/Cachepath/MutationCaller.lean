@@ -50,14 +50,16 @@ def cache.TopTreeCache.lookup_or_populate_d2
                   cache.mutation.pop alloc.alloc.Global self.layer_d2
                 ok v1
               else ok self.layer_d2
+            let s1 := alloc.vec.Vec.deref nodes
+            let root ← cache.tree_root s1
             let v1 ←
-              cache.mutation.insert v 0#usize ({ tree_index := tree_d2, nodes }
-                : cache.LayerD2Entry N)
+              cache.mutation.insert v 0#usize
+                ({ tree_index := tree_d2, nodes, root } : cache.LayerD2Entry N)
             let lde ←
               alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
                 (cache.LayerD2Entry N)) v1 0#usize
-            let s1 := alloc.vec.Vec.deref lde.nodes
-            ok (some s1, { self with family := hf, layer_d2 := v1 })
+            let s2 := alloc.vec.Vec.deref lde.nodes
+            ok (some s2, { self with family := hf, layer_d2 := v1 })
       | some pos =>
         if pos != 0#usize
         then
@@ -119,14 +121,16 @@ def cache.TopTreeCache.lookup_or_populate_d2
                 cache.mutation.pop alloc.alloc.Global self.layer_d2
               ok v1
             else ok self.layer_d2
+          let s1 := alloc.vec.Vec.deref nodes
+          let root ← cache.tree_root s1
           let v1 ←
-            cache.mutation.insert v 0#usize ({ tree_index := tree_d2, nodes } :
-              cache.LayerD2Entry N)
+            cache.mutation.insert v 0#usize
+              ({ tree_index := tree_d2, nodes, root } : cache.LayerD2Entry N)
           let lde ←
             alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
               (cache.LayerD2Entry N)) v1 0#usize
-          let s1 := alloc.vec.Vec.deref lde.nodes
-          ok (some s1, { self with family := hf, layer_d2 := v1 })
+          let s2 := alloc.vec.Vec.deref lde.nodes
+          ok (some s2, { self with family := hf, layer_d2 := v1 })
     | some pos =>
       if pos != 0#usize
       then

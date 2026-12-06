@@ -39,9 +39,9 @@ private theorem fill {N : Usize} [b : Builders N] (p : Spec.Params)
         step as ⟨l,hl⟩
         step with kernel hp l it.start secret pub hh as ⟨ns,sz,ok⟩
         exact ⟨sz,by simpa [hl,hd] using ok⟩
-      have push (ns : alloc.vec.Vec (Array U8 N)) (sz : ns.length = treeSize p.hp)
+      have push (ns : alloc.vec.Vec (Array U8 N)) (root : Array U8 N) (sz : ns.length = treeSize p.hp)
           (ok : Built ns.deref p (bytes secret.val) (bytes pub.val) (layerAdrs (p.d-2) it.start.val)) :
-          alloc.vec.Vec.push es (⟨it.start,ns⟩ : CacheopsRust.cache.LayerD2Entry N) ⦃ es' =>
+          alloc.vec.Vec.push es (⟨it.start,ns,root⟩ : CacheopsRust.cache.LayerD2Entry N) ⦃ es' =>
             Prefix p (bytes secret.val) (bytes pub.val) es' it'.start.val ⦄ := by
         step as ⟨es',stored⟩
         constructor
@@ -57,15 +57,23 @@ private theorem fill {N : Usize} [b : Builders N] (p : Spec.Params)
         have h := build b.sha2 (sha hf)
         rw [hf] at h
         obtain ⟨⟨f,ns⟩,run,he,sz,ok⟩ := spec_imp_exists h
-        obtain ⟨es',w,pref⟩ := spec_imp_exists (push ns sz ok)
-        simp only [run,bind_ok,uncurry,w,WP.spec_ok]
+        have hpos : 0 < (alloc.vec.Vec.deref ns).length := by
+          rw [vec_deref_length, sz]; exact treeSize_pos p.hp
+        obtain ⟨root,rootEq,_⟩ := spec_imp_exists (slhdsa.cache.root (alloc.vec.Vec.deref ns) hpos)
+        have rootEq' : cache.tree_root (alloc.vec.Vec.deref ns) = .ok root := rootEq
+        obtain ⟨es',w,pref⟩ := spec_imp_exists (push ns root sz ok)
+        simp only [run,bind_ok,uncurry,rootEq',w,WP.spec_ok]
         exact ⟨last.trans stop,by omega,by cases self; simp_all,pref,by omega⟩
       | Shake =>
         have h := build b.shake (shake hf)
         rw [hf] at h
         obtain ⟨⟨f,ns⟩,run,he,sz,ok⟩ := spec_imp_exists h
-        obtain ⟨es',w,pref⟩ := spec_imp_exists (push ns sz ok)
-        simp only [run,bind_ok,uncurry,w,WP.spec_ok]
+        have hpos : 0 < (alloc.vec.Vec.deref ns).length := by
+          rw [vec_deref_length, sz]; exact treeSize_pos p.hp
+        obtain ⟨root,rootEq,_⟩ := spec_imp_exists (slhdsa.cache.root (alloc.vec.Vec.deref ns) hpos)
+        have rootEq' : cache.tree_root (alloc.vec.Vec.deref ns) = .ok root := rootEq
+        obtain ⟨es',w,pref⟩ := spec_imp_exists (push ns root sz ok)
+        simp only [run,bind_ok,uncurry,rootEq',w,WP.spec_ok]
         exact ⟨last.trans stop,by omega,by cases self; simp_all,pref,by omega⟩
     · step with core.iter.range.IteratorRange.next_UScalar_none_spec
         (partialOrdInst := core.cmp.PartialOrdU64) (fun _ _ => rfl) it (by rw [stop]; omega)

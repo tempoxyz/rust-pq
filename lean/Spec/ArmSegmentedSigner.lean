@@ -37,6 +37,12 @@ def asCells (n : Nat) (v : ArmSegmentedFrame.Value) : Option Cells := do
   guard (v.length%4 == 0)
   (List.range (v.length/4)).mapM fun j => cell n ((v.drop (4*j)).take 4)
 
+/-- The page the inner cutpoint's ADRP at offset `k` forms. The narrow seed block reads
+the IV through the two such pages left in X27 and X28. -/
+def tablePage (f : ArmSegmentedFrame.Image) (k : Nat) : Option Nat :=
+  let i := f.copyEnd+1+k
+  adrpPage (f.entry+4*i) (f.words[i]!)
+
 /-- Only these live slots pass through the SHA cutpoints. In particular, no
     capacity, output bytes, address or digest coordinates are imported from the
     contracts. The digest vector is created with the checked callee ABI. -/
@@ -62,17 +68,17 @@ def postDigest (im : Image) (u : ArmSegmentedFrame.State) : Option Control := do
   for (a,k) in [(stack-saved,saved),(u.sp+8,8),(u.sp+skSlot,n),(u.sp+pkSlot,n)] do
     let bs ← ArmSegmentedFrame.read u a k
     m := write m a (← asCells n bs)
-  -- R is the HMAC result in the checked x2 input slot of message::digest.
-  let rSlot ← ArmSegmentedFrame.natV (ArmSegmentedFrame.g u 2)
+  -- R is the HMAC result in the checked X1 input slot of message::digest.
+  let rSlot ← ArmSegmentedFrame.natV (ArmSegmentedFrame.g u 1)
   guard (rSlot == u.sp+l.outer && stackOK s rSlot n)
   m := write m rSlot (randomizer n)
   if n == 16 then
     -- HMAC code also spills the real SHA-256 IV for the narrow seed block.
     let h := SHA256.H0.map BitVec.toNat
     m := write m (u.sp+48) (h.take 4 ++ h.drop 4)
-    s := put (put s 27 (num 0x1000d5000)) 28 (num 0x1000d5000)
+    s := put (put s 27 (num (← tablePage f 7))) 28 (num (← tablePage f 9))
   s := {s with m}
-  let dst ← ArmSegmentedFrame.natV (ArmSegmentedFrame.g u 0)
+  let dst ← ArmSegmentedFrame.natV (ArmSegmentedFrame.g u 8)
   let c : Control := {machine := put s 8 (num dst), crypto := sha2Schedule.take 2}
   let c ← newVec c digestID p.m 1
   return {c with machine := {clobber c.machine 960 with pc := u.pc+4}}
@@ -117,18 +123,29 @@ def narrowSeedWords : List Nat := [
   0x4ea01c02, 0x5e282822, 0x5100052d, 0xd27f018e, 0x3cee7901, 0x924005ad, 0x3ced7903, 0x5e036022,
   0x3cac7902, 0x17ffffe7, 0x3dc3d381, 0x4ea18400, 0x3dc3cf61, 0x4ea18481]
 
+/-- Narrow seed words: the round-table ADRP at word 4, IV loads through X28 and X27 at words
+34 and 36. -/
+def seedUses : List (Nat × Nat) := [(5,4)]
+
 def seedBlock (im : Image) (c : Control) : Option Control := do
-  let .inlined start words iv rounds _ := im.seed | none
+  let .inlined start words iv rounds (ivAt,kAt) := im.seed | none
   let s := c.machine
   let f := im.frame
   let h := SHA256.H0.map BitVec.toNat
   let j := (start-f.entry)/4
-  guard (f.p.n == 16 && s.pc == 0x10006e2a0 && s.pc == start && !s.seeded &&
-    c.coord && c.crypto == sha2Schedule.take 2 && words == narrowSeedWords &&
+  let ivLoad := fun i base => do
+    let w ← words[i]?
+    guard (w &&& 0xffc003ff == narrowSeedWords[i]! &&& 0xffc003ff)
+    return (← arg s base) + (← pageOffset w)
+  let template := (narrowSeedWords.set 34 words[34]!).set 36 words[36]!
+  let actual := words.zipIdx.map fun (w,i) => (start+4*i,w)
+  guard (f.p.n == 16 && s.pc == start && !s.seeded &&
+    c.coord && c.crypto == sha2Schedule.take 2 &&
+    relocated template actual seedUses == some [kAt] &&
+    (← ivLoad 34 28) == ivAt+16 && (← ivLoad 36 27) == ivAt &&
     (f.words.extract j (j+words.length)).toList == words && iv == h.drop 4 ++ h.take 4 &&
     rounds == SHA256.K.map BitVec.toNat && q s 5 == h.take 4 && q s 4 == h.drop 4 &&
-    q s 0 == ArmKeygen.block 16 2 && (← arg s 9) == 0 &&
-    (← arg s 27) == 0x1000d5000 && (← arg s 28) == 0x1000d5000)
+    q s 0 == ArmKeygen.block 16 2 && (← arg s 9) == 0)
   let ring := s.sp+192
   guard (stackOK s ring 64)
   let regs := (List.range 6).foldl (fun t i => t.insert (8+i) (unknown (1700+i) 2)) s.g

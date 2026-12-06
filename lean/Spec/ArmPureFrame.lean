@@ -17,6 +17,17 @@ structure Image where
   reserve : Nat
   copy : Nat
 
+/-- `words` at `entry` is `im`'s code moved to another address: every word is equal,
+except B and BL, which must reach the same absolute target. -/
+def copyOf (im : Image) (entry : Nat) (words : Array Nat) : Bool :=
+  let target := fun (pc w : Nat) => addr pc (4*signExt (w%2^26) 26)
+  words.size == im.words.size && entry%4 == 0 &&
+    (List.range words.size).all fun j =>
+      let w := words[j]!
+      let v := im.words[j]!
+      w == v || (w &&& 0x7c000000 == 0x14000000 && w/2^31 == v/2^31 && v &&& 0x7c000000 == 0x14000000 &&
+        target (entry+4*j) w == target (im.entry+4*j) v)
+
 inductive Piece | domain | length | context | message deriving BEq, DecidableEq, Repr
 structure Choices where
   firstOne : Bool

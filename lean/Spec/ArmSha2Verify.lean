@@ -33,18 +33,19 @@ def seedPrefix (im : Image) (c : Control) : Option Control := do
   let actual ← (List.range 42).mapM (fun i => do
     let a := s.pc+4*mapIndex i
     return (a, ← ArmVerifyBody.code im.core a))
-  let changes : List (Nat × Nat) := [(2,0xad0507e0),(3,0xad0607e1),(8,0x910283eb),(20,0x54000280)]
+  let ring ← ringOffset 11 (← actual[8]?).2
+  let changes : List (Nat × Nat) := ((ringWords ring 11).zip [2,3,8]).map (fun (w,j) => (j,w)) ++ [(20,0x54000280)]
   let template := inlineWords.zipIdx.map (fun (w,i) => (changes.lookup i).getD w)
   let (iv,k) := im.tables
   guard ((← relocated template actual seedRelocations) == [iv,iv+16,k,iv+16,iv])
   let regs := (List.range 9).foldl (fun t i => t.insert (8+i) (unknown (512+i) 2)) s.g
   let simd := (List.range 6).foldl (fun t i => t.insert i (unknown (576+i) 4)) s.q
   let digest := ArmKeygen.block 32 4
-  guard (frame s (s.sp+160) 64)
+  guard (frame s (s.sp+ring) 64)
   let result := { s with
     g := regs,
     q := (simd.insert 1 (digest.take 4)).insert 0 (digest.drop 4),
-    m := write s.m (s.sp+160) (unknown 611 16), pc := s.pc+176, seeded := true}
+    m := write s.m (s.sp+ring) (unknown 611 16), pc := s.pc+176, seeded := true}
   return {c with flags := none, machine := result}
 
 def expected (p : Params) := [.hash,.fors] ++ (List.range p.d).map Action.layer ++ [.compare]

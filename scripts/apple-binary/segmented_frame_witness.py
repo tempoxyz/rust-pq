@@ -8,8 +8,22 @@ import tempfile
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-from image import Image, require, sign_extend
+from image import Image, adrp_page, page_offset, require, sign_extend
 from pure_sign import memcpy_address, symbol
+
+
+def table_loads(pc, words, segments):
+    """Addresses formed by the ADRP-relative constant loads of the cutpoint segments, in order."""
+    pages = {}
+    addresses = []
+    for a, b in segments:
+        for i in range(a, b):
+            w = words[i]
+            if w & 0x9F000000 == 0x90000000:
+                pages[w & 31] = adrp_page(pc + 4 * i, w)
+            elif w & 0xFFC00000 in (0x3DC00000, 0x91000000) and (w >> 5 & 31) in pages:
+                addresses.append(pages[w >> 5 & 31] + page_offset(w))
+    return addresses
 
 
 def certificate(image, snapshot):
@@ -71,12 +85,18 @@ def certificate(image, snapshot):
             ("ht", b"2ht7ht_sign"),
         ):
             hooks[op] = image.function(tag + suffix, b"6slhdsa")[0]
+        loads = table_loads(pc, words, [(copy + 1, inner - 7), (inner + 1, hm - 9)])
+        iv_at, k_at, pad_at = loads[0], loads[2 if n == 16 else 4], loads[-2]
         if n == 16:
-            j = words.index(0x6E200800, hm)
+            j = seed_at = words.index(0x6E200800, hm)
             end = words.index(0x6F00E402, j)
-            iv = list(struct.unpack("<8I", image.read(b"__const", 0x1000D5F30, 32)))
-            ks = list(struct.unpack("<64I", image.read(b"__const", 0x1000DC470, 256)))
-            seed = f".inlined 0x{pc + 4 * j:x} {list(words[j:end])} {iv} {ks}"
+            seed_k = adrp_page(pc + 4 * (j + 4), words[j + 4]) + page_offset(words[j + 5])
+            iv = list(struct.unpack("<8I", image.read(b"__const", iv_at, 32)))
+            ks = list(struct.unpack("<64I", image.read(b"__const", seed_k, 256)))
+            seed = (
+                f".inlined 0x{pc + 4 * j:x} {list(words[j:end])} {iv} {ks} "
+                f"(0x{iv_at:x},0x{seed_k:x})"
+            )
         else:
             hooks["seed"] = image.function(b"4hash8seed_ctx" + suffix, b"6slhdsa")[0]
             seed = f".external 0x{hooks['seed']:x}"
@@ -95,11 +115,12 @@ def certificate(image, snapshot):
                 )
             )
 
-        iv0 = const(0x1000D5F30 if n == 16 else 0x1000D5220, 8)
-        k0 = const(0x1000DCAF0 if n == 16 else 0x1000DCBF0, 64 if n == 16 else 80)
-        pad = const(0x1000D5F60 if n == 16 else 0x1000D5F80, 8 if n == 16 else 4)
+        iv0 = const(iv_at, 8)
+        k0 = const(k_at, 64 if n == 16 else 80)
+        pad = const(pad_at, 8 if n == 16 else 4)
         lines.append(
-            f"def literals{n} : Spec.ArmSegmentedSigner.Literals := ⟨{iv0},{k0},{pad}⟩"
+            f"def literals{n} : Spec.ArmSegmentedSigner.Literals := "
+            f"⟨{iv0},{k0},{pad},0x{iv_at:x},0x{k_at:x},0x{pad_at:x}⟩"
         )
         for variant in "sf":
             name = f"sha2_{8 * n}{variant}"
@@ -128,28 +149,40 @@ def certificate(image, snapshot):
                 "some Spec.ArmSegmentedSigner.expected := by fin_cases i <;> decide +kernel",
             ]
             if variant == "s":
-                controls = {
-                    16: [(0x390343FF, 0x390343F4), (0x91004A84, 0x91004684)],
-                    24: [(0x3904E7F5, 0x3904E7FF), (0xF94037E5, 0xF9403BE5)],
-                    32: [(0x91018304, 0x91010304), (0xF90003F9, 0xF90003F7)],
-                }[n]
-                full_controls = {
-                    16: [(61, 0x4F01E6C1), (286, 0x5E282822 ^ 32)],
-                    24: [(331, 0xA9102BF8), (379, 0xF94067EA), (430, 0x9101C3FF)],
-                    32: [(269, 0xAA1803E5), (390, 0xF9000528)],
-                }[n]
+                def find(lo, hi, mask, value):
+                    (i,) = [i for i in range(lo, hi) if words[i] & mask == value]
+                    return i
+
+                # Frame: the prefix argument of `continued`, the R argument of `digest`.
+                controls = [
+                    find(inner - 7, inner, 0xFFC003FF, 0x910003E2),
+                    find(hm - 9, hm, 0xFFC003FF, 0x910003E1),
+                ]
+                for k in controls:
+                    lines.append(
+                        f"theorem reject_{n}_{k} : checked {{ {name} with words := words{n}.set! "
+                        f"{k} 0x{words[k] + (8 << 10):08x} }} = none := by decide +kernel"
+                    )
+                # Signer: the paired tree/type store, the FORS call target and, for
+                # SHA2-128, one seed-schedule instruction.
+                store = {16: 0xA90A2FF8, 24: 0xA9102BF9, 32: 0xA9112BF9}[n]
+                (fors_call,) = [
+                    i
+                    for i in range(hm + 1, len(words))
+                    if words[i] >> 26 == 0x25
+                    and pc + 4 * i + 4 * sign_extend(words[i] % 2**26, 26) == hooks["fors"]
+                ]
+                full_controls = [
+                    (words.index(store, hm), store ^ (1 << 10)),
+                    (fors_call, words[fors_call] + 1),
+                ]
+                if n == 16:
+                    full_controls.append((seed_at + 25, words[seed_at + 25] ^ 32))
                 for index, wrong in full_controls:
-                    require(words[index] != wrong, "unchanged segmented mutation")
                     lines.append(
                         f"theorem reject_tail_{n}_{index} : Spec.ArmSegmentedSigner.run "
                         f"{{ full_{name} with frame := {{ {name} with words := words{n}.set! {index} 0x{wrong:08x} }} }} 0 "
                         " = none := by decide +kernel"
-                    )
-                for old, new in controls:
-                    (j,) = [j for j, w in enumerate(words) if w == old]
-                    lines.append(
-                        f"theorem reject_{n}_{j} : checked {{ {name} with words := words{n}.set! "
-                        f"{j} 0x{new:08x} }} = none := by decide +kernel"
                     )
     lines.extend(
         [

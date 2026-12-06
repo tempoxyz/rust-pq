@@ -136,6 +136,7 @@ pub fn fors_sign<const N: usize>(p: &Params, md: &[u8], sk_seed: &[u8; N], seed:
 /// are one step of [`chain_blocks`] on `k` blocks, and for `n = 16` so is
 /// each level of the authentication paths. (For `n > 16` a level is `k`
 /// SHA-512 blocks, one after another.)
+#[inline(never)]
 pub fn fors_pk_from_sig<const N: usize>(p: &Params, sig: &[u8], md: &[u8], seed: &Seed<N>, adrs: Adrs) -> [u8; N] {
     #[cfg(all(feature = "platform-sha2", target_arch = "aarch64", target_endian = "little"))]
     if matches!(N, 16 | 24 | 32) && crate::sha256::arm_wide::available() {

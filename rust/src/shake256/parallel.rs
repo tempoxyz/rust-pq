@@ -434,6 +434,7 @@ mod sha3 {
     // Keep all 25 words in SHA3 vector registers across consecutive rate blocks.
     // The two vector lanes carry duplicates of this one sequential sponge.
     #[target_feature(enable = "neon,sha3")]
+    #[inline(never)]
     pub(super) unsafe fn blocks(state: &mut [u64; 25], input: &[u8]) {
         let mut a = state.map(|word| vdupq_n_u64(word));
         for block in input.chunks_exact(super::super::RATE) {

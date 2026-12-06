@@ -271,9 +271,56 @@ theorem lookup_hit_built {N : Usize} {c : CacheopsRust.cache.TopTreeCache N} {p 
     rw [heq'] at hnbuilt
     exact ⟨hlt', heq', hnlen, hnbuilt⟩
 
+private theorem bytes_allM_eq (xs ys : List U8) (same : xs.length = ys.length) :
+    List.allM (fun (p : U8 × U8) => (ok (decide (p.1.val = p.2.val)) : Result Bool)) (xs.zip ys) =
+      ok (decide (xs = ys)) := by
+  induction xs generalizing ys with
+  | nil =>
+    cases ys with
+    | nil => rfl
+    | cons y ys => simp at same
+  | cons x xs ih =>
+    cases ys with
+    | nil => simp at same
+    | cons y ys =>
+      simp only [List.length_cons, Nat.add_right_cancel_iff] at same
+      simp only [List.zip_cons_cons, List.allM]
+      by_cases hxy : x = y
+      · subst hxy
+        simp [ih ys same]
+      · have : ¬ x.val = y.val := fun hv => hxy (by scalar_tac)
+        simp [hxy, this]
+        rfl
+
+/-- Byte-array equality as extracted from `[u8; N] == [u8; N]`. -/
+theorem array_u8_eq_spec {N : Usize} (a b : Array U8 N) :
+    core.array.equality.PartialEqArray.eq core.cmp.PartialEqU8 a b ⦃ r => r = decide (a = b) ⦄ := by
+  unfold core.array.equality.PartialEqArray.eq
+  simp
+  rw [bytes_allM_eq _ _ (by simp)]
+  simp [Array.eq_iff]
+
+/-- The on-hit comparison returns the entry's nodes exactly when the stored root cell
+equals the copy taken at build time, and nothing otherwise. -/
+theorem intact_nodes_spec {N : Usize} (entry : CacheopsRust.cache.LayerD2Entry N)
+    (positive : 0 < entry.nodes.length) :
+    CacheopsRust.cache.intact_nodes entry ⦃ r =>
+      r = if entry.nodes.val[entry.nodes.length - 1]! = entry.root
+        then some (alloc.vec.Vec.deref entry.nodes) else none ⦄ := by
+  unfold CacheopsRust.cache.intact_nodes
+  have hpos : 0 < (alloc.vec.Vec.deref entry.nodes).length := by rwa [vec_deref_len]
+  step with slhdsa.cache.root _ hpos as ⟨a, ha⟩
+  step with array_u8_eq_spec as ⟨b, hb⟩
+  have cell : a = entry.nodes.val[entry.nodes.length - 1]! := by
+    rw [ha, vec_deref_len, vec_deref_val]
+  by_cases same : entry.nodes.val[entry.nodes.length - 1]! = entry.root
+  · simp_all
+  · simp_all
+
 /-- Extracted `TopTreeCache::lookup_d2` on a `CacheValid` cache returns `some tree` only when
 `tree` has length `2^(hp + 1) - 1` and satisfies `Built` (and `TreeContents`) at
-`(layer = d - 2, tree = tree_d2)`. -/
+`(layer = d - 2, tree = tree_d2)`. A `none` result is either a miss or an entry whose
+stored root no longer equals its build-time copy. -/
 @[step]
 theorem lookup_d2_spec {N : Usize} {c : CacheopsRust.cache.TopTreeCache N} {p : Spec.Params}
     {sk_seed pk_seed : Spec.Bytes} (hc : CacheValid c p sk_seed pk_seed) (tree_d2 : U64) :
@@ -282,28 +329,29 @@ theorem lookup_d2_spec {N : Usize} {c : CacheopsRust.cache.TopTreeCache N} {p : 
       | some d2_tree =>
         d2_tree.length = treeSize p.hp ∧
         slhdsa.cache.Built d2_tree p sk_seed pk_seed (layerAdrs (p.d - 2) tree_d2.val)
-      | none =>
-        ∀ e ∈ c.layer_d2.val, e.tree_index ≠ tree_d2 ⦄ := by
+      | none => True ⦄ := by
   unfold CacheopsRust.cache.TopTreeCache.lookup_d2
   step with lookup_hit_built hc tree_d2 as ⟨o, ho⟩
   cases o with
-  | none =>
-    simp only [core.option.Option.map, WP.spec_ok]
-    exact ho
+  | none => simp only [WP.spec_ok]
   | some idx =>
     obtain ⟨hlt, _, hnlen, hnbuilt⟩ := ho
-    simp only [core.option.Option.map,
-      CacheopsRust.cache.TopTreeCache.lookup_d2.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeShared0SliceArrayU8N.call_once]
-    have hget : alloc.vec.Vec.index
-        (core.slice.index.SliceIndexUsizeSlice (CacheopsRust.cache.LayerD2Entry N))
-        c.layer_d2 idx = ok c.layer_d2.val[idx.val] := by
-      simp only [alloc.vec.Vec.index, Slice.index_usize, Slice.getElem?_Usize_eq, alloc.vec.Vec.val]
-      have hlt' : idx.val < c.layer_d2.slice.val.length := hlt
-      rw [List.getElem?_eq_getElem hlt']
-    rw [hget]
-    simp only [bind_ok, alloc.vec.Vec.as_slice, bind_tc_ok, WP.spec_ok]
-    rw [vec_deref_len]
-    exact ⟨hnlen, hnbuilt⟩
+    simp only []
+    step as ⟨lde, hlde⟩
+    have hl : lde = c.layer_d2.val[idx.val] := by
+      rw [hlde]
+    subst hl
+    have hpos : 0 < c.layer_d2.val[idx.val].nodes.length := by
+      rw [hnlen]; exact treeSize_pos p.hp
+    apply WP.spec_mono (intact_nodes_spec _ hpos)
+    intro r hr
+    subst hr
+    by_cases same : c.layer_d2.val[idx.val].nodes.val[c.layer_d2.val[idx.val].nodes.length - 1]! =
+        c.layer_d2.val[idx.val].root
+    · rw [if_pos same]
+      exact ⟨by rw [vec_deref_len]; exact hnlen, hnbuilt⟩
+    · rw [if_neg same]
+      trivial
 
 /-- Extracted `TopTreeCache::set_layer_d2_capacity` preserves `CacheValid` and enforces
 the capacity bound `c'.layer_d2.length ≤ capacity.val`. -/
@@ -423,7 +471,7 @@ places the new subtree at index `0`, and maintains `len ≤ cap`. -/
 theorem insert_preserves_valid {N : Usize} {c : CacheopsRust.cache.TopTreeCache N}
     {p : Spec.Params} {sk_seed pk_seed : Spec.Bytes}
     (hc : CacheValid c p sk_seed pk_seed)
-    (tree_d2 : U64) (nodes : alloc.vec.Vec (Array U8 N))
+    (tree_d2 : U64) (nodes : alloc.vec.Vec (Array U8 N)) (root : Array U8 N)
     (hnodes_len : nodes.length = treeSize p.hp)
     (hnodes_built : slhdsa.cache.Built (alloc.vec.Vec.deref nodes) p sk_seed pk_seed
       (layerAdrs (p.d - 2) tree_d2.val))
@@ -432,7 +480,7 @@ theorem insert_preserves_valid {N : Usize} {c : CacheopsRust.cache.TopTreeCache 
         then c.layer_d2.val.dropLast else c.layer_d2.val).length + 1 ≤ Usize.max) :
     let base := if c.layer_d2.val.length ≥ c.layer_d2_capacity.val
       then c.layer_d2.val.dropLast else c.layer_d2.val
-    let newEntry : CacheopsRust.cache.LayerD2Entry N := ⟨tree_d2, nodes⟩
+    let newEntry : CacheopsRust.cache.LayerD2Entry N := ⟨tree_d2, nodes, root⟩
     let c' : CacheopsRust.cache.TopTreeCache N :=
       { c with layer_d2 := alloc.vec.Vec.from (newEntry :: base) (by simpa using hfit) }
     CacheValid c' p sk_seed pk_seed ∧

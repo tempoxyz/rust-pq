@@ -2,9 +2,10 @@ import Spec.AppleNativeSession
 import Spec.ApplePureWrapperWitness
 
 /-! Successful public keygen → pure sign → pure verify on the measured Apple
-image. The two callers independently construct their frame, with independent
-successful allocation decisions. The signer reads its key from the keygen
-return and the verifier reads its signature from the public signing return.
+image. On the empty message the two callers independently construct their frame, with
+independent successful allocation decisions. A nonempty message goes to the context
+routines, whose results are taken by their contracts. The signer reads its key from the
+keygen return and the verifier reads its signature from the public signing return.
 Cryptographic calls use the reference implementations of their contracts. -/
 namespace LinkedArm.PureNativeSession
 open Spec NativeSession
@@ -14,8 +15,8 @@ inductive Signing | sign | alias | deterministic deriving DecidableEq, Repr
 structure Wrappers where
   sign : Signing → ArmPureWrapper.Image
   verify : Bool → ArmPureWrapper.Image
-  signChecked : ∀ m, ArmPureWrapper.run (sign m) true = some .forwarded
-  verifyChecked : ∀ b, ArmPureWrapper.run (verify b) true = some .forwarded
+  signChecked : ∀ m c s e, ArmPureWrapper.run (sign m) c s e = some (ArmPureWrapper.route (sign m).mode c s e)
+  verifyChecked : ∀ b c s e, ArmPureWrapper.run (verify b) c s e = some (ArmPureWrapper.route (verify b).mode c s e)
 
 def params : Set → Params
   | .s128 => Spec.shake_128s
@@ -37,28 +38,28 @@ open LinkedApplePure in
 def wrappers : Set → Wrappers
   | .s128 => ⟨(fun | .sign => shake_128s_sign | .alias => shake_128s_slh_sign | .deterministic => shake_128s_sign_deterministic),
       (fun | false => shake_128s_verify | true => shake_128s_slh_verify),
-      (fun | .sign => shake_128s_sign_valid | .alias => shake_128s_slh_sign_valid | .deterministic => shake_128s_sign_deterministic_valid),
-      (fun | false => shake_128s_verify_valid | true => shake_128s_slh_verify_valid)⟩
+      (fun | .sign => shake_128s_sign_paths | .alias => shake_128s_slh_sign_paths | .deterministic => shake_128s_sign_deterministic_paths),
+      (fun | false => shake_128s_verify_paths | true => shake_128s_slh_verify_paths)⟩
   | .f128 => ⟨(fun | .sign => shake_128f_sign | .alias => shake_128f_slh_sign | .deterministic => shake_128f_sign_deterministic),
       (fun | false => shake_128f_verify | true => shake_128f_slh_verify),
-      (fun | .sign => shake_128f_sign_valid | .alias => shake_128f_slh_sign_valid | .deterministic => shake_128f_sign_deterministic_valid),
-      (fun | false => shake_128f_verify_valid | true => shake_128f_slh_verify_valid)⟩
+      (fun | .sign => shake_128f_sign_paths | .alias => shake_128f_slh_sign_paths | .deterministic => shake_128f_sign_deterministic_paths),
+      (fun | false => shake_128f_verify_paths | true => shake_128f_slh_verify_paths)⟩
   | .s192 => ⟨(fun | .sign => shake_192s_sign | .alias => shake_192s_slh_sign | .deterministic => shake_192s_sign_deterministic),
       (fun | false => shake_192s_verify | true => shake_192s_slh_verify),
-      (fun | .sign => shake_192s_sign_valid | .alias => shake_192s_slh_sign_valid | .deterministic => shake_192s_sign_deterministic_valid),
-      (fun | false => shake_192s_verify_valid | true => shake_192s_slh_verify_valid)⟩
+      (fun | .sign => shake_192s_sign_paths | .alias => shake_192s_slh_sign_paths | .deterministic => shake_192s_sign_deterministic_paths),
+      (fun | false => shake_192s_verify_paths | true => shake_192s_slh_verify_paths)⟩
   | .f192 => ⟨(fun | .sign => shake_192f_sign | .alias => shake_192f_slh_sign | .deterministic => shake_192f_sign_deterministic),
       (fun | false => shake_192f_verify | true => shake_192f_slh_verify),
-      (fun | .sign => shake_192f_sign_valid | .alias => shake_192f_slh_sign_valid | .deterministic => shake_192f_sign_deterministic_valid),
-      (fun | false => shake_192f_verify_valid | true => shake_192f_slh_verify_valid)⟩
+      (fun | .sign => shake_192f_sign_paths | .alias => shake_192f_slh_sign_paths | .deterministic => shake_192f_sign_deterministic_paths),
+      (fun | false => shake_192f_verify_paths | true => shake_192f_slh_verify_paths)⟩
   | .s256 => ⟨(fun | .sign => shake_256s_sign | .alias => shake_256s_slh_sign | .deterministic => shake_256s_sign_deterministic),
       (fun | false => shake_256s_verify | true => shake_256s_slh_verify),
-      (fun | .sign => shake_256s_sign_valid | .alias => shake_256s_slh_sign_valid | .deterministic => shake_256s_sign_deterministic_valid),
-      (fun | false => shake_256s_verify_valid | true => shake_256s_slh_verify_valid)⟩
+      (fun | .sign => shake_256s_sign_paths | .alias => shake_256s_slh_sign_paths | .deterministic => shake_256s_sign_deterministic_paths),
+      (fun | false => shake_256s_verify_paths | true => shake_256s_slh_verify_paths)⟩
   | .f256 => ⟨(fun | .sign => shake_256f_sign | .alias => shake_256f_slh_sign | .deterministic => shake_256f_sign_deterministic),
       (fun | false => shake_256f_verify | true => shake_256f_slh_verify),
-      (fun | .sign => shake_256f_sign_valid | .alias => shake_256f_slh_sign_valid | .deterministic => shake_256f_sign_deterministic_valid),
-      (fun | false => shake_256f_verify_valid | true => shake_256f_slh_verify_valid)⟩
+      (fun | .sign => shake_256f_sign_paths | .alias => shake_256f_slh_sign_paths | .deterministic => shake_256f_sign_deterministic_paths),
+      (fun | false => shake_256f_verify_paths | true => shake_256f_slh_verify_paths)⟩
 
 def verifyImage : Set → ArmVerifyBody.Image
   | .s128 => LinkedAppleVerifyBody.shake_128s_image
@@ -73,13 +74,22 @@ def wired (set : Set) (m : Signing) (useAlias : Bool) : Bool :=
   let sw := (wrappers set).sign m
   let vw := (wrappers set).verify useAlias
   let v := verifyImage set
-  sw.core == e.signing.body && sw.param == e.signing.cfg.param && sw.frame == LinkedApplePureFrame.image.entry &&
+  sw.core == e.signing.body && sw.param == e.signing.cfg.param &&
     sw.mode == (if m = .deterministic then .deterministic else .sign) && sw.n == (params set).n &&
-    vw.core == v.body && vw.param == v.gate.param && vw.frame == LinkedApplePureFrame.image.entry &&
+    vw.core == v.body && vw.param == v.gate.param && vw.sigBytes == (params set).sigBytes &&
     vw.mode == .verify && vw.n == (params set).n
 
 theorem wiring (set : Set) (m : Signing) (useAlias : Bool) : wired set m useAlias = true := by
   cases set <;> cases m <;> cases useAlias <;> rfl
+
+theorem signMode (set : Set) (m : Signing) : ((wrappers set).sign m).mode ≠ .verify := by
+  cases set <;> cases m <;> decide
+
+theorem verifyMode (set : Set) (b : Bool) : ((wrappers set).verify b).mode = .verify := by
+  cases set <;> cases b <;> rfl
+
+theorem verifySize (set : Set) (b : Bool) : ((wrappers set).verify b).sigBytes = (params set).sigBytes := by
+  cases set <;> cases b <;> rfl
 
 theorem verifyTarget (set : Set) : (entries set).verifyRun = ArmVerifyBody.run (verifyImage set) := by
   cases set <;> rfl
@@ -116,19 +126,20 @@ def run (set : Set) (m : Signing) (useAlias : Bool) (a b : Allocation) (prof : F
   let sk := readKey src keys.1
   let pk := readKey src keys.2
   let rand := randomness m p sk supplied
-  let sw ← ArmPureWrapper.execute ((wrappers set).sign m) ctx
+  let sw ← ArmPureWrapper.execute ((wrappers set).sign m) msg ctx []
   let sf ← frame a msg ctx
   if h : sk.length = 4*p.n ∧ pk.length = 2*p.n ∧ rand.length = p.n then
     let obs ← ArmInternalSigner.run e.signing prof
     let s := e.model.reference sf sk rand h.1 h.2.2
-    let sig := ArmPureWrapper.signReturn sw (e.model.result s obs)
+    let sig := ArmPureWrapper.signReturn sw (e.model.result s obs) (slhSignInternal p (withContext msg ctx) sk rand)
     let bytes ← sig
-    let vw ← ArmPureWrapper.execute ((wrappers set).verify useAlias) ctx
+    let vw ← ArmPureWrapper.execute ((wrappers set).verify useAlias) msg ctx bytes
     let vf ← frame b msg ctx
     if hs : bytes.length = p.sigBytes then
       let events ← ArmVerifyBody.run (verifyImage set)
       let v := referenceVerifier e.valid vf bytes pk hs h.2.1
-      return ((sk,pk),sig,ArmPureWrapper.verifyReturn vw (ArmVerifyBody.returned v events))
+      return ((sk,pk),sig,ArmPureWrapper.verifyReturn vw (ArmVerifyBody.returned v events)
+        (slhVerifyInternal p (withContext msg ctx) bytes pk))
     else none
   else none
 
@@ -191,27 +202,46 @@ theorem run_eq (set : Set) (m : Signing) (useAlias : Bool) (a b : Allocation) (p
   let verdict := ArmVerifyBody.returned (referenceVerifier e.valid sf sig pk sl h.2.1) e.verifyEvents
   change some ((sk,pk),sig,verdict) = some (keys,slhSignInternal p sf keys.1 random,true) at inner
   have inner' := Option.some.inj inner
-  have sw := ArmPureWrapper.validContext ((wrappers set).signChecked m) short
-  have vw := ArmPureWrapper.validContext ((wrappers set).verifyChecked useAlias) short
+  have sw : ArmPureWrapper.execute ((wrappers set).sign m) msg ctx [] =
+      some (if msg = [] then .framed else .fast) :=
+    ArmPureWrapper.accepted ((wrappers set).signChecked m) short (fun h => absurd h (signMode set m))
+  have vw : ArmPureWrapper.execute ((wrappers set).verify useAlias) msg ctx sig =
+      some (if msg = [] then .framed else .fast) :=
+    ArmPureWrapper.accepted ((wrappers set).verifyChecked useAlias) short
+      (fun _ => (verifySize set useAlias).symm ▸ sl)
+  have k1 : sk = keys.1 := congrArg Prod.fst key
+  have k2 : pk = keys.2 := congrArg Prod.snd key
+  have hv : slhVerifyInternal p sf sig pk = true := by
+    obtain ⟨ok, pkEq⟩ := keygen_keyOk p e.valid sec prf seed sizes.1 sizes.2.1 sizes.2.2
+    rw [hs, k1, k2, pkEq]
+    exact slh_complete_internal p e.valid _ _ _ ok
+  have vt : verdict = true := congrArg (fun x => x.2.2) inner'
+  have hs' : slhSignInternal p (withContext msg ctx) sk random = sig := hs.symm
   change run set m useAlias a b prof sec prf seed msg ctx supplied =
     some (keys,slhSign p msg ctx keys.1 (randomness m p keys.1 supplied),true)
   unfold run
   simp only [show ArmKeygen.run (entries set).kg (entries set).path = _ from e.keyChecked,
-    sw,vw,frame_eq,wiring,fits,← verifyTarget]
+    sw,frame_eq,wiring,fits,← verifyTarget]
   change (if h' : sk.length = 4*p.n ∧ pk.length = 2*p.n ∧ random.length = p.n then _ else _) = _
   rw [dite_eq_left h]
   simp only [show ArmInternalSigner.run (entries set).signing prof = _ from e.signChecked prof,
-    ArmPureWrapper.signReturn,ite_true]
+    ArmPureWrapper.signReturn_accepted]
+  change (do let bytes ← some (if msg = [] then sig else slhSignInternal p (withContext msg ctx) sk random); _) = _
+  rw [hs', ite_self]
+  change (do let vw ← ArmPureWrapper.execute ((wrappers set).verify useAlias) msg ctx sig; _) = _
+  rw [vw]
   change (if hs' : sig.length = p.sigBytes then _ else _) = _
   rw [dite_eq_left sl]
-  change (do let events ← e.verifyRun; return ((sk,pk),some sig,ArmPureWrapper.verifyReturn .forwarded
-    (ArmVerifyBody.returned (referenceVerifier e.valid sf sig pk sl h.2.1) events))) = _
+  change (do let events ← e.verifyRun; return ((sk,pk),some sig,
+    ArmPureWrapper.verifyReturn (if msg = [] then .framed else .fast)
+      (ArmVerifyBody.returned (referenceVerifier e.valid sf sig pk sl h.2.1) events)
+      (slhVerifyInternal p (withContext msg ctx) sig pk))) = _
   rw [e.verifyChecked]
-  change some ((sk,pk),some sig,verdict) = _
-  have skEq := congrArg Prod.fst key
-  change sk = keys.1 at skEq
-  simpa only [slhSign,show ¬ ctx.length > 255 by omega,ite_false,sf,random,skEq] using
-    congrArg (fun x : (Bytes × Bytes) × Bytes × Bool => some (x.1,some x.2.1,x.2.2)) inner'
+  change some ((sk,pk),some sig,
+    ArmPureWrapper.verifyReturn (if msg = [] then .framed else .fast) verdict (slhVerifyInternal p sf sig pk)) = _
+  rw [ArmPureWrapper.verifyReturn_accepted, vt, hv, ite_self]
+  simp only [slhSign, show ¬ ctx.length > 255 by omega, ite_false, hs, k1, random, sf]
+  rw [k2]
 
 #print axioms run_eq
 run_cmd

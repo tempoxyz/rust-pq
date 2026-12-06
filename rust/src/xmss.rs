@@ -13,6 +13,7 @@ pub fn hash2<const N: usize>(seed: &Seed<N>, adrs: &Adrs, left: &[u8; N], right:
 }
 
 /// Algorithm 9, `xmss_node`: the node at height `z`, index `i`.
+#[inline(never)]
 pub fn xmss_node<const N: usize>(sk_seed: &[u8; N], i: u32, z: u32, seed: &Seed<N>, adrs: Adrs) -> [u8; N] {
     sha2_only! {
         #[cfg(all(feature = "platform-sha2", target_arch = "x86_64", target_feature = "sse2"))]

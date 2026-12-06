@@ -154,7 +154,7 @@ def hashEntry (p : Path) (n sigLen entry : Nat) (tail : List (Nat × Nat)) : Opt
     -- input and stack cells by the shared decoder.
     if w &&& 0xfc000000 == 0x94000000 || w &&& 0xff00001f == 0x54000009 ||
        w &&& 0xffc0001f == 0xf100001f then step c s w
-    else if [0xad000000,0x3d800000,0xf9000000].contains (w &&& 0xff800000) ||
+    else if [0xad000000,0x3d800000,0xf9000000,0xa9800000].contains (w &&& 0xff800000) ||
           w &&& 0xff800c00 == 0x3c800000 then
       if w/2^22%2 == 0 then
         let a ← baseVal s (w/32%32)

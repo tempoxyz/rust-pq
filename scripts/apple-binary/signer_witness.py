@@ -3,14 +3,13 @@
 import argparse
 import hashlib
 import re
-import struct
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-from image import Image, require, sign_extend
+from image import Image, require, seed_tables, sign_extend
 
 CONTROLS = {
     "shake_128s": [
@@ -104,11 +103,8 @@ def certificate(image, binary, *, family="shake"):
             if n == 16:
                 start = body.index(0x6E200800)
                 end = body.index(0x6F00E402)
-                iv = list(struct.unpack("<8I", image.read(b"__const", 0x1000D5F30, 32)))
-                rounds = list(
-                    struct.unpack("<64I", image.read(b"__const", 0x1000DC470, 256))
-                )
-                seed = f".inlined 0x{pc + 4 * start:x} {list(body[start:end])} {iv} {rounds}"
+                iv, rounds, tables = seed_tables(image, pc + 4 * start, body[start:end])
+                seed = f".inlined 0x{pc + 4 * start:x} {list(body[start:end])} {iv} {rounds} {tables}"
             else:
                 hooks["seed"] = image.function(b"4hash8seed_ctx" + suffix, crate)[0]
                 seed = f".external 0x{hooks['seed']:x}"

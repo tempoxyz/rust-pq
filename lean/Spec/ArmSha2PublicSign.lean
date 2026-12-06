@@ -14,7 +14,9 @@ structure Image where
   dispatch : Nat
   dispatchWords : Array Nat
   param : Nat
+  /-- The SHA-2 copy of the shared framer: a moved copy of `LinkedApplePureFrame.image`. -/
   frame : Nat
+  frameWords : Array Nat
   core : Nat
   segmented : Nat
   free : Nat
@@ -32,6 +34,7 @@ private def randomOK (s : State) (a : Image) (r : Nat) : Bool := Id.run do
   return region ptr a.n s.sp (stack-s.sp) && read s.m ptr a.n == some (ArmKeygen.block a.n 2)
 
 def run (a : Image) (valid short : Bool) : Option Route := do
+  guard (ArmPureFrame.copyOf LinkedApplePureFrame.image a.frame a.frameWords)
   let c : Config := ⟨a.n,0,0,a.entry,0,a.param,[],true,.shake⟩
   let s0 := put (put {pc := a.entry} 4 (num sk)) 8 (num resultAddr)
   let mut s := {s0 with m := write s0.m sk (secret a.n)}

@@ -14,12 +14,17 @@ structure Image where
   segmented : Nat
   segmentedWords : Array Nat
   digest : Nat
+  /-- The SHA-2 copy of the shared framer: a moved copy of `LinkedApplePureFrame.image`. -/
+  frame : Nat
+  frameWords : Array Nat
 
 inductive Result | contextRejected | signatureRejected | framed | segmented deriving BEq, DecidableEq, Repr
 structure State where
   ctrl : Control
   ctxTest : Bool := false
   msgTest : Bool := false
+  /-- Outcome of the dispatcher's own signature-length test, which runs before the message test. -/
+  sigEq : Option Bool := none
   sigTest : Bool := false
   inLong : Bool := false
   frameLive : Bool := false
@@ -36,40 +41,34 @@ private def lenTag := unknown 3 2
 def longImage (a : Image) : ArmSha2Verify.Image :=
   {a.internal with core := {a.internal.core with body := a.segmented, words := a.segmentedWords}}
 
-/-- The two words of the public root have been saved separately by the segmented 128-bit routine. -/
-def compare16Words := [0xa97623a9,0xf94017ea,0xeb0a013f,0xf9401be9,0xfa490100,0x1a9f17e0]
-theorem compare16 (m : LinkedArm.RootComparison.ByteMemory) (s : LinkedArm.RootComparison.State) :
-    LinkedArm.RootComparison.verdict compare16Words (LinkedArm.RootComparison.load64 m) s =
-      some (if LinkedArm.RootComparison.byteSlice m (s.regs 29-160) 16 =
-        (LinkedArm.RootComparison.byteSlice m (s.sp+40) 8 ++ LinkedArm.RootComparison.byteSlice m (s.sp+48) 8) then 1 else 0) := by
-  simp [compare16Words,LinkedArm.RootComparison.verdict,LinkedArm.RootComparison.step,
-    LinkedArm.RootComparison.base,LinkedArm.RootComparison.operand,LinkedArm.RootComparison.write,
-    LinkedArm.RootComparison.load64_eq,LinkedArm.RootComparison.byteSlice,List.range_succ,List.foldlM,
-    Bool.and_eq_true,and_assoc,BitVec.sub_eq_add_neg,BitVec.add_assoc]
-
 /-- The SHA2-128 segmented seed circuit computes the same seeded compression with X10
-as its message-ring pointer and X11 as the ABCD constant pointer. The code and its two
-PC-relative literal pages must match before this summary can fire. -/
+as its message-ring pointer and X11 as the ABCD constant pointer. Its IV and round-table
+loads must address the internal verifier's recorded tables. -/
 def seed128 (a : Image) (c : Control) : Option Control := do
   let s := c.machine
   let i := (longImage a).core
   let pc := s.pc
-  guard (i.p.n == 16 && pc == 0x10006fcd8 && !s.seeded && q s 0 == ArmKeygen.block 16 1 && (← arg s 8) == 0)
-  let real ← (List.range 42).mapM (fun j => ArmVerifyBody.code i (pc+4*(if j<38 then j else j+2)))
-  let patches : List (Nat × Nat) := [(2,0xad0507e0),(3,0xad0607e1),(4,0x910283ea),(5,0xd0000329),
-    (6,0x3dc3cd20),(7,0xb000036c),(8,0x9111c18c),(9,0xd000032b),(10,0x3dc3d161),
+  guard (i.p.n == 16 && !s.seeded && q s 0 == ArmKeygen.block 16 1 && (← arg s 8) == 0)
+  let real ← (List.range 42).mapM (fun j => do
+    let x := pc+4*(if j<38 then j else j+2)
+    return (x, ← ArmVerifyBody.code i x))
+  let ring ← ringOffset 10 (← real[4]?).2
+  let patches : List (Nat × Nat) := ((ringWords ring 10).zip [2,3,4]).map (fun (w,j) => (j,w)) ++
+    [(5,0xd0000329),(6,0x3dc3cd20),(7,0xb000036c),(8,0x9111c18c),(9,0xd000032b),(10,0x3dc3d161),
     (20,0x54000280),(22,0x3cee7942),(27,0x3cef7943),(32,0x3cf07943),(34,0x3cef7945),
     (36,0x3cae7944),(38,0x3dc3d161)]
-  guard (real == inlineWords.zipIdx.map (fun (w,j) => (patches.lookup j).getD w))
+  let template := inlineWords.zipIdx.map (fun (w,j) => (patches.lookup j).getD w)
+  let (iv,k) := a.internal.tables
+  guard ((← relocated template real [(6,5),(10,9),(8,7),(38,9),(40,5)]) == [iv,iv+16,k,iv+16,iv])
   let h0 := SHA256.H0.map BitVec.toNat
   guard (a.internal.iv == h0.drop 4 ++ h0.take 4 && a.internal.constants == SHA256.K.map BitVec.toNat)
   let regs := (List.range 9).foldl (fun t j => t.insert (8+j) (unknown (512+j) 2)) s.g
   let simd := (List.range 6).foldl (fun t j => t.insert j (unknown (576+j) 4)) s.q
   let h := ArmKeygen.block 32 4
-  guard (frame s (s.sp+160) 64)
+  guard (frame s (s.sp+ring) 64)
   let ns := {s with
     g := regs, q := (simd.insert 1 (h.take 4)).insert 0 (h.drop 4),
-    m := write s.m (s.sp+160) (unknown 611 16), pc := pc+176, seeded := true}
+    m := write s.m (s.sp+ring) (unknown 611 16), pc := pc+176, seeded := true}
   return {c with flags := none, machine := ns}
 
 def code (a : Image) (pc : Nat) : Option Nat := do
@@ -90,13 +89,13 @@ def tick (a : Image) (ctxOK small sigOK : Bool) (st : State) : Option State := d
   let regs := fun r => g s r
   let fresh := fun j => unknown j 2
   if pc == a.internal.core.body then
-    guard (ctxOK && small && st.ctxTest && st.msgTest && st.frameLive && !st.shortCall &&
+    guard (ctxOK && small && st.ctxTest && st.sigEq == some true && st.msgTest && st.frameLive && !st.shortCall &&
       (← reg 0) == i.gate.param && regs 1 == framePtr && regs 2 == frameLen && (← reg 3) == sk &&
       regs 4 == lenTag && (← reg 5) == base && (← reg 6) == 2*n)
     let t := put (clobber s 400) 0 (if sigOK then verdict else num 0)
     return {setS {t with pc := ← reg 30} with shortCall := true}
-  if pc == LinkedApplePureFrame.image.entry then
-    guard (st.ctxTest && st.msgTest && ctxOK && small && !st.frameLive &&
+  if pc == a.frame then
+    guard (st.ctxTest && st.sigEq == some true && st.msgTest && ctxOK && small && !st.frameLive &&
       regs 0 == fresh 0 && regs 1 == fresh 1 && regs 2 == fresh 4 && regs 3 == fresh 5)
     let out ← reg 8
     guard (frame s out 24)
@@ -106,11 +105,12 @@ def tick (a : Image) (ctxOK small sigOK : Bool) (st : State) : Option State := d
     guard (st.frameLive && st.shortCall && regs 0 == framePtr && regs 1 == frameCap && (← reg 2) == 1)
     return {setS {clobber s 500 with pc := ← reg 30} with frameLive := false}
   if pc == a.digest then
-    guard (st.inLong && st.sigTest && sigOK && c.actions.isEmpty && (← reg 1) == p.m && (← reg 2) == sk &&
-      (← reg 3) == base && (← reg 4) == base+n && regs 5 == fresh 4 && regs 6 == fresh 5 &&
-      regs 7 == fresh 0 && has s s.sp (fresh 1) && has s sk (ArmKeygen.block n 0) &&
+    -- message::digest(p, R, PK.seed, PK.root, ctx, msg) under the Rust ABI.
+    guard (st.inLong && st.sigTest && sigOK && c.actions.isEmpty && (← reg 0) == i.gate.param &&
+      (← reg 1) == sk && (← reg 2) == base && (← reg 3) == base+n && regs 4 == fresh 4 &&
+      regs 5 == fresh 5 && regs 6 == fresh 0 && regs 7 == fresh 1 && has s sk (ArmKeygen.block n 0) &&
       has s base (ArmKeygen.block n 1 ++ ArmKeygen.block n 2))
-    let t ← ArmVerifyBody.writeVec s (← reg 0) digestCap digestPtr p.m
+    let t ← ArmVerifyBody.writeVec s (← reg 8) digestCap digestPtr p.m
     return {st with ctrl := {c with
       machine := {clobber t 64 with pc := ← reg 30},
       epoch := 1, actions := [.hash], flags := none, liveHash := true}}
@@ -120,7 +120,7 @@ def tick (a : Image) (ctxOK small sigOK : Bool) (st : State) : Option State := d
   let next := {s with pc := pc+4}
   let cfg := ArmVerifyBody.config i
   if pc == a.segmented then
-    guard (st.ctxTest && st.msgTest && ctxOK && !small && !st.inLong && (← reg 0) == i.gate.param &&
+    guard (st.ctxTest && st.sigEq == some true && st.msgTest && ctxOK && !small && !st.inLong && (← reg 0) == i.gate.param &&
       regs 1 == fresh 0 && regs 2 == fresh 1 && regs 3 == fresh 4 && regs 4 == fresh 5 &&
       (← reg 5) == sk && regs 6 == lenTag && (← reg 7) == base && has s s.sp (num (2*n)))
     return {setS (← step cfg s w) with inLong := true}
@@ -131,12 +131,31 @@ def tick (a : Image) (ctxOK small sigOK : Bool) (st : State) : Option State := d
       if imm == 255 then
         guard (!st.ctxTest && operand == fresh 5)
         return {setS {next with ls := some ctxOK} with ctxTest := true}
-      guard (st.ctxTest && !st.msgTest && ctxOK && imm == 1023 && operand == fresh 1)
+      guard (st.ctxTest && st.sigEq == some true && !st.msgTest && ctxOK && imm == 1023 && operand == fresh 1)
       return {setS {next with ls := some small} with msgTest := true}
+    -- The dispatcher's signature-length test: the symbolic length against `sigBytes`, which it
+    -- computes from the parameter row.
+    if w &&& 0xffe0fc1f == 0xeb00001f then
+      guard (st.ctxTest && ctxOK && st.sigEq.isNone && !st.msgTest &&
+        regs (w/32%32) == lenTag && natVal (regs (w/65536%32)) == some p.sigBytes)
+      return {setS next with sigEq := some sigOK}
+    let target := addr pc (4*signExt ((w/32)%2^19) 19)
+    if w &&& 0xff00001f == 0x54000008 then
+      let ls ← s.ls
+      return setS {next with pc := if ls then next.pc else target}
+    if w &&& 0xff00001f == 0x54000001 then
+      let eq ← st.sigEq
+      return setS {next with pc := if eq then next.pc else target}
+    if w &&& 0x7fe08000 == 0x1b000000 then
+      let r := (← natVal (regs (w/32%32)))*(← natVal (regs (w/65536%32)))+(← natVal (regs (w/1024%32)))
+      return setS (put next (w%32) (num (r%(if w/2^31 == 0 then radix else 2^64))))
+    if w &&& 0xffe00000 == 0x8b000000 then
+      let r := (← natVal (regs (w/32%32)))+(← natVal (regs (w/65536%32)))*2^(w/1024%64)
+      return setS (put next (w%32) (num (r%2^64)))
     if w &&& 0xff000000 == 0xb4000000 then
       guard (st.frameLive && st.shortCall && regs (w%32) == frameCap)
       return setS next
-    return setS (← step cfg s w (some ([],[])))
+    return setS (← step cfg s w (some ([(i.gate.param,36)],[])))
   if w &&& 0xffe0fc1f == 0xeb00001f && !st.sigTest then
     guard (regs (w/32%32) == lenTag && (← reg (w/65536%32)) == p.sigBytes)
     let t := (List.range 31).foldl (fun t r => if g t r == lenTag && sigOK then put t r (num p.sigBytes) else t) next
@@ -150,10 +169,12 @@ def tick (a : Image) (ctxOK small sigOK : Bool) (st : State) : Option State := d
       let words ← read s.m (ptr+16) 16
       return setS (put (put (put next 4 (num (ptr+16))) 8 (words.take 2)) 24 (words.drop 2))
   if n == 16 && w == 0x6e200800 then return {st with ctrl := ← seed128 a c}
-  if n == 16 && w == compare16Words.head! then
-    guard ((← (List.range 6).mapM (fun j => code a (pc+4*j))) == compare16Words && c.layers == p.d &&
-      cellBuffer s ((← reg 29)-160) (root n c.layers) &&
-      has s (s.sp+40) ((ArmKeygen.block n 2).take 2) && has s (s.sp+48) ((ArmKeygen.block n 2).drop 2))
+  if n == 16 && w == 0xa97623a9 then
+    let lo ← ArmVerifyBody.ldrSpSlot 10 (← code a (pc+4))
+    let hi ← ArmVerifyBody.ldrSpSlot 9 (← code a (pc+12))
+    guard ((← (List.range 6).mapM (fun j => code a (pc+4*j))) == ArmVerifyBody.savedCompare w lo hi &&
+      c.layers == p.d && cellBuffer s ((← reg 29)-160) (root n c.layers) &&
+      has s (s.sp+8*lo) ((ArmKeygen.block n 2).take 2) && has s (s.sp+8*hi) ((ArmKeygen.block n 2).drop 2))
     let t := [8,9,10].foldl (fun t r => put t r (unknown (9300+r) 2)) next
     return {st with ctrl := {c with
       machine := {put t 0 verdict with pc := pc+24},
@@ -171,7 +192,8 @@ def init (a : Image) : State := Id.run do
 
 def run (a : Image) (ctxOK small sigOK : Bool) : Option Result := do
   let p := a.internal.core.p
-  guard (a.internal.core.gate.params == parameterBytes p)
+  guard (a.internal.core.gate.params == parameterBytes p &&
+    ArmPureFrame.copyOf LinkedApplePureFrame.image a.frame a.frameWords)
   let mut st := init a
   for _ in [:2500] do
     if st.ctrl.machine.pc == stop then break
@@ -182,12 +204,14 @@ def run (a : Image) (ctxOK small sigOK : Bool) : Option Result := do
     (List.range 13).all (fun j => g s (18+j) == unknown (18+j) 2) &&
     (List.range 8).all (fun j => (q s (8+j)).take 2 == (unknown (40+j) 4).take 2))
   if !ctxOK then
-    guard (!st.msgTest && !st.sigTest && !st.shortCall && !st.inLong && c.actions.isEmpty && g s 0 == num 0)
+    guard (st.sigEq.isNone && !st.msgTest && !st.sigTest && !st.shortCall && !st.inLong &&
+      c.actions.isEmpty && g s 0 == num 0)
     return .contextRejected
-  guard (st.msgTest && st.shortCall == small && st.inLong == !small && st.sigTest == !small)
+  guard (st.sigEq == some sigOK)
   if !sigOK then
-    guard (c.actions.isEmpty && g s 0 == num 0)
+    guard (!st.msgTest && !st.sigTest && !st.shortCall && !st.inLong && c.actions.isEmpty && g s 0 == num 0)
     return .signatureRejected
+  guard (st.msgTest && st.shortCall == small && st.inLong == !small && st.sigTest == !small)
   guard (g s 0 == verdict)
   if small then
     guard c.actions.isEmpty

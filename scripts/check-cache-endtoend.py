@@ -48,7 +48,6 @@ OPAQUES = (
 
 EXPECTED_EXTERNALS = {
     "alloc.vec.Vec.truncate",
-    "alloc.vec.Vec.as_slice",
     "cache.append_auth_path",
     "cache.tree_root",
     "cache.lookup_cached_index",
@@ -298,6 +297,7 @@ def run_symbolic_lifecycle_replay():
     items = [
         slice_block(cache_rs, "#[derive(Clone, Copy, Debug, PartialEq, Eq)]\npub enum HashFamily {"),
         slice_block(cache_rs, "#[derive(Clone, Debug, PartialEq, Eq)]\nstruct LayerD2Entry<const N: usize> {"),
+        slice_block(cache_rs, "fn intact_nodes<const N: usize>"),
         slice_block(cache_rs, "fn find_cached_index<const N: usize>"),
         slice_block(cache_rs, "#[derive(Clone, Debug, PartialEq, Eq)]\npub struct TopTreeCache<const N: usize> {"),
         slice_block(cache_rs, "fn tree_node_count(hp: u32) -> usize {"),

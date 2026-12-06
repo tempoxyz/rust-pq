@@ -16,7 +16,8 @@ const SETS: [(&str, &Params); 6] = [
 ];
 
 fn vectors(set: &str) -> Value {
-    let path = format!("{}/../vectors/slh-dsa-{}.json", env!("CARGO_MANIFEST_DIR"), set);
+    let root = std::env::var("CARGO_MANIFEST_DIR").unwrap();
+    let path = format!("{root}/../vectors/slh-dsa-{set}.json");
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 

@@ -28,6 +28,8 @@ def certificate(image):
         "set_option maxHeartbeats 0",
     ]
     entries = []
+    frame, frame_words = image.function(b"3slh12with_context", b"6slhdsa3slh")
+    lines.append(array("frame", frame_words))
     for n in (16, 24, 32):
         mid, mwords = image.function(
             f"6slhdsa3slh10slh_verifyKj{n:x}_EB4_".encode(), b"6slhdsa"
@@ -49,7 +51,7 @@ def certificate(image):
                 name = f"{label}_{suffix}"
                 lines.append(array(name + "Words", words))
                 lines.append(
-                    f"def {name} : Image := ⟨LinkedAppleSha2VerifyBody.{label}_image,0x{entry:x},{name}Words,0x{mid:x},dispatcher{n},0x{seg:x},segmented{n},0x{digest:x}⟩"
+                    f"def {name} : Image := ⟨LinkedAppleSha2VerifyBody.{label}_image,0x{entry:x},{name}Words,0x{mid:x},dispatcher{n},0x{seg:x},segmented{n},0x{digest:x},0x{frame:x},frame⟩"
                 )
                 entries.append((name, label))
     for name, label in entries:
@@ -72,14 +74,23 @@ def certificate(image):
                 f"  oversized_ctx {name}_paths msg ctx sig h",
             ]
         )
+    dispatch16 = image.function(b"6slhdsa3slh10slh_verifyKj10_EB4_", b"6slhdsa")[1]
+    cmp_imm = [j for j, w in enumerate(dispatch16) if w & 0xFFC0001F == 0xF100001F]
+    cmp_reg = [j for j, w in enumerate(dispatch16) if w & 0xFFE0FC1F == 0xEB00001F]
+    bound = {dispatch16[j] >> 10 & 4095: j for j in cmp_imm}
+    if sorted(bound) != [255, 1023] or len(cmp_reg) != 1:
+        raise ValueError("unexpected SHA-2 dispatcher tests")
+    # The signature pointer passed to the framed verifier: `mov x3, x21`.
+    framed = dispatch16.index(0xAA1503E3, bound[1023])
     for tag, field, words, i, mask, small, result in [
-        ("contextBound", "dispatchWords", "dispatcher16", 6, 1024, "true", "framed"),
-        ("messageBound", "dispatchWords", "dispatcher16", 13, 1024, "true", "framed"),
+        ("contextBound", "dispatchWords", "dispatcher16", bound[255], 1024, "true", "framed"),
+        ("signatureBound", "dispatchWords", "dispatcher16", cmp_reg[0], 1 << 16, "true", "framed"),
+        ("messageBound", "dispatchWords", "dispatcher16", bound[1023], 1024, "true", "framed"),
         (
             "framedSignature",
             "dispatchWords",
             "dispatcher16",
-            37,
+            framed,
             1 << 16,
             "true",
             "framed",

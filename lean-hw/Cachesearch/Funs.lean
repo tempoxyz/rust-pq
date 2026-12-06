@@ -22,7 +22,7 @@ set_option maxRecDepth 2048
 namespace slhdsa
 
 /-- [slhdsa::cache::find_cached_index]: loop body 0:
-    Source: 'src/cache.rs', lines 48:4-55:1 -/
+    Source: 'src/cache.rs', lines 62:4-69:1 -/
 @[rust_loop_body]
 def cache.find_cached_index_loop.body
   {N : Std.Usize} (entries : Slice (cache.LayerD2Entry N))
@@ -40,7 +40,7 @@ def cache.find_cached_index_loop.body
   else ok (done none)
 
 /-- [slhdsa::cache::find_cached_index]: loop 0:
-    Source: 'src/cache.rs', lines 48:4-55:1 -/
+    Source: 'src/cache.rs', lines 62:4-69:1 -/
 @[rust_loop]
 def cache.find_cached_index_loop
   {N : Std.Usize} (entries : Slice (cache.LayerD2Entry N))
@@ -52,7 +52,7 @@ def cache.find_cached_index_loop
     pos
 
 /-- [slhdsa::cache::find_cached_index]:
-    Source: 'src/cache.rs', lines 46:0-55:1 -/
+    Source: 'src/cache.rs', lines 60:0-69:1 -/
 @[reducible]
 def cache.find_cached_index
   {N : Std.Usize} (entries : Slice (cache.LayerD2Entry N))
@@ -62,7 +62,7 @@ def cache.find_cached_index
   cache.find_cached_index_loop entries tree_index 0#usize
 
 /-- [slhdsa::cache::lookup_cached_index]:
-    Source: 'src/cache.rs', lines 2467:0-2477:1 -/
+    Source: 'src/cache.rs', lines 2484:0-2494:1 -/
 def cache.lookup_cached_index
   {N : Std.Usize} (entries : Slice (cache.LayerD2Entry N)) (tree_d2 : Std.U64)
   :

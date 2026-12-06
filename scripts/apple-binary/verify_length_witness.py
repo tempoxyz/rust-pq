@@ -104,10 +104,15 @@ def certificate(image):
                 ]
             )
             if label == "shake_128s":
-                # Mutate the actual ADD X1,SP,#offset that supplies the randomizer.
-                # Different register allocations can move its stack slot.
-                (hash_argument,) = [w for _, w in good_path if w & 0xFFC003FF == 0x910003E1]
-                require((hash_argument >> 10 & 4095) >= 32, "unexpected H_msg stack argument")
+                # Redirect the last write of X1, the randomizer argument: a stack
+                # slot 32 bytes lower, or another source register.
+                hash_argument = [w for _, w in good_path if w & 0x1F == 1][-1]
+                if hash_argument & 0xFFC003FF == 0x910003E1:
+                    require((hash_argument >> 10 & 4095) >= 32, "unexpected H_msg stack argument")
+                    wrong_argument = hash_argument - (32 << 10)
+                else:
+                    wrong_argument = hash_argument ^ (1 << 16)
+                (size,) = [w for _, w in before if w & 0xFFFFFFE0 == 0x91000D00]
                 fields = [
                     (
                         "wrongLengthSource",
@@ -115,7 +120,7 @@ def certificate(image):
                     ),
                     (
                         "wrongSizeArithmetic",
-                        f"before := {name}.before.map (fun (pc,w) => (pc,if w = 0x91000d17 then 0x91001117 else w))",
+                        f"before := {name}.before.map (fun (pc,w) => (pc,if w = 0x{size:x} then 0x{size + (1 << 10):x} else w))",
                     ),
                     ("reversedGuard", f"branch := (0x{branch:x},0x{ops[end] ^ 1:08x})"),
                     (
@@ -128,7 +133,7 @@ def certificate(image):
                 lines.extend(
                     [
                         f"theorem wrongHashArgument : hashCall {name} 16 Spec.{label}.sigBytes 0x{hash_entry:x}",
-                        f"    ({label}_toHash.map (fun (pc,w) => (pc,if w == 0x{hash_argument:08x} then 0x{hash_argument - (32 << 10):08x} else w)))",
+                        f"    ({label}_toHash.map (fun (pc,w) => (pc,if w == 0x{hash_argument:08x} then 0x{wrong_argument:08x} else w)))",
                         "    ≠ some (expectedCall 16) := by decide",
                         f"theorem wrongHashTarget : hashCall {name} 16 Spec.{label}.sigBytes 0x{hash_entry:x}",
                         f"    ({label}_toHash.map (fun (pc,w) => (pc,if pc = 0x{inner + 4 * bl:x} then 0x{ops[bl] ^ 1:08x} else w)))",

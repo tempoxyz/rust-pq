@@ -284,10 +284,21 @@ def mutation_tests(image, scratch, env):
         raise AssertionError("extra root recovery passed")
 
 
+TOOLCHAIN = (Path(__file__).with_name("rust-toolchain")).read_text().strip()
+
+
 def release_consumer():
+    """Build the consumer reproducibly: pinned rustc and machine-independent paths."""
+    cargo_home = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo"))
+    env = dict(
+        os.environ,
+        CARGO_TARGET_DIR=str(ROOT / "rust" / "target" / "apple-check"),
+        RUSTFLAGS=f"--remap-path-prefix={ROOT}=/rust-pq --remap-path-prefix={cargo_home}=/cargo",
+    )
     output = subprocess.check_output(
         [
             "cargo",
+            f"+{TOOLCHAIN}",
             "test",
             "--release",
             "--locked",
@@ -299,6 +310,7 @@ def release_consumer():
             "--message-format=json",
         ],
         cwd=ROOT / "rust",
+        env=env,
         text=True,
     )
     messages = (json.loads(line) for line in output.splitlines())

@@ -7,7 +7,6 @@ walk emits lists of at most 67 nodes, hence at most 17 blocks each. -/
 namespace Reduction.ShakePermutation.SparsePort.Select
 open Classical OracleComp OracleSpec SLHDSA MLink PQ.Interactive Ideal.Realize Phase
 
-set_option maxHeartbeats 2000000
 set_option maxRecDepth 10000
 set_option allowUnsafeReducibility true in
 attribute [local reducible] ShakeSecurity.primitives
@@ -80,6 +79,7 @@ noncomputable def choice (base : ShakeApi.Xof S) : OracleComp (Spec S ar)
   Open.tcrPhase1 S.vp (ShakeApi.primitives S base) ar
 
 set_option linter.constructorNameAsVariable false in
+set_option maxHeartbeats 2000000 in
 theorem choice_cap (base : ShakeApi.Xof S) :
     IsQueryBoundP (choice S ar base) (fun i => i.isRight = true) (tcrTargets S.vp) := by
   let p := ShakeApi.primitives S base
@@ -89,6 +89,7 @@ theorem choice_cap (base : ShakeApi.Xof S) :
   rw [List.length_nil,Nat.sub_zero] at h
   kexact h
 
+set_option maxHeartbeats 2000000 in
 theorem choice_len (base : ShakeApi.Xof S) :
     IsQueryBoundP (choice S ar base) (fun i => tooLong S ar i = true) 0 := by
   let p := ShakeApi.primitives S base

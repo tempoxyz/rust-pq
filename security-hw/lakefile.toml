@@ -1,5 +1,5 @@
 name = "security_hw"
-defaultTargets = ["Link", "Reduction", "E2E", "Ideal", "MLink", "MReduction", "ME2E", "MIdeal"]
+defaultTargets = ["Upstream", "Link", "Reduction", "E2E", "Ideal", "MLink", "MReduction", "ME2E", "MIdeal"]
 # The security theorems of ../security (six SHA-2 sets), attached to the crate built with
 # `hw-sha2`.
 #
@@ -38,6 +38,10 @@ name = "Slhdsa"
 srcDir = "../lean-hw"
 
 # ../security's libraries, compiled in place.
+[[lean_lib]]
+name = "Upstream"
+srcDir = "../security"
+
 [[lean_lib]]
 name = "Link"
 srcDir = "../security"

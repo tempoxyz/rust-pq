@@ -1,3 +1,5 @@
+'SignatureAlg.MultiUser.mu_suf_le_sum' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SignatureAlg.MultiUser.mu_corr_suf_le_sum' depends on axioms: [propext, Classical.choice, Quot.sound]
 'MIdeal.sha2_128s.rust_ideal_security_closed_tight8' depends on axioms: [propext, Classical.choice, Quot.sound]
 'MIdeal.sha2_128s.rust_ideal_security_closed_pure_tight8' depends on axioms: [propext, Classical.choice, Quot.sound]
 'MIdeal.sha2_128s.api_ideal_security_closed_pure_tight8' depends on axioms: [propext, Classical.choice, Quot.sound]

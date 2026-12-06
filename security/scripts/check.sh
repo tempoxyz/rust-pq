@@ -1,6 +1,6 @@
 #!/bin/bash
 # security check: generators, build, forbidden-token grep, axioms, headline list.
-# Builds every default target (Link, Reduction, E2E, Ideal, MLink, MReduction, ME2E, MIdeal).
+# Builds every default target (Upstream, Link, Reduction, E2E, Ideal, MLink, MReduction, ME2E, MIdeal).
 # Usage: scripts/check.sh [clean]   ("clean" removes this project's own .lake/build first)
 set -u
 cd "$(dirname "$0")/.."
@@ -59,6 +59,9 @@ if ok: print("Link, Reduction, E2E, Ideal import none of Spec, Slhdsa, M*; Link/
 sys.exit(0 if ok else 1)
 EOP
 
+echo "== 0d. Upstream imports only Mathlib, VCVio and Upstream, and follows their file conventions =="
+scripts/check-upstream.sh || fail=1
+
 echo "== 1. build (all default targets) =="
 start=$(date +%s)
 lake build > "$out/build.log" 2>&1
@@ -70,8 +73,8 @@ grep -q "declaration uses .sorry." "$out/build.log" && { echo "FAIL: sorry warni
 
 echo "== 2. forbidden tokens outside comments (sorry / axiom / native_decide / bv_decide) =="
 # strip block comments and line comments, then grep; '#print axioms' lines are allowed
-bad=$(for f in $(find Link Reduction E2E Ideal MLink MReduction ME2E MIdeal -name '*.lean') \
-    Link.lean Reduction.lean E2E.lean Ideal.lean MLink.lean MReduction.lean ME2E.lean MIdeal.lean Fixtures.lean \
+bad=$(for f in $(find Upstream Link Reduction E2E Ideal MLink MReduction ME2E MIdeal -name '*.lean') \
+    Upstream.lean Link.lean Reduction.lean E2E.lean Ideal.lean MLink.lean MReduction.lean ME2E.lean MIdeal.lean Fixtures.lean \
     audit/*.lean; do
   perl -0pe 's{/-.*?-/}{ my $c=$&; $c =~ s/[^\n]//g; $c }gse; s/--.*$//mg' "$f" |
     grep -nE '\b(sorry|native_decide|bv_decide)\b|^\s*(private |protected |noncomputable )*axiom\b' |
@@ -81,11 +84,14 @@ if [ -n "$bad" ]; then echo "FAIL:"; echo "$bad"; fail=1; else echo "none"; fi
 
 echo "== 3. #print axioms (headline theorems) =="
 cat > "$out/Ax.lean" <<'EOL'
+import Upstream
 import MLink
 import MReduction
 import ME2E
 import MIdeal
 open MLink MReduction
+#print axioms SignatureAlg.MultiUser.mu_suf_le_sum
+#print axioms SignatureAlg.MultiUser.mu_corr_suf_le_sum
 #print axioms MIdeal.sha2_128s.rust_ideal_security_closed_tight8
 #print axioms MIdeal.sha2_128s.rust_ideal_security_closed_pure_tight8
 #print axioms MIdeal.sha2_128s.api_ideal_security_closed_pure_tight8
@@ -220,11 +226,11 @@ echo "-- ideal-compression theorems (closed signature bounds for SHA2-128s and S
 grep -o "'MIdeal\.[A-Za-z0-9_.]*'" "$out/axioms.txt" | tr '\n' ' '; echo
 
 echo "== 5. axiom sweep: every declaration of every library, not only the headlines =="
-../scripts/axiom-sweep.sh security .:Link .:Reduction .:E2E .:Ideal .:MLink .:MReduction .:ME2E .:MIdeal \
+../scripts/axiom-sweep.sh security .:Upstream .:Link .:Reduction .:E2E .:Ideal .:MLink .:MReduction .:ME2E .:MIdeal \
   ../lean:Spec ../lean:Slhdsa || { echo "FAIL: axiom sweep"; fail=1; }
 
 echo "== 6. no kernel bypass or trusted-compiler escape in any source =="
-../scripts/kernel-bypass-ban.sh Link Reduction E2E Ideal MLink MReduction ME2E MIdeal Fixtures.lean audit ../lean/Spec ../lean/Slhdsa \
+../scripts/kernel-bypass-ban.sh Upstream Upstream.lean Link Reduction E2E Ideal MLink MReduction ME2E MIdeal Fixtures.lean audit ../lean/Spec ../lean/Slhdsa \
   || fail=1
 
 echo "== 7. headline statements: Fixtures.lean writes each one out and applies its theorem =="

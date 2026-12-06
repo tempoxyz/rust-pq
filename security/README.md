@@ -40,6 +40,9 @@ This workspace supplies the classical security and Rust correspondence proofs. T
     in (`Link.vp`, `Link.prims`, decoders, word packing) and VCVio's random-oracle bound at 128s.
   - `E2E` (`E2E/{GuardedRom,CodedRom}.lean`): a scheme behind a partial message encoding / seen through
     encodings, over any oracle interface; used by `ME2E/PureRom.lean`.
+- `Upstream` (`Upstream/**`): code staged for VCVio, importing only Mathlib, VCVio and `Upstream`
+  (`Upstream/README.md`, enforced by `scripts/check-upstream.sh`). It holds the multi-user SUF-CMA game
+  for any `SignatureAlg`, with and without adaptive corruptions (`mu_suf_le_sum`, `mu_corr_suf_le_sum`).
 
 Read `STATUS.md` (statements, the stand-ins that replaced the single-set `Link` files, what was deleted
 when the single-set tree was removed on 2026-11-22). `REDUCTION_STATUS.md`, `IDEAL_STATUS.md` and
@@ -70,7 +73,7 @@ scripts/check.sh                               # generators, build, placeholder 
                                                # definition-level checks
 ```
 
-Besides the headline reports, `scripts/check.sh` runs [`../scripts/axiom-sweep.sh`](../scripts/axiom-sweep.sh). It imports every module of the eight libraries and of `Spec` and `Slhdsa`, about 30,000 declarations, and fails if any of them depends on an axiom other than `propext`, `Classical.choice` or `Quot.sound`. It also runs [`../scripts/kernel-bypass-ban.sh`](../scripts/kernel-bypass-ban.sh), which rejects `debug.skipKernelTC`, `addDeclWithoutChecking`/`addDeclCore`, `ofReduceBool`/`ofReduceNat`, `implemented_by`, `extern` and `unsafe` outside comments.
+Besides the headline reports, `scripts/check.sh` runs [`../scripts/axiom-sweep.sh`](../scripts/axiom-sweep.sh). It imports every module of the nine libraries and of `Spec` and `Slhdsa`, about 30,000 declarations, and fails if any of them depends on an axiom other than `propext`, `Classical.choice` or `Quot.sound`. It also runs [`../scripts/kernel-bypass-ban.sh`](../scripts/kernel-bypass-ban.sh), which rejects `debug.skipKernelTC`, `addDeclWithoutChecking`/`addDeclCore`, `ofReduceBool`/`ofReduceNat`, `implemented_by`, `extern` and `unsafe` outside comments.
 
 [`Fixtures.lean`](Fixtures.lean) writes out the statements of nine headline theorems in full (the SHA-2 and SHAKE reductions, the random-oracle bound, the resource form, and the SHA2-128s Rust, pure-mode, API and ideal-compression statements), each proved by applying its theorem. A change that weakens one of these statements fails step 7 of `scripts/check.sh` until the fixture is changed with it, so the weakening shows up as a diff of `Fixtures.lean`.
 

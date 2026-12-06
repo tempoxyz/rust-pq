@@ -61,6 +61,11 @@ import Harness.Alloc.DoReserve
 import Harness.Shake.WDig16Ok
 import Harness.Shake.Xpk16Code
 import Harness.Shake.Xpk16Spec
+import Harness.Shake.WDig24Ok
+import Harness.Shake.WDig24Spec
+import Harness.Shake.Ht16Spec
+import Harness.Shake.Ht24Head
+import Harness.Shake.Ht32Head
 #print axioms KeccakBin.Code.permuteCode_eq_elf
 #print axioms KeccakBin.Code.permute_fetch_0x22e624
 #print axioms KeccakBin.Rot.rotl_rotl
@@ -471,3 +476,56 @@ import Harness.Shake.Xpk16Spec
 #print axioms Harness.Shake.Xpk16.block_wsig
 #print axioms Harness.Shake.Xpk16.node_eq
 #print axioms Harness.Shake.Xpk16.xpk16_eq_spec
+#print axioms Harness.Shake.WDig24.beq48
+#print axioms Harness.Shake.WDig24.store
+#print axioms Harness.Shake.WDig24.push_room
+#print axioms Harness.Shake.WDig24.emit
+#print axioms Harness.Shake.WDig24.pro
+#print axioms Harness.Shake.WDig24.fill
+#print axioms Harness.Shake.WDig24.byte
+#print axioms Harness.Shake.WDig24.loop
+#print axioms Harness.Shake.WDig24.block
+#print axioms Harness.Shake.WDig24.ule_cap
+#print axioms Harness.Shake.WDig24.tail1
+#print axioms Harness.Shake.WDig24.tail3
+#print axioms Harness.Shake.WDig24.moved
+#print axioms Harness.Shake.WDig24.tail2
+#print axioms Harness.Shake.WDig24.frame304
+#print axioms Harness.Shake.WDig24.region192
+#print axioms Harness.Shake.WDig24.enc48
+#print axioms Harness.Shake.WDig24.sum48
+#print axioms Harness.Shake.WDig24.cs64
+#print axioms Harness.Shake.WDig24.frame_close
+#print axioms Harness.Shake.WDig24.vec_tail
+#print axioms Harness.Shake.WDig24.list48
+#print axioms Harness.Shake.WDig24.sum_list48
+#print axioms Harness.Shake.WDig24.rnc_bounds
+#print axioms Harness.Shake.WDig24.wdig24_ok
+#print axioms Harness.Shake.WDig24.base2b_digs
+#print axioms Harness.Shake.WDig24.wotsDigits_eq
+#print axioms Harness.Shake.WDig24.wdig_length
+#print axioms Harness.Shake.WDig24.wdig_lt
+#print axioms Harness.Shake.Vfy16.vfy16_hasCode
+#print axioms Harness.Shake.Ht16.leaf_and
+#print axioms Harness.Shake.Ht16.tree_lsr
+#print axioms Harness.Shake.Ht16.gather_mid
+#print axioms Harness.Shake.Ht16.succ_ofNat
+#print axioms Harness.Shake.Ht16.bne_pc
+#print axioms Harness.Shake.Ht16.add_ofNat
+#print axioms Harness.Shake.Ht16.vtail
+#print axioms Harness.Shake.Ht16.vhead
+#print axioms Harness.Shake.Ht16.trunc64
+#print axioms Harness.Shake.Ht16.heap_acc
+#print axioms Harness.Shake.Ht16.call_xpk16
+#print axioms Harness.Shake.Ht16.sub_KL
+#print axioms Harness.Shake.Ht16.vstep
+#print axioms Harness.Shake.Ht16.vloop
+#print axioms Harness.Shake.Ht16.htVerify_fold
+#print axioms Harness.Shake.Ht16.htStep_fold
+#print axioms Harness.Shake.Ht16.ht16_eq_spec
+#print axioms Harness.Shake.Vfy24.vfy24_hasCode
+#print axioms Harness.Shake.Ht24.vtail
+#print axioms Harness.Shake.Ht24.vhead
+#print axioms Harness.Shake.Vfy32.vfy32_hasCode
+#print axioms Harness.Shake.Ht32.vtail
+#print axioms Harness.Shake.Ht32.vhead

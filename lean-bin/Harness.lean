@@ -69,3 +69,8 @@ import Harness.Alloc.DoReserve
 import Harness.Shake.WDig16Ok
 import Harness.Shake.Xpk16Code
 import Harness.Shake.Xpk16Spec
+import Harness.Shake.WDig24Ok
+import Harness.Shake.WDig24Spec
+import Harness.Shake.Ht16Spec
+import Harness.Shake.Ht24Head
+import Harness.Shake.Ht32Head

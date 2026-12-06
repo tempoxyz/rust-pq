@@ -476,7 +476,7 @@ games, `status/GEN.md`). Each statement is the single-set text with the Rust nam
 - Differences from the single-set statements, all forced: Rust names (`sets.sha2_<set>.keygen` etc. instead of `api.keygen`, `slh.slh_*`); `Spec.KeyOk Spec.sha2_<set>` (the spec takes the parameter set); `secretKey Sha2Set.s128s sk`, `MLink.decodePk Sha2Set.s128s`, `MLink.skBytes Sha2Set.s128s` etc. for the single-set `secretKey sk`, `Link.decodePk`, `skBytes`; the forger variable is `F` (`S` is the set). `api_sign_eq`, `api_verify_eq` are proved by unfolding rather than `rfl`, same statements.
 - The statements here are about the default (portable) translation `../lean/Slhdsa/Funs.lean`; the same files compiled against the `hw-sha2` translation (`../lean-hw`) give the same 232 headlines for that build (`../security-hw`).
 - Per-set files of `MReduction` and `ME2E` are script-generated (`MReduction/gen`, `ME2E/gen`, `scripts/gen_api_rom.py`, outside the build): statements are explicit per set, proofs are one-line instances of the generic theorems.
-- The "128s statement = old statement" check for `ME2E` is textual (generator assertion), for `MReduction` it is `rfl` (`Check128s.lean`). Package reports: `status/sets/B.md`–`E.md`, `status/sets/BRIEF.md`.
+- The "128s statement = old statement" check for `ME2E` is textual (generator assertion), for `MReduction` it is `rfl` (`Check128s.lean`). Package reports: `status/sets/B.md`–`E.md`.
 
 ## Build and checks
 

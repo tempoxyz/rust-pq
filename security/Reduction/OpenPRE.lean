@@ -96,7 +96,7 @@ def openSign (pk : PublicKeyCore prims.core) (tbl : SecretTable vp prims) (ys : 
       (digestParts pk R m).forsAdrs) (digestParts pk R m)⟩
 
 /-- `bOpenPre` with the table sampler as a parameter (the proofs are carried out for an abstract
-sampler; see the `sampleTable` hazard in `status/BRIEF.md`). -/
+sampler; see the `sampleTable` hazard in `AGENTS.md`). -/
 noncomputable def bOpenPreWith (my : ProbComp (SecretTable vp prims))
     (A : Forger vp prims optRand pkSeedDist) :
     TweakableHash.SM_DT_OpenPRE_SourceFinalValidity.Adversary

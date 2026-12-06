@@ -96,6 +96,36 @@ import Harness.Shake.Vfy16Mid
 import Harness.Shake.Vfy16Tail
 import Harness.Shake.Vfy16Main
 import Harness.Shake.Vfy16Ok
+import Harness.Shake.Vfy16Code
+import Harness.Shake.Vfy24Code
+import Harness.Shake.VfyGen
+import Harness.Shake.Vfy24Pro
+import Harness.Shake.Vfy24Args
+import Harness.Shake.Vfy24Blk
+import Harness.Shake.Vfy24Call
+import Harness.Shake.Vfy24Dig
+import Harness.Shake.VfyMemcmp
+import Harness.Shake.Vfy24Ret
+import Harness.Shake.Vfy24Fin
+import Harness.Shake.Vfy24Mid
+import Harness.Shake.Vfy24Tail
+import Harness.Shake.Vfy24Main
+import Harness.Shake.VfySpec
+import Harness.Shake.Vfy24Spec
+import Harness.Shake.Vfy24Ok
+import Harness.Shake.Vfy32Code
+import Harness.Shake.Vfy32Pro
+import Harness.Shake.Vfy32Args
+import Harness.Shake.Vfy32Blk
+import Harness.Shake.Vfy32Call
+import Harness.Shake.Vfy32Dig
+import Harness.Shake.Vfy32Ret
+import Harness.Shake.Vfy32Fin
+import Harness.Shake.Vfy32Mid
+import Harness.Shake.Vfy32Tail
+import Harness.Shake.Vfy32Main
+import Harness.Shake.Vfy32Spec
+import Harness.Shake.Vfy32Ok
 #print axioms KeccakBin.Code.permuteCode_eq_elf
 #print axioms KeccakBin.Code.permute_fetch_0x22e624
 #print axioms KeccakBin.Rot.rotl_rotl
@@ -904,3 +934,85 @@ import Harness.Shake.Vfy16Ok
 #print axioms Harness.Shake.Vfy16.vfy16_ok
 #print axioms Harness.Shake.Vfy16.shake_128s_valid
 #print axioms Harness.Shake.Vfy16.shake_128f_valid
+#print axioms Harness.Shake.VfyGen.kaW
+#print axioms Harness.Shake.VfyGen.forsBn
+#print axioms Harness.Shake.VfyGen.xBn
+#print axioms Harness.Shake.VfyGen.sumN
+#print axioms Harness.Shake.VfyGen.pk_split
+#print axioms Harness.Shake.VfyGen.sig_split
+#print axioms Harness.Shake.Vfy24.vchk
+#print axioms Harness.Shake.Vfy24.root24_eq
+#print axioms Harness.Shake.Vfy24.rootw2
+#print axioms Harness.Shake.Vfy24.vargs
+#print axioms Harness.Shake.Vfy24.hi_false24
+#print axioms Harness.Shake.Vfy24.vdigA
+#print axioms Harness.Shake.Vfy24.vdigB
+#print axioms Harness.Shake.Vfy24.vdigC
+#print axioms Harness.Shake.Vfy24.call_hmsg
+#print axioms Harness.Shake.Vfy24.call_fpk24
+#print axioms Harness.Shake.Vfy24.loop1_body
+#print axioms Harness.Shake.Vfy24.loop1
+#print axioms Harness.Shake.Vfy24.loop2_body
+#print axioms Harness.Shake.Vfy24.loop2
+#print axioms Harness.MemOps.call_memcmp
+#print axioms Harness.Shake.Vfy24.vepi
+#print axioms Harness.Shake.Vfy24.vzero
+#print axioms Harness.Shake.Vfy24.vcmp
+#print axioms Harness.Shake.Vfy24.vinit
+#print axioms Harness.Shake.Vfy24.fold_len24
+#print axioms Harness.Shake.Vfy24.vfin
+#print axioms Harness.Shake.Vfy24.vmid
+#print axioms Harness.Shake.Vfy24.vtail
+#print axioms Harness.Shake.Vfy24.vmain
+#print axioms Harness.Shake.VfySpec.len_eq
+#print axioms Harness.Shake.VfySpec.xmss_eq
+#print axioms Harness.Shake.VfySpec.sig_eq
+#print axioms Harness.Shake.VfySpec.fors_eq
+#print axioms Harness.Shake.VfySpec.forsAdrs_layer
+#print axioms Harness.Shake.VfySpec.forsAdrs_tree
+#print axioms Harness.Shake.VfySpec.forsAdrs_typ
+#print axioms Harness.Shake.VfySpec.forsAdrs_keypair
+#print axioms Harness.Shake.VfySpec.treeB_lt
+#print axioms Harness.Shake.VfySpec.leafB_lt
+#print axioms Harness.Shake.VfySpec.ka_le
+#print axioms Harness.Shake.VfySpec.vfy_eq_spec
+#print axioms Harness.Shake.Vfy24.sig_eq24
+#print axioms Harness.Shake.Vfy24.vfy24_eq_spec
+#print axioms Harness.Shake.Vfy24.frame240v24
+#print axioms Harness.Shake.Vfy24.frame240v24post
+#print axioms Harness.Shake.Vfy24.pk24
+#print axioms Harness.Shake.Vfy24.sig24
+#print axioms Harness.Shake.Vfy24.vfy24_ok
+#print axioms Harness.Shake.Vfy24.shake_192s_valid
+#print axioms Harness.Shake.Vfy24.shake_192f_valid
+#print axioms Harness.Shake.Vfy32.saved272
+#print axioms Harness.Shake.Vfy32.vchk
+#print axioms Harness.Shake.Vfy32.root32_eq
+#print axioms Harness.Shake.Vfy32.vargs
+#print axioms Harness.Shake.Vfy32.hi_falseN
+#print axioms Harness.Shake.Vfy32.vdigA
+#print axioms Harness.Shake.Vfy32.vdigB
+#print axioms Harness.Shake.Vfy32.vdigC
+#print axioms Harness.Shake.Vfy32.call_hmsg
+#print axioms Harness.Shake.Vfy32.call_fpk32
+#print axioms Harness.Shake.Vfy32.loop1_body
+#print axioms Harness.Shake.Vfy32.loop1
+#print axioms Harness.Shake.Vfy32.loop2_body
+#print axioms Harness.Shake.Vfy32.loop2
+#print axioms Harness.Shake.Vfy32.vepi
+#print axioms Harness.Shake.Vfy32.vzero
+#print axioms Harness.Shake.Vfy32.vcmp
+#print axioms Harness.Shake.Vfy32.vinit
+#print axioms Harness.Shake.Vfy32.fold_len32
+#print axioms Harness.Shake.Vfy32.vfin
+#print axioms Harness.Shake.Vfy32.vmid
+#print axioms Harness.Shake.Vfy32.vtail
+#print axioms Harness.Shake.Vfy32.vmain
+#print axioms Harness.Shake.Vfy32.vfy32_eq_spec
+#print axioms Harness.Shake.Vfy32.frame272
+#print axioms Harness.Shake.Vfy32.frame272post
+#print axioms Harness.Shake.Vfy32.pk32
+#print axioms Harness.Shake.Vfy32.sig32
+#print axioms Harness.Shake.Vfy32.vfy32_ok
+#print axioms Harness.Shake.Vfy32.shake_256s_valid
+#print axioms Harness.Shake.Vfy32.shake_256f_valid

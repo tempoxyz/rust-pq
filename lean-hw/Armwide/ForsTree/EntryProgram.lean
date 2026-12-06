@@ -197,7 +197,8 @@ def fors.fors_sign_loop0.body
   then
     let s := alloc.vec.Vec.deref indices
     let i2 ← lift (UScalar.cast .Usize i1)
-    let idx ← util.u32_at s i2
+    let o_idx ← core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U32) s i2
+    let idx ← core.option.Option.expect o_idx (toStr "i < indices.len()")
     let i3 ← i1 <<< log_t
     let o ← lift (U32.checked_add i3 idx)
     let i4 ←

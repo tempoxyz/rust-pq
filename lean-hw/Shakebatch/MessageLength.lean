@@ -15,9 +15,9 @@ theorem context_fits_rust_slice (m ctx : Slice U8) (allocation : m.length ≤ Us
 
 theorem with_context_exact (m ctx : Slice U8) (hc : ctx.length ≤ 255)
     (length : 2+ctx.length+m.length ≤ Usize.max) :
-    shake.slh.with_context m ctx ⦃ r => bytes r.val = Spec.withContext (bytes m.val) (bytes ctx.val) ∧
+    slh.with_context m ctx ⦃ r => bytes r.val = Spec.withContext (bytes m.val) (bytes ctx.val) ∧
       r.length = 2+ctx.length+m.length ⦄ := by
-  unfold shake.slh.with_context
+  unfold slh.with_context
   step as ⟨mp,mp_post⟩
   rw [try_from_u8_usize_ok _ (by simp [U8.max,U8.numBits]; scalar_tac)]
   simp only [bind_ok,result_expect_Ok]
@@ -38,7 +38,8 @@ theorem sign_full {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N) (m
     (addrnd : Array U8 N) (hsk : sk.length=4*N.val) (fits : ContextFits m ctx) :
     shake.slh.slh_sign p m ctx sk addrnd ⦃ r => r.map (fun v => bytes v.val)=
       Spec.slhSign (params p) (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ⦄ := by
-  unfold shake.slh.slh_sign
+  unfold shake.slh.slh_sign slh.slh_sign_with
+  dsimp only [family.Shake.Insts.SlhdsaFamilySlhInternalOps, family.Shake.Insts.SlhdsaFamilySlhInternalOps.slh_sign_internal]
   by_cases large : ctx.len > 255#usize
   · have len : ctx.val.length > 255 := by scalar_tac
     simp [large,Spec.slhSign,len]
@@ -53,7 +54,8 @@ theorem verify_full {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N) 
     (hpk : pk.length=2*N.val) (fits : ContextFits m ctx) :
     shake.slh.slh_verify N p m sig ctx pk ⦃ b =>
       b=Spec.slhVerify (params p) (bytes m.val) (bytes sig.val) (bytes ctx.val) (bytes pk.val) ⦄ := by
-  unfold shake.slh.slh_verify
+  unfold shake.slh.slh_verify slh.slh_verify_with
+  dsimp only [family.Shake.Insts.SlhdsaFamilySlhInternalOps, family.Shake.Insts.SlhdsaFamilySlhInternalOps.slh_verify_internal]
   by_cases large : ctx.len > 255#usize
   · have len : ctx.val.length > 255 := by scalar_tac
     simp [large,Spec.slhVerify,len]

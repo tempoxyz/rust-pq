@@ -142,16 +142,8 @@ def address.Adrs.full
       i26, i27
       ])
 
-/-- [slhdsa::util::byte_at]:
-    Source: 'src/util.rs', lines 124:0-126:1
-    Visibility: public -/
-def util.byte_at (s : Slice Std.U8) (i : Std.Usize) : Result Std.U8 := do
-  let o ←
-    core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U8) s i
-  core.option.Option.expect o (toStr "the index is in bounds")
-
 /-- [slhdsa::util::to_int]: loop body 0:
-    Source: 'src/util.rs', lines 133:4-136:5
+    Source: 'src/util.rs', lines 43:4-46:5
     Visibility: public -/
 @[rust_loop_body]
 def util.to_int_loop.body
@@ -162,7 +154,9 @@ def util.to_int_loop.body
   if i < i1
   then
     let i2 ← total <<< 8#i32
-    let i3 ← util.byte_at x i
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U8) x i
+    let i3 ← core.option.Option.expect o (toStr "i < x.len()")
     let i4 ← lift (core.convert.num.FromU64U8.from i3)
     let total1 ← lift (i2 ||| i4)
     let i5 ← i + 1#usize
@@ -170,7 +164,7 @@ def util.to_int_loop.body
   else ok (done total)
 
 /-- [slhdsa::util::to_int]: loop 0:
-    Source: 'src/util.rs', lines 133:4-136:5
+    Source: 'src/util.rs', lines 43:4-46:5
     Visibility: public -/
 @[rust_loop]
 def util.to_int_loop
@@ -180,24 +174,11 @@ def util.to_int_loop
     (total, i)
 
 /-- [slhdsa::util::to_int]:
-    Source: 'src/util.rs', lines 130:0-138:1
+    Source: 'src/util.rs', lines 40:0-48:1
     Visibility: public -/
 @[reducible]
 def util.to_int (x : Slice Std.U8) : Result Std.U64 := do
   util.to_int_loop x 0#u64 0#usize
-
-/-- [slhdsa::util::bytes_at]:
-    Source: 'src/util.rs', lines 33:0-35:1
-    Visibility: public -/
-def util.bytes_at
-  (s : Slice Std.U8) (lo : Std.Usize) (len : Std.Usize) :
-  Result (Slice Std.U8)
-  := do
-  let i ← lo + len
-  let o ←
-    core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) s
-      { start := lo, «end» := i }
-  core.option.Option.expect o (toStr "the range is in bounds")
 
 /-- [slhdsa::params::{slhdsa::params::Params}::tree_bytes]:
     Source: 'src/params.rs', lines 78:4-80:5
@@ -223,17 +204,21 @@ def params.Params.md_bytes (self : params.Params) : Result Std.Usize := do
   core.num.Usize.div_ceil i2 8#usize
 
 /-- [slhdsa::cache::digest_tree]:
-    Source: 'src/cache.rs', lines 104:0-106:1 -/
+    Source: 'src/cache.rs', lines 108:0-110:1 -/
 def cache.digest_tree
   (p : params.Params) (digest : Slice Std.U8) : Result Std.U64 := do
   let i ← params.Params.md_bytes p
   let i1 ← params.Params.tree_bytes p
-  let s ← util.bytes_at digest i i1
-  let i2 ← util.to_int s
-  let i3 ← params.Params.tree_bits p
-  let i4 ← 64#u32 - i3
-  let i5 ← core.num.U64.MAX >>> i4
-  ok (i2 &&& i5)
+  let i2 ← i + i1
+  let o ←
+    core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)
+      digest { start := i, «end» := i2 }
+  let s ← core.option.Option.expect o (toStr "digest covers tree bytes")
+  let i3 ← util.to_int s
+  let i4 ← params.Params.tree_bits p
+  let i5 ← 64#u32 - i4
+  let i6 ← core.num.U64.MAX >>> i5
+  ok (i3 &&& i6)
 
 /-- [slhdsa::params::{slhdsa::params::Params}::leaf_bytes]:
     Source: 'src/params.rs', lines 84:4-86:5
@@ -243,19 +228,23 @@ def params.Params.leaf_bytes (self : params.Params) : Result Std.Usize := do
   core.num.Usize.div_ceil i 8#usize
 
 /-- [slhdsa::cache::digest_leaf]:
-    Source: 'src/cache.rs', lines 110:0-113:1 -/
+    Source: 'src/cache.rs', lines 118:0-121:1 -/
 def cache.digest_leaf
   (p : params.Params) (digest : Slice Std.U8) : Result Std.U32 := do
   let i ← params.Params.md_bytes p
   let i1 ← params.Params.tree_bytes p
   let lo ← i + i1
   let i2 ← params.Params.leaf_bytes p
-  let s ← util.bytes_at digest lo i2
-  let i3 ← util.to_int s
-  let i4 ← 1#u64 <<< p.hp
-  let i5 ← i4 - 1#u64
-  let i6 ← lift (i3 &&& i5)
-  let r ← core.convert.num.TryFromU32U64.try_from i6
+  let i3 ← lo + i2
+  let o ←
+    core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)
+      digest { start := lo, «end» := i3 }
+  let s ← core.option.Option.expect o (toStr "digest covers leaf bytes")
+  let i4 ← util.to_int s
+  let i5 ← 1#u64 <<< p.hp
+  let i6 ← i5 - 1#u64
+  let i7 ← lift (i4 &&& i6)
+  let r ← core.convert.num.TryFromU32U64.try_from i7
   core.result.Result.expect core.num.error.DebugTryFromIntError r (toStr
     "the leaf index is below 2^hp <= 2^9")
 
@@ -304,7 +293,7 @@ def params.Params.sig_bytes (self : params.Params) : Result Std.Usize := do
   i1 + i4
 
 /-- [slhdsa::cache::sha2_ops::sign_from_digest]: loop body 0:
-    Source: 'src/cache.rs', lines 313:8-349:9 -/
+    Source: 'src/cache.rs', lines 325:8-361:9 -/
 @[rust_loop_body]
 def cache.sha2_ops.sign_from_digest_loop.body
   {N : Std.Usize} (a : address.Adrs) (i : Std.Usize) (i1 : Std.U32)
@@ -406,7 +395,7 @@ def cache.sha2_ops.sign_from_digest_loop.body
     ok (cont (iter2, layer_d2_hit1, root1, sig1, tree1, leaf1))
 
 /-- [slhdsa::cache::sha2_ops::sign_from_digest]: loop 0:
-    Source: 'src/cache.rs', lines 313:8-349:9 -/
+    Source: 'src/cache.rs', lines 325:8-361:9 -/
 @[rust_loop]
 def cache.sha2_ops.sign_from_digest_loop
   {N : Std.Usize} (a : address.Adrs) (iter : core.ops.range.Range Std.U32)
@@ -425,7 +414,7 @@ def cache.sha2_ops.sign_from_digest_loop
     (iter, layer_d2_hit, root, sig, tree, leaf)
 
 /-- [slhdsa::cache::sha2_ops::sign_from_digest]:
-    Source: 'src/cache.rs', lines 270:4-351:5 -/
+    Source: 'src/cache.rs', lines 282:4-363:5 -/
 def cache.sha2_ops.sign_from_digest
   {N : Std.Usize} (p : params.Params) (sk_seed : Array Std.U8 N)
   (pk_seed : Array Std.U8 N) (r : Array Std.U8 N) (digest : Slice Std.U8)
@@ -458,7 +447,7 @@ def cache.sha2_ops.sign_from_digest
     idx_tree idx_leaf
 
 /-- [slhdsa::cache::shake_ops::start]:
-    Source: 'src/cache.rs', lines 1003:4-1008:5 -/
+    Source: 'src/cache.rs', lines 1021:4-1026:5 -/
 def cache.shake_ops.start
   {N : Std.Usize} (seed : Array Std.U8 N) (adrs : address.Adrs) :
   Result shake256.Sponge
@@ -471,7 +460,7 @@ def cache.shake_ops.start
   shake256.Sponge.absorb sponge1 s1
 
 /-- [slhdsa::cache::shake_ops::digest]:
-    Source: 'src/cache.rs', lines 1011:4-1015:5 -/
+    Source: 'src/cache.rs', lines 1029:4-1033:5 -/
 def cache.shake_ops.digest
   (N : Std.Usize) (sponge : shake256.Sponge) : Result (Array Std.U8 N) := do
   let out := Array.repeat N 0#u8
@@ -480,7 +469,7 @@ def cache.shake_ops.digest
   ok (to_slice_mut_back s1)
 
 /-- [slhdsa::cache::shake_ops::thash_pair]:
-    Source: 'src/cache.rs', lines 1025:4-1035:5 -/
+    Source: 'src/cache.rs', lines 1043:4-1053:5 -/
 def cache.shake_ops.thash_pair
   {N : Std.Usize} (seed : Array Std.U8 N) (adrs : address.Adrs)
   (a : Array Std.U8 N) (b : Array Std.U8 N) :
@@ -493,35 +482,26 @@ def cache.shake_ops.thash_pair
   let sponge2 ← shake256.Sponge.absorb sponge1 s1
   cache.shake_ops.digest N sponge2
 
-/-- [slhdsa::util::array_at]:
-    Source: 'src/util.rs', lines 98:0-102:1
-    Visibility: public -/
-def util.array_at
-  (N : Std.Usize) (s : Slice Std.U8) (lo : Std.Usize) :
-  Result (Array Std.U8 N)
-  := do
-  let out := Array.repeat N 0#u8
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut out)
-  let i ← lo + N
-  let o ←
-    core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) s
-      { start := lo, «end» := i }
-  let s2 ← core.option.Option.expect o (toStr "the range is in bounds")
-  let s3 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s1 s2
-  ok (to_slice_mut_back s3)
-
 /-- [slhdsa::util::block]:
-    Source: 'src/util.rs', lines 12:0-14:1
+    Source: 'src/util.rs', lines 14:0-19:1
     Visibility: public -/
 def util.block
   (N : Std.Usize) (s : Slice Std.U8) (i : Std.Usize) :
   Result (Array Std.U8 N)
   := do
-  let i1 ← i * N
-  util.array_at N s i1
+  let lo ← i * N
+  let out := Array.repeat N 0#u8
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut out)
+  let i1 ← lo + N
+  let o ←
+    core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) s
+      { start := lo, «end» := i1 }
+  let s2 ← core.option.Option.expect o (toStr "block index is in bounds")
+  let s3 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s1 s2
+  ok (to_slice_mut_back s3)
 
 /-- [slhdsa::cache::shake_ops::climb]: loop body 0:
-    Source: 'src/cache.rs', lines 1194:8-1204:9 -/
+    Source: 'src/cache.rs', lines 1225:8-1235:9 -/
 @[rust_loop_body]
 def cache.shake_ops.climb_loop.body
   {N : Std.Usize} (auth : Slice Std.U8) (first : Std.Usize)
@@ -554,7 +534,7 @@ def cache.shake_ops.climb_loop.body
       ok (cont (iter1, node1, parent))
 
 /-- [slhdsa::cache::shake_ops::climb]: loop 0:
-    Source: 'src/cache.rs', lines 1194:8-1204:9 -/
+    Source: 'src/cache.rs', lines 1225:8-1235:9 -/
 @[rust_loop]
 def cache.shake_ops.climb_loop
   {N : Std.Usize} (iter : core.ops.range.Range Std.U32) (node : Array Std.U8 N)
@@ -568,7 +548,7 @@ def cache.shake_ops.climb_loop
     (iter, node, index)
 
 /-- [slhdsa::cache::shake_ops::climb]:
-    Source: 'src/cache.rs', lines 1185:4-1206:5 -/
+    Source: 'src/cache.rs', lines 1216:4-1237:5 -/
 @[reducible]
 def cache.shake_ops.climb
   {N : Std.Usize} (node : Array Std.U8 N) (index : Std.U32)
@@ -580,7 +560,7 @@ def cache.shake_ops.climb
     auth first seed adrs
 
 /-- [slhdsa::cache::shake_ops::xmss_sign]: loop body 0:
-    Source: 'src/cache.rs', lines 1241:8-1245:9 -/
+    Source: 'src/cache.rs', lines 1275:8-1279:9 -/
 @[rust_loop_body]
 def cache.shake_ops.xmss_sign_loop.body
   {N : Std.Usize} (sk : Array Std.U8 N) (idx : Std.U32) (seed : Array Std.U8 N)
@@ -602,7 +582,7 @@ def cache.shake_ops.xmss_sign_loop.body
     ok (cont (iter1, sig1))
 
 /-- [slhdsa::cache::shake_ops::xmss_sign]: loop 0:
-    Source: 'src/cache.rs', lines 1241:8-1245:9 -/
+    Source: 'src/cache.rs', lines 1275:8-1279:9 -/
 @[rust_loop]
 def cache.shake_ops.xmss_sign_loop
   {N : Std.Usize} (iter : core.ops.range.Range Std.U32) (sk : Array Std.U8 N)
@@ -616,7 +596,7 @@ def cache.shake_ops.xmss_sign_loop
     (iter, sig)
 
 /-- [slhdsa::cache::shake_ops::xmss_sign]:
-    Source: 'src/cache.rs', lines 1232:4-1247:5 -/
+    Source: 'src/cache.rs', lines 1266:4-1281:5 -/
 def cache.shake_ops.xmss_sign
   {N : Std.Usize} (p : params.Params) (m : Array Std.U8 N)
   (sk : Array Std.U8 N) (idx : Std.U32) (seed : Array Std.U8 N)
@@ -630,7 +610,7 @@ def cache.shake_ops.xmss_sign
     seed adrs sig
 
 /-- [slhdsa::cache::shake_ops::xmss_pk_from_sig]:
-    Source: 'src/cache.rs', lines 1249:4-1259:5 -/
+    Source: 'src/cache.rs', lines 1283:4-1293:5 -/
 def cache.shake_ops.xmss_pk_from_sig
   {N : Std.Usize} (p : params.Params) (idx : Std.U32) (sig : Slice Std.U8)
   (m : Array Std.U8 N) (seed : Array Std.U8 N) (adrs : address.Adrs) :
@@ -645,7 +625,7 @@ def cache.shake_ops.xmss_pk_from_sig
   cache.shake_ops.climb node idx sig i1 p.hp seed a2
 
 /-- [slhdsa::cache::shake_ops::sign_from_digest]: loop body 0:
-    Source: 'src/cache.rs', lines 1498:8-1532:9 -/
+    Source: 'src/cache.rs', lines 1547:8-1581:9 -/
 @[rust_loop_body]
 def cache.shake_ops.sign_from_digest_loop.body
   {N : Std.Usize} (a : address.Adrs) (i : Std.Usize) (i1 : Std.U32)
@@ -747,7 +727,7 @@ def cache.shake_ops.sign_from_digest_loop.body
     ok (cont (iter2, layer_d2_hit1, root1, sig1, tree1, leaf1))
 
 /-- [slhdsa::cache::shake_ops::sign_from_digest]: loop 0:
-    Source: 'src/cache.rs', lines 1498:8-1532:9 -/
+    Source: 'src/cache.rs', lines 1547:8-1581:9 -/
 @[rust_loop]
 def cache.shake_ops.sign_from_digest_loop
   {N : Std.Usize} (a : address.Adrs) (iter : core.ops.range.Range Std.U32)
@@ -765,7 +745,7 @@ def cache.shake_ops.sign_from_digest_loop
     (iter, layer_d2_hit, root, sig, tree, leaf)
 
 /-- [slhdsa::cache::shake_ops::sign_from_digest]:
-    Source: 'src/cache.rs', lines 1456:4-1534:5 -/
+    Source: 'src/cache.rs', lines 1505:4-1583:5 -/
 def cache.shake_ops.sign_from_digest
   {N : Std.Usize} (p : params.Params) (sk_seed : Array Std.U8 N)
   (pk_seed : Array Std.U8 N) (r : Array Std.U8 N) (digest : Slice Std.U8)
@@ -797,7 +777,7 @@ def cache.shake_ops.sign_from_digest
     sig2 idx_tree idx_leaf
 
 /-- [slhdsa::cache::{slhdsa::cache::TopTreeCache<N>}::set_layer_d2_capacity]:
-    Source: 'src/cache.rs', lines 1847:4-1852:5
+    Source: 'src/cache.rs', lines 1911:4-1916:5
     Visibility: public -/
 def cache.TopTreeCache.set_layer_d2_capacity
   {N : Std.Usize} (self : cache.TopTreeCache N) (capacity : Std.Usize) :
@@ -811,7 +791,7 @@ def cache.TopTreeCache.set_layer_d2_capacity
   else ok { self with layer_d2_capacity := capacity }
 
 /-- [slhdsa::cache::{slhdsa::cache::TopTreeCache<N>}::with_layer_d2_capacity]:
-    Source: 'src/cache.rs', lines 1840:4-1843:5
+    Source: 'src/cache.rs', lines 1904:4-1907:5
     Visibility: public -/
 def cache.TopTreeCache.with_layer_d2_capacity
   {N : Std.Usize} (self : cache.TopTreeCache N) (capacity : Std.Usize) :
@@ -820,7 +800,7 @@ def cache.TopTreeCache.with_layer_d2_capacity
   cache.TopTreeCache.set_layer_d2_capacity self capacity
 
 /-- [slhdsa::cache::{slhdsa::cache::TopTreeCache<N>}::pk_root]:
-    Source: 'src/cache.rs', lines 1908:4-1910:5
+    Source: 'src/cache.rs', lines 1972:4-1974:5
     Visibility: public -/
 def cache.TopTreeCache.pk_root
   {N : Std.Usize} (self : cache.TopTreeCache N) : Result (Array Std.U8 N) := do
@@ -830,7 +810,7 @@ def cache.TopTreeCache.pk_root
     self.top_tree i1
 
 /-- [slhdsa::cache::{slhdsa::cache::TopTreeCache<N>}::matches_key]:
-    Source: 'src/cache.rs', lines 1913:4-1917:5
+    Source: 'src/cache.rs', lines 1977:4-1981:5
     Visibility: public -/
 def cache.TopTreeCache.matches_key
   {N : Std.Usize} (self : cache.TopTreeCache N) (sk : Slice Std.U8) :
@@ -864,7 +844,7 @@ def cache.TopTreeCache.matches_key
   else ok false
 
 /-- [slhdsa::cache::{slhdsa::cache::TopTreeCache<N>}::lookup_d2::{impl core::ops::function::FnOnce<(usize,), &'_0 [[u8; N]]> for slhdsa::cache::{slhdsa::cache::TopTreeCache<N>}::lookup_d2::{closure}<'_0, '_1, N>}::call_once]:
-    Source: 'src/cache.rs', lines 1946:57-1946:98 -/
+    Source: 'src/cache.rs', lines 2010:57-2010:98 -/
 def
   cache.TopTreeCache.lookup_d2.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeShared0SliceArrayU8N.call_once
   {N : Std.Usize} (c : cache.TopTreeCache.lookup_d2.closure N)
@@ -877,7 +857,7 @@ def
   alloc.vec.Vec.as_slice lde.nodes
 
 /-- Trait implementation: [slhdsa::cache::{slhdsa::cache::TopTreeCache<N>}::lookup_d2::{impl core::ops::function::FnOnce<(usize,), &'_0 [[u8; N]]> for slhdsa::cache::{slhdsa::cache::TopTreeCache<N>}::lookup_d2::{closure}<'_0, '_1, N>}]
-    Source: 'src/cache.rs', lines 1946:57-1946:98 -/
+    Source: 'src/cache.rs', lines 2010:57-2010:98 -/
 @[reducible]
 def
   cache.TopTreeCache.lookup_d2.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeShared0SliceArrayU8N
@@ -889,7 +869,7 @@ def
 }
 
 /-- [slhdsa::cache::{slhdsa::cache::TopTreeCache<N>}::lookup_d2]:
-    Source: 'src/cache.rs', lines 1945:4-1947:5 -/
+    Source: 'src/cache.rs', lines 2009:4-2011:5 -/
 def cache.TopTreeCache.lookup_d2
   {N : Std.Usize} (self : cache.TopTreeCache N) (tree_d2 : Std.U64) :
   Result (Option (Slice (Array Std.U8 N)))
@@ -901,7 +881,7 @@ def cache.TopTreeCache.lookup_d2
     N) o self
 
 /-- [slhdsa::cache::{slhdsa::cache::TopTreeCache<N>}::layer_d2_tree_index]:
-    Source: 'src/cache.rs', lines 2001:4-2007:5 -/
+    Source: 'src/cache.rs', lines 2065:4-2071:5 -/
 def cache.TopTreeCache.layer_d2_tree_index
   (N : Std.Usize) (p : params.Params) (digest : Slice Std.U8) :
   Result Std.U64

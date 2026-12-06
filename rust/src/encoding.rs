@@ -13,7 +13,6 @@
 //! what the encoders produce.
 
 use crate::params::Params;
-use crate::util::byte_at;
 
 /// A private key from its bytes: any `4n` bytes (the length of `sk`), and
 /// nothing else. `false`, with `sk` untouched, if the length is wrong.
@@ -72,6 +71,10 @@ pub fn der_encode(prefix: &[u8], key: &[u8], out: &mut [u8]) {
 /// The key in a DER encoding that [`der_encode`] produces with `prefix`,
 /// written to `key`. `false`, with `key` untouched, unless `der` is exactly
 /// `prefix` followed by `|key|` bytes.
+///
+/// # Panics
+///
+/// Panics if internal slice indexing exceeds `der` or `prefix` (unreachable).
 pub fn der_decode(prefix: &[u8], der: &[u8], key: &mut [u8]) -> bool {
     let l = prefix.len();
     let Some(total) = l.checked_add(key.len()) else {
@@ -82,7 +85,7 @@ pub fn der_decode(prefix: &[u8], der: &[u8], key: &mut [u8]) -> bool {
     }
     let mut i = 0;
     while i < l {
-        if byte_at(der, i) != byte_at(prefix, i) {
+        if *der.get(i).expect("i < l <= der.len()") != *prefix.get(i).expect("i < l == prefix.len()") {
             return false;
         }
         i += 1;

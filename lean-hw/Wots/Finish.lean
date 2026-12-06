@@ -29,7 +29,7 @@ def finishRound {N : Usize} (counter : Reg) (active : U16) (hash : Hash) (out : 
   let finished := active &&& eq
   if finished != 0#u16 then
     let staged ← stageAll N hash
-    let buf ← recover_loop5_loop3 out indices staged finished
+    let buf ← recover_loop4_loop3 out indices staged finished
     ok (next,active &&& (~~~finished),buf)
   else ok (next,active,out)
 

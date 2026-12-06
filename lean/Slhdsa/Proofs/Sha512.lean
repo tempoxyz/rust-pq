@@ -167,30 +167,51 @@ theorem digest_loop_spec (state : Array U64 8#usize) (out : Array U8 64#usize) (
   · rintro ⟨out, i⟩ ⟨hi, hinv⟩
     simp only [sha512.digest_loop.body]
     simp only at hi hinv
-    step*
-    · have hl : out.val.length = 64 := by scalar_tac
-      have hs : state.val.length = 8 := by scalar_tac
-      have hi8 : i.val < 8 := by scalar_tac
-      have hu := u64_to_be_bytes_bytes i2
+    have hl : out.val.length = 64 := by scalar_tac
+    have hs : state.val.length = 8 := by scalar_tac
+    spec_split
+    · have hi8 : i.val < 8 := by scalar_tac
+      step as ⟨s, to_slice_mut_back, hs_val, hback⟩
+      step as ⟨i1, hi1⟩
+      step as ⟨i2, hi2⟩
+      step with slice_get_mut_range_spec s i1 i2 (by rw [UScalar.le_equiv]; omega) (by scalar_tac)
+        as ⟨o, get_mut_back, ho, hget_back⟩
+      subst ho
+      simp only [core.option.Option.expect_mut, bind_ok]
+      step as ⟨s2, hs2⟩
+      step with slice_get_usize_spec s2 i (by scalar_tac) as ⟨o1, ho1⟩
+      subst ho1
+      simp only [core.option.Option.expect, Result.ofOption, bind_ok]
+      set i3 := s2.val[i.val]'(by simp [Slice.length, hs2]; omega)
+      have hi3 : i3 = s2.val[i.val]'(by simp [Slice.length, hs2]; omega) := rfl
+      step as ⟨a, ha⟩
+      step as ⟨s3, hs3⟩
+      have hcopy : (Slice.from (s.val.slice i1.val i2.val) (by scalar_tac)).length = s3.length := by
+        simp [Slice.length, List.slice, hs3, hi2, hi1, hs_val, hl]; omega
+      step with core.slice.Slice.copy_from_slice.step_spec as ⟨s4, hs4⟩
+      step as ⟨i4, hi4⟩
+      have hu := u64_to_be_bytes_bytes i3
       simp only [core.num.U64.to_be_bytes, Array.from_val] at hu
-      have hs2 : s2.val.length = 8 := by simp [s2_post]
-      have hv : (to_slice_mut_back s3).val = out.val.setSlice! (8 * i.val) s2.val := by
-        rw [to_slice_mut_back_post, Array.from_slice_val _ _ (by simp [s3_post, s_post]), s3_post,
-          s_post, i1_post, Nat.mul_comm]
+      have hs3l : s3.val.length = 8 := by simp [hs3]
+      have hs4l : s4.length = i2.val - i1.val := by rw [hs4]; simp [Slice.length, hs3]; omega
+      have hgm : get_mut_back (some s4) = Slice.from (s.val.setSlice! i1.val s4.val) (by simp) :=
+        hget_back s4 hs4l
+      have hv : (to_slice_mut_back (get_mut_back (some s4))).val = out.val.setSlice! (8 * i.val) s3.val := by
+        rw [hback, hgm, Array.from_slice_val _ _ (by simp [Slice.length, hs_val]), Slice.from_val, hs4, hs_val, hi1, Nat.mul_comm]
       refine ⟨by omega, ?_, by omega⟩
-      have e : 8 * i3.val = 8 * i.val + s2.val.length := by rw [i3_post, hs2]; ring
-      rw [e, hv, take_setSlice! _ _ _ (by rw [hs2]; omega), i3_post,
+      have e : 8 * i4.val = 8 * i.val + s3.val.length := by rw [hi4, hs3l]; ring
+      rw [e, hv, take_setSlice! _ _ _ (by rw [hs3l]; omega), hi4,
         List.take_succ_eq_append_getElem (by omega)]
       simp only [bytes_append, hinv, wv, ser, List.map_append, List.flatMap_append,
         List.map_cons, List.map_nil, List.flatMap_cons, List.flatMap_nil, List.append_nil]
-      rw [s2_post, Array.val_to_slice, a_post, hu, i2_post]
-      subst s1_post
+      rw [hs3, Array.val_to_slice, ha, hu, hi3]
+      subst hs2
       simp only [Array.val_to_slice]; rfl
     · have h8 : i.val = 8 := by scalar_tac
       have h1 : out.val.length = 64 := by scalar_tac
       have h2 : state.val.length = 8 := by scalar_tac
       rw [h8, List.take_of_length_le (by omega), List.take_of_length_le (by omega)] at hinv
-      exact hinv
+      simp [hinv]
   · exact ⟨hi, hinv⟩
 
 @[step]
@@ -209,15 +230,17 @@ theorem sha512_from_spec (state : Array U64 8#usize) (pre : Usize) (msg : Slice 
   unfold sha512.sha512_from
   step with sha512_from_loop0_spec msg pre.val (wv state.val) state 0#usize
     (by scalar_tac) (by simp) (by simp) (by simp) as ⟨st, off, hmod, hle, hinv⟩
-  step as ⟨i1, hi1⟩
-  step as ⟨s, hs⟩
+  step with slice_get_range_spec msg off (Slice.len msg) (by rw [UScalar.le_equiv]; scalar_tac) (by simp [Slice.length])
+    as ⟨o, ho⟩
+  subst ho
+  simp only [core.option.Option.expect, Result.ofOption, bind_ok]
+  set s : Slice U8 := Slice.from (msg.val.slice off.val (Slice.len msg).val) (by scalar_tac)
+  have hs : s = Slice.from (msg.val.slice off.val (Slice.len msg).val) (by scalar_tac) := rfl
   step as ⟨i2, hi2⟩
   have hsv : bytes s.val = (bytes msg.val).drop off.val := by
-    have : off.val + i1.val = msg.val.length := by scalar_tac
-    simp [hs, List.slice, this]
+    simp [hs, List.slice, Slice.length]
   have hsl : s.length = msg.length - off.val := by
-    have : off.val + i1.val = msg.val.length := by scalar_tac
-    simp [Slice.length, hs, List.slice, this]
+    simp [hs, Slice.length, List.slice]
   step as ⟨p, hp⟩
   have hpl : p.length % 128 = 0 := by
     have := padFrom_length i2.val (bytes s.val)
@@ -255,12 +278,18 @@ theorem hmac_sha512_loop_spec (key : Slice U8) (inner outer : alloc.vec.Vec U8) 
     have hil : inner.val.length = i.val := by simp [hin]; omega
     have hol : outer.val.length = i.val := by simp [hout]; omega
     step*
-    · have hkk : (if i < key.len then util.byte_at key i else ok 0#u8) ⦃ k => k = K0[i.val]! ⦄ := by
+    · have hkk : (if i < key.len then do
+          let o ← core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice U8) key i
+          core.option.Option.expect o (toStr "i < key.len()")
+        else ok 0#u8) ⦃ k => k = K0[i.val]! ⦄ := by
         split
         · rename_i hlt
-          step as ⟨k, hk'⟩
+          have hlt' : i.val < key.length := by scalar_tac
+          step with slice_get_usize_spec key i hlt' as ⟨o, ho⟩
+          subst ho
+          simp only [core.option.Option.expect, Result.ofOption, WP.spec_ok]
           have : i.val < key.val.length := by scalar_tac
-          rw [hk', hK0]
+          rw [hK0]
           simp [List.getElem?_append_left, this]
         · rename_i hlt
           have : key.val.length ≤ i.val := by scalar_tac

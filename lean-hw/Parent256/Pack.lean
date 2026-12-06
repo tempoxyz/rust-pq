@@ -63,12 +63,12 @@ theorem pack_children (rows : Slice (Array U8 16#usize)) (stride : Reg) (start :
     (size : 32*(start.val+count) ≤ Usize.max) (w : Array Reg 16#usize) (high : Reg) :
     let word := sourceWord rows start.val count
     let carry := fun k j => if k = 0 then high j else word (k-1) j <<< 16
-    fors_parents_loop1_loop0 ⟨0#usize,8#usize⟩ rows stride Store.control start mask w high
+    fors_parents_loop0_loop0 ⟨0#usize,8#usize⟩ rows stride Store.control start mask w high
       ⦃ out last => (∀ i, i < 16 → ∀ j, out.val[i]! j =
         if 5 ≤ i ∧ i < 13 then carry (i-5) j ||| (word (i-5) j >>> 16) else w.val[i]! j) ∧
         ∀ j, last j = carry 8 j ⦄ := by
   intro word carry
-  unfold fors_parents_loop1_loop0
+  unfold fors_parents_loop0_loop0
   apply loop.spec_decr_nat (measure := fun p : core.ops.range.Range Usize × Array Reg 16#usize × Reg =>
     8-p.1.start.val)
     (inv := fun p => p.1.end = 8#usize ∧ p.1.start.val ≤ 8 ∧
@@ -77,7 +77,7 @@ theorem pack_children (rows : Slice (Array U8 16#usize)) (stride : Reg) (start :
       ∀ j, p.2.2 j = carry p.1.start.val j)
   · rintro ⟨it,arr,prev⟩ ⟨he,hi,ha,hp⟩
     simp only at he hi ha hp
-    unfold fors_parents_loop1_loop0.body
+    unfold fors_parents_loop0_loop0.body
     by_cases lt : it.start.val < it.end.val
     · have hk : it.start.val < 8 := by rw [he] at lt; exact lt
       step with core.iter.range.IteratorRange.next_Usize_some_spec it lt as ⟨o,next,ho,hnxt,hend⟩

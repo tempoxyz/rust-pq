@@ -41,12 +41,11 @@ private theorem next_none (v : alloc.vec.Vec U32) (i : Usize) (h : ¬i.val < v.l
 private theorem at_index (v : alloc.vec.Vec U32) (i : Usize) (h : i.val < v.length)
     (small : v.length ≤ U32.max) :
     core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from i = ok (.Ok (UScalar.cast .U32 i)) ∧
-      util.u32_at (alloc.vec.Vec.deref v) i = ok v.val[i.val] := by
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice U32) (alloc.vec.Vec.deref v) i =
+        ok (some v.val[i.val]) := by
   refine ⟨try_from_u32_usize_ok i (by omega), ?_⟩
-  obtain ⟨x,hx,rfl⟩ := spec_imp_exists (u32_at_spec (alloc.vec.Vec.deref v) i
-    (by simpa [Slice.length, alloc.vec.Vec.length, vec_deref_val] using h))
-  rw [hx]
-  simp only [vec_deref_val]
+  simp [core.slice.Slice.get, core.slice.index.Usize.get, Slice.getElem?_Usize_eq,
+    alloc.vec.Vec.deref, List.getElem?_eq_getElem (show i.val < v.val.length by exact h)]
 
 private theorem usize_add_comm_eq (x y : Usize) (h : x.val + y.val ≤ Usize.max) :
     x + y = y + x := by
@@ -80,11 +79,11 @@ private theorem wots_sign_loop {N : Usize} (sk seed : Array U8 N) (a : address.A
   · obtain ⟨j,add,hj,step,-⟩ := next_some digits i h
     have lt : i < alloc.vec.Vec.len digits := h
     obtain ⟨tf,ua⟩ := at_index digits i h small
-    simp only [step, add, lt, ↓reduceIte, uncurry, bind_ok, Std.bind_assoc, tf, result_expect_Ok, ua, lift]
+    simp only [step, add, lt, ↓reduceIte, uncurry, bind_ok, Std.bind_assoc, tf, result_expect_Ok, ua, core.option.Option.expect, Result.ofOption, lift]
     repeat' (apply bind_same; intro x)
     simpa only [cache.shake_ops.wots_sign_loop, shake.wots.wots_sign_loop,
       cache.shake_ops.wots_sign_loop.body, shake.wots.wots_sign_loop.body,
-      uncurry, bind_ok, Std.bind_assoc, lift] using wots_sign_loop sk seed a digits small x j
+      uncurry, bind_ok, Std.bind_assoc, lift, core.option.Option.expect, Result.ofOption] using wots_sign_loop sk seed a digits small x j
   · have stop : ¬i < alloc.vec.Vec.len digits := h
     simp only [next_none digits i h, stop, ↓reduceIte, uncurry, bind_ok]
 termination_by digits.length - i.val
@@ -103,11 +102,11 @@ private theorem wots_pk_from_sig_loop {N : Usize} (sig : Slice U8) (seed : Array
   · obtain ⟨j,add,hj,step,-⟩ := next_some digits i h
     have lt : i < alloc.vec.Vec.len digits := h
     obtain ⟨tf,ua⟩ := at_index digits i h small
-    simp only [step, add, lt, ↓reduceIte, uncurry, bind_ok, Std.bind_assoc, tf, result_expect_Ok, ua, lift]
+    simp only [step, add, lt, ↓reduceIte, uncurry, bind_ok, Std.bind_assoc, tf, result_expect_Ok, ua, core.option.Option.expect, Result.ofOption, lift]
     repeat' (apply bind_same; intro x)
     simpa only [cache.shake_ops.wots_pk_from_sig_loop, shake.wots.wots_pk_from_sig_loop,
       cache.shake_ops.wots_pk_from_sig_loop.body, shake.wots.wots_pk_from_sig_loop.body,
-      uncurry, bind_ok, Std.bind_assoc, lift] using wots_pk_from_sig_loop sig seed a digits small x j
+      uncurry, bind_ok, Std.bind_assoc, lift, core.option.Option.expect, Result.ofOption] using wots_pk_from_sig_loop sig seed a digits small x j
   · have stop : ¬i < alloc.vec.Vec.len digits := h
     simp only [next_none digits i h, stop, ↓reduceIte, uncurry, bind_ok]
 termination_by digits.length - i.val
@@ -120,15 +119,52 @@ private theorem climb_eq {N : Usize} (node : Array U8 N) (idx : U32) (auth : Sli
   cache.endtoend.shake.climb_eq node idx auth first height seed
     ⟨a.layer, a.tree, a.typ, a.keypair, a.word2, a.word3⟩
 
+
+private theorem fors_climb_loop_eq {N : Usize} (sig : Slice U8) (seed : Array U8 N)
+    (a : address.Adrs) (offset first : Usize) (height : U32) (ha : height.val ≤ 14)
+    (hfirst : offset + 1#usize = ok first) (root : Array U8 N) (idx k : U32) :
+    xmss.climb_with_loop (family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN N) sig first height seed a root idx k =
+      shake.fors.fors_pk_from_sig_loop0_loop0 height sig seed a.layer a.tree a.typ a.keypair a.word2 a.word3
+        offset root idx k := by
+  unfold xmss.climb_with_loop shake.fors.fors_pk_from_sig_loop0_loop0
+  conv_lhs => rw [loop.eq_def]
+  conv_rhs => rw [loop.eq_def]
+  simp only [xmss.climb_with_loop.body, shake.fors.fors_pk_from_sig_loop0_loop0.body, xmss.hash2_with,
+    family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN, family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.thash_pair]
+  by_cases hlt : k < height
+  · have hkl : k.val < height.val := hlt
+    have hmax := u32_max
+    obtain ⟨k1, hadd, hchk⟩ := u32_checked_add_eq_add k 1#u32 (by rw [hmax]; scalar_tac)
+    have hadd_val : k1.val = k.val + 1 := by
+      have := U32.add_spec (x := k) (y := 1#u32) (by rw [hmax]; scalar_tac)
+      rw [hadd, WP.spec_ok] at this; exact this
+    obtain ⟨parent, hpar, _⟩ := spec_imp_exists (U32.ShiftRight_IScalar_spec (x := idx) (y := 1#i32) (by decide) (by decide))
+    simp only [hlt, ↓reduceIte, hfirst, bind_ok, Std.bind_assoc, lift, hadd, hchk, hpar,
+      core.option.Option.expect, Result.ofOption]
+    repeat' (apply bind_same; intro x)
+  · simp only [hlt, ↓reduceIte, bind_ok]
+termination_by height.val - k.val
+decreasing_by omega
+
+private theorem fors_climb_eq {N : Usize} (sig : Slice U8) (seed : Array U8 N)
+    (a : address.Adrs) (offset first : Usize) (height : U32) (ha : height.val ≤ 14)
+    (hfirst : offset + 1#usize = ok first) (root : Array U8 N) (idx : U32) :
+    cache.shake_ops.climb root idx sig first height seed a =
+      shake.fors.fors_pk_from_sig_loop0_loop0 height sig seed a.layer a.tree a.typ a.keypair a.word2 a.word3
+        offset root idx 0#u32 := by
+  rw [climb_eq]
+  unfold shake.xmss.climb xmss.climb_with
+  exact fors_climb_loop_eq sig seed a offset first height ha hfirst root idx 0#u32
+
 private theorem fors_pk_from_sig_loop {N : Usize} (height : U32) (ha : height.val ≤ 14) (sig : Slice U8)
     (seed : Array U8 N) (a : address.Adrs) (digits : alloc.vec.Vec U32) (hk : digits.length ≤ 35)
     (hbd : ∀ d ∈ digits.val, d.val < 2 ^ height.val) (pk : shake256.Sponge) (i : Usize) :
     cache.shake_ops.fors_pk_from_sig_loop (cursor digits i) height sig seed a.layer a.tree a.typ a.keypair a.word2 a.word3 pk =
-      shake.fors.fors_pk_from_sig_loop height sig seed a.layer a.tree a.typ a.keypair a.word2 a.word3 digits pk i := by
-  unfold cache.shake_ops.fors_pk_from_sig_loop shake.fors.fors_pk_from_sig_loop
+      shake.fors.fors_pk_from_sig_loop0 height sig seed a.layer a.tree a.typ a.keypair a.word2 a.word3 digits pk i := by
+  unfold cache.shake_ops.fors_pk_from_sig_loop shake.fors.fors_pk_from_sig_loop0
   conv_lhs => rw [loop.eq_def]
   conv_rhs => rw [loop.eq_def]
-  simp only [cache.shake_ops.fors_pk_from_sig_loop.body, shake.fors.fors_pk_from_sig_loop.body]
+  simp only [cache.shake_ops.fors_pk_from_sig_loop.body, shake.fors.fors_pk_from_sig_loop0.body]
   by_cases h : i.val < digits.length
   · obtain ⟨j,add,hj,step,-⟩ := next_some digits i h
     have lt : i < alloc.vec.Vec.len digits := h
@@ -142,12 +178,22 @@ private theorem fors_pk_from_sig_loop {N : Usize} (height : U32) (ha : height.va
     have hsh' : sh.val = i.val * 2 ^ height.val := by
       rw [hshv, cast_u32 i (by omega)]; simpa [U32.size, U32.numBits] using hs1
     obtain ⟨idxv, hadd, hchk⟩ := u32_checked_add_eq_add sh (digits.val[i.val]'h) (by rw [hsh', hmax]; omega)
+    have hstride_ok : (UScalar.cast .Usize height).val + (1#usize : Usize).val ≤ Usize.max := by rw [hc]; scalar_tac
+    obtain ⟨stride, hstride, hstridev⟩ := spec_imp_exists (Usize.add_spec (x := UScalar.cast .Usize height) (y := 1#usize) hstride_ok)
+    have hstride_le : stride.val ≤ 15 := by rw [hstridev, hc]; scalar_tac
+    have hoff_ok : i.val * stride.val ≤ Usize.max := by
+      have : i.val * stride.val ≤ 35 * 15 := Nat.mul_le_mul (by omega) hstride_le
+      scalar_tac
+    obtain ⟨off, hoff, hoffv⟩ := spec_imp_exists (Usize.mul_spec (x := i) (y := stride) hoff_ok)
+    have hoff_le : off.val ≤ 35 * 15 := by rw [hoffv]; exact Nat.mul_le_mul (by omega) hstride_le
+    obtain ⟨first, hfirst, _⟩ := spec_imp_exists (Usize.add_spec (x := off) (y := 1#usize) (by scalar_tac))
     simp only [step, add, lt, ↓reduceIte, uncurry, bind_ok, Std.bind_assoc, tf, result_expect_Ok, ua, lift,
-      one, hsh, hadd, hchk, core.option.Option.expect, Result.ofOption, climb_eq]
+      one, hstride, hoff, hfirst, hsh, hadd, hchk, core.option.Option.expect, Result.ofOption,
+      fors_climb_eq sig seed ⟨a.layer, a.tree, a.typ, a.keypair, a.word2, a.word3⟩ off first height ha hfirst]
     repeat' (apply bind_same; intro x)
-    simpa only [cache.shake_ops.fors_pk_from_sig_loop, shake.fors.fors_pk_from_sig_loop,
-      cache.shake_ops.fors_pk_from_sig_loop.body, shake.fors.fors_pk_from_sig_loop.body,
-      uncurry, bind_ok, Std.bind_assoc, lift, core.option.Option.expect, Result.ofOption, climb_eq, one] using
+    simpa only [cache.shake_ops.fors_pk_from_sig_loop, shake.fors.fors_pk_from_sig_loop0,
+      cache.shake_ops.fors_pk_from_sig_loop.body, shake.fors.fors_pk_from_sig_loop0.body,
+      uncurry, bind_ok, Std.bind_assoc, lift, core.option.Option.expect, Result.ofOption, hstride, one] using
       fors_pk_from_sig_loop height ha sig seed a digits hk hbd x j
   · have stop : ¬i < alloc.vec.Vec.len digits := h
     simp only [next_none digits i h, stop, ↓reduceIte, uncurry, bind_ok]

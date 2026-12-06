@@ -25,7 +25,7 @@ use alloc::vec;
 use alloc::vec::Vec;
 use crate::address::{Adrs, FORS_TREE, TREE, WOTS_HASH};
 use crate::params::Params;
-use crate::util::{block, bytes_at, bytes_eq, to_int};
+use crate::util::{block, bytes_eq, to_int};
 
 pub use crate::family::HashFamily;
 
@@ -100,16 +100,24 @@ fn tree_root<const N: usize>(tree: &[[u8; N]]) -> [u8; N] {
 }
 
 /// The tree index encoded in the message digest: `h - h/d` bits (at most 64).
+///
+/// # Panics
+///
+/// Panics if `digest` has fewer than `p.md_bytes() + p.tree_bytes()` bytes.
 #[inline]
 fn digest_tree(p: &Params, digest: &[u8]) -> u64 {
-    to_int(bytes_at(digest, p.md_bytes(), p.tree_bytes())) & (u64::MAX >> (64 - p.tree_bits()))
+    to_int(digest.get(p.md_bytes()..p.md_bytes() + p.tree_bytes()).expect("digest covers tree bytes")) & (u64::MAX >> (64 - p.tree_bits()))
 }
 
 /// The leaf index encoded in the message digest: `h/d` bits.
+///
+/// # Panics
+///
+/// Panics if `digest` has fewer than `p.md_bytes() + p.tree_bytes() + p.leaf_bytes()` bytes or if `p.hp > 32`.
 #[inline]
 fn digest_leaf(p: &Params, digest: &[u8]) -> u32 {
     let lo = p.md_bytes() + p.tree_bytes();
-    u32::try_from(to_int(bytes_at(digest, lo, p.leaf_bytes())) & ((1u64 << p.hp) - 1)).expect("the leaf index is below 2^hp <= 2^9")
+    u32::try_from(to_int(digest.get(lo..lo + p.leaf_bytes()).expect("digest covers leaf bytes")) & ((1u64 << p.hp) - 1)).expect("the leaf index is below 2^hp <= 2^9")
 }
 
 /// Builds `M' = toByte(0, 1) || toByte(|ctx|, 1) || ctx || M` (Algorithms 22 and 24).
@@ -219,6 +227,9 @@ mod sha2_ops {
         nodes
     }
 
+    /// # Panics
+    ///
+    /// Panics if a unique leaf slot is written more than once (unreachable).
     #[cfg(all(feature = "threads", not(target_os = "none")))]
     fn build_leaves_parallel<const N: usize>(
         num_leaves: usize,
@@ -351,6 +362,9 @@ mod sha2_ops {
         sig
     }
 
+    /// # Panics
+    ///
+    /// Panics if a unique parallel work slot is written more than once or read before completion (unreachable).
     #[cfg(all(feature = "threads", not(target_os = "none")))]
     #[allow(clippy::too_many_arguments)]
     fn sign_parallel<const N: usize>(
@@ -1094,11 +1108,14 @@ mod shake_ops {
         (r, d)
     }
 
+    /// # Panics
+    ///
+    /// Panics if `i` exceeds `u32::MAX` (unreachable for FIPS 205 chain counts).
     fn wots_secret<const N: usize>(sk: &[u8; N], seed: &[u8; N], adrs: Adrs, i: usize) -> [u8; N] {
         let a = adrs
             .with_type(WOTS_PRF)
             .with_keypair(adrs.keypair)
-            .with_word2(i as u32);
+            .with_word2(u32::try_from(i).expect("a WOTS+ key has at most 67 chains"));
         thash(seed, &a, sk)
     }
 
@@ -1193,6 +1210,9 @@ mod shake_ops {
         digest(pk)
     }
 
+    /// # Panics
+    ///
+    /// Panics if `height` overflows `u32` (unreachable for FIPS 205 parameters).
     fn climb<const N: usize>(
         mut node: [u8; N],
         mut index: u32,
@@ -1437,6 +1457,9 @@ mod shake_ops {
         nodes
     }
 
+    /// # Panics
+    ///
+    /// Panics if a unique leaf slot is written more than once (unreachable).
     #[cfg(all(feature = "threads", not(target_os = "none")))]
     fn build_leaves_parallel<const N: usize>(
         num_leaves: usize,
@@ -1559,6 +1582,9 @@ mod shake_ops {
         sig
     }
 
+    /// # Panics
+    ///
+    /// Panics if a unique parallel work slot is written more than once or read before completion (unreachable).
     #[cfg(all(feature = "threads", not(target_os = "none")))]
     #[allow(clippy::too_many_arguments)]
     fn sign_parallel<const N: usize>(

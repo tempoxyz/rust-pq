@@ -158,10 +158,14 @@ theorem fors_sign_loop_spec {N : Usize} (p : params.Params) (hp : PN p N) (sk : 
       obtain ⟨hs1, hs2⟩ := fors_shl_arith p.a.val i.val ha14 (by omega)
       step as ⟨i1, i1_post⟩
       have hi1 : i1.val = i.val := by rw [i1_post]; simp
-      step as ⟨idx, idx_post⟩
-      have hidx : idx.val < 2 ^ p.a.val := by rw [idx_post]; exact hbd _ (by simp [alloc.vec.Vec.deref])
+      step with slice_get_usize_spec (alloc.vec.Vec.deref indices) i1 (by simp [Slice.length, alloc.vec.Vec.deref, hi1, hlenI]; omega) as ⟨o_idx, o_idx_post⟩
+      step with option_expect_some_spec _ _ o_idx_post as ⟨idx, idx_post⟩
+      have hidx : idx.val < 2 ^ p.a.val := by
+        rw [idx_post]; exact hbd _ (by simpa [alloc.vec.Vec.deref] using List.getElem_mem (l := (alloc.vec.Vec.deref indices).val) (n := i1.val) (by simp [alloc.vec.Vec.deref, hi1, hlenI]; omega))
       have hind : (nats indices.val)[i.val]! = idx.val := by
-        rw [fors_nats_getElem! _ _ (by scalar_tac)]; simp [idx_post, hi1]
+        have hltI : i.val < indices.val.length := by scalar_tac
+        rw [fors_nats_getElem! _ _ hltI, idx_post]
+        simp [alloc.vec.Vec.deref, hi1, List.getElem!_eq_getElem?_getD, List.getElem?_eq_getElem hltI]
       step as ⟨i2, i2_post⟩
       have hi2 : i2.val = i.val * 2 ^ p.a.val := by
         rw [i2_post]; simpa [U32.size, U32.numBits] using hs1

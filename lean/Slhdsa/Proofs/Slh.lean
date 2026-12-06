@@ -44,13 +44,16 @@ theorem digest_tree_spec (p : params.Params) (digest : Slice U8) (hv : (paramsS 
   simp only [paramsS_m] at hm
   unfold slh.digest_tree
   step*
-  have hm5 : i5.val = 2 ^ i3.val - 1 := by
-    rw [i5_post, i4_post]
-    exact max_shr_val _ i3_post2 i3_post3
-  rw [and_mask_val _ _ _ hm5, i2_post, s_post]
+  all_goals try (simp [Slice.length, *]; omega; done)
+  subst o_post s_post
+  step*
+  have hm6 : i6.val = 2 ^ i4.val - 1 := by
+    rw [i6_post, i5_post]
+    exact max_shr_val _ i4_post2 i4_post3
+  rw [and_mask_val _ _ _ hm6, i3_post]
   refine ⟨?_, ?_⟩
-  · simp [Spec.digestTree, List.slice, i1_post1, ← i_post1, i3_post1]
-  · rw [← i3_post]; exact Nat.mod_lt _ (by positivity)
+  · simp [Spec.digestTree, List.slice, i1_post1, i2_post, ← i_post1, i4_post1]
+  · rw [← i4_post]; exact Nat.mod_lt _ (by positivity)
 
 @[step]
 theorem digest_leaf_spec (p : params.Params) (digest : Slice U8) (hv : (paramsS p).Valid)
@@ -65,23 +68,26 @@ theorem digest_leaf_spec (p : params.Params) (digest : Slice U8) (hv : (paramsS 
   have hpos : 0 < 2 ^ p.hp.val := by positivity
   unfold slh.digest_leaf
   step*
-  have h4 : i4.val = 2 ^ p.hp.val := by
-    rw [i4_post, Nat.one_shiftLeft]
+  all_goals try (simp [Slice.length, *]; omega; done)
+  subst o_post s_post
+  step*
+  have h5 : i5.val = 2 ^ p.hp.val := by
+    rw [i5_post, Nat.one_shiftLeft]
     apply Nat.mod_eq_of_lt
     simp [U64.size, U64.numBits]; omega
-  have hm5 : i5.val = 2 ^ p.hp.val - 1 := by rw [i5_post, h4]
-  have h6 : (i3 &&& i5).val = i3.val % 2 ^ p.hp.val := and_mask_val _ _ _ hm5
-  have h7 : (i3 &&& i5).val = Spec.digestLeaf (paramsS p) (bytes digest.val) := by
-    rw [h6, i3_post, s_post]
-    simp [Spec.digestLeaf, List.slice, lo_post, ← i_post1, ← i1_post1, ← i2_post1,
+  have hm6 : i6.val = 2 ^ p.hp.val - 1 := by rw [i6_post, h5]
+  have h7 : (i4 &&& i6).val = i4.val % 2 ^ p.hp.val := and_mask_val _ _ _ hm6
+  have h8 : (i4 &&& i6).val = Spec.digestLeaf (paramsS p) (bytes digest.val) := by
+    rw [h7, i4_post]
+    simp [Spec.digestLeaf, List.slice, lo_post, i3_post, ← i_post1, ← i1_post1, ← i2_post1,
       h_div_d p hv]
-  have h8 : (i3 &&& i5).val < 2 ^ p.hp.val := by rw [h6]; exact Nat.mod_lt _ hpos
+  have h9 : (i4 &&& i6).val < 2 ^ p.hp.val := by rw [h7]; exact Nat.mod_lt _ hpos
   have hmax : U32.max = 4294967295 := by simp [U32.max, U32.numBits]
-  obtain ⟨y, hy, hyv⟩ := r_post (by rw [i6_post]; omega)
+  obtain ⟨y, hy, hyv⟩ := r_post (by rw [i7_post]; omega)
   rw [hy, result_expect_Ok]
   simp only [WP.spec_ok]
-  rw [hyv, i6_post]
-  exact ⟨h7, h8⟩
+  rw [hyv, i7_post]
+  exact ⟨h8, h9⟩
 
 /-- Size of a FORS signature, bounded. -/
 theorem fors_len_le {N : Usize} (p : params.Params) (hp : PN p N) :
@@ -168,6 +174,120 @@ theorem setSlice2 {α} (l A L : List α) (i : Nat) (hi : i = A.length)
 
 set_option maxHeartbeats 2000000 in
 @[step]
+theorem sha2_inst_prf_msg_spec {N : Usize} (P : Spec.Params) [hF : Fact (P.family = .sha2)]
+    (hPN : P.n = N.val) (hN : NOk N) (sk_prf opt_rand : Array U8 N) (m : Slice U8)
+    (hm : Room m.length (msgSlack N.val)) :
+    (family.Sha2.Insts.SlhdsaFamilyFamilySeedN N).prf_msg sk_prf opt_rand m ⦃ r =>
+      bytes r.val = Spec.PRFmsg P (bytes sk_prf.val) (bytes opt_rand.val) (bytes m.val) ⦄ := by
+  unfold family.Sha2.Insts.SlhdsaFamilyFamilySeedN family.Sha2.Insts.SlhdsaFamilyFamilySeedN.prf_msg
+  exact prf_msg_spec P hPN hN sk_prf opt_rand m hm
+
+@[step]
+theorem sha2_inst_h_msg_spec {N : Usize} (p : params.Params) (hv : (paramsS p).Valid)
+    (hPN : p.n = N) (r pk_seed pk_root : Array U8 N) (m : Slice U8)
+    (hm : Room m.length (msgSlack N.val)) :
+    (family.Sha2.Insts.SlhdsaFamilyFamilySeedN N).h_msg p r pk_seed pk_root m ⦃ d =>
+      bytes d.val = Spec.Hmsg (paramsS p) (bytes r.val) (bytes pk_seed.val) (bytes pk_root.val) (bytes m.val) ∧
+      d.length = p.m.val ⦄ := by
+  unfold family.Sha2.Insts.SlhdsaFamilyFamilySeedN family.Sha2.Insts.SlhdsaFamilyFamilySeedN.h_msg
+  exact h_msg_spec p hv hPN r pk_seed pk_root m hm
+
+@[step]
+theorem sha2_inst_fors_sign_spec {N : Usize} (p : params.Params) (hp : PN p N) (md : Slice U8)
+    (sk : Array U8 N) (seed : hash.Seed N) (hs : SeedOk seed) (a : address.Adrs)
+    (hmd : md.length = (p.k.val * p.a.val + 7) / 8) :
+    (family.Sha2.Insts.SlhdsaFamilyFamilySeedN N).fors_sign p md sk seed a ⦃ r =>
+      bytes r.val = Spec.forsSign (paramsS p) (bytes md.val) (bytes sk.val) (bytes seed.pk_seed.val)
+        (adrsS a) ∧
+      r.length = p.k.val * (1 + p.a.val) * N.val ⦄ := by
+  unfold family.Sha2.Insts.SlhdsaFamilyFamilySeedN family.Sha2.Insts.SlhdsaFamilyFamilySeedN.fors_sign
+  exact fors_sign_spec p hp md sk seed hs a hmd
+
+@[step]
+theorem sha2_inst_fors_pk_from_sig_spec {N : Usize} (p : params.Params) (hp : PN p N) (sig md : Slice U8)
+    (seed : hash.Seed N) (hs : SeedOk seed) (a : address.Adrs)
+    (hsig : sig.length = p.k.val * (1 + p.a.val) * N.val) (hmd : md.length = (p.k.val * p.a.val + 7) / 8) :
+    (family.Sha2.Insts.SlhdsaFamilyFamilySeedN N).fors_pk_from_sig p sig md seed a ⦃ r =>
+      bytes r.val = Spec.forsPkFromSig (paramsS p) (bytes sig.val) (bytes md.val) (bytes seed.pk_seed.val)
+        (adrsS a) ⦄ := by
+  unfold family.Sha2.Insts.SlhdsaFamilyFamilySeedN family.Sha2.Insts.SlhdsaFamilyFamilySeedN.fors_pk_from_sig
+  exact fors_pk_from_sig_spec p hp sig md seed hs a hsig hmd
+
+@[step]
+theorem sha2_xmss_node_inst_seed_ctx_spec {N : Usize} (hN : NOk N) (pk : Array U8 N) :
+    (family.Sha2.Insts.SlhdsaFamilyXmssNodeSeedN N).FamilyInst.seed_ctx pk ⦃ s => s.pk_seed = pk ∧ SeedOk s ⦄ := by
+  unfold family.Sha2.Insts.SlhdsaFamilyXmssNodeSeedN
+  exact sha2_inst_seed_ctx_spec hN pk
+
+@[step]
+theorem sha2_ht_ops_seed_ctx_spec {N : Usize} (hN : NOk N) (pk : Array U8 N) :
+    (family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN N).FamilyInst.seed_ctx pk ⦃ s => s.pk_seed = pk ∧ SeedOk s ⦄ := by
+  unfold family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN
+  exact sha2_inst_seed_ctx_spec hN pk
+
+@[step]
+theorem sha2_ht_ops_prf_msg_spec {N : Usize} (P : Spec.Params) [hF : Fact (P.family = .sha2)]
+    (hPN : P.n = N.val) (hN : NOk N) (sk_prf opt_rand : Array U8 N) (m : Slice U8)
+    (hm : Room m.length (msgSlack N.val)) :
+    (family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN N).FamilyInst.prf_msg sk_prf opt_rand m ⦃ r =>
+      bytes r.val = Spec.PRFmsg P (bytes sk_prf.val) (bytes opt_rand.val) (bytes m.val) ⦄ := by
+  unfold family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN
+  exact sha2_inst_prf_msg_spec P hPN hN sk_prf opt_rand m hm
+
+@[step]
+theorem sha2_ht_ops_h_msg_spec {N : Usize} (p : params.Params) (hv : (paramsS p).Valid)
+    (hPN : p.n = N) (r pk_seed pk_root : Array U8 N) (m : Slice U8)
+    (hm : Room m.length (msgSlack N.val)) :
+    (family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN N).FamilyInst.h_msg p r pk_seed pk_root m ⦃ d =>
+      bytes d.val = Spec.Hmsg (paramsS p) (bytes r.val) (bytes pk_seed.val) (bytes pk_root.val) (bytes m.val) ∧
+      d.length = p.m.val ⦄ := by
+  unfold family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN
+  exact sha2_inst_h_msg_spec p hv hPN r pk_seed pk_root m hm
+
+@[step]
+theorem sha2_ht_ops_fors_sign_spec {N : Usize} (p : params.Params) (hp : PN p N) (md : Slice U8)
+    (sk : Array U8 N) (seed : hash.Seed N) (hs : SeedOk seed) (a : address.Adrs)
+    (hmd : md.length = (p.k.val * p.a.val + 7) / 8) :
+    (family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN N).FamilyInst.fors_sign p md sk seed a ⦃ r =>
+      bytes r.val = Spec.forsSign (paramsS p) (bytes md.val) (bytes sk.val) (bytes seed.pk_seed.val)
+        (adrsS a) ∧
+      r.length = p.k.val * (1 + p.a.val) * N.val ⦄ := by
+  unfold family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN
+  exact sha2_inst_fors_sign_spec p hp md sk seed hs a hmd
+
+@[step]
+theorem sha2_ht_ops_fors_pk_from_sig_spec {N : Usize} (p : params.Params) (hp : PN p N) (sig md : Slice U8)
+    (seed : hash.Seed N) (hs : SeedOk seed) (a : address.Adrs)
+    (hsig : sig.length = p.k.val * (1 + p.a.val) * N.val) (hmd : md.length = (p.k.val * p.a.val + 7) / 8) :
+    (family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN N).FamilyInst.fors_pk_from_sig p sig md seed a ⦃ r =>
+      bytes r.val = Spec.forsPkFromSig (paramsS p) (bytes sig.val) (bytes md.val) (bytes seed.pk_seed.val)
+        (adrsS a) ⦄ := by
+  unfold family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN
+  exact sha2_inst_fors_pk_from_sig_spec p hp sig md seed hs a hsig hmd
+
+@[step]
+theorem sha2_inst_ht_sign_spec {N : Usize} (p : params.Params) (hp : PN p N) (m sk : Array U8 N)
+    (seed : hash.Seed N) (hs : SeedOk seed) (idx_tree : U64) (idx_leaf : U32)
+    (hl : idx_leaf.val < 2 ^ p.hp.val) :
+    (family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN N).ht_sign p m sk seed idx_tree idx_leaf ⦃ r =>
+      bytes r.val = Spec.htSign (paramsS p) (bytes m.val) (bytes sk.val) (bytes seed.pk_seed.val)
+        idx_tree.val idx_leaf.val ∧
+      r.length = p.d.val * ((2 * N.val + 3 + p.hp.val) * N.val) ⦄ := by
+  unfold family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN.ht_sign
+  exact ht_sign_spec p hp m sk seed hs idx_tree idx_leaf hl
+
+@[step]
+theorem sha2_inst_ht_verify_spec {N : Usize} (p : params.Params) (hp : PN p N) (m : Array U8 N) (sig : Slice U8)
+    (seed : hash.Seed N) (hs : SeedOk seed) (idx_tree : U64) (idx_leaf : U32) (pk_root : Array U8 N)
+    (h : sig.length = p.d.val * ((2 * N.val + 3 + p.hp.val) * N.val))
+    (hl : idx_leaf.val < 2 ^ p.hp.val) :
+    (family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN N).ht_verify p m sig seed idx_tree idx_leaf pk_root ⦃ b =>
+      b = Spec.htVerify (paramsS p) (bytes m.val) (bytes sig.val) (bytes seed.pk_seed.val) idx_tree.val
+        idx_leaf.val (bytes pk_root.val) ⦄ := by
+  unfold family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN.ht_verify
+  exact ht_verify_spec p hp m sig seed hs idx_tree idx_leaf pk_root h hl
+
+@[step]
 theorem slh_keygen_internal_spec {N : Usize} (p : params.Params) (hp : PN p N)
     (sk_seed sk_prf pk_seed : Array U8 N) (sk pk : Slice U8)
     (hsk : sk.length = 4 * N.val) (hpk : pk.length = 2 * N.val) :
@@ -180,14 +300,14 @@ theorem slh_keygen_internal_spec {N : Usize} (p : params.Params) (hp : PN p N)
   have hn := hp.le32
   have hd := hv.d_ge
   simp only [paramsS_d] at hd
-  unfold slh.slh_keygen_internal
+  unfold slh.slh_keygen_internal slh.slh_keygen_internal_with
   let* ⟨ a, a_post ⟩ ← adrs_new_spec
   step as ⟨ o_d, r_d, ho_d, hr_d ⟩
   step as ⟨ i, i_post_eq ⟩
   have i_post : i.val = p.d.val - 1 := by rw [i_post_eq, hr_d]
   let* ⟨ adrs, adrs_post ⟩ ← with_layer_spec
-  let* ⟨ seed, seed_pk, seed_ok ⟩ ← seed_ctx_spec hp.nok
-  let* ⟨ pk_root, pk_root_post ⟩ ← xmss_tree_node_spec p hp sk_seed 0#u32 p.hp seed seed_ok adrs
+  let* ⟨ seed, seed_pk, seed_ok ⟩ ← sha2_xmss_node_inst_seed_ctx_spec hp.nok
+  let* ⟨ pk_root, pk_root_post ⟩ ← sha2_inst_xmss_node_spec p hp sk_seed 0#u32 p.hp seed seed_ok adrs
     (by simp)
   let* ⟨ sk1, sk1_post, sk1_len ⟩ ← set_block_spec
   let* ⟨ sk2, sk2_post, sk2_len ⟩ ← set_block_spec
@@ -242,26 +362,26 @@ theorem slh_sign_internal_spec {N : Usize} (p : params.Params) (hp : PN p N) (m 
   simp only [paramsS_m] at hmq
   have hfl := fors_len_le p hp
   have hhl := ht_len_le p hp
-  unfold slh.slh_sign_internal
+  unfold slh.slh_sign_internal slh.slh_sign_internal_with
   let* ⟨ sk_seed, sk_seed_post ⟩ ← block_spec
   let* ⟨ sk_prf, sk_prf_post ⟩ ← block_spec
   let* ⟨ pk_seed, pk_seed_post ⟩ ← block_spec
   let* ⟨ pk_root, pk_root_post ⟩ ← block_spec
-  let* ⟨ r, r_post ⟩ ← prf_msg_spec (paramsS p) hp.n hp.nok
-  let* ⟨ digest, digest_post, digest_len ⟩ ← h_msg_spec p hv hp.n_eq
+  let* ⟨ r, r_post ⟩ ← sha2_ht_ops_prf_msg_spec (paramsS p) hp.n hp.nok
+  let* ⟨ digest, digest_post, digest_len ⟩ ← sha2_ht_ops_h_msg_spec p hv hp.n_eq
   let* ⟨ idx_tree, idx_tree_post, idx_tree_lt ⟩ ← digest_tree_spec
   let* ⟨ idx_leaf, idx_leaf_post, idx_leaf_lt ⟩ ← digest_leaf_spec
   let* ⟨ a, a_post ⟩ ← adrs_new_spec
   let* ⟨ a1, a1_post ⟩ ← with_tree_spec
   let* ⟨ a2, a2_post, a2_post1 ⟩ ← with_type_spec
   let* ⟨ adrs, adrs_post ⟩ ← with_keypair_spec
-  let* ⟨ seed, seed_pk, seed_ok ⟩ ← seed_ctx_spec hp.nok
+  let* ⟨ seed, seed_pk, seed_ok ⟩ ← sha2_ht_ops_seed_ctx_spec hp.nok
   let* ⟨ i, i_post, i_post1 ⟩ ← md_bytes_spec
   let* ⟨ md, md_post, md_len ⟩ ← alloc.vec.Vec.index_Range_spec
-  let* ⟨ sig_fors, sig_fors_post, sig_fors_len ⟩ ← fors_sign_spec p hp md sk_seed seed seed_ok adrs
-  let* ⟨ pk_fors, pk_fors_post ⟩ ← fors_pk_from_sig_spec p hp (alloc.vec.Vec.deref sig_fors) md seed
+  let* ⟨ sig_fors, sig_fors_post, sig_fors_len ⟩ ← sha2_ht_ops_fors_sign_spec p hp md sk_seed seed seed_ok adrs
+  let* ⟨ pk_fors, pk_fors_post ⟩ ← sha2_ht_ops_fors_pk_from_sig_spec p hp (alloc.vec.Vec.deref sig_fors) md seed
     seed_ok adrs
-  let* ⟨ sig_ht, sig_ht_post, sig_ht_len ⟩ ← ht_sign_spec p hp pk_fors sk_seed seed seed_ok idx_tree
+  let* ⟨ sig_ht, sig_ht_post, sig_ht_len ⟩ ← sha2_inst_ht_sign_spec p hp pk_fors sk_seed seed seed_ok idx_tree
     idx_leaf idx_leaf_lt
   let* ⟨ s3, s3_post ⟩ ← Array.to_slice.step_spec
   let* ⟨ sg0, sg0_post ⟩ ← extend_spec
@@ -311,7 +431,7 @@ theorem slh_verify_internal_spec {N : Usize} (p : params.Params) (hp : PN p N) (
   have hhl := ht_len_le p hp
   have hfe := forsSigBytes_eq p hp
   have hxe := xmssSigBytes_eq p hp
-  unfold slh.slh_verify_internal
+  unfold slh.slh_verify_internal slh.slh_verify_internal_with
   let* ⟨ sig_bytes, sig_bytes_post, sig_bytes_post1 ⟩ ← sig_bytes_spec
   split
   · rename_i hlen
@@ -330,21 +450,21 @@ theorem slh_verify_internal_spec {N : Usize} (p : params.Params) (hp : PN p N) (
     let* ⟨ pk_seed, pk_seed_post ⟩ ← block_spec
     let* ⟨ pk_root, pk_root_post ⟩ ← block_spec
     let* ⟨ r, r_post ⟩ ← block_spec
-    let* ⟨ digest, digest_post, digest_len ⟩ ← h_msg_spec p hv hp.n_eq
+    let* ⟨ digest, digest_post, digest_len ⟩ ← sha2_ht_ops_h_msg_spec p hv hp.n_eq
     let* ⟨ idx_tree, idx_tree_post, idx_tree_lt ⟩ ← digest_tree_spec
     let* ⟨ idx_leaf, idx_leaf_post, idx_leaf_lt ⟩ ← digest_leaf_spec
     let* ⟨ a, a_post ⟩ ← adrs_new_spec
     let* ⟨ a1, a1_post ⟩ ← with_tree_spec
     let* ⟨ a2, a2_post, a2_post1 ⟩ ← with_type_spec
     let* ⟨ adrs, adrs_post ⟩ ← with_keypair_spec
-    let* ⟨ seed, seed_pk, seed_ok ⟩ ← seed_ctx_spec hp.nok
+    let* ⟨ seed, seed_pk, seed_ok ⟩ ← sha2_ht_ops_seed_ctx_spec hp.nok
     let* ⟨ s2, s2_post, s2_len ⟩ ← core.slice.index.SliceIndexRangeUsizeSlice.index.step_spec
     let* ⟨ i2, i2_post, i2_post1 ⟩ ← md_bytes_spec
     let* ⟨ s3, s3_post, s3_len ⟩ ← alloc.vec.Vec.index_Range_spec
-    let* ⟨ pk_fors, pk_fors_post ⟩ ← fors_pk_from_sig_spec p hp s2 s3 seed seed_ok adrs
+    let* ⟨ pk_fors, pk_fors_post ⟩ ← sha2_ht_ops_fors_pk_from_sig_spec p hp s2 s3 seed seed_ok adrs
       (by rw [s2_len, fors_end_post, i1_post, hp.n_eq]; omega) (by rw [s3_len, i2_post]; omega)
     let* ⟨ s4, s4_post, s4_len ⟩ ← core.slice.index.SliceIndexRangeUsizeSlice.index.step_spec
-    let* ⟨ b, b_post ⟩ ← ht_verify_spec p hp pk_fors s4 seed seed_ok idx_tree idx_leaf pk_root
+    let* ⟨ b, b_post ⟩ ← sha2_inst_ht_verify_spec p hp pk_fors s4 seed seed_ok idx_tree idx_leaf pk_root
       (by rw [s4_len, sig_bytes_post1, fors_end_post, i1_post, hfe, hxe]; simp only [hp.n_eq]; omega)
       idx_leaf_lt
     have hb0 := bytes_block_N p hp pk pk_seed 0 pk_seed_post
@@ -376,12 +496,40 @@ theorem room_ctx (m : Slice U8) (n : Nat) (L : Nat) (hm : Room m.length (msgSlac
   simp only [Room] at *; omega
 
 @[step]
+theorem sha2_inst_slh_keygen_internal_spec {N : Usize} (p : params.Params) (hp : PN p N)
+    (sk_seed sk_prf pk_seed : Array U8 N) (sk pk : Slice U8)
+    (hsk : sk.length = 4 * N.val) (hpk : pk.length = 2 * N.val) :
+    (family.Sha2.Insts.SlhdsaFamilySlhInternalOps N).slh_keygen_internal p sk_seed sk_prf pk_seed sk pk ⦃ r =>
+      (bytes r.1.val, bytes r.2.val) =
+        Spec.slhKeygenInternal (paramsS p) (bytes sk_seed.val) (bytes sk_prf.val) (bytes pk_seed.val) ∧
+      r.1.length = 4 * N.val ∧ r.2.length = 2 * N.val ⦄ := by
+  unfold family.Sha2.Insts.SlhdsaFamilySlhInternalOps family.Sha2.Insts.SlhdsaFamilySlhInternalOps.slh_keygen_internal
+  exact slh_keygen_internal_spec p hp sk_seed sk_prf pk_seed sk pk hsk hpk
+
+@[step]
+theorem sha2_inst_slh_sign_internal_spec {N : Usize} (p : params.Params) (hp : PN p N) (m sk : Slice U8)
+    (addrnd : Array U8 N) (hsk : sk.length = 4 * N.val) (hm : Room m.length (msgSlack N.val)) :
+    (family.Sha2.Insts.SlhdsaFamilySlhInternalOps N).slh_sign_internal p m sk addrnd ⦃ sig =>
+      bytes sig.val = Spec.slhSignInternal (paramsS p) (bytes m.val) (bytes sk.val) (bytes addrnd.val) ∧
+      sig.length = (paramsS p).sigBytes ⦄ := by
+  unfold family.Sha2.Insts.SlhdsaFamilySlhInternalOps family.Sha2.Insts.SlhdsaFamilySlhInternalOps.slh_sign_internal
+  exact slh_sign_internal_spec p hp m sk addrnd hsk hm
+
+@[step]
+theorem sha2_inst_slh_verify_internal_spec {N : Usize} (p : params.Params) (hp : PN p N) (m sig pk : Slice U8)
+    (hpk : pk.length = 2 * N.val) (hm : Room m.length (msgSlack N.val)) :
+    (family.Sha2.Insts.SlhdsaFamilySlhInternalOps N).slh_verify_internal p m sig pk ⦃ b =>
+      b = Spec.slhVerifyInternal (paramsS p) (bytes m.val) (bytes sig.val) (bytes pk.val) ⦄ := by
+  unfold family.Sha2.Insts.SlhdsaFamilySlhInternalOps family.Sha2.Insts.SlhdsaFamilySlhInternalOps.slh_verify_internal
+  exact slh_verify_internal_spec p hp m sig pk hpk hm
+
+@[step]
 theorem slh_sign_spec {N : Usize} (p : params.Params) (hp : PN p N) (m ctx sk : Slice U8)
     (addrnd : Array U8 N) (hsk : sk.length = 4 * N.val) (hm : Room m.length (msgSlack N.val + 257)) :
     slh.slh_sign p m ctx sk addrnd ⦃ r =>
       r.map (fun v => bytes v.val) =
         Spec.slhSign (paramsS p) (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ⦄ := by
-  unfold slh.slh_sign
+  unfold slh.slh_sign slh.slh_sign_with
   by_cases hc : ctx.len > 255#usize
   · have : ctx.val.length > 255 := by scalar_tac
     simp [hc, Spec.slhSign, this]
@@ -391,7 +539,7 @@ theorem slh_sign_spec {N : Usize} (p : params.Params) (hp : PN p N) (m ctx sk : 
     have hR := hm
     simp only [Room] at hR
     let* ⟨ mp, mp_post, mp_len ⟩ ← with_context_spec
-    let* ⟨ v, v_post, v_len ⟩ ← slh_sign_internal_spec p hp (alloc.vec.Vec.deref mp) sk addrnd hsk
+    let* ⟨ v, v_post, v_len ⟩ ← sha2_inst_slh_sign_internal_spec p hp (alloc.vec.Vec.deref mp) sk addrnd hsk
       (room_ctx m N.val _ hm (by simp [mp_len]; omega))
     simp [Spec.slhSign, hc'', v_post, mp_post]
 
@@ -400,7 +548,7 @@ theorem slh_verify_spec {N : Usize} (p : params.Params) (hp : PN p N) (m sig ctx
     (hpk : pk.length = 2 * N.val) (hm : Room m.length (msgSlack N.val + 257)) :
     slh.slh_verify N p m sig ctx pk ⦃ b =>
       b = Spec.slhVerify (paramsS p) (bytes m.val) (bytes sig.val) (bytes ctx.val) (bytes pk.val) ⦄ := by
-  unfold slh.slh_verify
+  unfold slh.slh_verify slh.slh_verify_with
   by_cases hc : ctx.len > 255#usize
   · have : ctx.val.length > 255 := by scalar_tac
     simp [hc, Spec.slhVerify, this]
@@ -418,7 +566,7 @@ theorem slh_verify_spec {N : Usize} (p : params.Params) (hp : PN p N) (m sig ctx
     · have hR := hm
       simp only [Room] at hR
       let* ⟨ mp, mp_post, mp_len ⟩ ← with_context_spec
-      let* ⟨ b, b_post ⟩ ← slh_verify_internal_spec p hp (alloc.vec.Vec.deref mp) sig pk hpk
+      let* ⟨ b, b_post ⟩ ← sha2_inst_slh_verify_internal_spec p hp (alloc.vec.Vec.deref mp) sig pk hpk
         (room_ctx m N.val _ hm (by simp [mp_len]; omega))
       simp [Spec.slhVerify, hc'', b_post, mp_post]
 
@@ -428,7 +576,7 @@ same for every message, of any length. -/
 theorem slh_verify_rejects_signature_length {N : Usize} (p : params.Params) (hp : PN p N)
     (m sig ctx pk : Slice U8) (hs : sig.length ≠ (paramsS p).sigBytes) :
     slh.slh_verify N p m sig ctx pk = ok false := by
-  unfold slh.slh_verify
+  unfold slh.slh_verify slh.slh_verify_with
   obtain ⟨n, hn, hn_eq, _⟩ := spec_imp_exists (sig_bytes_spec p hp.valid)
   by_cases hc : ctx.len > 255#usize
   · simp [hc]

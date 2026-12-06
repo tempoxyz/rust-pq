@@ -10,14 +10,60 @@ that bound before discharges it again. -/
 
 namespace slhdsa
 
-/-- `byte_at s i` is `s[i]` when `i` is in bounds. -/
+@[simp, scalar_tac_simps]
+theorem slice_from_length {α : Type} (l : List α) (h : l.length ≤ Usize.max) :
+    (Slice.from l h).length = l.length := by simp [Slice.length]
+
+@[simp, scalar_tac_simps]
+theorem list_slice_length {α : Type} (l : List α) (a b : Nat) :
+    (l.slice a b).length = min b l.length - a := by
+  simp [List.slice]; omega
+
+@[simp]
+theorem slice_from_slice_length {α : Type} (s : Slice α) (a b : Usize) (h0 : a ≤ b) (h1 : b.val ≤ s.length)
+    (hl : (s.val.slice a.val b.val).length ≤ Usize.max) :
+    (Slice.from (s.val.slice a.val b.val) hl).length = b.val - a.val := by
+  simp [Slice.length, List.slice]
+  have hle : a.val ≤ b.val := by simpa [UScalar.le_equiv] using h0
+  simp only [Slice.length] at h1
+  omega
+
+/-- Generic s.get(i) in bounds as a step spec. -/
 @[step]
-theorem byte_at_spec (s : Slice U8) (i : Usize) (h : i.val < s.length) :
-    util.byte_at s i ⦃ b => b = s.val[i.val]'(by simpa [Slice.length] using h) ⦄ := by
-  unfold util.byte_at
+theorem slice_get_usize_spec {α : Type} (s : Slice α) (i : Usize) (h : i.val < s.length) :
+    core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice α) s i
+      ⦃ o => o = some (s.val[i.val]'(by simpa [Slice.length] using h)) ⦄ := by
   have h' : i.val < s.val.length := by simpa [Slice.length] using h
   simp [core.slice.Slice.get, core.slice.index.SliceIndexUsizeSlice, core.slice.index.Usize.get,
-    Slice.getElem?_Usize_eq, List.getElem?_eq_getElem h', core.option.Option.expect, Result.ofOption]
+    Slice.getElem?_Usize_eq, List.getElem?_eq_getElem h']
+
+/-- Generic Option.expect on some as a step spec. -/
+@[step]
+theorem option_copied_some_spec {α : Type} (inst : core.marker.Copy α) (o : Option α) (v : α) (h : o = some v) :
+    core.option.OptionShared0T.copied inst o ⦃ r => r = some v ⦄ := by
+  subst h; simp [core.option.OptionShared0T.copied]
+
+@[step]
+theorem option_expect_slice_spec {α : Type} (o : Option (Slice α)) (v : Slice α) (h : o = some v) (msg : Str) :
+    core.option.Option.expect o msg ⦃ r => r = v ∧ r.length = v.length ⦄ := by
+  subst h; simp [core.option.Option.expect, Result.ofOption]
+
+@[step]
+theorem option_expect_mut_slice_spec {α : Type} (o : Option (Slice α)) (v : Slice α) (h : o = some v) (msg : Str) :
+    core.option.Option.expect_mut o msg ⦃ r back => r = v ∧ r.length = v.length ∧ back = some ⦄ := by
+  subst h; simp [core.option.Option.expect_mut]
+
+
+@[step]
+theorem option_expect_some_spec {α : Type} (o : Option α) (v : α) (h : o = some v) (msg : Str) :
+    core.option.Option.expect o msg ⦃ r => r = v ⦄ := by
+  subst h; simp [core.option.Option.expect, Result.ofOption]
+
+@[step]
+theorem option_expect_mut_some_spec {α : Type} (o : Option α) (v : α) (h : o = some v) (msg : Str) :
+    core.option.Option.expect_mut o msg ⦃ r back => r = v ∧ back = some ⦄ := by
+  subst h; simp [core.option.Option.expect_mut]
+
 
 @[step]
 theorem lift_from_u64_u8_spec (x : U8) :
@@ -58,6 +104,13 @@ theorem slice_get_mut_range_some {α : Type} (s : Slice α) (a b : Usize) (h0 : 
 /-- `s.get_mut(a..b)` in bounds, as a step spec: the window, and a back function that
 writes a window of the right length into place. -/
 @[step]
+theorem slice_get_range_spec {α : Type} (s : Slice α) (a b : Usize) (h0 : a ≤ b) (h1 : b.val ≤ s.length) :
+    core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice α) s ⟨a, b⟩
+      ⦃ o => o = some (Slice.from (s.val.slice a.val b.val) (by scalar_tac)) ⦄ := by
+  rw [slice_get_range_some s a b h0 h1]
+  simp only [WP.spec_ok]
+
+@[step]
 theorem slice_get_mut_range_spec {α : Type} (s : Slice α) (a b : Usize) (h0 : a ≤ b) (h1 : b.val ≤ s.length) :
     core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice α) s ⟨a, b⟩
     ⦃ (o : Option (Slice α)) (back : Option (Slice α) → Slice α) =>
@@ -69,24 +122,6 @@ theorem slice_get_mut_range_spec {α : Type} (s : Slice α) (a b : Usize) (h0 : 
   refine ⟨rfl, fun s' hs' => ?_⟩
   simp only [hs', if_true]
 
-/-- `u32_at s i` is `s[i]` when `i` is in bounds. -/
-@[step]
-theorem u32_at_spec (s : Slice U32) (i : Usize) (h : i.val < s.length) :
-    util.u32_at s i ⦃ x => x = s.val[i.val]'(by simpa [Slice.length] using h) ⦄ := by
-  unfold util.u32_at
-  have h' : i.val < s.val.length := by simpa [Slice.length] using h
-  simp [core.slice.Slice.get, core.slice.index.SliceIndexUsizeSlice, core.slice.index.Usize.get,
-    Slice.getElem?_Usize_eq, List.getElem?_eq_getElem h', core.option.Option.expect, Result.ofOption]
-
-/-- `bytes_at s lo len` is `s[lo..lo + len]` when that range is in bounds. -/
-@[step]
-theorem bytes_at_spec (s : Slice U8) (lo len : Usize) (h : lo.val + len.val ≤ s.length) :
-    util.bytes_at s lo len ⦃ r => r.val = s.val.slice lo.val (lo.val + len.val) ⦄ := by
-  unfold util.bytes_at
-  have hm : lo.val + len.val ≤ Usize.max := by scalar_tac
-  step as ⟨ hi, hv ⟩
-  rw [slice_get_range_some s lo hi (by rw [UScalar.le_equiv]; omega) (by omega)]
-  simp [hv, core.option.Option.expect, Result.ofOption]
 
 /-- `s.get_mut(i)` in bounds. -/
 theorem slice_get_mut_usize_some {α : Type} (s : Slice α) (i : Usize) (h : i.val < s.length) :
@@ -362,74 +397,10 @@ theorem unwrap_or_Ok {α ε : Type} (y d : α) :
 theorem result_expect_Ok {α ε : Type} (inst : core.fmt.Debug ε) (y : α) (m : Str) :
     core.result.Result.expect inst (.Ok y : core.result.Result α ε) m = ok y := rfl
 
-/-- `u64_at s i` is `s[i]` when `i` is in bounds. -/
-@[step]
-theorem u64_at_spec (s : Slice U64) (i : Usize) (h : i.val < s.length) :
-    util.u64_at s i ⦃ x => x = s.val[i.val]'(by simpa [Slice.length] using h) ⦄ := by
-  unfold util.u64_at
-  have h' : i.val < s.val.length := by simpa [Slice.length] using h
-  simp [core.slice.Slice.get, core.slice.index.SliceIndexUsizeSlice, core.slice.index.Usize.get,
-    Slice.getElem?_Usize_eq, List.getElem?_eq_getElem h', core.option.Option.expect, Result.ofOption]
-
-/-- `node_at s i` is `s[i]` when `i` is in bounds. -/
-@[step]
-theorem node_at_spec {N : Usize} (s : Slice (Array U8 N)) (i : Usize) (h : i.val < s.length) :
-    util.node_at s i ⦃ x => x = s.val[i.val]'(by simpa [Slice.length] using h) ⦄ := by
-  unfold util.node_at
-  have h' : i.val < s.val.length := by simpa [Slice.length] using h
-  simp [core.slice.Slice.get, core.slice.index.SliceIndexUsizeSlice, core.slice.index.Usize.get,
-    Slice.getElem?_Usize_eq, List.getElem?_eq_getElem h', core.option.Option.expect, Result.ofOption]
 
 @[simp] theorem core_option_expect_mut_some {T : Type _} (v : T) (msg : Str) :
     core.option.Option.expect_mut (some v) msg = ok (v, some) := rfl
 
-/-- `set_byte dst i v` is `dst[i] = v` when `i` is in bounds. -/
-@[step]
-theorem set_byte_spec (dst : Slice U8) (i : Usize) (v : U8) (h : i.val < dst.length) :
-    util.set_byte dst i v ⦃ r => r.val = dst.val.set i.val v ∧ r.length = dst.length ⦄ := by
-  unfold util.set_byte
-  rw [slice_get_mut_usize_some dst i h]
-  simp [core.option.Option.expect_mut, Slice.length]
-  rw [← Slice.set_opt_val_eq]
-  exact slice_set_opt_some_val dst i v
-
-/-- `copy_at dst lo src` writes `src` at offset `lo` when it fits. -/
-@[step]
-theorem copy_at_spec (dst : Slice U8) (lo : Usize) (src : Slice U8)
-    (h : lo.val + src.length ≤ dst.length) :
-    util.copy_at dst lo src ⦃ r => r.val = dst.val.setSlice! lo.val src.val ∧ r.length = dst.length ⦄ := by
-  unfold util.copy_at
-  have hs : dst.length ≤ Usize.max := by scalar_tac
-  step as ⟨ hi, hv ⟩
-  have hhi : hi.val = lo.val + src.length := by simpa [Slice.length] using hv
-  rw [slice_get_mut_range_some dst lo hi (by rw [UScalar.le_equiv]; omega) (by omega)]
-  simp only [core.option.Option.expect_mut, bind_ok]
-  have hl : (Slice.from (dst.val.slice lo.val hi.val) (by scalar_tac)).length = src.length := by
-    simp [Slice.length, List.slice, hv]; simp only [Slice.length] at h; omega
-  let* ⟨ d1, d1_post ⟩ ← core.slice.Slice.copy_from_slice.step_spec
-  have hd1 : d1.length = hi.val - lo.val := by
-    rw [d1_post]; simp [Slice.length, hv]
-  simp only [hd1, if_true, Slice.from_val]
-  refine ⟨by rw [d1_post], ?_⟩
-  simp [Slice.length]
-
-/-- `array_at N s lo` is `s[lo..lo + N]` when that range is in bounds. -/
-@[step]
-theorem array_at_spec (N : Usize) (s : Slice U8) (lo : Usize) (h : lo.val + N.val ≤ s.length) :
-    util.array_at N s lo ⦃ r => r.val = s.val.slice lo.val (lo.val + N.val) ⦄ := by
-  unfold util.array_at
-  have hs : s.length ≤ Usize.max := by scalar_tac
-  simp only [lift, bind_ok, Array.to_slice_mut]
-  step as ⟨ hi, hv ⟩
-  rw [slice_get_range_some s lo hi (by rw [UScalar.le_equiv]; omega) (by omega)]
-  simp only [bind_ok, core.option.Option.expect, Result.ofOption]
-  have hlen : (Array.repeat N 0#u8).to_slice.length =
-      (Slice.from (s.val.slice lo.val hi.val) (by scalar_tac) : Slice U8).length := by
-    simp [Slice.length, Array.repeat_val, List.slice, hv]; simp only [Slice.length] at h; omega
-  step*
-  subst_vars
-  rw [Array.from_slice_val _ _ (by simpa using hlen.symm)]
-  simp [hv]
 
 
 /-- `a.get_mut(j)` in bounds, through `to_slice_mut`. -/
@@ -552,5 +523,16 @@ theorem lift_usize_checked_mul_spec (x y : Usize) (h : x.val * y.val ≤ Usize.m
   cases ho : Usize.checked_mul x y with
   | none => simp [ho] at hb; omega
   | some r => simp [ho] at hb; exact ⟨r, rfl, hb.2.1⟩
+
+
+theorem slice_get_mut_usize_spec {α : Type} (s : Slice α) (i : Usize) (h : i.val < s.length) :
+    core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice α) s i
+      ⦃ o back => o = some (s.val[i.val]'(by simpa [Slice.length] using h)) ∧
+        ∀ v : α, (back (some v)).val = s.val.set i.val v ∧ (back (some v)).length = s.length ⦄ := by
+  rw [slice_get_mut_usize_some s i h]
+  simp only [WP.spec_ok]
+  refine ⟨rfl, fun v => ?_⟩
+  refine ⟨?_, by simp [Slice.set_opt, Slice.length]⟩
+  exact slice_set_opt_some_val s i v
 
 end slhdsa

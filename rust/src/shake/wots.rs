@@ -2,10 +2,13 @@
 use super::hash::{digest, start, thash, Seed};
 use crate::address::{Adrs, WOTS_PK, WOTS_PRF};
 use crate::params::{LEN2, W};
-use crate::util::{block, u32_at};
+use crate::util::block;
 use crate::wots::wots_digits;
 use alloc::vec::Vec;
 
+/// # Panics
+///
+/// Panics if `i` exceeds `u32::MAX` (unreachable for FIPS 205 chain counts).
 fn secret<const N: usize>(sk: &[u8; N], seed: &Seed<N>, adrs: Adrs, i: usize) -> [u8; N] {
     let a = adrs
         .with_type(WOTS_PRF)
@@ -28,7 +31,10 @@ fn chain<const N: usize>(
     value
 }
 
-pub(super) fn wots_pk_gen<const N: usize>(sk: &[u8; N], seed: &Seed<N>, adrs: Adrs) -> [u8; N] {
+/// # Panics
+///
+/// Panics if internal WOTS chain index overflows `u32` (unreachable for FIPS 205).
+pub(crate) fn wots_pk_gen<const N: usize>(sk: &[u8; N], seed: &Seed<N>, adrs: Adrs) -> [u8; N] {
     #[cfg(feature = "simd")]
     if let Some(pk) = crate::backend::shake_wots_pk_gen(sk, seed, adrs) { return pk; }
     let mut pk = start(seed, &adrs.with_type(WOTS_PK).with_keypair(adrs.keypair));
@@ -47,7 +53,10 @@ pub(super) fn wots_pk_gen<const N: usize>(sk: &[u8; N], seed: &Seed<N>, adrs: Ad
     digest(pk)
 }
 
-pub(super) fn wots_sign<const N: usize>(
+/// # Panics
+///
+/// Panics if internal WOTS chain index overflows `u32` (unreachable for FIPS 205).
+pub(crate) fn wots_sign<const N: usize>(
     msg: &[u8; N],
     sk: &[u8; N],
     seed: &Seed<N>,
@@ -64,7 +73,7 @@ pub(super) fn wots_sign<const N: usize>(
             seed,
             adrs.with_word2(u32::try_from(i).expect("a WOTS+ key has at most 67 chains")),
             0,
-            u32_at(&digits, i),
+            *digits.get(i).expect("i < digits.len()"),
         );
         sig.extend_from_slice(&value);
         i += 1;
@@ -72,7 +81,10 @@ pub(super) fn wots_sign<const N: usize>(
     sig
 }
 
-pub(super) fn wots_pk_from_sig<const N: usize>(
+/// # Panics
+///
+/// Panics if internal WOTS chain index overflows `u32` (unreachable for FIPS 205).
+pub(crate) fn wots_pk_from_sig<const N: usize>(
     sig: &[u8],
     msg: &[u8; N],
     seed: &Seed<N>,
@@ -88,7 +100,7 @@ pub(super) fn wots_pk_from_sig<const N: usize>(
             block::<N>(sig, i),
             seed,
             adrs.with_word2(u32::try_from(i).expect("a WOTS+ key has at most 67 chains")),
-            u32_at(&digits, i),
+            *digits.get(i).expect("i < digits.len()"),
             W - 1,
         );
         pk.absorb(&end);

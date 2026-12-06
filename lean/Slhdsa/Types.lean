@@ -32,6 +32,24 @@ structure params.Params where
   k : Std.U32
   m : Std.Usize
 
+/-- Trait declaration: [slhdsa::family::SlhInternalOps]
+    Source: 'src/family.rs', lines 605:0-641:1 -/
+structure family.SlhInternalOps (Self : Type _) (N : Std.Usize) where
+  slh_keygen_internal : params.Params → Array Std.U8 N → Array Std.U8 N →
+    Array Std.U8 N → Slice Std.U8 → Slice Std.U8 → Result ((Slice Std.U8)
+    × (Slice Std.U8))
+  slh_sign_internal : params.Params → Slice Std.U8 → Slice Std.U8 → Array
+    Std.U8 N → Result (alloc.vec.Vec Std.U8)
+  slh_verify_internal : params.Params → Slice Std.U8 → Slice Std.U8 →
+    Slice Std.U8 → Result Bool
+
+/-- Trait declaration: [slhdsa::family::SlhPublicOps]
+    Source: 'src/family.rs', lines 756:0-770:1 -/
+structure family.SlhPublicOps (Self : Type _) (N : Std.Usize) where
+  SlhInternalOpsInst : family.SlhInternalOps Self N
+  slh_verify : params.Params → Slice Std.U8 → Slice Std.U8 → Slice Std.U8
+    → Slice Std.U8 → Result Bool
+
 /-- [slhdsa::address::Adrs]
     Source: 'src/address.rs', lines 13:0-27:1
     Visibility: public -/
@@ -43,13 +61,79 @@ structure address.Adrs where
   word2 : Std.U32
   word3 : Std.U32
 
+/-- Trait declaration: [slhdsa::family::Family]
+    Source: 'src/family.rs', lines 25:0-135:1 -/
+structure family.Family (Self : Type _) (Self_Seed : Type _) (N : Std.Usize)
+  where
+  seed_ctx : Array Std.U8 N → Result Self_Seed
+  thash_pair : Self_Seed → address.Adrs → Array Std.U8 N → Array Std.U8 N
+    → Result (Array Std.U8 N)
+  wots_pk_gen : Array Std.U8 N → Self_Seed → address.Adrs → Result (Array
+    Std.U8 N)
+  wots_sign : Array Std.U8 N → Array Std.U8 N → Self_Seed → address.Adrs
+    → Result (alloc.vec.Vec Std.U8)
+  wots_pk_from_sig : Slice Std.U8 → Array Std.U8 N → Self_Seed →
+    address.Adrs → Result (Array Std.U8 N)
+  fors_sign : params.Params → Slice Std.U8 → Array Std.U8 N → Self_Seed
+    → address.Adrs → Result (alloc.vec.Vec Std.U8)
+  fors_pk_from_sig : params.Params → Slice Std.U8 → Slice Std.U8 →
+    Self_Seed → address.Adrs → Result (Array Std.U8 N)
+  prf_msg : Array Std.U8 N → Array Std.U8 N → Slice Std.U8 → Result
+    (Array Std.U8 N)
+  h_msg : params.Params → Array Std.U8 N → Array Std.U8 N → Array Std.U8
+    N → Slice Std.U8 → Result (alloc.vec.Vec Std.U8)
+
+/-- Trait declaration: [slhdsa::family::HtOps]
+    Source: 'src/family.rs', lines 526:0-547:1 -/
+structure family.HtOps (Self : Type _) (Self_Clause0_Seed : Type _) (N :
+  Std.Usize) where
+  FamilyInst : family.Family Self Self_Clause0_Seed N
+  ht_sign : params.Params → Array Std.U8 N → Array Std.U8 N →
+    Self_Clause0_Seed → Std.U64 → Std.U32 → Result (alloc.vec.Vec Std.U8)
+  ht_verify : params.Params → Array Std.U8 N → Slice Std.U8 →
+    Self_Clause0_Seed → Std.U64 → Std.U32 → Array Std.U8 N → Result
+    Bool
+
 /-- [slhdsa::hash::Seed]
-    Source: 'src/hash.rs', lines 23:0-27:1
+    Source: 'src/hash.rs', lines 22:0-26:1
     Visibility: public -/
 structure hash.Seed (N : Std.Usize) where
   pk_seed : Array Std.U8 N
   state : Array Std.U32 8#usize
   state512 : Array Std.U64 8#usize
+
+/-- Trait declaration: [slhdsa::family::XmssOps]
+    Source: 'src/family.rs', lines 444:0-467:1 -/
+structure family.XmssOps (Self : Type _) (Self_Seed : Type _) (N : Std.Usize)
+  where
+  xmss_sign : params.Params → Array Std.U8 N → Array Std.U8 N → Std.U32
+    → Self_Seed → address.Adrs → Result (alloc.vec.Vec Std.U8)
+  xmss_pk_from_sig : params.Params → Std.U32 → Slice Std.U8 → Array
+    Std.U8 N → Self_Seed → address.Adrs → Result (Array Std.U8 N)
+
+/-- [slhdsa::family::Sha2]
+    Source: 'src/family.rs', lines 18:0-18:23 -/
+@[reducible]
+def family.Sha2 := Unit
+
+/-- Trait declaration: [slhdsa::family::XmssNode]
+    Source: 'src/family.rs', lines 424:0-427:1 -/
+structure family.XmssNode (Self : Type _) (Self_Clause0_Seed : Type _) (N :
+  Std.Usize) where
+  FamilyInst : family.Family Self Self_Clause0_Seed N
+  xmss_node : Array Std.U8 N → Std.U32 → Std.U32 → Self_Clause0_Seed →
+    address.Adrs → Result (Array Std.U8 N)
+
+/-- [slhdsa::family::Shake]
+    Source: 'src/family.rs', lines 21:0-21:24 -/
+@[reducible]
+def family.Shake := Unit
+
+/-- [slhdsa::shake256::Sponge]
+    Source: 'src/shake256.rs', lines 173:0-176:1 -/
+structure shake256.Sponge where
+  lanes : Array Std.U64 25#usize
+  pos : Std.Usize
 
 /-- [slhdsa::sets::sha2_128s::SigningKey]
     Source: 'src/sets.rs', lines 253:12-255:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
@@ -134,12 +218,6 @@ structure sets.shake_128s.SigningKey where
     Visibility: public -/
 structure sets.shake_128s.VerifyingKey where
   bytes : Array Std.U8 32#usize
-
-/-- [slhdsa::shake256::Sponge]
-    Source: 'src/shake256.rs', lines 168:0-171:1 -/
-structure shake256.Sponge where
-  lanes : Array Std.U64 25#usize
-  pos : Std.Usize
 
 /-- [slhdsa::sets::shake_128f::SigningKey]
     Source: 'src/sets.rs', lines 253:12-255:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119

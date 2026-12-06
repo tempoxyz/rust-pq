@@ -26,7 +26,7 @@ noncomputable section
 namespace DigestRust
 
 /-- [slhdsa::sha256::K]
-    Source: 'src/sha256.rs', lines 8:0-17:2 -/
+    Source: 'src/sha256.rs', lines 7:0-16:2 -/
 @[global_simps, irreducible]
 def sha256.K : Array Std.U32 64#usize :=
   Array.make 64#usize [
@@ -49,7 +49,7 @@ def sha256.K : Array Std.U32 64#usize :=
     ]
 
 /-- [slhdsa::sha256::x86::avx512::key_digests::{impl core::ops::function::FnMut<(usize,), core::core_arch::x86::__m512i> for slhdsa::sha256::x86::avx512::key_digests::{closure#1}<'_0, '_1, '_2, '_3, '_4, N, L>}::call_mut]:
-    Source: 'src/sha256/x86/avx512.rs', lines 412:41-422:9 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 431:41-441:9 -/
 def
   sha256.x86.avx512.key_digests.closure_1.Insts.CoreOpsFunctionFnMutTupleUsize__m512i.call_mut
   {N : Std.Usize} {L : Std.Usize}
@@ -71,7 +71,7 @@ def
   ok (mi4, c)
 
 /-- [slhdsa::sha256::x86::avx512::key_digests::{impl core::ops::function::FnOnce<(usize,), core::core_arch::x86::__m512i> for slhdsa::sha256::x86::avx512::key_digests::{closure#1}<'_0, '_1, '_2, '_3, '_4, N, L>}::call_once]:
-    Source: 'src/sha256/x86/avx512.rs', lines 412:41-422:9 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 431:41-441:9 -/
 def
   sha256.x86.avx512.key_digests.closure_1.Insts.CoreOpsFunctionFnOnceTupleUsize__m512i.call_once
   {N : Std.Usize} {L : Std.Usize}
@@ -84,7 +84,7 @@ def
   ok mi
 
 /-- Trait implementation: [slhdsa::sha256::x86::avx512::key_digests::{impl core::ops::function::FnOnce<(usize,), core::core_arch::x86::__m512i> for slhdsa::sha256::x86::avx512::key_digests::{closure#1}<'_0, '_1, '_2, '_3, '_4, N, L>}]
-    Source: 'src/sha256/x86/avx512.rs', lines 412:41-422:9 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 431:41-441:9 -/
 @[reducible]
 def
   sha256.x86.avx512.key_digests.closure_1.Insts.CoreOpsFunctionFnOnceTupleUsize__m512i
@@ -96,7 +96,7 @@ def
 }
 
 /-- Trait implementation: [slhdsa::sha256::x86::avx512::key_digests::{impl core::ops::function::FnMut<(usize,), core::core_arch::x86::__m512i> for slhdsa::sha256::x86::avx512::key_digests::{closure#1}<'_0, '_1, '_2, '_3, '_4, N, L>}]
-    Source: 'src/sha256/x86/avx512.rs', lines 412:41-422:9 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 431:41-441:9 -/
 @[reducible]
 def
   sha256.x86.avx512.key_digests.closure_1.Insts.CoreOpsFunctionFnMutTupleUsize__m512i
@@ -111,7 +111,7 @@ def
 }
 
 /-- [slhdsa::sha256::x86::avx512::key_digests::{impl core::ops::function::FnMut<(u32,), core::core_arch::x86::__m512i> for slhdsa::sha256::x86::avx512::key_digests::{closure}<N, L>}::call_mut]:
-    Source: 'src/sha256/x86/avx512.rs', lines 404:29-404:60 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 423:29-423:60 -/
 def
   sha256.x86.avx512.key_digests.closure.Insts.CoreOpsFunctionFnMutTupleU32__m512i.call_mut
   {N : Std.Usize} {L : Std.Usize}
@@ -124,7 +124,7 @@ def
   ok (mi, c)
 
 /-- [slhdsa::sha256::x86::avx512::key_digests::{impl core::ops::function::FnOnce<(u32,), core::core_arch::x86::__m512i> for slhdsa::sha256::x86::avx512::key_digests::{closure}<N, L>}::call_once]:
-    Source: 'src/sha256/x86/avx512.rs', lines 404:29-404:60 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 423:29-423:60 -/
 def
   sha256.x86.avx512.key_digests.closure.Insts.CoreOpsFunctionFnOnceTupleU32__m512i.call_once
   {N : Std.Usize} {L : Std.Usize}
@@ -137,7 +137,7 @@ def
   ok mi
 
 /-- Trait implementation: [slhdsa::sha256::x86::avx512::key_digests::{impl core::ops::function::FnOnce<(u32,), core::core_arch::x86::__m512i> for slhdsa::sha256::x86::avx512::key_digests::{closure}<N, L>}]
-    Source: 'src/sha256/x86/avx512.rs', lines 404:29-404:60 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 423:29-423:60 -/
 @[reducible]
 def
   sha256.x86.avx512.key_digests.closure.Insts.CoreOpsFunctionFnOnceTupleU32__m512i
@@ -149,7 +149,7 @@ def
 }
 
 /-- Trait implementation: [slhdsa::sha256::x86::avx512::key_digests::{impl core::ops::function::FnMut<(u32,), core::core_arch::x86::__m512i> for slhdsa::sha256::x86::avx512::key_digests::{closure}<N, L>}]
-    Source: 'src/sha256/x86/avx512.rs', lines 404:29-404:60 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 423:29-423:60 -/
 @[reducible]
 def
   sha256.x86.avx512.key_digests.closure.Insts.CoreOpsFunctionFnMutTupleU32__m512i
@@ -163,45 +163,10 @@ def
     sha256.x86.avx512.key_digests.closure.Insts.CoreOpsFunctionFnMutTupleU32__m512i.call_mut
 }
 
-/-- [slhdsa::sha256::x86::avx512::key_digests]: loop body 1:
-    Source: 'src/sha256/x86/avx512.rs', lines 424:8-426:9 -/
-@[rust_loop_body]
-def sha256.x86.avx512.key_digests_loop0_loop0.body
-  (words : Array core.core_arch.x86.__m512i 16#usize)
-  (iter : core.ops.range.Range Std.Usize)
-  («prefix» : Array core.core_arch.x86.__m512i 8#usize) :
-  Result (ControlFlow ((core.ops.range.Range Std.Usize) × (Array
-    core.core_arch.x86.__m512i 8#usize)) (Array core.core_arch.x86.__m512i
-    8#usize))
-  := do
-  let (o, iter1) ←
-    core.iter.range.IteratorRange.next core.iter.range.StepUsize iter
-  match o with
-  | none => ok (done «prefix»)
-  | some i =>
-    let mi ← Array.index_usize words i
-    let i1 ← Array.index_usize sha256.K i
-    let prefix1 ← sha256.x86.avx512.round «prefix» mi i1
-    ok (cont (iter1, prefix1))
-
-/-- [slhdsa::sha256::x86::avx512::key_digests]: loop 1:
-    Source: 'src/sha256/x86/avx512.rs', lines 424:8-426:9 -/
-@[rust_loop]
-def sha256.x86.avx512.key_digests_loop0_loop0
-  (iter : core.ops.range.Range Std.Usize)
-  (words : Array core.core_arch.x86.__m512i 16#usize)
-  («prefix» : Array core.core_arch.x86.__m512i 8#usize) :
-  Result (Array core.core_arch.x86.__m512i 8#usize)
-  := do
-  loop
-    (fun (iter1, prefix1) => sha256.x86.avx512.key_digests_loop0_loop0.body
-      words iter1 prefix1)
-    (iter, «prefix»)
-
 /-- [slhdsa::sha256::x86::avx512::key_digests]: loop body 0:
-    Source: 'src/sha256/x86/avx512.rs', lines 411:4-428:5 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 430:4-456:5 -/
 @[rust_loop_body]
-def sha256.x86.avx512.key_digests_loop0.body
+def sha256.x86.avx512.key_digests_loop.body
   (N : Std.Usize) {L : Std.Usize} (inputs : Slice (Array Std.U8 L))
   (mask : Std.U16) (stride : core.core_arch.x86.__m512i)
   (swap : core.core_arch.x86.__m512i)
@@ -221,16 +186,25 @@ def sha256.x86.avx512.key_digests_loop0.body
       core.array.from_fn 16#usize
         (sha256.x86.avx512.key_digests.closure_1.Insts.CoreOpsFunctionFnMutTupleUsize__m512i
         N L) (mask, stride, inputs, off, swap)
-    let «prefix» ←
-      sha256.x86.avx512.key_digests_loop0_loop0
-        { start := 0#usize, «end» := 4#usize } words state
+    let mi ← Array.index_usize words 0#usize
+    let i ← Array.index_usize sha256.K 0#usize
+    let a ← sha256.x86.avx512.round state mi i
+    let mi1 ← Array.index_usize words 1#usize
+    let i1 ← Array.index_usize sha256.K 1#usize
+    let a1 ← sha256.x86.avx512.round a mi1 i1
+    let mi2 ← Array.index_usize words 2#usize
+    let i2 ← Array.index_usize sha256.K 2#usize
+    let a2 ← sha256.x86.avx512.round a1 mi2 i2
+    let mi3 ← Array.index_usize words 3#usize
+    let i3 ← Array.index_usize sha256.K 3#usize
+    let «prefix» ← sha256.x86.avx512.round a2 mi3 i3
     let state1 ← sha256.x86.avx512.compress state «prefix» words
     ok (cont (iter1, state1))
 
 /-- [slhdsa::sha256::x86::avx512::key_digests]: loop 0:
-    Source: 'src/sha256/x86/avx512.rs', lines 411:4-428:5 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 430:4-456:5 -/
 @[rust_loop]
-def sha256.x86.avx512.key_digests_loop0
+def sha256.x86.avx512.key_digests_loop
   (N : Std.Usize) {L : Std.Usize}
   (iter : core.iter.adapters.step_by.StepBy (core.ops.range.Range Std.Usize))
   (inputs : Slice (Array Std.U8 L))
@@ -239,12 +213,12 @@ def sha256.x86.avx512.key_digests_loop0
   Result (Array core.core_arch.x86.__m512i 8#usize)
   := do
   loop
-    (fun (iter1, state1) => sha256.x86.avx512.key_digests_loop0.body N inputs
+    (fun (iter1, state1) => sha256.x86.avx512.key_digests_loop.body N inputs
       mask stride swap iter1 state1)
     (iter, state)
 
 /-- [slhdsa::sha256::x86::avx512::key_digests]:
-    Source: 'src/sha256/x86/avx512.rs', lines 399:0-430:1 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 418:0-458:1 -/
 def sha256.x86.avx512.key_digests
   {N : Std.Usize} {L : Std.Usize} (seed : Array Std.U32 8#usize)
   (inputs : Slice (Array Std.U8 L)) (out : Slice (Array Std.U8 N)) :
@@ -273,11 +247,11 @@ def sha256.x86.avx512.key_digests
       (core.iter.traits.iterator.IteratorRange core.iter.range.StepUsize)
       { start := 0#usize, «end» := L } 64#usize
   let state1 ←
-    sha256.x86.avx512.key_digests_loop0 N iter inputs state mask stride swap
+    sha256.x86.avx512.key_digests_loop N iter inputs state mask stride swap
   sha256.x86.avx512.write_words state1 out
 
 /-- [slhdsa::sha256::x86::key_digests]:
-    Source: 'src/sha256/x86.rs', lines 233:0-248:1 -/
+    Source: 'src/sha256/x86.rs', lines 231:0-246:1 -/
 def sha256.x86.key_digests
   {N : Std.Usize} {L : Std.Usize} (state : Array Std.U32 8#usize)
   (inputs : Slice (Array Std.U8 L)) (out : Slice (Array Std.U8 N)) :

@@ -4,7 +4,6 @@
 //! message, then compress block by block.
 
 use alloc::vec::Vec;
-use crate::util::{array_at, byte_at, copy_at, u32_at};
 const K: [u32; 64] = [
     0x428a_2f98, 0x7137_4491, 0xb5c0_fbcf, 0xe9b5_dba5, 0x3956_c25b, 0x59f1_11f1, 0x923f_82a4, 0xab1c_5ed5,
     0xd807_aa98, 0x1283_5b01, 0x2431_85be, 0x550c_7dc3, 0x72be_5d74, 0x80de_b1fe, 0x9bdc_06a7, 0xc19b_f174,
@@ -20,11 +19,20 @@ pub const H0: [u32; 8] = [
     0x6a09_e667, 0xbb67_ae85, 0x3c6e_f372, 0xa54f_f53a, 0x510e_527f, 0x9b05_688c, 0x1f83_d9ab, 0x5be0_cd19,
 ];
 
+/// # Panics
+///
+/// Panics if `off + 4 > data.len()`.
 fn load_be32(data: &[u8], off: usize) -> u32 {
-    u32::from_be_bytes(array_at::<4>(data, off))
+    let mut b = [0u8; 4];
+    b.copy_from_slice(data.get(off..off + 4).expect("off + 4 <= data.len()"));
+    u32::from_be_bytes(b)
 }
 
 /// The message schedule W[0..64] for the block at `data[off..off + 64]`.
+///
+/// # Panics
+///
+/// Panics if `off + 64 > data.len()`.
 fn schedule(data: &[u8], off: usize) -> [u32; 64] {
     let mut w = [0u32; 64];
     let mut i: usize = 0;
@@ -34,11 +42,11 @@ fn schedule(data: &[u8], off: usize) -> [u32; 64] {
         i += 1;
     }
     while i < 64 {
-        let x = u32_at(&w, i - 15);
-        let y = u32_at(&w, i - 2);
+        let x = *w.get(i - 15).expect("i < 64");
+        let y = *w.get(i - 2).expect("i < 64");
         let s0 = x.rotate_right(7) ^ x.rotate_right(18) ^ (x >> 3);
         let s1 = y.rotate_right(17) ^ y.rotate_right(19) ^ (y >> 10);
-        let word = u32_at(&w, i - 16).wrapping_add(s0).wrapping_add(u32_at(&w, i - 7)).wrapping_add(s1);
+        let word = (*w.get(i - 16).expect("i < 64")).wrapping_add(s0).wrapping_add(*w.get(i - 7).expect("i < 64")).wrapping_add(s1);
         *w.get_mut(i).expect("i < 64") = word;
         i += 1;
     }
@@ -85,7 +93,7 @@ pub fn compress_portable(state: &[u32; 8], data: &[u8], off: usize) -> [u32; 8] 
     while i < 64 {
         let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
         let ch = (e & f) ^ (!e & g);
-        let t1 = h.wrapping_add(s1).wrapping_add(ch).wrapping_add(u32_at(&K, i)).wrapping_add(u32_at(&w, i));
+        let t1 = h.wrapping_add(s1).wrapping_add(ch).wrapping_add(*K.get(i).expect("i < 64")).wrapping_add(*w.get(i).expect("i < 64"));
         let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
         let maj = (a & b) ^ (a & c) ^ (b & c);
         let t2 = s0.wrapping_add(maj);
@@ -114,6 +122,10 @@ pub fn compress_portable(state: &[u32; 8], data: &[u8], off: usize) -> [u32; 8] 
 /// Append the SHA-256 padding to `msg`, for a message whose first `pre`
 /// bytes (a multiple of 64) have already been compressed: the bit length
 /// written at the end is that of the whole message, `pre + msg.len()`.
+///
+/// # Panics
+///
+/// Panics if `(pre + msg.len()) * 8` overflows `u64`.
 fn pad(msg: &[u8], pre: usize) -> Vec<u8> {
     let mut p: Vec<u8> = Vec::new();
     p.extend_from_slice(msg);
@@ -127,12 +139,16 @@ fn pad(msg: &[u8], pre: usize) -> Vec<u8> {
 }
 
 /// The big-endian serialisation of a hash state.
+///
+/// # Panics
+///
+/// Panics if internal 8-word indexing overflows (unreachable).
 #[must_use]
 pub fn digest(state: &[u32; 8]) -> [u8; 32] {
     let mut out = [0u8; 32];
     let mut i: usize = 0;
     while i < 8 {
-        copy_at(&mut out, i * 4, &u32_at(state, i).to_be_bytes());
+        out.get_mut(i * 4..i * 4 + 4).expect("i < 8").copy_from_slice(&(*state.get(i).expect("i < 8")).to_be_bytes());
         i += 1;
     }
     out
@@ -142,6 +158,10 @@ pub fn digest(state: &[u32; 8]) -> [u8; 32] {
 /// the `pre` bytes of `X` (a multiple of 64).
 /// Whole blocks are compressed straight from `msg`; only what is left over
 /// (under 64 bytes) is copied, together with the padding.
+///
+/// # Panics
+///
+/// Panics if internal block offset indexing exceeds `msg.len()` (unreachable).
 #[cfg(not(feature = "simd"))]
 #[must_use]
 pub fn sha256_from(state: &[u32; 8], pre: usize, msg: &[u8]) -> [u8; 32] {
@@ -151,7 +171,7 @@ pub fn sha256_from(state: &[u32; 8], pre: usize, msg: &[u8]) -> [u8; 32] {
         st = compress(&st, msg, off);
         off += 64;
     }
-    let p = pad(crate::util::bytes_at(msg, off, msg.len() - off), pre + off);
+    let p = pad(msg.get(off..msg.len()).expect("off <= msg.len()"), pre + off);
     let mut o: usize = 0;
     while o < p.len() {
         st = compress(&st, &p, o);
@@ -166,13 +186,17 @@ pub fn sha256(msg: &[u8]) -> [u8; 32] {
 }
 
 /// HMAC-SHA-256 with a key of at most 64 bytes.
+///
+/// # Panics
+///
+/// Panics if internal key indexing exceeds `key.len()` (unreachable).
 #[must_use]
 pub fn hmac_sha256(key: &[u8], msg: &[u8]) -> [u8; 32] {
     let mut inner: Vec<u8> = Vec::new();
     let mut outer: Vec<u8> = Vec::new();
     let mut i = 0;
     while i < 64 {
-        let k = if i < key.len() { byte_at(key, i) } else { 0 };
+        let k = if i < key.len() { *key.get(i).expect("i < key.len()") } else { 0 };
         inner.push(k ^ 0x36);
         outer.push(k ^ 0x5c);
         i += 1;
@@ -1038,6 +1062,10 @@ pub fn compress(state: &[u32; 8], data: &[u8], off: usize) -> [u32; 8] {
 
 /// Continue a SHA-256 hash from a block boundary, submitting all complete
 /// message blocks to the runtime-selected backend in one call.
+///
+/// # Panics
+///
+/// Panics if internal block offset indexing exceeds `msg.len()` (unreachable).
 #[cfg(feature = "simd")]
 #[must_use]
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]

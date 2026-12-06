@@ -45,6 +45,10 @@ attribute [ct_erase] Aeneas.Std.lift
       @HMod.hMod _ _ _ Aeneas.Std.instHModUScalarResult x y :=
   Leak.erase_prim _ _
 attribute [ct_erase] slhdsa_leak.core.clone.Clone.erase slhdsa_leak.core.marker.Copy.erase slhdsa_leak.core.ops.drop.Drop.erase
+  slhdsa_leak.family.Family.erase slhdsa_leak.family.XmssNode.erase
+  slhdsa_leak.family.XmssOps.erase slhdsa_leak.family.HtOps.erase
+  slhdsa_leak.family.SlhInternalOps.erase slhdsa_leak.family.SlhPublicOps.erase
+  slhdsa_leak.core.option.OptionShared0T.copied
 
 /-- Close `leak = source` once both sides are `bind` chains differing only in how they match on
 an `Option` (the leak side has `Option.rec` from `Leak.erase_matchOpt`, the source its own
@@ -72,6 +76,27 @@ macro_rules
 /-- Erasure of the two recursive functions (`fors_node`, `xmss_node`, recursion on the height `z`,
 which decreases by `z - 1`, checked or saturating): strong induction on `z.val`. (In this tree both take the
 hash length `N` first.) -/
+syntax "ct_erase_rec_with_tac" ident ident : tactic
+macro_rules
+  | `(tactic| ct_erase_rec_with_tac $l $o) => `(tactic| (
+      intro _F _Seed _N _inst sk i z
+      induction hz : z.val using Nat.strong_induction_on generalizing i z with
+      | _ n ih =>
+        intro seed adrs
+        rw [$l:ident, $o:ident]
+        simp only [ct_erase, -slhdsa_leak.family.Family.erase]
+        try (refine bind_congr_ok fun _ _ => bind_congr_ok fun _ _ => ?_)
+        split_ifs
+        · simp only [ct_erase]
+        · first
+          | (refine bind_congr_ok fun i1 _ => bind_congr_ok fun i2 h2 => ?_
+             have h2' := Ct.Arith.sub_ok h2
+             simp only [ih i2.val (by simp at h2'; omega) _ i2 rfl, ct_erase])
+          | (simp only [bind_ok, bind_tc_ok]
+             have hlt : (core.num.U32.saturating_sub z 1#u32).val < n := by
+               simp only [core.num.U32.saturating_sub, UScalar.saturating_sub_val]; scalar_tac
+             simp only [ih _ hlt _ _ rfl])))
+
 syntax "ct_erase_rec_tac" ident ident : tactic
 macro_rules
   | `(tactic| ct_erase_rec_tac $l $o) => `(tactic| (
@@ -162,22 +187,51 @@ def funsDecls : MetaM (Array Name) := do
 /-- The leak counterpart of `slhdsa.f`. -/
 def leakName (n : Name) : Name := n.replacePrefix `slhdsa `slhdsa_leak
 
-/-- Build the erasure statement for `n`. -/
-def statement (n : Name) : MetaM Expr := do
-  let info ← getConstInfo n
-  let lvls := info.levelParams.map Level.param
-  let ln := leakName n
-  forallTelescope info.type fun xs body => do
-    let o := mkAppN (mkConst n lvls) xs
-    let l := mkAppN (mkConst ln lvls) xs
-    let body ← whnfR body
+/-- Map a `slhdsa.family.*` dictionary type to its `slhdsa_leak.family.*` counterpart and `.erase` fn. -/
+def familyLeakPair? (c : Name) : Option (Name × Name) :=
+  match c with
+  | ``slhdsa.family.Family => some (``slhdsa_leak.family.Family, ``slhdsa_leak.family.Family.erase)
+  | ``slhdsa.family.XmssNode => some (``slhdsa_leak.family.XmssNode, ``slhdsa_leak.family.XmssNode.erase)
+  | ``slhdsa.family.XmssOps => some (``slhdsa_leak.family.XmssOps, ``slhdsa_leak.family.XmssOps.erase)
+  | ``slhdsa.family.HtOps => some (``slhdsa_leak.family.HtOps, ``slhdsa_leak.family.HtOps.erase)
+  | ``slhdsa.family.SlhInternalOps => some (``slhdsa_leak.family.SlhInternalOps, ``slhdsa_leak.family.SlhInternalOps.erase)
+  | ``slhdsa.family.SlhPublicOps => some (``slhdsa_leak.family.SlhPublicOps, ``slhdsa_leak.family.SlhPublicOps.erase)
+  | _ => none
+
+/-- Build the erasure statement for `n`, pairing leak-valued `family.*` parameters with `.erase`. -/
+partial def statementGo (n ln : Name) (lvls : List Level)
+    (lArgs oArgs fvars : Array Expr) (ty : Expr) : MetaM Expr := do
+  match ty with
+  | .forallE binderName dom body bi =>
+    let domW ← whnfR dom
+    if let some (leakTyName, eraseName) := domW.getAppFn.constName?.bind familyLeakPair? then
+      let leakDom := mkAppN (mkConst leakTyName domW.getAppFn.constLevels!) domW.getAppArgs
+      withLocalDecl binderName bi leakDom fun x => do
+        let xo ← mkAppM eraseName #[x]
+        statementGo n ln lvls (lArgs.push x) (oArgs.push xo) (fvars.push x) (body.instantiate1 xo)
+    else
+      withLocalDecl binderName bi dom fun x =>
+        statementGo n ln lvls (lArgs.push x) (oArgs.push x) (fvars.push x) (body.instantiate1 x)
+  | _ =>
+    let o := mkAppN (mkConst n lvls) oArgs
+    let l := mkAppN (mkConst ln lvls) lArgs
+    let body ← whnfR ty
     let eq ← match body.getAppFn.constName? with
       | some ``Aeneas.Std.Result => mkEq (← mkAppM ``Ct.Leak.erase #[l]) o
       | some ``Aeneas.Std.core.clone.Clone => mkEq (← mkAppM ``slhdsa_leak.core.clone.Clone.erase #[l]) o
       | some ``Aeneas.Std.core.marker.Copy => mkEq (← mkAppM ``slhdsa_leak.core.marker.Copy.erase #[l]) o
       | some ``Aeneas.Std.core.ops.drop.Drop => mkEq (← mkAppM ``slhdsa_leak.core.ops.drop.Drop.erase #[l]) o
+      | some c =>
+        match familyLeakPair? c with
+        | some (_, eraseName) => mkEq (← mkAppM eraseName #[l]) o
+        | none => mkEq l o
       | _ => mkEq l o
-    mkForallFVars xs eq
+    mkForallFVars fvars eq
+
+def statement (n : Name) : MetaM Expr := do
+  let info ← getConstInfo n
+  let lvls := info.levelParams.map Level.param
+  statementGo n (leakName n) lvls #[] #[] #[] info.type
 
 /-- Prove and add the erasure theorem of `n`, with the given tactic. -/
 def deriveOne (n : Name) (tac : Syntax) : TermElabM Unit := do
@@ -209,7 +263,10 @@ elab "#ct_derive_erasure" : command => do
     let l := mkIdent (leakName n)
     let o := mkIdent n
     let tac ← if ← liftTermElabM (isRecursive n) then
-        `(term| by ct_erase_rec_tac $l $o)
+        if n.components.getLast! == `xmss_node_with then
+          `(term| by ct_erase_rec_with_tac $l $o)
+        else
+          `(term| by ct_erase_rec_tac $l $o)
       else if n.components.getLast! == `signing_key_from_checked then
         `(term| by ct_erase_getmut_tac $l $o)
       else if wordmutBodies.contains n then

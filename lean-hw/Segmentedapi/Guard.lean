@@ -26,13 +26,13 @@ theorem verify_eq {N : Usize} (p : params.Params) (hp : PN p N) (m sig ctx pk : 
     (room : Room m.length (msgSlack N.val+257)) :
     Program.slh.slh_verify N p m sig ctx pk=slh.slh_verify N p m sig ctx pk := by
   by_cases bad : ctx.len>255#usize
-  · simp [Program.slh.slh_verify,slh.slh_verify,bad]
+  · simp [Program.slh.slh_verify,slh.slh_verify,slh.slh_verify_with,bad]
   · have hc : ctx.length≤255 := by scalar_tac
     obtain ⟨mp,ok,encoded,len⟩ := spec_imp_exists (with_context_spec m ctx hc ((Nat.add_le_add_left (Nat.le_add_left 257 (msgSlack N.val)) _).trans room.1))
     have same := message_verify_eq p m ctx (alloc.vec.Vec.deref mp) sig pk
       (digest_eq p hp m ctx _ hc (room_context m ctx hc room)
         (by simpa [vec_deref_length] using len) (by simpa [vec_deref_val] using encoded))
-    simp [Program.slh.slh_verify,slh.slh_verify,bad,ok,bind_ok,same]
+    simp [Program.slh.slh_verify,slh.slh_verify,slh.slh_verify_with,family.Sha2.Insts.SlhdsaFamilySlhInternalOps,family.Sha2.Insts.SlhdsaFamilySlhInternalOps.slh_verify_internal,bad,ok,bind_ok,same]
 
 theorem sign_eq_from_prf {N : Usize} (p : params.Params) (hp : PN p N) (m ctx sk : Slice U8) (rnd : Array U8 N)
     (room : Room m.length (msgSlack N.val+257))
@@ -41,7 +41,7 @@ theorem sign_eq_from_prf {N : Usize} (p : params.Params) (hp : PN p N) (m ctx sk
         Spec.PRFmsg (paramsS p) (bytes key.val) (bytes rnd.val) (Spec.withContext (bytes m.val) (bytes ctx.val)) ⦄) :
     Program.slh.slh_sign p m ctx sk rnd=slh.slh_sign p m ctx sk rnd := by
   by_cases bad : ctx.len>255#usize
-  · simp [Program.slh.slh_sign,slh.slh_sign,bad]
+  · simp [Program.slh.slh_sign,slh.slh_sign,slh.slh_sign_with,bad]
   · have hc : ctx.length≤255 := by scalar_tac
     obtain ⟨mp,ok,encoded,len⟩ := spec_imp_exists (with_context_spec m ctx hc ((Nat.add_le_add_left (Nat.le_add_left 257 (msgSlack N.val)) _).trans room.1))
     let buf := alloc.vec.Vec.deref mp
@@ -56,7 +56,7 @@ theorem sign_eq_from_prf {N : Usize} (p : params.Params) (hp : PN p N) (m ctx sk
       exact Aeneas.Std.Array.ext _ _ ((bytes_inj _ _).mp (fa.trans (content ▸ fb).symm))
     have same := message_sign_eq p m ctx buf sk rnd rndEq (digest_eq p hp m ctx buf hc space size content)
     dsimp only [buf] at same
-    simp only [Program.slh.slh_sign,slh.slh_sign,if_neg bad,ok,bind_ok,same,ite_self]
+    simp only [Program.slh.slh_sign,slh.slh_sign,slh.slh_sign_with,family.Sha2.Insts.SlhdsaFamilySlhInternalOps,family.Sha2.Insts.SlhdsaFamilySlhInternalOps.slh_sign_internal,if_neg bad,ok,bind_ok,same,ite_self]
 
 theorem verify_spec {N : Usize} (p : params.Params) (hp : PN p N) (m sig ctx pk : Slice U8)
     (hpk : pk.length=2*N.val) (hm : Room m.length (msgSlack N.val+257)) :

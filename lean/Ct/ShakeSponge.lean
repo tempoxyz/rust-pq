@@ -51,9 +51,7 @@ macro "sponge_steps" : tactic => `(tactic|
   sponge_steps
   all_goals first
     | (simp_all; done)
-    | (rename_i ha hb _ _ _ _
-       simp only [CFRel_cont_cont, and_true]
-       rw [Util.set_length ha, Util.set_length hb]; exact hl)
+    | (ct_facts; ct_facts_get; simp_all)
 
 @[ct_rel] theorem finish (a b : slhdsa.shake256.Sponge) (o o' : Slice U8)
     (hp : a.pos = b.pos) (ho : o.length = o'.length) :

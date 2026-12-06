@@ -12,16 +12,13 @@ pub(super) fn chains<const N: usize>(
     let initial = state.map(|x| _mm256_set1_epi32(x as i32));
     let (groups, tail) = blocks.as_chunks_mut::<8>();
     let consumed = 8 * groups.len();
-    #[allow(clippy::needless_range_loop, reason = "Aeneas cannot chain IterMut with Iterator::enumerate (aeneas-patches/README.md)")]
-    for group in 0..groups.len() {
-        let batch = &mut groups[group];
-        let offset = group * 8;
+    let mut offset = 0usize;
+    for batch in groups {
         let lengths: [u32; 8] =
             core::array::from_fn(|i| end[offset + i].saturating_sub(start[offset + i]));
         let mut longest = 0;
-        #[allow(clippy::needless_range_loop, reason = "range loop pinned by lean-hw/Chainavx2/Lengths.lean")]
-        for lane in 0..8 {
-            longest = longest.max(lengths[lane]);
+        for length in lengths {
+            longest = longest.max(length);
         }
         for step in 0..longest {
             for lane in 0..8 {
@@ -35,16 +32,16 @@ pub(super) fn chains<const N: usize>(
             let digest: [[u32; 8]; 8] = unsafe { core::mem::transmute(hash) };
             for lane in 0..8 {
                 if step < lengths[lane] {
-                    #[allow(clippy::needless_range_loop, reason = "range loop pinned by lean-hw/Chainavx2/Store.lean and cargo-show-asm")]
-        for word in 0..N.div_ceil(4).min(8) {
+                    for (word, lanes) in digest.iter().take(N.div_ceil(4).min(8)).enumerate() {
                         let count = 4.min(N - 4 * word);
                         let pos = 22 + 4 * word;
                         batch[lane][pos..pos + count]
-                            .copy_from_slice(&digest[word][lane].to_be_bytes()[..count]);
+                            .copy_from_slice(&lanes[lane].to_be_bytes()[..count]);
                     }
                 }
             }
         }
+        offset += 8;
     }
     crate::hash::chain_blocks_portable::<N>(state, tail, &start[consumed..], &end[consumed..]);
 }

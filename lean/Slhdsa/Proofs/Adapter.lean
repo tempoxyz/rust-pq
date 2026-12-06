@@ -106,6 +106,22 @@ theorem adapter_randomizer_spec {N : Usize} (p : params.Params) (hp : PN p N) (s
 refused, with `sig` untouched; otherwise `sig` receives the signature of
 Algorithm 22 with the adapter's randomness. -/
 @[step]
+theorem sha2_pub_slh_sign_internal_spec {N : Usize} (p : params.Params) (hp : PN p N) (m sk : Slice U8)
+    (addrnd : Array U8 N) (hsk : sk.length = 4 * N.val) (hm : Room m.length (msgSlack N.val)) :
+    (family.Sha2.Insts.SlhdsaFamilySlhPublicOps N).SlhInternalOpsInst.slh_sign_internal p m sk addrnd ⦃ sig =>
+      bytes sig.val = Spec.slhSignInternal (paramsS p) (bytes m.val) (bytes sk.val) (bytes addrnd.val) ∧
+      sig.length = (paramsS p).sigBytes ⦄ := by
+  unfold family.Sha2.Insts.SlhdsaFamilySlhPublicOps
+  exact sha2_inst_slh_sign_internal_spec p hp m sk addrnd hsk hm
+
+@[step]
+theorem sha2_inst_slh_verify_spec {N : Usize} (p : params.Params) (hp : PN p N) (m sig ctx pk : Slice U8)
+    (hpk : pk.length = 2 * N.val) (hm : Room m.length (msgSlack N.val + 257)) :
+    (family.Sha2.Insts.SlhdsaFamilySlhPublicOps N).slh_verify p m sig ctx pk ⦃ b =>
+      b = Spec.slhVerify (paramsS p) (bytes m.val) (bytes sig.val) (bytes ctx.val) (bytes pk.val) ⦄ := by
+  unfold family.Sha2.Insts.SlhdsaFamilySlhPublicOps family.Sha2.Insts.SlhdsaFamilySlhPublicOps.slh_verify
+  exact slh_verify_spec p hp m sig ctx pk hpk hm
+
 theorem adapter_sign_into_spec {N : Usize} (p : params.Params) (hp : PN p N)
     (m ctx sk : Slice U8) (has : Bool) (addrnd : Slice U8) (sig : Slice U8)
     (hsk : sk.length = 4 * N.val) (hsig : sig.length = (paramsS p).sigBytes)
@@ -115,7 +131,7 @@ theorem adapter_sign_into_spec {N : Usize} (p : params.Params) (hp : PN p N)
       (r.1 = true → Spec.slhSign (paramsS p) (bytes m.val) (bytes ctx.val) (bytes sk.val)
           (randS (paramsS p) (bytes sk.val) has addrnd) = some (bytes r.2.val)) ∧
       (r.1 = false → r.2 = sig) ⦄ := by
-  unfold adapter.sign_into
+  unfold adapter.sign_into adapter.sign_into_with
   simp only
   split
   · rename_i hc
@@ -139,7 +155,7 @@ theorem adapter_sign_into_spec {N : Usize} (p : params.Params) (hp : PN p N)
       simpa [alloc.vec.Vec.deref, Slice.length] using mp_len
     have hroom : Room (alloc.vec.Vec.deref mp).length (msgSlack N.val) := by
       simp only [Room] at hm ⊢; rw [hl]; omega
-    let* ⟨ s, s_post, s_len ⟩ ← slh_sign_internal_spec p hp (alloc.vec.Vec.deref mp) sk rand hsk hroom
+    let* ⟨ s, s_post, s_len ⟩ ← sha2_pub_slh_sign_internal_spec p hp (alloc.vec.Vec.deref mp) sk rand hsk hroom
     step*
     have hnot : ¬ (bytes ctx.val).length > 255 := by simp; scalar_tac
     refine ⟨by simp [hc'], fun _ => ?_, fun h => by simp at h⟩
@@ -152,7 +168,7 @@ arguments. -/
 theorem adapter_sign_into_long_ctx (N : Usize) (p : params.Params) (m ctx sk : Slice U8)
     (has : Bool) (addrnd : Slice U8) (sig : Slice U8) (hc : 255 < ctx.length) :
     adapter.sign_into N p m ctx sk has addrnd sig = ok (false, sig) := by
-  unfold adapter.sign_into
+  unfold adapter.sign_into adapter.sign_into_with
   have : Slice.len ctx > 255#usize := by simp [GT.gt, UScalar.lt_equiv]; scalar_tac
   simp [this]
 
@@ -162,7 +178,7 @@ theorem adapter_sign_into_bad_len {N : Usize} (p : params.Params) (hp : PN p N)
     (m ctx sk : Slice U8) (has : Bool) (addrnd : Slice U8) (sig : Slice U8)
     (h : ¬ (sk.length = 4 * N.val ∧ (has = true → addrnd.length = N.val))) :
     adapter.sign_into N p m ctx sk has addrnd sig ⦃ r => r = (false, sig) ⦄ := by
-  unfold adapter.sign_into
+  unfold adapter.sign_into adapter.sign_into_with
   simp only
   split
   · simp
@@ -187,7 +203,7 @@ theorem adapter_sign_internal_into_spec {N : Usize} (p : params.Params) (hp : PN
     adapter.sign_internal_into N p m sk has addrnd sig ⦃ r =>
       r.1 = true ∧ bytes r.2.val = Spec.slhSignInternal (paramsS p) (bytes m.val) (bytes sk.val)
         (randS (paramsS p) (bytes sk.val) has addrnd) ⦄ := by
-  unfold adapter.sign_internal_into
+  unfold adapter.sign_internal_into adapter.sign_internal_into_with
   let* ⟨ b, hb ⟩ ← adapter_sk_ok_spec p hp sk
   simp only [hb, hsk, decide_true, ↓reduceIte]
   let* ⟨ b1, hb1 ⟩ ← adapter_addrnd_ok_spec
@@ -197,7 +213,7 @@ theorem adapter_sign_internal_into_spec {N : Usize} (p : params.Params) (hp : PN
     simp only [bne_eq_false_iff_eq, len_eq_iff, hsig, hi1]
   simp only [hne, Bool.false_eq_true, ↓reduceIte]
   let* ⟨ rand, rand_post ⟩ ← adapter_randomizer_spec p hp sk has addrnd hsk hr
-  let* ⟨ s, s_post, s_len ⟩ ← slh_sign_internal_spec p hp m sk rand hsk hm
+  let* ⟨ s, s_post, s_len ⟩ ← sha2_inst_slh_sign_internal_spec p hp m sk rand hsk hm
   step*
   try refine ⟨rfl, ?_⟩
   rw [sig1_post, ← rand_post, ← s_post]
@@ -217,7 +233,7 @@ theorem adapter_keygen_seeds_spec {N : Usize} (p : params.Params) (hp : PN p N)
     adapter.keygen_seeds N p sk_seed sk_prf pk_seed sk pk ⦃ r =>
       r.1 = true ∧ (bytes r.2.1.val, bytes r.2.2.val) =
         Spec.slhKeygenInternal (paramsS p) (bytes sk_seed.val) (bytes sk_prf.val) (bytes pk_seed.val) ⦄ := by
-  unfold adapter.keygen_seeds
+  unfold adapter.keygen_seeds adapter.keygen_seeds_with
   have := hp.le32
   have hn : (N != p.n) = false := by simp [hp.n_eq]
   simp only [hn, Bool.false_eq_true, ↓reduceIte]
@@ -236,7 +252,7 @@ theorem adapter_keygen_seeds_bad_len {N : Usize} (p : params.Params) (hp : PN p 
     (h : ¬ (sk_seed.length = N.val ∧ sk_prf.length = N.val ∧ pk_seed.length = N.val ∧
       sk.length = 4 * N.val ∧ pk.length = 2 * N.val)) :
     adapter.keygen_seeds N p sk_seed sk_prf pk_seed sk pk ⦃ r => r = (false, sk, pk) ⦄ := by
-  unfold adapter.keygen_seeds
+  unfold adapter.keygen_seeds adapter.keygen_seeds_with
   have := hp.le32
   have hn : (N != p.n) = false := by simp [hp.n_eq]
   simp only [hn, Bool.false_eq_true, ↓reduceIte]
@@ -261,7 +277,7 @@ theorem adapter_keygen_into_spec {N : Usize} (p : params.Params) (hp : PN p N) (
       r.1 = true ∧ (bytes r.2.1.val, bytes r.2.2.val) =
         Spec.slhKeygenInternal (paramsS p) (Spec.block (paramsS p) (bytes seeds.val) 0)
           (Spec.block (paramsS p) (bytes seeds.val) 1) (Spec.block (paramsS p) (bytes seeds.val) 2) ⦄ := by
-  unfold adapter.keygen_into
+  unfold adapter.keygen_into adapter.keygen_into_with
   have := hp.le32
   have hn : (N != p.n) = false := by simp [hp.n_eq]
   simp only [hn, Bool.false_eq_true, ↓reduceIte]
@@ -279,11 +295,11 @@ theorem adapter_verify_spec {N : Usize} (p : params.Params) (hp : PN p N) (m sig
     adapter.verify N p m sig ctx pk ⦃ b =>
       b = (decide (pk.length = 2 * N.val) &&
         Spec.slhVerify (paramsS p) (bytes m.val) (bytes sig.val) (bytes ctx.val) (bytes pk.val)) ⦄ := by
-  unfold adapter.verify
+  unfold adapter.verify adapter.verify_with
   let* ⟨ b, hb ⟩ ← adapter_pk_ok_spec p hp pk
   by_cases hpk : pk.length = 2 * N.val
   · simp only [hb, hpk, decide_true, ↓reduceIte, Bool.true_and]
-    exact slh_verify_spec p hp m sig ctx pk hpk hm
+    exact sha2_inst_slh_verify_spec p hp m sig ctx pk hpk hm
   · simp [hb, hpk]
 
 /-- **Verification without context through the adapter**: Algorithm 20 on a
@@ -294,11 +310,11 @@ theorem adapter_verify_internal_spec {N : Usize} (p : params.Params) (hp : PN p 
     adapter.verify_internal N p m sig pk ⦃ b =>
       b = (decide (pk.length = 2 * N.val) &&
         Spec.slhVerifyInternal (paramsS p) (bytes m.val) (bytes sig.val) (bytes pk.val)) ⦄ := by
-  unfold adapter.verify_internal
+  unfold adapter.verify_internal adapter.verify_internal_with
   let* ⟨ b, hb ⟩ ← adapter_pk_ok_spec p hp pk
   by_cases hpk : pk.length = 2 * N.val
   · simp only [hb, hpk, decide_true, ↓reduceIte, Bool.true_and]
-    exact slh_verify_internal_spec p hp m sig pk hpk hm
+    exact sha2_inst_slh_verify_internal_spec p hp m sig pk hpk hm
   · simp [hb, hpk]
 
 /-- **A private key from bytes, unchecked**: exactly the `4n`-byte strings are
@@ -362,7 +378,7 @@ theorem adapter_signing_key_from_checked_spec {N : Usize} (p : params.Params) (h
       (r.1 = true ↔ b.length = 4 * N.val ∧ Spec.KeyOk (paramsS p) (bytes b.val)) ∧
       (r.1 = true → r.2.1.val = b.val ∧ bytes r.2.2.val = Spec.skPk (paramsS p) (bytes b.val)) ∧
       (r.1 = false → r.2.1 = sk ∧ r.2.2 = pk) ⦄ := by
-  unfold adapter.signing_key_from_checked
+  unfold adapter.signing_key_from_checked adapter.signing_key_from_checked_with
   have hN := hp.le32
   have hv := hp.valid
   let* ⟨ i1, i1_post ⟩ ← Usize.mul_spec
@@ -385,28 +401,26 @@ theorem adapter_signing_key_from_checked_spec {N : Usize} (p : params.Params) (h
   step with slice_get_mut_range_spec s 0#usize i1 (by rw [UScalar.le_equiv]; simp)
     (by simp only [Slice.length, hsl, i1_post]; omega) as ⟨ o, back, o_post, back_post ⟩
   subst o_post
-  step as ⟨ sk_out, eb, hsko, heb ⟩
-  have hsko := Option.some.inj hsko
-  subst hsko heb
+  simp only [core.option.Option.expect_mut, bind_ok]
   step as ⟨ t, tsb1, t_post, tsb1_post ⟩
   have htl : t.val.length = 64 := by simp [t_post]
   step with slice_get_mut_range_spec t 0#usize i4 (by rw [UScalar.le_equiv]; simp)
     (by simp only [Slice.length, htl, i4_post]; omega) as ⟨ o1, back1, o1_post, back1_post ⟩
   subst o1_post
-  step as ⟨ pk_out, eb1, hpko, heb1 ⟩
-  have hpko := Option.some.inj hpko
-  subst hpko heb1
-  let* ⟨ s3, s4, kg, s3_len, s4_len ⟩ ← slh_keygen_internal_spec p hp a b' c
-  · simp [Slice.length, List.slice, hsl, i1_post]; omega
-  · simp [Slice.length, List.slice, htl, i4_post]; omega
+  simp only [core.option.Option.expect_mut, bind_ok]
+  let* ⟨ s3, s4, kg, s3_len, s4_len ⟩ ← sha2_inst_slh_keygen_internal_spec p hp a b' c
+  all_goals try (simp [Slice.length, hsl, htl, i1_post, i4_post]; omega; done)
   have hbk := back_post s3 (by rw [s3_len, i1_post]; rfl)
   have hbk1 := back1_post s4 (by rw [s4_len, i4_post]; rfl)
   simp only [hbk, hbk1]
   let* ⟨ s5a, s5a_post ⟩ ← Array.to_slice.step_spec
-  let* ⟨ s5, s5_post ⟩ ← bytes_at_spec
+  step with slice_get_range_spec s5a 0#usize i1 (by rw [UScalar.le_equiv]; simp)
+    (by simp [Slice.length, s5a_post, i1_post]; omega) as ⟨ o5, ho5 ⟩
+  step with option_expect_slice_spec _ _ ho5 as ⟨ s5, s5_post, _ ⟩
   have hs5 : s5.val = s3.val := by
     simp only [Slice.length] at s3_len
-    rw [s5_post, s5a_post, Array.val_to_slice, tsb_post, Array.from_slice_val _ _ (by simp [s_post])]
+    have hs5_eq : s5.val = s5a.val.slice 0 i1.val := by simp [s5_post]
+    rw [hs5_eq, s5a_post, Array.val_to_slice, tsb_post, Array.from_slice_val _ _ (by simp [s_post])]
     simp only [Slice.from_val, Nat.zero_add]
     exact slice_setSlice_zero _ _ _ (by rw [s3_len, i1_post]) (by rw [hsl, i1_post]; omega)
   let* ⟨ ok1, ok1_post ⟩ ← enc_secret_keys_equal_spec s5 b
@@ -433,9 +447,12 @@ theorem adapter_signing_key_from_checked_spec {N : Usize} (p : params.Params) (h
     have hl1 : sk.length = b.length := by rw [hsk, hb]
     let* ⟨ sk1, sk1_post ⟩ ← core.slice.Slice.copy_from_slice.step_spec
     let* ⟨ s6a, s6a_post ⟩ ← Array.to_slice.step_spec
-    let* ⟨ s6, s6_post ⟩ ← bytes_at_spec
+    step with slice_get_range_spec s6a 0#usize i4 (by rw [UScalar.le_equiv]; simp)
+      (by simp [Slice.length, s6a_post, i4_post]; omega) as ⟨ o6, ho6 ⟩
+    step with option_expect_slice_spec _ _ ho6 as ⟨ s6, s6_post, _ ⟩
+    have hs6_eq : s6.val = s6a.val.slice 0 i4.val := by simp [s6_post]
     have hs6l : s6.length = pk.length := by
-      simp only [Slice.length, s6_post, s6a_post, Array.val_to_slice, List.slice, List.length_take,
+      simp only [Slice.length, hs6_eq, s6a_post, Array.val_to_slice, List.slice, List.length_take,
         List.length_drop, Array.length]
       simp only [Slice.length] at hpk; rw [hpk, i4_post]; simp; omega
     let* ⟨ pk1, pk1_post ⟩ ← core.slice.Slice.copy_from_slice.step_spec
@@ -444,7 +461,7 @@ theorem adapter_signing_key_from_checked_spec {N : Usize} (p : params.Params) (h
       (Spec.block (paramsS p) (bytes b.val) 1) (Spec.block (paramsS p) (bytes b.val) 2)
       (blk_len _ _ _ (by omega)) (blk_len _ _ _ (by omega)) (blk_len _ _ _ (by omega))
     rw [(Spec.keygen_blocks_iff _ hv _ hbN).2 hk] at hkg
-    rw [← hkg.2, ← kg2, pk1_post, s6_post, s6a_post, Array.val_to_slice, tsb1_post,
+    rw [← hkg.2, ← kg2, pk1_post, hs6_eq, s6a_post, Array.val_to_slice, tsb1_post,
       Array.from_slice_val _ _ (by simp [t_post])]
     congr 1
     simp only [Slice.length] at s4_len

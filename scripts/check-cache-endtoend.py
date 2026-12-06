@@ -294,11 +294,12 @@ def slice_block(source, header):
 
 def run_symbolic_lifecycle_replay():
     cache_rs = (ROOT / "rust/src/cache.rs").read_text()
+    family_rs = (ROOT / "rust/src/family.rs").read_text()
     items = [
-        slice_block(cache_rs, "#[derive(Clone, Copy, Debug, PartialEq, Eq)]\npub enum HashFamily {"),
+        slice_block(family_rs, "#[derive(Clone, Copy, Debug, PartialEq, Eq)]\npub enum HashFamily {"),
         slice_block(cache_rs, "#[derive(Clone, Debug, PartialEq, Eq)]\nstruct LayerD2Entry<const N: usize> {"),
         slice_block(cache_rs, "fn find_cached_index<const N: usize>"),
-        slice_block(cache_rs, "#[derive(Clone, Debug, PartialEq, Eq)]\npub struct TopTreeCache<const N: usize> {"),
+        slice_block(cache_rs, "#[derive(Clone, PartialEq, Eq)]\npub struct TopTreeCache<const N: usize> {"),
         slice_block(cache_rs, "fn tree_node_count(hp: u32) -> usize {"),
         slice_block(cache_rs, "fn tree_root<const N: usize>"),
         slice_block(cache_rs, "fn digest_tree(p: &Params, digest: &[u8]) -> u64 {"),
@@ -318,6 +319,8 @@ def run_symbolic_lifecycle_replay():
             [
                 "rustc",
                 "--edition=2021",
+                "--cfg",
+                'feature="hazmat"',
                 "-Awarnings",
                 "-O",
                 "-C",

@@ -36,7 +36,7 @@ def core.core_arch.x86.__m512i.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- [slhdsa::sha256::K]
-    Source: 'src/sha256.rs', lines 8:0-17:2 -/
+    Source: 'src/sha256.rs', lines 7:0-16:2 -/
 @[global_simps, irreducible]
 def sha256.K : Array Std.U32 64#usize :=
   Array.make 64#usize [
@@ -162,42 +162,237 @@ def sha256.x86.avx512.chains.closure.Insts.CoreOpsFunctionFnMutTupleU32__m512i
 }
 
 /-- [slhdsa::sha256::x86::avx512::chains]: loop body 1:
-    Source: 'src/sha256/x86/avx512.rs', lines 140:8-142:9 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 152:8-171:9 -/
 @[rust_loop_body]
 def sha256.x86.avx512.chains_loop0_loop0.body
-  (words : Array core.core_arch.x86.__m512i 16#usize)
-  (iter : core.ops.range.Range Std.Usize)
-  («prefix» : Array core.core_arch.x86.__m512i 8#usize) :
-  Result (ControlFlow ((core.ops.range.Range Std.Usize) × (Array
-    core.core_arch.x86.__m512i 8#usize)) (Array core.core_arch.x86.__m512i
-    8#usize))
+  (N : Std.Usize) («end» : Slice Std.U32)
+  (initial : Array core.core_arch.x86.__m512i 8#usize) (offset : Std.Usize)
+  (batch : Slice (Array Std.U8 64#usize)) (ends : core.core_arch.x86.__m512i)
+  (original : Std.U16) (fixed4 : core.core_arch.x86.__m512i)
+  (half : core.core_arch.x86.__m512i)
+  («prefix» : Array core.core_arch.x86.__m512i 8#usize)
+  (counter : core.core_arch.x86.__m512i) (active : Std.U16)
+  (saved : Array core.core_arch.x86.__m512i 8#usize)
+  (words : Array core.core_arch.x86.__m512i 16#usize) :
+  Result (ControlFlow (core.core_arch.x86.__m512i × Std.U16 × (Array
+    core.core_arch.x86.__m512i 8#usize) × (Array core.core_arch.x86.__m512i
+    16#usize)) (Slice (Array Std.U8 64#usize)))
   := do
-  let (o, iter1) ←
-    core.iter.range.IteratorRange.next core.iter.range.StepUsize iter
-  match o with
-  | none => ok (done «prefix»)
-  | some i =>
-    let mi ← Array.index_usize words i
-    let i1 ← Array.index_usize sha256.K i
-    let prefix1 ← sha256.x86.avx512.round «prefix» mi i1
-    ok (cont (iter1, prefix1))
+  let words1 ← sha256.x86.avx512.chain_address words fixed4 counter half
+  let (prefix1, words2) ←
+    sha256.x86.avx512.compression_step 4#usize «prefix» words1
+  let (prefix2, words3) ←
+    sha256.x86.avx512.compression_step 5#usize prefix1 words2
+  let (prefix3, words4) ←
+    sha256.x86.avx512.compression_step 6#usize prefix2 words3
+  let (prefix4, words5) ←
+    sha256.x86.avx512.compression_step 7#usize prefix3 words4
+  let (prefix5, words6) ←
+    sha256.x86.avx512.compression_step 8#usize prefix4 words5
+  let (prefix6, words7) ←
+    sha256.x86.avx512.compression_step 9#usize prefix5 words6
+  let (prefix7, words8) ←
+    sha256.x86.avx512.compression_step 10#usize prefix6 words7
+  let (prefix8, words9) ←
+    sha256.x86.avx512.compression_step 11#usize prefix7 words8
+  let (prefix9, words10) ←
+    sha256.x86.avx512.compression_step 12#usize prefix8 words9
+  let (prefix10, words11) ←
+    sha256.x86.avx512.compression_step 13#usize prefix9 words10
+  let (prefix11, words12) ←
+    sha256.x86.avx512.compression_step 14#usize prefix10 words11
+  let (prefix12, words13) ←
+    sha256.x86.avx512.compression_step 15#usize prefix11 words12
+  let (prefix13, words14) ←
+    sha256.x86.avx512.compression_step 16#usize prefix12 words13
+  let (prefix14, words15) ←
+    sha256.x86.avx512.compression_step 17#usize prefix13 words14
+  let (prefix15, words16) ←
+    sha256.x86.avx512.compression_step 18#usize prefix14 words15
+  let (prefix16, words17) ←
+    sha256.x86.avx512.compression_step 19#usize prefix15 words16
+  let (prefix17, words18) ←
+    sha256.x86.avx512.compression_step 20#usize prefix16 words17
+  let (prefix18, words19) ←
+    sha256.x86.avx512.compression_step 21#usize prefix17 words18
+  let (prefix19, words20) ←
+    sha256.x86.avx512.compression_step 22#usize prefix18 words19
+  let (prefix20, words21) ←
+    sha256.x86.avx512.compression_step 23#usize prefix19 words20
+  let (prefix21, words22) ←
+    sha256.x86.avx512.compression_step 24#usize prefix20 words21
+  let (prefix22, words23) ←
+    sha256.x86.avx512.compression_step 25#usize prefix21 words22
+  let (prefix23, words24) ←
+    sha256.x86.avx512.compression_step 26#usize prefix22 words23
+  let (prefix24, words25) ←
+    sha256.x86.avx512.compression_step 27#usize prefix23 words24
+  let (prefix25, words26) ←
+    sha256.x86.avx512.compression_step 28#usize prefix24 words25
+  let (prefix26, words27) ←
+    sha256.x86.avx512.compression_step 29#usize prefix25 words26
+  let (prefix27, words28) ←
+    sha256.x86.avx512.compression_step 30#usize prefix26 words27
+  let (prefix28, words29) ←
+    sha256.x86.avx512.compression_step 31#usize prefix27 words28
+  let (prefix29, words30) ←
+    sha256.x86.avx512.compression_step 32#usize prefix28 words29
+  let (prefix30, words31) ←
+    sha256.x86.avx512.compression_step 33#usize prefix29 words30
+  let (prefix31, words32) ←
+    sha256.x86.avx512.compression_step 34#usize prefix30 words31
+  let (prefix32, words33) ←
+    sha256.x86.avx512.compression_step 35#usize prefix31 words32
+  let (prefix33, words34) ←
+    sha256.x86.avx512.compression_step 36#usize prefix32 words33
+  let (prefix34, words35) ←
+    sha256.x86.avx512.compression_step 37#usize prefix33 words34
+  let (prefix35, words36) ←
+    sha256.x86.avx512.compression_step 38#usize prefix34 words35
+  let (prefix36, words37) ←
+    sha256.x86.avx512.compression_step 39#usize prefix35 words36
+  let (prefix37, words38) ←
+    sha256.x86.avx512.compression_step 40#usize prefix36 words37
+  let (prefix38, words39) ←
+    sha256.x86.avx512.compression_step 41#usize prefix37 words38
+  let (prefix39, words40) ←
+    sha256.x86.avx512.compression_step 42#usize prefix38 words39
+  let (prefix40, words41) ←
+    sha256.x86.avx512.compression_step 43#usize prefix39 words40
+  let (prefix41, words42) ←
+    sha256.x86.avx512.compression_step 44#usize prefix40 words41
+  let (prefix42, words43) ←
+    sha256.x86.avx512.compression_step 45#usize prefix41 words42
+  let (prefix43, words44) ←
+    sha256.x86.avx512.compression_step 46#usize prefix42 words43
+  let (prefix44, words45) ←
+    sha256.x86.avx512.compression_step 47#usize prefix43 words44
+  let (prefix45, words46) ←
+    sha256.x86.avx512.compression_step 48#usize prefix44 words45
+  let (prefix46, words47) ←
+    sha256.x86.avx512.compression_step 49#usize prefix45 words46
+  let (prefix47, words48) ←
+    sha256.x86.avx512.compression_step 50#usize prefix46 words47
+  let (prefix48, words49) ←
+    sha256.x86.avx512.compression_step 51#usize prefix47 words48
+  let (prefix49, words50) ←
+    sha256.x86.avx512.compression_step 52#usize prefix48 words49
+  let (prefix50, words51) ←
+    sha256.x86.avx512.compression_step 53#usize prefix49 words50
+  let (prefix51, words52) ←
+    sha256.x86.avx512.compression_step 54#usize prefix50 words51
+  let (prefix52, words53) ←
+    sha256.x86.avx512.compression_step 55#usize prefix51 words52
+  let (prefix53, words54) ←
+    sha256.x86.avx512.compression_step 56#usize prefix52 words53
+  let (prefix54, words55) ←
+    sha256.x86.avx512.compression_step 57#usize prefix53 words54
+  let (prefix55, words56) ←
+    sha256.x86.avx512.compression_step 58#usize prefix54 words55
+  let (prefix56, words57) ←
+    sha256.x86.avx512.compression_step 59#usize prefix55 words56
+  let (prefix57, words58) ←
+    sha256.x86.avx512.compression_step 60#usize prefix56 words57
+  let (prefix58, words59) ←
+    sha256.x86.avx512.compression_step 61#usize prefix57 words58
+  let (prefix59, words60) ←
+    sha256.x86.avx512.compression_step 62#usize prefix58 words59
+  let (prefix60, _) ←
+    sha256.x86.avx512.compression_step 63#usize prefix59 words60
+  let mi ← Array.index_usize initial 0#usize
+  let mi1 ← Array.index_usize prefix60 0#usize
+  let mi2 ← core.core_arch.x86.avx512f._mm512_add_epi32 mi mi1
+  let mi3 ← Array.index_usize initial 1#usize
+  let mi4 ← Array.index_usize prefix60 1#usize
+  let mi5 ← core.core_arch.x86.avx512f._mm512_add_epi32 mi3 mi4
+  let mi6 ← Array.index_usize initial 2#usize
+  let mi7 ← Array.index_usize prefix60 2#usize
+  let mi8 ← core.core_arch.x86.avx512f._mm512_add_epi32 mi6 mi7
+  let mi9 ← Array.index_usize initial 3#usize
+  let mi10 ← Array.index_usize prefix60 3#usize
+  let mi11 ← core.core_arch.x86.avx512f._mm512_add_epi32 mi9 mi10
+  let mi12 ← Array.index_usize initial 4#usize
+  let mi13 ← Array.index_usize prefix60 4#usize
+  let mi14 ← core.core_arch.x86.avx512f._mm512_add_epi32 mi12 mi13
+  let mi15 ← Array.index_usize initial 5#usize
+  let mi16 ← Array.index_usize prefix60 5#usize
+  let mi17 ← core.core_arch.x86.avx512f._mm512_add_epi32 mi15 mi16
+  let mi18 ← Array.index_usize initial 6#usize
+  let mi19 ← Array.index_usize prefix60 6#usize
+  let mi20 ← core.core_arch.x86.avx512f._mm512_add_epi32 mi18 mi19
+  let mi21 ← Array.index_usize initial 7#usize
+  let mi22 ← Array.index_usize prefix60 7#usize
+  let mi23 ← core.core_arch.x86.avx512f._mm512_add_epi32 mi21 mi22
+  let mi24 ← core.core_arch.x86.avx512f._mm512_set1_epi32 1#i32
+  let next ← core.core_arch.x86.avx512f._mm512_add_epi32 counter mi24
+  let i ← core.core_arch.x86.avx512f._mm512_cmpeq_epi32_mask next ends
+  let finished ← lift (active &&& i)
+  if finished != 0#u16
+  then
+    if finished = original
+    then
+      let s ←
+        core.slice.index.Slice.index
+          (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U32) «end»
+          { start := offset }
+      let batch1 ←
+        sha256.x86.avx512.write_finished N
+          (Array.make 8#usize [ mi2, mi5, mi8, mi11, mi14, mi17, mi20, mi23 ])
+          batch s finished
+      ok (done batch1)
+    else
+      let saved1 ←
+        sha256.x86.avx512.chain_done N saved
+          (Array.make 8#usize [ mi2, mi5, mi8, mi11, mi14, mi17, mi20, mi23 ])
+          finished
+      let i1 ← lift (~~~ finished)
+      let active1 ← lift (active &&& i1)
+      if active1 = 0#u16
+      then
+        let s ←
+          core.slice.index.Slice.index
+            (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U32) «end»
+            { start := offset }
+        let batch1 ←
+          sha256.x86.avx512.write_finished N saved1 batch s original
+        ok (done batch1)
+      else
+        let words61 ←
+          sha256.x86.avx512.chain_value N words1
+            (Array.make 8#usize [
+              mi2, mi5, mi8, mi11, mi14, mi17, mi20, mi23
+              ]) half
+        ok (cont (next, active1, saved1, words61))
+  else
+    let words61 ←
+      sha256.x86.avx512.chain_value N words1
+        (Array.make 8#usize [ mi2, mi5, mi8, mi11, mi14, mi17, mi20, mi23 ])
+        half
+    ok (cont (next, active, saved, words61))
 
 /-- [slhdsa::sha256::x86::avx512::chains]: loop 1:
-    Source: 'src/sha256/x86/avx512.rs', lines 140:8-142:9 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 152:8-171:9 -/
 @[rust_loop]
 def sha256.x86.avx512.chains_loop0_loop0
-  (iter : core.ops.range.Range Std.Usize)
+  (N : Std.Usize) («end» : Slice Std.U32)
+  (initial : Array core.core_arch.x86.__m512i 8#usize) (offset : Std.Usize)
+  (batch : Slice (Array Std.U8 64#usize))
+  (counter : core.core_arch.x86.__m512i) (ends : core.core_arch.x86.__m512i)
+  (active : Std.U16) (original : Std.U16)
+  (saved : Array core.core_arch.x86.__m512i 8#usize)
   (words : Array core.core_arch.x86.__m512i 16#usize)
+  (fixed4 : core.core_arch.x86.__m512i) (half : core.core_arch.x86.__m512i)
   («prefix» : Array core.core_arch.x86.__m512i 8#usize) :
-  Result (Array core.core_arch.x86.__m512i 8#usize)
+  Result (Slice (Array Std.U8 64#usize))
   := do
   loop
-    (fun (iter1, prefix1) => sha256.x86.avx512.chains_loop0_loop0.body words
-      iter1 prefix1)
-    (iter, «prefix»)
+    (fun (counter1, active1, saved1, words1) =>
+      sha256.x86.avx512.chains_loop0_loop0.body N «end» initial offset batch
+      ends original fixed4 half «prefix» counter1 active1 saved1 words1)
+    (counter, active, saved, words)
 
 /-- [slhdsa::sha256::x86::avx512::chains]: loop body 2:
-    Source: 'src/sha256/x86/avx512.rs', lines 143:8-162:9 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 152:8-171:9 -/
 @[rust_loop_body]
 def sha256.x86.avx512.chains_loop0_loop1.body
   (N : Std.Usize) («end» : Slice Std.U32)
@@ -406,7 +601,7 @@ def sha256.x86.avx512.chains_loop0_loop1.body
     ok (cont (next, active, saved, words61))
 
 /-- [slhdsa::sha256::x86::avx512::chains]: loop 2:
-    Source: 'src/sha256/x86/avx512.rs', lines 143:8-162:9 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 152:8-171:9 -/
 @[rust_loop]
 def sha256.x86.avx512.chains_loop0_loop1
   (N : Std.Usize) («end» : Slice Std.U32)
@@ -426,273 +621,8 @@ def sha256.x86.avx512.chains_loop0_loop1
       ends original fixed4 half «prefix» counter1 active1 saved1 words1)
     (counter, active, saved, words)
 
-/-- [slhdsa::sha256::x86::avx512::chains]: loop body 3:
-    Source: 'src/sha256/x86/avx512.rs', lines 140:8-142:9 -/
-@[rust_loop_body]
-def sha256.x86.avx512.chains_loop0_loop2.body
-  (words : Array core.core_arch.x86.__m512i 16#usize)
-  (iter : core.ops.range.Range Std.Usize)
-  («prefix» : Array core.core_arch.x86.__m512i 8#usize) :
-  Result (ControlFlow ((core.ops.range.Range Std.Usize) × (Array
-    core.core_arch.x86.__m512i 8#usize)) (Array core.core_arch.x86.__m512i
-    8#usize))
-  := do
-  let (o, iter1) ←
-    core.iter.range.IteratorRange.next core.iter.range.StepUsize iter
-  match o with
-  | none => ok (done «prefix»)
-  | some i =>
-    let mi ← Array.index_usize words i
-    let i1 ← Array.index_usize sha256.K i
-    let prefix1 ← sha256.x86.avx512.round «prefix» mi i1
-    ok (cont (iter1, prefix1))
-
-/-- [slhdsa::sha256::x86::avx512::chains]: loop 3:
-    Source: 'src/sha256/x86/avx512.rs', lines 140:8-142:9 -/
-@[rust_loop]
-def sha256.x86.avx512.chains_loop0_loop2
-  (iter : core.ops.range.Range Std.Usize)
-  (words : Array core.core_arch.x86.__m512i 16#usize)
-  («prefix» : Array core.core_arch.x86.__m512i 8#usize) :
-  Result (Array core.core_arch.x86.__m512i 8#usize)
-  := do
-  loop
-    (fun (iter1, prefix1) => sha256.x86.avx512.chains_loop0_loop2.body words
-      iter1 prefix1)
-    (iter, «prefix»)
-
-/-- [slhdsa::sha256::x86::avx512::chains]: loop body 4:
-    Source: 'src/sha256/x86/avx512.rs', lines 143:8-162:9 -/
-@[rust_loop_body]
-def sha256.x86.avx512.chains_loop0_loop3.body
-  (N : Std.Usize) («end» : Slice Std.U32)
-  (initial : Array core.core_arch.x86.__m512i 8#usize) (offset : Std.Usize)
-  (batch : Slice (Array Std.U8 64#usize)) (ends : core.core_arch.x86.__m512i)
-  (original : Std.U16) (fixed4 : core.core_arch.x86.__m512i)
-  (half : core.core_arch.x86.__m512i)
-  («prefix» : Array core.core_arch.x86.__m512i 8#usize)
-  (counter : core.core_arch.x86.__m512i) (active : Std.U16)
-  (saved : Array core.core_arch.x86.__m512i 8#usize)
-  (words : Array core.core_arch.x86.__m512i 16#usize) :
-  Result (ControlFlow (core.core_arch.x86.__m512i × Std.U16 × (Array
-    core.core_arch.x86.__m512i 8#usize) × (Array core.core_arch.x86.__m512i
-    16#usize)) (Slice (Array Std.U8 64#usize)))
-  := do
-  let words1 ← sha256.x86.avx512.chain_address words fixed4 counter half
-  let (prefix1, words2) ←
-    sha256.x86.avx512.compression_step 4#usize «prefix» words1
-  let (prefix2, words3) ←
-    sha256.x86.avx512.compression_step 5#usize prefix1 words2
-  let (prefix3, words4) ←
-    sha256.x86.avx512.compression_step 6#usize prefix2 words3
-  let (prefix4, words5) ←
-    sha256.x86.avx512.compression_step 7#usize prefix3 words4
-  let (prefix5, words6) ←
-    sha256.x86.avx512.compression_step 8#usize prefix4 words5
-  let (prefix6, words7) ←
-    sha256.x86.avx512.compression_step 9#usize prefix5 words6
-  let (prefix7, words8) ←
-    sha256.x86.avx512.compression_step 10#usize prefix6 words7
-  let (prefix8, words9) ←
-    sha256.x86.avx512.compression_step 11#usize prefix7 words8
-  let (prefix9, words10) ←
-    sha256.x86.avx512.compression_step 12#usize prefix8 words9
-  let (prefix10, words11) ←
-    sha256.x86.avx512.compression_step 13#usize prefix9 words10
-  let (prefix11, words12) ←
-    sha256.x86.avx512.compression_step 14#usize prefix10 words11
-  let (prefix12, words13) ←
-    sha256.x86.avx512.compression_step 15#usize prefix11 words12
-  let (prefix13, words14) ←
-    sha256.x86.avx512.compression_step 16#usize prefix12 words13
-  let (prefix14, words15) ←
-    sha256.x86.avx512.compression_step 17#usize prefix13 words14
-  let (prefix15, words16) ←
-    sha256.x86.avx512.compression_step 18#usize prefix14 words15
-  let (prefix16, words17) ←
-    sha256.x86.avx512.compression_step 19#usize prefix15 words16
-  let (prefix17, words18) ←
-    sha256.x86.avx512.compression_step 20#usize prefix16 words17
-  let (prefix18, words19) ←
-    sha256.x86.avx512.compression_step 21#usize prefix17 words18
-  let (prefix19, words20) ←
-    sha256.x86.avx512.compression_step 22#usize prefix18 words19
-  let (prefix20, words21) ←
-    sha256.x86.avx512.compression_step 23#usize prefix19 words20
-  let (prefix21, words22) ←
-    sha256.x86.avx512.compression_step 24#usize prefix20 words21
-  let (prefix22, words23) ←
-    sha256.x86.avx512.compression_step 25#usize prefix21 words22
-  let (prefix23, words24) ←
-    sha256.x86.avx512.compression_step 26#usize prefix22 words23
-  let (prefix24, words25) ←
-    sha256.x86.avx512.compression_step 27#usize prefix23 words24
-  let (prefix25, words26) ←
-    sha256.x86.avx512.compression_step 28#usize prefix24 words25
-  let (prefix26, words27) ←
-    sha256.x86.avx512.compression_step 29#usize prefix25 words26
-  let (prefix27, words28) ←
-    sha256.x86.avx512.compression_step 30#usize prefix26 words27
-  let (prefix28, words29) ←
-    sha256.x86.avx512.compression_step 31#usize prefix27 words28
-  let (prefix29, words30) ←
-    sha256.x86.avx512.compression_step 32#usize prefix28 words29
-  let (prefix30, words31) ←
-    sha256.x86.avx512.compression_step 33#usize prefix29 words30
-  let (prefix31, words32) ←
-    sha256.x86.avx512.compression_step 34#usize prefix30 words31
-  let (prefix32, words33) ←
-    sha256.x86.avx512.compression_step 35#usize prefix31 words32
-  let (prefix33, words34) ←
-    sha256.x86.avx512.compression_step 36#usize prefix32 words33
-  let (prefix34, words35) ←
-    sha256.x86.avx512.compression_step 37#usize prefix33 words34
-  let (prefix35, words36) ←
-    sha256.x86.avx512.compression_step 38#usize prefix34 words35
-  let (prefix36, words37) ←
-    sha256.x86.avx512.compression_step 39#usize prefix35 words36
-  let (prefix37, words38) ←
-    sha256.x86.avx512.compression_step 40#usize prefix36 words37
-  let (prefix38, words39) ←
-    sha256.x86.avx512.compression_step 41#usize prefix37 words38
-  let (prefix39, words40) ←
-    sha256.x86.avx512.compression_step 42#usize prefix38 words39
-  let (prefix40, words41) ←
-    sha256.x86.avx512.compression_step 43#usize prefix39 words40
-  let (prefix41, words42) ←
-    sha256.x86.avx512.compression_step 44#usize prefix40 words41
-  let (prefix42, words43) ←
-    sha256.x86.avx512.compression_step 45#usize prefix41 words42
-  let (prefix43, words44) ←
-    sha256.x86.avx512.compression_step 46#usize prefix42 words43
-  let (prefix44, words45) ←
-    sha256.x86.avx512.compression_step 47#usize prefix43 words44
-  let (prefix45, words46) ←
-    sha256.x86.avx512.compression_step 48#usize prefix44 words45
-  let (prefix46, words47) ←
-    sha256.x86.avx512.compression_step 49#usize prefix45 words46
-  let (prefix47, words48) ←
-    sha256.x86.avx512.compression_step 50#usize prefix46 words47
-  let (prefix48, words49) ←
-    sha256.x86.avx512.compression_step 51#usize prefix47 words48
-  let (prefix49, words50) ←
-    sha256.x86.avx512.compression_step 52#usize prefix48 words49
-  let (prefix50, words51) ←
-    sha256.x86.avx512.compression_step 53#usize prefix49 words50
-  let (prefix51, words52) ←
-    sha256.x86.avx512.compression_step 54#usize prefix50 words51
-  let (prefix52, words53) ←
-    sha256.x86.avx512.compression_step 55#usize prefix51 words52
-  let (prefix53, words54) ←
-    sha256.x86.avx512.compression_step 56#usize prefix52 words53
-  let (prefix54, words55) ←
-    sha256.x86.avx512.compression_step 57#usize prefix53 words54
-  let (prefix55, words56) ←
-    sha256.x86.avx512.compression_step 58#usize prefix54 words55
-  let (prefix56, words57) ←
-    sha256.x86.avx512.compression_step 59#usize prefix55 words56
-  let (prefix57, words58) ←
-    sha256.x86.avx512.compression_step 60#usize prefix56 words57
-  let (prefix58, words59) ←
-    sha256.x86.avx512.compression_step 61#usize prefix57 words58
-  let (prefix59, words60) ←
-    sha256.x86.avx512.compression_step 62#usize prefix58 words59
-  let (prefix60, _) ←
-    sha256.x86.avx512.compression_step 63#usize prefix59 words60
-  let mi ← Array.index_usize initial 0#usize
-  let mi1 ← Array.index_usize prefix60 0#usize
-  let mi2 ← core.core_arch.x86.avx512f._mm512_add_epi32 mi mi1
-  let mi3 ← Array.index_usize initial 1#usize
-  let mi4 ← Array.index_usize prefix60 1#usize
-  let mi5 ← core.core_arch.x86.avx512f._mm512_add_epi32 mi3 mi4
-  let mi6 ← Array.index_usize initial 2#usize
-  let mi7 ← Array.index_usize prefix60 2#usize
-  let mi8 ← core.core_arch.x86.avx512f._mm512_add_epi32 mi6 mi7
-  let mi9 ← Array.index_usize initial 3#usize
-  let mi10 ← Array.index_usize prefix60 3#usize
-  let mi11 ← core.core_arch.x86.avx512f._mm512_add_epi32 mi9 mi10
-  let mi12 ← Array.index_usize initial 4#usize
-  let mi13 ← Array.index_usize prefix60 4#usize
-  let mi14 ← core.core_arch.x86.avx512f._mm512_add_epi32 mi12 mi13
-  let mi15 ← Array.index_usize initial 5#usize
-  let mi16 ← Array.index_usize prefix60 5#usize
-  let mi17 ← core.core_arch.x86.avx512f._mm512_add_epi32 mi15 mi16
-  let mi18 ← Array.index_usize initial 6#usize
-  let mi19 ← Array.index_usize prefix60 6#usize
-  let mi20 ← core.core_arch.x86.avx512f._mm512_add_epi32 mi18 mi19
-  let mi21 ← Array.index_usize initial 7#usize
-  let mi22 ← Array.index_usize prefix60 7#usize
-  let mi23 ← core.core_arch.x86.avx512f._mm512_add_epi32 mi21 mi22
-  let mi24 ← core.core_arch.x86.avx512f._mm512_set1_epi32 1#i32
-  let next ← core.core_arch.x86.avx512f._mm512_add_epi32 counter mi24
-  let i ← core.core_arch.x86.avx512f._mm512_cmpeq_epi32_mask next ends
-  let finished ← lift (active &&& i)
-  if finished != 0#u16
-  then
-    if finished = original
-    then
-      let s ←
-        core.slice.index.Slice.index
-          (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U32) «end»
-          { start := offset }
-      let batch1 ←
-        sha256.x86.avx512.write_finished N
-          (Array.make 8#usize [ mi2, mi5, mi8, mi11, mi14, mi17, mi20, mi23 ])
-          batch s finished
-      ok (done batch1)
-    else
-      let saved1 ←
-        sha256.x86.avx512.chain_done N saved
-          (Array.make 8#usize [ mi2, mi5, mi8, mi11, mi14, mi17, mi20, mi23 ])
-          finished
-      let i1 ← lift (~~~ finished)
-      let active1 ← lift (active &&& i1)
-      if active1 = 0#u16
-      then
-        let s ←
-          core.slice.index.Slice.index
-            (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U32) «end»
-            { start := offset }
-        let batch1 ←
-          sha256.x86.avx512.write_finished N saved1 batch s original
-        ok (done batch1)
-      else
-        let words61 ←
-          sha256.x86.avx512.chain_value N words1
-            (Array.make 8#usize [
-              mi2, mi5, mi8, mi11, mi14, mi17, mi20, mi23
-              ]) half
-        ok (cont (next, active1, saved1, words61))
-  else
-    let words61 ←
-      sha256.x86.avx512.chain_value N words1
-        (Array.make 8#usize [ mi2, mi5, mi8, mi11, mi14, mi17, mi20, mi23 ])
-        half
-    ok (cont (next, active, saved, words61))
-
-/-- [slhdsa::sha256::x86::avx512::chains]: loop 4:
-    Source: 'src/sha256/x86/avx512.rs', lines 143:8-162:9 -/
-@[rust_loop]
-def sha256.x86.avx512.chains_loop0_loop3
-  (N : Std.Usize) («end» : Slice Std.U32)
-  (initial : Array core.core_arch.x86.__m512i 8#usize) (offset : Std.Usize)
-  (batch : Slice (Array Std.U8 64#usize))
-  (counter : core.core_arch.x86.__m512i) (ends : core.core_arch.x86.__m512i)
-  (active : Std.U16) (original : Std.U16)
-  (saved : Array core.core_arch.x86.__m512i 8#usize)
-  (words : Array core.core_arch.x86.__m512i 16#usize)
-  (fixed4 : core.core_arch.x86.__m512i) (half : core.core_arch.x86.__m512i)
-  («prefix» : Array core.core_arch.x86.__m512i 8#usize) :
-  Result (Slice (Array Std.U8 64#usize))
-  := do
-  loop
-    (fun (counter1, active1, saved1, words1) =>
-      sha256.x86.avx512.chains_loop0_loop3.body N «end» initial offset batch
-      ends original fixed4 half «prefix» counter1 active1 saved1 words1)
-    (counter, active, saved, words)
-
 /-- [slhdsa::sha256::x86::avx512::chains]: loop body 0:
-    Source: 'src/sha256/x86/avx512.rs', lines 102:4-163:5 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 102:4-172:5 -/
 @[rust_loop_body]
 def sha256.x86.avx512.chains_loop0.body
   (N : Std.Usize) (state : Array Std.U32 8#usize) (start : Slice Std.U32)
@@ -770,11 +700,20 @@ def sha256.x86.avx512.chains_loop0.body
           let mi2 ← core.core_arch.x86.avx512f._mm512_set1_epi32 i7
           let fixed4 ← core.core_arch.x86.avx512f._mm512_and_si512 mi1 mi2
           let half ← core.core_arch.x86.avx512f._mm512_set1_epi32 65535#i32
-          let «prefix» ←
-            sha256.x86.avx512.chains_loop0_loop0
-              { start := 0#usize, «end» := 4#usize } words initial
+          let mi3 ← Array.index_usize words 0#usize
+          let i8 ← Array.index_usize sha256.K 0#usize
+          let a ← sha256.x86.avx512.round initial mi3 i8
+          let mi4 ← Array.index_usize words 1#usize
+          let i9 ← Array.index_usize sha256.K 1#usize
+          let a1 ← sha256.x86.avx512.round a mi4 i9
+          let mi5 ← Array.index_usize words 2#usize
+          let i10 ← Array.index_usize sha256.K 2#usize
+          let a2 ← sha256.x86.avx512.round a1 mi5 i10
+          let mi6 ← Array.index_usize words 3#usize
+          let i11 ← Array.index_usize sha256.K 3#usize
+          let «prefix» ← sha256.x86.avx512.round a2 mi6 i11
           let batch1 ←
-            sha256.x86.avx512.chains_loop0_loop1 N «end» initial offset batch
+            sha256.x86.avx512.chains_loop0_loop0 N «end» initial offset batch
               counter ends active active saved words fixed4 half «prefix»
           let blocks1 := index_mut_back batch1
           ok (cont (iter1, blocks1))
@@ -811,17 +750,26 @@ def sha256.x86.avx512.chains_loop0.body
         let mi2 ← core.core_arch.x86.avx512f._mm512_set1_epi32 i7
         let fixed4 ← core.core_arch.x86.avx512f._mm512_and_si512 mi1 mi2
         let half ← core.core_arch.x86.avx512f._mm512_set1_epi32 65535#i32
-        let «prefix» ←
-          sha256.x86.avx512.chains_loop0_loop2
-            { start := 0#usize, «end» := 4#usize } words initial
+        let mi3 ← Array.index_usize words 0#usize
+        let i8 ← Array.index_usize sha256.K 0#usize
+        let a ← sha256.x86.avx512.round initial mi3 i8
+        let mi4 ← Array.index_usize words 1#usize
+        let i9 ← Array.index_usize sha256.K 1#usize
+        let a1 ← sha256.x86.avx512.round a mi4 i9
+        let mi5 ← Array.index_usize words 2#usize
+        let i10 ← Array.index_usize sha256.K 2#usize
+        let a2 ← sha256.x86.avx512.round a1 mi5 i10
+        let mi6 ← Array.index_usize words 3#usize
+        let i11 ← Array.index_usize sha256.K 3#usize
+        let «prefix» ← sha256.x86.avx512.round a2 mi6 i11
         let batch1 ←
-          sha256.x86.avx512.chains_loop0_loop3 N «end» initial offset batch
+          sha256.x86.avx512.chains_loop0_loop1 N «end» initial offset batch
             counter ends active active saved words fixed4 half «prefix»
         let blocks1 := index_mut_back batch1
         ok (cont (iter1, blocks1))
 
 /-- [slhdsa::sha256::x86::avx512::chains]: loop 0:
-    Source: 'src/sha256/x86/avx512.rs', lines 102:4-163:5 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 102:4-172:5 -/
 @[rust_loop]
 def sha256.x86.avx512.chains_loop0
   (N : Std.Usize)
@@ -838,7 +786,7 @@ def sha256.x86.avx512.chains_loop0
     (iter, blocks)
 
 /-- [slhdsa::sha256::x86::avx512::chains]:
-    Source: 'src/sha256/x86/avx512.rs', lines 88:0-164:1 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 88:0-173:1 -/
 def sha256.x86.avx512.chains
   (N : Std.Usize) (state : Array Std.U32 8#usize)
   (blocks : Slice (Array Std.U8 64#usize)) (start : Slice Std.U32)
@@ -873,302 +821,302 @@ def sha256.x86.avx512.chains
     stride swap
 
 /-- [slhdsa::sha256::x86::avx512::chains::I]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I : Std.Usize := 4#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#1]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_1 : Result Std.Usize := 4#usize + 1#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#2]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_2 : Result Std.Usize := 4#usize + 2#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#3]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_3 : Result Std.Usize := 4#usize + 3#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#4]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_4 : Std.Usize := 8#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#5]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_5 : Result Std.Usize := 8#usize + 1#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#6]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_6 : Result Std.Usize := 8#usize + 2#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#7]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_7 : Result Std.Usize := 8#usize + 3#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#8]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_8 : Std.Usize := 12#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#9]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_9 : Result Std.Usize := 12#usize + 1#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#10]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_10 : Result Std.Usize := 12#usize + 2#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#11]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_11 : Result Std.Usize := 12#usize + 3#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#12]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_12 : Std.Usize := 16#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#13]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_13 : Result Std.Usize := 16#usize + 1#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#14]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_14 : Result Std.Usize := 16#usize + 2#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#15]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_15 : Result Std.Usize := 16#usize + 3#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#16]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_16 : Std.Usize := 20#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#17]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_17 : Result Std.Usize := 20#usize + 1#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#18]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_18 : Result Std.Usize := 20#usize + 2#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#19]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_19 : Result Std.Usize := 20#usize + 3#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#20]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_20 : Std.Usize := 24#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#21]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_21 : Result Std.Usize := 24#usize + 1#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#22]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_22 : Result Std.Usize := 24#usize + 2#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#23]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_23 : Result Std.Usize := 24#usize + 3#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#24]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_24 : Std.Usize := 28#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#25]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_25 : Result Std.Usize := 28#usize + 1#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#26]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_26 : Result Std.Usize := 28#usize + 2#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#27]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_27 : Result Std.Usize := 28#usize + 3#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#28]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_28 : Std.Usize := 32#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#29]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_29 : Result Std.Usize := 32#usize + 1#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#30]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_30 : Result Std.Usize := 32#usize + 2#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#31]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_31 : Result Std.Usize := 32#usize + 3#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#32]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_32 : Std.Usize := 36#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#33]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_33 : Result Std.Usize := 36#usize + 1#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#34]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_34 : Result Std.Usize := 36#usize + 2#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#35]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_35 : Result Std.Usize := 36#usize + 3#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#36]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_36 : Std.Usize := 40#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#37]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_37 : Result Std.Usize := 40#usize + 1#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#38]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_38 : Result Std.Usize := 40#usize + 2#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#39]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_39 : Result Std.Usize := 40#usize + 3#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#40]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_40 : Std.Usize := 44#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#41]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_41 : Result Std.Usize := 44#usize + 1#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#42]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_42 : Result Std.Usize := 44#usize + 2#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#43]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_43 : Result Std.Usize := 44#usize + 3#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#44]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_44 : Std.Usize := 48#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#45]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_45 : Result Std.Usize := 48#usize + 1#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#46]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_46 : Result Std.Usize := 48#usize + 2#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#47]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_47 : Result Std.Usize := 48#usize + 3#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#48]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_48 : Std.Usize := 52#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#49]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_49 : Result Std.Usize := 52#usize + 1#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#50]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_50 : Result Std.Usize := 52#usize + 2#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#51]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_51 : Result Std.Usize := 52#usize + 3#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#52]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_52 : Std.Usize := 56#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#53]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_53 : Result Std.Usize := 56#usize + 1#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#54]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_54 : Result Std.Usize := 56#usize + 2#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#55]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_55 : Result Std.Usize := 56#usize + 3#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#56]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_56 : Std.Usize := 60#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#57]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_57 : Result Std.Usize := 60#usize + 1#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#58]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_58 : Result Std.Usize := 60#usize + 2#usize
 
 /-- [slhdsa::sha256::x86::avx512::chains::I#59]
-    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 145:37-145:73 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 41:16-41:36; this code is generated from a macro invocation at: 'src/sha256/x86/avx512.rs', lines 154:37-154:73 -/
 @[global_simps, irreducible]
 def sha256.x86.avx512.chains.I_59 : Result Std.Usize := 60#usize + 3#usize
 

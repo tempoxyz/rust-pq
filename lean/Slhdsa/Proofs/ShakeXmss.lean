@@ -14,27 +14,75 @@ theorem hash2_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N) (
   unfold shake.xmss.hash2
   simpa only [Spec.H, params, paramsS_n, hp.n_eq] using pair_spec seed a l r
 
+@[step]
+theorem shake_inst_thash_pair_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N)
+    (seed : Array U8 N) (adrs : address.Adrs) (l r : Array U8 N) :
+    (family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN N).thash_pair seed adrs l r ⦃ res =>
+      bytes res.val = Spec.H (params p) (bytes seed.val) (adrsS adrs) (bytes l.val ++ bytes r.val) ⦄ := by
+  unfold family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.thash_pair
+  simpa only [Spec.H, params, paramsS_n, hp.n_eq] using pair_spec seed adrs l r
+
+@[step]
+theorem shake_inst_wots_pk_gen_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N)
+    (sk seed : Array U8 N) (a : address.Adrs) :
+    (family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN N).wots_pk_gen sk seed a ⦃ r =>
+      bytes r.val = Spec.wotsPkGen (params p) (bytes sk.val) (bytes seed.val) (adrsS a) ⦄ := by
+  unfold family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.wots_pk_gen
+  exact wots_pk_gen_spec p hp sk seed a
+
+@[step]
+theorem shake_inst_wots_sign_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N)
+    (m sk seed : Array U8 N) (a : address.Adrs) :
+    (family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN N).wots_sign m sk seed a ⦃ r =>
+      bytes r.val = Spec.wotsSign (params p) (bytes m.val) (bytes sk.val) (bytes seed.val) (adrsS a) ∧
+      r.length = N.val * (2 * N.val + 3) ⦄ := by
+  unfold family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.wots_sign
+  exact wots_sign_spec p hp m sk seed a
+
+@[step]
+theorem shake_inst_wots_pk_from_sig_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N)
+    (sig : Slice U8) (m seed : Array U8 N) (a : address.Adrs)
+    (hsig : N.val * (2 * N.val + 3) ≤ sig.length) :
+    (family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN N).wots_pk_from_sig sig m seed a ⦃ r =>
+      bytes r.val = Spec.wotsPkFromSig (params p) (bytes sig.val) (bytes m.val) (bytes seed.val) (adrsS a) ⦄ := by
+  unfold family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.wots_pk_from_sig
+  exact wots_pk_from_sig_spec p hp sig m seed a hsig
+
+@[step]
+theorem shake_inst_seed_ctx_spec {N : Usize} (pk : Array U8 N) :
+    (family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN N).seed_ctx pk ⦃ s => s = pk ⦄ := by
+  unfold family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.seed_ctx
+  simp [shake.hash.seed_ctx]
+
+@[step]
+theorem shake_hash2_with_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N)
+    (seed : Array U8 N) (adrs : address.Adrs) (l r : Array U8 N) :
+    xmss.hash2_with (family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN N) seed adrs l r ⦃ res =>
+      bytes res.val = Spec.H (params p) (bytes seed.val) (adrsS adrs) (bytes l.val ++ bytes r.val) ⦄ := by
+  unfold xmss.hash2_with
+  exact shake_inst_thash_pair_spec p hp seed adrs l r
+
 private theorem xmss_node_aux {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N) (sk : Array U8 N)
     (seed : Array U8 N) (a : address.Adrs) (n : Nat) :
     ∀ (i z : U32), z.val = n → (i.val + 1) * 2 ^ n ≤ 2 ^ 32 →
-    shake.xmss.xmss_node sk i z seed a ⦃ r =>
+    xmss.xmss_node_with (family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN N) sk i z seed a ⦃ r =>
       bytes r.val = Spec.xmssNode (params p) (bytes sk.val) i.val n (bytes seed.val)
         (adrsS a) ⦄ := by
   induction n with
   | zero =>
     intro i z hz h
-    unfold shake.xmss.xmss_node
+    unfold xmss.xmss_node_with
     have hz0 : z = 0#u32 := by scalar_tac
     simp only [hz0, ↓reduceIte]
     let* ⟨ a1, a1_post, a1_post1 ⟩ ← with_type_spec
     let* ⟨ a2, a2_post ⟩ ← with_keypair_spec
-    let* ⟨ r, r_post ⟩ ← wots_pk_gen_spec p hp
+    let* ⟨ r, r_post ⟩ ← shake_inst_wots_pk_gen_spec p hp
     rw [r_post]
     simp [a2_post, a1_post1, Spec.xmssNode, adrsS, Spec.Adrs.setTypeAndClear, Spec.WOTS_HASH,
       address.WOTS_HASH]
   | succ n ih =>
     intro i z hz h
-    unfold shake.xmss.xmss_node
+    unfold xmss.xmss_node_with
     have hz0 : ¬ z = 0#u32 := by scalar_tac
     simp only [hz0, ↓reduceIte]
     have hpos : 0 < 2 ^ n := Nat.pow_pos (by decide)
@@ -51,7 +99,7 @@ private theorem xmss_node_aux {N : Usize} (p : _root_.slhdsa.params.Params) (hp 
     let* ⟨ a1, a1_post, a1_post1 ⟩ ← with_type_spec
     let* ⟨ a2, a2_post ⟩ ← with_word2_spec
     let* ⟨ a3, a3_post ⟩ ← with_word3_spec
-    let* ⟨ r, r_post ⟩ ← hash2_spec p hp
+    let* ⟨ r, r_post ⟩ ← shake_hash2_with_spec p hp
     have e1 : i1.val = 2 * i.val := by rw [i1_post]
     have e3 : i3.val = 2 * i.val + 1 := by rw [i3_post, i1_post]
     rw [r_post]
@@ -66,6 +114,24 @@ theorem xmss_node_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p 
         (adrsS a) ⦄ :=
   xmss_node_aux p hp sk seed a z.val i z rfl h
 
+@[step]
+theorem shake_inst_xmss_node_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N)
+    (sk : Array U8 N) (i z : U32) (seed : Array U8 N) (a : address.Adrs)
+    (h : (i.val + 1) * 2 ^ z.val ≤ 2 ^ 32) :
+    (family.Shake.Insts.SlhdsaFamilyXmssNodeArrayU8NN N).xmss_node sk i z seed a ⦃ r =>
+      bytes r.val = Spec.xmssNode (params p) (bytes sk.val) i.val z.val (bytes seed.val) (adrsS a) ⦄ := by
+  unfold family.Shake.Insts.SlhdsaFamilyXmssNodeArrayU8NN family.Shake.Insts.SlhdsaFamilyXmssNodeArrayU8NN.xmss_node
+  exact xmss_node_spec p hp sk i z seed a h
+
+@[step]
+theorem shake_xmss_node_family_wots_sign_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N)
+    (m sk seed : Array U8 N) (a : address.Adrs) :
+    (family.Shake.Insts.SlhdsaFamilyXmssNodeArrayU8NN N).FamilyInst.wots_sign m sk seed a ⦃ r =>
+      bytes r.val = Spec.wotsSign (params p) (bytes m.val) (bytes sk.val) (bytes seed.val) (adrsS a) ∧
+      r.length = N.val * (2 * N.val + 3) ⦄ := by
+  unfold family.Shake.Insts.SlhdsaFamilyXmssNodeArrayU8NN
+  exact shake_inst_wots_sign_spec p hp m sk seed a
+
 private theorem xmss_sign_loop_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N) (sk : Array U8 N)
     (idx : U32) (seed : Array U8 N) (a : address.Adrs) (sig : alloc.vec.Vec U8)
     (j : U32) (wsig : Spec.Bytes)
@@ -74,7 +140,7 @@ private theorem xmss_sign_loop_spec {N : Usize} (p : _root_.slhdsa.params.Params
     (hinv : bytes sig.val = wsig ++ (List.range j.val).flatMap fun j =>
       Spec.xmssNode (params p) (bytes sk.val) ((idx.val / 2 ^ j) ^^^ 1) j (bytes seed.val)
         (adrsS a)) :
-    shake.xmss.xmss_sign_loop p sk idx seed a sig j ⦃ r =>
+    xmss.xmss_sign_with_loop (family.Shake.Insts.SlhdsaFamilyXmssNodeArrayU8NN N) p sk idx seed a sig j ⦃ r =>
       bytes r.val = wsig ++ (List.range p.hp.val).flatMap (fun j =>
         Spec.xmssNode (params p) (bytes sk.val) ((idx.val / 2 ^ j) ^^^ 1) j (bytes seed.val)
           (adrsS a)) ∧
@@ -83,7 +149,7 @@ private theorem xmss_sign_loop_spec {N : Usize} (p : _root_.slhdsa.params.Params
   have hhp := valid_hp_le p hp.valid
   have hidx9 : idx.val < 2 ^ 9 :=
     lt_of_lt_of_le hidx (Nat.pow_le_pow_right (by decide) hhp)
-  unfold shake.xmss.xmss_sign_loop
+  unfold xmss.xmss_sign_with_loop
   apply loop.spec_decr_nat (measure := fun (q : alloc.vec.Vec U8 × U32) => p.hp.val - q.2.val)
     (inv := fun q => q.2.val ≤ p.hp.val ∧
       q.1.length = N.val * (2 * N.val + 3) + N.val * q.2.val ∧
@@ -92,7 +158,7 @@ private theorem xmss_sign_loop_spec {N : Usize} (p : _root_.slhdsa.params.Params
           (bytes seed.val) (adrsS a))
   · clear hj hlen hinv sig j
     rintro ⟨sig, j⟩ ⟨hj, hlen, hinv⟩
-    simp only [shake.xmss.xmss_sign_loop.body]
+    simp only [xmss.xmss_sign_with_loop.body]
     simp only at hj hlen hinv
     simp only [step_simps]
     spec_split
@@ -105,7 +171,7 @@ private theorem xmss_sign_loop_spec {N : Usize} (p : _root_.slhdsa.params.Params
       have hkb : k.val < 2 ^ 9 := by
         rw [hk]
         exact Nat.xor_lt_two_pow (lt_of_le_of_lt (Nat.div_le_self _ _) hidx9) (by decide)
-      let* ⟨ node, node_post ⟩ ← xmss_node_spec p hp
+      let* ⟨ node, node_post ⟩ ← shake_inst_xmss_node_spec p hp
       · calc (k.val + 1) * 2 ^ j.val ≤ 2 ^ 9 * 2 ^ 8 :=
               Nat.mul_le_mul (by omega) (Nat.pow_le_pow_right (by decide) (by omega))
           _ ≤ 2 ^ 32 := by norm_num
@@ -133,10 +199,10 @@ theorem xmss_sign_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p 
       bytes r.val = Spec.xmssSign (params p) (bytes m.val) (bytes sk.val) idx.val
         (bytes seed.val) (adrsS a) ∧
       r.length = (2 * N.val + 3 + p.hp.val) * N.val ⦄ := by
-  unfold shake.xmss.xmss_sign
+  unfold shake.xmss.xmss_sign xmss.xmss_sign_with
   let* ⟨ a1, a1_post, a1_post1 ⟩ ← with_type_spec
   let* ⟨ a2, a2_post ⟩ ← with_keypair_spec
-  let* ⟨ sig, sig_post, sig_len ⟩ ← wots_sign_spec p hp
+  let* ⟨ sig, sig_post, sig_len ⟩ ← shake_xmss_node_family_wots_sign_spec p hp
   apply WP.spec_mono
   · exact xmss_sign_loop_spec p hp sk idx seed a sig 0#u32 (bytes sig.val) h
       (by scalar_tac) (by simp [sig_len]) (by simp)
@@ -158,13 +224,13 @@ private theorem climb_loop_spec {N : Usize} (p : _root_.slhdsa.params.Params) (h
       (climbStep (params p) leaf
         (((bytes auth.val).drop (first.val * N.val)).take (height.val * N.val))
         (bytes seed.val) (adrsS a)) (N0, T0)) :
-    shake.xmss.climb_loop auth first height seed a node index k ⦃ r =>
+    xmss.climb_with_loop (family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN N) auth first height seed a node index k ⦃ r =>
       bytes r.val = ((List.range height.val).foldl
         (climbStep (params p) leaf
           (((bytes auth.val).drop (first.val * N.val)).take (height.val * N.val))
           (bytes seed.val) (adrsS a)) (N0, T0)).1 ⦄ := by
   have hnpos : 0 < N.val := by have := hp.nok.ge16; omega
-  unfold shake.xmss.climb_loop
+  unfold xmss.climb_with_loop
   apply loop.spec_decr_nat
     (measure := fun (q : Array U8 N × U32 × U32) => height.val - q.2.2.val)
     (inv := fun q => q.2.2.val ≤ height.val ∧
@@ -175,7 +241,7 @@ private theorem climb_loop_spec {N : Usize} (p : _root_.slhdsa.params.Params) (h
           (bytes seed.val) (adrsS a)) (N0, T0))
   · clear hk hidx hinv node index k
     rintro ⟨node, index, k⟩ ⟨hk, hidx, hinv⟩
-    simp only [shake.xmss.climb_loop.body]
+    simp only [xmss.climb_with_loop.body]
     simp only at hk hidx hinv
     simp only [step_simps]
     spec_split
@@ -220,7 +286,7 @@ private theorem climb_loop_spec {N : Usize} (p : _root_.slhdsa.params.Params) (h
       · simp only [h3, ↓reduceIte]
         have heven : (leaf / 2 ^ k.val) % 2 = 0 := by
           rw [← hmod, ← hi3, h3]; rfl
-        let* ⟨ node1, node1_post ⟩ ← hash2_spec p hp
+        let* ⟨ node1, node1_post ⟩ ← shake_hash2_with_spec p hp
         let* ⟨ k1, k1_post ⟩ ← U32.add_spec
         refine ⟨by scalar_tac, ?_, ?_, by scalar_tac⟩
         · rw [k1_post, hpar, hdiv]
@@ -230,7 +296,7 @@ private theorem climb_loop_spec {N : Usize} (p : _root_.slhdsa.params.Params) (h
         have hodd : ¬ (leaf / 2 ^ k.val) % 2 = 0 := by
           rw [← hmod, ← hi3]; intro h0; apply h3; scalar_tac
         have hsub : (index.val - 1) / 2 = index.val / 2 := by omega
-        let* ⟨ node1, node1_post ⟩ ← hash2_spec p hp
+        let* ⟨ node1, node1_post ⟩ ← shake_hash2_with_spec p hp
         let* ⟨ k1, k1_post ⟩ ← U32.add_spec
         refine ⟨by scalar_tac, ?_, ?_, by scalar_tac⟩
         · rw [k1_post, hpar, hdiv]
@@ -248,6 +314,24 @@ private theorem climb_loop_spec {N : Usize} (p : _root_.slhdsa.params.Params) (h
 climbed, whose bits choose left or right; `idx` is the index written into the
 addresses. For XMSS `c = 0`; for the `i`-th FORS tree `c = i`. -/
 @[step]
+theorem shake_climb_with_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N) (node : Array U8 N) (idx : U32)
+    (auth : Slice U8) (first : Usize) (height : U32) (seed : Array U8 N)
+    (a : address.Adrs) (c leaf : Nat)
+    (hlen : (first.val + height.val) * N.val ≤ auth.length) (hh : height.val ≤ 31)
+    (hidx : idx.val = c * 2 ^ height.val + leaf) (hleaf : leaf < 2 ^ height.val) :
+    xmss.climb_with (family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN N) node idx auth first height seed a ⦃ r =>
+      bytes r.val = Spec.climb (params p) (bytes node.val) leaf idx.val
+        (((bytes auth.val).drop (first.val * N.val)).take (height.val * N.val)) height.val
+        (bytes seed.val) (adrsS a) ⦄ := by
+  have _ := hleaf
+  unfold xmss.climb_with
+  apply WP.spec_mono
+  · exact climb_loop_spec p hp auth first height seed a node idx 0#u32 c leaf (bytes node.val)
+      idx.val hlen hh (by scalar_tac) (by simpa using hidx) (by simp)
+  · intro r h1
+    rw [climb_eq]; exact h1
+
+@[step]
 theorem climb_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N) (node : Array U8 N) (idx : U32)
     (auth : Slice U8) (first : Usize) (height : U32) (seed : Array U8 N)
     (a : address.Adrs) (c leaf : Nat)
@@ -257,13 +341,8 @@ theorem climb_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N) (
       bytes r.val = Spec.climb (params p) (bytes node.val) leaf idx.val
         (((bytes auth.val).drop (first.val * N.val)).take (height.val * N.val)) height.val
         (bytes seed.val) (adrsS a) ⦄ := by
-  have _ := hleaf
   unfold shake.xmss.climb
-  apply WP.spec_mono
-  · exact climb_loop_spec p hp auth first height seed a node idx 0#u32 c leaf (bytes node.val)
-      idx.val hlen hh (by scalar_tac) (by simpa using hidx) (by simp)
-  · intro r h1
-    rw [climb_eq]; exact h1
+  exact shake_climb_with_spec p hp node idx auth first height seed a c leaf hlen hh hidx hleaf
 
 @[step]
 theorem xmss_pk_from_sig_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N) (idx : U32)
@@ -272,7 +351,7 @@ theorem xmss_pk_from_sig_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp 
     shake.xmss.xmss_pk_from_sig p idx sig m seed a ⦃ r =>
       bytes r.val = Spec.xmssPkFromSig (params p) idx.val (bytes sig.val) (bytes m.val)
         (bytes seed.val) (adrsS a) ⦄ := by
-  unfold shake.xmss.xmss_pk_from_sig
+  unfold shake.xmss.xmss_pk_from_sig xmss.xmss_pk_from_sig_with
   have hhp := valid_hp_le p hp.valid
   have hN32 := hp.le32
   simp only [LEN2_eq]
@@ -281,12 +360,12 @@ theorem xmss_pk_from_sig_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp 
   have hsl : N.val * (2 * N.val + 3) ≤ sig.length := by
     rw [h]; have := Nat.mul_le_mul_right N.val (show 2 * N.val + 3 ≤ 2 * N.val + 3 + p.hp.val by omega)
     rw [Nat.mul_comm] at this; exact this
-  let* ⟨ node, node_post ⟩ ← wots_pk_from_sig_spec p hp
+  let* ⟨ node, node_post ⟩ ← shake_inst_wots_pk_from_sig_spec p hp
   let* ⟨ i, i_post ⟩ ← Usize.mul_spec
   let* ⟨ i1, i1_post ⟩ ← Usize.add_spec
   let* ⟨ a3, a3_post, a3_post1 ⟩ ← with_type_spec
   apply WP.spec_mono
-  · exact climb_spec p hp node idx sig i1 p.hp seed a3 0 idx.val
+  · exact shake_climb_with_spec p hp node idx sig i1 p.hp seed a3 0 idx.val
       (by rw [i1_post, i_post, h]) (by omega) (by simp) hidx
   · intro r hr
     rw [hr, node_post, a3_post, i1_post, i_post]

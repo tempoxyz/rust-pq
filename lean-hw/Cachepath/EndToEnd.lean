@@ -512,8 +512,11 @@ theorem precompute_d2_preserves_valid {N : Usize} {c : CacheopsRust.cache.TopTre
 
 /-! ## Extracted `digest_tree`, `digest_leaf`, and `layer_d2_tree_index` -/
 
-private theorem to_int_eq : CacheopsRust.util.to_int = slhdsa.util.to_int := rfl
-private theorem bytes_at_eq : CacheopsRust.util.bytes_at = slhdsa.util.bytes_at := rfl
+private theorem to_int_loop_eq (x : Slice U8) (total : U64) (i : Usize) :
+    CacheopsRust.util.to_int_loop x total i = slhdsa.util.to_int_loop x total i := rfl
+
+private theorem to_int_eq (x : Slice U8) : CacheopsRust.util.to_int x = slhdsa.util.to_int x :=
+  to_int_loop_eq x 0#u64 0#usize
 private theorem md_bytes_eq (p : CacheopsRust.params.Params) :
     CacheopsRust.params.Params.md_bytes p = slhdsa.params.Params.md_bytes (toSlhParams p) := rfl
 private theorem tree_bytes_eq (p : CacheopsRust.params.Params) :
@@ -539,7 +542,15 @@ theorem cache_digest_tree_spec (p : CacheopsRust.params.Params) (digest : Slice 
   have heq : CacheopsRust.cache.digest_tree p digest =
       slhdsa.slh.digest_tree (toSlhParams p) digest := by
     unfold CacheopsRust.cache.digest_tree slhdsa.slh.digest_tree
-    simp only [md_bytes_eq, tree_bytes_eq, tree_bits_eq, to_int_eq, bytes_at_eq]
+    simp only [md_bytes_eq, tree_bytes_eq, tree_bits_eq, Std.bind_assoc]
+    obtain ⟨md, hmd, hmdv⟩ := spec_imp_exists (md_bytes_spec (toSlhParams p) hv)
+    obtain ⟨tb, htb, htbv⟩ := spec_imp_exists (tree_bytes_spec (toSlhParams p) hv)
+    have hsum : md.val + tb.val ≤ digest.length := by
+      have := hv.m_eq; simp only [toSlhParams, paramsS] at hmdv htbv this ⊢; omega
+    obtain ⟨hi, hhi, hhiv⟩ := spec_imp_exists (Usize.add_spec (x := md) (y := tb) (by have := digest.property; simp only [Slice.length] at hsum; omega))
+    simp only [hmd, htb, hhi, bind_ok,
+      slice_get_range_some digest md hi (by scalar_tac) (by scalar_tac),
+      core.option.Option.expect, Result.ofOption, to_int_eq]
   rw [heq]
   exact slhdsa.digest_tree_spec (toSlhParams p) digest hv h
 
@@ -552,7 +563,17 @@ theorem cache_digest_leaf_spec (p : CacheopsRust.params.Params) (digest : Slice 
   have heq : CacheopsRust.cache.digest_leaf p digest =
       slhdsa.slh.digest_leaf (toSlhParams p) digest := by
     unfold CacheopsRust.cache.digest_leaf slhdsa.slh.digest_leaf
-    simp only [md_bytes_eq, tree_bytes_eq, leaf_bytes_eq, to_int_eq, bytes_at_eq, toSlhParams]
+    simp only [md_bytes_eq, tree_bytes_eq, leaf_bytes_eq, toSlhParams, Std.bind_assoc]
+    obtain ⟨md, hmd, hmdv⟩ := spec_imp_exists (md_bytes_spec (toSlhParams p) hv)
+    obtain ⟨tb, htb, htbv⟩ := spec_imp_exists (tree_bytes_spec (toSlhParams p) hv)
+    obtain ⟨lb, hlb, hlbv⟩ := spec_imp_exists (leaf_bytes_spec (toSlhParams p) hv)
+    have hsum : md.val + tb.val + lb.val ≤ digest.length := by
+      have := hv.m_eq; simp only [toSlhParams, paramsS] at hmdv htbv hlbv this ⊢; omega
+    obtain ⟨lo, hlo, hlov⟩ := spec_imp_exists (Usize.add_spec (x := md) (y := tb) (by have := digest.property; simp only [Slice.length] at hsum; omega))
+    obtain ⟨hi, hhi, hhiv⟩ := spec_imp_exists (Usize.add_spec (x := lo) (y := lb) (by have := digest.property; simp only [Slice.length] at hsum; omega))
+    simp only [hmd, htb, hlb, hlo, hhi, bind_ok,
+      slice_get_range_some digest lo hi (by scalar_tac) (by scalar_tac),
+      core.option.Option.expect, Result.ofOption, to_int_eq]
   rw [heq]
   exact slhdsa.digest_leaf_spec (toSlhParams p) digest hv h
 

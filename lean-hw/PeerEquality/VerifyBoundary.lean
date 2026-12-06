@@ -24,7 +24,7 @@ theorem sha2_verify_layer (set : RcSlhSha2.StandardSet) (route : RcSlhSha2.Routi
     (suite : RcSlhSha2.params set = paramsS p)
     (hinv : (bytes node.val, tree.val, leaf.val) =
       boundary (Providers.sha2 set RcSlhSha2.nativeAlgorithms) (paramsS p) m0 (bytes sig.val) (bytes seed.pk_seed.val) t0 l0 j.val) :
-    ht.ht_verify_loop.body p sig seed pk_root xs node tree leaf j ⦃ r =>
+    ht.ht_verify_with_loop.body (family.Sha2.Insts.SlhdsaFamilyXmssOpsSeedN N) p sig seed pk_root xs node tree leaf j ⦃ r =>
       match r with
       | .cont (node1,tree1,leaf1,j1) =>
         j1.val = j.val + 1 ∧ leaf1.val < 2 ^ p.hp.val ∧
@@ -40,7 +40,7 @@ theorem sha2_verify_layer (set : RcSlhSha2.StandardSet) (route : RcSlhSha2.Routi
   have hhp : p.hp.val ≤ 9 := by simpa using hv.hp_le
   have hxsb : xs.val ≤ 2432 := by rw [hxs]; exact ht_xs_le p hp
   have active : j < p.d := by scalar_tac
-  simp only [ht.ht_verify_loop.body, active, ite_true]
+  simp only [ht.ht_verify_with_loop.body, family.Sha2.Insts.SlhdsaFamilyXmssOpsSeedN, family.Sha2.Insts.SlhdsaFamilyXmssOpsSeedN.xmss_pk_from_sig, active, ite_true]
   have hb1 : j.val * xs.val ≤ 22 * 2432 := Nat.mul_le_mul (by omega) hxsb
   have hb2 : j.val * xs.val + xs.val ≤ p.d.val * xs.val := by
     have : (j.val + 1) * xs.val ≤ p.d.val * xs.val := Nat.mul_le_mul_right _ (by omega)
@@ -93,7 +93,7 @@ theorem shake_verify_layer (impl : PeerShake.Backend.Implementation) {N : Usize}
     (h : sig.length = p.d.val * xs.val) (hj : j.val < p.d.val) (hl : leaf.val < 2 ^ p.hp.val)
     (hinv : (bytes node.val, tree.val, leaf.val) =
       boundary (Providers.nativeShake impl (Shake.params p)) (Shake.params p) m0 (bytes sig.val) (bytes seed.val) t0 l0 j.val) :
-    shake.ht.ht_verify_loop.body p sig seed pk_root xs node tree leaf j ⦃ r =>
+    ht.ht_verify_with_loop.body (family.Shake.Insts.SlhdsaFamilyXmssOpsArrayU8NN N) p sig seed pk_root xs node tree leaf j ⦃ r =>
       match r with
       | .cont (node1,tree1,leaf1,j1) =>
         j1.val = j.val + 1 ∧ leaf1.val < 2 ^ p.hp.val ∧
@@ -109,7 +109,7 @@ theorem shake_verify_layer (impl : PeerShake.Backend.Implementation) {N : Usize}
   have hhp : p.hp.val ≤ 9 := by simpa using hv.hp_le
   have hxsb : xs.val ≤ 2432 := by rw [hxs]; exact ht_xs_le p hp
   have active : j < p.d := by scalar_tac
-  simp only [shake.ht.ht_verify_loop.body, active, ite_true]
+  simp only [ht.ht_verify_with_loop.body, family.Shake.Insts.SlhdsaFamilyXmssOpsArrayU8NN, family.Shake.Insts.SlhdsaFamilyXmssOpsArrayU8NN.xmss_pk_from_sig, active, ite_true]
   have hb1 : j.val * xs.val ≤ 22 * 2432 := Nat.mul_le_mul (by omega) hxsb
   have hb2 : j.val * xs.val + xs.val ≤ p.d.val * xs.val := by
     have : (j.val + 1) * xs.val ≤ p.d.val * xs.val := Nat.mul_le_mul_right _ (by omega)

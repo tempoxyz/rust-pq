@@ -50,15 +50,6 @@ extern crate alloc;
 ))]
 extern crate std;
 
-// The shared SLH and XMSS sources use these blocks for SHA-2-specific kernels.
-macro_rules! sha2_only {
-    ($($item:tt)*) => { $($item)* };
-}
-
-macro_rules! shake_only {
-    ($($item:tt)*) => {};
-}
-
 // Public only with `hazmat`: unchecked slice lengths and FIPS 205's internal
 // functions.
 macro_rules! hazmat_mod {
@@ -115,8 +106,7 @@ pub mod cache;
 #[cfg(feature = "prehash")]
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in module not yet converted to the strict lint set; see rust/Cargo.toml [lints]")]
 pub mod prehash;
-#[cfg(any(feature = "cache", feature = "prehash"))]
-mod family;
+pub(crate) mod family;
 
 #[cfg(feature = "cache")]
 pub use cache::TopTreeCache;

@@ -22,7 +22,10 @@ theorem kernel_spec (p : Spec.Params) (pk : Spec.Bytes) (s : Array U32 8#usize)
   step with words_spec 16#usize b as ⟨base,hbase⟩
   rw [eq] at hbase
   step with initial_spec 16#usize s as ⟨iv,hiv⟩
-  step with first_four iv base (fun _ => template A) hbase as ⟨pre,hpre⟩
+  apply prefix_round_step iv iv base (fun _ => template A) 0#usize (by decide) hbase (by simp [Trace]); intro a3 ha3
+  apply prefix_round_step iv a3 base (fun _ => template A) 1#usize (by decide) hbase ha3; intro a4 ha4
+  apply prefix_round_step iv a4 base (fun _ => template A) 2#usize (by decide) hbase ha4; intro a5 ha5
+  apply prefix_round_step iv a5 base (fun _ => template A) 3#usize (by decide) hbase ha5; intro pre hpre
   simp only [TreeRust.core.core_arch.x86.avx512f._mm512_set_epi32,
     DigestRust.core.core_arch.x86.avx512f._mm512_set_epi32,
     TreeRust.core.core_arch.x86.avx512f._mm512_slli_epi32,LeafRust.core.core_arch.x86.avx512f._mm512_slli_epi32,

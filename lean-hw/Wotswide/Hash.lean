@@ -25,10 +25,9 @@ theorem thash_eq {N : Usize} (seed : WotsWideRust.hash.Seed N) (a : WotsWideRust
   have fill2 : WotsWideRust.hash.thash_values_loop2 = hash.thash_values_loop2 := rfl
   have trunc : WotsWideRust.hash.trunc = hash.trunc := rfl
   have trunc512 : WotsWideRust.hash.trunc512 = hash.trunc512 := rfl
-  have setByte : WotsWideRust.util.set_byte = _root_.slhdsa.util.set_byte := rfl
   have bitLen : WotsWideRust.hash.bit_len = hash.bit_len := rfl
   unfold WotsWideRust.hash.thash_values hash.thash_values
-  rw [adr,fill0,fill2,trunc,trunc512,setByte,bitLen]
+  rw [adr,fill0,fill2,trunc,trunc512,bitLen]
   rcases width with h|h|h
   · have w : N = 16#usize := UScalar.eq_of_val_eq h
     subst N

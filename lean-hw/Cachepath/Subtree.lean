@@ -97,8 +97,8 @@ theorem node_eq_scalar {N : Usize} [b : Backend] [s : Single] (p : params.Params
     node sk i z seed a = shake.xmss.xmss_node sk i z seed a := by
   conv_lhs => rw [node.eq_def]
   by_cases zero : z = 0#u32
-  · conv_rhs => rw [shake.xmss.xmss_node.eq_def]
-    simp only [zero,ite_true,bind_ok,ops.leaf]
+  · conv_rhs => rw [shake.xmss.xmss_node, xmss.xmss_node_with.eq_def]
+    simp only [zero,ite_true,family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN,family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.wots_pk_gen,bind_ok,ops.leaf]
   · simp only [zero,ite_false]
     have bound : 2^z.val ≤ 512 := Nat.pow_le_pow_right (by decide : 0 < 2) small
     have bits := System.Platform.numBits_eq

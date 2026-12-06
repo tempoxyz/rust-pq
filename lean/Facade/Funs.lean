@@ -61,7 +61,7 @@ def same (a : Slice Std.U8) (b : Slice Std.U8) : Result Bool := do
   slhdsa.adapter.bytes_equal a b
 
 /-- [slh_dsa::multipart::append_range]:
-    Source: 'src/multipart.rs', lines 8:0-18:1 -/
+    Source: 'src/multipart.rs', lines 11:0-21:1 -/
 def multipart.append_range
   (parts : Slice (Slice Std.U8)) (start : Std.Usize) («end» : Std.Usize)
   (out : alloc.vec.Vec Std.U8) :
@@ -87,7 +87,7 @@ def multipart.append_range
 partial_fixpoint
 
 /-- [slh_dsa::multipart::join]:
-    Source: 'src/multipart.rs', lines 20:0-24:1 -/
+    Source: 'src/multipart.rs', lines 23:0-27:1 -/
 def multipart.join
   (parts : Slice (Slice Std.U8)) : Result (alloc.vec.Vec Std.U8) := do
   let i := Slice.len parts

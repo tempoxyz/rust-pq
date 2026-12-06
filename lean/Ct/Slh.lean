@@ -25,14 +25,39 @@ namespace Ct.Slh
 open slhdsa_leak
 
 set_option maxHeartbeats 1000000 in
+theorem slh_keygen_internal_with {F Seed : Type} {N : Usize}
+    (inst : family.XmssNode F Seed N)
+    (hseed : ∀ ps ps', Rel (inst.FamilyInst.seed_ctx ps) (inst.FamilyInst.seed_ctx ps') (fun _ _ => True))
+    (hn : ∀ sk sk' i z s s' a, Rel (inst.xmss_node sk i z s a) (inst.xmss_node sk' i z s' a) (fun _ _ => True))
+    (p : slhdsa.params.Params)
+    (sk sk' prf prf' ps ps' : Array U8 N) (skb skb' pkb pkb' : Slice U8)
+    (hs : skb.length = skb'.length) (hp : pkb.length = pkb'.length) :
+    Rel (slh.slh_keygen_internal_with inst p sk prf ps skb pkb)
+      (slh.slh_keygen_internal_with inst p sk' prf' ps' skb' pkb')
+      (fun a b => a.1.length = b.1.length ∧ a.2.length = b.2.length) := by
+  unfold slh.slh_keygen_internal_with
+  ct_steps
+  all_goals first
+    | exact hseed _ _
+    | exact hn _ _ _ _ _ _ _
+    | ct_side
+
+set_option maxHeartbeats 1000000 in
 @[ct_rel] theorem slh_keygen_internal {N : Usize} (p : slhdsa.params.Params)
     (sk sk' prf prf' ps ps' : Array U8 N) (skb skb' pkb pkb' : Slice U8)
     (hs : skb.length = skb'.length) (hp : pkb.length = pkb'.length) :
     Rel (slh.slh_keygen_internal p sk prf ps skb pkb) (slh.slh_keygen_internal p sk' prf' ps' skb' pkb')
       (fun a b => a.1.length = b.1.length ∧ a.2.length = b.2.length) := by
   unfold slh.slh_keygen_internal
-  ct_steps
-  all_goals ct_side
+  exact slh_keygen_internal_with (family.Sha2.Insts.SlhdsaFamilyXmssNodeSeedN N)
+    (fun ps ps' => by
+      dsimp only [family.Sha2.Insts.SlhdsaFamilyXmssNodeSeedN, family.Sha2.Insts.SlhdsaFamilyFamilySeedN,
+        family.Sha2.Insts.SlhdsaFamilyFamilySeedN.seed_ctx]
+      exact Ct.Hash.seed_ctx ps ps')
+    (fun sk sk' i z s s' a => by
+      dsimp only [family.Sha2.Insts.SlhdsaFamilyXmssNodeSeedN, family.Sha2.Insts.SlhdsaFamilyXmssNodeSeedN.xmss_node]
+      exact Ct.Xmss.xmss_node sk sk' i z s s' a)
+    p sk sk' prf prf' ps ps' skb skb' pkb pkb' hs hp
 
 set_option maxHeartbeats 1000000 in
 @[ct_rel] theorem keygen (N : Usize) (p : slhdsa.params.Params) (seeds seeds' sk sk' pk pk' : Slice U8)
@@ -98,10 +123,12 @@ set_option maxHeartbeats 1000000 in
 theorem ht_sign_loop_body {N : Usize} (p : slhdsa.params.Params) (sk sk' : Array U8 N)
     (seed seed' : slhdsa.hash.Seed N) (sig sig' : alloc.vec.Vec U8) (root : Array U8 N)
     (tree : U64) (leaf j : U32) (h : sig.length = sig'.length) :
-    Rel (ht.ht_sign_loop.body p sk seed sig root tree leaf j)
-      (ht.ht_sign_loop.body p sk' seed' sig' root tree leaf j)
+    Rel (ht.ht_sign_with_loop.body (family.Sha2.Insts.SlhdsaFamilyXmssOpsSeedN N) p sk seed sig root tree leaf j)
+      (ht.ht_sign_with_loop.body (family.Sha2.Insts.SlhdsaFamilyXmssOpsSeedN N) p sk' seed' sig' root tree leaf j)
       (CFRel (fun p q => p.1.length = q.1.length ∧ p.2.2 = q.2.2) (fun p q => p.length = q.length)) := by
-  unfold ht.ht_sign_loop.body ht.next_message
+  unfold ht.ht_sign_with_loop.body ht.next_message_with
+  dsimp only [family.Sha2.Insts.SlhdsaFamilyXmssOpsSeedN, family.Sha2.Insts.SlhdsaFamilyXmssOpsSeedN.xmss_sign,
+    family.Sha2.Insts.SlhdsaFamilyXmssOpsSeedN.xmss_pk_from_sig]
   ct_steps
   all_goals (ct_facts; simp_all)
 

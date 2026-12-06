@@ -51,7 +51,16 @@ set_option maxHeartbeats 4000000 in
 theorem load_be64_spec (data : Slice U8) (off : Usize) (h : off.val + 7 < data.length) :
     sha512.load_be64 data off ⦃ r => r.bv = word (bytes data.val) off.val ⦄ := by
   unfold sha512.load_be64
-  step*
+  simp only [lift, bind_ok, Array.to_slice_mut]
+  let* ⟨ i, i_post ⟩ ← Usize.add_spec
+  rw [slice_get_range_some data off i (by rw [UScalar.le_equiv]; omega) (by omega)]
+  simp only [bind_ok, core.option.Option.expect, Result.ofOption]
+  have hlen : (Array.repeat 8#usize 0#u8).to_slice.length =
+      (Slice.from (data.val.slice off.val i.val) (by scalar_tac) : Slice U8).length := by
+    simp [Slice.length, Array.repeat_val, List.slice, i_post]; simp only [Slice.length] at h; omega
+  let* ⟨ s2, s2_post ⟩ ← core.slice.Slice.copy_from_slice.step_spec
+  have a_post : (Array.from_slice (Array.repeat 8#usize 0#u8) s2).val = data.val.slice off.val (off.val + 8) := by
+    rw [Array.from_slice_val _ _ (by rw [s2_post]; simpa using hlen.symm), s2_post, Slice.from_val, i_post]
   simp only [word]
   rw [u64_from_be_bytes_bv, a_post]
   rw [bytes_getElem! _ _ (by scalar_tac), bytes_getElem! _ _ (by scalar_tac),

@@ -10,7 +10,6 @@ use crate::address::Adrs;
 use crate::params::Params;
 use crate::sha256::{compress, digest, sha256, sha256_from, H0};
 use crate::sha512;
-use crate::util::{array_at, byte_at, bytes_at, copy_at, node_at, set_byte, u32_at};
 
 /// `PK.seed` together with the hash states after the first block of every
 /// tweakable hash: the SHA-256 state after `PK.seed ‖ toByte(0, 64 − n)`
@@ -28,15 +27,19 @@ pub struct Seed<const N: usize> {
 
 /// The `Seed` of `PK.seed`: one compression of `PK.seed ‖ toByte(0, 64 − n)`,
 /// and for `n > 16` one SHA-512 compression of `PK.seed ‖ toByte(0, 128 − n)`.
+///
+/// # Panics
+///
+/// Panics if `N > 64` (outside FIPS 205, where `N ∈ {16, 24, 32}`).
 #[must_use]
 pub fn seed_ctx<const N: usize>(pk_seed: &[u8; N]) -> Seed<N> {
     let mut blk = [0u8; 64];
-    copy_at(&mut blk, 0, pk_seed);
+    blk.get_mut(0..N).expect("N <= 64").copy_from_slice(pk_seed);
     let state = compress(&H0, &blk, 0);
     let mut state512 = [0u64; 8];
     if N != 16 {
         let mut blk512 = [0u8; 128];
-        copy_at(&mut blk512, 0, pk_seed);
+        blk512.get_mut(0..N).expect("N <= 128").copy_from_slice(pk_seed);
         state512 = sha512::compress(&sha512::H0, &blk512, 0);
     }
     Seed { pk_seed: *pk_seed, state, state512 }
@@ -45,14 +48,18 @@ pub fn seed_ctx<const N: usize>(pk_seed: &[u8; N]) -> Seed<N> {
 /// The one padded block that follows `PK.seed ‖ toByte(0, 64 − n)` when
 /// hashing `ADRSc ‖ m` with SHA-256 for a short `m` (at most 33 bytes):
 /// `ADRSc ‖ m ‖ 0x80 ‖ 0… ‖ bit length`.
+///
+/// # Panics
+///
+/// Panics if `22 + m.len() >= 64`.
 #[inline]
 #[must_use]
 pub fn short_block(adrs: &Adrs, m: &[u8]) -> [u8; 64] {
     let len = m.len();
     let mut blk = [0u8; 64];
     blk[0..22].copy_from_slice(&adrs.compress());
-    copy_at(&mut blk, 22, m);
-    set_byte(&mut blk, len + 22, 0x80);
+    blk.get_mut(22..22 + len).expect("short_block input fits in 64-byte block").copy_from_slice(m);
+    *blk.get_mut(len + 22).expect("short_block padding byte fits in 64-byte block") = 0x80;
     let bits = bit_len(len + 86);
     blk[62] = bits[0];
     blk[63] = bits[1];
@@ -60,17 +67,31 @@ pub fn short_block(adrs: &Adrs, m: &[u8]) -> [u8; 64] {
 }
 
 /// The first `n` bytes of the SHA-256 digest for a final state (`n <= 32`).
+///
+/// # Panics
+///
+/// Panics if `N > 32`.
 #[inline]
 #[must_use]
 pub fn trunc<const N: usize>(st: &[u32; 8]) -> [u8; N] {
-    array_at::<N>(&digest(st), 0)
+    let d = digest(st);
+    let mut out = [0u8; N];
+    out.copy_from_slice(d.get(0..N).expect("N <= 32"));
+    out
 }
 
 /// The first `n` bytes of the SHA-512 digest for a final state.
+///
+/// # Panics
+///
+/// Panics if `N > 64`.
 #[inline]
 #[must_use]
 pub fn trunc512<const N: usize>(st: &[u64; 8]) -> [u8; N] {
-    array_at::<N>(&sha512::digest(st), 0)
+    let d = sha512::digest(st);
+    let mut out = [0u8; N];
+    out.copy_from_slice(d.get(0..N).expect("N <= 64"));
+    out
 }
 
 /// Iterated single-block hashing in place, on several independent blocks.
@@ -105,9 +126,9 @@ pub fn chain_blocks_portable<const N: usize>(state: &[u32; 8], blocks: &mut [[u8
     assert!(start.len() >= blocks.len() && end.len() >= blocks.len(), "a step range is missing");
     let mut i = 0;
     while i < blocks.len() {
-        let mut blk = node_at(blocks, i);
-        let mut t = u32_at(start, i);
-        let stop = u32_at(end, i);
+        let mut blk = *blocks.get(i).expect("i < blocks.len()");
+        let mut t = *start.get(i).expect("i < start.len()");
+        let stop = *end.get(i).expect("i < end.len()");
         while t < stop {
             let tb = t.to_be_bytes();
             blk[18] = tb[0];
@@ -115,7 +136,7 @@ pub fn chain_blocks_portable<const N: usize>(state: &[u32; 8], blocks: &mut [[u8
             blk[20] = tb[2];
             blk[21] = tb[3];
             let st = compress(state, &blk, 0);
-            copy_at(&mut blk, 22, &trunc::<N>(&st));
+            blk.get_mut(22..22 + N).expect("22 + N <= 64").copy_from_slice(&trunc::<N>(&st));
             t += 1;
         }
         *blocks.get_mut(i).expect("i < blocks.len()") = blk;
@@ -125,14 +146,18 @@ pub fn chain_blocks_portable<const N: usize>(state: &[u32; 8], blocks: &mut [[u8
 
 /// The `short_block` of `adrs` and `left ‖ right`: the single block of `H`
 /// for `n = 16`. (Only called with `N = 16`.)
+///
+/// # Panics
+///
+/// Panics if `2 * N + 22 >= 64`.
 #[inline]
 #[must_use]
 pub fn pair_block<const N: usize>(adrs: &Adrs, left: &[u8; N], right: &[u8; N]) -> [u8; 64] {
     let mut blk = [0u8; 64];
     blk[0..22].copy_from_slice(&adrs.compress());
-    copy_at(&mut blk, 22, left);
-    copy_at(&mut blk, N + 22, right);
-    set_byte(&mut blk, 2 * N + 22, 0x80);
+    blk.get_mut(22..22 + N).expect("22 + N <= 64").copy_from_slice(left);
+    blk.get_mut(N + 22..2 * N + 22).expect("2*N + 22 <= 64").copy_from_slice(right);
+    *blk.get_mut(2 * N + 22).expect("2*N + 22 < 64") = 0x80;
     let bits = bit_len(2 * N + 86);
     blk[62] = bits[0];
     blk[63] = bits[1];
@@ -140,14 +165,24 @@ pub fn pair_block<const N: usize>(adrs: &Adrs, left: &[u8; N], right: &[u8; N]) 
 }
 
 /// The `n`-byte value held in a block (bytes 22..22 + n).
+///
+/// # Panics
+///
+/// Panics if `22 + N > 64`.
 #[inline]
 #[must_use]
 pub fn value<const N: usize>(block: &[u8; 64]) -> [u8; N] {
-    array_at::<N>(block, 22)
+    let mut out = [0u8; N];
+    out.copy_from_slice(block.get(22..22 + N).expect("22 + N <= 64"));
+    out
 }
 
 /// The big-endian 16-bit encoding of `8 · bytes`, the bit length in the last
 /// two bytes of a padded block (`bytes` is below 8192 at every call).
+///
+/// # Panics
+///
+/// Panics if `bytes * 8` exceeds `u16::MAX`.
 #[inline]
 fn bit_len(bytes: usize) -> [u8; 2] {
     u16::try_from(bytes.checked_mul(8).expect("a padded message is under 8192 bytes")).expect("a padded message is under 8192 bytes").to_be_bytes()
@@ -162,6 +197,10 @@ fn bit_len(bytes: usize) -> [u8; 2] {
 /// 22 + 35·16 = 582 bytes, ten SHA-256 blocks; for `n = 24`, 22 + 51·24 =
 /// 1246 bytes, ten SHA-512 blocks; for `n = 32`, 22 + 67·32 = 2166 bytes,
 /// eighteen SHA-512 blocks.
+///
+/// # Panics
+///
+/// Panics if `blocks.len()` exceeds the FIPS 205 buffer size or `N > 32`.
 #[must_use]
 pub fn thash_values<const N: usize>(seed: &Seed<N>, adrs: &Adrs, blocks: &[[u8; 64]]) -> [u8; N] {
     let mlen = N * blocks.len() + 22;
@@ -170,14 +209,15 @@ pub fn thash_values<const N: usize>(seed: &Seed<N>, adrs: &Adrs, blocks: &[[u8; 
         buf[0..22].copy_from_slice(&adrs.compress());
         let mut i = 0;
         while i < blocks.len() {
-            copy_at(&mut buf, N * i + 22, &value::<N>(&node_at(blocks, i)));
+            let off_v = N * i + 22;
+            buf.get_mut(off_v..off_v + N).expect("value fits in thash_values buffer").copy_from_slice(&value::<N>(blocks.get(i).expect("i < blocks.len()")));
             i += 1;
         }
-        set_byte(&mut buf, mlen, 0x80);
+        *buf.get_mut(mlen).expect("padding byte fits in 640-byte buffer") = 0x80;
         let total = (mlen + 72) / 64 * 64;
         let bits = bit_len(mlen + 64);
-        set_byte(&mut buf, total - 2, bits[0]);
-        set_byte(&mut buf, total - 1, bits[1]);
+        *buf.get_mut(total - 2).expect("bit-length high byte fits in 640-byte buffer") = bits[0];
+        *buf.get_mut(total - 1).expect("bit-length low byte fits in 640-byte buffer") = bits[1];
         let mut st = seed.state;
         let mut off = 0;
         while off < total {
@@ -190,14 +230,15 @@ pub fn thash_values<const N: usize>(seed: &Seed<N>, adrs: &Adrs, blocks: &[[u8; 
         buf[0..22].copy_from_slice(&adrs.compress());
         let mut i = 0;
         while i < blocks.len() {
-            copy_at(&mut buf, N * i + 22, &value::<N>(&node_at(blocks, i)));
+            let off_v = N * i + 22;
+            buf.get_mut(off_v..off_v + N).expect("value fits in thash_values buffer").copy_from_slice(&value::<N>(blocks.get(i).expect("i < blocks.len()")));
             i += 1;
         }
-        set_byte(&mut buf, mlen, 0x80);
+        *buf.get_mut(mlen).expect("padding byte fits in 2304-byte buffer") = 0x80;
         let total = (mlen + 144) / 128 * 128;
         let bits = bit_len(mlen + 128);
-        set_byte(&mut buf, total - 2, bits[0]);
-        set_byte(&mut buf, total - 1, bits[1]);
+        *buf.get_mut(total - 2).expect("bit-length high byte fits in 2304-byte buffer") = bits[0];
+        *buf.get_mut(total - 1).expect("bit-length low byte fits in 2304-byte buffer") = bits[1];
         let mut st = seed.state512;
         let mut off = 0;
         while off < total {
@@ -223,6 +264,10 @@ pub fn thash_short<const N: usize>(seed: &Seed<N>, adrs: &Adrs, m: &[u8]) -> [u8
 /// `H(PK.seed, ADRS, left ‖ right)`: one SHA-256 block from the seed state
 /// for `n = 16`; for `n > 16` one SHA-512 block from the SHA-512 seed state,
 /// `ADRSc ‖ left ‖ right ‖ 0x80 ‖ 0… ‖ bit length` (22 + 2n + 17 <= 128).
+///
+/// # Panics
+///
+/// Panics if `2 * N + 22 >= 128` (outside FIPS 205).
 #[must_use]
 pub fn thash_pair<const N: usize>(seed: &Seed<N>, adrs: &Adrs, left: &[u8; N], right: &[u8; N]) -> [u8; N] {
     if N == 16 {
@@ -232,9 +277,9 @@ pub fn thash_pair<const N: usize>(seed: &Seed<N>, adrs: &Adrs, left: &[u8; N], r
     } else {
         let mut blk = [0u8; 128];
         blk[0..22].copy_from_slice(&adrs.compress());
-        copy_at(&mut blk, 22, left);
-        copy_at(&mut blk, N + 22, right);
-        set_byte(&mut blk, 2 * N + 22, 0x80);
+        blk.get_mut(22..22 + N).expect("22 + N <= 128").copy_from_slice(left);
+        blk.get_mut(N + 22..2 * N + 22).expect("2*N + 22 <= 128").copy_from_slice(right);
+        *blk.get_mut(2 * N + 22).expect("2*N + 22 < 128") = 0x80;
         let bits = bit_len(2 * N + 150);
         blk[126] = bits[0];
         blk[127] = bits[1];
@@ -246,15 +291,25 @@ pub fn thash_pair<const N: usize>(seed: &Seed<N>, adrs: &Adrs, left: &[u8; N], r
 /// `T_l(PK.seed, ADRS, m)` for any `m` (|m| = l·n), continuing from the
 /// precomputed state of the first block: SHA-256 for `n = 16`, SHA-512
 /// otherwise.
+///
+/// # Panics
+///
+/// Panics if `N > 64`.
 #[must_use]
 pub fn thash<const N: usize>(seed: &Seed<N>, adrs: &Adrs, m: &[u8]) -> [u8; N] {
     let mut buf: Vec<u8> = Vec::new();
     buf.extend_from_slice(&adrs.compress());
     buf.extend_from_slice(m);
     if N == 16 {
-        array_at::<N>(&sha256_from(&seed.state, 64, &buf), 0)
+        let d = sha256_from(&seed.state, 64, &buf);
+        let mut out = [0u8; N];
+        out.copy_from_slice(d.get(0..N).expect("N <= 32"));
+        out
     } else {
-        array_at::<N>(&sha512::sha512_from(&seed.state512, 128, &buf), 0)
+        let d = sha512::sha512_from(&seed.state512, 128, &buf);
+        let mut out = [0u8; N];
+        out.copy_from_slice(d.get(0..N).expect("N <= 64"));
+        out
     }
 }
 
@@ -266,6 +321,10 @@ pub fn thash<const N: usize>(seed: &Seed<N>, adrs: &Adrs, m: &[u8]) -> [u8; N] {
 /// `SK.prf` itself is never written to the heap; nor is the inner digest
 /// (which depends on `SK.prf`): the outer hash's final block is built on the
 /// stack and compressed directly.
+///
+/// # Panics
+///
+/// Panics if `N > 64`.
 #[must_use]
 pub fn prf_msg<const N: usize>(sk_prf: &[u8; N], opt_rand: &[u8; N], m: &[u8]) -> [u8; N] {
     let mut buf: Vec<u8> = Vec::new();
@@ -276,9 +335,9 @@ pub fn prf_msg<const N: usize>(sk_prf: &[u8; N], opt_rand: &[u8; N], m: &[u8]) -
         let mut opad = [0x5cu8; 64];
         let mut i = 0;
         while i < N {
-            let k = byte_at(sk_prf, i);
-            set_byte(&mut ipad, i, k ^ 0x36);
-            set_byte(&mut opad, i, k ^ 0x5c);
+            let k = *sk_prf.get(i).expect("i < N");
+            *ipad.get_mut(i).expect("i < N <= 64") = k ^ 0x36;
+            *opad.get_mut(i).expect("i < N <= 64") = k ^ 0x5c;
             i += 1;
         }
         let inner_state = compress(&H0, &ipad, 0);
@@ -290,15 +349,18 @@ pub fn prf_msg<const N: usize>(sk_prf: &[u8; N], opt_rand: &[u8; N], m: &[u8]) -
         fin[0..32].copy_from_slice(&inner);
         fin[32] = 0x80;
         fin[62] = 0x03;
-        array_at::<N>(&digest(&compress(&outer_state, &fin, 0)), 0)
+        let d = digest(&compress(&outer_state, &fin, 0));
+        let mut out = [0u8; N];
+        out.copy_from_slice(d.get(0..N).expect("N <= 32"));
+        out
     } else {
         let mut ipad = [0x36u8; 128];
         let mut opad = [0x5cu8; 128];
         let mut i = 0;
         while i < N {
-            let k = byte_at(sk_prf, i);
-            set_byte(&mut ipad, i, k ^ 0x36);
-            set_byte(&mut opad, i, k ^ 0x5c);
+            let k = *sk_prf.get(i).expect("i < N");
+            *ipad.get_mut(i).expect("i < N <= 128") = k ^ 0x36;
+            *opad.get_mut(i).expect("i < N <= 128") = k ^ 0x5c;
             i += 1;
         }
         let inner_state = sha512::compress(&sha512::H0, &ipad, 0);
@@ -310,7 +372,10 @@ pub fn prf_msg<const N: usize>(sk_prf: &[u8; N], opt_rand: &[u8; N], m: &[u8]) -
         fin[0..64].copy_from_slice(&inner);
         fin[64] = 0x80;
         fin[126] = 0x06;
-        array_at::<N>(&sha512::digest(&sha512::compress(&outer_state, &fin, 0)), 0)
+        let d = sha512::digest(&sha512::compress(&outer_state, &fin, 0));
+        let mut out = [0u8; N];
+        out.copy_from_slice(d.get(0..N).expect("N <= 64"));
+        out
     }
 }
 
@@ -320,16 +385,20 @@ pub fn prf_msg<const N: usize>(sk_prf: &[u8; N], opt_rand: &[u8; N], m: &[u8]) -
 /// When `M` has at least 16 bytes, the first block is
 /// `R ‖ PK.seed ‖ PK.root ‖ M[0..16]` and the rest of `M` is hashed where it
 /// lies, so a long message is never copied.
+///
+/// # Panics
+///
+/// Panics if `3 * N > 64` (outside FIPS 205 SHA-2 128-bit sets).
 fn h_msg_inner256<const N: usize>(r: &[u8; N], pk_seed: &[u8; N], pk_root: &[u8; N], m: &[u8]) -> [u8; 32] {
     let head = 64 - 3 * N;
     if m.len() >= head {
         let mut blk = [0u8; 64];
-        copy_at(&mut blk, 0, r);
-        copy_at(&mut blk, N, pk_seed);
-        copy_at(&mut blk, 2 * N, pk_root);
-        copy_at(&mut blk, 3 * N, bytes_at(m, 0, head));
+        blk.get_mut(0..N).expect("N <= 64").copy_from_slice(r);
+        blk.get_mut(N..2 * N).expect("2*N <= 64").copy_from_slice(pk_seed);
+        blk.get_mut(2 * N..3 * N).expect("3*N <= 64").copy_from_slice(pk_root);
+        blk.get_mut(3 * N..3 * N + head).expect("3*N + head == 64").copy_from_slice(m.get(0..head).expect("m.len() >= head"));
         let st = compress(&H0, &blk, 0);
-        sha256_from(&st, 64, bytes_at(m, head, m.len() - head))
+        sha256_from(&st, 64, m.get(head..m.len()).expect("head <= m.len()"))
     } else {
         let mut buf: Vec<u8> = Vec::new();
         buf.extend_from_slice(r);
@@ -344,16 +413,20 @@ fn h_msg_inner256<const N: usize>(r: &[u8; N], pk_seed: &[u8; N], pk_root: &[u8;
 /// `n > 16`, likewise: the first block is `R ‖ PK.seed ‖ PK.root` and the
 /// first `128 − 3n` bytes of `M`, and the rest of a long `M` is hashed where
 /// it lies.
+///
+/// # Panics
+///
+/// Panics if `3 * N > 128` (outside FIPS 205 SHA-2 192/256-bit sets).
 fn h_msg_inner512<const N: usize>(r: &[u8; N], pk_seed: &[u8; N], pk_root: &[u8; N], m: &[u8]) -> [u8; 64] {
     let head = 128 - 3 * N;
     if m.len() >= head {
         let mut blk = [0u8; 128];
-        copy_at(&mut blk, 0, r);
-        copy_at(&mut blk, N, pk_seed);
-        copy_at(&mut blk, 2 * N, pk_root);
-        copy_at(&mut blk, 3 * N, bytes_at(m, 0, head));
+        blk.get_mut(0..N).expect("N <= 128").copy_from_slice(r);
+        blk.get_mut(N..2 * N).expect("2*N <= 128").copy_from_slice(pk_seed);
+        blk.get_mut(2 * N..3 * N).expect("3*N <= 128").copy_from_slice(pk_root);
+        blk.get_mut(3 * N..3 * N + head).expect("3*N + head == 128").copy_from_slice(m.get(0..head).expect("m.len() >= head"));
         let st = sha512::compress(&sha512::H0, &blk, 0);
-        sha512::sha512_from(&st, 128, bytes_at(m, head, m.len() - head))
+        sha512::sha512_from(&st, 128, m.get(head..m.len()).expect("head <= m.len()"))
     } else {
         let mut buf: Vec<u8> = Vec::new();
         buf.extend_from_slice(r);
@@ -382,7 +455,7 @@ pub fn mgf1_sha256(seed: &[u8], len: usize) -> Vec<u8> {
         c = c.checked_add(1).expect("MGF1 output length is under 2^32 blocks");
     }
     let mut out: Vec<u8> = Vec::new();
-    out.extend_from_slice(bytes_at(&t, 0, len));
+    out.extend_from_slice(t.get(0..len).expect("t.len() >= len"));
     out
 }
 
@@ -403,7 +476,7 @@ pub fn mgf1_sha512(seed: &[u8], len: usize) -> Vec<u8> {
         c = c.checked_add(1).expect("MGF1 output length is under 2^32 blocks");
     }
     let mut out: Vec<u8> = Vec::new();
-    out.extend_from_slice(bytes_at(&t, 0, len));
+    out.extend_from_slice(t.get(0..len).expect("t.len() >= len"));
     out
 }
 

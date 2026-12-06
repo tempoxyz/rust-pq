@@ -12,6 +12,32 @@ def addr (a : X86KeyRust.address.Adrs) := coreAddress (wideAddr a)
 def seedOf {N} (s : X86KeyRust.hash.Seed N) := coreSeed (wideSeed s)
 def paramsOf (p : X86KeyRust.params.Params) : params.Params := ⟨p.n,p.h,p.d,p.hp,p.a,p.k,p.m⟩
 
+private theorem short_block_eq (a : X86KeyRust.address.Adrs) (m : Slice U8) :
+    X86KeyRust.hash.short_block a m = hash.short_block (addr a) m := by
+  have hc : X86KeyRust.address.Adrs.compress a = address.Adrs.compress (addr a) := rfl
+  have hb : ∀ x, X86KeyRust.hash.bit_len x = hash.bit_len x := fun _ => rfl
+  unfold X86KeyRust.hash.short_block hash.short_block X86KeyRust.util.copy_at X86KeyRust.util.set_byte
+  simp only [core.option.Option.expect_mut, hc, hb, Std.bind_assoc]
+  apply bindRight; rintro ⟨s, ib⟩
+  apply bindRight; intro a1
+  apply bindRight; intro s1
+  apply bindRight; intro s2
+  apply bindRight; rintro ⟨s3, tsmb⟩
+  apply bindRight; intro i
+  apply bindRight; rintro ⟨o, gmb⟩
+  cases o with
+  | none => simp
+  | some v =>
+    simp [Std.bind_assoc]
+    apply bindRight; intro s5
+    apply bindRight; rintro ⟨s7, tsmb1⟩
+    apply bindRight; intro i1
+    apply bindRight; rintro ⟨o2, gmb1⟩
+    cases o2 with
+    | none => simp
+    | some v2 =>
+      simp [Std.bind_assoc]
+
 theorem sk_eq {N} (sk : Array U8 N) (seed : X86KeyRust.hash.Seed N) (a : X86KeyRust.address.Adrs) :
     X86KeyRust.wots.sk_blocks sk seed a = wots.sk_blocks sk (seedOf seed) (addr a) := by
   have loopEq (b : X86KeyRust.address.Adrs) (len : Usize) :
@@ -22,7 +48,9 @@ theorem sk_eq {N} (sk : Array U8 N) (seed : X86KeyRust.hash.Seed N) (a : X86KeyR
     funext ⟨blocks,k⟩
     unfold X86KeyRust.wots.sk_blocks_loop0.body wots.sk_blocks_loop0.body
     simp only [X86KeyRust.address.Adrs.with_word2,address.Adrs.with_word2,lift,bind_tc_eq,bind_ok]
-    split <;> rfl
+    split
+    · simp only [short_block_eq]; rfl
+    · rfl
   unfold X86KeyRust.wots.sk_blocks wots.sk_blocks
   simp only [X86KeyRust.address.Adrs.with_type,X86KeyRust.address.Adrs.with_keypair,address.Adrs.with_type,
     address.Adrs.with_keypair,bind_ok,loopEq,X86KeyRust.hash.chain_blocks,X86KeyRust.backend.chain_blocks,X86KeyRust.sha256.x86.chain_blocks,Wots.Api.chain_eq]

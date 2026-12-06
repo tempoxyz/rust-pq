@@ -11,26 +11,26 @@ pub fn seed_ctx<const N: usize>(pk_seed: &[u8; N]) -> Seed<N> {
     *pk_seed
 }
 
-pub(super) fn start<const N: usize>(seed: &Seed<N>, adrs: &Adrs) -> Sponge {
+pub(crate) fn start<const N: usize>(seed: &Seed<N>, adrs: &Adrs) -> Sponge {
     let mut sponge = Sponge::new();
     sponge.absorb(seed);
     sponge.absorb(&adrs.full());
     sponge
 }
 
-pub(super) fn digest<const N: usize>(sponge: Sponge) -> [u8; N] {
+pub(crate) fn digest<const N: usize>(sponge: Sponge) -> [u8; N] {
     let mut out = [0; N];
     sponge.finish(&mut out);
     out
 }
 
-pub(super) fn thash<const N: usize>(seed: &Seed<N>, adrs: &Adrs, value: &[u8; N]) -> [u8; N] {
+pub(crate) fn thash<const N: usize>(seed: &Seed<N>, adrs: &Adrs, value: &[u8; N]) -> [u8; N] {
     let mut sponge = start(seed, adrs);
     sponge.absorb(value);
     digest(sponge)
 }
 
-pub(super) fn thash_pair<const N: usize>(
+pub(crate) fn thash_pair<const N: usize>(
     seed: &Seed<N>,
     adrs: &Adrs,
     a: &[u8; N],
@@ -42,7 +42,7 @@ pub(super) fn thash_pair<const N: usize>(
     digest(sponge)
 }
 
-pub(super) fn prf_msg<const N: usize>(sk_prf: &[u8; N], opt_rand: &[u8; N], msg: &[u8]) -> [u8; N] {
+pub(crate) fn prf_msg<const N: usize>(sk_prf: &[u8; N], opt_rand: &[u8; N], msg: &[u8]) -> [u8; N] {
     let mut sponge = Sponge::new();
     sponge.absorb(sk_prf);
     sponge.absorb(opt_rand);
@@ -50,7 +50,7 @@ pub(super) fn prf_msg<const N: usize>(sk_prf: &[u8; N], opt_rand: &[u8; N], msg:
     digest(sponge)
 }
 
-pub(super) fn h_msg<const N: usize>(
+pub(crate) fn h_msg<const N: usize>(
     p: &Params,
     r: &[u8; N],
     pk_seed: &[u8; N],
@@ -68,8 +68,12 @@ pub(super) fn h_msg<const N: usize>(
 }
 
 /// Zero-copy segmented `PRF_msg` with domain separator `0x00 || |ctx| || ctx || msg`.
+///
+/// # Panics
+///
+/// Panics if `ctx.len() > 255`.
 #[cfg(feature = "simd")]
-pub(super) fn prf_msg_ctx<const N: usize>(
+pub(crate) fn prf_msg_ctx<const N: usize>(
     sk_prf: &[u8; N],
     opt_rand: &[u8; N],
     ctx: &[u8],
@@ -85,8 +89,12 @@ pub(super) fn prf_msg_ctx<const N: usize>(
 }
 
 /// Zero-copy segmented `H_msg` with domain separator `0x00 || |ctx| || ctx || msg`.
+///
+/// # Panics
+///
+/// Panics if `ctx.len() > 255`.
 #[cfg(feature = "simd")]
-pub(super) fn h_msg_ctx<const N: usize>(
+pub(crate) fn h_msg_ctx<const N: usize>(
     p: &Params,
     r: &[u8; N],
     pk_seed: &[u8; N],

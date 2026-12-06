@@ -82,7 +82,6 @@ undocumented_unsafe_blocks = "deny"
 cast_lossless = "deny"
 # The SHAKE family compiles the generic modules (`slh.rs`, `xmss.rs`, ...) a
 # second time with its own hash backend (`src/shake/mod.rs`, `#[path]`).
-duplicate_mod = "allow"
 
 [dev-dependencies]
 # The tests and benchmarks use the low-level modules.

@@ -6,6 +6,70 @@ namespace slhdsa.SegmentedApi
 set_option maxRecDepth 8192
 set_option maxHeartbeats 2500000
 
+private theorem seg_sha256_digest_body_eq (st : Array U32 8#usize) (out : Array U8 32#usize) (i : Usize) :
+    SegmentedApiRust.sha256.digest_loop.body st out i = sha256.digest_loop.body st out i := by
+  unfold SegmentedApiRust.sha256.digest_loop.body sha256.digest_loop.body
+    SegmentedApiRust.util.u32_at SegmentedApiRust.util.copy_at
+  by_cases hlt : i < 8#usize
+  · simp only [hlt, ite_true, lift, Array.to_slice_mut, bind_ok, Std.bind_assoc]
+    obtain ⟨i1, hi1, hi1v⟩ := spec_imp_exists (Usize.mul_spec (x := i) (y := 4#usize) (by scalar_tac))
+    obtain ⟨i2, hi2, hi2v⟩ := spec_imp_exists (Usize.add_spec (x := i1) (y := 4#usize) (by scalar_tac))
+    obtain ⟨i3, hi3, hi3v⟩ := spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize) (by scalar_tac))
+    have hget : core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice U32) st.to_slice i =
+        ok (some (st.val[i.val]'(by scalar_tac))) := by
+      simp [core.slice.Slice.get, core.slice.index.Usize.get, Slice.getElem?_Usize_eq,
+        Array.val_to_slice, List.getElem?_eq_getElem (show i.val < st.val.length by scalar_tac)]
+    have hlen4 : (core.num.U32.to_be_bytes (st.val[i.val]'(by scalar_tac))).to_slice.len = 4#usize := by
+      apply UScalar.eq_of_val_eq; simp [Slice.len, Array.val_to_slice]
+    have hgm := slice_get_mut_range_some out.to_slice i1 i2 (by scalar_tac)
+      (by simp [Slice.length, Array.val_to_slice, hi1v, hi2v]; scalar_tac)
+    obtain ⟨s4, hs4, _⟩ := spec_imp_exists (core.slice.Slice.copy_from_slice.step_spec core.marker.CopyU8
+      (Slice.from (out.to_slice.val.slice i1.val i2.val) (by simp [Array.val_to_slice, hi1v, hi2v]; scalar_tac))
+      (core.num.U32.to_be_bytes (st.val[i.val]'(by scalar_tac))).to_slice
+      (by simp [Slice.length, List.slice, Array.val_to_slice, hi1v, hi2v]; scalar_tac))
+    simp [hi1, hget, core.option.Option.expect, Result.ofOption, hlen4, hi2, hgm, core.option.Option.expect_mut, hs4, hi3]
+  · simp only [hlt, ite_false]
+
+private theorem seg_sha512_digest_body_eq (st : Array U64 8#usize) (out : Array U8 64#usize) (i : Usize) :
+    SegmentedApiRust.sha512.digest_loop.body st out i = sha512.digest_loop.body st out i := by
+  unfold SegmentedApiRust.sha512.digest_loop.body sha512.digest_loop.body
+    SegmentedApiRust.util.u64_at SegmentedApiRust.util.copy_at
+  by_cases hlt : i < 8#usize
+  · simp only [hlt, ite_true, lift, Array.to_slice_mut, bind_ok, Std.bind_assoc]
+    obtain ⟨i1, hi1, hi1v⟩ := spec_imp_exists (Usize.mul_spec (x := i) (y := 8#usize) (by scalar_tac))
+    obtain ⟨i2, hi2, hi2v⟩ := spec_imp_exists (Usize.add_spec (x := i1) (y := 8#usize) (by scalar_tac))
+    obtain ⟨i3, hi3, hi3v⟩ := spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize) (by scalar_tac))
+    have hget : core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice U64) st.to_slice i =
+        ok (some (st.val[i.val]'(by scalar_tac))) := by
+      simp [core.slice.Slice.get, core.slice.index.Usize.get, Slice.getElem?_Usize_eq,
+        Array.val_to_slice, List.getElem?_eq_getElem (show i.val < st.val.length by scalar_tac)]
+    have hlen8 : (core.num.U64.to_be_bytes (st.val[i.val]'(by scalar_tac))).to_slice.len = 8#usize := by
+      apply UScalar.eq_of_val_eq; simp [Slice.len, Array.val_to_slice]
+    have hgm := slice_get_mut_range_some out.to_slice i1 i2 (by scalar_tac)
+      (by simp [Slice.length, Array.val_to_slice, hi1v, hi2v]; scalar_tac)
+    obtain ⟨s4, hs4, _⟩ := spec_imp_exists (core.slice.Slice.copy_from_slice.step_spec core.marker.CopyU8
+      (Slice.from (out.to_slice.val.slice i1.val i2.val) (by simp [Array.val_to_slice, hi1v, hi2v]; scalar_tac))
+      (core.num.U64.to_be_bytes (st.val[i.val]'(by scalar_tac))).to_slice
+      (by simp [Slice.length, List.slice, Array.val_to_slice, hi1v, hi2v]; scalar_tac))
+    simp [hi1, hget, core.option.Option.expect, Result.ofOption, hlen8, hi2, hgm, core.option.Option.expect_mut, hs4, hi3]
+  · simp only [hlt, ite_false]
+
+private theorem seg_sha256_digest_eq : SegmentedApiRust.sha256.digest = sha256.digest := by
+  funext st
+  unfold SegmentedApiRust.sha256.digest sha256.digest SegmentedApiRust.sha256.digest_loop sha256.digest_loop
+  have hf : (fun x : Array U8 32#usize × Usize => SegmentedApiRust.sha256.digest_loop.body st x.1 x.2) =
+      (fun x : Array U8 32#usize × Usize => sha256.digest_loop.body st x.1 x.2) := by
+    funext ⟨out, i⟩; exact seg_sha256_digest_body_eq st out i
+  exact congrArg (fun f => loop f (Array.repeat 32#usize 0#u8, 0#usize)) hf
+
+private theorem seg_sha512_digest_eq : SegmentedApiRust.sha512.digest = sha512.digest := by
+  funext st
+  unfold SegmentedApiRust.sha512.digest sha512.digest SegmentedApiRust.sha512.digest_loop sha512.digest_loop
+  have hf : (fun x : Array U8 64#usize × Usize => SegmentedApiRust.sha512.digest_loop.body st x.1 x.2) =
+      (fun x : Array U8 64#usize × Usize => sha512.digest_loop.body st x.1 x.2) := by
+    funext ⟨out, i⟩; exact seg_sha512_digest_body_eq st out i
+  exact congrArg (fun f => loop f (Array.repeat 64#usize 0#u8, 0#usize)) hf
+
 theorem randomizer_spec {N : Usize} (p : params.Params) (hp : PN p N) (key random : Array U8 N)
     (ctx msg : Slice U8) (context : ctx.length≤255)
     (room : Room msg.length (msgSlack N.val+257)) :
@@ -15,8 +79,8 @@ theorem randomizer_spec {N : Usize} (p : params.Params) (hp : PN p N) (key rando
   have width := hp.le32
   unfold SegmentedApiRust.slh.message.randomizer
   simp only [SegmentedApiRust.sha256.compress,SegmentedApiRust.sha512.compress,
-    show SegmentedApiRust.sha256.digest = sha256.digest by with_unfolding_all rfl,
-    show SegmentedApiRust.sha512.digest = sha512.digest by with_unfolding_all rfl,
+    seg_sha256_digest_eq,
+    seg_sha512_digest_eq,
     show SegmentedApiRust.sha256.H0 = sha256.H0 by with_unfolding_all rfl,
     show SegmentedApiRust.sha512.H0 = sha512.H0 by with_unfolding_all rfl]
   have cLen : ctx.len.val=ctx.length := rfl

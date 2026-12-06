@@ -12,7 +12,7 @@ pub mod worker_replay {
         SwapSlot,
         LoseRejection,
         SerialAny,
-        EmptyFalse,
+        EmptyTrue,
     }
 
     fn exercise(verdicts: &[bool], threads: usize, fault: Fault) {
@@ -46,14 +46,14 @@ pub mod worker_replay {
         let result = match fault {
             Fault::LoseRejection => lose_rejection(&items, check),
             Fault::SerialAny => serial_any(&items, check),
-            Fault::EmptyFalse => empty_false(&items, check),
+            Fault::EmptyTrue => empty_true(&items, check),
             _ => verify_batch_all_with(&items, check),
         };
-        let accepted = verdicts.iter().all(|&v| v);
+        let accepted = !verdicts.is_empty() && verdicts.iter().all(|&v| v);
         assert_eq!(result, accepted, "wrong conjunction");
         if accepted {
             assert!(seen.iter().all(|n| n.load(Ordering::Relaxed) == 1));
-        } else {
+        } else if !verdicts.is_empty() {
             assert!(seen
                 .iter()
                 .zip(verdicts)
@@ -148,7 +148,7 @@ pub mod worker_replay {
             "swap-slot" => Fault::SwapSlot,
             "lose-rejection" => Fault::LoseRejection,
             "serial-any" => Fault::SerialAny,
-            "empty-false" => Fault::EmptyFalse,
+            "empty-true" => Fault::EmptyTrue,
             _ => panic!("unknown mode"),
         };
         for len in 0..=8 {

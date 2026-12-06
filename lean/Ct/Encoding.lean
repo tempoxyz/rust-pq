@@ -92,10 +92,13 @@ theorem slice_index_ok {s : Slice U8} {i : Usize} {x : U8}
     simp [List.getElem!_eq_getElem?_getD, hy]
 
 /-- `byte_at` of two slices that agree at the index gives the same byte. -/
-theorem byte_at_eq (s s' : Slice U8) (i : Usize) (h : s.length = s'.length)
+theorem get_byte_eq (s s' : Slice U8) (i : Usize) (msg : Str) (h : s.length = s'.length)
     (he : i.val < s.length → s.val[i.val]! = s'.val[i.val]!) :
-    Rel (util.byte_at s i) (util.byte_at s' i) (fun x y => x = y) := by
-  unfold util.byte_at
+    Rel (do let o ← slhdsa_leak.core.slice.Slice.get (slhdsa_leak.core.slice.index.SliceIndexUsizeSlice U8) s i
+            slhdsa_leak.core.option.Option.expect o msg)
+        (do let o ← slhdsa_leak.core.slice.Slice.get (slhdsa_leak.core.slice.index.SliceIndexUsizeSlice U8) s' i
+            slhdsa_leak.core.option.Option.expect o msg)
+        (fun x y => x = y) := by
   refine Rel.bind_prim (by simp [h]) (fun o o' ho ho' => ?_)
   simp only [Aeneas.Std.core.slice.Slice.get,
     Aeneas.Std.core.slice.index.Usize.get, Aeneas.Std.Result.ok.injEq] at ho ho'
@@ -127,8 +130,33 @@ theorem der_decode_loop_body (pre der der' key key' : Slice U8) (l : Usize) (i :
       (CFRel (fun p q => p = q) (fun p q => p.1 = q.1)) := by
   unfold encoding.der_decode_loop.body
   refine Rel.cond rfl (fun hlt _ => ?_) (fun _ _ => ?_)
-  · refine Rel.bind (byte_at_eq der der' i h
-      (fun _ => hp i.val (by simpa [UScalar.lt_equiv] using hlt))) (fun x y hxy => ?_)
+  · refine Rel.bind_prim (by simp [h]) (fun o o' ho ho' => ?_)
+    simp only [Aeneas.Std.core.slice.Slice.get,
+      Aeneas.Std.core.slice.index.Usize.get, Aeneas.Std.Slice.getElem?_Usize_eq,
+      Aeneas.Std.Result.ok.injEq] at ho ho'
+    subst ho ho'
+    have hlt' : i.val < l.val := by simpa [UScalar.lt_equiv] using hlt
+    have hxy_rel : Rel
+        (slhdsa_leak.core.option.Option.expect der.val[i.val]? (toStr "i < l <= der.len()"))
+        (slhdsa_leak.core.option.Option.expect der'.val[i.val]? (toStr "i < l <= der.len()"))
+        (fun x y => x = y) := by
+      by_cases hi : i.val < der.length
+      · have hi' : i.val < der'.length := h ▸ hi
+        have e := hp i.val hlt'
+        simp only [Slice.length] at hi hi'
+        rw [List.getElem?_eq_getElem hi, List.getElem?_eq_getElem hi']
+        refine Rel.mono (Rel.prim rfl) (fun a b hab => ?_)
+        obtain ⟨ha, hb⟩ := hab
+        simp only [Ct.Util.expect_ok, Option.some.injEq] at ha hb
+        subst ha hb
+        simpa [List.getElem!_eq_getElem?_getD, List.getElem?_eq_getElem hi,
+          List.getElem?_eq_getElem hi'] using e
+      · have hi' : ¬ i.val < der'.length := h ▸ hi
+        simp only [Slice.length, not_lt] at hi hi'
+        rw [List.getElem?_eq_none hi, List.getElem?_eq_none hi']
+        refine Rel.mono (Rel.prim rfl) (fun a b hab => ?_)
+        simp [Ct.Util.expect_ok] at hab
+    refine Rel.bind hxy_rel (fun x y hxy => ?_)
     subst hxy
     ct_steps
     all_goals first | ct_side | (ct_facts; simp_all)

@@ -41,11 +41,11 @@ theorem chain_loop_spec (N : Usize) (ends : Slice U32) (iv : Hash) (off : Usize)
     (length : ∀ j, (p j).head.length = 18 ∧ (p j).initial.length = N.val ∧ 22+N.val+(p j).tail.length = 64)
     (ready : Ready p N.val 0 start stop fixed base)
     (trace : Trace pre (fun j => schedule (Leaf.blockOf (lanes base j))) (laneState iv) 4) :
-    chains_loop0_loop1 N ends iv off batch start stop orig orig initialSaved base fixed (fun _ => 0xffff) pre
+    chains_loop0_loop0 N ends iv off batch start stop orig orig initialSaved base fixed (fun _ => 0xffff) pre
       ⦃ out => ∃ finalHash, Rendered N ends off orig finalHash batch out ∧
         ∀ j : Fin 16, orig.bv.getLsbD j.val → ∀ k < N.val/4,
           finalHash.val[k]! j = (lastHash (p j) N.val (stop j))[k]! ⦄ := by
-  unfold chains_loop0_loop1
+  unfold chains_loop0_loop0
   apply loop.spec_decr_nat (measure := fun q : Reg × U16 × Hash × Words => 2^32-elapsed start q.1 q.2.1)
     (inv := fun q => ∃ t, q.2.1 ≠ 0#u16 ∧ Schedule start stop q.1 q.2.1 t ∧ PrefixWords base q.2.2.2 ∧
       Ready p N.val t start stop fixed q.2.2.2 ∧ Kept p N.val t start stop orig q.2.2.1)

@@ -17,16 +17,15 @@ theorem permuteEq : KxouterRust.shake256.permute = ShakeAbsRust.shake256.permute
     rw [rc]
     split
     · have hi : i.val < 24 := by scalar_tac
-      have read : KeccakScalarRust.util.u64_at (Array.to_slice KeccakScalarRust.shake256.RC) i =
-          Array.index_usize KeccakScalarRust.shake256.RC i := by
-        obtain ⟨x,hx,vx⟩ := spec_imp_exists
-          (u64_at_spec (Array.to_slice KeccakScalarRust.shake256.RC) i (by simp [Slice.length]; omega))
-        change _root_.slhdsa.util.u64_at _ i = _
-        rw [hx, vx]
-        unfold Array.index_usize
-        rw [Array.getElem?_Usize_eq, getElem?_pos _ i.val (by simp; omega)]
-        simp [Array.to_slice]
-      simp only [lift, bind_ok, read]
+      have hrc_len : i.val < KeccakScalarRust.shake256.RC.val.length := by simp; omega
+      have hget : core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice U64) (Array.to_slice KeccakScalarRust.shake256.RC) i =
+          ok (some (KeccakScalarRust.shake256.RC.val[i.val]'hrc_len)) := by
+        simp only [core.slice.Slice.get, core.slice.index.Usize.get, Slice.getElem?_Usize_eq,
+          Array.val_to_slice, List.getElem?_eq_getElem hrc_len]
+      have hidx : Array.index_usize KeccakScalarRust.shake256.RC i =
+          ok (KeccakScalarRust.shake256.RC.val[i.val]'hrc_len) := by
+        simp only [Array.index_usize, Array.getElem?_Usize_eq, List.getElem?_eq_getElem hrc_len]
+      simp only [lift, hget, hidx, bind_ok, core.option.Option.expect, Result.ofOption]
     · rfl
   funext state
   unfold ShakeAbsRust.shake256.permute KxouterRust.shake256.permute KeccakScalarRust.shake256.permute

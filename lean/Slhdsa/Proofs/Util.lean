@@ -26,14 +26,17 @@ theorem set_block_spec {N : Usize} (dst : Slice U8) (i : Usize) (src : Array U8 
   unfold util.set_block
   have hmul : (i.val + 1) * N.val = i.val * N.val + N.val := by rw [Nat.add_mul, Nat.one_mul]
   have hs : dst.length ≤ Usize.max := by scalar_tac
-  let* ⟨ off, off_post ⟩ ← Usize.mul_spec
-  simp only [lift, bind_ok]
-  have := copy_at_spec dst off (Array.to_slice src)
-    (by rw [off_post]; have : (Array.to_slice src).length = N.val := by simp
-        omega)
-  apply WP.spec_mono this
-  intro r ⟨h1, h2⟩
-  exact ⟨by rw [h1, off_post]; simp, h2⟩
+  let* ⟨ lo, lo_post ⟩ ← Usize.mul_spec
+  let* ⟨ hi, hi_post ⟩ ← Usize.add_spec
+  rw [slice_get_mut_range_some dst lo hi (by rw [UScalar.le_equiv]; omega) (by omega)]
+  simp only [lift, core.option.Option.expect_mut, bind_ok]
+  have hl : (Slice.from (dst.val.slice lo.val hi.val) (by scalar_tac)).length = (Array.to_slice src).length := by
+    simp [Slice.length, List.slice, hi_post]; simp only [Slice.length] at h; omega
+  let* ⟨ d1, d1_post ⟩ ← core.slice.Slice.copy_from_slice.step_spec
+  have hd1 : d1.length = hi.val - lo.val := by
+    rw [d1_post]; simp [Slice.length, hi_post]
+  simp only [hd1, if_true, Slice.from_val]
+  exact ⟨by rw [d1_post, lo_post]; simp, by simp [Slice.length]⟩
 
 @[step]
 theorem block_spec (N : Usize) (s : Slice U8) (i : Usize) (h : (i.val + 1) * N.val ≤ s.length) :
@@ -41,12 +44,18 @@ theorem block_spec (N : Usize) (s : Slice U8) (i : Usize) (h : (i.val + 1) * N.v
   unfold util.block
   have hmul : (i.val + 1) * N.val = i.val * N.val + N.val := by rw [Nat.add_mul, Nat.one_mul]
   have hs : s.length ≤ Usize.max := by scalar_tac
-  let* ⟨ off, off_post ⟩ ← Usize.mul_spec
-  have := array_at_spec N s off (by rw [off_post]; omega)
-  apply WP.spec_mono this
-  intro r hr
-  rw [hr, off_post]
-  simp [List.slice]
+  let* ⟨ lo, lo_post ⟩ ← Usize.mul_spec
+  simp only [lift, bind_ok, Array.to_slice_mut]
+  let* ⟨ hi, hi_post ⟩ ← Usize.add_spec
+  rw [slice_get_range_some s lo hi (by rw [UScalar.le_equiv]; omega) (by omega)]
+  simp only [bind_ok, core.option.Option.expect, Result.ofOption]
+  have hlen : (Array.repeat N 0#u8).to_slice.length =
+      (Slice.from (s.val.slice lo.val hi.val) (by scalar_tac) : Slice U8).length := by
+    simp [Slice.length, Array.repeat_val, List.slice, hi_post]; simp only [Slice.length] at h; omega
+  step*
+  subst_vars
+  rw [Array.from_slice_val _ _ (by simpa using hlen.symm)]
+  simp [List.slice, lo_post, hi_post]
 
 /-- `block_spec` in the specification's terms. -/
 theorem bytes_block (p : Spec.Params) (s r : List U8) (i : Nat)
@@ -210,13 +219,13 @@ theorem base_2b_inner_spec (x : Slice U8) (b : U32) (input : Usize) (bits total 
       exact ⟨T', by rw [hf, fill_done _ _ _ _ _ hbl], ht, hc, by scalar_tac, hbits⟩
   · exact ⟨T, rfl, ht, hc, hbits⟩
 
-theorem base_2b_loop_spec (x : Slice U8) (b : U32) (out_len input : Usize) (bits total : U32)
+theorem base_2b_loop_spec (x : Slice U8) (b : U32) (out_len : Usize) (mask : U32) (input : Usize) (bits total : U32)
     (out : alloc.vec.Vec U32) (i : Usize) (T : Nat)
     (hb : 1 ≤ b.val ∧ b.val ≤ 16) (hx : out_len.val * b.val ≤ 8 * x.length)
     (ht : total.val = T % 2 ^ 32) (hc : 8 * input.val = i.val * b.val + bits.val)
     (hbits : bits.val ≤ 7) (hi : i.val ≤ out_len.val) (hlen : out.length = i.val)
-    (hbound : ∀ d ∈ out.val, d.val < 2 ^ b.val) :
-    util.base_2b_loop0 x b out_len input bits total out i ⦃ r =>
+    (hmask : mask.val = 2 ^ b.val - 1) (hbound : ∀ d ∈ out.val, d.val < 2 ^ b.val) :
+    util.base_2b_loop0 x b out_len input bits total out mask i ⦃ r =>
       nats r.val = nats out.val ++
         Spec.base2bGo (bytes x.val) b.val (out_len.val - i.val) input.val bits.val T ∧
       r.length = out_len.val ∧ ∀ d ∈ r.val, d.val < 2 ^ b.val ⦄ := by
@@ -245,23 +254,16 @@ theorem base_2b_loop_spec (x : Slice U8) (b : U32) (out_len input : Usize) (bits
       step with hin
       let* ⟨ bits2, bits2_post, bits2_post1 ⟩ ← U32.sub_spec
       let* ⟨ i1, i1_post, i1_post1 ⟩ ← U32.ShiftRight_spec
-      let* ⟨ i2, i2_post1, i2_post ⟩ ← U32.ShiftLeft_spec
-      have hpow : 2 ^ b.val ≤ 2 ^ 16 := Nat.pow_le_pow_right (by omega) hb.2
       have hpos : 0 < 2 ^ b.val := Nat.pow_pos (by omega)
-      have hi2 : i2.val = 2 ^ b.val := by
-        rw [i2_post1, Nat.shiftLeft_eq, Nat.one_mul]
-        apply Nat.mod_eq_of_lt
-        scalar_tac
-      let* ⟨ i3, i3_post, i3_post1 ⟩ ← U32.sub_spec
-      let* ⟨ i4, i4_post, i4_post1 ⟩ ← UScalar.and_spec
+      let* ⟨ i2, i2_post, i2_post1 ⟩ ← UScalar.and_spec
       let* ⟨ out1, out1_post ⟩ ← alloc.vec.Vec.push_spec
-      let* ⟨ i5, i5_post ⟩ ← Usize.add_spec
-      have hd : i4.val = (T' >>> bits2.val) % 2 ^ b.val := by
-        rw [i4_post, UScalar.val_and, i1_post, i3_post, hi2]
+      let* ⟨ i3, i3_post ⟩ ← Usize.add_spec
+      have hd : i2.val = (T' >>> bits2.val) % 2 ^ b.val := by
+        rw [i2_post, UScalar.val_and, i1_post, hmask]
         exact digit_eq T' bits2.val b.val total1.val input1_post1 (by scalar_tac)
-      have hn : out_len.val - i'.val = (out_len.val - i5.val) + 1 := by scalar_tac
-      have hmul : i5.val * b.val = i'.val * b.val + b.val := by
-        rw [i5_post, Nat.add_mul, Nat.one_mul]
+      have hn : out_len.val - i'.val = (out_len.val - i3.val) + 1 := by scalar_tac
+      have hmul : i3.val * b.val = i'.val * b.val + b.val := by
+        rw [i3_post, Nat.add_mul, Nat.one_mul]
       refine ⟨⟨T', input1_post1, by scalar_tac, by scalar_tac, by scalar_tac, by scalar_tac, ?_, ?_⟩,
         by scalar_tac⟩
       · intro d hd'
@@ -285,8 +287,16 @@ theorem base_2b_spec (x : Slice U8) (b : U32) (out_len : Usize)
       nats r.val = Spec.base2b (bytes x.val) b.val out_len.val ∧
       r.length = out_len.val ∧ ∀ d ∈ r.val, d.val < 2 ^ b.val ⦄ := by
   unfold util.base_2b
-  have h := base_2b_loop_spec x b out_len 0#usize 0#u32 0#u32 (alloc.vec.Vec.new U32) 0#usize 0
-    hb hx (by simp) (by simp) (by simp) (by scalar_tac) (by simp) (by simp)
+  let* ⟨ i, i_post1, i_post ⟩ ← U32.ShiftLeft_spec
+  have hpow : 2 ^ b.val ≤ 2 ^ 16 := Nat.pow_le_pow_right (by omega) hb.2
+  have hpos : 0 < 2 ^ b.val := Nat.pow_pos (by omega)
+  have hi : i.val = 2 ^ b.val := by
+    rw [i_post1, Nat.shiftLeft_eq, Nat.one_mul]
+    apply Nat.mod_eq_of_lt
+    scalar_tac
+  let* ⟨ mask, mask_post, _ ⟩ ← U32.sub_spec
+  have h := base_2b_loop_spec x b out_len mask 0#usize 0#u32 0#u32 (alloc.vec.Vec.new U32) 0#usize 0
+    hb hx (by simp) (by simp) (by simp) (by scalar_tac) (by simp) (by omega) (by simp)
   simpa [Spec.base2b, nats] using h
 
 end slhdsa

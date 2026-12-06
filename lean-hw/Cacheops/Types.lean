@@ -39,7 +39,7 @@ structure cache.LayerD2Entry (N : Std.Usize) where
   nodes : alloc.vec.Vec (Array Std.U8 N)
 
 /-- [slhdsa::family::HashFamily]
-    Source: 'src/family.rs', lines 5:0-10:1
+    Source: 'src/family.rs', lines 10:0-15:1
     Visibility: public -/
 @[discriminant isize]
 inductive family.HashFamily where
@@ -71,7 +71,7 @@ structure params.Params where
   m : Std.Usize
 
 /-- [slhdsa::hash::Seed]
-    Source: 'src/hash.rs', lines 23:0-27:1
+    Source: 'src/hash.rs', lines 22:0-26:1
     Visibility: public -/
 structure hash.Seed (N : Std.Usize) where
   pk_seed : Array Std.U8 N
@@ -79,7 +79,7 @@ structure hash.Seed (N : Std.Usize) where
   state512 : Array Std.U64 8#usize
 
 /-- [slhdsa::cache::{slhdsa::cache::TopTreeCache<N>}::lookup_d2::{closure}]
-    Source: 'src/cache.rs', lines 1946:57-1946:98 -/
+    Source: 'src/cache.rs', lines 2010:57-2010:98 -/
 @[reducible]
 def cache.TopTreeCache.lookup_d2.closure (N : Std.Usize) :=
   cache.TopTreeCache N

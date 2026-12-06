@@ -30,7 +30,6 @@ pub(crate) mod stream_x86;
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
 pub(crate) mod oriented;
 
-use crate::util::{byte_at, set_byte, u64_at};
 
 const RATE: usize = 136;
 const RC: [u64; 24] = [
@@ -124,22 +123,25 @@ fn chi(b: &[u64; 25]) -> [u64; 25] {
     ]
 }
 
+/// # Panics
+///
+/// Panics if internal Keccak lane indexing exceeds 25 (unreachable).
 fn round(a: &[u64; 25], rc: u64) -> [u64; 25] {
     let mut parity = [0u64; 5];
     let mut x: usize = 0;
     while x < 5 {
-        let v = u64_at(a, x)
-            ^ u64_at(a, x + 5)
-            ^ u64_at(a, x + 10)
-            ^ u64_at(a, x + 15)
-            ^ u64_at(a, x + 20);
+        let v = *a.get(x).expect("x < 5")
+            ^ *a.get(x + 5).expect("x + 5 < 25")
+            ^ *a.get(x + 10).expect("x + 10 < 25")
+            ^ *a.get(x + 15).expect("x + 15 < 25")
+            ^ *a.get(x + 20).expect("x + 20 < 25");
         *parity.get_mut(x).expect("x < 5") = v;
         x += 1;
     }
     let mut d = [0u64; 5];
     let mut x: usize = 0;
     while x < 5 {
-        let v = u64_at(&parity, (x + 4) % 5) ^ u64_at(&parity, (x + 1) % 5).rotate_left(1);
+        let v = *parity.get((x + 4) % 5).expect("mod 5 < 5") ^ (*parity.get((x + 1) % 5).expect("mod 5 < 5")).rotate_left(1);
         *d.get_mut(x).expect("x < 5") = v;
         x += 1;
     }
@@ -150,6 +152,9 @@ fn round(a: &[u64; 25], rc: u64) -> [u64; 25] {
     out
 }
 
+/// # Panics
+///
+/// Panics if internal Keccak round indexing exceeds 24 (unreachable).
 fn permute(state: &mut [u64; 25]) {
     #[cfg(feature = "simd")]
     if crate::backend::shake_permute(state) {
@@ -158,7 +163,7 @@ fn permute(state: &mut [u64; 25]) {
     {
         let mut i: usize = 0;
         while i < 24 {
-            *state = round(state, u64_at(&RC, i));
+            *state = round(state, *RC.get(i).expect("i < 24"));
             i += 1;
         }
     }
@@ -178,6 +183,9 @@ impl Sponge {
         }
     }
 
+    /// # Panics
+    ///
+    /// Panics if internal sponge indexing exceeds `data.len()` or rate bounds (unreachable).
     pub(crate) fn absorb(&mut self, data: &[u8]) {
         let mut i = 0;
         #[cfg(feature = "simd")]
@@ -223,7 +231,7 @@ impl Sponge {
             }
         }
         while i < data.len() {
-            let v = u64::from(byte_at(data, i)) << ((self.pos % 8) * 8);
+            let v = u64::from(data.get(i).copied().expect("i < data.len()")) << ((self.pos % 8) * 8);
             *self.lanes.get_mut(self.pos / 8).expect("pos < RATE") ^= v;
             self.pos += 1;
             if self.pos == RATE {
@@ -234,6 +242,9 @@ impl Sponge {
         }
     }
 
+    /// # Panics
+    ///
+    /// Panics if internal sponge lane indexing exceeds rate bounds (unreachable).
     pub(crate) fn finish(mut self, out: &mut [u8]) {
         let pad = 0x1fu64 << ((self.pos % 8) * 8);
         *self.lanes.get_mut(self.pos / 8).expect("pos < RATE") ^= pad;
@@ -246,8 +257,8 @@ impl Sponge {
                 permute(&mut self.lanes);
                 pos = 0;
             }
-            let b = (u64_at(&self.lanes, pos / 8) >> ((pos % 8) * 8)).to_le_bytes()[0];
-            set_byte(out, i, b);
+            let b = (*self.lanes.get(pos / 8).expect("pos < RATE") >> ((pos % 8) * 8)).to_le_bytes()[0];
+            *out.get_mut(i).expect("i < out.len()") = b;
             pos += 1;
             i += 1;
         }

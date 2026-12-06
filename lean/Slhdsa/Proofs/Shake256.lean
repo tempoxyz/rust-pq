@@ -135,14 +135,18 @@ private theorem squeeze_loop_spec (initial : Array U64 25#usize) (out : Slice U8
           simp [atEnd, endNe]; omega
       let* ⟨block, atPos, fits, next⟩ ← run
       step*
+      rw [slice_get_mut_usize_some buf idx valid]
+      simp only [core.option.Option.expect_mut, bind_ok]
+      step*
       refine ⟨by scalar_tac, by scalar_tac, by scalar_tac, ?_, by scalar_tac⟩
       have hb : b.bv = i6.bv.setWidth 8 := by
         rw [b_post]
         simp only [a2_post, List.getElem_map]
         rw [toLEBytes_getElem_zero]
-      have ho : out1 = buf.set idx b := Slice.ext _ _ (by rw [out1_post, Slice.set_val_eq])
+      have ho : buf.set_opt idx (some b) = buf.set idx b :=
+        Slice.ext _ _ (by rw [slice_set_opt_some_val, Slice.set_val_eq])
       rw [lane_of block s i2 (atPos.val / 8) s_post i2_post] at i3_post
-      show emits block out1 pos2.val i7.val = _
+      show emits block (buf.set_opt idx (some b)) pos2.val i7.val = _
       rw [ho, pos2_post, i7_post, ← acc]
       apply emit_step _ _ _ _ _ _ _ valid next
       simp only [Spec.Keccak.extractByte, words_at block (by scalar_tac : atPos.val / 8 < 25), hb,

@@ -134,7 +134,8 @@ private theorem pk_loop_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp :
       rw [try_from_u32_usize_ok i (by scalar_tac)]
       simp only [lift, bind_ok, result_expect_Ok]
       let* ⟨a1, ha1⟩ ← with_word2_spec
-      let* ⟨d, hidx⟩ ← u32_at_spec
+      step with slice_get_usize_spec (alloc.vec.Vec.deref digits) i (by simp [vec_deref_length]; omega) as ⟨o_d, ho_d⟩
+      step with option_expect_some_spec _ _ ho_d as ⟨d, hidx⟩
       let* ⟨v, hv⟩ ← chain_spec p hp a seed a1 0#u32 d (by simp)
       let* ⟨sig', hs⟩ ← extend_from_slice_u8_spec
       let* ⟨ i', he ⟩ ← Usize.add_spec
@@ -188,7 +189,8 @@ private theorem pk_loop_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp :
         rw [try_from_u32_usize_ok i (by scalar_tac)]
         simp only [lift, bind_ok, result_expect_Ok]
         let* ⟨addr, haddr⟩ ← with_word2_spec
-        let* ⟨d, hidx⟩ ← u32_at_spec
+        step with slice_get_usize_spec (alloc.vec.Vec.deref digits) i (by simp [vec_deref_length]; omega) as ⟨o_d, ho_d⟩
+        step with option_expect_some_spec _ _ ho_d as ⟨d, hidx⟩
         simp only [W_eq]
         let* ⟨last, hend⟩ ← U32.sub_spec
         have he : last.val = 15 := by scalar_tac

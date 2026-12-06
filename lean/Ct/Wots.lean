@@ -62,11 +62,11 @@ theorem base_2b_loop0_loop0_body (x x' : Slice U8) (b : U32) (input : Usize) (bi
   rintro ⟨a, c, d⟩ ⟨a', c', d'⟩ ⟨(rfl : a = a'), (rfl : c = c')⟩
   exact base_2b_loop0_loop0_body x x' b a c d d' h
 
-theorem base_2b_loop0_body (x x' : Slice U8) (b : U32) (n : Usize) (input : Usize) (bits : U32)
-    (t t' : U32) (out out' : alloc.vec.Vec U32) (i : Usize) (h : x.length = x'.length)
-    (ho : out.length = out'.length) :
-    Rel (util.base_2b_loop0.body x b n input bits t out i)
-      (util.base_2b_loop0.body x' b n input bits t' out' i)
+theorem base_2b_loop0_body (x x' : Slice U8) (b : U32) (n : Usize) (mask : U32)
+    (input : Usize) (bits : U32) (t t' : U32) (out out' : alloc.vec.Vec U32) (i : Usize)
+    (h : x.length = x'.length) (ho : out.length = out'.length) :
+    Rel (util.base_2b_loop0.body x b n mask input bits t out i)
+      (util.base_2b_loop0.body x' b n mask input bits t' out' i)
       (CFRel (fun p q => p.1 = q.1 ∧ p.2.1 = q.2.1 ∧ p.2.2.2.1.length = q.2.2.2.1.length ∧
           p.2.2.2.2 = q.2.2.2.2)
         (fun p q => p.length = q.length)) := by
@@ -75,22 +75,24 @@ theorem base_2b_loop0_body (x x' : Slice U8) (b : U32) (n : Usize) (input : Usiz
   all_goals (ct_facts; simp_all)
 
 @[ct_rel] theorem base_2b_loop0 (x x' : Slice U8) (b : U32) (n : Usize) (input : Usize)
-    (bits : U32) (t t' : U32) (out out' : alloc.vec.Vec U32) (i : Usize)
+    (bits : U32) (t t' : U32) (out out' : alloc.vec.Vec U32) (mask : U32) (i : Usize)
     (h : x.length = x'.length) (ho : out.length = out'.length) :
-    Rel (util.base_2b_loop0 x b n input bits t out i) (util.base_2b_loop0 x' b n input bits t' out' i)
+    Rel (util.base_2b_loop0 x b n input bits t out mask i)
+      (util.base_2b_loop0 x' b n input bits t' out' mask i)
       (fun p q => p.length = q.length) := by
   unfold util.base_2b_loop0
   refine Rel.loop (fun p q => p.1 = q.1 ∧ p.2.1 = q.2.1 ∧ p.2.2.2.1.length = q.2.2.2.1.length ∧
           p.2.2.2.2 = q.2.2.2.2) ?_ ⟨rfl, rfl, ho, rfl⟩
   rintro ⟨a, c, d, o, j⟩ ⟨a', c', d', o', j'⟩ ⟨(rfl : a = a'), (rfl : c = c'), hoo, (rfl : j = j')⟩
-  exact base_2b_loop0_body x x' b n a c d d' o o' j h hoo
+  exact base_2b_loop0_body x x' b n mask a c d d' o o' j h hoo
 
 /-- `base_2b`: the trace depends on the length of the input only (the values decide the digits,
 not the accesses). -/
 @[ct_rel] theorem base_2b (x x' : Slice U8) (b : U32) (n : Usize) (h : x.length = x'.length) :
     Rel (util.base_2b x b n) (util.base_2b x' b n) (fun p q => p.length = q.length) := by
   unfold util.base_2b
-  exact base_2b_loop0 x x' b n _ _ _ _ _ _ _ h rfl
+  ct_steps
+  all_goals (ct_facts; simp_all)
 
 /-- `bytes_eq`: compares via `ctutils::CtEq`; only whether the lengths agree can leak. -/
 @[ct_rel] theorem bytes_eq (x y x' y' : Slice U8) (hx : x.length = x'.length)

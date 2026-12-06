@@ -53,63 +53,90 @@ theorem signature_gather (sig : Slice U8) (pos : Nat) (src offsets : Reg) (mask 
   · rw [if_neg h]; change (if enabled mask j then _ else _) = _; rw [if_neg h]
 
 
-theorem signature_words (sig : Slice U8) (src offsets : Reg) (mask : U16) (limit : Usize)
-    (initial : Hash) (base : Fin 16 → Nat) (size : limit.val ≤ 8)
-    (ptr : 4*limit.val ≤ sig.length)
-    (safe : ∀ j, enabled mask j = true → (offsets j).toInt = (base j : Int) ∧ base j+4*limit.val ≤ sig.length) :
-    recover_loop5_loop1 src ⟨0#usize,limit⟩ sig Store.control initial mask offsets ⦃ hash =>
-      ∀ k < 8, ∀ j : Fin 16, hash.val[k]! j =
-        if k < limit.val ∧ enabled mask j then Spec.SHA256.word (bytes sig.val) (base j+4*k)
-        else initial.val[k]! j ⦄ := by
-  unfold recover_loop5_loop1
-  apply loop.spec_decr_nat (measure := fun p : core.ops.range.Range Usize × Hash => limit.val-p.1.start.val)
-    (inv := fun p => p.1.end = limit ∧ p.1.start.val ≤ limit.val ∧ ∀ k < 8, ∀ j : Fin 16,
-      p.2.val[k]! j = if k < p.1.start.val ∧ enabled mask j then Spec.SHA256.word (bytes sig.val) (base j+4*k)
-        else initial.val[k]! j)
-  · rintro ⟨it,h⟩ ⟨he,hi,prior⟩
-    simp only at he hi prior
-    unfold recover_loop5_loop1.body
-    by_cases live : it.start.val < limit.val
-    · step with core.iter.range.IteratorRange.next_Usize_some_spec it (by rwa [he]) as ⟨o,t,ho,hn,he'⟩
-      simp only [ho,WotsRust.core.slice.Slice.as_ptr,ChainWideRust.core.slice.Slice.as_ptr,bind_ok]
-      step as ⟨pos,hpos⟩
-      have off : pos.val = 4*it.start.val := by scalar_tac
-      have alloc : sig.val.flatMap ChainWideRust.MemoryElement.encode = sig.val := by
-        change sig.val.flatMap (fun v => [v]) = _; simp
-      have bound : pos.val ≤ sig.val.length := by change pos.val ≤ sig.length; omega
-      simp only [WotsRust.core.ptr.const_ptr.RawPtrConstT.add,ChainWideRust.core.ptr.const_ptr.RawPtrConstT.add,
-        alloc,show ChainWideRust.MemoryElement.width U8 = 1 by rfl,Nat.mul_one,Nat.zero_add,if_pos bound,bind_ok,
-        WotsRust.core.ptr.const_ptr.RawPtrConstT.cast,GatherRust.core.ptr.const_ptr.RawPtrConstT.cast]
-      have valid (j) (hj : enabled mask j = true) :
-          (offsets j).toInt = (base j : Int) ∧ base j + pos.val + 4 ≤ sig.length := by
-        obtain ⟨eq,room⟩ := safe j hj; exact ⟨eq,by omega⟩
-      step with signature_gather sig pos.val src offsets mask base valid as ⟨read,hread⟩
-      step as ⟨old,hold⟩
-      step with Store.shuffle read as ⟨swapped,hs⟩
+theorem signature_words (sig : Slice U8) (src offsets : Reg) (mask : U16) (s2 : Slice Reg)
+    (base : Fin 16 → Nat) (size : s2.length ≤ 8)
+    (ptr : 4*s2.length ≤ sig.length)
+    (safe : ∀ j, enabled mask j = true → (offsets j).toInt = (base j : Int) ∧ base j+4*s2.length ≤ sig.length) :
+    recover_loop4_loop1 src ⟨s2, 0⟩ (fun im => im) sig Store.control mask offsets 0#usize ⦃ im back =>
+      (back im).slice.length = s2.length ∧
+      ∀ k < s2.length, ∀ j : Fin 16, (back im).slice.val[k]! j =
+        if enabled mask j then Spec.SHA256.word (bytes sig.val) (base j+4*k)
+        else s2.val[k]! j ⦄ := by
+  unfold recover_loop4_loop1
+  apply loop.spec_decr_nat
+    (measure := fun p : core.slice.iter.IterMut Reg × (core.slice.iter.IterMut Reg → core.slice.iter.IterMut Reg) × Usize =>
+      s2.length - p.1.i)
+    (inv := fun p => p.1.slice = s2 ∧ p.1.i ≤ s2.length ∧ p.2.2.val = 4 * p.1.i ∧
+      ∀ fin : core.slice.iter.IterMut Reg, fin.slice.length = s2.length →
+        (p.2.1 fin).slice.length = s2.length ∧
+        ∀ k < s2.length, ∀ j : Fin 16, (p.2.1 fin).slice.val[k]! j =
+          if k < p.1.i then
+            if enabled mask j then Spec.SHA256.word (bytes sig.val) (base j + 4 * k)
+            else s2.val[k]! j
+          else fin.slice.val[k]! j)
+  · rintro ⟨it, back, pos⟩ ⟨hs, hi, hpos, hback⟩
+    simp only at hs hi hpos hback
+    unfold recover_loop4_loop1.body
+    step with core.slice.iter.IteratorIterMut.next.spec it as ⟨o, it1, nb, hs1, hnb_none, ho⟩
+    cases o with
+    | none =>
+      obtain ⟨hge, hi1⟩ := ho
+      simp only [step_simps, hnb_none]
+      have hdone : it.i = s2.length := by rw [hs] at hge; omega
+      obtain ⟨hl, hk⟩ := hback it1 (by simp [Slice.length, hs1, hs])
+      refine ⟨hl, fun k hkl j => ?_⟩
+      simpa only [hdone, if_pos hkl] using hk k hkl j
+    | some slot =>
+      obtain ⟨hlt, hslot, hi1, hnb_some⟩ := ho
+      rw [hs] at hlt hslot
+      have hpos_le : pos.val ≤ sig.val.length := by simp only [Slice.length] at ptr hlt; omega
+      have hflat : List.flatMap ChainWideRust.MemoryElement.encode sig.val = sig.val := by
+        simp [ChainWideRust.MemoryElement.encode]
+      simp only [WotsRust.core.slice.Slice.as_ptr, ChainWideRust.core.slice.Slice.as_ptr,
+        WotsRust.core.ptr.const_ptr.RawPtrConstT.add, ChainWideRust.core.ptr.const_ptr.RawPtrConstT.add,
+        WotsRust.core.ptr.const_ptr.RawPtrConstT.cast, ChainWideRust.core.ptr.const_ptr.RawPtrConstT.cast,
+        GatherRust.core.ptr.const_ptr.RawPtrConstT.cast, ChainWideRust.MemoryElement.width, hflat,
+        Nat.zero_add, Nat.mul_one, hpos_le, ↓reduceIte, bind_ok]
+      have valid : ∀ j, enabled mask j = true → (offsets j).toInt = (base j : Int) ∧ base j + pos.val + 4 ≤ sig.length :=
+        fun j e => by obtain ⟨o, b⟩ := safe j e; exact ⟨o, by omega⟩
+      step with signature_gather sig pos.val src offsets mask base valid as ⟨loaded, hload⟩
+      step with Store.shuffle loaded as ⟨swapped, hswap⟩
       simp only [WotsRust.core.core_arch.x86.avx512f._mm512_mask_mov_epi32,
-        ChainVectorRust.core.core_arch.x86.avx512f._mm512_mask_mov_epi32,bind_ok]
-      step as ⟨result,hr⟩
-      refine ⟨he'.trans he,by omega,?_,by omega⟩
-      intro k hk j
-      rw [hr,Array.set_val_eq]
-      by_cases same : it.start.val=k
-      · subst k; rw [Avx2.setSame _ _ _ (by simp; omega)]
-        change (if enabled mask j then swapped j else old j) = _
-        by_cases active : enabled mask j = true
-        · rw [if_pos active,hs,hread,if_pos active,Digest.big_after_little _ _ (valid j active).2,
-            if_pos ⟨by omega,active⟩,off]
-        · rw [if_neg active,hold,← getElem!_pos,prior _ (by omega),if_neg (by simp),if_neg (fun h => active h.2)]
-      · rw [Avx2.setOther _ _ _ _ same,prior k hk]
-        have eq : k < t.start.val ↔ k < it.start.val := by omega
-        simp only [eq]
-    · step with core.iter.range.IteratorRange.next_Usize_none_spec it (by rw [he]; omega) as ⟨o,t,ho,_⟩
-      simp only [ho,step_simps]
-      simpa only [show it.start.val=limit.val by omega] using prior
-  · simp
+        ChainVectorRust.core.core_arch.x86.avx512f._mm512_mask_mov_epi32, bind_ok]
+      have hpos_fit : pos.val + 4 ≤ Usize.max := by scalar_tac
+      step with Usize.add_spec (x := pos) (y := 4#usize) hpos_fit as ⟨pos1, hpos1⟩
+      refine ⟨hs1.trans hs, by omega, by omega, ?_, by omega⟩
+      intro fin hfin
+      have hfin' : ∀ x, (nb fin (some x)).slice.length = s2.length := fun x => by
+        rw [hnb_some]; simpa [Slice.length, Slice.setAtNat] using hfin
+      obtain ⟨hl, hk⟩ := hback _ (hfin' _)
+      refine ⟨hl, fun k hkl j => ?_⟩
+      rw [hk k hkl j]
+      by_cases hlt_i : k < it.i
+      · have hlt1 : k < it1.i := by omega
+        simp only [hlt_i, hlt1, ↓reduceIte]
+      · rw [if_neg hlt_i, hnb_some]
+        by_cases heq_i : k = it.i
+        · subst k
+          have hlt1 : it.i < it1.i := by omega
+          rw [if_pos hlt1]
+          have hfin_lt : it.i < fin.slice.val.length := by simp only [Slice.length] at hfin hlt; omega
+          simp only [Slice.setAtNat, Slice.from_val, List.getElem!_eq_getElem?_getD]
+          rw [List.getElem?_set_self hfin_lt, Option.getD_some]
+          by_cases e : enabled mask j = true
+          · have e' : mask.bv.getLsbD j.val = true := e
+            simp only [enabled, e', ↓reduceIte, hswap, hload, hpos]
+            exact Digest.big_after_little _ _ (by rw [← hpos]; exact (valid j e).2)
+          · have e' : mask.bv.getLsbD j.val = false := by revert e; unfold enabled; cases mask.bv.getLsbD j.val <;> simp
+            simp only [enabled, e', Bool.false_eq_true, ↓reduceIte, hslot, List.getElem!_eq_getElem?_getD]
+        · have hlt1 : ¬ k < it1.i := by omega
+          rw [if_neg hlt1]
+          simp only [Slice.setAtNat, Slice.from_val, List.getElem!_eq_getElem?_getD]
+          rw [List.getElem?_set_ne (show it.i ≠ k by omega)]
+  · refine ⟨rfl, Nat.zero_le _, by simp, fun fin hfin => ⟨hfin, fun k hkl j => by simp⟩⟩
 
-/-- Charon emits separate copies when the outer loop begins with no active lanes. -/
-theorem refill_empty_branch : recover_loop5_loop6 = recover_loop5_loop0 := rfl
+theorem refill_empty_branch : recover_loop4_loop6 = recover_loop4_loop0 := rfl
 
-theorem gather_empty_branch : recover_loop5_loop7 = recover_loop5_loop1 := rfl
+theorem gather_empty_branch : recover_loop4_loop7 = recover_loop4_loop1 := rfl
 
 end slhdsa.X86.Wots

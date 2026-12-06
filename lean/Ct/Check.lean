@@ -106,6 +106,8 @@ def nonLeaking : List Name := [
   ``Aeneas.Std.core.num.Usize.div_ceil,
   ``Aeneas.Std.core.convert.num.FromU64U8.from, ``Aeneas.Std.core.convert.num.FromU32U8.from,
   ``Aeneas.Std.core.num.U32.to_be_bytes,
+  ``Aeneas.Std.core.marker.CopyU32,
+  ``Aeneas.Std.Array.Insts.CoreMarkerCopy,
   ``Aeneas.Std.core.num.U64.to_be_bytes,
   -- [api-hardening] Narrowing as `T::try_from(x).unwrap_or(T::MAX)`: a comparison with the
   -- target's maximum and a select, pure and total (no `Result` failure reaches the monad). As

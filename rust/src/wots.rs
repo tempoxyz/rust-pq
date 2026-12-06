@@ -8,7 +8,7 @@ use alloc::vec::Vec;
 use crate::address::{Adrs, WOTS_PK, WOTS_PRF};
 use crate::hash::{chain_blocks, short_block, thash_values, Seed};
 use crate::params::{LEN2, LEN_MAX, LG_W, W};
-use crate::util::{base_2b, block, bytes_at, u32_at};
+use crate::util::{base_2b, block};
 
 /// The `len` base-w digits signed by WOTS+: the message digits followed by
 /// the checksum digits (Algorithm 7, lines 1–7).
@@ -22,7 +22,7 @@ pub fn wots_digits<const N: usize>(m: &[u8; N]) -> Vec<u32> {
     let mut csum: u32 = 0;
     let mut i = 0;
     while i < len1 {
-        csum = csum.checked_add((W - 1).checked_sub(u32_at(&msg, i)).expect("base-w digits are below W")).expect("WOTS+ checksum fits in u32");
+        csum = csum.checked_add((W - 1).checked_sub(*msg.get(i).expect("i < len1 == msg.len()")).expect("base-w digits are below W")).expect("WOTS+ checksum fits in u32");
         i += 1;
     }
     csum <<= 4;
@@ -38,6 +38,10 @@ pub fn wots_digits<const N: usize>(m: &[u8; N]) -> Vec<u32> {
 /// [`chain_blocks`] on the `PRF` blocks. A `PRF` block and the chain block
 /// for the same chain differ only in the address type (byte 9), which is
 /// then switched.
+///
+/// # Panics
+///
+/// Panics if internal WOTS chain index overflows `u32` (unreachable for FIPS 205).
 fn sk_blocks<const N: usize>(sk_seed: &[u8; N], seed: &Seed<N>, adrs: Adrs) -> [[u8; 64]; LEN_MAX] {
     let len = 2 * N + LEN2;
     let sk_adrs = adrs.with_type(WOTS_PRF).with_keypair(adrs.keypair);
@@ -101,8 +105,11 @@ pub fn wots_sign<const N: usize>(m: &[u8; N], sk_seed: &[u8; N], seed: &Seed<N>,
 
 // The chain value in block `i` (its `n` bytes from byte 22), appended to
 // `sig`. (A helper: Aeneas fails on `get` matched inside the loop.)
+/// # Panics
+///
+/// Panics if `i >= blocks.len()` or `22 + N > 64`.
 fn push_chain_value<const N: usize>(sig: &mut Vec<u8>, blocks: &[[u8; 64]], i: usize) {
-    sig.extend_from_slice(bytes_at(blocks.get(i).expect("i < len <= LEN_MAX"), 22, N));
+    sig.extend_from_slice(blocks.get(i).expect("i < len <= LEN_MAX").get(22..22 + N).expect("22 + N <= 64"));
 }
 
 /// Algorithm 8, `wots_pkFromSig`. `sig` holds `len` blocks of `n` bytes.

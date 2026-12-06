@@ -8,7 +8,7 @@ theorem block_reject {N : Usize} (sig : Slice U8) (i : Usize)
     (room : (i.val+1)*N.val ≤ Usize.max) (truncated : sig.length < (i.val+1)*N.val) :
     util.block N sig i = fail .panic := by
   rw [Nat.add_mul,Nat.one_mul] at room truncated
-  unfold util.block util.array_at
+  unfold util.block
   obtain ⟨lo, hlo, hlov⟩ := spec_imp_exists (Usize.mul_spec (x := i) (y := N) (by omega))
   obtain ⟨hi, hhi, hhiv⟩ := spec_imp_exists (Usize.add_spec (x := lo) (y := N) (by omega))
   have bad : ¬(lo ≤ hi ∧ hi.val ≤ sig.length) := by intro ⟨_, h⟩; omega
@@ -35,7 +35,8 @@ private theorem reject_loop {N : Usize} (p : slhdsa.params.Params) (hp : PN p N)
       rw [try_from_u32_usize_ok _ (by scalar_tac)]
       simp only [bind_ok, result_expect_Ok]
       let* ⟨addr,_⟩ ← with_word2_spec
-      let* ⟨d,hidx⟩ ← u32_at_spec
+      step with slice_get_usize_spec ds.deref i (by simp [Slice.length, vec_deref_length]; omega) as ⟨od, hod⟩
+      step with option_expect_some_spec _ _ hod as ⟨d, hidx⟩
       simp only [W_eq]
       let* ⟨last,hend⟩ ← U32.sub_spec
       have dvalid : d.val ≤ last.val := by

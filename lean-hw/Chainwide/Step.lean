@@ -52,11 +52,11 @@ set_option maxRecDepth 12000 in
 theorem step_eq (N : Usize) (e : Slice U32) (iv : Array Reg 8#usize) (off : Usize) (b : Rows) (ends : Reg)
     (orig : U16) (fixed half : Reg) (pre : Array Reg 8#usize) (counter : Reg) (active : U16)
     (saved : Array Reg 8#usize) (words : Array Reg 16#usize) :
-    chains_loop0_loop1.body N e iv off b ends orig fixed half pre counter active saved words = (do
+    chains_loop0_loop0.body N e iv off b ends orig fixed half pre counter active saved words = (do
       let w ← chain_address words fixed counter half
       let hash ← PlatformRust.sha256.x86.avx512.compress iv pre w
       finishStep N e off b ends orig half counter active saved w hash) := by
-  unfold chains_loop0_loop1.body PlatformRust.sha256.x86.avx512.compress
+  unfold chains_loop0_loop0.body PlatformRust.sha256.x86.avx512.compress
   apply bind_congr
   intro w
   iterate 60
@@ -71,7 +71,7 @@ theorem step_eq (N : Usize) (e : Slice U32) (iv : Array Reg 8#usize) (off : Usiz
 
 /-- The two copies introduced by extraction for the short-batch feature branch
 execute the same inner loop. -/
-theorem same_step : @chains_loop0_loop3.body = @chains_loop0_loop1.body := rfl
+theorem same_step : @chains_loop0_loop1.body = @chains_loop0_loop0.body := rfl
 
 theorem compression_step_spec (N : Usize) (endsSlice : Slice U32) (iv : Array Reg 8#usize)
     (off : Usize) (batch : Rows) (ends : Reg) (orig : U16) (fixed : Reg) (pre : Array Reg 8#usize)
@@ -84,7 +84,7 @@ theorem compression_step_spec (N : Usize) (endsSlice : Slice U32) (iv : Array Re
       (∀ k, k < 16 → ∀ j, w.val[k]! j = Spec.SHA256.word (blocks j) (4*k)) →
       (∀ j, stateWords (laneState h j) = Spec.SHA256.compress (stateWords (laneState iv j)) (blocks j)) →
       finishStep N endsSlice off batch ends orig (fun _ => 0xffff) counter active saved w h ⦃ x => P x ⦄) :
-    chains_loop0_loop1.body N endsSlice iv off batch ends orig fixed (fun _ => 0xffff) pre counter active saved words
+    chains_loop0_loop0.body N endsSlice iv off batch ends orig fixed (fun _ => 0xffff) pre counter active saved words
       ⦃ x => P x ⦄ := by
   rw [step_eq]
   apply WP.spec_bind (address_spec words fixed counter)

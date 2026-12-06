@@ -76,9 +76,10 @@ theorem wots_digits_loop_spec (len1 : Usize) (msg : alloc.vec.Vec U32) (csum : U
     · have hil : i.val < msg.val.length := by scalar_tac
       have hd : (msg.val[i.val]).val < 16 := hdig _ (List.getElem_mem hil)
       let* ⟨ i1, i1_post, i1_post1 ⟩ ← U32.sub_spec
-      let* ⟨ i2, i2_post ⟩ ← u32_at_spec
+      step with slice_get_usize_spec (alloc.vec.Vec.deref msg) i (by simp [vec_deref_length]; scalar_tac) as ⟨o_u, ho_u⟩
+      step with option_expect_some_spec _ _ ho_u as ⟨i2, i2_post⟩
+      simp only [vec_deref_val] at i2_post
       step as ⟨ o1, r1, ho1, hr1 ⟩
-      · rw [i1_post, i2_post]; simp [W_eq]; omega
       step as ⟨ i3, i3_post ⟩
       have hi3v : i3.val = 15 - i2.val := by simp [i3_post, hr1, i1_post, W_eq]
       have hi3 : csum.val + i3.val ≤ U32.max := by scalar_tac
@@ -489,14 +490,17 @@ theorem push_chain_value_spec (N : Usize) (hN : N.val ≤ 32) (sig : alloc.vec.V
       bytes r.val = bytes sig.val ++ blkVal N.val (blocks.val[i.val]!) ∧ r.length = sig.length + N.val ⦄ := by
   unfold wots.push_chain_value
   have hi' : i.val < blocks.val.length := by simpa [Slice.length] using hi
-  simp only [core.slice.Slice.get, core.slice.index.Usize.get,
-    Slice.getElem?_Usize_eq, List.getElem?_eq_getElem hi', core.option.Option.expect, Result.ofOption, bind_ok]
-  step as ⟨ b, b_post ⟩
-  let* ⟨ s1, s1_post ⟩ ← bytes_at_spec
-  have hl : s1.val.length = N.val := by simp [s1_post, List.slice, b_post]; omega
+  step with slice_get_usize_spec blocks i hi as ⟨ o, ho ⟩
+  step with option_expect_some_spec _ _ ho as ⟨ a, ha ⟩
+  step as ⟨ s, s_post ⟩
+  step as ⟨ i1, i1_post ⟩
+  step with slice_get_range_spec s 22#usize i1 (by rw [UScalar.le_equiv, i1_post]; simp)
+    (by simp [Slice.length, s_post, i1_post]; omega) as ⟨ o1, ho1 ⟩
+  step with option_expect_slice_spec _ _ ho1 as ⟨ s1, s1_post, _ ⟩
+  have hl : s1.val.length = N.val := by simp [s1_post, Slice.from_val, List.slice, s_post, i1_post]; omega
   let* ⟨ r, r_post ⟩ ← extend_u8_spec
   refine ⟨?_, ?_⟩
-  · rw [r_post, bytes_append, s1_post, b_post, ← getElem!_eq _ _ hi']
+  · rw [r_post, bytes_append, s1_post, Slice.from_val, s_post, ha, i1_post, ← getElem!_eq _ _ hi']
     simp [blkVal, List.slice, bytes]
   · simp only [alloc.vec.Vec.length, r_post, List.length_append, hl]
 

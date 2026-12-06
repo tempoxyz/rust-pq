@@ -3,7 +3,6 @@ import Integration.SlhDsaShakePermutationSkCost
 namespace Reduction.ShakePermutation.SkCost
 open Classical MLink SLHDSA SLHDSA.Security OracleComp OracleSpec PQ.Interactive Quantum Resources2 Open QMsg ShakeApi
 open scoped Kronecker
-set_option maxHeartbeats 2000000
 set_option maxRecDepth 8192
 variable (S : Sha2Set) (N : ℕ) (base : Xof S)
 local notation "P₀" => ShakeApi.primitives S base

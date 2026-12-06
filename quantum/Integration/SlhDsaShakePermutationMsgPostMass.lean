@@ -6,7 +6,6 @@ open Classical MLink SLHDSA SetOracle ENNReal OracleComp Quantum PQ.Interactive
 open scoped Kronecker ComplexOrder
 noncomputable section
 set_option maxRecDepth 8192
-set_option maxHeartbeats 1800000
 attribute [local instance] singletonFintype
 variable (S : Sha2Set) (π : Permutation) (bs : List Rate) (r : S.Node) (x : S.Node → Words)
 variable {E : Type} [Fintype E] [DecidableEq E]

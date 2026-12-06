@@ -8,7 +8,6 @@ open SetOracle (uniformMean)
 open ShakePermutation.Classic (mean_comm mean_mono mean_add avg_const)
 open scoped ComplexOrder Kronecker
 set_option maxRecDepth 10000
-set_option maxHeartbeats 1500000
 
 /-- Discarding the log of deterministic oracle reads recovers the same
 closed quantum program as answering those reads without recording them. -/

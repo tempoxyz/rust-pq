@@ -386,7 +386,6 @@ theorem qToTcr_targets_of {n : ℕ} (Q : QForger W (internalAlg vp prims optRand
       (qToTcr Q).choose).run .initial), z.2.challenges.length ≤ n :=
   fun pk ↦ h (Lazy.bOpenPreS Q.toClassical) pk
 
-set_option maxHeartbeats 4000000 in
 theorem qbTcrS_choose_of (Q : QForger W (internalAlg vp prims optRand pkSeedDist))
     (h : ∀ pk, (simulateQ (SM_DT_TCR_oracles (tcrProblem vp prims pkSeedDist) pk)
       (Lazy.bTcrS Q.toClassical).choose).run ([], []) =
@@ -396,7 +395,6 @@ theorem qbTcrS_choose_of (Q : QForger W (internalAlg vp prims optRand pkSeedDist
     (fun tbl => (tbl, (honestCalls tbl pk, []))) <$> Lazy.sparseTable vp prims :=
   h
 
-set_option maxHeartbeats 4000000 in
 theorem qrUd_challenges_of {n : ℕ} (Q : QForger W (internalAlg vp prims optRand pkSeedDist))
     (h : ∀ (W' : WotsGame.Adversary prims) world pk, ∀ z ∈ support ((simulateQ
       (SM_DT_UD_oracles world (wotsUdProblem vp prims pkSeedDist) pk)

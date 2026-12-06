@@ -37,7 +37,6 @@ private theorem collectLosses (key msg itsr dspr fors one two len k ud pre chain
       (key + dspr + 3 * fors + one + ud + pre + chain) + (msg + itsr + two + len + k) := by
   ac_rfl
 
-set_option maxHeartbeats 1600000 in
 theorem wide_suf_partial (hw : S.vp.params.n ≠ 16) (c : Caps) (q qs : ℕ)
     (hq : ∀ pk, CountBound isPort (F.main pk) q) (hs : ∀ pk, CountBound isSign (F.main pk) qs)
     (hc : ∀ pk, AllQueries (capIdx c) (capOut c) (F.main pk)) :
@@ -89,7 +88,6 @@ private theorem collectForsAndKey (key msg itsr dspr fors one two len k ud pre c
       (key + dspr + 3 * fors) + ((msg + itsr + two + len + k) + one + ud + pre + chain) := by
   ac_rfl
 
-set_option maxHeartbeats 1600000 in
 /-- The address PRF and both FORS terms can be discharged for every set,
 including SHA2-128s and SHA2-128f. -/
 theorem suf_fors_key_partial (c : Caps) (q qs : ℕ)

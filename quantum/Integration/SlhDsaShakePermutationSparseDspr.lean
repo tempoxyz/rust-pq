@@ -6,7 +6,6 @@ open SetOracle Classical PQ.Interactive PQ.QROM Quantum ENNReal MLink SLHDSA Ora
 noncomputable section
 set_option maxRecDepth 12000
 set_option exponentiation.threshold 2048
-set_option maxHeartbeats 1800000
 variable (S : Sha2Set) (seeds : ProbComp S.Node) {E : Type} [Fintype E] [DecidableEq E]
 abbrev DBase := SM_DT_DSPR_SourceFinalValidity.Problem.standalone (Fors.Base S seeds).th (openPreTargets S.vp)
 variable (A : QDsprFV_Adversary (Fors.Work (E := E)) (DBase S seeds))

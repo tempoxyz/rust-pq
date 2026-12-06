@@ -6,7 +6,6 @@ namespace Reduction.ShakePermutation.SparsePort.Select
 open Classical MLink OracleComp OracleSpec SLHDSA TweakableHash PQ.Interactive SetOracle Phase
 noncomputable section
 set_option maxRecDepth 8192
-set_option maxHeartbeats 1200000
 
 variable (S : Sha2Set) (ar : ℕ)
 abbrev M := Arity.Msg S ar

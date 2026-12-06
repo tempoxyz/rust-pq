@@ -21,7 +21,6 @@ def queryBits (profile : ShakeProfile) : ℕ :=
   | _ => 0  -- excluded by profile.shakeFamily
 
 set_option maxRecDepth 100000
-set_option maxHeartbeats 50000000
 
 private theorem half_certificate (profile : ShakeProfile) :
     profile.boundEvaluator (2^(queryBits profile)) (2^64) < 1/2 := by

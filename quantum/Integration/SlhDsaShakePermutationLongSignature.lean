@@ -5,7 +5,6 @@ namespace Reduction.ShakePermutation.Long
 open Classical MLink SLHDSA SLHDSA.Security OracleComp OracleSpec PQ.Interactive Quantum ENNReal SetOracle
 set_option exponentiation.threshold 2048
 set_option maxRecDepth 12000
-set_option maxHeartbeats 1600000
 variable (S : Sha2Set) (rand : S.Node → S.Node → ProbComp S.Node) (seeds : ProbComp S.Node)
     {E : Type} [Fintype E] [DecidableEq E] (F : PortForger Port Words E)
 

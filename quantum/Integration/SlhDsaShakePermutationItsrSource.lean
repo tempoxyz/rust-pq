@@ -6,7 +6,6 @@ namespace Reduction.ShakePermutation.ItsrCost
 open ShakeApi MLink OracleComp OracleSpec SLHDSA SLHDSA.Security ENNReal PQ.Interactive PQ.QROM Quantum
 open scoped ComplexOrder Kronecker
 
-set_option maxHeartbeats 2000000
 set_option maxRecDepth 12000
 variable (S : Sha2Set) {E : Type} [Fintype E] [DecidableEq E] (N : ℕ)
   (optRand₀ : S.Node → S.Node → ProbComp S.Node) (pkSeedDist₀ : ProbComp S.Node)

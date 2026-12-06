@@ -7,7 +7,6 @@ open Compression.Recording Classical
 open Compression.MessageHash (Mask Masked)
 open scoped ComplexOrder ENNReal
 set_option maxRecDepth 8192
-set_option maxHeartbeats 1000000
 
 def project (S : Sha2Set) (m : Finset (Fin S.vp.params.k)) (d : Bytes S.vp.params.m) : Masked S m :=
   ((coveringDigest S.vp d).1,fun i => (coveringDigest S.vp d).2 i)

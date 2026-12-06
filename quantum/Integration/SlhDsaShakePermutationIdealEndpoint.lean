@@ -9,7 +9,6 @@ namespace Reduction.ShakePermutation.IdealDriver
 open MLink SLHDSA SLHDSA.Security Quantum OracleSpec OracleComp PQ.Interactive Fix Fix.Machine
 open RoundPort Player ShakeXof Classical ENNReal
 open scoped ComplexOrder
-set_option maxHeartbeats 3600000
 set_option maxRecDepth 8192
 
 variable (S : Sha2Set) {T N : ℕ} (cap : Completion.blockCap N ≤ T)

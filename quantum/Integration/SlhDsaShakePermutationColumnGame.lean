@@ -6,7 +6,6 @@ namespace Reduction.ShakePermutation.Program
 open Classical Quantum PQ.Interactive PQ.QROM ENNReal
 open scoped Kronecker ComplexOrder
 set_option maxRecDepth 8192
-set_option maxHeartbeats 1200000
 set_option allowUnsafeReducibility true in
 attribute [local irreducible] changed oracle owner
 variable {I J E : Type} [Fintype I] [Nonempty I] [DecidableEq I] [Fintype E] [DecidableEq E]

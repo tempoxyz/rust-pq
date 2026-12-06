@@ -6,7 +6,6 @@ reduction for the actual two-way shared permutation experiment. -/
 namespace Reduction.ShakePermutation.SkCost
 open Classical MLink SLHDSA SLHDSA.Security Quantum OracleComp OracleSpec PQ.Interactive PQ.QROM QMsg ENNReal SetOracle
 set_option maxRecDepth 8192
-set_option maxHeartbeats 2000000
 set_option allowUnsafeReducibility true in
 attribute [local reducible] ShakeSecurity.primitives
 variable (S : Sha2Set) (rand : S.Node → S.Node → ProbComp S.Node) (seeds : ProbComp S.Node)

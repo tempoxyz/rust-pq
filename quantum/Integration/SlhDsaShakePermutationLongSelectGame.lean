@@ -5,7 +5,6 @@ namespace Reduction.ShakePermutation.Long.SelectTrace
 open Classical Classic SparsePort OracleSpec OracleComp SLHDSA MLink TweakableHash PQ.Interactive Quantum SetOracle ENNReal PermutationConditioning
 noncomputable section
 set_option maxRecDepth 8192
-set_option maxHeartbeats 1600000
 local instance extFT {B : Type} [Fintype B] [DecidableEq B] (t : EdgeTrace B) : Fintype (Extensions t) := inferInstance
 variable (S : Sha2Set) (ar : ℕ) (seeds : ProbComp S.Node) {E : Type} [Fintype E] [DecidableEq E]
 variable (A : QSM_DT_TCR_Adversary (ArityGame.Work E) (ArityGame.Base S ar seeds))

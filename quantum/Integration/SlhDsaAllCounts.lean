@@ -385,19 +385,15 @@ theorem first_phase_qrPre_state :
 theorem first_phase_qrPre :
     HEq (qrPre Q).choose (rPre pkSeedDist (Lazy.bWotsS Q.toClassical)).choose := HEq.rfl
 
-set_option maxHeartbeats 4000000 in
 theorem first_phase_qToTcr_state :
     (qToTcr Q).State = (toTcr (Lazy.bOpenPreS Q.toClassical)).State := rfl
 
-set_option maxHeartbeats 4000000 in
 theorem first_phase_qToTcr :
     HEq (qToTcr Q).choose (toTcr (Lazy.bOpenPreS Q.toClassical)).choose := HEq.rfl
 
-set_option maxHeartbeats 4000000 in
 theorem first_phase_qToDspr_state :
     (qToDspr Q).State = (toDspr (Lazy.bOpenPreS Q.toClassical)).State := rfl
 
-set_option maxHeartbeats 4000000 in
 theorem first_phase_qToDspr :
     HEq (qToDspr Q).choose (toDspr (Lazy.bOpenPreS Q.toClassical)).choose := HEq.rfl
 

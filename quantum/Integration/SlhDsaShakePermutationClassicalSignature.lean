@@ -9,7 +9,6 @@ open SetOracle (uniformMean)
 open scoped ENNReal Classical
 noncomputable section
 set_option maxRecDepth 8192
-set_option maxHeartbeats 2000000
 set_option exponentiation.threshold 2048
 
 private theorem rotate {A B C : Type} [Fintype A] [Fintype B] [Fintype C] (f : A → B → C → ℝ≥0∞) :

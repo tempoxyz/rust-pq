@@ -9,7 +9,6 @@ open MLink Ideal Ideal.HP OracleComp OracleSpec ENNReal TweakableHash SLHDSA PQ.
 open HiddenWeight
 open scoped Classical ComplexOrder
 set_option maxRecDepth 12000
-set_option maxHeartbeats 700000
 local notation "Joint" => hS St Blk + tS St Blk
 abbrev Pub := CF St Blk
 abbrev Row := Blk → St

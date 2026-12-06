@@ -6,7 +6,6 @@ namespace Reduction.ShakePermutation.Long.BankRun
 open Classical Tails MLink Quantum OracleSpec ENNReal SetOracle ItsrLabel
 noncomputable section
 set_option maxRecDepth 11000
-set_option maxHeartbeats 1400000
 set_option exponentiation.threshold 2048
 set_option allowUnsafeReducibility true in
 attribute [local irreducible] Graph.support badLeft badRight uniformMean Fintype.card

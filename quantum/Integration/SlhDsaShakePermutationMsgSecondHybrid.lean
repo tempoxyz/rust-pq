@@ -5,7 +5,6 @@ open Classical MLink SLHDSA SLHDSA.Security OracleSpec OracleComp PQ.Interactive
 set_option allowUnsafeReducibility true in
 attribute [local reducible] ShakeSecurity.primitives
 set_option maxRecDepth 8192
-set_option maxHeartbeats 1600000
 variable (S : Sha2Set) (rand : S.Node → S.Node → ProbComp S.Node) (seeds : ProbComp S.Node)
     {E : Type} [Fintype E] [DecidableEq E] (F : PortForger Port Words E)
 local notation "N" => ShakeApi.rawCap S 67 65536

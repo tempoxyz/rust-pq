@@ -8,7 +8,6 @@ namespace Reduction.Compression.Wots256
 open Ideal Ideal.HP Ideal.Realize Ideal.Realize.Wots Open MLink SLHDSA SLHDSA.Security TweakableHash OracleComp OracleSpec PQ.Interactive Quantum ENNReal
 attribute [local irreducible] wotsInsts wotsChainTargets wotsStepTargetsT wotsStepTargets Lazy.sparseTable Lazy.structSecIdx
 set_option maxRecDepth 1500
-set_option maxHeartbeats 450000
 attribute [local irreducible] prePhase1 udPhase1 wotsTcrPhase1 simPhase1 WotsGame.simChoose
 section
 variable {v : ValidatedParams} (base : Primitives v.params)

@@ -95,7 +95,6 @@ theorem fixedParent_reads {L : ℕ} (a : Rate) (c y : Capacity) (p : Path L) (h 
   simp [Function.Involutive.toPerm, mark]
 
 set_option maxRecDepth 8192
-set_option maxHeartbeats 800000
 noncomputable local instance (L : ℕ) : Fintype (Cells L) := by
   classical
   letI : Fintype (Capacity ⊕ Path L) := inferInstance

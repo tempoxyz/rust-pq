@@ -4,7 +4,6 @@ import Ideal.Realize.TcrCount
 namespace Reduction.Compression.ShortBlocks
 open Ideal Ideal.HP Ideal.Realize MLink SLHDSA SLHDSA.Security TweakableHash OracleComp OracleSpec Reduction.Open Wots256
 attribute [local irreducible] tcrTargets arityTargets wotsInsts Lazy.sparseTable Lazy.structSecIdx
-set_option maxHeartbeats 500000
 
 private theorem raw {v : ValidatedParams} (p : Primitives v.params)
     [SampleableType p.SkSeed] [SampleableType p.SkPrf] [SampleableType p.Y]

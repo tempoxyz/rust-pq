@@ -2,7 +2,6 @@ import Integration.SlhDsaCompressionItsrCover
 import MIdeal.Itsr128f
 
 set_option backward.isDefEq.respectTransparency false
-set_option maxHeartbeats 400000
 namespace Reduction.Compression.SmallItsr.Fast
 open MLink Ideal Ideal.Itsr MIdeal.Hmsg SLHDSA SLHDSA.DigestTransport Classical OracleComp OracleSpec
 abbrev vp := Sha2Set.s128f.vp

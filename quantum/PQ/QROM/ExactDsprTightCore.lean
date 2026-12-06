@@ -846,7 +846,6 @@ by
   rw [Finset.sum_comm]
   exact Finset.sum_le_sum fun j _ ↦ prim_kraus_sigma_le I o t (f s j)
 
-set_option maxHeartbeats 1600000 in
 include hp0 hp1 hr hpr hdisj hc0 hc1 in
 /-- **The invariant of the induction over the program.** -/
 theorem Lam_le {A : QReg} (x : QuantumComp L (qrom2Spec X Y) W A) :

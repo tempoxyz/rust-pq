@@ -6,7 +6,6 @@ namespace Reduction.ShakePermutation.Long.BankRun
 open Classical ItsrLabel SparsePort MLink SLHDSA Tails PQ.Interactive
 noncomputable section
 set_option maxRecDepth 11000
-set_option maxHeartbeats 1500000
 
 theorem fix_first (f : List Rate → Rate) (xs : List Rate) : (Fix.fix f xs).head? = xs.head? := by
   induction xs using List.reverseRecOn with

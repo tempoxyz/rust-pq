@@ -8,7 +8,6 @@ open Compression.Recording.Database (Growth occupied readout_failure tensor sumW
 open scoped ComplexOrder
 noncomputable section
 set_option maxRecDepth 10000
-set_option maxHeartbeats 1400000
 
 def overlay {X Y : Type} (pins D : Database X Y) : Database X Y := fun x => (pins x).or (D x)
 def response (pins : Bank) (x : Addr) (v : Words) := (pins x).getD v

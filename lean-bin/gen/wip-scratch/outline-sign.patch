@@ -1,0 +1,60 @@
+diff --git a/rust/src/ht.rs b/rust/src/ht.rs
+index 1952a317..e7e83dd1 100644
+--- a/rust/src/ht.rs
++++ b/rust/src/ht.rs
+@@ -7,6 +7,7 @@ use crate::params::Params;
+ use super::xmss::{xmss_pk_from_sig, xmss_sign};
+ 
+ /// Algorithm 12, `ht_sign`.
++#[inline(never)]
+ pub fn ht_sign<const N: usize>(
+     p: &Params,
+     m: &[u8; N],
+diff --git a/rust/src/shake/fors.rs b/rust/src/shake/fors.rs
+index 14ae3cc0..13102e49 100644
+--- a/rust/src/shake/fors.rs
++++ b/rust/src/shake/fors.rs
+@@ -30,6 +30,7 @@ pub(super) fn fors_node<const N: usize>(sk: &[u8; N], i: u32, z: u32, seed: &See
+ }
+ 
+ /// Algorithm 16, `fors_sign`. `md` holds at least ceil(k·a/8) bytes.
++#[inline(never)]
+ pub fn fors_sign<const N: usize>(
+     p: &Params,
+     md: &[u8],
+diff --git a/rust/src/shake/hash.rs b/rust/src/shake/hash.rs
+index 7ab9d61f..0174186c 100644
+--- a/rust/src/shake/hash.rs
++++ b/rust/src/shake/hash.rs
+@@ -41,6 +41,7 @@ pub(super) fn thash_pair<const N: usize>(
+     digest(sponge)
+ }
+ 
++#[inline(never)]
+ pub(super) fn prf_msg<const N: usize>(sk_prf: &[u8; N], opt_rand: &[u8; N], msg: &[u8]) -> [u8; N] {
+     let mut sponge = Sponge::new();
+     sponge.absorb(sk_prf);
+diff --git a/rust/src/shake/wots.rs b/rust/src/shake/wots.rs
+index 4d30b060..6d943c11 100644
+--- a/rust/src/shake/wots.rs
++++ b/rust/src/shake/wots.rs
+@@ -47,6 +47,7 @@ pub(super) fn wots_pk_gen<const N: usize>(sk: &[u8; N], seed: &Seed<N>, adrs: Ad
+     digest(pk)
+ }
+ 
++#[inline(never)]
+ pub(super) fn wots_sign<const N: usize>(
+     msg: &[u8; N],
+     sk: &[u8; N],
+diff --git a/rust/src/xmss.rs b/rust/src/xmss.rs
+index e5331e7c..83848c07 100644
+--- a/rust/src/xmss.rs
++++ b/rust/src/xmss.rs
+@@ -47,6 +47,7 @@ pub fn xmss_node<const N: usize>(sk_seed: &[u8; N], i: u32, z: u32, seed: &Seed<
+ }
+ 
+ /// Algorithm 10, `xmss_sign`: WOTS+ signature followed by the authentication path.
++#[inline(never)]
+ pub fn xmss_sign<const N: usize>(
+     p: &Params,
+     m: &[u8; N],

@@ -74,6 +74,15 @@ import Harness.Shake.WDig32Spec
 import Harness.Shake.Xpk32Ok
 import Harness.Shake.Xpk32Spec
 import Harness.Shake.Ht32Spec
+import Harness.Shake.Kg16Code
+import Harness.Shake.Kg16Frame
+import Harness.Shake.Kg16Ok
+import Harness.Shake.Kg24Code
+import Harness.Shake.Kg24Frame
+import Harness.Shake.Kg24Ok
+import Harness.Shake.Kg32Code
+import Harness.Shake.Kg32Frame
+import Harness.Shake.Kg32Ok
 #print axioms KeccakBin.Code.permuteCode_eq_elf
 #print axioms KeccakBin.Code.permute_fetch_0x22e624
 #print axioms KeccakBin.Rot.rotl_rotl
@@ -753,3 +762,71 @@ import Harness.Shake.Ht32Spec
 #print axioms Harness.Shake.Ht32.vloop
 #print axioms Harness.Shake.Ht32.htStep_fold
 #print axioms Harness.Shake.Ht32.ht32_eq_spec
+#print axioms Harness.Shake.Kg16.kg16_hasCode
+#print axioms Harness.Shake.Kg16.seed_eq
+#print axioms Harness.Shake.Kg16.gather_hw
+#print axioms Harness.Shake.Kg16.keep_cs
+#print axioms Harness.Shake.Kg16.kpro
+#print axioms Harness.Shake.Kg16.kpro_m
+#print axioms Harness.Shake.Kg16.saved80
+#print axioms Harness.Shake.Kg16.kepi
+#print axioms Harness.Shake.Kg16.cp1
+#print axioms Harness.Shake.Kg16.cp2
+#print axioms Harness.Shake.Kg16.cp3
+#print axioms Harness.Shake.Kg16.cp4
+#print axioms Harness.Shake.Kg16.cp5
+#print axioms Harness.Shake.Kg16.cp6
+#print axioms Harness.Shake.Kg16.m80a
+#print axioms Harness.Shake.Kg16.m80b
+#print axioms Harness.Shake.Kg16.m64
+#print axioms Harness.Shake.Kg16.m32
+#print axioms Harness.Shake.Kg16.cat4
+#print axioms Harness.Shake.Kg16.cat2
+#print axioms Harness.Shake.Kg16.saved_mem
+#print axioms Harness.Shake.Kg16.kg_main
+#print axioms Harness.Shake.Kg16.kg16_ok
+#print axioms Harness.Shake.Kg16.kg16_eq_spec
+#print axioms Harness.Shake.Kg24.kg24_hasCode
+#print axioms Harness.Shake.Kg24.seed_eq
+#print axioms Harness.Shake.Kg24.sw16
+#print axioms Harness.Shake.Kg24.kpro
+#print axioms Harness.Shake.Kg24.kpro_m
+#print axioms Harness.Shake.Kg24.savedF
+#print axioms Harness.Shake.Kg24.kepi
+#print axioms Harness.Shake.Kg24.cp1
+#print axioms Harness.Shake.Kg24.cp2
+#print axioms Harness.Shake.Kg24.cp3
+#print axioms Harness.Shake.Kg24.cp4
+#print axioms Harness.Shake.Kg24.cp5
+#print axioms Harness.Shake.Kg24.cp6
+#print axioms Harness.Shake.Kg24.mFa
+#print axioms Harness.Shake.Kg24.mFb
+#print axioms Harness.Shake.Kg24.mSK
+#print axioms Harness.Shake.Kg24.mPK
+#print axioms Harness.Shake.Kg24.cat4
+#print axioms Harness.Shake.Kg24.cat2
+#print axioms Harness.Shake.Kg24.kg_main
+#print axioms Harness.Shake.Kg24.kg24_ok
+#print axioms Harness.Shake.Kg24.kg24_eq_spec
+#print axioms Harness.Shake.Kg32.kg32_hasCode
+#print axioms Harness.Shake.Kg32.seed_eq
+#print axioms Harness.Shake.Kg32.sw16
+#print axioms Harness.Shake.Kg32.kpro
+#print axioms Harness.Shake.Kg32.kpro_m
+#print axioms Harness.Shake.Kg32.savedF
+#print axioms Harness.Shake.Kg32.kepi
+#print axioms Harness.Shake.Kg32.cp1
+#print axioms Harness.Shake.Kg32.cp2
+#print axioms Harness.Shake.Kg32.cp3
+#print axioms Harness.Shake.Kg32.cp4
+#print axioms Harness.Shake.Kg32.cp5
+#print axioms Harness.Shake.Kg32.cp6
+#print axioms Harness.Shake.Kg32.mFa
+#print axioms Harness.Shake.Kg32.mFb
+#print axioms Harness.Shake.Kg32.mSK
+#print axioms Harness.Shake.Kg32.mPK
+#print axioms Harness.Shake.Kg32.cat4
+#print axioms Harness.Shake.Kg32.cat2
+#print axioms Harness.Shake.Kg32.kg_main
+#print axioms Harness.Shake.Kg32.kg32_ok
+#print axioms Harness.Shake.Kg32.kg32_eq_spec

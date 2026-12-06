@@ -82,3 +82,6 @@ import Harness.Shake.WDig32Spec
 import Harness.Shake.Xpk32Ok
 import Harness.Shake.Xpk32Spec
 import Harness.Shake.Ht32Spec
+import Harness.Shake.Kg16Ok
+import Harness.Shake.Kg24Ok
+import Harness.Shake.Kg32Ok

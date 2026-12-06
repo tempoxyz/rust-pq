@@ -54,7 +54,7 @@ theorem enc_der_encode_spec («prefix» key out : Slice U8)
   dsimp only
   have hl : out.val.length = «prefix».val.length + key.val.length := h
   rw [slice_get_mut_range_some out 0#usize «prefix».len (by scalar_tac) (by scalar_tac)]
-  simp only [bind_ok]
+  simp only [core.option.Option.expect_mut, bind_ok]
   let* ⟨ d1, d1_post ⟩ ← core.slice.Slice.copy_from_slice.step_spec
   subst d1
   have ha := Usize.checked_add_bv_spec «prefix».len key.len
@@ -62,12 +62,12 @@ theorem enc_der_encode_spec («prefix» key out : Slice U8)
   · rw [hc] at ha; simp only at ha; scalar_tac
   rw [hc] at ha; obtain ⟨-, he, -⟩ := ha
   have c1 : «prefix».length = (↑«prefix».len : Nat) - (↑(0#usize) : Nat) := by simp [Slice.length]
-  simp only [lift, bind_ok, c1, ↓reduceIte]
+  simp only [lift, core.option.Option.expect, Result.ofOption, bind_ok, c1, ↓reduceIte]
   clear c1
   rw [slice_get_mut_range_some _ «prefix».len e]
   case h0 => scalar_tac
   case h1 => simp [Slice.length]; scalar_tac
-  simp only [bind_ok]
+  simp only [core.option.Option.expect_mut, bind_ok]
   let* ⟨ d2, d2_post ⟩ ← core.slice.Slice.copy_from_slice.step_spec
   · simp [Slice.length, List.slice]; scalar_tac
   subst d2

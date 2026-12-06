@@ -380,15 +380,16 @@ theorem node_at_spec {N : Usize} (s : Slice (Array U8 N)) (i : Usize) (h : i.val
   simp [core.slice.Slice.get, core.slice.index.SliceIndexUsizeSlice, core.slice.index.Usize.get,
     Slice.getElem?_Usize_eq, List.getElem?_eq_getElem h', core.option.Option.expect, Result.ofOption]
 
+@[simp] theorem core_option_expect_mut_some {T : Type _} (v : T) (msg : Str) :
+    core.option.Option.expect_mut (some v) msg = ok (v, some) := rfl
+
 /-- `set_byte dst i v` is `dst[i] = v` when `i` is in bounds. -/
 @[step]
 theorem set_byte_spec (dst : Slice U8) (i : Usize) (v : U8) (h : i.val < dst.length) :
     util.set_byte dst i v ⦃ r => r.val = dst.val.set i.val v ∧ r.length = dst.length ⦄ := by
   unfold util.set_byte
-  have hc : i < Slice.len dst := by scalar_tac
-  simp only [massert, hc, decide_true, ↓reduceIte, bind_ok]
   rw [slice_get_mut_usize_some dst i h]
-  simp [Slice.length]
+  simp [core.option.Option.expect_mut, Slice.length]
   rw [← Slice.set_opt_val_eq]
   exact slice_set_opt_some_val dst i v
 
@@ -401,10 +402,8 @@ theorem copy_at_spec (dst : Slice U8) (lo : Usize) (src : Slice U8)
   have hs : dst.length ≤ Usize.max := by scalar_tac
   step as ⟨ hi, hv ⟩
   have hhi : hi.val = lo.val + src.length := by simpa [Slice.length] using hv
-  have hc : hi ≤ Slice.len dst := by rw [UScalar.le_equiv]; simpa [Slice.length] using (show hi.val ≤ dst.length by omega)
-  simp only [massert, hc, ↓reduceIte, bind_ok]
   rw [slice_get_mut_range_some dst lo hi (by rw [UScalar.le_equiv]; omega) (by omega)]
-  simp only [bind_ok]
+  simp only [core.option.Option.expect_mut, bind_ok]
   have hl : (Slice.from (dst.val.slice lo.val hi.val) (by scalar_tac)).length = src.length := by
     simp [Slice.length, List.slice, hv]; simp only [Slice.length] at h; omega
   let* ⟨ d1, d1_post ⟩ ← core.slice.Slice.copy_from_slice.step_spec

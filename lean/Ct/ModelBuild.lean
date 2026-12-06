@@ -52,6 +52,10 @@ abbrev core.result.Result.expect {T E : Type} (inst : Aeneas.Std.core.fmt.Debug 
 abbrev core.option.Option.expect {T : Type} (o : Option T) (msg : Aeneas.Std.Str) : Ct.Leak T :=
   Leak.prim [.branch o.isSome] (Aeneas.Std.core.option.Option.expect o msg)
 
+abbrev core.option.Option.expect_mut {T : Type} (o : Option T) (msg : Aeneas.Std.Str) :
+    Ct.Leak (T × (T → Option T)) :=
+  Leak.prim [.branch o.isSome] (Aeneas.Std.core.option.Option.expect_mut o msg)
+
 end slhdsa_leak
 
 namespace Ct.Build
@@ -59,6 +63,6 @@ namespace Ct.Build
 /-- The instrumented primitives of this build beyond those of `Ct/Model.lean`. -/
 def modelConsts : List Lean.Name :=
   [``slhdsa_leak.core.slice.index.Slice.index_mut, ``slhdsa_leak.massert,
-   ``slhdsa_leak.core.result.Result.expect, ``slhdsa_leak.core.option.Option.expect]
+   ``slhdsa_leak.core.result.Result.expect, ``slhdsa_leak.core.option.Option.expect, ``slhdsa_leak.core.option.Option.expect_mut]
 
 end Ct.Build

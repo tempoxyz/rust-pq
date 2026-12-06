@@ -87,7 +87,7 @@ theorem schedule_loop0_spec (data : Slice U8) (off : Usize) (w : Array U64 80#us
       have hil : i.val < w.val.length := by simp; omega
       step*
       rw [slice_get_mut_usize_some s i (by simp [Slice.length, s_post]; omega)]
-      simp only [bind_ok]
+      simp only [core.option.Option.expect_mut, bind_ok]
       step*
       have hv : (to_slice_mut_back (s.set_opt i (some word))).val = w.val.set i.val word := by
         rw [to_slice_mut_back_post, Array.from_slice_val _ _ (by simp [s_post]), slice_set_opt_some_val, s_post]
@@ -138,7 +138,7 @@ theorem schedule_loop1_spec (B : List Word) (w : Array U64 80#usize) (i : Usize)
       have hil : i.val < 80 := by scalar_tac
       step*
       rw [slice_get_mut_usize_some s4 i (by simp [Slice.length, s4_post]; omega)]
-      simp only [bind_ok]
+      simp only [core.option.Option.expect_mut, bind_ok]
       step as ⟨i_next, i_next_post⟩
       refine ⟨by scalar_tac, by scalar_tac, ?_, by scalar_tac⟩
       have hv : (to_slice_mut_back (s4.set_opt i (some word))).val = w.val.set i.val word := by

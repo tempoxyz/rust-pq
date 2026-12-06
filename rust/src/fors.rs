@@ -41,31 +41,19 @@ fn fors_batch<const N: usize>(sk_seed: &[u8; N], i: u32, z: u32, seed: &Seed<N>,
     let mut j = 0;
     while j < n {
         let idx = (i << z).checked_add(u32::try_from(j).expect("a batch has at most 128 leaves")).expect("FORS leaf index fits in u32");
-        if let Some(b) = blocks.get_mut(j) {
-            *b = short_block(&prf_adrs.with_word3(idx), sk_seed);
-        }
-        if let Some(x) = start.get_mut(j) {
-            *x = idx;
-        }
-        if let Some(x) = end.get_mut(j) {
-            *x = idx + 1;
-        }
+        *blocks.get_mut(j).expect("j < n <= BATCH") = short_block(&prf_adrs.with_word3(idx), sk_seed);
+        *start.get_mut(j).expect("j < n <= BATCH") = idx;
+        *end.get_mut(j).expect("j < n <= BATCH") = idx + 1;
         j += 1;
     }
-    if let Some(bs) = blocks.get_mut(0..n) {
-        chain_blocks::<N>(&seed.state, bs, &start, &end);
-    }
+    chain_blocks::<N>(&seed.state, blocks.get_mut(0..n).expect("n <= BATCH"), &start, &end);
     let typ = adrs.typ.to_be_bytes()[3];
     let mut j = 0;
     while j < n {
-        if let Some(b) = blocks.get_mut(j) {
-            b[9] = typ;
-        }
+        blocks.get_mut(j).expect("j < n <= BATCH")[9] = typ;
         j += 1;
     }
-    if let Some(bs) = blocks.get_mut(0..n) {
-        chain_blocks::<N>(&seed.state, bs, &start, &end);
-    }
+    chain_blocks::<N>(&seed.state, blocks.get_mut(0..n).expect("n <= BATCH"), &start, &end);
     let mut vals = [[0u8; N]; BATCH];
     values_into::<N>(&mut vals, &blocks, n);
     let mut lvl: u32 = 1;
@@ -77,20 +65,12 @@ fn fors_batch<const N: usize>(sk_seed: &[u8; N], i: u32, z: u32, seed: &Seed<N>,
                 let idx = (i << (z - lvl)).checked_add(u32::try_from(j).expect("a batch has at most 128 leaves")).expect("FORS node index fits in u32");
                 let left = node_at(&vals, 2 * j);
                 let right = node_at(&vals, 2 * j + 1);
-                if let Some(b) = blocks.get_mut(j) {
-                    *b = pair_block::<N>(&adrs.with_word2(lvl).with_word3(idx), &left, &right);
-                }
-                if let Some(x) = start.get_mut(j) {
-                    *x = idx;
-                }
-                if let Some(x) = end.get_mut(j) {
-                    *x = idx + 1;
-                }
+                *blocks.get_mut(j).expect("j < cnt <= BATCH") = pair_block::<N>(&adrs.with_word2(lvl).with_word3(idx), &left, &right);
+                *start.get_mut(j).expect("j < cnt <= BATCH") = idx;
+                *end.get_mut(j).expect("j < cnt <= BATCH") = idx + 1;
                 j += 1;
             }
-            if let Some(bs) = blocks.get_mut(0..cnt) {
-                chain_blocks::<N>(&seed.state, bs, &start, &end);
-            }
+            chain_blocks::<N>(&seed.state, blocks.get_mut(0..cnt).expect("cnt <= BATCH"), &start, &end);
             values_into::<N>(&mut vals, &blocks, cnt);
         } else {
             #[cfg(feature = "simd")]
@@ -101,9 +81,7 @@ fn fors_batch<const N: usize>(sk_seed: &[u8; N], i: u32, z: u32, seed: &Seed<N>,
                 let idx = (i << (z - lvl)).checked_add(u32::try_from(j).expect("a batch has at most 128 leaves")).expect("FORS node index fits in u32");
                 let left = node_at(&vals, 2 * j);
                 let right = node_at(&vals, 2 * j + 1);
-                if let Some(v) = vals.get_mut(j) {
-                    *v = thash_pair::<N>(seed, &adrs.with_word2(lvl).with_word3(idx), &left, &right);
-                }
+                *vals.get_mut(j).expect("j < cnt <= BATCH") = thash_pair::<N>(seed, &adrs.with_word2(lvl).with_word3(idx), &left, &right);
                 j += 1;
             }
         }
@@ -118,9 +96,7 @@ fn values_into<const N: usize>(vals: &mut [[u8; N]], blocks: &[[u8; 64]], cnt: u
     let mut j = 0;
     while j < cnt {
         let x = value::<N>(&node_at(blocks, j));
-        if let Some(v) = vals.get_mut(j) {
-            *v = x;
-        }
+        *vals.get_mut(j).expect("j < cnt <= vals.len()") = x;
         j += 1;
     }
 }
@@ -192,20 +168,12 @@ pub fn fors_pk_from_sig<const N: usize>(p: &Params, sig: &[u8], md: &[u8], seed:
     while i < k {
         let leaf = (u32::try_from(i).expect("there are at most 35 FORS trees") << log_t).checked_add(u32_at(&indices, i)).expect("FORS leaf index fits in u32");
         let sk = block::<N>(sig, i * stride);
-        if let Some(b) = blocks.get_mut(i) {
-            *b = short_block(&adrs.with_word2(0).with_word3(leaf), &sk);
-        }
-        if let Some(x) = idx.get_mut(i) {
-            *x = leaf;
-        }
-        if let Some(x) = end.get_mut(i) {
-            *x = leaf + 1;
-        }
+        *blocks.get_mut(i).expect("i < k <= K_MAX") = short_block(&adrs.with_word2(0).with_word3(leaf), &sk);
+        *idx.get_mut(i).expect("i < k <= K_MAX") = leaf;
+        *end.get_mut(i).expect("i < k <= K_MAX") = leaf + 1;
         i += 1;
     }
-    if let Some(bs) = blocks.get_mut(0..k) {
-        chain_blocks::<N>(&seed.state, bs, &idx, &end);
-    }
+    chain_blocks::<N>(&seed.state, blocks.get_mut(0..k).expect("k <= K_MAX"), &idx, &end);
     let mut vals = [[0u8; N]; K_MAX];
     values_into::<N>(&mut vals, &blocks, k);
     let mut height: u32 = 0;
@@ -218,31 +186,21 @@ pub fn fors_pk_from_sig<const N: usize>(p: &Params, sig: &[u8], md: &[u8], seed:
                 let parent = cur >> 1;
                 let adr = adrs.with_word2(height.checked_add(1).expect("FORS height fits in u32")).with_word3(parent);
                 let node = node_at(&vals, i);
-                if let Some(b) = blocks.get_mut(i) {
-                    if cur & 1 == 0 {
-                        *b = pair_block::<N>(&adr, &node, &sibling);
-                    } else {
-                        *b = pair_block::<N>(&adr, &sibling, &node);
-                    }
+                let slot = blocks.get_mut(i).expect("i < k <= K_MAX");
+                if cur & 1 == 0 {
+                    *slot = pair_block::<N>(&adr, &node, &sibling);
+                } else {
+                    *slot = pair_block::<N>(&adr, &sibling, &node);
                 }
-                if let Some(x) = idx.get_mut(i) {
-                    *x = parent;
-                }
-                if let Some(x) = end.get_mut(i) {
-                    *x = parent + 1;
-                }
+                *idx.get_mut(i).expect("i < k <= K_MAX") = parent;
+                *end.get_mut(i).expect("i < k <= K_MAX") = parent + 1;
                 i += 1;
             }
-            if let Some(bs) = blocks.get_mut(0..k) {
-                chain_blocks::<N>(&seed.state, bs, &idx, &end);
-            }
+            chain_blocks::<N>(&seed.state, blocks.get_mut(0..k).expect("k <= K_MAX"), &idx, &end);
             values_into::<N>(&mut vals, &blocks, k);
         } else {
 #[cfg(feature = "simd")]
-            let mut i = match vals.get_mut(..k) {
-                Some(vs) => crate::backend::sha512_path_parents(&seed.state512, adrs.with_word2(height.checked_add(1).expect("FORS height fits in u32")), vs, &mut idx, sig, log_t as usize, height as usize),
-                None => 0,
-            };
+            let mut i = crate::backend::sha512_path_parents(&seed.state512, adrs.with_word2(height.checked_add(1).expect("FORS height fits in u32")), vals.get_mut(..k).expect("k <= K_MAX"), &mut idx, sig, log_t as usize, height as usize);
             #[cfg(not(feature = "simd"))]
             let mut i = 0;
             while i < k {
@@ -251,16 +209,13 @@ pub fn fors_pk_from_sig<const N: usize>(p: &Params, sig: &[u8], md: &[u8], seed:
                 let parent = cur >> 1;
                 let adr = adrs.with_word2(height.checked_add(1).expect("FORS height fits in u32")).with_word3(parent);
                 let node = node_at(&vals, i);
-                if let Some(v) = vals.get_mut(i) {
-                    if cur & 1 == 0 {
-                        *v = thash_pair::<N>(seed, &adr, &node, &sibling);
-                    } else {
-                        *v = thash_pair::<N>(seed, &adr, &sibling, &node);
-                    }
+                let slot = vals.get_mut(i).expect("i < k <= K_MAX");
+                if cur & 1 == 0 {
+                    *slot = thash_pair::<N>(seed, &adr, &node, &sibling);
+                } else {
+                    *slot = thash_pair::<N>(seed, &adr, &sibling, &node);
                 }
-                if let Some(x) = idx.get_mut(i) {
-                    *x = parent;
-                }
+                *idx.get_mut(i).expect("i < k <= K_MAX") = parent;
                 i += 1;
             }
         }

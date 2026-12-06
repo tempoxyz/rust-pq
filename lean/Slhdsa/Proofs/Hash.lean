@@ -881,7 +881,7 @@ theorem chain_blocks_loop0_spec (N : Usize) (hN : N.val ≤ 32) (state : Array U
       step with chain_blocks_inner_spec N hN state stop (bytes (blocks0.val[i.val]!).val) t.val blk t
         (le_refl _) (Or.inr rfl) (by rw [runBlock_le _ _ _ _ _ (le_refl _), hblk]) as ⟨b1, b1_post⟩
       rw [slice_get_mut_usize_some blocks i (by simp [Slice.length]; omega)]
-      simp only [bind_ok]
+      simp only [core.option.Option.expect_mut, bind_ok]
       step*
       have hv : (blocks.set_opt i (some b1)).val = blocks.val.set i.val b1 := slice_set_opt_some_val _ _ _
       refine ⟨by omega, by simp [Slice.length, hv] at h2 ⊢; omega, ?_, ?_, by omega⟩

@@ -44,26 +44,24 @@ fn sk_blocks<const N: usize>(sk_seed: &[u8; N], seed: &Seed<N>, adrs: Adrs) -> [
     let mut blocks = [[0u8; 64]; LEN_MAX];
     let mut i = 0;
     while i < len {
-        if let Some(b) = blocks.get_mut(i) {
-            *b = short_block(&sk_adrs.with_word2(u32::try_from(i).expect("a WOTS+ key has at most 67 chains")), sk_seed);
-        }
+        *blocks.get_mut(i).expect("i < len <= LEN_MAX") = short_block(&sk_adrs.with_word2(u32::try_from(i).expect("a WOTS+ key has at most 67 chains")), sk_seed);
         i += 1;
     }
-    if let Some(bs) = blocks.get_mut(0..len) {
-        chain_blocks::<N>(&seed.state, bs, &[0u32; LEN_MAX], &[1u32; LEN_MAX]);
-    }
+    chain_blocks::<N>(&seed.state, blocks.get_mut(0..len).expect("len <= LEN_MAX"), &[0u32; LEN_MAX], &[1u32; LEN_MAX]);
     let [_, _, _, typ] = adrs.typ.to_be_bytes();
     let mut i = 0;
     while i < len {
-        if let Some(b) = blocks.get_mut(i) {
-            b[9] = typ;
-        }
+        blocks.get_mut(i).expect("i < len <= LEN_MAX")[9] = typ;
         i += 1;
     }
     blocks
 }
 
 /// Algorithm 6, `wots_pkGen`.
+///
+/// # Panics
+///
+/// Only if `2 * N + LEN2 > LEN_MAX` (outside FIPS 205, where `N <= 32`).
 #[must_use]
 pub fn wots_pk_gen<const N: usize>(sk_seed: &[u8; N], seed: &Seed<N>, adrs: Adrs) -> [u8; N] {
     #[cfg(feature = "simd")]
@@ -72,17 +70,16 @@ pub fn wots_pk_gen<const N: usize>(sk_seed: &[u8; N], seed: &Seed<N>, adrs: Adrs
     }
     let len = 2 * N + LEN2;
     let mut blocks = sk_blocks::<N>(sk_seed, seed, adrs);
-    if let Some(bs) = blocks.get_mut(0..len) {
-        chain_blocks::<N>(&seed.state, bs, &[0u32; LEN_MAX], &[W - 1; LEN_MAX]);
-    }
+    chain_blocks::<N>(&seed.state, blocks.get_mut(0..len).expect("len <= LEN_MAX"), &[0u32; LEN_MAX], &[W - 1; LEN_MAX]);
     let pk_adrs = adrs.with_type(WOTS_PK).with_keypair(adrs.keypair);
-    match blocks.get(0..len) {
-        Some(bs) => thash_values::<N>(seed, &pk_adrs, bs),
-        None => [0u8; N],
-    }
+    thash_values::<N>(seed, &pk_adrs, blocks.get(0..len).expect("len <= LEN_MAX"))
 }
 
 /// Algorithm 7, `wots_sign`.
+///
+/// # Panics
+///
+/// Only if `2 * N + LEN2 > LEN_MAX` (outside FIPS 205, where `N <= 32`).
 #[must_use]
 pub fn wots_sign<const N: usize>(m: &[u8; N], sk_seed: &[u8; N], seed: &Seed<N>, adrs: Adrs) -> Vec<u8> {
     #[cfg(feature = "simd")]
@@ -92,9 +89,7 @@ pub fn wots_sign<const N: usize>(m: &[u8; N], sk_seed: &[u8; N], seed: &Seed<N>,
     let len = 2 * N + LEN2;
     let msg = wots_digits::<N>(m);
     let mut blocks = sk_blocks::<N>(sk_seed, seed, adrs);
-    if let Some(bs) = blocks.get_mut(0..len) {
-        chain_blocks::<N>(&seed.state, bs, &[0u32; LEN_MAX], &msg);
-    }
+    chain_blocks::<N>(&seed.state, blocks.get_mut(0..len).expect("len <= LEN_MAX"), &[0u32; LEN_MAX], &msg);
     let mut sig: Vec<u8> = Vec::new();
     let mut i = 0;
     while i < len {
@@ -107,9 +102,7 @@ pub fn wots_sign<const N: usize>(m: &[u8; N], sk_seed: &[u8; N], seed: &Seed<N>,
 // The chain value in block `i` (its `n` bytes from byte 22), appended to
 // `sig`. (A helper: Aeneas fails on `get` matched inside the loop.)
 fn push_chain_value<const N: usize>(sig: &mut Vec<u8>, blocks: &[[u8; 64]], i: usize) {
-    if let Some(b) = blocks.get(i) {
-        sig.extend_from_slice(bytes_at(b, 22, N));
-    }
+    sig.extend_from_slice(bytes_at(blocks.get(i).expect("i < len <= LEN_MAX"), 22, N));
 }
 
 /// Algorithm 8, `wots_pkFromSig`. `sig` holds `len` blocks of `n` bytes.
@@ -134,19 +127,12 @@ pub fn wots_pk_from_sig<const N: usize>(sig: &[u8], m: &[u8; N], seed: &Seed<N>,
     let mut blocks = [[0u8; 64]; LEN_MAX];
     let mut i = 0;
     while i < len {
-        if let Some(b) = blocks.get_mut(i) {
-            *b = short_block(&adrs.with_word2(u32::try_from(i).expect("a WOTS+ key has at most 67 chains")), &block::<N>(sig, i));
-        }
+        *blocks.get_mut(i).expect("i < len <= LEN_MAX") = short_block(&adrs.with_word2(u32::try_from(i).expect("a WOTS+ key has at most 67 chains")), &block::<N>(sig, i));
         i += 1;
     }
-    if let Some(bs) = blocks.get_mut(0..len) {
-        chain_blocks::<N>(&seed.state, bs, &msg, &[W - 1; LEN_MAX]);
-    }
+    chain_blocks::<N>(&seed.state, blocks.get_mut(0..len).expect("len <= LEN_MAX"), &msg, &[W - 1; LEN_MAX]);
     let pk_adrs = adrs.with_type(WOTS_PK).with_keypair(adrs.keypair);
-    match blocks.get(0..len) {
-        Some(bs) => thash_values::<N>(seed, &pk_adrs, bs),
-        None => [0u8; N],
-    }
+    thash_values::<N>(seed, &pk_adrs, blocks.get(0..len).expect("len <= LEN_MAX"))
 }
 
 #[cfg(all(feature = "simd", target_arch = "x86_64", target_feature = "sse2"))]

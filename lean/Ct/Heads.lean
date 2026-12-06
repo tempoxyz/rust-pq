@@ -350,6 +350,64 @@ theorem get_mut_range_window {n : Usize} {a a' : Array Block n} {r : core.ops.ra
   rw [h1 x rfl, h1' x' rfl, hs, hs']
   exact slice _ _ h
 
+/-- [api-hardening] `get_mut_back` composed with `Option.expect_mut`. -/
+theorem get_mut_expect_back {n : Usize} {a a' : Array Block n} {i : Usize} {o o' : Option Block}
+    {y y' : Block} {msg : Str}
+    {back back' : Option Block → Slice Block} {eb eb' : Block → Option Block}
+    (h : HeadsEq a.val a'.val)
+    (hp : core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Block)
+      (Array.to_slice_mut a).1 i = .ok (o, back))
+    (hp' : core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Block)
+      (Array.to_slice_mut a').1 i = .ok (o', back'))
+    (he : core.option.Option.expect_mut o msg = .ok (y, eb))
+    (he' : core.option.Option.expect_mut o' msg = .ok (y', eb')) :
+    (∀ x x', HeadEq x x' →
+      HeadsEq (Array.from_slice a (back (eb x))).val (Array.from_slice a' (back' (eb' x'))).val) ∧
+    (∀ x x' (j : Nat) (z : U8), x.val = y.val.set j z → x'.val = y'.val.set j z →
+      HeadsEq (Array.from_slice a (back (eb x))).val (Array.from_slice a' (back' (eb' x'))).val) := by
+  obtain ⟨ho, heb⟩ := Ct.Facts.option_expect_mut_ok he
+  obtain ⟨ho', heb'⟩ := Ct.Facts.option_expect_mut_ok he'
+  dsimp only at ho heb ho' heb'
+  refine ⟨fun x x' hx => ?_, fun x x' j z hx hx' => ?_⟩
+  · rw [heb, heb']; exact (get_mut_back h hp hp').2.1 x x' hx
+  · rw [heb, heb']; exact (get_mut_back h hp hp').2.2 x x' y y' j z ho ho' hx hx'
+
+/-- [api-hardening] `get_mut_range_back` composed with `Option.expect_mut`. -/
+theorem get_mut_range_expect_back {n : Usize} {a a' : Array Block n}
+    {r : core.ops.range.Range Usize} {o o' : Option (Slice Block)} {y y' : Slice Block} {msg : Str}
+    {back back' : Option (Slice Block) → Slice Block} {eb eb' : Slice Block → Option (Slice Block)}
+    (h : HeadsEq a.val a'.val)
+    (hp : core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice Block)
+      (Array.to_slice_mut a).1 r = .ok (o, back))
+    (hp' : core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice Block)
+      (Array.to_slice_mut a').1 r = .ok (o', back'))
+    (he : core.option.Option.expect_mut o msg = .ok (y, eb))
+    (he' : core.option.Option.expect_mut o' msg = .ok (y', eb')) :
+    ∀ x x', HeadsEq x.val x'.val →
+      HeadsEq (Array.from_slice a (back (eb x))).val (Array.from_slice a' (back' (eb' x'))).val := by
+  obtain ⟨ho, heb⟩ := Ct.Facts.option_expect_mut_ok he
+  obtain ⟨ho', heb'⟩ := Ct.Facts.option_expect_mut_ok he'
+  dsimp only at ho heb ho' heb'
+  intro x x' hx
+  rw [heb, heb']
+  exact (get_mut_range_back h hp hp').2 x x' y y' ho ho' hx
+
+/-- [api-hardening] `get_mut_range_window` composed with `Option.expect_mut`. -/
+theorem get_mut_range_expect_window {n : Usize} {a a' : Array Block n}
+    {r : core.ops.range.Range Usize} {o o' : Option (Slice Block)} {x x' : Slice Block} {msg : Str}
+    {back back' : Option (Slice Block) → Slice Block} {eb eb' : Slice Block → Option (Slice Block)}
+    (h : HeadsEq a.val a'.val)
+    (hp : core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice Block)
+      (Array.to_slice_mut a).1 r = .ok (o, back))
+    (hp' : core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice Block)
+      (Array.to_slice_mut a').1 r = .ok (o', back'))
+    (he : core.option.Option.expect_mut o msg = .ok (x, eb))
+    (he' : core.option.Option.expect_mut o' msg = .ok (x', eb')) :
+    HeadsEq x.val x'.val := by
+  obtain ⟨rfl, -⟩ := Ct.Facts.option_expect_mut_ok he
+  obtain ⟨rfl, -⟩ := Ct.Facts.option_expect_mut_ok he'
+  exact get_mut_range_window h hp hp'
+
 /-- Forward facts on the values of successful primitives: for each hypothesis
 `prim args = ok r` about an update, an indexing or a range borrow, add the equation for the
 value of `r` (and of its back function). -/
@@ -416,13 +474,18 @@ macro "heads_getmut" : tactic => `(tactic| first
   | exact (Ct.Heads.get_mut_back ‹_› ‹_› ‹_›).1
   | exact (Ct.Heads.get_mut_range_back ‹_› ‹_› ‹_›).1
   | exact Ct.Heads.get_mut_range_window ‹_› ‹_› ‹_›
+  | exact Ct.Heads.get_mut_range_expect_window ‹_› ‹_› ‹_› ‹_› ‹_›
   | exact (Ct.Heads.get_mut_range_back ‹_› ‹_› ‹_›).2 _ _ _ _ rfl rfl ‹_›
+  | exact Ct.Heads.get_mut_range_expect_back ‹_› ‹_› ‹_› ‹_› ‹_› _ _ ‹_›
   | exact (Ct.Heads.get_mut_back ‹_› ‹_› ‹_›).2.1 _ _ ‹_›
-  | (heads_facts; exact (Ct.Heads.get_mut_back ‹_› ‹_› ‹_›).2.2 _ _ _ _ _ _ rfl rfl ‹_› ‹_›))
+  | exact (Ct.Heads.get_mut_expect_back ‹_› ‹_› ‹_› ‹_› ‹_›).1 _ _ ‹_›
+  | (heads_facts; exact (Ct.Heads.get_mut_back ‹_› ‹_› ‹_›).2.2 _ _ _ _ _ _ rfl rfl ‹_› ‹_›)
+  | (heads_facts; exact (Ct.Heads.get_mut_expect_back ‹_› ‹_› ‹_› ‹_› ‹_›).2 _ _ _ _ ‹_› ‹_›))
 
 /-- Close a goal `HeadsEq _ _` or `HeadEq _ _` (see `heads_core`), also through the back
 function of `to_slice_mut`. -/
 macro "heads_tac" : tactic => `(tactic| first
+  | (heads_getmut; done)
   | (heads_range; done)
   | (apply Ct.Heads.from_slice <;> heads_core <;> done)
   | (heads_core; done)

@@ -53,7 +53,7 @@ structure hash.Seed (N : Std.Usize) where
   state512 : Array Std.U64 8#usize
 
 /-- [slhdsa::sha256::hw::Slot]
-    Source: 'src/sha256.rs', lines 449:4-475:5 -/
+    Source: 'src/sha256.rs', lines 445:4-471:5 -/
 structure sha256.hw.Slot where
   m0 : core.core_arch.arm_shared.neon.uint32x4_t
   c1 : core.core_arch.arm_shared.neon.uint32x4_t
@@ -69,7 +69,7 @@ structure sha256.hw.Slot where
   lane : Std.Usize
 
 /-- [slhdsa::sha256::hw::Lanes]
-    Source: 'src/sha256.rs', lines 487:4-496:5 -/
+    Source: 'src/sha256.rs', lines 483:4-492:5 -/
 structure sha256.hw.Lanes where
   x : Array core.core_arch.arm_shared.neon.uint32x4_t 4#usize
   xb : Array core.core_arch.arm_shared.neon.uint32x4_t 4#usize
@@ -78,7 +78,7 @@ structure sha256.hw.Lanes where
   m : Array (Array core.core_arch.arm_shared.neon.uint32x4_t 4#usize) 4#usize
 
 /-- [slhdsa::sha256::hw::First]
-    Source: 'src/sha256.rs', lines 479:4-484:5 -/
+    Source: 'src/sha256.rs', lines 475:4-480:5 -/
 structure sha256.hw.First where
   known : Bool
   head : Array Std.U8 16#usize
@@ -170,7 +170,7 @@ structure sets.shake_128s.VerifyingKey where
   bytes : Array Std.U8 32#usize
 
 /-- [slhdsa::shake256::Sponge]
-    Source: 'src/shake256.rs', lines 172:0-175:1 -/
+    Source: 'src/shake256.rs', lines 168:0-171:1 -/
 structure shake256.Sponge where
   lanes : Array Std.U64 25#usize
   pos : Std.Usize

@@ -53,7 +53,7 @@ theorem parity_spec (a : Array U64 25#usize) (c : Array U64 5#usize) (i : Usize)
     spec_split
     · step*
       rw [slice_get_mut_usize_some s5 x (by simp [Slice.length, s5_post]; scalar_tac)]
-      simp only [bind_ok]
+      simp only [core.option.Option.expect_mut, bind_ok]
       step*
       refine ⟨by scalar_tac, ?_, by scalar_tac⟩
       rw [x1_post]
@@ -87,7 +87,7 @@ theorem delta_spec (state : Spec.Keccak.State) (c d : Array U64 5#usize) (i : Us
     spec_split
     · step*
       rw [slice_get_mut_usize_some s2 x (by simp [Slice.length, s2_post]; scalar_tac)]
-      simp only [bind_ok]
+      simp only [core.option.Option.expect_mut, bind_ok]
       step*
       refine ⟨by scalar_tac, ?_, by scalar_tac⟩
       rw [i3_post]

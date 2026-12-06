@@ -1,4 +1,5 @@
 //! Interleaved multi-lane SHA-512 compression using Armv8.2 SHA-512 instructions.
+#![allow(clippy::needless_range_loop, clippy::explicit_counter_loop, clippy::manual_is_multiple_of, reason = "kept in the form the pinned translations were extracted from (scripts/check-platform-proof.sh): Aeneas does not translate the iterator adapters or `as_chunks` loops clippy suggests (aeneas-issues/)")]
 use super::hw::arm;
 use core::arch::aarch64::*;
 
@@ -157,10 +158,10 @@ fn parents_batch_active<const N: usize>(
     let mut j = 0usize;
     while j + 4 <= count {
         let mut blocks = [[0u8; 128]; 4];
-        for (lane, block) in blocks.iter_mut().enumerate() {
+        for lane in 0..4 {
             let i = j + lane;
             parent_block_512::<N>(
-                block,
+                &mut blocks[lane],
                 adrs.with_word3(first + i as u32),
                 &values[2 * i],
                 &values[2 * i + 1],
@@ -171,10 +172,10 @@ fn parents_batch_active<const N: usize>(
     }
     if j + 2 <= count {
         let mut blocks = [[0u8; 128]; 2];
-        for (lane, block) in blocks.iter_mut().enumerate() {
+        for lane in 0..2 {
             let i = j + lane;
             parent_block_512::<N>(
-                block,
+                &mut blocks[lane],
                 adrs.with_word3(first + i as u32),
                 &values[2 * i],
                 &values[2 * i + 1],
@@ -218,7 +219,7 @@ fn path_parents_batch_active<const N: usize>(
     let mut j = 0usize;
     while j + 4 <= n {
         let mut blocks = [[0u8; 128]; 4];
-        for (lane, block) in blocks.iter_mut().enumerate() {
+        for lane in 0..4 {
             let i = j + lane;
             let pos = indices[i];
             indices[i] >>= 1;
@@ -226,14 +227,14 @@ fn path_parents_batch_active<const N: usize>(
             let sibling = &sig[start..start + N];
             let node = values[i].as_slice();
             let (left, right) = if pos & 1 == 0 { (node, sibling) } else { (sibling, node) };
-            parent_block_512::<N>(block, adrs.with_word3(indices[i]), left, right);
+            parent_block_512::<N>(&mut blocks[lane], adrs.with_word3(indices[i]), left, right);
         }
         compress_parents_4_active::<N>(state, &blocks, &mut values[j..j + 4]);
         j += 4;
     }
     if j + 2 <= n {
         let mut blocks = [[0u8; 128]; 2];
-        for (lane, block) in blocks.iter_mut().enumerate() {
+        for lane in 0..2 {
             let i = j + lane;
             let pos = indices[i];
             indices[i] >>= 1;
@@ -241,7 +242,7 @@ fn path_parents_batch_active<const N: usize>(
             let sibling = &sig[start..start + N];
             let node = values[i].as_slice();
             let (left, right) = if pos & 1 == 0 { (node, sibling) } else { (sibling, node) };
-            parent_block_512::<N>(block, adrs.with_word3(indices[i]), left, right);
+            parent_block_512::<N>(&mut blocks[lane], adrs.with_word3(indices[i]), left, right);
         }
         compress_parents::<N>(state, &blocks, &mut values[j..j + 2]);
         j += 2;
@@ -290,7 +291,7 @@ pub(crate) fn compress_multi_4<const N: usize, const L: usize>(
     msgs: &[[u8; L]; 4],
     out: &mut [[u8; N]],
 ) -> bool {
-    if !matches!(N, 24 | 32) || L == 0 || !L.is_multiple_of(128) || out.len() < 4 || !arm::available() {
+    if !matches!(N, 24 | 32) || L == 0 || L % 128 != 0 || out.len() < 4 || !arm::available() {
         return false;
     }
     // SAFETY: arm::available() verified neon and sha3 support.
@@ -305,7 +306,7 @@ pub(crate) fn compress_multi_2<const N: usize, const L: usize>(
     msgs: &[[u8; L]; 2],
     out: &mut [[u8; N]],
 ) -> bool {
-    if !matches!(N, 24 | 32) || L == 0 || !L.is_multiple_of(128) || out.len() < 2 || !arm::available() {
+    if !matches!(N, 24 | 32) || L == 0 || L % 128 != 0 || out.len() < 2 || !arm::available() {
         return false;
     }
     // SAFETY: arm::available() verified neon and sha3 support.
@@ -334,7 +335,7 @@ fn compress_multi_lanes<const K_LANES: usize, const N: usize, const L: usize>(
 /// Compress a single multi-block padded SHA-512 message keeping the state in
 /// NEON registers across all blocks, returning the first `N` digest bytes.
 pub(crate) fn compress_multi_1<const N: usize>(state: &[u64; 8], msg: &[u8]) -> Option<[u8; N]> {
-    if !matches!(N, 24 | 32) || msg.is_empty() || !msg.len().is_multiple_of(128) || !arm::available() {
+    if !matches!(N, 24 | 32) || msg.is_empty() || msg.len() % 128 != 0 || !arm::available() {
         return None;
     }
     // SAFETY: arm::available() verified neon and sha3 support.
@@ -444,9 +445,9 @@ mod tests {
 
     fn check_multi<const N: usize, const L: usize>() {
         let mut msgs = [[0u8; L]; 4];
-        for (lane, msg) in msgs.iter_mut().enumerate() {
-            for (i, byte) in msg.iter_mut().enumerate() {
-                *byte = ((lane + 1) * 37 + i * 13 + (i >> 3)) as u8;
+        for lane in 0..4 {
+            for i in 0..L {
+                msgs[lane][i] = ((lane + 1) * 37 + i * 13 + (i >> 3)) as u8;
             }
         }
         let mut expected = [[0u8; N]; 4];

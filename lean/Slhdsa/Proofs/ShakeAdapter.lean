@@ -290,26 +290,6 @@ theorem adapter_signing_key_from_spec {N : Usize} (p : _root_.slhdsa.params.Para
     simp only [Bool.false_eq_true, false_iff]
     intro e; apply hb; simp only [Slice.length] at e hsk ⊢; omega
 
-theorem signing_key_from_checked_loop_spec (sk2 : Array U8 128#usize) (i : Usize) (hi : i.val ≤ 128) :
-    shake.adapter.signing_key_from_checked_loop sk2 i ⦃ _ => True ⦄ := by
-  unfold shake.adapter.signing_key_from_checked_loop
-  apply loop.spec_decr_nat (measure := fun (q : Array U8 128#usize × Usize) => 128 - q.2.val)
-    (inv := fun q => q.2.val ≤ 128)
-  · rintro ⟨a, i⟩ hi
-    simp only [shake.adapter.signing_key_from_checked_loop.body]
-    simp only at hi
-    step as ⟨ s, s_post ⟩
-    split
-    · rename_i hlt
-      have hi' : i.val < 128 := by
-        simp only [UScalar.lt_equiv, Slice.len, s_post] at hlt; simpa using hlt
-      step as ⟨ s1, back, s1_post, back_post ⟩
-      rw [slice_get_mut_usize_some s1 i (by simp only [Slice.length, s1_post]; simpa using hi')]
-      simp only [bind_ok]
-      step*
-    · simp
-  · exact hi
-
 /-- **A private key from bytes, checked**: exactly the well-formed `4n`-byte
 strings are accepted (`Spec.KeyOk`: the last block is the root that key
 generation derives from the first three); the public key is then the one the
@@ -346,27 +326,24 @@ theorem adapter_signing_key_from_checked_spec {N : Usize} (p : _root_.slhdsa.par
   have hsl : s.val.length = 128 := by simp [s_post]
   step with slice_get_mut_range_spec s 0#usize i1 (by rw [UScalar.le_equiv]; simp)
     (by simp only [Slice.length, hsl, i1_post]; omega) as ⟨ o, back, o_post, back_post ⟩
-  split
-  · simp at o_post
-  rename_i sk_out
-  simp only [Option.some.injEq] at o_post
-  step as ⟨ tp, t_post, tsb1_post ⟩
-  obtain ⟨t, tsb1⟩ := tp
-  simp only at t_post tsb1_post
+  subst o_post
+  step as ⟨ sk_out, eb, hsko, heb ⟩
+  have hsko := Option.some.inj hsko
+  subst hsko heb
+  step as ⟨ t, tsb1, t_post, tsb1_post ⟩
   have htl : t.val.length = 64 := by simp [t_post]
   step with slice_get_mut_range_spec t 0#usize i4 (by rw [UScalar.le_equiv]; simp)
-    (by simp only [Slice.length, htl, i4_post]; omega) as ⟨ op, o1_post, back1_post ⟩
-  obtain ⟨o1, back1⟩ := op
-  simp only at o1_post back1_post
+    (by simp only [Slice.length, htl, i4_post]; omega) as ⟨ o1, back1, o1_post, back1_post ⟩
   subst o1_post
-  let* ⟨ kp, kg, s3_len, s4_len ⟩ ← slh_keygen_internal_spec p hp a b' c
-  · simp [o_post, Slice.length, List.slice, hsl, i1_post]; omega
+  step as ⟨ pk_out, eb1, hpko, heb1 ⟩
+  have hpko := Option.some.inj hpko
+  subst hpko heb1
+  let* ⟨ s3, s4, kg, s3_len, s4_len ⟩ ← slh_keygen_internal_spec p hp a b' c
+  · simp [Slice.length, List.slice, hsl, i1_post]; omega
   · simp [Slice.length, List.slice, htl, i4_post]; omega
-  obtain ⟨s3, s4⟩ := kp
-  simp only at kg s3_len s4_len
   have hbk := back_post s3 (by rw [s3_len, i1_post]; rfl)
   have hbk1 := back1_post s4 (by rw [s4_len, i4_post]; rfl)
-  simp only [uncurry_apply_pair, bind_ok, hbk, hbk1, ↓reduceIte]
+  simp only [hbk, hbk1]
   let* ⟨ s5a, s5a_post ⟩ ← Array.to_slice.step_spec
   let* ⟨ s5, s5_post ⟩ ← bytes_at_spec
   have hs5 : s5.val = s3.val := by
@@ -376,7 +353,7 @@ theorem adapter_signing_key_from_checked_spec {N : Usize} (p : _root_.slhdsa.par
     exact slhdsa.slice_setSlice_zero _ _ _ (by rw [s3_len, i1_post]) (by rw [hsl, i1_post]; omega)
   let* ⟨ ok1, ok1_post ⟩ ← enc_secret_keys_equal_spec s5 b
     (by simp only [Slice.length] at s3_len hb ⊢; rw [hs5]; omega)
-  let* ⟨⟩ ← signing_key_from_checked_loop_spec
+  let* ⟨ _sk2z, _ ⟩ ← Array.Insts.ZeroizeZeroize.zeroize_u8_spec
   have hbN : (bytes b.val).length = 4 * (paramsS p).n := by rw [bytes_length, hp.n]; exact hb
   have hblk : bytes a.val = Spec.block (paramsS p) (bytes b.val) 0 ∧
       bytes b'.val = Spec.block (paramsS p) (bytes b.val) 1 ∧

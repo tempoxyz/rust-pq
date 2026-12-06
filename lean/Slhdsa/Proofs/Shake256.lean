@@ -42,39 +42,40 @@ private theorem absorb_loop_spec (data : Slice U8) (s : shake256.Sponge) (i : Us
       simp only [bytes, List.getElem_map] at acc
       step*
       rw [slice_get_mut_usize_some s i6 (by simp [Slice.length, s_post]; scalar_tac)]
-      simp only [bind_ok]
+      simp only [core.option.Option.expect_mut, bind_ok]
       step*
       have hs6 : (s.val[state.pos.val / 8]'(by simp [s_post]; scalar_tac)) =
           state.lanes.val[state.pos.val / 8]'(by scalar_tac) := by
         simp only [s_post]
-      have inLane : words (to_slice_mut_back (s.set_opt i6 (some x))) =
+      have inLane : words (to_slice_mut_back (s.set_opt i6 (some i8))) =
           Spec.Keccak.xorByte (words state.lanes) state.pos.val (data.val[k.val]).bv := by
-        rw [words_eq_set state.lanes _ i6 x
-          (set_back state.lanes s to_slice_mut_back i6 x s_post to_slice_mut_back_post),
+        rw [words_eq_set state.lanes _ i6 i8
+          (set_back state.lanes s to_slice_mut_back i6 i8 s_post to_slice_mut_back_post),
           Spec.Keccak.xorByte]
-        simp only [i6_post, x_post1, hs6, v_post1, i5_post, i4_post, i3_post1, i2_post,
+        simp only [i6_post, i8_post1, hs6, v_post1, i5_post, i4_post, i3_post1, i2_post,
           UScalar.cast_bv_eq]
         have hget := words_get state.lanes (state.pos.val/8) (by scalar_tac)
         rw [hget, Nat.mul_comm]
       have next (s' : shake256.Sponge) (eq : view s' = Spec.Keccak.feed (view state) (data.val[k.val]).bv) :
           ((bytes data.val).drop (k.val+1)).foldl Spec.Keccak.feed (view s') = target := by
         simpa only [eq, bytes] using acc
-      by_cases boundary : i7 = shake256.RATE
+      by_cases boundary : i9 = shake256.RATE
       · simp only [boundary, ↓reduceIte]
+        step as ⟨ a2, a2_post ⟩
         step*
-        have he : state.pos.val + 1 = 136 := by rw [← i7_post, boundary]; simp [shake256.RATE]
+        have he : state.pos.val + 1 = 136 := by rw [← i9_post, boundary]; simp [shake256.RATE]
         refine ⟨by scalar_tac, by simp, ?_, by scalar_tac⟩
-        rw [i9_post]
+        rw [i11_post]
         apply next
-        simp only [view, Spec.Keccak.feed, he, ↓reduceIte, x_post, inLane]; rfl
+        simp [view, Spec.Keccak.feed, he, a2_post, inLane]
       · simp only [boundary, ↓reduceIte, bind_ok, uncurry]
         step*
         have he : state.pos.val + 1 ≠ 136 := by
-          intro bad; apply boundary; apply UScalar.eq_of_val_eq; rw [i7_post, bad]; simp [shake256.RATE]
+          intro bad; apply boundary; apply UScalar.eq_of_val_eq; rw [i9_post, bad]; simp [shake256.RATE]
         refine ⟨by scalar_tac, by scalar_tac, ?_, by scalar_tac⟩
-        rw [i9_post]
+        rw [i11_post]
         apply next
-        simp [view, Spec.Keccak.feed, inLane, i7_post, he]
+        simp [view, Spec.Keccak.feed, inLane, i9_post, he]
     · simp only [step_simps]
       have endAt : k.val = data.val.length := by scalar_tac
       have stop : (bytes data.val).drop k.val = [] := List.drop_eq_nil_of_le (by simp [endAt])
@@ -160,7 +161,7 @@ shared suffix/end-bit byte at rate position 135. -/
   simp only [shake256.RATE]
   step*
   rw [slice_get_mut_usize_some s i2 (by simp [Slice.length, s_post]; scalar_tac)]
-  simp only [bind_ok]
+  simp only [core.option.Option.expect_mut, bind_ok]
   step*
   apply WP.spec_mono (squeeze_loop_spec _ out)
   intro r hr
@@ -169,22 +170,22 @@ shared suffix/end-bit byte at rate position 135. -/
   have hs2 : (s.val[sp.pos.val / 8]'(by simp [s_post]; scalar_tac)) =
       sp.lanes.val[sp.pos.val / 8]'(by scalar_tac) := by
     simp only [s_post]
-  have ha : words (to_slice_mut_back (s.set_opt i2 (some x))) =
+  have ha : words (to_slice_mut_back (s.set_opt i2 (some i4))) =
       Spec.Keccak.xorByte (words sp.lanes) sp.pos.val 31 := by
-    rw [words_eq_set sp.lanes _ i2 x
-      (set_back sp.lanes s to_slice_mut_back i2 x s_post to_slice_mut_back_post),
+    rw [words_eq_set sp.lanes _ i2 i4
+      (set_back sp.lanes s to_slice_mut_back i2 i4 s_post to_slice_mut_back_post),
       Spec.Keccak.xorByte]
-    simp only [i2_post, x_post1, hs2, pad_post1, i1_post, i_post]
+    simp only [i2_post, i4_post1, hs2, pad_post1, i1_post, i_post]
     rw [words_get sp.lanes (sp.pos.val/8) (by scalar_tac), Nat.mul_comm]
     rfl
-  have addr : i5.val = 16 := by scalar_tac
+  have addr : i7.val = 16 := by scalar_tac
   rw [a1_post, words_set]
   unfold view
   simp only
   rw [← ha, Spec.Keccak.xorByte]
-  simp only [addr, i7_post1, i6_post, i3_post1]
+  simp only [addr, i9_post1, i8_post, i5_post1]
   rw [show (135 : Nat) / 8 = 16 from rfl,
-    words_get (to_slice_mut_back (s.set_opt i2 (some x))) 16 (by decide)]
+    words_get (to_slice_mut_back (s.set_opt i2 (some i4))) 16 (by decide)]
   rfl
 
 /-- The production SHAKE256 routine refines the byte-oriented FIPS 202

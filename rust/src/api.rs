@@ -30,11 +30,13 @@ pub fn keygen<const N: usize>(p: &Params, seeds: &[u8], sk: &mut [u8], pk: &mut 
 
 /// The public key held in a private key: its last two blocks,
 /// `PK.seed ‖ PK.root`, written to `pk` (2n bytes).
+///
+/// # Panics
+///
+/// If `sk.len() < 4 * N` or `pk.len() != 2 * N`.
 #[inline]
 pub fn public_key<const N: usize>(sk: &[u8], pk: &mut [u8]) {
-    if let Some(src) = sk.get(2 * N..4 * N) {
-        pk.copy_from_slice(src);
-    }
+    pk.copy_from_slice(sk.get(2 * N..4 * N).expect("sk holds 4*N bytes"));
 }
 
 /// Algorithm 22, `slh_sign`, hedged: `addrnd` is `n` fresh random bytes.

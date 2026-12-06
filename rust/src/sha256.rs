@@ -30,9 +30,7 @@ fn schedule(data: &[u8], off: usize) -> [u32; 64] {
     let mut i: usize = 0;
     while i < 16 {
         let word = load_be32(data, off + i * 4);
-        if let Some(slot) = w.get_mut(i) {
-            *slot = word;
-        }
+        *w.get_mut(i).expect("i < 64") = word;
         i += 1;
     }
     while i < 64 {
@@ -41,9 +39,7 @@ fn schedule(data: &[u8], off: usize) -> [u32; 64] {
         let s0 = x.rotate_right(7) ^ x.rotate_right(18) ^ (x >> 3);
         let s1 = y.rotate_right(17) ^ y.rotate_right(19) ^ (y >> 10);
         let word = u32_at(&w, i - 16).wrapping_add(s0).wrapping_add(u32_at(&w, i - 7)).wrapping_add(s1);
-        if let Some(slot) = w.get_mut(i) {
-            *slot = word;
-        }
+        *w.get_mut(i).expect("i < 64") = word;
         i += 1;
     }
     w

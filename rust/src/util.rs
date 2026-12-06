@@ -67,10 +67,7 @@ pub fn node_at<const N: usize>(s: &[[u8; N]], i: usize) -> [u8; N] {
 #[inline]
 pub fn copy_at(dst: &mut [u8], lo: usize, src: &[u8]) {
     let hi = lo + src.len();
-    assert!(hi <= dst.len(), "the destination range is in bounds");
-    if let Some(d) = dst.get_mut(lo..hi) {
-        d.copy_from_slice(src);
-    }
+    dst.get_mut(lo..hi).expect("the destination range is in bounds").copy_from_slice(src);
 }
 
 /// `dst[i] = v`.
@@ -81,10 +78,7 @@ pub fn copy_at(dst: &mut [u8], lo: usize, src: &[u8]) {
 /// in the crate is.
 #[inline]
 pub fn set_byte(dst: &mut [u8], i: usize, v: u8) {
-    assert!(i < dst.len(), "the index is in bounds");
-    if let Some(d) = dst.get_mut(i) {
-        *d = v;
-    }
+    *dst.get_mut(i).expect("the index is in bounds") = v;
 }
 
 /// `s[lo..lo + N]` as an array.

@@ -71,7 +71,8 @@ only where a `match` on an `Option` is stepped (kept out of `ct_facts`, which ev
 condition runs). -/
 elab "ct_facts_get" : tactic => withMainContext do
   let facts := [``Ct.Facts.get_usize_ok, ``Ct.Facts.get_range_ok, ``Ct.Facts.get_range_from_ok,
-    ``Ct.Facts.get_mut_range_ok, ``Ct.Facts.get_mut_usize_ok]
+    ``Ct.Facts.get_mut_range_ok, ``Ct.Facts.get_mut_usize_ok,
+    ``Ct.Facts.option_expect_ok, ``Ct.Facts.option_expect_mut_ok]
   let mut g ← getMainGoal
   for ld in ← getLCtx do
     if ld.isImplementationDetail then continue
@@ -110,7 +111,9 @@ macro "ct_side" : tactic => `(tactic| first
   | (simp_all; done)
   | omega
   | (ct_facts; simp_all; done)
-  | (ct_facts; simp_all; omega))
+  | (ct_facts; simp_all; omega)
+  | (ct_facts_get; simp_all [Aeneas.Std.Array.to_slice_mut]; done)
+  | (ct_facts; ct_facts_get; simp_all [Aeneas.Std.Array.to_slice_mut]; omega))
 
 /-- Split conjunctions in hypotheses and substitute equalities of variables. -/
 macro "ct_clean" : tactic => `(tactic| ((try casesm* _ ∧ _) <;> (try subst_vars)))

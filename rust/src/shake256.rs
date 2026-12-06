@@ -133,18 +133,14 @@ fn round(a: &[u64; 25], rc: u64) -> [u64; 25] {
             ^ u64_at(a, x + 10)
             ^ u64_at(a, x + 15)
             ^ u64_at(a, x + 20);
-        if let Some(slot) = parity.get_mut(x) {
-            *slot = v;
-        }
+        *parity.get_mut(x).expect("x < 5") = v;
         x += 1;
     }
     let mut d = [0u64; 5];
     let mut x: usize = 0;
     while x < 5 {
         let v = u64_at(&parity, (x + 4) % 5) ^ u64_at(&parity, (x + 1) % 5).rotate_left(1);
-        if let Some(slot) = d.get_mut(x) {
-            *slot = v;
-        }
+        *d.get_mut(x).expect("x < 5") = v;
         x += 1;
     }
 
@@ -228,9 +224,7 @@ impl Sponge {
         }
         while i < data.len() {
             let v = u64::from(byte_at(data, i)) << ((self.pos % 8) * 8);
-            if let Some(lane) = self.lanes.get_mut(self.pos / 8) {
-                *lane ^= v;
-            }
+            *self.lanes.get_mut(self.pos / 8).expect("pos < RATE") ^= v;
             self.pos += 1;
             if self.pos == RATE {
                 permute(&mut self.lanes);
@@ -242,9 +236,7 @@ impl Sponge {
 
     pub(crate) fn finish(mut self, out: &mut [u8]) {
         let pad = 0x1fu64 << ((self.pos % 8) * 8);
-        if let Some(lane) = self.lanes.get_mut(self.pos / 8) {
-            *lane ^= pad;
-        }
+        *self.lanes.get_mut(self.pos / 8).expect("pos < RATE") ^= pad;
         self.lanes[RATE / 8 - 1] ^= 1u64 << 63;
         permute(&mut self.lanes);
         let mut pos: usize = 0;

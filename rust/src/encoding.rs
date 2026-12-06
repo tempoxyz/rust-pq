@@ -58,16 +58,15 @@ pub fn secret_keys_equal(a: &[u8], b: &[u8]) -> bool {
 /// `prefix ‖ key`, written to `out` (of length `|prefix| + |key|`): the
 /// PKCS#8 encoding of a private key, or the `SubjectPublicKeyInfo` encoding
 /// of a public key, given the set's prefix.
+///
+/// # Panics
+///
+/// If `out.len() < prefix.len() + key.len()`.
 pub fn der_encode(prefix: &[u8], key: &[u8], out: &mut [u8]) {
     let l = prefix.len();
-    if let Some(dst) = out.get_mut(0..l) {
-        dst.copy_from_slice(prefix);
-    }
-    if let Some(end) = l.checked_add(key.len()) {
-        if let Some(dst) = out.get_mut(l..end) {
-            dst.copy_from_slice(key);
-        }
-    }
+    out.get_mut(0..l).expect("out holds prefix").copy_from_slice(prefix);
+    let end = l.checked_add(key.len()).expect("DER length fits in usize");
+    out.get_mut(l..end).expect("out holds prefix + key").copy_from_slice(key);
 }
 
 /// The key in a DER encoding that [`der_encode`] produces with `prefix`,

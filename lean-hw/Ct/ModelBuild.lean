@@ -166,6 +166,10 @@ abbrev core.result.Result.expect {T E : Type} (inst : Aeneas.Std.core.fmt.Debug 
 abbrev core.option.Option.expect {T : Type} (o : Option T) (msg : Aeneas.Std.Str) : Ct.Leak T :=
   Leak.prim [.branch o.isSome] (Aeneas.Std.core.option.Option.expect o msg)
 
+abbrev core.option.Option.expect_mut {T : Type} (o : Option T) (msg : Aeneas.Std.Str) :
+    Ct.Leak (T × (T → Option T)) :=
+  Leak.prim [.branch o.isSome] (Aeneas.Std.core.option.Option.expect_mut o msg)
+
 /-! ## The SHA-512 wrappers (`sha512::hw::arm`) -/
 
 /-- The vector type of the SHA-512 wrappers. -/
@@ -221,7 +225,7 @@ def modelConsts : List Lean.Name := [
   ``slhdsa_leak.core.core_arch.arm_shared.neon.uint32x4_t.Insts.CoreCloneClone.clone,
   ``slhdsa_leak.massert,
   ``slhdsa_leak.core.slice.index.Slice.index_mut,
-  ``slhdsa_leak.core.result.Result.expect, ``slhdsa_leak.core.option.Option.expect,
+  ``slhdsa_leak.core.result.Result.expect, ``slhdsa_leak.core.option.Option.expect, ``slhdsa_leak.core.option.Option.expect_mut,
   ``slhdsa_leak.sha512.hw.arm.available, ``slhdsa_leak.sha512.hw.arm.add,
   ``slhdsa_leak.sha512.hw.arm.ext1, ``slhdsa_leak.sha512.hw.arm.sha512h,
   ``slhdsa_leak.sha512.hw.arm.sha512h2, ``slhdsa_leak.sha512.hw.arm.sha512su0,

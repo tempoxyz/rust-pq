@@ -84,23 +84,22 @@ def address.Adrs.compress
       ])
 
 /-- [slhdsa::util::set_byte]:
-    Source: 'src/util.rs', lines 83:0-88:1
+    Source: 'src/util.rs', lines 80:0-82:1
     Visibility: public -/
 def util.set_byte
   (dst : Slice Std.U8) (i : Std.Usize) (v : Std.U8) :
   Result (Slice Std.U8)
   := do
-  let i1 := Slice.len dst
-  massert (i < i1)
   let (o, get_mut_back) ←
     core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U8) dst
       i
-  match o with
-  | none => ok (get_mut_back none)
-  | some _ => ok (get_mut_back (some v))
+  let (_, expect_back) ←
+    core.option.Option.expect_mut o (toStr "the index is in bounds")
+  let o1 := expect_back v
+  ok (get_mut_back o1)
 
 /-- [slhdsa::util::copy_at]:
-    Source: 'src/util.rs', lines 68:0-74:1
+    Source: 'src/util.rs', lines 68:0-71:1
     Visibility: public -/
 def util.copy_at
   (dst : Slice Std.U8) (lo : Std.Usize) (src : Slice Std.U8) :
@@ -108,19 +107,18 @@ def util.copy_at
   := do
   let i := Slice.len src
   let hi ← lo + i
-  let i1 := Slice.len dst
-  massert (hi <= i1)
   let (o, get_mut_back) ←
     core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
       Std.U8) dst { start := lo, «end» := hi }
-  match o with
-  | none => ok (get_mut_back none)
-  | some d =>
-    let d1 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 d src
-    ok (get_mut_back (some d1))
+  let (s, expect_back) ←
+    core.option.Option.expect_mut o (toStr
+      "the destination range is in bounds")
+  let s1 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s src
+  let o1 := expect_back s1
+  ok (get_mut_back o1)
 
 /-- [slhdsa::hash::bit_len]:
-    Source: 'src/hash.rs', lines 154:0-156:1 -/
+    Source: 'src/hash.rs', lines 152:0-154:1 -/
 def hash.bit_len (bytes : Std.Usize) : Result (Array Std.U8 2#usize) := do
   let o ← lift (Usize.checked_mul bytes 8#usize)
   let i ←
@@ -301,7 +299,7 @@ def
 }
 
 /-- [slhdsa::sha256::x86::avx512::fors_leaves]: loop body 0:
-    Source: 'src/sha256/x86/avx512.rs', lines 306:4-308:5 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 307:4-309:5 -/
 @[rust_loop_body]
 def sha256.x86.avx512.fors_leaves_loop0.body
   (base : Array core.core_arch.x86.__m512i 16#usize)
@@ -322,7 +320,7 @@ def sha256.x86.avx512.fors_leaves_loop0.body
     ok (cont (iter1, prefix1))
 
 /-- [slhdsa::sha256::x86::avx512::fors_leaves]: loop 0:
-    Source: 'src/sha256/x86/avx512.rs', lines 306:4-308:5 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 307:4-309:5 -/
 @[rust_loop]
 def sha256.x86.avx512.fors_leaves_loop0
   (iter : core.ops.range.Range Std.Usize)
@@ -336,7 +334,7 @@ def sha256.x86.avx512.fors_leaves_loop0
     (iter, «prefix»)
 
 /-- [slhdsa::sha256::x86::avx512::fors_leaves]: loop body 2:
-    Source: 'src/sha256/x86/avx512.rs', lines 336:8-341:9 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 337:8-342:9 -/
 @[rust_loop_body]
 def sha256.x86.avx512.fors_leaves_loop1_loop0.body
   (prf : Array core.core_arch.x86.__m512i 8#usize)
@@ -362,7 +360,7 @@ def sha256.x86.avx512.fors_leaves_loop1_loop0.body
     ok (cont (iter1, a))
 
 /-- [slhdsa::sha256::x86::avx512::fors_leaves]: loop 2:
-    Source: 'src/sha256/x86/avx512.rs', lines 336:8-341:9 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 337:8-342:9 -/
 @[rust_loop]
 def sha256.x86.avx512.fors_leaves_loop1_loop0
   (iter : core.ops.range.Range Std.Usize)
@@ -376,7 +374,7 @@ def sha256.x86.avx512.fors_leaves_loop1_loop0
     (iter, w)
 
 /-- [slhdsa::sha256::x86::avx512::fors_leaves]: loop body 1:
-    Source: 'src/sha256/x86/avx512.rs', lines 325:4-348:5 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 326:4-349:5 -/
 @[rust_loop_body]
 def sha256.x86.avx512.fors_leaves_loop1.body
   {N : Std.Usize} (first : Std.U32)
@@ -446,7 +444,7 @@ def sha256.x86.avx512.fors_leaves_loop1.body
     ok (cont (iter1, out1))
 
 /-- [slhdsa::sha256::x86::avx512::fors_leaves]: loop 1:
-    Source: 'src/sha256/x86/avx512.rs', lines 325:4-348:5 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 326:4-349:5 -/
 @[rust_loop]
 def sha256.x86.avx512.fors_leaves_loop1
   {N : Std.Usize}
@@ -466,7 +464,7 @@ def sha256.x86.avx512.fors_leaves_loop1
     (iter, out)
 
 /-- [slhdsa::sha256::x86::avx512::fors_leaves]:
-    Source: 'src/sha256/x86/avx512.rs', lines 285:0-349:1 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 285:0-350:1 -/
 def sha256.x86.avx512.fors_leaves
   {N : Std.Usize} (state : Array Std.U32 8#usize) (sk_seed : Array Std.U8 N)
   (adrs : address.Adrs) (first : Std.U32) (out : Slice (Array Std.U8 N)) :
@@ -515,7 +513,7 @@ def sha256.x86.avx512.fors_leaves
     prefix_prf prefix_f lanes half
 
 /-- [slhdsa::sha256::x86::fors_leaves]:
-    Source: 'src/sha256/x86.rs', lines 205:0-215:1 -/
+    Source: 'src/sha256/x86.rs', lines 203:0-213:1 -/
 def sha256.x86.fors_leaves
   {N : Std.Usize} (state : Array Std.U32 8#usize) (sk_seed : Array Std.U8 N)
   (adrs : address.Adrs) (first : Std.U32) (out : Slice (Array Std.U8 N)) :

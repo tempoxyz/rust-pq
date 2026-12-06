@@ -74,20 +74,8 @@ set_option maxHeartbeats 1000000 in
       (fun p q => p.length = q.length) := by
   unfold encoding.der_encode
   simp only [(Ct.Facts.slice_len_congr hk).symm]
-  refine Rel.bind_prim (by ct_side) (fun p p' hp hp' => ?_)
-  have f := Ct.Facts.get_mut_range_ok hp
-  have f' := Ct.Facts.get_mut_range_ok hp'
-  obtain ⟨o, back⟩ := p
-  obtain ⟨o', back'⟩ := p'
-  refine Rel.uncurry ?_
-  dsimp only at f f' ⊢
-  -- the prefix copy: its result keeps the output's length (lost by a plain `ct_steps`, which
-  -- relates the results of a non-primitive step by `True`)
-  refine Rel.bind (R := fun a b => a.length = b.length) ?_ (fun a b hab => ?_)
-  · ct_steps
-    all_goals first | ct_side | (ct_facts; simp_all)
-  · ct_steps
-    all_goals first | ct_side | (ct_facts; ct_facts_get; simp_all)
+  ct_steps
+  all_goals first | ct_side | (ct_facts; ct_facts_get; simp_all)
 
 /-! ## The decoder: the length and the prefix -/
 

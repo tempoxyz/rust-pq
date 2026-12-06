@@ -96,3 +96,4 @@ git format-patch --no-signature --zero-commit -N \
 ```
 - `0010-feat-std-zeroize.patch`: models `zeroize::{Zeroize, ZeroizeOnDrop, DefaultIsZeroes}` and `[Z; N]` / `[Z]` `zeroize` natively in `Aeneas.Std.Zeroize` so `SigningKey::drop` translates with zero external files or axioms.
 - `0011-feat-std-ctutils.patch`: models `ctutils::{Choice, CtEq, CtEqSlice}` (`[u8]::ct_eq` and `Choice::to_bool`) natively in `Aeneas.Std.Ctutils` so constant-time byte comparisons translate cleanly without hand-rolled loops or external files.
+- `0012-feat-std-option-expect-mut.patch`: dispatches `Option<&mut T>::expect` and `Option<&mut T>::unwrap` to `core.option.Option.expect_mut` / `unwrap_mut` (returning `T × (T → Option T)`) so mutable `slice.get_mut(...).expect(...)` translates natively without silent `if let Some` fallbacks.

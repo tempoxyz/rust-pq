@@ -118,9 +118,7 @@ pub fn chain_blocks_portable<const N: usize>(state: &[u32; 8], blocks: &mut [[u8
             copy_at(&mut blk, 22, &trunc::<N>(&st));
             t += 1;
         }
-        if let Some(b) = blocks.get_mut(i) {
-            *b = blk;
-        }
+        *blocks.get_mut(i).expect("i < blocks.len()") = blk;
         i += 1;
     }
 }

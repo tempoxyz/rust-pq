@@ -106,15 +106,8 @@ theorem node_at_heads (s s' : Slice Block) (i : Usize) (h : HeadsEq s.val s'.val
   have hl := Heads.slice_length_eq h
   unfold util.node_at
   ct_steps
-  · ct_get_index hl
-  · rename_i ho ho' _ _ he
-    obtain ⟨he1, he2⟩ := he
-    simp only [Std.core.slice.Slice.get, Std.core.slice.index.Usize.get, Result.ok.injEq] at ho ho'
-    subst ho ho'
-    simp only [Util.expect_ok, Slice.getElem?_Usize_eq] at he1 he2
-    have := congrArg (fun l => l[i.val]?) h
-    simp only [heads, List.getElem?_map, he1, he2, Option.map_some, Option.some.injEq] at this
-    exact this
+  have := congrArg (fun l => l[i.val]?) h
+  simp_all [Std.core.slice.Slice.get, Std.core.slice.index.Usize.get, Util.expect_ok, Slice.getElem?_Usize_eq, heads, HeadEq]
 
 set_option maxHeartbeats 1000000 in
 /-- The inner loop body of `chain_blocks_portable`: the chain bound `stop` and the position `t`
@@ -128,10 +121,10 @@ theorem chain_blocks_portable_loop0_loop0_body (N : Usize) (state state' : Array
   unfold hash.chain_blocks_portable_loop0_loop0.body
   ct_steps
   all_goals first | (ct_facts; simp_all; done) | skip
-  rename_i hc _ _
+  rename_i hc1 hc2 _ _
   simp only [CFRel_cont_cont, and_true, HeadEq]
-  simp only [Array.to_slice_mut, Array.val_to_slice] at hc
-  rw [head_from_copy (by scalar_tac) hc.1, head_from_copy (by scalar_tac) hc.2]
+  simp only [Array.to_slice_mut, Array.val_to_slice] at hc1 hc2
+  rw [head_from_copy (by scalar_tac) hc1, head_from_copy (by scalar_tac) hc2]
   heads_tac
 
 @[ct_rel] theorem chain_blocks_portable_loop0_loop0 (N : Usize) (state state' : Array U32 8#usize)
@@ -160,12 +153,11 @@ theorem chain_blocks_portable_loop0_body (N : Usize) (state state' : Array U32 8
     | (with_reducible refine Rel.bind (m := Ct.Leak.matchOpt _ _ _) (R := fun (x y : Slice Block) => HeadsEq x.val y.val) ?_ (fun _ _ _ => ?_))
     | ct_step)
   all_goals first | (ct_facts; simp_all; done) | skip
-  · rename_i hp hp'
-    rw [HeadsEq, (Heads.slice_get_mut_usize_ok hp).2.1, (Heads.slice_get_mut_usize_ok hp').2.1]
-    exact h
-  · rename_i _ _ hp hp'
-    rw [HeadsEq, (Heads.slice_get_mut_usize_ok hp).2.2, (Heads.slice_get_mut_usize_ok hp').2.2]
-    exact Heads.set _ h ‹HeadEq _ _›
+  ct_facts_get
+  have hp := ‹Std.core.slice.Slice.get_mut (Std.core.slice.index.SliceIndexUsizeSlice Block) blocks i = Result.ok _›
+  have hp' := ‹Std.core.slice.Slice.get_mut (Std.core.slice.index.SliceIndexUsizeSlice Block) blocks' i = Result.ok _›
+  simp_all [HeadsEq, (Heads.slice_get_mut_usize_ok hp).2.2, (Heads.slice_get_mut_usize_ok hp').2.2]
+  exact Heads.set _ h ‹HeadEq _ _›
 
 @[ct_rel] theorem chain_blocks_portable_loop0 (N : Usize) (state state' : Array U32 8#usize)
     (blocks blocks' : Slice (Array U8 64#usize)) (start e : Slice U32) (i : Usize)

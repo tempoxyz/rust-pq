@@ -136,7 +136,7 @@ structure sets.shake_128s.VerifyingKey where
   bytes : Array Std.U8 32#usize
 
 /-- [slhdsa::shake256::Sponge]
-    Source: 'src/shake256.rs', lines 172:0-175:1 -/
+    Source: 'src/shake256.rs', lines 168:0-171:1 -/
 structure shake256.Sponge where
   lanes : Array Std.U64 25#usize
   pos : Std.Usize

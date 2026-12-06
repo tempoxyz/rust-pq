@@ -100,19 +100,7 @@ macro_rules
 case on each window and on the generated pair. -/
 syntax "ct_erase_getmut_tac" ident ident : tactic
 macro_rules
-  | `(tactic| ct_erase_getmut_tac $l $o) => `(tactic| (
-      intros
-      simp only [$l:term, $o:term, ct_erase]
-      simp only [bind_ok, uncurry_apply_pair, Aeneas.Std.bind_assoc, Array.to_slice_mut]
-      refine bind_congr_ok fun _ _ => bind_congr_ok fun _ _ => ?_
-      split_ifs <;> try rfl
-      refine bind_congr_ok fun _ _ => bind_congr_ok fun _ _ => bind_congr_ok fun _ _ => ?_
-      refine bind_congr_ok fun x _ => ?_
-      obtain ⟨o, g⟩ := x
-      cases o <;> simp only [bind_ok, uncurry_apply_pair, Aeneas.Std.bind_assoc] <;> try rfl
-      refine bind_congr_ok fun y _ => ?_
-      obtain ⟨o1, g1⟩ := y
-      cases o1 <;> simp only [bind_ok, uncurry_apply_pair, Aeneas.Std.bind_assoc] <;> try rfl))
+  | `(tactic| ct_erase_getmut_tac $l $o) => `(tactic| ct_erase_tac $l $o)
 
 /-- Erasure of a loop body that reads words through `u32_at`/`u64_at` and writes one back
 through `get_mut` (the SHA-2 message schedules and the Keccak θ parities): split the loop test,
@@ -127,12 +115,10 @@ macro_rules
       split_ifs <;> try with_reducible rfl
       simp only [bind_ok, uncurry_apply_pair, Array.to_slice_mut]
       repeat' (first | with_reducible rfl | refine bind_congr_ok fun _ _ => ?_)
-      all_goals (rename_i x _; obtain ⟨o, g⟩ := x; cases o <;> (try simp only [bind_ok]) <;> rfl)))
+      skip))
 
 /-- The loop bodies proved by `ct_erase_wordmut_tac`. -/
-def wordmutBodies : List Name :=
-  [`slhdsa.sha256.schedule_loop1.body, `slhdsa.sha512.schedule_loop1.body,
-   `slhdsa.shake256.round_loop0.body]
+def wordmutBodies : List Name := []
 
 /-- The definitions of `Slhdsa.Funs` (except the `partial_fixpoint` auxiliaries), in
 dependency order. -/

@@ -202,6 +202,9 @@ pub fn signing_key_from<const N: usize>(bytes: &[u8], sk: &mut [u8], pk: &mut [u
 /// otherwise.
 #[inline(never)]
 #[must_use]
+/// # Panics
+///
+/// Only if `N > 32` (outside FIPS 205, where `N ∈ {16, 24, 32}`).
 pub fn signing_key_from_checked<const N: usize>(p: &Params, bytes: &[u8], sk: &mut [u8], pk: &mut [u8]) -> bool {
     let n4 = 4 * N;
     let n2 = 2 * N;
@@ -213,21 +216,11 @@ pub fn signing_key_from_checked<const N: usize>(p: &Params, bytes: &[u8], sk: &m
     let pk_seed = block::<N>(bytes, 2);
     let mut sk2 = [0u8; 128];
     let mut pk2 = [0u8; 64];
-    let mut made = false;
-    if let Some(sk_out) = sk2.get_mut(0..n4) {
-        if let Some(pk_out) = pk2.get_mut(0..n2) {
-            slh_keygen_internal::<N>(p, &sk_seed, &sk_prf, &pk_seed, sk_out, pk_out);
-            made = true;
-        }
-    }
-    let ok = made && secret_keys_equal(bytes_at(&sk2, 0, n4), bytes);
-    let mut i = 0;
-    while i < sk2.len() {
-        if let Some(b) = sk2.get_mut(i) {
-            *b = 0;
-        }
-        i += 1;
-    }
+    let sk_out = sk2.get_mut(0..n4).expect("4*N <= 128 for FIPS 205");
+    let pk_out = pk2.get_mut(0..n2).expect("2*N <= 64 for FIPS 205");
+    slh_keygen_internal::<N>(p, &sk_seed, &sk_prf, &pk_seed, sk_out, pk_out);
+    let ok = secret_keys_equal(bytes_at(&sk2, 0, n4), bytes);
+    zeroize::Zeroize::zeroize(&mut sk2);
     if !ok {
         return false;
     }

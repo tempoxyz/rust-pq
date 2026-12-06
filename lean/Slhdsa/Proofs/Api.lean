@@ -33,7 +33,7 @@ theorem api_public_key_spec {N : Usize} (p : params.Params) (hp : PN p N) (sk pk
   let* ⟨ i, i_post ⟩ ← Usize.mul_spec
   let* ⟨ i1, i1_post ⟩ ← Usize.mul_spec
   rw [slice_get_range_some sk i i1 (by scalar_tac) (by scalar_tac)]
-  simp only [bind_ok]
+  simp only [core.option.Option.expect, Result.ofOption, bind_ok]
   let* ⟨ r, r_post ⟩ ← core.slice.Slice.copy_from_slice.step_spec
   · simp only [Slice.length, Slice.from_val, List.slice, List.length_take, List.length_drop] at hsk hpk ⊢
     omega

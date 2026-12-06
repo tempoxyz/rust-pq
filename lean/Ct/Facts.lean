@@ -122,6 +122,23 @@ theorem get_mut_usize_ok {α : Type u} {s : Slice α} {i : Usize}
     · simp [hi, Slice.getElem?_Usize_eq, List.getElem?_eq_none (by simp [Slice.length] at hi; omega)]
   · simp [Slice.length, Slice.set_opt]
 
+theorem option_expect_ok {α : Type u} {o : Option α} {msg : Str} {a : α}
+    (h : core.option.Option.expect o msg = Result.ok a) :
+    o = some a := by
+  cases o with
+  | none => simp [core.option.Option.expect, Result.ofOption] at h
+  | some x => simp [core.option.Option.expect, Result.ofOption] at h; subst h; rfl
+
+theorem option_expect_mut_ok {α : Type u} {o : Option α} {msg : Str} {p : α × (α → Option α)}
+    (h : core.option.Option.expect_mut o msg = Result.ok p) :
+    o = some p.1 ∧ ∀ y, p.2 y = some y := by
+  cases o with
+  | none => simp [core.option.Option.expect_mut] at h
+  | some x =>
+    simp only [core.option.Option.expect_mut, Result.ok.injEq] at h
+    subst h
+    exact ⟨rfl, fun _ => rfl⟩
+
 theorem range_ok {α : Type u} {s a : Slice α} {r : core.ops.range.Range Usize}
     (h : core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice α) s r =
       Result.ok a) :

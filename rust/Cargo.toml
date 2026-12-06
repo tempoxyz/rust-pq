@@ -51,8 +51,6 @@ platform-sha2 = ["simd", "cache", "prehash"]
 # Compatibility umbrella preserving the historical bundle (`platform-sha2` + `threads`).
 parallel = ["platform-sha2", "threads"]
 
-[target.'cfg(not(target_os = "none"))'.dependencies]
-zeroize = { version = "1", default-features = false, optional = true }
 
 [target.'cfg(all(target_arch = "x86_64", target_feature = "sse2"))'.dependencies]
 cpufeatures = { version = "0.3", optional = true }

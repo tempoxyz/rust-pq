@@ -451,16 +451,19 @@ def sha512.hw.compress
   Result (Option (Array Std.U64 8#usize))
   := do
   let b ← sha512.hw.arm.available
+  let i := Slice.len data
+  massert ((¬ b) || (off <= i))
   if b
   then
-    let i ← off + 128#usize
     let i1 := Slice.len data
-    massert (i <= i1)
+    let i2 ← i1 - off
+    massert (i2 >= 128#usize)
     let block := Array.repeat 128#usize 0#u8
     let (s, to_slice_mut_back) ← lift (Array.to_slice_mut block)
+    let i3 ← off + 128#usize
     let s1 ←
       core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
-        Std.U8) data { start := off, «end» := i }
+        Std.U8) data { start := off, «end» := i3 }
     let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
     let block1 := to_slice_mut_back s2
     let a ← sha512.hw.compress_block state block1
@@ -819,16 +822,19 @@ def sha256.hw.compress
   Result (Option (Array Std.U32 8#usize))
   := do
   let b ← sha256.hw.arm.available
+  let i := Slice.len data
+  massert ((¬ b) || (off <= i))
   if b
   then
-    let i ← off + 64#usize
     let i1 := Slice.len data
-    massert (i <= i1)
+    let i2 ← i1 - off
+    massert (i2 >= 64#usize)
     let block := Array.repeat 64#usize 0#u8
     let (s, to_slice_mut_back) ← lift (Array.to_slice_mut block)
+    let i3 ← off + 64#usize
     let s1 ←
       core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
-        Std.U8) data { start := off, «end» := i }
+        Std.U8) data { start := off, «end» := i3 }
     let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
     let block1 := to_slice_mut_back s2
     let a ← sha256.hw.compress_block state block1
@@ -3211,7 +3217,7 @@ def xmss.climb
   xmss.climb_loop auth first height seed adrs node idx 0#u32
 
 /-- [slhdsa::wots::wots_pk_from_sig]: loop body 0:
-    Source: 'src/wots.rs', lines 129:4-132:5
+    Source: 'src/wots.rs', lines 128:4-131:5
     Visibility: public -/
 @[rust_loop_body]
 def wots.wots_pk_from_sig_loop.body
@@ -3244,7 +3250,7 @@ def wots.wots_pk_from_sig_loop.body
   else ok (done blocks)
 
 /-- [slhdsa::wots::wots_pk_from_sig]: loop 0:
-    Source: 'src/wots.rs', lines 129:4-132:5
+    Source: 'src/wots.rs', lines 128:4-131:5
     Visibility: public -/
 @[rust_loop]
 def wots.wots_pk_from_sig_loop
@@ -3258,7 +3264,7 @@ def wots.wots_pk_from_sig_loop
     (blocks, i)
 
 /-- [slhdsa::wots::wots_pk_from_sig]:
-    Source: 'src/wots.rs', lines 116:0-136:1
+    Source: 'src/wots.rs', lines 115:0-135:1
     Visibility: public -/
 def wots.wots_pk_from_sig
   {N : Std.Usize} (sig : Slice Std.U8) (m : Array Std.U8 N)
@@ -6348,26 +6354,26 @@ def sets.sha2_128s.SigningKey.generate
   (seeds : Array Std.U8 48#usize) :
   Result (sets.sha2_128s.SigningKey × sets.sha2_128s.VerifyingKey)
   := do
-  let sk := Array.repeat 64#usize 0#u8
+  let a := Array.repeat 64#usize 0#u8
   let pk := Array.repeat 32#usize 0#u8
-  let (sk1, pk1) ← sets.sha2_128s.keygen seeds sk pk
-  ok ({ bytes := sk1 }, { bytes := pk1 })
+  let (a1, pk1) ← sets.sha2_128s.keygen seeds a pk
+  ok ({ bytes := a1 }, { bytes := pk1 })
 
 /-- [slhdsa::sets::sha2_128s::{slhdsa::sets::sha2_128s::SigningKey}::from_bytes]:
     Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
     Visibility: public -/
 def sets.sha2_128s.SigningKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.sha2_128s.SigningKey) := do
-  let sk := Array.repeat 64#usize 0#u8
+  let a := Array.repeat 64#usize 0#u8
   let pk := Array.repeat 32#usize 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
   let (s1, _) ← lift (Array.to_slice_mut pk)
   let (b, s2, _) ←
     adapter.signing_key_from_checked 16#usize sets.sha2_128s.params.PARAMS
       bytes s s1
   if b
-  then let sk1 := to_slice_mut_back s2
-       ok (some { bytes := sk1 })
+  then let a1 := to_slice_mut_back s2
+       ok (some { bytes := a1 })
   else ok none
 
 /-- [slhdsa::sets::sha2_128s::{slhdsa::sets::sha2_128s::SigningKey}::as_bytes]:
@@ -6778,26 +6784,26 @@ def sets.sha2_128f.SigningKey.generate
   (seeds : Array Std.U8 48#usize) :
   Result (sets.sha2_128f.SigningKey × sets.sha2_128f.VerifyingKey)
   := do
-  let sk := Array.repeat 64#usize 0#u8
+  let a := Array.repeat 64#usize 0#u8
   let pk := Array.repeat 32#usize 0#u8
-  let (sk1, pk1) ← sets.sha2_128f.keygen seeds sk pk
-  ok ({ bytes := sk1 }, { bytes := pk1 })
+  let (a1, pk1) ← sets.sha2_128f.keygen seeds a pk
+  ok ({ bytes := a1 }, { bytes := pk1 })
 
 /-- [slhdsa::sets::sha2_128f::{slhdsa::sets::sha2_128f::SigningKey}::from_bytes]:
     Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
     Visibility: public -/
 def sets.sha2_128f.SigningKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.sha2_128f.SigningKey) := do
-  let sk := Array.repeat 64#usize 0#u8
+  let a := Array.repeat 64#usize 0#u8
   let pk := Array.repeat 32#usize 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
   let (s1, _) ← lift (Array.to_slice_mut pk)
   let (b, s2, _) ←
     adapter.signing_key_from_checked 16#usize sets.sha2_128f.params.PARAMS
       bytes s s1
   if b
-  then let sk1 := to_slice_mut_back s2
-       ok (some { bytes := sk1 })
+  then let a1 := to_slice_mut_back s2
+       ok (some { bytes := a1 })
   else ok none
 
 /-- [slhdsa::sets::sha2_128f::{slhdsa::sets::sha2_128f::SigningKey}::as_bytes]:
@@ -7208,26 +7214,26 @@ def sets.sha2_192s.SigningKey.generate
   (seeds : Array Std.U8 72#usize) :
   Result (sets.sha2_192s.SigningKey × sets.sha2_192s.VerifyingKey)
   := do
-  let sk := Array.repeat 96#usize 0#u8
+  let a := Array.repeat 96#usize 0#u8
   let pk := Array.repeat 48#usize 0#u8
-  let (sk1, pk1) ← sets.sha2_192s.keygen seeds sk pk
-  ok ({ bytes := sk1 }, { bytes := pk1 })
+  let (a1, pk1) ← sets.sha2_192s.keygen seeds a pk
+  ok ({ bytes := a1 }, { bytes := pk1 })
 
 /-- [slhdsa::sets::sha2_192s::{slhdsa::sets::sha2_192s::SigningKey}::from_bytes]:
     Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
     Visibility: public -/
 def sets.sha2_192s.SigningKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.sha2_192s.SigningKey) := do
-  let sk := Array.repeat 96#usize 0#u8
+  let a := Array.repeat 96#usize 0#u8
   let pk := Array.repeat 48#usize 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
   let (s1, _) ← lift (Array.to_slice_mut pk)
   let (b, s2, _) ←
     adapter.signing_key_from_checked 24#usize sets.sha2_192s.params.PARAMS
       bytes s s1
   if b
-  then let sk1 := to_slice_mut_back s2
-       ok (some { bytes := sk1 })
+  then let a1 := to_slice_mut_back s2
+       ok (some { bytes := a1 })
   else ok none
 
 /-- [slhdsa::sets::sha2_192s::{slhdsa::sets::sha2_192s::SigningKey}::as_bytes]:
@@ -7638,26 +7644,26 @@ def sets.sha2_192f.SigningKey.generate
   (seeds : Array Std.U8 72#usize) :
   Result (sets.sha2_192f.SigningKey × sets.sha2_192f.VerifyingKey)
   := do
-  let sk := Array.repeat 96#usize 0#u8
+  let a := Array.repeat 96#usize 0#u8
   let pk := Array.repeat 48#usize 0#u8
-  let (sk1, pk1) ← sets.sha2_192f.keygen seeds sk pk
-  ok ({ bytes := sk1 }, { bytes := pk1 })
+  let (a1, pk1) ← sets.sha2_192f.keygen seeds a pk
+  ok ({ bytes := a1 }, { bytes := pk1 })
 
 /-- [slhdsa::sets::sha2_192f::{slhdsa::sets::sha2_192f::SigningKey}::from_bytes]:
     Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
     Visibility: public -/
 def sets.sha2_192f.SigningKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.sha2_192f.SigningKey) := do
-  let sk := Array.repeat 96#usize 0#u8
+  let a := Array.repeat 96#usize 0#u8
   let pk := Array.repeat 48#usize 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
   let (s1, _) ← lift (Array.to_slice_mut pk)
   let (b, s2, _) ←
     adapter.signing_key_from_checked 24#usize sets.sha2_192f.params.PARAMS
       bytes s s1
   if b
-  then let sk1 := to_slice_mut_back s2
-       ok (some { bytes := sk1 })
+  then let a1 := to_slice_mut_back s2
+       ok (some { bytes := a1 })
   else ok none
 
 /-- [slhdsa::sets::sha2_192f::{slhdsa::sets::sha2_192f::SigningKey}::as_bytes]:
@@ -8068,26 +8074,26 @@ def sets.sha2_256s.SigningKey.generate
   (seeds : Array Std.U8 96#usize) :
   Result (sets.sha2_256s.SigningKey × sets.sha2_256s.VerifyingKey)
   := do
-  let sk := Array.repeat 128#usize 0#u8
+  let a := Array.repeat 128#usize 0#u8
   let pk := Array.repeat 64#usize 0#u8
-  let (sk1, pk1) ← sets.sha2_256s.keygen seeds sk pk
-  ok ({ bytes := sk1 }, { bytes := pk1 })
+  let (a1, pk1) ← sets.sha2_256s.keygen seeds a pk
+  ok ({ bytes := a1 }, { bytes := pk1 })
 
 /-- [slhdsa::sets::sha2_256s::{slhdsa::sets::sha2_256s::SigningKey}::from_bytes]:
     Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
     Visibility: public -/
 def sets.sha2_256s.SigningKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.sha2_256s.SigningKey) := do
-  let sk := Array.repeat 128#usize 0#u8
+  let a := Array.repeat 128#usize 0#u8
   let pk := Array.repeat 64#usize 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
   let (s1, _) ← lift (Array.to_slice_mut pk)
   let (b, s2, _) ←
     adapter.signing_key_from_checked 32#usize sets.sha2_256s.params.PARAMS
       bytes s s1
   if b
-  then let sk1 := to_slice_mut_back s2
-       ok (some { bytes := sk1 })
+  then let a1 := to_slice_mut_back s2
+       ok (some { bytes := a1 })
   else ok none
 
 /-- [slhdsa::sets::sha2_256s::{slhdsa::sets::sha2_256s::SigningKey}::as_bytes]:
@@ -8498,26 +8504,26 @@ def sets.sha2_256f.SigningKey.generate
   (seeds : Array Std.U8 96#usize) :
   Result (sets.sha2_256f.SigningKey × sets.sha2_256f.VerifyingKey)
   := do
-  let sk := Array.repeat 128#usize 0#u8
+  let a := Array.repeat 128#usize 0#u8
   let pk := Array.repeat 64#usize 0#u8
-  let (sk1, pk1) ← sets.sha2_256f.keygen seeds sk pk
-  ok ({ bytes := sk1 }, { bytes := pk1 })
+  let (a1, pk1) ← sets.sha2_256f.keygen seeds a pk
+  ok ({ bytes := a1 }, { bytes := pk1 })
 
 /-- [slhdsa::sets::sha2_256f::{slhdsa::sets::sha2_256f::SigningKey}::from_bytes]:
     Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
 def sets.sha2_256f.SigningKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.sha2_256f.SigningKey) := do
-  let sk := Array.repeat 128#usize 0#u8
+  let a := Array.repeat 128#usize 0#u8
   let pk := Array.repeat 64#usize 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
   let (s1, _) ← lift (Array.to_slice_mut pk)
   let (b, s2, _) ←
     adapter.signing_key_from_checked 32#usize sets.sha2_256f.params.PARAMS
       bytes s s1
   if b
-  then let sk1 := to_slice_mut_back s2
-       ok (some { bytes := sk1 })
+  then let a1 := to_slice_mut_back s2
+       ok (some { bytes := a1 })
   else ok none
 
 /-- [slhdsa::sets::sha2_256f::{slhdsa::sets::sha2_256f::SigningKey}::as_bytes]:
@@ -10543,10 +10549,10 @@ def sets.shake_128s.SigningKey.generate
   (seeds : Array Std.U8 48#usize) :
   Result (sets.shake_128s.SigningKey × sets.shake_128s.VerifyingKey)
   := do
-  let sk := Array.repeat 64#usize 0#u8
+  let a := Array.repeat 64#usize 0#u8
   let pk := Array.repeat 32#usize 0#u8
-  let (sk1, pk1) ← sets.shake_128s.keygen seeds sk pk
-  ok ({ bytes := sk1 }, { bytes := pk1 })
+  let (a1, pk1) ← sets.shake_128s.keygen seeds a pk
+  ok ({ bytes := a1 }, { bytes := pk1 })
 
 /-- [slhdsa::shake::adapter::signing_key_from_checked]:
     Source: 'src/shake/../adapter.rs', lines 208:0-230:1
@@ -10623,16 +10629,16 @@ def shake.adapter.signing_key_from_checked
     Visibility: public -/
 def sets.shake_128s.SigningKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.shake_128s.SigningKey) := do
-  let sk := Array.repeat 64#usize 0#u8
+  let a := Array.repeat 64#usize 0#u8
   let pk := Array.repeat 32#usize 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
   let (s1, _) ← lift (Array.to_slice_mut pk)
   let (b, s2, _) ←
     shake.adapter.signing_key_from_checked 16#usize
       sets.shake_128s.params.PARAMS bytes s s1
   if b
-  then let sk1 := to_slice_mut_back s2
-       ok (some { bytes := sk1 })
+  then let a1 := to_slice_mut_back s2
+       ok (some { bytes := a1 })
   else ok none
 
 /-- [slhdsa::sets::shake_128s::{slhdsa::sets::shake_128s::SigningKey}::as_bytes]:
@@ -11046,26 +11052,26 @@ def sets.shake_128f.SigningKey.generate
   (seeds : Array Std.U8 48#usize) :
   Result (sets.shake_128f.SigningKey × sets.shake_128f.VerifyingKey)
   := do
-  let sk := Array.repeat 64#usize 0#u8
+  let a := Array.repeat 64#usize 0#u8
   let pk := Array.repeat 32#usize 0#u8
-  let (sk1, pk1) ← sets.shake_128f.keygen seeds sk pk
-  ok ({ bytes := sk1 }, { bytes := pk1 })
+  let (a1, pk1) ← sets.shake_128f.keygen seeds a pk
+  ok ({ bytes := a1 }, { bytes := pk1 })
 
 /-- [slhdsa::sets::shake_128f::{slhdsa::sets::shake_128f::SigningKey}::from_bytes]:
     Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
     Visibility: public -/
 def sets.shake_128f.SigningKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.shake_128f.SigningKey) := do
-  let sk := Array.repeat 64#usize 0#u8
+  let a := Array.repeat 64#usize 0#u8
   let pk := Array.repeat 32#usize 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
   let (s1, _) ← lift (Array.to_slice_mut pk)
   let (b, s2, _) ←
     shake.adapter.signing_key_from_checked 16#usize
       sets.shake_128f.params.PARAMS bytes s s1
   if b
-  then let sk1 := to_slice_mut_back s2
-       ok (some { bytes := sk1 })
+  then let a1 := to_slice_mut_back s2
+       ok (some { bytes := a1 })
   else ok none
 
 /-- [slhdsa::sets::shake_128f::{slhdsa::sets::shake_128f::SigningKey}::as_bytes]:
@@ -11479,26 +11485,26 @@ def sets.shake_192s.SigningKey.generate
   (seeds : Array Std.U8 72#usize) :
   Result (sets.shake_192s.SigningKey × sets.shake_192s.VerifyingKey)
   := do
-  let sk := Array.repeat 96#usize 0#u8
+  let a := Array.repeat 96#usize 0#u8
   let pk := Array.repeat 48#usize 0#u8
-  let (sk1, pk1) ← sets.shake_192s.keygen seeds sk pk
-  ok ({ bytes := sk1 }, { bytes := pk1 })
+  let (a1, pk1) ← sets.shake_192s.keygen seeds a pk
+  ok ({ bytes := a1 }, { bytes := pk1 })
 
 /-- [slhdsa::sets::shake_192s::{slhdsa::sets::shake_192s::SigningKey}::from_bytes]:
     Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
     Visibility: public -/
 def sets.shake_192s.SigningKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.shake_192s.SigningKey) := do
-  let sk := Array.repeat 96#usize 0#u8
+  let a := Array.repeat 96#usize 0#u8
   let pk := Array.repeat 48#usize 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
   let (s1, _) ← lift (Array.to_slice_mut pk)
   let (b, s2, _) ←
     shake.adapter.signing_key_from_checked 24#usize
       sets.shake_192s.params.PARAMS bytes s s1
   if b
-  then let sk1 := to_slice_mut_back s2
-       ok (some { bytes := sk1 })
+  then let a1 := to_slice_mut_back s2
+       ok (some { bytes := a1 })
   else ok none
 
 /-- [slhdsa::sets::shake_192s::{slhdsa::sets::shake_192s::SigningKey}::as_bytes]:
@@ -11912,26 +11918,26 @@ def sets.shake_192f.SigningKey.generate
   (seeds : Array Std.U8 72#usize) :
   Result (sets.shake_192f.SigningKey × sets.shake_192f.VerifyingKey)
   := do
-  let sk := Array.repeat 96#usize 0#u8
+  let a := Array.repeat 96#usize 0#u8
   let pk := Array.repeat 48#usize 0#u8
-  let (sk1, pk1) ← sets.shake_192f.keygen seeds sk pk
-  ok ({ bytes := sk1 }, { bytes := pk1 })
+  let (a1, pk1) ← sets.shake_192f.keygen seeds a pk
+  ok ({ bytes := a1 }, { bytes := pk1 })
 
 /-- [slhdsa::sets::shake_192f::{slhdsa::sets::shake_192f::SigningKey}::from_bytes]:
     Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
     Visibility: public -/
 def sets.shake_192f.SigningKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.shake_192f.SigningKey) := do
-  let sk := Array.repeat 96#usize 0#u8
+  let a := Array.repeat 96#usize 0#u8
   let pk := Array.repeat 48#usize 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
   let (s1, _) ← lift (Array.to_slice_mut pk)
   let (b, s2, _) ←
     shake.adapter.signing_key_from_checked 24#usize
       sets.shake_192f.params.PARAMS bytes s s1
   if b
-  then let sk1 := to_slice_mut_back s2
-       ok (some { bytes := sk1 })
+  then let a1 := to_slice_mut_back s2
+       ok (some { bytes := a1 })
   else ok none
 
 /-- [slhdsa::sets::shake_192f::{slhdsa::sets::shake_192f::SigningKey}::as_bytes]:
@@ -12345,26 +12351,26 @@ def sets.shake_256s.SigningKey.generate
   (seeds : Array Std.U8 96#usize) :
   Result (sets.shake_256s.SigningKey × sets.shake_256s.VerifyingKey)
   := do
-  let sk := Array.repeat 128#usize 0#u8
+  let a := Array.repeat 128#usize 0#u8
   let pk := Array.repeat 64#usize 0#u8
-  let (sk1, pk1) ← sets.shake_256s.keygen seeds sk pk
-  ok ({ bytes := sk1 }, { bytes := pk1 })
+  let (a1, pk1) ← sets.shake_256s.keygen seeds a pk
+  ok ({ bytes := a1 }, { bytes := pk1 })
 
 /-- [slhdsa::sets::shake_256s::{slhdsa::sets::shake_256s::SigningKey}::from_bytes]:
     Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
     Visibility: public -/
 def sets.shake_256s.SigningKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.shake_256s.SigningKey) := do
-  let sk := Array.repeat 128#usize 0#u8
+  let a := Array.repeat 128#usize 0#u8
   let pk := Array.repeat 64#usize 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
   let (s1, _) ← lift (Array.to_slice_mut pk)
   let (b, s2, _) ←
     shake.adapter.signing_key_from_checked 32#usize
       sets.shake_256s.params.PARAMS bytes s s1
   if b
-  then let sk1 := to_slice_mut_back s2
-       ok (some { bytes := sk1 })
+  then let a1 := to_slice_mut_back s2
+       ok (some { bytes := a1 })
   else ok none
 
 /-- [slhdsa::sets::shake_256s::{slhdsa::sets::shake_256s::SigningKey}::as_bytes]:
@@ -12778,26 +12784,26 @@ def sets.shake_256f.SigningKey.generate
   (seeds : Array Std.U8 96#usize) :
   Result (sets.shake_256f.SigningKey × sets.shake_256f.VerifyingKey)
   := do
-  let sk := Array.repeat 128#usize 0#u8
+  let a := Array.repeat 128#usize 0#u8
   let pk := Array.repeat 64#usize 0#u8
-  let (sk1, pk1) ← sets.shake_256f.keygen seeds sk pk
-  ok ({ bytes := sk1 }, { bytes := pk1 })
+  let (a1, pk1) ← sets.shake_256f.keygen seeds a pk
+  ok ({ bytes := a1 }, { bytes := pk1 })
 
 /-- [slhdsa::sets::shake_256f::{slhdsa::sets::shake_256f::SigningKey}::from_bytes]:
     Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_256f.SigningKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.shake_256f.SigningKey) := do
-  let sk := Array.repeat 128#usize 0#u8
+  let a := Array.repeat 128#usize 0#u8
   let pk := Array.repeat 64#usize 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
   let (s1, _) ← lift (Array.to_slice_mut pk)
   let (b, s2, _) ←
     shake.adapter.signing_key_from_checked 32#usize
       sets.shake_256f.params.PARAMS bytes s s1
   if b
-  then let sk1 := to_slice_mut_back s2
-       ok (some { bytes := sk1 })
+  then let a1 := to_slice_mut_back s2
+       ok (some { bytes := a1 })
   else ok none
 
 /-- [slhdsa::sets::shake_256f::{slhdsa::sets::shake_256f::SigningKey}::as_bytes]:

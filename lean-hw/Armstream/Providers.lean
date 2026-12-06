@@ -53,12 +53,13 @@ open Lean Meta Elab Command
 
 /-- Abstract exactly the block API call in the actual Aeneas declaration.
 Reapplying the original block function is checked by definitional equality. -/
-private def abstractBlock (driver block dest : Name) : MetaM Unit := do
+private def abstractBlock (driver block dest : Name) (wrappers : List Name := []) : MetaM Unit := do
   let .defnInfo old ← getConstInfo driver | throwError "expected a translated function: {driver}"
-  unless old.value.getUsedConstants.contains block do
+  let expanded ← Meta.deltaExpand old.value (fun n => wrappers.contains n)
+  unless expanded.getUsedConstants.contains block do
     throwError "expected {driver} to invoke {block}"
   withLocalDeclD `compress (← inferType (mkConst block)) fun f => do
-    let value ← mkLambdaFVars #[f] (old.value.replace fun
+    let value ← mkLambdaFVars #[f] (expanded.replace fun
       | .const n _ => if n == block then some f else none
       | _ => none)
     let type ← mkForallFVars #[f] old.type
@@ -67,10 +68,13 @@ private def abstractBlock (driver block dest : Name) : MetaM Unit := do
 run_cmd liftTermElabM do
   abstractBlock `ArmStreamRust.sha256.sha256_from `ArmStreamRust.sha2.sha256.compress256
     `ArmStreamBinding.continue256
+    [`ArmStreamRust.backend.sha256_compress_blocks, `ArmStreamRust.backend.sha256_compress_final]
   abstractBlock `ArmStreamRust.sha512.sha512_from `ArmStreamRust.sha2.sha512.compress512
     `ArmStreamBinding.continue512
+    [`ArmStreamRust.backend.sha512_compress_blocks, `ArmStreamRust.backend.sha512_compress_final]
   abstractBlock `ArmStreamRust.sha512.compress `ArmStreamRust.sha2.sha512.compress512
     `ArmStreamBinding.single512
+    [`ArmStreamRust.backend.sha512_compress]
 
 open slhdsa.PlatformStream slhdsa.RcSlhSha2
 

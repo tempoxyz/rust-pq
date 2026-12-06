@@ -23,21 +23,19 @@ private theorem take_prefix {T : Type} {M : Usize} (a : Array T M) (k : Usize) (
 
 /-- The accelerated prefix followed by the scalar tail of one FORS path level. The
 original caller always starts at zero; `stride` is `log_t + 1`. -/
-def path (target : Target) {N} (sig : Slice U8) (seed : hash.Seed N) (adrs : address.Adrs)
+def path (target : Target) {N} (sig : Slice U8) (pk_seed : Array U8 N) (st256 : Array U32 8#usize) (st512 : Array U64 8#usize) (adrs : address.Adrs)
     (k stride : Usize) (idx : Array U32 35#usize) (vals : Array (Array U8 N) 35#usize)
     (height : U32) (i : Usize) : Result ((Array U32 35#usize) × (Array (Array U8 N) 35#usize)) := do
-  if i ≠ 0#usize then fors.fors_pk_from_sig_loop1_loop1 sig seed adrs k stride idx vals height i
+  if i ≠ 0#usize then fors.fors_pk_from_sig_loop1_loop1 sig pk_seed st256 st512 adrs k stride idx vals height i
   else
     let (o, getBack) ←
       core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeToUsizeSlice (Array U8 N)) vals.to_slice { «end» := k }
-    match o with
-    | none => fors.fors_pk_from_sig_loop1_loop1 sig seed adrs k stride idx (vals.from_slice (getBack none)) height 0#usize
-    | some vs => do
-      let o1 ← lift (U32.checked_add height 1#u32)
-      let i1 ← core.option.Option.expect o1 (toStr "FORS height fits in u32")
-      let (n, out, ix) ← pathParents target seed.state512 { adrs with word2 := i1 }
-        vs idx.to_slice sig (UScalar.ofNatCore (stride.val - 1) (by have := stride.hBounds; omega)) (UScalar.cast .Usize height)
-      fors.fors_pk_from_sig_loop1_loop1 sig seed adrs k stride (idx.from_slice ix) (vals.from_slice (getBack (some out))) height n
+    let (vs, expectBack) ← core.option.Option.expect_mut o (toStr "k <= K_MAX")
+    let o1 ← lift (U32.checked_add height 1#u32)
+    let i1 ← core.option.Option.expect o1 (toStr "FORS height fits in u32")
+    let (n, out, ix) ← pathParents target st512 { adrs with word2 := i1 }
+      vs idx.to_slice sig (UScalar.ofNatCore (stride.val - 1) (by have := stride.hBounds; omega)) (UScalar.cast .Usize height)
+    fors.fors_pk_from_sig_loop1_loop1 sig pk_seed st256 st512 adrs k stride (idx.from_slice ix) (vals.from_slice (getBack (expectBack out))) height n
 
 theorem path_spec (target : Target) {N : Usize} (p : params.Params) (hp : PN p N)
     (sig : Slice U8) (seed : hash.Seed N) (hs : SeedOk seed)
@@ -53,7 +51,7 @@ theorem path_spec (target : Target) {N : Usize} (p : params.Params) (hp : PN p N
           (Spec.block (paramsS p) (bytes sig.val) (t * (p.a.val + 1) + 1 + h.val)) (idx0.val[t]!).val) ∧
       (idx.val[t]!).val = (idx0.val[t]!).val / 2)
     (hrest : ∀ t, i.val ≤ t → vals.val[t]! = vals0.val[t]! ∧ idx.val[t]! = idx0.val[t]!) :
-    path target sig seed adrs k stride idx vals h i ⦃ r =>
+    path target sig seed.pk_seed seed.state seed.state512 adrs k stride idx vals h i ⦃ r =>
       ∀ t, t < k.val →
         bytes (r.2.val[t]!).val = Spec.H (paramsS p) (bytes seed.pk_seed.val)
           { adrsS adrs with word2 := h.val + 1, word3 := (idx0.val[t]!).val / 2 }
@@ -87,6 +85,7 @@ theorem path_spec (target : Target) {N : Usize} (p : params.Params) (hp : PN p N
     apply WP.spec_bind (take_prefix vals k (by scalar_tac))
     rintro ⟨o,getBack⟩ ⟨active,ho,sliced,len,restore⟩
     subst ho
+    simp only [core.option.Option.expect_mut, bind_ok]
     step as ⟨o1, r1, ho1, hr1⟩
     step as ⟨i1, hi1⟩
     have hval : i1.val = h.val + 1 := by rw [hi1, hr1]

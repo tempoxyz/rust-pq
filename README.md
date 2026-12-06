@@ -418,11 +418,7 @@ wiping have separate trust assumptions. [Adapter proof scope](compat/README.md#p
 ## Reproducing
 
 Needs Rust (rustup), Lean (elan), Aeneas with Charon built under `.tools/aeneas` (OCaml 5.3 via
-<<<<<<< HEAD
-opam; see the Aeneas README) with [the patches in `aeneas-patches/`](aeneas-patches/README.md), and, for `security/`, VCVio at `.tools/VCVio-upstream`
-=======
-opam; `scripts/setup-aeneas.sh` builds it), and, for `security/`, VCVio at `.tools/VCVio-upstream`
->>>>>>> origin/main
+opam; `scripts/setup-aeneas.sh` builds it with [the patches in `aeneas-patches/`](aeneas-patches/README.md)), and, for `security/`, VCVio at `.tools/VCVio-upstream`
 ([security/README.md](security/README.md)). The platform proof compares extractions for the Rust targets
 `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, and `aarch64-apple-darwin`. Then:
 

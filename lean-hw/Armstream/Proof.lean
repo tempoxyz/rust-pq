@@ -28,7 +28,7 @@ theorem arm256_from (st : Array U32 8#usize) (pre : Usize) (msg : Slice U8)
     (aligned : pre.val%64=0) (space : Room (pre.val+msg.length) 72) :
     ArmStreamRust.sha256.sha256_from st pre msg ⦃ out =>
       bytes out.val = slhdsa.ser (slhdsa.hashFrom (slhdsa.wv st.val) (slhdsa.padFrom pre.val (bytes msg.val))) ⦄ := by
-  unfold ArmStreamRust.sha256.sha256_from
+  unfold ArmStreamRust.sha256.sha256_from ArmStreamRust.backend.sha256_compress_blocks ArmStreamRust.backend.sha256_compress_final
   simp only [ArmStreamRust.core.slice.Slice.as_chunks,show (64#usize).val ≠ 0 by decide,ite_false,bind_tc_eq,bind_ok]
   have count := group_count (n := 64#usize) msg
   have tail := tail_size (n := 64#usize) msg
@@ -85,7 +85,7 @@ theorem arm512_from (st : Array U64 8#usize) (pre : Usize) (msg : Slice U8)
     (space : pre.val+msg.length+144 ≤ Usize.max) :
     ArmStreamRust.sha512.sha512_from st pre msg ⦃ out =>
       bytes out.val = slhdsa.S512.ser (slhdsa.S512.hashFrom (slhdsa.S512.wv st.val) (slhdsa.S512.padFrom pre.val (bytes msg.val))) ⦄ := by
-  unfold ArmStreamRust.sha512.sha512_from
+  unfold ArmStreamRust.sha512.sha512_from ArmStreamRust.backend.sha512_compress_blocks ArmStreamRust.backend.sha512_compress_final
   simp only [ArmStreamRust.core.slice.Slice.as_chunks,show (128#usize).val ≠ 0 by decide,ite_false,bind_tc_eq,bind_ok]
   have count := group_count (n := 128#usize) msg
   have tail := tail_size (n := 128#usize) msg
@@ -123,16 +123,19 @@ theorem arm512_block (st : Array U64 8#usize) (data : Slice U8) (off : Usize)
     (room : off.val+128 ≤ data.length) :
     ArmStreamRust.sha512.compress st data off ⦃ out =>
       S512.wv out.val = Spec.SHA512.compress (S512.wv st.val) (((bytes data.val).drop off.val).take 128) ⦄ := by
-  unfold ArmStreamRust.sha512.compress
-  -- The crate's `util::array_at`, translated again in this package.
-  have same : ArmStreamRust.util.array_at = _root_.slhdsa.util.array_at := rfl
-  rw [same]
-  let* ⟨ i, hi ⟩ ← Usize.add_spec
-  simp only [massert, show i ≤ data.len by scalar_tac, ↓reduceIte, bind_ok]
-  let* ⟨ blk, hblk ⟩ ← _root_.slhdsa.array_at_spec
-  simp only [ArmStreamRust.core.slice.raw.from_ref,bind_tc_eq,bind_ok]
+  unfold ArmStreamRust.sha512.compress ArmStreamRust.backend.sha512_compress
+  have hle : off ≤ data.len := by scalar_tac
+  simp only [massert, hle, ↓reduceIte, bind_ok]
+  let* ⟨ i2, hi2 ⟩ ← Usize.sub_spec
+  have hge : i2 ≥ 128#usize := by scalar_tac
+  simp only [hge, ↓reduceIte, bind_ok]
+  let* ⟨ i3, hi3 ⟩ ← Usize.add_spec
+  step as ⟨ part, hp, lp ⟩
+  have size : part.len = 128#usize := by scalar_tac
+  simp only [core.array.TryFromSharedArraySlice.try_from, size, dite_eq_left trivial,
+    core.result.Result.unwrap, ArmStreamRust.core.slice.raw.from_ref, bind_ok]
   apply WP.spec_mono (bulk512 st _)
   intro out eq
-  simpa [fold512,hblk,bytes,List.slice,List.map_drop,List.map_take] using eq
+  simpa [fold512, hp, bytes, List.slice, List.map_drop, List.map_take, hi3] using eq
 
 end slhdsa.PlatformStream

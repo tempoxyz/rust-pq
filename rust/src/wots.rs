@@ -109,9 +109,8 @@ fn push_chain_value<const N: usize>(sig: &mut Vec<u8>, blocks: &[[u8; 64]], i: u
 ///
 /// # Panics
 ///
-/// Only if `p` is not one of the FIPS 205 parameter sets: an index
-/// bound stated in an `expect` would fail. The Lean proofs show it
-/// holds for every set.
+/// If `2 * N + LEN2 > LEN_MAX` or `sig` has fewer than `(2 * N + LEN2) * N`
+/// bytes. The Lean proofs show both bounds hold for every FIPS 205 parameter set.
 #[must_use]
 pub fn wots_pk_from_sig<const N: usize>(sig: &[u8], m: &[u8; N], seed: &Seed<N>, adrs: Adrs) -> [u8; N] {
     #[cfg(feature = "simd")]

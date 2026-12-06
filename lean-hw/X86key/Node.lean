@@ -35,14 +35,14 @@ private theorem dispatch {N} (width : NOk N) (sk : Array U8 N) (i z : U32)
       if 2≤z.val ∧ z.val≤4 ∧ GatherRust.avx512Available=true
       then X86KeyRust.xmss.wide.batch_root sk i z s a else scalarNode sk i z s a := by
   rw [X86KeyRust.xmss.xmss_node]
+  unfold X86KeyRust.backend.sha2_xmss_node
   have contains : X86KeyRust.core.ops.range.RangeInclusive.contains core.cmp.PartialOrdU32 core.cmp.PartialOrdU32
         core.cmp.PartialOrdU32 ⟨2#u32,4#u32,false⟩ z = ok (decide (2≤z.val ∧ z.val≤4)) := by simpa only [core.ops.range.RangeInclusive.new,bind_tc_eq,bind_ok] using inRange z
   rcases width with h|h|h <;> simp only [h,bind_ok,ite_true,core.ops.range.RangeInclusive.new,contains,X86KeyRust.sha256.x86.avx512_available,WotsX86Rust.sha256.x86.avx512_available,WotsX86Rust.sha256.x86.has_avx512.get,GatherRust.sha256.x86.avx512_available]
   all_goals
-    change (if decide (2≤z.val ∧ z.val≤4) then
-      (if GatherRust.avx512Available then X86KeyRust.xmss.wide.batch_root sk i z s a else scalarNode sk i z s a)
-      else scalarNode sk i z s a) = _
-    by_cases low : 2≤z.val <;> by_cases high : z.val≤4 <;> simp [low,high]
+    by_cases low : 2≤z.val <;> by_cases high : z.val≤4 <;> cases hcpu : GatherRust.avx512Available <;>
+      simp [low,high,hcpu,bind_ok,scalarNode] <;>
+      try (cases X86KeyRust.xmss.wide.batch_root sk i z s a <;> rfl)
 
 theorem node_fips {N} (p : params.Params) (hp : PN p N) (sk : Array U8 N)
     (s : X86KeyRust.hash.Seed N) (hs : SeedOk (seedOf s)) (a : X86KeyRust.address.Adrs)

@@ -8,7 +8,6 @@
 //! packing, and round constants are loaded through an opaque base pointer
 //! inside each block so LLVM never hoists all 16 `K` vectors and spills active
 //! schedule registers.
-#![allow(clippy::needless_range_loop, clippy::explicit_counter_loop, clippy::manual_is_multiple_of, clippy::manual_div_ceil, clippy::too_many_arguments, clippy::manual_memcpy, reason = "kept in the form the pinned translations were extracted from (scripts/check-platform-proof.sh): Aeneas does not translate the iterator adapters or `as_chunks` loops clippy suggests (aeneas-issues/)")]
 use super::hw::arm::{self, V};
 use crate::address::{Adrs, FORS_PRF, FORS_TREE, WOTS_HASH, WOTS_PRF};
 use crate::params::{LEN2, LEN_MAX};
@@ -138,6 +137,7 @@ kernel! {
 
     /// Run rounds 4..63 (steps 1..=15) on `L` lanes with deferred `W16..W19`
     /// so step 1 starts immediately after packing without waiting on `sha256su`.
+    #[allow(clippy::too_many_arguments, reason = "8-argument kernel signature lifted verbatim by scripts/check-arm-sha256-wide.py")]
     unsafe fn finish_from_r4<const L: usize, const NEED_EFGH: bool>(
         state: &[u32; 8],
         a1: [V; L],
@@ -730,7 +730,7 @@ pub(crate) fn compress_multi_4<const L: usize>(
     msgs: &[[u8; L]; 4],
     out: &mut [[u8; 16]],
 ) {
-    debug_assert!(available() && L > 0 && L % 64 == 0 && out.len() >= 4);
+    debug_assert!(available() && L > 0 && L.is_multiple_of(64) && out.len() >= 4);
     // SAFETY: caller verified arm::available().
     unsafe { compress_multi_lanes::<4, L>(state, msgs, out) };
 }
@@ -741,7 +741,7 @@ pub(crate) fn compress_multi_2<const L: usize>(
     msgs: &[[u8; L]; 2],
     out: &mut [[u8; 16]],
 ) {
-    debug_assert!(available() && L > 0 && L % 64 == 0 && out.len() >= 2);
+    debug_assert!(available() && L > 0 && L.is_multiple_of(64) && out.len() >= 2);
     // SAFETY: caller verified arm::available().
     unsafe { compress_multi_lanes::<2, L>(state, msgs, out) };
 }
@@ -749,7 +749,7 @@ pub(crate) fn compress_multi_2<const L: usize>(
 /// Multi-block 1-way SHA-256 compression keeping the state in NEON registers
 /// across all blocks, returning the first 16 digest bytes.
 pub(crate) fn compress_multi_1(state: &[u32; 8], msg: &[u8]) -> [u8; 16] {
-    debug_assert!(available() && !msg.is_empty() && msg.len() % 64 == 0);
+    debug_assert!(available() && !msg.is_empty() && msg.len().is_multiple_of(64));
     // SAFETY: caller verified arm::available().
     unsafe { compress_multi_1_active(state, msg) }
 }
@@ -1390,10 +1390,8 @@ fn wots_recover_active<const N: usize>(
             } else {
                 unsafe { finish_from_r4::<3, true>(state, a1, e1, m0, m1, m2, m3, k_ptr) }
             };
-            for l in 0..3 {
-                x[l] = nx[l];
-                xb[l] = nxb[l];
-            }
+            x[..3].copy_from_slice(&nx);
+            xb[..3].copy_from_slice(&nxb);
         } else if active == 2 {
             let (a0, b0, d0) = unsafe { pack_short::<N>(make_hdr(chain[0] as u32, cur_t[0]), x[0], xb[0]) };
             let (a1p, b1p, d1p) = unsafe { pack_short::<N>(make_hdr(chain[1] as u32, cur_t[1]), x[1], xb[1]) };
@@ -1608,10 +1606,8 @@ fn wots_sign_fused_active<const N: usize>(
             } else {
                 unsafe { finish_from_r4::<3, true>(state, a1, e1, m0, m1, m2, m3, k_ptr) }
             };
-            for l in 0..3 {
-                x[l] = nx[l];
-                xb[l] = nxb[l];
-            }
+            x[..3].copy_from_slice(&nx);
+            xb[..3].copy_from_slice(&nxb);
         } else if active == 2 {
             let (a0, b0, d0) = unsafe { pack_short::<N>(make_hdr(chain[0] as u32, cur_t[0]), x[0], xb[0]) };
             let (a1p, b1p, d1p) = unsafe { pack_short::<N>(make_hdr(chain[1] as u32, cur_t[1]), x[1], xb[1]) };

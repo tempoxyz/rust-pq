@@ -28,9 +28,12 @@ theorem permuteEq : KxouterRust.shake256.permute = ShakeAbsRust.shake256.permute
         simp [Array.to_slice]
       simp only [lift, bind_ok, read]
     · rfl
+  funext state
   unfold ShakeAbsRust.shake256.permute KxouterRust.shake256.permute KeccakScalarRust.shake256.permute
+    KeccakScalarRust.backend.shake_permute
     KxouterRust.shake256.permute_loop KeccakScalarRust.shake256.permute_loop
-  simp only [body]
+  simp only [bind_ok, body]
+  rfl
 
 theorem initialBytes (data : Slice U8) (s : KxouterRust.shake256.Sponge) (i : Usize)
     (idx : i.val≤data.length) (rate : s.pos.val<136) :

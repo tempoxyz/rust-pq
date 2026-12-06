@@ -272,10 +272,10 @@ macro_rules! parameter_set {
                 /// `SK.seed ‖ SK.prf ‖ PK.seed`.
                 #[must_use]
                 pub fn generate(seeds: &[u8; SEED_BYTES]) -> (SigningKey, VerifyingKey) {
-                    let mut sk = [0u8; SK_BYTES];
+                    let mut sk = SigningKey { bytes: [0u8; SK_BYTES] };
                     let mut pk = [0u8; PK_BYTES];
-                    keygen(seeds, &mut sk, &mut pk);
-                    (SigningKey { bytes: sk }, VerifyingKey { bytes: pk })
+                    keygen(seeds, &mut sk.bytes, &mut pk);
+                    (sk, VerifyingKey { bytes: pk })
                 }
 
                 /// The private key in `bytes`, if it is `4n` bytes and its
@@ -283,10 +283,10 @@ macro_rules! parameter_set {
                 /// determine. Costs about as much as key generation.
                 #[must_use]
                 pub fn from_bytes(bytes: &[u8]) -> Option<SigningKey> {
-                    let mut sk = [0u8; SK_BYTES];
+                    let mut sk = SigningKey { bytes: [0u8; SK_BYTES] };
                     let mut pk = [0u8; PK_BYTES];
-                    if crate::$($family::)?adapter::signing_key_from_checked::<N>(&PARAMS, bytes, &mut sk, &mut pk) {
-                        Some(SigningKey { bytes: sk })
+                    if crate::$($family::)?adapter::signing_key_from_checked::<N>(&PARAMS, bytes, &mut sk.bytes, &mut pk) {
+                        Some(sk)
                     } else {
                         None
                     }
@@ -349,12 +349,12 @@ macro_rules! parameter_set {
                 }
             }
 
-            /// The interface to use (see [`crate::api`]), at this parameter set.
+            /// The interface to use (see `crate::api`), at this parameter set.
             pub mod api {
                 pub use super::{keygen, public_key, sign, sign_deterministic, verify};
             }
 
-            /// Byte encodings at this parameter set (see [`crate::encoding`]).
+            /// Byte encodings at this parameter set (see `crate::encoding`).
             pub mod encoding {
                 pub use super::{
                     pkcs8_decode, pkcs8_encode, public_key_from, secret_key_from, secret_keys_equal, signature_len_ok,

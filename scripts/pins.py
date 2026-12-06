@@ -20,6 +20,7 @@ from pathlib import Path
 
 REGEN = os.environ.get("PQ_REGEN") == "1"
 _written = set()
+_written_decls = set()
 
 
 def pin(fresh, pinned, what):
@@ -64,6 +65,10 @@ def pin_decls(fresh, pinned, what):
     blocks = text.split("\n\n")
     for decl in missing:
         name = _name(decl)
+        key = (pinned, name)
+        if key in _written_decls:
+            raise ValueError(f"{what}: {pinned} declaration {name} differs between targets")
+        _written_decls.add(key)
         # A block may open with lines of its own (`section`, `variable ...`) before the declaration.
         start = re.compile(r"^(?:@\[[^\]]*\]\s*)*(?:noncomputable\s+)?(?:def|abbrev|theorem|structure|inductive|axiom)\s+"
                            + re.escape(name) + r"(?=\s)", re.M)

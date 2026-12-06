@@ -199,7 +199,7 @@ pub fn fors_pk_from_sig<const N: usize>(p: &Params, sig: &[u8], md: &[u8], seed:
             chain_blocks::<N>(&seed.state, blocks.get_mut(0..k).expect("k <= K_MAX"), &idx, &end);
             values_into::<N>(&mut vals, &blocks, k);
         } else {
-#[cfg(feature = "simd")]
+            #[cfg(feature = "simd")]
             let mut i = crate::backend::sha512_path_parents(&seed.state512, adrs.with_word2(height.checked_add(1).expect("FORS height fits in u32")), vals.get_mut(..k).expect("k <= K_MAX"), &mut idx, sig, log_t as usize, height as usize);
             #[cfg(not(feature = "simd"))]
             let mut i = 0;

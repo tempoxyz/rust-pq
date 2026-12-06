@@ -36,7 +36,7 @@ def sha256.H0 : Array Std.U32 8#usize :=
     ]
 
 /-- [slhdsa::util::copy_at]:
-    Source: 'src/util.rs', lines 68:0-74:1
+    Source: 'src/util.rs', lines 68:0-71:1
     Visibility: public -/
 def util.copy_at
   (dst : Slice Std.U8) (lo : Std.Usize) (src : Slice Std.U8) :
@@ -44,16 +44,15 @@ def util.copy_at
   := do
   let i := Slice.len src
   let hi ← lo + i
-  let i1 := Slice.len dst
-  massert (hi <= i1)
   let (o, get_mut_back) ←
     core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
       Std.U8) dst { start := lo, «end» := hi }
-  match o with
-  | none => ok (get_mut_back none)
-  | some d =>
-    let d1 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 d src
-    ok (get_mut_back (some d1))
+  let (s, expect_back) ←
+    core.option.Option.expect_mut o (toStr
+      "the destination range is in bounds")
+  let s1 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s src
+  let o1 := expect_back s1
+  ok (get_mut_back o1)
 
 /-- [slhdsa::util::u32_at]:
     Source: 'src/util.rs', lines 45:0-47:1
@@ -64,7 +63,7 @@ def util.u32_at (s : Slice Std.U32) (i : Std.Usize) : Result Std.U32 := do
   core.option.Option.expect o (toStr "the index is in bounds")
 
 /-- [slhdsa::sha256::digest]: loop body 0:
-    Source: 'src/sha256.rs', lines 138:4-141:5
+    Source: 'src/sha256.rs', lines 134:4-137:5
     Visibility: public -/
 @[rust_loop_body]
 def sha256.digest_loop.body
@@ -88,7 +87,7 @@ def sha256.digest_loop.body
   else ok (done out)
 
 /-- [slhdsa::sha256::digest]: loop 0:
-    Source: 'src/sha256.rs', lines 138:4-141:5
+    Source: 'src/sha256.rs', lines 134:4-137:5
     Visibility: public -/
 @[rust_loop]
 def sha256.digest_loop
@@ -101,7 +100,7 @@ def sha256.digest_loop
     (out, i)
 
 /-- [slhdsa::sha256::digest]:
-    Source: 'src/sha256.rs', lines 135:0-143:1
+    Source: 'src/sha256.rs', lines 131:0-139:1
     Visibility: public -/
 def sha256.digest
   (state : Array Std.U32 8#usize) : Result (Array Std.U8 32#usize) := do
@@ -120,7 +119,7 @@ def sha512.H0 : Array Std.U64 8#usize :=
     ]
 
 /-- [slhdsa::util::u64_at]:
-    Source: 'src/util.rs', lines 112:0-114:1
+    Source: 'src/util.rs', lines 106:0-108:1
     Visibility: public -/
 def util.u64_at (s : Slice Std.U64) (i : Std.Usize) : Result Std.U64 := do
   let o ←
@@ -128,7 +127,7 @@ def util.u64_at (s : Slice Std.U64) (i : Std.Usize) : Result Std.U64 := do
   core.option.Option.expect o (toStr "the index is in bounds")
 
 /-- [slhdsa::sha512::digest]: loop body 0:
-    Source: 'src/sha512.rs', lines 157:4-160:5
+    Source: 'src/sha512.rs', lines 153:4-156:5
     Visibility: public -/
 @[rust_loop_body]
 def sha512.digest_loop.body
@@ -152,7 +151,7 @@ def sha512.digest_loop.body
   else ok (done out)
 
 /-- [slhdsa::sha512::digest]: loop 0:
-    Source: 'src/sha512.rs', lines 157:4-160:5
+    Source: 'src/sha512.rs', lines 153:4-156:5
     Visibility: public -/
 @[rust_loop]
 def sha512.digest_loop
@@ -165,7 +164,7 @@ def sha512.digest_loop
     (out, i)
 
 /-- [slhdsa::sha512::digest]:
-    Source: 'src/sha512.rs', lines 154:0-162:1
+    Source: 'src/sha512.rs', lines 150:0-158:1
     Visibility: public -/
 def sha512.digest
   (state : Array Std.U64 8#usize) : Result (Array Std.U8 64#usize) := do

@@ -40,15 +40,15 @@ theorem fallback_fips {N : Usize} (p : params.Params) (hp : PN p N) (sig : Slice
       bytes r.val = Spec.wotsPkFromSig (paramsS p) (bytes sig.val) (bytes m.val) (bytes seed.pk_seed.val)
         (adrsS (coreAddress (WotsApiRust.wideAddress a))) ⦄ := by
   let ca := coreAddress (WotsApiRust.wideAddress a)
-  unfold WotsApiRust.wots.wots_pk_from_sig
+  unfold WotsApiRust.wots.wots_pk_from_sig WotsApiRust.backend.sha2_wots_recover_arm WotsApiRust.backend.sha2_wots_recover_x86
   simp only [bind_ok,WotsApiRust.sha256.x86.avx512_available,WotsX86Rust.sha256.x86.avx512_available,
-    WotsX86Rust.sha256.x86.has_avx512.get,GatherRust.sha256.x86.avx512_available,cpu,Bool.false_eq_true,ite_false,chain_eq]
-  have loopEq : WotsApiRust.wots.wots_pk_from_sig_loop0 N sig a = wots.wots_pk_from_sig_loop N sig ca := by
+    WotsX86Rust.sha256.x86.has_avx512.get,GatherRust.sha256.x86.avx512_available,cpu,Bool.false_eq_true,ite_false,WotsApiRust.hash.chain_blocks,WotsApiRust.backend.chain_blocks,chain_eq]
+  have loopEq : WotsApiRust.wots.wots_pk_from_sig_loop N sig a = wots.wots_pk_from_sig_loop N sig ca := by
     funext l arr i
-    unfold WotsApiRust.wots.wots_pk_from_sig_loop0 wots.wots_pk_from_sig_loop
+    unfold WotsApiRust.wots.wots_pk_from_sig_loop wots.wots_pk_from_sig_loop
     congr 1
     funext ⟨b,k⟩
-    unfold WotsApiRust.wots.wots_pk_from_sig_loop0.body wots.wots_pk_from_sig_loop.body
+    unfold WotsApiRust.wots.wots_pk_from_sig_loop.body wots.wots_pk_from_sig_loop.body
     simp only [WotsApiRust.address.Adrs.with_word2,address.Adrs.with_word2,lift,bind_ok]
     split <;> rfl
   rw [loopEq,show WotsApiRust.wots.wots_digits (N := N) = wots.wots_digits by with_unfolding_all rfl]
@@ -66,7 +66,7 @@ theorem fallback_fips {N : Usize} (p : params.Params) (hp : PN p N) (sig : Slice
     step as ⟨ s, tsb, s_post, tsb_post ⟩
     have hsl0 : len.val ≤ s.length := by simp [Slice.length, s_post, hb]; omega
     rw [slice_get_mut_range_some s 0#usize len (by rw [UScalar.le_equiv]; simp) hsl0]
-    simp only [bind_ok]
+    simp only [bind_ok, core.option.Option.expect_mut]
     let* ⟨ w1, w1_post, w1_post1 ⟩ ← U32.sub_spec
     · unfold WotsApiRust.params.W; decide
     step as ⟨ i1, i1_post ⟩
@@ -83,7 +83,7 @@ theorem fallback_fips {N : Usize} (p : params.Params) (hp : PN p N) (sig : Slice
       rw [s4_post, Array.val_to_slice]; exact (tsb _).property
     have hs4 : len.val ≤ s4.length := by simp only [Slice.length, hs4l]; omega
     rw [slice_get_range_some s4 0#usize len (by rw [UScalar.le_equiv]; simp) hs4]
-    simp only [bind_ok]
+    simp only [bind_ok, core.option.Option.expect, ofOption]
     have hlen' : (List.slice 0 len.val s4.val).length = 2 * N.val + 3 := by
       simp [List.slice, hs4l]; omega
     have hbs : (Slice.from (List.slice (0#usize).val len.val s4.val) (by simp only [show (0#usize).val = 0 from rfl, hlen']; scalar_tac) : Slice (Array U8 64#usize)).length =

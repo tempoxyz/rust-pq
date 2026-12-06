@@ -96,7 +96,7 @@ where
 #[must_use]
 pub fn verify_batch_sha2<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) -> Vec<bool> {
     verify_batch_with(items, |item| {
-        crate::adapter::verify::<N>(p, item.msg, item.sig, item.ctx, item.pk)
+        item.pk.len() == 2 * N && crate::api::verify::<N>(p, item.msg, item.sig, item.ctx, item.pk)
     })
 }
 
@@ -106,7 +106,7 @@ pub fn verify_batch_sha2<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) -
 #[must_use]
 pub fn verify_batch_all_sha2<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) -> bool {
     verify_batch_all_with(items, |item| {
-        crate::adapter::verify::<N>(p, item.msg, item.sig, item.ctx, item.pk)
+        item.pk.len() == 2 * N && crate::api::verify::<N>(p, item.msg, item.sig, item.ctx, item.pk)
     })
 }
 
@@ -115,7 +115,8 @@ pub fn verify_batch_all_sha2<const N: usize>(p: &Params, items: &[VerifyItem<'_>
 #[must_use]
 pub fn verify_batch_shake<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) -> Vec<bool> {
     verify_batch_with(items, |item| {
-        crate::shake::adapter::verify::<N>(p, item.msg, item.sig, item.ctx, item.pk)
+        item.pk.len() == 2 * N
+            && crate::shake::api::verify::<N>(p, item.msg, item.sig, item.ctx, item.pk)
     })
 }
 
@@ -125,7 +126,8 @@ pub fn verify_batch_shake<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) 
 #[must_use]
 pub fn verify_batch_all_shake<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) -> bool {
     verify_batch_all_with(items, |item| {
-        crate::shake::adapter::verify::<N>(p, item.msg, item.sig, item.ctx, item.pk)
+        item.pk.len() == 2 * N
+            && crate::shake::api::verify::<N>(p, item.msg, item.sig, item.ctx, item.pk)
     })
 }
 

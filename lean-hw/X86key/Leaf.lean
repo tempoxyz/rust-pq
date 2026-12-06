@@ -25,7 +25,7 @@ theorem sk_eq {N} (sk : Array U8 N) (seed : X86KeyRust.hash.Seed N) (a : X86KeyR
     split <;> rfl
   unfold X86KeyRust.wots.sk_blocks wots.sk_blocks
   simp only [X86KeyRust.address.Adrs.with_type,X86KeyRust.address.Adrs.with_keypair,address.Adrs.with_type,
-    address.Adrs.with_keypair,bind_ok,loopEq,X86KeyRust.sha256.x86.chain_blocks,Wots.Api.chain_eq]
+    address.Adrs.with_keypair,bind_ok,loopEq,X86KeyRust.hash.chain_blocks,X86KeyRust.backend.chain_blocks,X86KeyRust.sha256.x86.chain_blocks,Wots.Api.chain_eq]
   with_unfolding_all rfl
 
 theorem leaf_eq {N} (width : NOk N) (sk : Array U8 N) (seed : X86KeyRust.hash.Seed N)
@@ -44,13 +44,13 @@ theorem leaf_eq {N} (width : NOk N) (sk : Array U8 N) (seed : X86KeyRust.hash.Se
         hash.thash_values (seedOf seed) (addr A) (Slice.from (arr.to_slice.val.slice (0#usize).val L.val) h) :=
     thash_eq (wideSeed seed) (wideAddr A) _ width (by simp [Slice.length, List.slice, count]; omega)
   unfold X86KeyRust.wots.wots_pk_gen wots.wots_pk_gen
-  simp only [sk_eq,X86KeyRust.sha256.x86.chain_blocks,Wots.Api.chain_eq,X86KeyRust.address.Adrs.with_type,
+  simp only [X86KeyRust.backend.sha2_wots_pk_gen,sk_eq,X86KeyRust.hash.chain_blocks,X86KeyRust.backend.chain_blocks,X86KeyRust.sha256.x86.chain_blocks,Wots.Api.chain_eq,X86KeyRust.address.Adrs.with_type,
     X86KeyRust.address.Adrs.with_keypair,address.Adrs.with_type,address.Adrs.with_keypair,bind_ok,lift,
     X86KeyRust.params.LEN2,params.LEN2,Array.to_slice_mut,uncurry,e1,e2]
   apply bindRight
   intro blocks
   rw [slice_get_mut_range_some _ _ _ (by rw [UScalar.le_equiv]; simp) (by simp [Slice.length]; omega)]
-  simp only [bind_ok,uncurry,Std.bind_assoc,getAll,thashAll]
+  simp only [bind_ok,uncurry,Std.bind_assoc,core.option.Option.expect_mut,core.option.Option.expect,ofOption,getAll,thashAll]
   with_unfolding_all rfl
 
 end slhdsa.X86.Key

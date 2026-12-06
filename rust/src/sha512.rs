@@ -65,7 +65,7 @@ fn schedule(data: &[u8], off: usize) -> [u64; 80] {
 
 /// The SHA-512 compression function on the block at `data[off..off + 128]`.
 /// With the opt-in `hw-sha2` feature, on a CPU that has the `ARMv8.2`
-/// SHA-512 instructions, the result comes from [`hw`]; otherwise from
+/// SHA-512 instructions, the result comes from `hw`; otherwise from
 /// [`compress_portable`].
 #[cfg(not(feature = "simd"))]
 #[inline]
@@ -291,7 +291,7 @@ pub(crate) mod hw {
             }
 
             /// The words of `a` followed by the words of `b`.
-            #[cfg(any(test, not(all(feature = "platform-sha2", target_arch = "aarch64", target_endian = "little", not(target_vendor = "apple")))))]
+            #[cfg(any(test, not(all(feature = "simd", target_arch = "aarch64", target_endian = "little", not(target_vendor = "apple")))))]
             pub fn store_words(a: V, b: V) -> [u64; 4] {
                 let mut out = [0u64; 4];
                 unsafe {
@@ -341,8 +341,8 @@ pub(crate) mod hw {
 
     /// The compression function on the block at `data[off..off + 128]`, or
     /// `None` if this CPU lacks the instructions. Linux AArch64 with
-    /// `platform-sha2` uses `sha2-platform`'s compression instead.
-    #[cfg(not(all(feature = "platform-sha2", target_arch = "aarch64", target_endian = "little", not(target_vendor = "apple"))))]
+    /// `simd` uses `sha2-platform`'s compression instead.
+    #[cfg(not(all(feature = "simd", target_arch = "aarch64", target_endian = "little", not(target_vendor = "apple"))))]
     #[inline]
     #[allow(unused_unsafe)]
     pub fn compress(state: &[u64; 8], data: &[u8], off: usize) -> Option<[u64; 8]> {
@@ -350,7 +350,7 @@ pub(crate) mod hw {
             return None;
         }
         // The same bounds check, so the same panic, as the portable code.
-        assert!(off + 128 <= data.len(), "the block runs past the end of the data");
+        assert!(off <= data.len() && data.len() - off >= 128, "the block runs past the end of the data");
         let mut block = [0u8; 128];
         block.copy_from_slice(&data[off..off + 128]);
         // SAFETY: `neon` and `sha3` were detected just above.
@@ -360,7 +360,7 @@ pub(crate) mod hw {
     kernel! {
         /// Forty steps of two rounds. `ab`, `cd`, `ef`, `gh` hold the working
         /// variables in pairs, `m` the eight most recent schedule vectors.
-        #[cfg(not(all(feature = "platform-sha2", target_arch = "aarch64", target_endian = "little", not(target_vendor = "apple"))))]
+        #[cfg(not(all(feature = "simd", target_arch = "aarch64", target_endian = "little", not(target_vendor = "apple"))))]
         fn compress_block(state: &[u64; 8], block: &[u8; 128]) -> [u64; 8] {
             let ab0 = arm::load_words(state, 0);
             let cd0 = arm::load_words(state, 2);
@@ -424,6 +424,7 @@ pub fn compress(state: &[u64; 8], data: &[u8], off: usize) -> [u64; 8] {
 /// Continue a SHA-512 hash from a block boundary, submitting all complete
 /// message blocks to the runtime-selected backend in one call.
 #[cfg(feature = "simd")]
+#[must_use]
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
 pub fn sha512_from(state: &[u64; 8], pre: usize, msg: &[u8]) -> [u8; 64] {
     let mut st = *state;

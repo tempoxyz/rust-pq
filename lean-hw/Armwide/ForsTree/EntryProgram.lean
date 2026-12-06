@@ -42,58 +42,45 @@ def fors.fors_batch
       let start := Array.repeat 128#usize 0#u32
       let «end» := Array.repeat 128#usize 0#u32
       let (blocks1, start1, end1) ←
-        fors.fors_batch_loop0 sk_seed i z n prf_adrs blocks start «end»
-          0#usize
+        fors.fors_batch_loop0 sk_seed i z n prf_adrs blocks start «end» 0#usize
       let (s, to_slice_mut_back) ← lift (Array.to_slice_mut blocks1)
       let (o, get_mut_back) ←
-        core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
-          (Array Std.U8 64#usize)) s { start := 0#usize, «end» := n }
-      let (seed1, blocks2) ←
-        match o with
-        | none =>
-          let s1 := get_mut_back none
-          let blocks3 := to_slice_mut_back s1
-          ok (seed, blocks3)
-        | some bs =>
-          do
-          let s1 ← lift (Array.to_slice start1)
-          let s2 ← lift (Array.to_slice end1)
-          let bs1 ← hash.chain_blocks N seed.state bs s1 s2
-          let s3 := get_mut_back (some bs1)
-          let blocks3 := to_slice_mut_back s3
-          ok (seed, blocks3)
+        core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice (Array
+          Std.U8 64#usize)) s { start := 0#usize, «end» := n }
+      let (s1, expect_back) ←
+        core.option.Option.expect_mut o (toStr "n <= BATCH")
+      let s2 ← lift (Array.to_slice start1)
+      let s3 ← lift (Array.to_slice end1)
+      let s4 ← hash.chain_blocks N seed.state s1 s2 s3
       let a2 ← lift (core.num.U32.to_be_bytes adrs.typ)
       let typ ← Array.index_usize a2 3#usize
-      let blocks3 ← fors.fors_batch_loop1 n blocks2 typ 0#usize
-      let (s1, to_slice_mut_back1) ← lift (Array.to_slice_mut blocks3)
-      let (o1, get_mut_back1) ←
-        core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
-          (Array Std.U8 64#usize)) s1 { start := 0#usize, «end» := n }
-      let (seed2, blocks4) ←
-        match o1 with
-        | none =>
-          let s2 := get_mut_back1 none
-          let blocks5 := to_slice_mut_back1 s2
-          ok (seed1, blocks5)
-        | some bs =>
-          do
-          let s2 ← lift (Array.to_slice start1)
-          let s3 ← lift (Array.to_slice end1)
-          let bs1 ← hash.chain_blocks N seed1.state bs s2 s3
-          let s4 := get_mut_back1 (some bs1)
-          let blocks5 := to_slice_mut_back1 s4
-          ok (seed1, blocks5)
-      let a3 := Array.repeat N 0#u8
-      let vals := Array.repeat 128#usize a3
-      let (s2, to_slice_mut_back2) ← lift (Array.to_slice_mut vals)
-      let s3 ← lift (Array.to_slice blocks4)
-      let s4 ← fors.values_into s2 s3 n
+      let o1 := expect_back s4
+      let s5 := get_mut_back o1
+      let a3 := to_slice_mut_back s5
+      let blocks2 ← fors.fors_batch_loop1 n a3 typ 0#usize
+      let (s6, to_slice_mut_back1) ← lift (Array.to_slice_mut blocks2)
+      let (o2, get_mut_back1) ←
+        core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice (Array
+          Std.U8 64#usize)) s6 { start := 0#usize, «end» := n }
+      let (s7, expect_back1) ←
+        core.option.Option.expect_mut o2 (toStr "n <= BATCH")
+      let s8 ← lift (Array.to_slice start1)
+      let s9 ← lift (Array.to_slice end1)
+      let s10 ← hash.chain_blocks N seed.state s7 s8 s9
+      let a4 := Array.repeat N 0#u8
+      let vals := Array.repeat 128#usize a4
+      let (s11, to_slice_mut_back2) ← lift (Array.to_slice_mut vals)
+      let o3 := expect_back1 s10
+      let s12 := get_mut_back1 o3
+      let blocks3 := to_slice_mut_back1 s12
+      let s13 ← lift (Array.to_slice blocks3)
+      let s14 ← fors.values_into s11 s13 n
       let cnt ← n >>> 1#i32
-      let vals1 := to_slice_mut_back2 s4
+      let vals1 := to_slice_mut_back2 s14
       let vals2 ←
-        fors.fors_batch_loop2 i z seed2 adrs.layer adrs.tree adrs.typ
-          adrs.keypair adrs.word2 adrs.word3 blocks4 start1 end1 vals1 1#u32
-          cnt
+        fors.fors_batch_loop2 i z seed.pk_seed seed.state seed.state512 adrs.layer
+          adrs.tree adrs.typ adrs.keypair adrs.word2 adrs.word3 blocks3 start1 end1
+          vals1 1#u32 cnt
       Array.index_usize vals2 0#usize
   else
     let n ← 1#usize <<< z
@@ -104,58 +91,46 @@ def fors.fors_batch
     let start := Array.repeat 128#usize 0#u32
     let «end» := Array.repeat 128#usize 0#u32
     let (blocks1, start1, end1) ←
-      fors.fors_batch_loop3 sk_seed i z n prf_adrs blocks start «end» 0#usize
+      fors.fors_batch_loop0 sk_seed i z n prf_adrs blocks start «end» 0#usize
     let (s, to_slice_mut_back) ← lift (Array.to_slice_mut blocks1)
     let (o, get_mut_back) ←
-      core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
-        (Array Std.U8 64#usize)) s { start := 0#usize, «end» := n }
-    let (seed1, blocks2) ←
-      match o with
-      | none =>
-        let s1 := get_mut_back none
-        let blocks3 := to_slice_mut_back s1
-        ok (seed, blocks3)
-      | some bs =>
-        do
-        let s1 ← lift (Array.to_slice start1)
-        let s2 ← lift (Array.to_slice end1)
-        let bs1 ← hash.chain_blocks N seed.state bs s1 s2
-        let s3 := get_mut_back (some bs1)
-        let blocks3 := to_slice_mut_back s3
-        ok (seed, blocks3)
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice (Array
+        Std.U8 64#usize)) s { start := 0#usize, «end» := n }
+    let (s1, expect_back) ←
+      core.option.Option.expect_mut o (toStr "n <= BATCH")
+    let s2 ← lift (Array.to_slice start1)
+    let s3 ← lift (Array.to_slice end1)
+    let s4 ← hash.chain_blocks N seed.state s1 s2 s3
     let a2 ← lift (core.num.U32.to_be_bytes adrs.typ)
     let typ ← Array.index_usize a2 3#usize
-    let blocks3 ← fors.fors_batch_loop4 n blocks2 typ 0#usize
-    let (s1, to_slice_mut_back1) ← lift (Array.to_slice_mut blocks3)
-    let (o1, get_mut_back1) ←
-      core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
-        (Array Std.U8 64#usize)) s1 { start := 0#usize, «end» := n }
-    let (seed2, blocks4) ←
-      match o1 with
-      | none =>
-        let s2 := get_mut_back1 none
-        let blocks5 := to_slice_mut_back1 s2
-        ok (seed1, blocks5)
-      | some bs =>
-        do
-        let s2 ← lift (Array.to_slice start1)
-        let s3 ← lift (Array.to_slice end1)
-        let bs1 ← hash.chain_blocks N seed1.state bs s2 s3
-        let s4 := get_mut_back1 (some bs1)
-        let blocks5 := to_slice_mut_back1 s4
-        ok (seed1, blocks5)
-    let a3 := Array.repeat N 0#u8
-    let vals := Array.repeat 128#usize a3
-    let (s2, to_slice_mut_back2) ← lift (Array.to_slice_mut vals)
-    let s3 ← lift (Array.to_slice blocks4)
-    let s4 ← fors.values_into s2 s3 n
+    let o1 := expect_back s4
+    let s5 := get_mut_back o1
+    let a3 := to_slice_mut_back s5
+    let blocks2 ← fors.fors_batch_loop1 n a3 typ 0#usize
+    let (s6, to_slice_mut_back1) ← lift (Array.to_slice_mut blocks2)
+    let (o2, get_mut_back1) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice (Array
+        Std.U8 64#usize)) s6 { start := 0#usize, «end» := n }
+    let (s7, expect_back1) ←
+      core.option.Option.expect_mut o2 (toStr "n <= BATCH")
+    let s8 ← lift (Array.to_slice start1)
+    let s9 ← lift (Array.to_slice end1)
+    let s10 ← hash.chain_blocks N seed.state s7 s8 s9
+    let a4 := Array.repeat N 0#u8
+    let vals := Array.repeat 128#usize a4
+    let (s11, to_slice_mut_back2) ← lift (Array.to_slice_mut vals)
+    let o3 := expect_back1 s10
+    let s12 := get_mut_back1 o3
+    let blocks3 := to_slice_mut_back1 s12
+    let s13 ← lift (Array.to_slice blocks3)
+    let s14 ← fors.values_into s11 s13 n
     let cnt ← n >>> 1#i32
-    let vals1 := to_slice_mut_back2 s4
+    let vals1 := to_slice_mut_back2 s14
     let vals2 ←
-      fors.fors_batch_loop5 i z seed2 adrs.layer adrs.tree adrs.typ
-        adrs.keypair adrs.word2 adrs.word3 blocks4 start1 end1 vals1 1#u32 cnt
+      fors.fors_batch_loop2 i z seed.pk_seed seed.state seed.state512 adrs.layer
+        adrs.tree adrs.typ adrs.keypair adrs.word2 adrs.word3 blocks3 start1 end1
+        vals1 1#u32 cnt
     Array.index_usize vals2 0#usize
-
 def fors.fors_node
   {N : Std.Usize} (sk_seed : Array Std.U8 N) (i : Std.U32) (z : Std.U32)
   (seed : hash.Seed N) (adrs : address.Adrs) :

@@ -3,9 +3,8 @@
 //! One macro, [`parameter_set!`], defines each set's type, its lengths, its
 //! name and identifier, and its forwarding to the verified crate. Nothing
 //! here decides anything: every function below calls one verified function
-//! (the generic ones of `slhdsa::api`, `slhdsa::slh`, `slhdsa::encoding` and
-//! `slhdsa::adapter`, at the set's `PARAMS` and `N`) on the caller's slices,
-//! and the ones that touch the secret then overwrite the stack.
+//! (`slhdsa::adapter` / `slhdsa::shake::adapter` at the set's `PARAMS` and `N`)
+//! on the caller's slices.
 
 use crate::{SignatureLen, SigningKeyLen, VerifyingKeyLen};
 
@@ -32,8 +31,6 @@ pub(crate) trait SignatureStorage { type Sig: Buffer + Clone; }
 pub(crate) trait RandomizerStorage { type Rand: Buffer; }
 
 /// The verified functions, on byte slices of the parameter set's lengths.
-/// Each one that works with the secret seed overwrites the stack it used
-/// before returning (see [`crate::scrub`]).
 ///
 /// Private: a parameter set cannot be defined outside this crate.
 pub(crate) trait Core: SigningKeyStorage + VerifyingKeyStorage + SignatureStorage + RandomizerStorage {
@@ -49,9 +46,9 @@ pub(crate) trait Core: SigningKeyStorage + VerifyingKeyStorage + SignatureStorag
     fn verify_internal(m: &[u8], sig: &[u8], pk: &[u8]) -> bool;
     /// `slh_verify` with a context string.
     fn verify(m: &[u8], sig: &[u8], ctx: &[u8], pk: &[u8]) -> bool;
-    /// A private key and its public key from bytes (`slhdsa::adapter::signing_key_from`).
+    /// A validated private key and its public key from bytes (`slhdsa::adapter::signing_key_from_checked`).
     fn sk_from(bytes: &[u8], sk: &mut [u8], pk: &mut [u8]) -> bool;
-    /// A public key from bytes (`slhdsa::encoding::public_key_from`).
+    /// A public key from bytes (`slhdsa::adapter::public_key_from`).
     fn pk_from(bytes: &[u8], pk: &mut [u8]) -> bool;
     /// A signature from bytes (`slhdsa::adapter::signature_from`).
     fn sig_from(bytes: &[u8], sig: &mut [u8]) -> bool;
@@ -152,7 +149,7 @@ macro_rules! parameter_set {
                 let ok = slhdsa::$($family::)?adapter::keygen_seeds::<{ slhdsa::$m::params::N }>(
                     &slhdsa::$m::params::PARAMS, sk_seed, sk_prf, pk_seed, sk, pk,
                 );
-                        ok
+                ok
             }
 
             fn sign(m: &[u8], ctx: &[u8], sk: &[u8], addrnd: Option<&[u8]>, sig: &mut [u8]) -> bool {
@@ -160,7 +157,7 @@ macro_rules! parameter_set {
                 let ok = slhdsa::$($family::)?adapter::sign_into::<{ slhdsa::$m::params::N }>(
                     &slhdsa::$m::params::PARAMS, m, ctx, sk, has, r, sig,
                 );
-                        ok
+                ok
             }
 
             #[cfg(feature = "hazmat")]
@@ -169,7 +166,7 @@ macro_rules! parameter_set {
                 let ok = slhdsa::$($family::)?adapter::sign_internal_into::<{ slhdsa::$m::params::N }>(
                     &slhdsa::$m::params::PARAMS, m, sk, has, r, sig,
                 );
-                        ok
+                ok
             }
 
             #[cfg(feature = "hazmat")]
@@ -185,7 +182,7 @@ macro_rules! parameter_set {
                 let ok = slhdsa::$($family::)?adapter::signing_key_from_checked::<{ slhdsa::$m::params::N }>(
                     &slhdsa::$m::params::PARAMS, bytes, sk, pk,
                 );
-                        ok
+                ok
             }
 
             fn pk_from(bytes: &[u8], pk: &mut [u8]) -> bool {

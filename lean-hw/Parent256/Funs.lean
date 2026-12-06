@@ -72,23 +72,22 @@ def address.Adrs.compress
       ])
 
 /-- [slhdsa::util::set_byte]:
-    Source: 'src/util.rs', lines 83:0-88:1
+    Source: 'src/util.rs', lines 80:0-82:1
     Visibility: public -/
 def util.set_byte
   (dst : Slice Std.U8) (i : Std.Usize) (v : Std.U8) :
   Result (Slice Std.U8)
   := do
-  let i1 := Slice.len dst
-  massert (i < i1)
   let (o, get_mut_back) ←
     core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U8) dst
       i
-  match o with
-  | none => ok (get_mut_back none)
-  | some _ => ok (get_mut_back (some v))
+  let (_, expect_back) ←
+    core.option.Option.expect_mut o (toStr "the index is in bounds")
+  let o1 := expect_back v
+  ok (get_mut_back o1)
 
 /-- [slhdsa::util::copy_at]:
-    Source: 'src/util.rs', lines 68:0-74:1
+    Source: 'src/util.rs', lines 68:0-71:1
     Visibility: public -/
 def util.copy_at
   (dst : Slice Std.U8) (lo : Std.Usize) (src : Slice Std.U8) :
@@ -96,19 +95,18 @@ def util.copy_at
   := do
   let i := Slice.len src
   let hi ← lo + i
-  let i1 := Slice.len dst
-  massert (hi <= i1)
   let (o, get_mut_back) ←
     core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
       Std.U8) dst { start := lo, «end» := hi }
-  match o with
-  | none => ok (get_mut_back none)
-  | some d =>
-    let d1 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 d src
-    ok (get_mut_back (some d1))
+  let (s, expect_back) ←
+    core.option.Option.expect_mut o (toStr
+      "the destination range is in bounds")
+  let s1 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s src
+  let o1 := expect_back s1
+  ok (get_mut_back o1)
 
 /-- [slhdsa::hash::bit_len]:
-    Source: 'src/hash.rs', lines 154:0-156:1 -/
+    Source: 'src/hash.rs', lines 152:0-154:1 -/
 def hash.bit_len (bytes : Std.Usize) : Result (Array Std.U8 2#usize) := do
   let o ← lift (Usize.checked_mul bytes 8#usize)
   let i ←
@@ -120,7 +118,7 @@ def hash.bit_len (bytes : Std.Usize) : Result (Array Std.U8 2#usize) := do
   ok (core.num.U16.to_be_bytes i1)
 
 /-- [slhdsa::hash::pair_block]:
-    Source: 'src/hash.rs', lines 132:0-142:1
+    Source: 'src/hash.rs', lines 130:0-140:1
     Visibility: public -/
 def hash.pair_block
   {N : Std.Usize} (adrs : address.Adrs) (left : Array Std.U8 N)
@@ -181,7 +179,7 @@ def sha256.K : Array Std.U32 64#usize :=
     ]
 
 /-- [slhdsa::sha256::x86::avx512::fors_parents::{impl core::ops::function::FnMut<(u32,), core::core_arch::x86::__m512i> for slhdsa::sha256::x86::avx512::fors_parents::{closure#1}<N>}::call_mut]:
-    Source: 'src/sha256/x86/avx512.rs', lines 366:26-366:57 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 368:26-368:57 -/
 def
   sha256.x86.avx512.fors_parents.closure_1.Insts.CoreOpsFunctionFnMutTupleU32__m512i.call_mut
   {N : Std.Usize} (c : sha256.x86.avx512.fors_parents.closure_1 N)
@@ -194,7 +192,7 @@ def
   ok (mi, c)
 
 /-- [slhdsa::sha256::x86::avx512::fors_parents::{impl core::ops::function::FnOnce<(u32,), core::core_arch::x86::__m512i> for slhdsa::sha256::x86::avx512::fors_parents::{closure#1}<N>}::call_once]:
-    Source: 'src/sha256/x86/avx512.rs', lines 366:26-366:57 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 368:26-368:57 -/
 def
   sha256.x86.avx512.fors_parents.closure_1.Insts.CoreOpsFunctionFnOnceTupleU32__m512i.call_once
   {N : Std.Usize} (c : sha256.x86.avx512.fors_parents.closure_1 N)
@@ -207,7 +205,7 @@ def
   ok mi
 
 /-- Trait implementation: [slhdsa::sha256::x86::avx512::fors_parents::{impl core::ops::function::FnOnce<(u32,), core::core_arch::x86::__m512i> for slhdsa::sha256::x86::avx512::fors_parents::{closure#1}<N>}]
-    Source: 'src/sha256/x86/avx512.rs', lines 366:26-366:57 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 368:26-368:57 -/
 @[reducible]
 def
   sha256.x86.avx512.fors_parents.closure_1.Insts.CoreOpsFunctionFnOnceTupleU32__m512i
@@ -219,7 +217,7 @@ def
 }
 
 /-- Trait implementation: [slhdsa::sha256::x86::avx512::fors_parents::{impl core::ops::function::FnMut<(u32,), core::core_arch::x86::__m512i> for slhdsa::sha256::x86::avx512::fors_parents::{closure#1}<N>}]
-    Source: 'src/sha256/x86/avx512.rs', lines 366:26-366:57 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 368:26-368:57 -/
 @[reducible]
 def
   sha256.x86.avx512.fors_parents.closure_1.Insts.CoreOpsFunctionFnMutTupleU32__m512i
@@ -234,7 +232,7 @@ def
 }
 
 /-- [slhdsa::sha256::x86::avx512::fors_parents::{impl core::ops::function::FnMut<(usize,), core::core_arch::x86::__m512i> for slhdsa::sha256::x86::avx512::fors_parents::{closure}<'_0, N>}::call_mut]:
-    Source: 'src/sha256/x86/avx512.rs', lines 361:51-365:5 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 363:51-367:5 -/
 def
   sha256.x86.avx512.fors_parents.closure.Insts.CoreOpsFunctionFnMutTupleUsize__m512i.call_mut
   {N : Std.Usize} (c : sha256.x86.avx512.fors_parents.closure N)
@@ -256,7 +254,7 @@ def
   ok (mi, c)
 
 /-- [slhdsa::sha256::x86::avx512::fors_parents::{impl core::ops::function::FnOnce<(usize,), core::core_arch::x86::__m512i> for slhdsa::sha256::x86::avx512::fors_parents::{closure}<'_0, N>}::call_once]:
-    Source: 'src/sha256/x86/avx512.rs', lines 361:51-365:5 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 363:51-367:5 -/
 def
   sha256.x86.avx512.fors_parents.closure.Insts.CoreOpsFunctionFnOnceTupleUsize__m512i.call_once
   {N : Std.Usize} (c : sha256.x86.avx512.fors_parents.closure N)
@@ -269,7 +267,7 @@ def
   ok mi
 
 /-- Trait implementation: [slhdsa::sha256::x86::avx512::fors_parents::{impl core::ops::function::FnOnce<(usize,), core::core_arch::x86::__m512i> for slhdsa::sha256::x86::avx512::fors_parents::{closure}<'_0, N>}]
-    Source: 'src/sha256/x86/avx512.rs', lines 361:51-365:5 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 363:51-367:5 -/
 @[reducible]
 def
   sha256.x86.avx512.fors_parents.closure.Insts.CoreOpsFunctionFnOnceTupleUsize__m512i
@@ -281,7 +279,7 @@ def
 }
 
 /-- Trait implementation: [slhdsa::sha256::x86::avx512::fors_parents::{impl core::ops::function::FnMut<(usize,), core::core_arch::x86::__m512i> for slhdsa::sha256::x86::avx512::fors_parents::{closure}<'_0, N>}]
-    Source: 'src/sha256/x86/avx512.rs', lines 361:51-365:5 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 363:51-367:5 -/
 @[reducible]
 def
   sha256.x86.avx512.fors_parents.closure.Insts.CoreOpsFunctionFnMutTupleUsize__m512i
@@ -296,7 +294,7 @@ def
 }
 
 /-- [slhdsa::sha256::x86::avx512::fors_parents]: loop body 0:
-    Source: 'src/sha256/x86/avx512.rs', lines 368:4-370:5 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 371:4-373:5 -/
 @[rust_loop_body]
 def sha256.x86.avx512.fors_parents_loop0.body
   (base : Array core.core_arch.x86.__m512i 16#usize)
@@ -317,7 +315,7 @@ def sha256.x86.avx512.fors_parents_loop0.body
     ok (cont (iter1, prefix1))
 
 /-- [slhdsa::sha256::x86::avx512::fors_parents]: loop 0:
-    Source: 'src/sha256/x86/avx512.rs', lines 368:4-370:5 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 371:4-373:5 -/
 @[rust_loop]
 def sha256.x86.avx512.fors_parents_loop0
   (iter : core.ops.range.Range Std.Usize)
@@ -331,7 +329,7 @@ def sha256.x86.avx512.fors_parents_loop0
     (iter, «prefix»)
 
 /-- [slhdsa::sha256::x86::avx512::fors_parents]: loop body 2:
-    Source: 'src/sha256/x86/avx512.rs', lines 382:8-391:9 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 385:8-394:9 -/
 @[rust_loop_body]
 def sha256.x86.avx512.fors_parents_loop1_loop0.body
   {N : Std.Usize} (values : Slice (Array Std.U8 N))
@@ -368,7 +366,7 @@ def sha256.x86.avx512.fors_parents_loop1_loop0.body
     ok (cont (iter1, a, high1))
 
 /-- [slhdsa::sha256::x86::avx512::fors_parents]: loop 2:
-    Source: 'src/sha256/x86/avx512.rs', lines 382:8-391:9 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 385:8-394:9 -/
 @[rust_loop]
 def sha256.x86.avx512.fors_parents_loop1_loop0
   {N : Std.Usize} (iter : core.ops.range.Range Std.Usize)
@@ -385,7 +383,7 @@ def sha256.x86.avx512.fors_parents_loop1_loop0
     (iter, w, high)
 
 /-- [slhdsa::sha256::x86::avx512::fors_parents]: loop body 1:
-    Source: 'src/sha256/x86/avx512.rs', lines 376:4-395:5 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 379:4-398:5 -/
 @[rust_loop_body]
 def sha256.x86.avx512.fors_parents_loop1.body
   {N : Std.Usize} (first : Std.U32) (count : Std.Usize)
@@ -438,7 +436,7 @@ def sha256.x86.avx512.fors_parents_loop1.body
     ok (cont (iter1, values1))
 
 /-- [slhdsa::sha256::x86::avx512::fors_parents]: loop 1:
-    Source: 'src/sha256/x86/avx512.rs', lines 376:4-395:5 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 379:4-398:5 -/
 @[rust_loop]
 def sha256.x86.avx512.fors_parents_loop1
   {N : Std.Usize}
@@ -457,7 +455,7 @@ def sha256.x86.avx512.fors_parents_loop1
     (iter, values)
 
 /-- [slhdsa::sha256::x86::avx512::fors_parents]:
-    Source: 'src/sha256/x86/avx512.rs', lines 352:0-396:1 -/
+    Source: 'src/sha256/x86/avx512.rs', lines 354:0-399:1 -/
 def sha256.x86.avx512.fors_parents
   {N : Std.Usize} (state : Array Std.U32 8#usize) (adrs : address.Adrs)
   (first : Std.U32) (values : Slice (Array Std.U8 N)) (count : Std.Usize) :
@@ -494,7 +492,7 @@ def sha256.x86.avx512.fors_parents
     «prefix» lanes children swap
 
 /-- [slhdsa::sha256::x86::fors_parents]:
-    Source: 'src/sha256/x86.rs', lines 217:0-231:1 -/
+    Source: 'src/sha256/x86.rs', lines 215:0-229:1 -/
 def sha256.x86.fors_parents
   {N : Std.Usize} (state : Array Std.U32 8#usize) (adrs : address.Adrs)
   (first : Std.U32) (values : Slice (Array Std.U8 N)) (count : Std.Usize) :

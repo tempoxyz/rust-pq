@@ -130,6 +130,8 @@ fn hmac(n: usize, sk_prf: &[u8], text: &[u8]) -> (Vec<u8>, Vec<u8>) {
     let inner = hash(&ipad);
     opad.extend_from_slice(&inner);
     let outer = hash(&opad);
+    ipad.fill(0);
+    opad.fill(0);
     (inner, outer)
 }
 
@@ -148,9 +150,10 @@ fn first(bytes: &[u8]) -> [u8; LEN] {
 
 fn check<P: ParameterSet>(name: &str, n: usize) {
     let _one = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let salt = name.bytes().fold(n as u8, |acc, b| acc.wrapping_mul(31).wrapping_add(b));
     let mut seeds = vec![0u8; 3 * n];
     for (i, b) in seeds.iter_mut().enumerate() {
-        *b = (i as u8).wrapping_mul(0x65).wrapping_add(0x11 + n as u8);
+        *b = (i as u8).wrapping_mul(0x65).wrapping_add(0x11).wrapping_add(salt);
     }
     let (sk_seed, sk_prf, pk_seed) = (&seeds[0..n], &seeds[n..2 * n], &seeds[2 * n..3 * n]);
     let inner: [u8; LEN] = core::array::from_fn(|i| sk_prf[i] ^ 0x36);

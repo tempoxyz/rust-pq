@@ -2,8 +2,8 @@
 //!
 //! Implements FIPS 205 §10.2.2 (`hash_slh_sign`) and §10.3.2 (`hash_slh_verify`) for all
 //! twelve SHA-2 and SHAKE parameter sets, with pre-hashed (`*_prehashed`) entry points for
-//! callers that hash large messages themselves and, with `platform-sha2`, cached signing
-//! variants backed by [`crate::cache::TopTreeCache`].
+//! callers that hash large messages themselves and, with `cache`, cached signing
+//! variants backed by `crate::cache::TopTreeCache`.
 //!
 //! [`PreHash`] lists every pre-hash function FIPS 205 §10.2.2 approves: SHA-224, SHA-256,
 //! SHA-384, SHA-512, SHA-512/224, SHA-512/256, SHA3-224, SHA3-256, SHA3-384, SHA3-512,
@@ -517,7 +517,7 @@ mod generic {
         cache: &TopTreeCache<N>,
     ) -> Option<Vec<u8>> {
         let (mp, len) = format_prehash_message(ctx, ph, digest)?;
-        cache.sign_internal(p, &mp[..len], sk, addrnd)
+        cache.sign_internal_raw(p, &mp[..len], sk, addrnd)
     }
 
     #[cfg(feature = "cache")]

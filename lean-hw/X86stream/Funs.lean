@@ -26,7 +26,7 @@ noncomputable section
 namespace X86StreamRust
 
 /-- [slhdsa::sha256::stream::FORCE_SOFT]
-    Source: 'src/sha256/stream.rs', lines 135:0-135:85 -/
+    Source: 'src/sha256/stream.rs', lines 134:0-134:85 -/
 @[global_simps, irreducible] def sha256.stream.FORCE_SOFT : Bool := false
 
 /-- [slhdsa::sha256::stream::prefix]:
@@ -54,146 +54,25 @@ def sha256.stream.prefix
           ok (tail, state1)
       else ok (blocks, state)
 
-/-- [slhdsa::sha256::pad]: loop body 0:
-    Source: 'src/sha256.rs', lines 125:4-127:5 -/
-@[rust_loop_body]
-def sha256.pad_loop.body
-  (p : alloc.vec.Vec Std.U8) :
-  Result (ControlFlow (alloc.vec.Vec Std.U8) (alloc.vec.Vec Std.U8))
+/-- [slhdsa::backend::sha256_compress_blocks]:
+    Source: 'src/backend.rs', lines 36:0-52:1 -/
+def backend.sha256_compress_blocks
+  (state : Array Std.U32 8#usize) (blocks : Slice (Array Std.U8 64#usize)) :
+  Result (Array Std.U32 8#usize)
   := do
-  let i := alloc.vec.Vec.len p
-  let i1 ← i % 64#usize
-  if i1 != 56#usize
-  then let p1 ← alloc.vec.Vec.push p 0#u8
-       ok (cont p1)
-  else ok (done p)
+  let (rest, state1) ← sha256.stream.prefix state blocks
+  sha256.stream.remainder state1 rest
 
-/-- [slhdsa::sha256::pad]: loop 0:
-    Source: 'src/sha256.rs', lines 125:4-127:5 -/
-@[rust_loop]
-def sha256.pad_loop
-  (p : alloc.vec.Vec Std.U8) : Result (alloc.vec.Vec Std.U8) := do
-  loop
-    (fun p1 => sha256.pad_loop.body p1)
-    p
-
-/-- [slhdsa::sha256::pad]:
-    Source: 'src/sha256.rs', lines 121:0-131:1 -/
-def sha256.pad
-  (msg : Slice Std.U8) (pre : Std.Usize) : Result (alloc.vec.Vec Std.U8) := do
-  let p ←
-    alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
-      Std.U8) msg
-  let p1 ← alloc.vec.Vec.push p 128#u8
-  let p2 ← sha256.pad_loop p1
-  let i := Slice.len msg
-  let o ← lift (Usize.checked_add pre i)
-  let i1 ←
-    core.option.Option.expect o (toStr "SHA-256 message length fits in usize")
-  let i2 ← lift (UScalar.cast .U64 i1)
-  let o1 ← lift (U64.checked_mul i2 8#u64)
-  let bitlen ←
-    core.option.Option.expect o1 (toStr "SHA-256 bit length fits in u64")
-  let a ← lift (core.num.U64.to_be_bytes bitlen)
-  let s ← lift (Array.to_slice a)
-  alloc.vec.Vec.extend_from_slice core.clone.CloneU8 p2 s
-
-/-- [slhdsa::util::copy_at]:
-    Source: 'src/util.rs', lines 68:0-74:1
-    Visibility: public -/
-def util.copy_at
-  (dst : Slice Std.U8) (lo : Std.Usize) (src : Slice Std.U8) :
-  Result (Slice Std.U8)
+/-- [slhdsa::backend::sha256_compress_final]:
+    Source: 'src/backend.rs', lines 56:0-71:1 -/
+def backend.sha256_compress_final
+  (state : Array Std.U32 8#usize) (blocks : Slice (Array Std.U8 64#usize)) :
+  Result (Array Std.U32 8#usize)
   := do
-  let i := Slice.len src
-  let hi ← lo + i
-  let i1 := Slice.len dst
-  massert (hi <= i1)
-  let (o, get_mut_back) ←
-    core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
-      Std.U8) dst { start := lo, «end» := hi }
-  match o with
-  | none => ok (get_mut_back none)
-  | some d =>
-    let d1 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 d src
-    ok (get_mut_back (some d1))
-
-/-- [slhdsa::util::u32_at]:
-    Source: 'src/util.rs', lines 45:0-47:1
-    Visibility: public -/
-def util.u32_at (s : Slice Std.U32) (i : Std.Usize) : Result Std.U32 := do
-  let o ←
-    core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U32) s i
-  core.option.Option.expect o (toStr "the index is in bounds")
-
-/-- [slhdsa::sha256::digest]: loop body 0:
-    Source: 'src/sha256.rs', lines 138:4-141:5
-    Visibility: public -/
-@[rust_loop_body]
-def sha256.digest_loop.body
-  (state : Array Std.U32 8#usize) (out : Array Std.U8 32#usize) (i : Std.Usize)
-  :
-  Result (ControlFlow ((Array Std.U8 32#usize) × Std.Usize) (Array Std.U8
-    32#usize))
-  := do
-  if i < 8#usize
-  then
-    let (s, to_slice_mut_back) ← lift (Array.to_slice_mut out)
-    let i1 ← i * 4#usize
-    let s1 ← lift (Array.to_slice state)
-    let i2 ← util.u32_at s1 i
-    let a ← lift (core.num.U32.to_be_bytes i2)
-    let s2 ← lift (Array.to_slice a)
-    let s3 ← util.copy_at s i1 s2
-    let i3 ← i + 1#usize
-    let out1 := to_slice_mut_back s3
-    ok (cont (out1, i3))
-  else ok (done out)
-
-/-- [slhdsa::sha256::digest]: loop 0:
-    Source: 'src/sha256.rs', lines 138:4-141:5
-    Visibility: public -/
-@[rust_loop]
-def sha256.digest_loop
-  (state : Array Std.U32 8#usize) (out : Array Std.U8 32#usize) (i : Std.Usize)
-  :
-  Result (Array Std.U8 32#usize)
-  := do
-  loop
-    (fun (out1, i1) => sha256.digest_loop.body state out1 i1)
-    (out, i)
-
-/-- [slhdsa::sha256::digest]:
-    Source: 'src/sha256.rs', lines 135:0-143:1
-    Visibility: public -/
-def sha256.digest
-  (state : Array Std.U32 8#usize) : Result (Array Std.U8 32#usize) := do
-  let out := Array.repeat 32#usize 0#u8
-  sha256.digest_loop state out 0#usize
-
-/-- [slhdsa::sha256::sha256_from]:
-    Source: 'src/sha256.rs', lines 1053:0-1071:1
-    Visibility: public -/
-def sha256.sha256_from
-  (state : Array Std.U32 8#usize) (pre : Std.Usize) (msg : Slice Std.U8) :
-  Result (Array Std.U8 32#usize)
-  := do
-  let (blocks, tail) ← core.slice.Slice.as_chunks 64#usize msg
-  let i := Slice.len blocks
-  let i1 ← i * 64#usize
-  let padded_prefix ← pre + i1
-  let (blocks1, state1) ← sha256.stream.prefix state blocks
-  let state2 ← sha256.stream.remainder state1 blocks1
-  let padding ← sha256.pad tail padded_prefix
-  let s := alloc.vec.Vec.deref padding
-  let (final_blocks, remainder) ← core.slice.Slice.as_chunks 64#usize s
-  let b ← core.slice.Slice.is_empty remainder
-  massert b
-  let state3 ← sha256.stream.remainder state2 final_blocks
-  sha256.digest state3
+  sha256.stream.remainder state blocks
 
 /-- [slhdsa::sha512::stream::FORCE_SOFT]
-    Source: 'src/sha512/stream.rs', lines 136:0-136:85 -/
+    Source: 'src/sha512/stream.rs', lines 135:0-135:85 -/
 @[global_simps, irreducible] def sha512.stream.FORCE_SOFT : Bool := false
 
 /-- [slhdsa::sha512::stream::prefix]:
@@ -217,8 +96,161 @@ def sha512.stream.prefix
         ok (tail, state1)
       else ok (blocks, state)
 
+/-- [slhdsa::backend::sha512_compress_blocks]:
+    Source: 'src/backend.rs', lines 99:0-115:1 -/
+def backend.sha512_compress_blocks
+  (state : Array Std.U64 8#usize) (blocks : Slice (Array Std.U8 128#usize)) :
+  Result (Array Std.U64 8#usize)
+  := do
+  let (rest, state1) ← sha512.stream.prefix state blocks
+  sha512.stream.remainder state1 rest
+
+/-- [slhdsa::backend::sha512_compress_final]:
+    Source: 'src/backend.rs', lines 119:0-134:1 -/
+def backend.sha512_compress_final
+  (state : Array Std.U64 8#usize) (blocks : Slice (Array Std.U8 128#usize)) :
+  Result (Array Std.U64 8#usize)
+  := do
+  sha512.stream.remainder state blocks
+
+/-- [slhdsa::sha256::pad]: loop body 0:
+    Source: 'src/sha256.rs', lines 121:4-123:5 -/
+@[rust_loop_body]
+def sha256.pad_loop.body
+  (p : alloc.vec.Vec Std.U8) :
+  Result (ControlFlow (alloc.vec.Vec Std.U8) (alloc.vec.Vec Std.U8))
+  := do
+  let i := alloc.vec.Vec.len p
+  let i1 ← i % 64#usize
+  if i1 != 56#usize
+  then let p1 ← alloc.vec.Vec.push p 0#u8
+       ok (cont p1)
+  else ok (done p)
+
+/-- [slhdsa::sha256::pad]: loop 0:
+    Source: 'src/sha256.rs', lines 121:4-123:5 -/
+@[rust_loop]
+def sha256.pad_loop
+  (p : alloc.vec.Vec Std.U8) : Result (alloc.vec.Vec Std.U8) := do
+  loop
+    (fun p1 => sha256.pad_loop.body p1)
+    p
+
+/-- [slhdsa::sha256::pad]:
+    Source: 'src/sha256.rs', lines 117:0-127:1 -/
+def sha256.pad
+  (msg : Slice Std.U8) (pre : Std.Usize) : Result (alloc.vec.Vec Std.U8) := do
+  let p ←
+    alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
+      Std.U8) msg
+  let p1 ← alloc.vec.Vec.push p 128#u8
+  let p2 ← sha256.pad_loop p1
+  let i := Slice.len msg
+  let o ← lift (Usize.checked_add pre i)
+  let i1 ←
+    core.option.Option.expect o (toStr "SHA-256 message length fits in usize")
+  let i2 ← lift (UScalar.cast .U64 i1)
+  let o1 ← lift (U64.checked_mul i2 8#u64)
+  let bitlen ←
+    core.option.Option.expect o1 (toStr "SHA-256 bit length fits in u64")
+  let a ← lift (core.num.U64.to_be_bytes bitlen)
+  let s ← lift (Array.to_slice a)
+  alloc.vec.Vec.extend_from_slice core.clone.CloneU8 p2 s
+
+/-- [slhdsa::util::copy_at]:
+    Source: 'src/util.rs', lines 68:0-71:1
+    Visibility: public -/
+def util.copy_at
+  (dst : Slice Std.U8) (lo : Std.Usize) (src : Slice Std.U8) :
+  Result (Slice Std.U8)
+  := do
+  let i := Slice.len src
+  let hi ← lo + i
+  let (o, get_mut_back) ←
+    core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+      Std.U8) dst { start := lo, «end» := hi }
+  let (s, expect_back) ←
+    core.option.Option.expect_mut o (toStr
+      "the destination range is in bounds")
+  let s1 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s src
+  let o1 := expect_back s1
+  ok (get_mut_back o1)
+
+/-- [slhdsa::util::u32_at]:
+    Source: 'src/util.rs', lines 45:0-47:1
+    Visibility: public -/
+def util.u32_at (s : Slice Std.U32) (i : Std.Usize) : Result Std.U32 := do
+  let o ←
+    core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U32) s i
+  core.option.Option.expect o (toStr "the index is in bounds")
+
+/-- [slhdsa::sha256::digest]: loop body 0:
+    Source: 'src/sha256.rs', lines 134:4-137:5
+    Visibility: public -/
+@[rust_loop_body]
+def sha256.digest_loop.body
+  (state : Array Std.U32 8#usize) (out : Array Std.U8 32#usize) (i : Std.Usize)
+  :
+  Result (ControlFlow ((Array Std.U8 32#usize) × Std.Usize) (Array Std.U8
+    32#usize))
+  := do
+  if i < 8#usize
+  then
+    let (s, to_slice_mut_back) ← lift (Array.to_slice_mut out)
+    let i1 ← i * 4#usize
+    let s1 ← lift (Array.to_slice state)
+    let i2 ← util.u32_at s1 i
+    let a ← lift (core.num.U32.to_be_bytes i2)
+    let s2 ← lift (Array.to_slice a)
+    let s3 ← util.copy_at s i1 s2
+    let i3 ← i + 1#usize
+    let out1 := to_slice_mut_back s3
+    ok (cont (out1, i3))
+  else ok (done out)
+
+/-- [slhdsa::sha256::digest]: loop 0:
+    Source: 'src/sha256.rs', lines 134:4-137:5
+    Visibility: public -/
+@[rust_loop]
+def sha256.digest_loop
+  (state : Array Std.U32 8#usize) (out : Array Std.U8 32#usize) (i : Std.Usize)
+  :
+  Result (Array Std.U8 32#usize)
+  := do
+  loop
+    (fun (out1, i1) => sha256.digest_loop.body state out1 i1)
+    (out, i)
+
+/-- [slhdsa::sha256::digest]:
+    Source: 'src/sha256.rs', lines 131:0-139:1
+    Visibility: public -/
+def sha256.digest
+  (state : Array Std.U32 8#usize) : Result (Array Std.U8 32#usize) := do
+  let out := Array.repeat 32#usize 0#u8
+  sha256.digest_loop state out 0#usize
+
+/-- [slhdsa::sha256::sha256_from]:
+    Source: 'src/sha256.rs', lines 1044:0-1054:1
+    Visibility: public -/
+def sha256.sha256_from
+  (state : Array Std.U32 8#usize) (pre : Std.Usize) (msg : Slice Std.U8) :
+  Result (Array Std.U8 32#usize)
+  := do
+  let (blocks, tail) ← core.slice.Slice.as_chunks 64#usize msg
+  let i := Slice.len blocks
+  let i1 ← i * 64#usize
+  let padded_prefix ← pre + i1
+  let state1 ← backend.sha256_compress_blocks state blocks
+  let padding ← sha256.pad tail padded_prefix
+  let s := alloc.vec.Vec.deref padding
+  let (final_blocks, remainder) ← core.slice.Slice.as_chunks 64#usize s
+  let b ← core.slice.Slice.is_empty remainder
+  massert b
+  let state2 ← backend.sha256_compress_final state1 final_blocks
+  sha256.digest state2
+
 /-- [slhdsa::sha512::pad]: loop body 0:
-    Source: 'src/sha512.rs', lines 144:4-146:5 -/
+    Source: 'src/sha512.rs', lines 140:4-142:5 -/
 @[rust_loop_body]
 def sha512.pad_loop.body
   (p : alloc.vec.Vec Std.U8) :
@@ -232,7 +264,7 @@ def sha512.pad_loop.body
   else ok (done p)
 
 /-- [slhdsa::sha512::pad]: loop 0:
-    Source: 'src/sha512.rs', lines 144:4-146:5 -/
+    Source: 'src/sha512.rs', lines 140:4-142:5 -/
 @[rust_loop]
 def sha512.pad_loop
   (p : alloc.vec.Vec Std.U8) : Result (alloc.vec.Vec Std.U8) := do
@@ -241,7 +273,7 @@ def sha512.pad_loop
     p
 
 /-- [slhdsa::sha512::pad]:
-    Source: 'src/sha512.rs', lines 140:0-150:1 -/
+    Source: 'src/sha512.rs', lines 136:0-146:1 -/
 def sha512.pad
   (msg : Slice Std.U8) (pre : Std.Usize) : Result (alloc.vec.Vec Std.U8) := do
   let p ←
@@ -262,7 +294,7 @@ def sha512.pad
   alloc.vec.Vec.extend_from_slice core.clone.CloneU8 p2 s
 
 /-- [slhdsa::util::u64_at]:
-    Source: 'src/util.rs', lines 112:0-114:1
+    Source: 'src/util.rs', lines 106:0-108:1
     Visibility: public -/
 def util.u64_at (s : Slice Std.U64) (i : Std.Usize) : Result Std.U64 := do
   let o ←
@@ -270,7 +302,7 @@ def util.u64_at (s : Slice Std.U64) (i : Std.Usize) : Result Std.U64 := do
   core.option.Option.expect o (toStr "the index is in bounds")
 
 /-- [slhdsa::sha512::digest]: loop body 0:
-    Source: 'src/sha512.rs', lines 157:4-160:5
+    Source: 'src/sha512.rs', lines 153:4-156:5
     Visibility: public -/
 @[rust_loop_body]
 def sha512.digest_loop.body
@@ -294,7 +326,7 @@ def sha512.digest_loop.body
   else ok (done out)
 
 /-- [slhdsa::sha512::digest]: loop 0:
-    Source: 'src/sha512.rs', lines 157:4-160:5
+    Source: 'src/sha512.rs', lines 153:4-156:5
     Visibility: public -/
 @[rust_loop]
 def sha512.digest_loop
@@ -307,7 +339,7 @@ def sha512.digest_loop
     (out, i)
 
 /-- [slhdsa::sha512::digest]:
-    Source: 'src/sha512.rs', lines 154:0-162:1
+    Source: 'src/sha512.rs', lines 150:0-158:1
     Visibility: public -/
 def sha512.digest
   (state : Array Std.U64 8#usize) : Result (Array Std.U8 64#usize) := do
@@ -315,7 +347,7 @@ def sha512.digest
   sha512.digest_loop state out 0#usize
 
 /-- [slhdsa::sha512::sha512_from]:
-    Source: 'src/sha512.rs', lines 437:0-455:1
+    Source: 'src/sha512.rs', lines 429:0-439:1
     Visibility: public -/
 def sha512.sha512_from
   (state : Array Std.U64 8#usize) (pre : Std.Usize) (msg : Slice Std.U8) :
@@ -325,14 +357,13 @@ def sha512.sha512_from
   let i := Slice.len blocks
   let i1 ← i * 128#usize
   let padded_prefix ← pre + i1
-  let (blocks1, state1) ← sha512.stream.prefix state blocks
-  let state2 ← sha512.stream.remainder state1 blocks1
+  let state1 ← backend.sha512_compress_blocks state blocks
   let padding ← sha512.pad tail padded_prefix
   let s := alloc.vec.Vec.deref padding
   let (final_blocks, remainder) ← core.slice.Slice.as_chunks 128#usize s
   let b ← core.slice.Slice.is_empty remainder
   massert b
-  let state3 ← sha512.stream.remainder state2 final_blocks
-  sha512.digest state3
+  let state2 ← backend.sha512_compress_final state1 final_blocks
+  sha512.digest state2
 
 end X86StreamRust

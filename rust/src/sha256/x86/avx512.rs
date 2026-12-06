@@ -1,6 +1,5 @@
 //! Sixteen independent SHA-256 chains. Keep message words transposed across
 //! steps. Only the counter and the truncated digest change between steps.
-#![allow(clippy::needless_range_loop, clippy::explicit_counter_loop, reason = "kept in the form the pinned translations were extracted from (scripts/check-platform-proof.sh): Aeneas does not translate the iterator adapters or `as_chunks` loops clippy suggests (aeneas-issues/)")]
 use core::arch::x86_64::*;
 
 // Called only by AVX-512F kernels. Forced inlining keeps each schedule slot constant.
@@ -138,7 +137,8 @@ pub(super) fn chains<const N: usize>(
         let half = _mm512_set1_epi32(0xffff);
         // W0..W3 hold the unchanged prefix. The first four rounds depend only on it.
         let mut prefix = initial;
-        for i in 0..4 {
+        #[allow(clippy::needless_range_loop, reason = "fixed-round prefix loop pinned by lean-hw proofs")]
+    for i in 0..4 {
             prefix = round(prefix, words[i], super::super::K[i]);
         }
         loop {
@@ -304,6 +304,7 @@ pub(super) fn fors_leaves<const N: usize>(
     let change = _mm512_set1_epi32(((adrs.typ as u8 ^ FORS_PRF as u8) as i32) << 16);
     // The address type first changes word two. Both hashes share the first two rounds.
     let mut prefix = state;
+    #[allow(clippy::needless_range_loop, reason = "fixed-round prefix loop pinned by lean-hw proofs")]
     for i in 0..2 {
         prefix = round(prefix, base[i], super::super::K[i]);
     }
@@ -366,6 +367,7 @@ pub(super) fn fors_parents<const N: usize>(
     });
     let state = state.map(|x| _mm512_set1_epi32(x as i32));
     let mut prefix = state;
+    #[allow(clippy::needless_range_loop, reason = "fixed-round prefix loop pinned by lean-hw proofs")]
     for i in 0..4 {
         prefix = round(prefix, base[i], super::super::K[i]);
     }
@@ -422,7 +424,8 @@ pub(super) fn key_digests<const N: usize, const L: usize>(
             )
         });
         let mut prefix = state;
-        for i in 0..4 {
+        #[allow(clippy::needless_range_loop, reason = "fixed-round prefix loop pinned by lean-hw proofs")]
+    for i in 0..4 {
             prefix = round(prefix, words[i], super::super::K[i]);
         }
         state = compress(state, prefix, words);
@@ -451,6 +454,7 @@ pub(super) fn wots_endpoints<const N: usize, const L: usize>(
     let change = _mm512_set1_epi32(((WOTS_HASH ^ WOTS_PRF) << 16) as i32);
     let len = 2 * N + crate::params::LEN2;
     let mut first_two = initial;
+    #[allow(clippy::needless_range_loop, reason = "fixed-round prefix loop pinned by lean-hw proofs")]
     for i in 0..2 {
         first_two = round(first_two, base[i], super::super::K[i]);
     }
@@ -544,6 +548,7 @@ pub(super) fn recover<const N: usize>(
     });
     let initial = state.map(|x| _mm512_set1_epi32(x as i32));
     let mut prefix = initial;
+    #[allow(clippy::needless_range_loop, reason = "fixed-round prefix loop pinned by lean-hw proofs")]
     for i in 0..4 {
         prefix = round(prefix, w[i], super::super::K[i]);
     }
@@ -577,6 +582,7 @@ pub(super) fn recover<const N: usize>(
                 _mm512_loadu_si512(starts.as_ptr().cast())
             });
             let off = _mm512_mullo_epi32(idx, _mm512_set1_epi32(N as i32));
+            #[allow(clippy::needless_range_loop, reason = "Aeneas cannot chain IterMut with Iterator::enumerate (aeneas-patches/README.md)")]
             for j in 0..N / 4 {
                 // Only newly assigned lanes read a signature element.
                 let input = unsafe {
@@ -634,6 +640,7 @@ fn write_words<const N: usize>(state: &[__m512i; 8], out: &mut [[u8; N]]) {
         let rows = transpose_rows(a, b, c, d);
         let width = (N - offset).min(16);
         let mut j = 0;
+        #[allow(clippy::explicit_counter_loop, reason = "Aeneas cannot chain IterMut with Iterator::enumerate (aeneas-patches/README.md)")]
         for row in out.iter_mut() {
             row[offset..offset + width].copy_from_slice(&rows[j % 4][j / 4][..width]);
             j += 1;

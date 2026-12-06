@@ -107,7 +107,7 @@ def main():
         (ROOT / "rust/src/sha512.rs").read_text(),
     )[1]
     words = [
-        re.fullmatch(r"0x[0-9a-f]+", k.strip())[0]
+        re.fullmatch(r"0x[0-9a-f]+", k.strip().replace("_", ""))[0]
         for k in constants.strip().rstrip(",").split(",")
     ]
     common["run"](

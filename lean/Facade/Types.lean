@@ -234,7 +234,7 @@ def typenum.bit.B1 := Unit
 def typenum.uint.UTerm := Unit
 
 /-- Trait declaration: [slh_dsa::params::Buffer]
-    Source: 'src/params.rs', lines 14:0-20:1 -/
+    Source: 'src/params.rs', lines 13:0-19:1 -/
 structure params.Buffer (Self : Type _) where
   LEN : Result Std.Usize
   zeroed : Result Self
@@ -242,30 +242,30 @@ structure params.Buffer (Self : Type _) where
   as_mut_slice : Self → Result ((Slice Std.U8) × (Slice Std.U8 → Self))
 
 /-- Trait declaration: [slh_dsa::params::SigningKeyStorage]
-    Source: 'src/params.rs', lines 29:0-29:63 -/
+    Source: 'src/params.rs', lines 28:0-28:63 -/
 structure params.SigningKeyStorage (Self : Type _) (Self_Sk : Type _) where
   BufferInst : params.Buffer Self_Sk
   corecloneCloneInst : core.clone.Clone Self_Sk
 
 /-- Trait declaration: [slh_dsa::params::VerifyingKeyStorage]
-    Source: 'src/params.rs', lines 30:0-30:65 -/
+    Source: 'src/params.rs', lines 29:0-29:65 -/
 structure params.VerifyingKeyStorage (Self : Type _) (Self_Vk : Type _) where
   BufferInst : params.Buffer Self_Vk
   corecloneCloneInst : core.clone.Clone Self_Vk
 
 /-- Trait declaration: [slh_dsa::params::SignatureStorage]
-    Source: 'src/params.rs', lines 31:0-31:63 -/
+    Source: 'src/params.rs', lines 30:0-30:63 -/
 structure params.SignatureStorage (Self : Type _) (Self_Sig : Type _) where
   BufferInst : params.Buffer Self_Sig
   corecloneCloneInst : core.clone.Clone Self_Sig
 
 /-- Trait declaration: [slh_dsa::params::RandomizerStorage]
-    Source: 'src/params.rs', lines 32:0-32:57 -/
+    Source: 'src/params.rs', lines 31:0-31:57 -/
 structure params.RandomizerStorage (Self : Type _) (Self_Rand : Type _) where
   BufferInst : params.Buffer Self_Rand
 
 /-- Trait declaration: [slh_dsa::params::Core]
-    Source: 'src/params.rs', lines 39:0-65:1 -/
+    Source: 'src/params.rs', lines 36:0-62:1 -/
 structure params.Core (Self : Type _) (Self_Clause0_Sk : Type _)
   (Self_Clause1_Vk : Type _) (Self_Clause2_Sig : Type _) (Self_Clause3_Rand :
   Type _) where
@@ -296,25 +296,25 @@ structure params.Core (Self : Type _) (Self_Clause0_Sk : Type _)
     T2 (Slice Std.U8) T), Slice Std.U8 → T2 → Result (Option T)
 
 /-- Trait declaration: [slh_dsa::params::DerAlgorithm]
-    Source: 'src/params.rs', lines 68:0-70:1 -/
+    Source: 'src/params.rs', lines 65:0-67:1 -/
 structure params.DerAlgorithm (Self : Type _) where
   DER_OID : Result (const_oid.ObjectIdentifier 39#usize)
 
 /-- [slh_dsa::params::Sha2L1]
-    Source: 'src/params.rs', lines 101:8-101:68; this code is generated from a macro invocation at: 'src/params.rs', lines 105:0-105:69
+    Source: 'src/params.rs', lines 98:8-98:68; this code is generated from a macro invocation at: 'src/params.rs', lines 102:0-102:69
     Visibility: public -/
 @[reducible]
 def params.Sha2L1 (N : Type _) (M : Type _) := core.marker.PhantomData (N × M)
 
 /-- [slh_dsa::params::Sha2L35]
-    Source: 'src/params.rs', lines 101:8-101:68; this code is generated from a macro invocation at: 'src/params.rs', lines 106:0-106:78
+    Source: 'src/params.rs', lines 98:8-98:68; this code is generated from a macro invocation at: 'src/params.rs', lines 103:0-103:78
     Visibility: public -/
 @[reducible]
 def params.Sha2L35 (N : Type _) (M : Type _) :=
   core.marker.PhantomData (N × M)
 
 /-- [slh_dsa::params::Shake]
-    Source: 'src/params.rs', lines 101:8-101:68; this code is generated from a macro invocation at: 'src/params.rs', lines 107:0-107:48
+    Source: 'src/params.rs', lines 98:8-98:68; this code is generated from a macro invocation at: 'src/params.rs', lines 104:0-104:48
     Visibility: public -/
 @[reducible]
 def params.Shake (N : Type _) (M : Type _) := core.marker.PhantomData (N × M)

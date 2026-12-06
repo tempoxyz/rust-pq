@@ -1,6 +1,5 @@
 //! Eight independent SHA-256 messages, one per AVX2 lane. This is the
 //! multi-buffer fallback for x86-64 CPUs without SHA-NI.
-#![allow(clippy::needless_range_loop, reason = "kept in the form the pinned translations were extracted from (scripts/check-platform-proof.sh): Aeneas does not translate the iterator adapters or `as_chunks` loops clippy suggests (aeneas-issues/)")]
 use core::arch::x86_64::*;
 
 #[target_feature(enable = "avx2")]
@@ -13,12 +12,14 @@ pub(super) fn chains<const N: usize>(
     let initial = state.map(|x| _mm256_set1_epi32(x as i32));
     let (groups, tail) = blocks.as_chunks_mut::<8>();
     let consumed = 8 * groups.len();
+    #[allow(clippy::needless_range_loop, reason = "Aeneas cannot chain IterMut with Iterator::enumerate (aeneas-patches/README.md)")]
     for group in 0..groups.len() {
         let batch = &mut groups[group];
         let offset = group * 8;
         let lengths: [u32; 8] =
             core::array::from_fn(|i| end[offset + i].saturating_sub(start[offset + i]));
         let mut longest = 0;
+        #[allow(clippy::needless_range_loop, reason = "range loop pinned by lean-hw/Chainavx2/Lengths.lean")]
         for lane in 0..8 {
             longest = longest.max(lengths[lane]);
         }
@@ -34,7 +35,8 @@ pub(super) fn chains<const N: usize>(
             let digest: [[u32; 8]; 8] = unsafe { core::mem::transmute(hash) };
             for lane in 0..8 {
                 if step < lengths[lane] {
-                    for word in 0..N.div_ceil(4).min(8) {
+                    #[allow(clippy::needless_range_loop, reason = "range loop pinned by lean-hw/Chainavx2/Store.lean and cargo-show-asm")]
+        for word in 0..N.div_ceil(4).min(8) {
                         let count = 4.min(N - 4 * word);
                         let pos = 22 + 4 * word;
                         batch[lane][pos..pos + count]

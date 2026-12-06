@@ -134,7 +134,7 @@ def address.Adrs.compress
       ])
 
 /-- [slhdsa::util::array_at]:
-    Source: 'src/util.rs', lines 98:0-102:1
+    Source: 'src/util.rs', lines 92:0-96:1
     Visibility: public -/
 def util.array_at
   (N : Std.Usize) (s : Slice Std.U8) (lo : Std.Usize) :
@@ -170,24 +170,44 @@ def util.block
     Visibility: public -/
 @[global_simps, irreducible] def params.LEN2 : Std.Usize := 3#usize
 
+/-- [slhdsa::backend::chain_blocks]:
+    Source: 'src/backend.rs', lines 180:0-198:1 -/
+def backend.chain_blocks
+  (N : Std.Usize) (state : Array Std.U32 8#usize)
+  (blocks : Slice (Array Std.U8 64#usize)) (start : Slice Std.U32)
+  («end» : Slice Std.U32) :
+  Result (Slice (Array Std.U8 64#usize))
+  := do
+  sha256.x86.chain_blocks N state blocks start «end»
+
+/-- [slhdsa::hash::chain_blocks]:
+    Source: 'src/hash.rs', lines 432:0-434:1
+    Visibility: public -/
+def hash.chain_blocks
+  (N : Std.Usize) (state : Array Std.U32 8#usize)
+  (blocks : Slice (Array Std.U8 64#usize)) (start : Slice Std.U32)
+  («end» : Slice Std.U32) :
+  Result (Slice (Array Std.U8 64#usize))
+  := do
+  backend.chain_blocks N state blocks start «end»
+
 /-- [slhdsa::util::set_byte]:
-    Source: 'src/util.rs', lines 83:0-88:1
+    Source: 'src/util.rs', lines 80:0-82:1
     Visibility: public -/
 def util.set_byte
   (dst : Slice Std.U8) (i : Std.Usize) (v : Std.U8) :
   Result (Slice Std.U8)
   := do
-  let i1 := Slice.len dst
-  massert (i < i1)
   let (o, get_mut_back) ←
     core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U8) dst
       i
-  match o with
-  | none => ok (get_mut_back none)
-  | some _ => ok (get_mut_back (some v))
+  let (_, expect_back) ←
+    core.option.Option.expect_mut o (toStr "the index is in bounds")
+  let o1 := expect_back v
+  ok (get_mut_back o1)
 
 /-- [slhdsa::util::copy_at]:
-    Source: 'src/util.rs', lines 68:0-74:1
+    Source: 'src/util.rs', lines 68:0-71:1
     Visibility: public -/
 def util.copy_at
   (dst : Slice Std.U8) (lo : Std.Usize) (src : Slice Std.U8) :
@@ -195,19 +215,18 @@ def util.copy_at
   := do
   let i := Slice.len src
   let hi ← lo + i
-  let i1 := Slice.len dst
-  massert (hi <= i1)
   let (o, get_mut_back) ←
     core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
       Std.U8) dst { start := lo, «end» := hi }
-  match o with
-  | none => ok (get_mut_back none)
-  | some d =>
-    let d1 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 d src
-    ok (get_mut_back (some d1))
+  let (s, expect_back) ←
+    core.option.Option.expect_mut o (toStr
+      "the destination range is in bounds")
+  let s1 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s src
+  let o1 := expect_back s1
+  ok (get_mut_back o1)
 
 /-- [slhdsa::hash::bit_len]:
-    Source: 'src/hash.rs', lines 154:0-156:1 -/
+    Source: 'src/hash.rs', lines 152:0-154:1 -/
 def hash.bit_len (bytes : Std.Usize) : Result (Array Std.U8 2#usize) := do
   let o ← lift (Usize.checked_mul bytes 8#usize)
   let i ←
@@ -250,7 +269,7 @@ def hash.short_block
   Array.update blk4 63#usize i3
 
 /-- [slhdsa::wots::sk_blocks]: loop body 0:
-    Source: 'src/wots.rs', lines 46:4-51:5 -/
+    Source: 'src/wots.rs', lines 46:4-49:5 -/
 @[rust_loop_body]
 def wots.sk_blocks_loop0.body
   {N : Std.Usize} (sk_seed : Array Std.U8 N) (len : Std.Usize)
@@ -261,32 +280,28 @@ def wots.sk_blocks_loop0.body
   := do
   if i < len
   then
-    let (s, to_slice_mut_back) ← lift (Array.to_slice_mut blocks)
+    let r ← core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from i
+    let i1 ←
+      core.result.Result.expect core.num.error.DebugTryFromIntError r (toStr
+        "a WOTS+ key has at most 67 chains")
+    let a ← address.Adrs.with_word2 sk_adrs i1
+    let s ← lift (Array.to_slice sk_seed)
+    let a1 ← hash.short_block a s
+    let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut blocks)
     let (o, get_mut_back) ←
       core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice (Array
-        Std.U8 64#usize)) s i
-    let blocks1 ←
-      match o with
-      | none => let s1 := get_mut_back none
-                ok (to_slice_mut_back s1)
-      | some _ =>
-        do
-        let r ←
-          core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from i
-        let i1 ←
-          core.result.Result.expect core.num.error.DebugTryFromIntError r
-            (toStr "a WOTS+ key has at most 67 chains")
-        let a ← address.Adrs.with_word2 sk_adrs i1
-        let s1 ← lift (Array.to_slice sk_seed)
-        let b ← hash.short_block a s1
-        let s2 := get_mut_back (some b)
-        ok (to_slice_mut_back s2)
-    let i1 ← i + 1#usize
-    ok (cont (blocks1, i1))
+        Std.U8 64#usize)) s1 i
+    let (_, expect_back) ←
+      core.option.Option.expect_mut o (toStr "i < len <= LEN_MAX")
+    let i2 ← i + 1#usize
+    let o1 := expect_back a1
+    let s2 := get_mut_back o1
+    let a2 := to_slice_mut_back s2
+    ok (cont (a2, i2))
   else ok (done blocks)
 
 /-- [slhdsa::wots::sk_blocks]: loop 0:
-    Source: 'src/wots.rs', lines 46:4-51:5 -/
+    Source: 'src/wots.rs', lines 46:4-49:5 -/
 @[rust_loop]
 def wots.sk_blocks_loop0
   {N : Std.Usize} (sk_seed : Array Std.U8 N) (len : Std.Usize)
@@ -300,7 +315,7 @@ def wots.sk_blocks_loop0
     (blocks, i)
 
 /-- [slhdsa::wots::sk_blocks]: loop body 1:
-    Source: 'src/wots.rs', lines 57:4-62:5 -/
+    Source: 'src/wots.rs', lines 53:4-56:5 -/
 @[rust_loop_body]
 def wots.sk_blocks_loop1.body
   (len : Std.Usize) (typ : Std.U8)
@@ -314,21 +329,18 @@ def wots.sk_blocks_loop1.body
     let (o, get_mut_back) ←
       core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice (Array
         Std.U8 64#usize)) s i
-    let blocks1 ←
-      match o with
-      | none => let s1 := get_mut_back none
-                ok (to_slice_mut_back s1)
-      | some b =>
-        do
-        let a ← Array.update b 9#usize typ
-        let s1 := get_mut_back (some a)
-        ok (to_slice_mut_back s1)
+    let (a, expect_back) ←
+      core.option.Option.expect_mut o (toStr "i < len <= LEN_MAX")
+    let a1 ← Array.update a 9#usize typ
     let i1 ← i + 1#usize
-    ok (cont (blocks1, i1))
+    let o1 := expect_back a1
+    let s1 := get_mut_back o1
+    let a2 := to_slice_mut_back s1
+    ok (cont (a2, i1))
   else ok (done blocks)
 
 /-- [slhdsa::wots::sk_blocks]: loop 1:
-    Source: 'src/wots.rs', lines 57:4-62:5 -/
+    Source: 'src/wots.rs', lines 53:4-56:5 -/
 @[rust_loop]
 def wots.sk_blocks_loop1
   (len : Std.Usize) (blocks : Array (Array Std.U8 64#usize) 67#usize)
@@ -340,7 +352,7 @@ def wots.sk_blocks_loop1
     (blocks, i)
 
 /-- [slhdsa::wots::sk_blocks]:
-    Source: 'src/wots.rs', lines 41:0-64:1 -/
+    Source: 'src/wots.rs', lines 41:0-58:1 -/
 def wots.sk_blocks
   {N : Std.Usize} (sk_seed : Array Std.U8 N) (seed : hash.Seed N)
   (adrs : address.Adrs) :
@@ -357,73 +369,75 @@ def wots.sk_blocks
   let (o, get_mut_back) ←
     core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice (Array
       Std.U8 64#usize)) s { start := 0#usize, «end» := len }
-  let blocks2 ←
-    match o with
-    | none => let s1 := get_mut_back none
-              ok (to_slice_mut_back s1)
-    | some bs =>
-      do
-      let a2 := Array.repeat 67#usize 0#u32
-      let s1 ← lift (Array.to_slice a2)
-      let a3 := Array.repeat 67#usize 1#u32
-      let s2 ← lift (Array.to_slice a3)
-      let bs1 ← sha256.x86.chain_blocks N seed.state bs s1 s2
-      let s3 := get_mut_back (some bs1)
-      ok (to_slice_mut_back s3)
-  let a2 ← lift (core.num.U32.to_be_bytes adrs.typ)
-  let typ ← Array.index_usize a2 3#usize
-  wots.sk_blocks_loop1 len blocks2 typ 0#usize
+  let (s1, expect_back) ←
+    core.option.Option.expect_mut o (toStr "len <= LEN_MAX")
+  let a2 := Array.repeat 67#usize 0#u32
+  let s2 ← lift (Array.to_slice a2)
+  let a3 := Array.repeat 67#usize 1#u32
+  let s3 ← lift (Array.to_slice a3)
+  let s4 ← hash.chain_blocks N seed.state s1 s2 s3
+  let a4 ← lift (core.num.U32.to_be_bytes adrs.typ)
+  let typ ← Array.index_usize a4 3#usize
+  let o1 := expect_back s4
+  let s5 := get_mut_back o1
+  let a5 := to_slice_mut_back s5
+  wots.sk_blocks_loop1 len a5 typ 0#usize
+
+/-- [slhdsa::backend::sha2_wots_pk_gen]:
+    Source: 'src/backend.rs', lines 201:0-212:1 -/
+def backend.sha2_wots_pk_gen
+  {N : Std.Usize} (sk_seed : Array Std.U8 N) (seed : hash.Seed N)
+  (adrs : address.Adrs) :
+  Result (Option (Array Std.U8 N))
+  := do
+  ok none
 
 /-- [slhdsa::wots::wots_pk_gen]:
-    Source: 'src/wots.rs', lines 68:0-83:1
+    Source: 'src/wots.rs', lines 66:0-76:1
     Visibility: public -/
 def wots.wots_pk_gen
   {N : Std.Usize} (sk_seed : Array Std.U8 N) (seed : hash.Seed N)
   (adrs : address.Adrs) :
   Result (Array Std.U8 N)
   := do
-  let i ← 2#usize * N
-  let len ← i + params.LEN2
-  let blocks ← wots.sk_blocks sk_seed seed adrs
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut blocks)
-  let (o, get_mut_back) ←
-    core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice (Array
-      Std.U8 64#usize)) s { start := 0#usize, «end» := len }
-  let (seed1, blocks1) ←
-    match o with
-    | none =>
-      let s1 := get_mut_back none
-      let blocks2 := to_slice_mut_back s1
-      ok (seed, blocks2)
-    | some bs =>
-      do
-      let a := Array.repeat 67#usize 0#u32
-      let s1 ← lift (Array.to_slice a)
-      let _ ← params.W - 1#u32
-      let i1 ← lift (Std.U32.wrapping_sub params.W 1#u32)
-      let a1 := Array.repeat 67#usize i1
-      let s2 ← lift (Array.to_slice a1)
-      let bs1 ← sha256.x86.chain_blocks N seed.state bs s1 s2
-      let s3 := get_mut_back (some bs1)
-      let blocks2 := to_slice_mut_back s3
-      ok (seed, blocks2)
-  let a ← address.Adrs.with_type adrs address.WOTS_PK
-  let pk_adrs ← address.Adrs.with_keypair a adrs.keypair
-  let s1 ← lift (Array.to_slice blocks1)
-  let o1 ←
-    core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice (Array
-      Std.U8 64#usize)) s1 { start := 0#usize, «end» := len }
-  match o1 with
-  | none => ok (Array.repeat N 0#u8)
-  | some bs => hash.thash_values seed1 pk_adrs bs
+  let o ← backend.sha2_wots_pk_gen sk_seed seed adrs
+  match o with
+  | none =>
+    let i ← 2#usize * N
+    let len ← i + params.LEN2
+    let blocks ← wots.sk_blocks sk_seed seed adrs
+    let (s, to_slice_mut_back) ← lift (Array.to_slice_mut blocks)
+    let (o1, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+        (Array Std.U8 64#usize)) s { start := 0#usize, «end» := len }
+    let (s1, expect_back) ←
+      core.option.Option.expect_mut o1 (toStr "len <= LEN_MAX")
+    let a := Array.repeat 67#usize 0#u32
+    let s2 ← lift (Array.to_slice a)
+    let _ ← params.W - 1#u32
+    let i1 ← lift (Std.U32.wrapping_sub params.W 1#u32)
+    let a1 := Array.repeat 67#usize i1
+    let s3 ← lift (Array.to_slice a1)
+    let s4 ← hash.chain_blocks N seed.state s1 s2 s3
+    let a2 ← address.Adrs.with_type adrs address.WOTS_PK
+    let pk_adrs ← address.Adrs.with_keypair a2 adrs.keypair
+    let o2 := expect_back s4
+    let s5 := get_mut_back o2
+    let blocks1 := to_slice_mut_back s5
+    let s6 ← lift (Array.to_slice blocks1)
+    let o3 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice (Array
+        Std.U8 64#usize)) s6 { start := 0#usize, «end» := len }
+    let s7 ← core.option.Option.expect o3 (toStr "len <= LEN_MAX")
+    hash.thash_values seed pk_adrs s7
+  | some pk => ok pk
 
-/-- [slhdsa::xmss::xmss_node]:
-    Source: 'src/xmss.rs', lines 18:0-49:1
-    Visibility: public -/
-def xmss.xmss_node
+/-- [slhdsa::backend::sha2_xmss_node]:
+    Source: 'src/backend.rs', lines 260:0-277:1 -/
+def backend.sha2_xmss_node
   {N : Std.Usize} (sk_seed : Array Std.U8 N) (i : Std.U32) (z : Std.U32)
   (seed : hash.Seed N) (adrs : address.Adrs) :
-  Result (Array Std.U8 N)
+  Result (Option (Array Std.U8 N))
   := do
   let b ←
     match N.val with
@@ -441,40 +455,23 @@ def xmss.xmss_node
     then
       let b2 ← sha256.x86.avx512_available
       if b2
-      then xmss.wide.batch_root sk_seed i z seed adrs
-      else
-        if z = 0#u32
-        then
-          let a ← address.Adrs.with_type adrs address.WOTS_HASH
-          let a1 ← address.Adrs.with_keypair a i
-          wots.wots_pk_gen sk_seed seed a1
-        else
-          let i1 ← 2#u32 * i
-          let i2 ← z - 1#u32
-          let lnode ← xmss.xmss_node sk_seed i1 i2 seed adrs
-          let i3 ← i1 + 1#u32
-          let rnode ← xmss.xmss_node sk_seed i3 i2 seed adrs
-          let a ← address.Adrs.with_type adrs address.TREE
-          let a1 ← address.Adrs.with_word2 a z
-          let a2 ← address.Adrs.with_word3 a1 i
-          xmss.hash2 seed a2 lnode rnode
-    else
-      if z = 0#u32
-      then
-        let a ← address.Adrs.with_type adrs address.WOTS_HASH
-        let a1 ← address.Adrs.with_keypair a i
-        wots.wots_pk_gen sk_seed seed a1
-      else
-        let i1 ← 2#u32 * i
-        let i2 ← z - 1#u32
-        let lnode ← xmss.xmss_node sk_seed i1 i2 seed adrs
-        let i3 ← i1 + 1#u32
-        let rnode ← xmss.xmss_node sk_seed i3 i2 seed adrs
-        let a ← address.Adrs.with_type adrs address.TREE
-        let a1 ← address.Adrs.with_word2 a z
-        let a2 ← address.Adrs.with_word3 a1 i
-        xmss.hash2 seed a2 lnode rnode
-  else
+      then let a ← xmss.wide.batch_root sk_seed i z seed adrs
+           ok (some a)
+      else ok none
+    else ok none
+  else ok none
+
+/-- [slhdsa::xmss::xmss_node]:
+    Source: 'src/xmss.rs', lines 18:0-39:1
+    Visibility: public -/
+def xmss.xmss_node
+  {N : Std.Usize} (sk_seed : Array Std.U8 N) (i : Std.U32) (z : Std.U32)
+  (seed : hash.Seed N) (adrs : address.Adrs) :
+  Result (Array Std.U8 N)
+  := do
+  let o ← backend.sha2_xmss_node sk_seed i z seed adrs
+  match o with
+  | none =>
     if z = 0#u32
     then
       let a ← address.Adrs.with_type adrs address.WOTS_HASH
@@ -490,6 +487,7 @@ def xmss.xmss_node
       let a1 ← address.Adrs.with_word2 a z
       let a2 ← address.Adrs.with_word3 a1 i
       xmss.hash2 seed a2 lnode rnode
+  | some root => ok root
 partial_fixpoint
 
 /-- [slhdsa::util::set_block]:
@@ -586,7 +584,7 @@ def api.keygen
   slh.slh_keygen_internal p sk_seed sk_prf pk_seed sk pk
 
 /-- [slhdsa::api::public_key]:
-    Source: 'src/api.rs', lines 34:0-38:1
+    Source: 'src/api.rs', lines 38:0-40:1
     Visibility: public -/
 def api.public_key
   (N : Std.Usize) (sk : Slice Std.U8) (pk : Slice Std.U8) :
@@ -597,9 +595,8 @@ def api.public_key
   let o ←
     core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) sk
       { start := i, «end» := i1 }
-  match o with
-  | none => ok pk
-  | some src => core.slice.Slice.copy_from_slice core.marker.CopyU8 pk src
+  let s ← core.option.Option.expect o (toStr "sk holds 4*N bytes")
+  core.slice.Slice.copy_from_slice core.marker.CopyU8 pk s
 
 /-- [slhdsa::params::SHA2_128S]
     Source: 'src/params.rs', lines 43:0-43:88
@@ -692,13 +689,13 @@ def params.SHA2_256F : params.Params :=
   }
 
 /-- [slhdsa::sets::sha2_128s::params::PARAMS]
-    Source: 'src/sets.rs', lines 20:16-20:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 322:0-324:119
+    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.sha2_128s.params.PARAMS : params.Params := params.SHA2_128S
 
 /-- [slhdsa::sets::sha2_128s::keygen]:
-    Source: 'src/sets.rs', lines 99:12-101:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 322:0-324:119
+    Source: 'src/sets.rs', lines 138:12-140:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
     Visibility: public -/
 def sets.sha2_128s.keygen
   (seeds : Array Std.U8 48#usize) (sk : Array Std.U8 64#usize)
@@ -714,7 +711,7 @@ def sets.sha2_128s.keygen
   ok (sk1, pk1)
 
 /-- [slhdsa::sets::sha2_128s::public_key]:
-    Source: 'src/sets.rs', lines 106:12-110:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 322:0-324:119
+    Source: 'src/sets.rs', lines 145:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
     Visibility: public -/
 def sets.sha2_128s.public_key
   (sk : Array Std.U8 64#usize) : Result (Array Std.U8 32#usize) := do
@@ -725,13 +722,13 @@ def sets.sha2_128s.public_key
   ok (to_slice_mut_back s2)
 
 /-- [slhdsa::sets::sha2_128f::params::PARAMS]
-    Source: 'src/sets.rs', lines 20:16-20:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 325:0-327:119
+    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.sha2_128f.params.PARAMS : params.Params := params.SHA2_128F
 
 /-- [slhdsa::sets::sha2_128f::keygen]:
-    Source: 'src/sets.rs', lines 99:12-101:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 325:0-327:119
+    Source: 'src/sets.rs', lines 138:12-140:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
     Visibility: public -/
 def sets.sha2_128f.keygen
   (seeds : Array Std.U8 48#usize) (sk : Array Std.U8 64#usize)
@@ -747,7 +744,7 @@ def sets.sha2_128f.keygen
   ok (sk1, pk1)
 
 /-- [slhdsa::sets::sha2_128f::public_key]:
-    Source: 'src/sets.rs', lines 106:12-110:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 325:0-327:119
+    Source: 'src/sets.rs', lines 145:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
     Visibility: public -/
 def sets.sha2_128f.public_key
   (sk : Array Std.U8 64#usize) : Result (Array Std.U8 32#usize) := do
@@ -758,13 +755,13 @@ def sets.sha2_128f.public_key
   ok (to_slice_mut_back s2)
 
 /-- [slhdsa::sets::sha2_192s::params::PARAMS]
-    Source: 'src/sets.rs', lines 20:16-20:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 328:0-330:119
+    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.sha2_192s.params.PARAMS : params.Params := params.SHA2_192S
 
 /-- [slhdsa::sets::sha2_192s::keygen]:
-    Source: 'src/sets.rs', lines 99:12-101:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 328:0-330:119
+    Source: 'src/sets.rs', lines 138:12-140:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
     Visibility: public -/
 def sets.sha2_192s.keygen
   (seeds : Array Std.U8 72#usize) (sk : Array Std.U8 96#usize)
@@ -780,7 +777,7 @@ def sets.sha2_192s.keygen
   ok (sk1, pk1)
 
 /-- [slhdsa::sets::sha2_192s::public_key]:
-    Source: 'src/sets.rs', lines 106:12-110:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 328:0-330:119
+    Source: 'src/sets.rs', lines 145:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
     Visibility: public -/
 def sets.sha2_192s.public_key
   (sk : Array Std.U8 96#usize) : Result (Array Std.U8 48#usize) := do
@@ -791,13 +788,13 @@ def sets.sha2_192s.public_key
   ok (to_slice_mut_back s2)
 
 /-- [slhdsa::sets::sha2_192f::params::PARAMS]
-    Source: 'src/sets.rs', lines 20:16-20:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 331:0-333:119
+    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.sha2_192f.params.PARAMS : params.Params := params.SHA2_192F
 
 /-- [slhdsa::sets::sha2_192f::keygen]:
-    Source: 'src/sets.rs', lines 99:12-101:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 331:0-333:119
+    Source: 'src/sets.rs', lines 138:12-140:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
     Visibility: public -/
 def sets.sha2_192f.keygen
   (seeds : Array Std.U8 72#usize) (sk : Array Std.U8 96#usize)
@@ -813,7 +810,7 @@ def sets.sha2_192f.keygen
   ok (sk1, pk1)
 
 /-- [slhdsa::sets::sha2_192f::public_key]:
-    Source: 'src/sets.rs', lines 106:12-110:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 331:0-333:119
+    Source: 'src/sets.rs', lines 145:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
     Visibility: public -/
 def sets.sha2_192f.public_key
   (sk : Array Std.U8 96#usize) : Result (Array Std.U8 48#usize) := do
@@ -824,13 +821,13 @@ def sets.sha2_192f.public_key
   ok (to_slice_mut_back s2)
 
 /-- [slhdsa::sets::sha2_256s::params::PARAMS]
-    Source: 'src/sets.rs', lines 20:16-20:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 334:0-336:119
+    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.sha2_256s.params.PARAMS : params.Params := params.SHA2_256S
 
 /-- [slhdsa::sets::sha2_256s::keygen]:
-    Source: 'src/sets.rs', lines 99:12-101:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 334:0-336:119
+    Source: 'src/sets.rs', lines 138:12-140:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
     Visibility: public -/
 def sets.sha2_256s.keygen
   (seeds : Array Std.U8 96#usize) (sk : Array Std.U8 128#usize)
@@ -846,7 +843,7 @@ def sets.sha2_256s.keygen
   ok (sk1, pk1)
 
 /-- [slhdsa::sets::sha2_256s::public_key]:
-    Source: 'src/sets.rs', lines 106:12-110:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 334:0-336:119
+    Source: 'src/sets.rs', lines 145:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
     Visibility: public -/
 def sets.sha2_256s.public_key
   (sk : Array Std.U8 128#usize) : Result (Array Std.U8 64#usize) := do
@@ -857,13 +854,13 @@ def sets.sha2_256s.public_key
   ok (to_slice_mut_back s2)
 
 /-- [slhdsa::sets::sha2_256f::params::PARAMS]
-    Source: 'src/sets.rs', lines 20:16-20:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 337:0-339:119
+    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.sha2_256f.params.PARAMS : params.Params := params.SHA2_256F
 
 /-- [slhdsa::sets::sha2_256f::keygen]:
-    Source: 'src/sets.rs', lines 99:12-101:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 337:0-339:119
+    Source: 'src/sets.rs', lines 138:12-140:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
 def sets.sha2_256f.keygen
   (seeds : Array Std.U8 96#usize) (sk : Array Std.U8 128#usize)
@@ -879,7 +876,7 @@ def sets.sha2_256f.keygen
   ok (sk1, pk1)
 
 /-- [slhdsa::sets::sha2_256f::public_key]:
-    Source: 'src/sets.rs', lines 106:12-110:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 337:0-339:119
+    Source: 'src/sets.rs', lines 145:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
 def sets.sha2_256f.public_key
   (sk : Array Std.U8 128#usize) : Result (Array Std.U8 64#usize) := do

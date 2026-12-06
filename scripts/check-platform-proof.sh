@@ -50,7 +50,7 @@ extract() {
     # Apple uses a separate SHA-512 single-block implementation. All definitions
     # reachable from both streaming entry points must match the Linux proof.
     same_translation "$scratch/$package/Types.lean" "$proofdir/$package/Types.lean"
-    sed '/^\/-- \[slhdsa::sha512::compress\]:$/,/^$/d' "$proofdir/$package/Funs.lean" > "$scratch/shared-arm-stream"
+    sed -e '/^\/-- \[slhdsa::sha512::compress\]:$/,/^$/d' -e '/^\/-- \[slhdsa::backend::sha512_compress\]:$/,/^$/d' "$proofdir/$package/Funs.lean" > "$scratch/shared-arm-stream"
     same_translation "$scratch/$package/Funs.lean" "$scratch/shared-arm-stream"
   else
     for name in Types Funs; do

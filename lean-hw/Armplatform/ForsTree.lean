@@ -8,18 +8,18 @@ set_option maxRecDepth 8192
 /-- The accelerated prefix followed by the scalar tail of a FORS reduction. The
 original caller always starts at zero. Nonzero starts provide the scalar loop's
 existing induction interface for proof specialization. -/
-def tree (target : Target) {N} (i z : U32) (seed : hash.Seed N)
+def tree (target : Target) {N} (i z : U32) (pk_seed : Array U8 N) (st256 : Array U32 8#usize) (st512 : Array U64 8#usize)
     (i1 : U32) (i2 : U64) (i3 i4 i5 i6 : U32) (vals : Array (Array U8 N) 128#usize)
     (lvl : U32) (cnt j : Usize) := do
   if j ≠ 0#usize then
-    fors.fors_batch_loop2_loop1 i z seed i1 i2 i3 i4 i5 i6 vals lvl cnt j
+    fors.fors_batch_loop2_loop1 i z pk_seed st256 st512 i1 i2 i3 i4 i5 i6 vals lvl cnt j
   else
     let a ← address.Adrs.with_word2 ⟨i1,i2,i3,i4,i5,i6⟩ lvl
     let shift ← z - lvl
     let first ← i <<< shift
     let (s,back) ← lift (Array.to_slice_mut vals)
-    let (offset,written) ← parents target seed.state512 a first s cnt
-    fors.fors_batch_loop2_loop1 i z seed i1 i2 i3 i4 i5 i6 (back written) lvl cnt offset
+    let (offset,written) ← parents target st512 a first s cnt
+    fors.fors_batch_loop2_loop1 i z pk_seed st256 st512 i1 i2 i3 i4 i5 i6 (back written) lvl cnt offset
 
 theorem tree_spec (target : Target) {N : Usize} (p : params.Params) (hp : PN p N)
     (i z : U32) (seed : hash.Seed N) (hs : SeedOk seed)
@@ -34,7 +34,7 @@ theorem tree_spec (target : Target) {N : Usize} (p : params.Params) (hp : PN p N
         { adrsS A0 with word2 := lvl.val, word3 := i.val * 2 ^ (z.val - lvl.val) + k }
         (bytes (vals0.val[2 * k]!).val ++ bytes (vals0.val[2 * k + 1]!).val))
     (hrest : ∀ k, j.val ≤ k → vals.val[k]! = vals0.val[k]!) :
-    tree target i z seed i1 i2 i3 i4 i5 i6 vals lvl cnt j ⦃ r =>
+    tree target i z seed.pk_seed seed.state seed.state512 i1 i2 i3 i4 i5 i6 vals lvl cnt j ⦃ r =>
       ∀ k, k < cnt.val → bytes (r.val[k]!).val =
         Spec.H (paramsS p) (bytes seed.pk_seed.val)
           { adrsS A0 with word2 := lvl.val, word3 := i.val * 2 ^ (z.val - lvl.val) + k }

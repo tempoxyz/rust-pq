@@ -7,7 +7,7 @@ description = "Apple Silicon Metal GPU compute backend for SLH-DSA (FIPS 205, SH
 
 [dependencies]
 bytemuck = { version = "1", features = ["derive", "min_const_generics"] }
-slhdsa = { path = "../rust", features = ["platform-sha2"] }
+slhdsa = { path = "../rust", features = ["platform-sha2", "hazmat"] }
 zeroize = "1"
 
 [dev-dependencies]

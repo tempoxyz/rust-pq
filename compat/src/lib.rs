@@ -51,11 +51,10 @@
 //! be mixed across parameter sets or implemented externally:
 //!
 //! ```compile_fail,E0308
-//! use slh_dsa::{Sha2_128f, Sha2_128s, SigningKey, signature::{Signer, Verifier}};
+//! use slh_dsa::{Sha2_128f, Sha2_128s, Signature, VerifyingKey, signature::Verifier};
 //!
-//! let sk = SigningKey::<Sha2_128f>::from_seeds(&[1u8; 16], &[2u8; 16], &[3u8; 16]);
-//! let vk_other = SigningKey::<Sha2_128s>::from_seeds(&[1u8; 16], &[2u8; 16], &[3u8; 16]).verifying_key();
-//! let sig = sk.sign(b"msg");
+//! let vk_other = VerifyingKey::<Sha2_128s>::try_from(&[0u8; 32][..]).unwrap();
+//! let sig = Signature::<Sha2_128f>::try_from(&[0u8; 17088][..]).unwrap();
 //! let _ = vk_other.verify(b"msg", &sig);
 //! ```
 //!
@@ -81,7 +80,7 @@
 //!   parameters (upstream accepts them).
 //! * Multi-part messages are copied into one buffer before signing or verifying.
 //! * Additions, behind the default `getrandom` feature:
-//!   [`SigningKey::generate`] and [`SigningKey::try_sign_hedged`].
+//!   `SigningKey::generate` and `SigningKey::try_sign_hedged`.
 //!
 //! # Credit
 //!

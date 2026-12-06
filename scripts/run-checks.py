@@ -108,11 +108,18 @@ def select(args):
     if args.changed:
         index = script_index()
         texts = {name: p.read_text(errors='ignore') for name, p in index.items()}
-        keys = set().union(*(path_keys(f) for f in changed_files(args.changed))) or set()
+        changed = changed_files(args.changed)
+        keys = set().union(*(path_keys(f) for f in changed)) or set()
+        rust_touched = any(f.startswith(("rust/src/", "aeneas-patches/")) or f == "rust/Cargo.toml" for f in changed)
+        compat_touched = any(f.startswith("compat/src/") or f == "compat/Cargo.toml" for f in changed)
         picked = []
         for c in checkers:
             reach = closure(c, index, texts)
-            if any(k in texts[n] for n in reach for k in keys):
+            if (
+                any(k in texts[n] for n in reach for k in keys)
+                or (rust_touched and c.name == "check-translations.sh")
+                or (compat_touched and c.name == "check-compat-proof.sh")
+            ):
                 picked.append(c)
         checkers = picked
     return checkers
@@ -241,13 +248,24 @@ def main():
     logs.mkdir(parents=True, exist_ok=True)
 
     results = []
+    # check-translations.sh rewrites lean/ files in place; run it outside the concurrent pool.
+    serial = [c for c in checkers if c.name == 'check-translations.sh']
+    parallel = [c for c in checkers if c.name != 'check-translations.sh']
+    done = 0
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
-        futures = {pool.submit(run_one, c, logs, args.timeout, args.extra): c for c in checkers}
-        for done, fut in enumerate(concurrent.futures.as_completed(futures), 1):
+        futures = {pool.submit(run_one, c, logs, args.timeout, args.extra): c for c in parallel}
+        for fut in concurrent.futures.as_completed(futures):
+            done += 1
             r = fut.result()
             results.append(r)
             mark = 'ok  ' if r['status'] == 'pass' else f"FAIL [{r['kind']}]"
             print(f"[{done}/{len(checkers)}] {mark} {r['checker']} ({r['seconds']}s)", flush=True)
+    for c in serial:
+        done += 1
+        r = run_one(c, logs, args.timeout, args.extra)
+        results.append(r)
+        mark = 'ok  ' if r['status'] == 'pass' else f"FAIL [{r['kind']}]"
+        print(f"[{done}/{len(checkers)}] {mark} {r['checker']} ({r['seconds']}s)", flush=True)
     results.sort(key=lambda r: r['checker'])
 
     summary = {

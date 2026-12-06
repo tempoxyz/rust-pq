@@ -47,7 +47,7 @@ fn schedule(data: &[u8], off: usize) -> [u32; 64] {
 
 /// The SHA-256 compression function on the block at `data[off..off + 64]`.
 /// With the opt-in `hw-sha2` feature, on a CPU that has the `ARMv8` SHA-256
-/// instructions, the result comes from [`hw`]; otherwise from
+/// instructions, the result comes from `hw`; otherwise from
 /// [`compress_portable`].
 #[cfg(not(feature = "simd"))]
 #[inline]
@@ -396,7 +396,7 @@ pub(crate) mod hw {
             return None;
         }
         // The same bounds check, so the same panic, as the portable code.
-        assert!(off + 64 <= data.len(), "the block runs past the end of the data");
+        assert!(off <= data.len() && data.len() - off >= 64, "the block runs past the end of the data");
         let mut block = [0u8; 64];
         block.copy_from_slice(&data[off..off + 64]);
         // SAFETY: `neon` and `sha2` were detected just above.
@@ -1039,6 +1039,7 @@ pub fn compress(state: &[u32; 8], data: &[u8], off: usize) -> [u32; 8] {
 /// Continue a SHA-256 hash from a block boundary, submitting all complete
 /// message blocks to the runtime-selected backend in one call.
 #[cfg(feature = "simd")]
+#[must_use]
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
 pub fn sha256_from(state: &[u32; 8], pre: usize, msg: &[u8]) -> [u8; 32] {
     let mut st = *state;

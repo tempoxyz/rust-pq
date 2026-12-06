@@ -255,14 +255,14 @@ def core.marker.Copy.erase {Self : Type _} (c : core.marker.Copy Self) :
 
 /-! ## Constant-time equality (`ctutils`) and zeroization (`zeroize`)
 
-`ctutils::CtEq` on byte slices compares every byte without short-circuiting; only whether the
-two slice lengths agree can leak. `zeroize::Zeroize` on fixed-size arrays writes zeros to every
-element with no secret-dependent branches or indices. -/
+`ctutils::CtEq` on byte slices compares every word without short-circuiting; both slice lengths
+and whether they agree can leak (word-loop count depends on length). `zeroize::Zeroize` on
+fixed-size arrays writes zeros to every element with no secret-dependent branches or indices. -/
 
 abbrev Slice.Insts.CtutilsTraitsCt_eqCtEqSlice.ct_eq {T : Type _}
     (inst : Aeneas.Std.ctutils.traits.ct_eq.CtEqSlice T)
     (a b : Aeneas.Std.Slice T) : Ct.Leak Aeneas.Std.ctutils.choice.Choice :=
-  Leak.prim [.branch (decide (a.length = b.length))]
+  Leak.prim [.branch (decide (a.length = b.length)), .copy a.length b.length]
     (Aeneas.Std.Slice.Insts.CtutilsTraitsCt_eqCtEqSlice.ct_eq inst a b)
 
 abbrev ctutils.choice.Choice.to_bool (c : Aeneas.Std.ctutils.choice.Choice) : Ct.Leak Bool :=

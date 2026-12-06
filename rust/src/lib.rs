@@ -24,7 +24,7 @@
 //! each where the CPU has them (tested separately; `AArch64` only so far;
 //! elsewhere the feature changes nothing), and the hash chains that make up
 //! nearly all of SLH-DSA are computed four at a time. That is two modules,
-//! [`sha256`]'s `hw` and [`sha512`]'s `hw`, written in the Aeneas subset like
+//! `sha256`'s `hw` and `sha512`'s `hw`, written in the Aeneas subset like
 //! the rest except for small functions that wrap the intrinsics. SHA-512 is
 //! used by the sets with n = 24 and 32.
 //!
@@ -104,16 +104,16 @@ hazmat_mod! {
 }
 
 #[cfg(all(feature = "threads", not(target_os = "none")))]
-#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in module not yet converted to the strict lint set; see rust/Cargo.toml [lints]")]
 pub mod batch_api;
 #[cfg(all(feature = "threads", not(target_os = "none")))]
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
 pub(crate) mod pool;
 #[cfg(feature = "cache")]
-#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in module not yet converted to the strict lint set; see rust/Cargo.toml [lints]")]
 pub mod cache;
 #[cfg(feature = "prehash")]
-#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in module not yet converted to the strict lint set; see rust/Cargo.toml [lints]")]
 pub mod prehash;
 #[cfg(any(feature = "cache", feature = "prehash"))]
 mod family;

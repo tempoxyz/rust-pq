@@ -68,7 +68,7 @@ def main():
 
     failed = []
     for target, features in itertools.product(targets, FEATURES):
-        cmd = ['cargo', f'+{TOOLCHAIN}', 'clippy', '--all-targets', '--quiet']
+        cmd = ['cargo', f'+{TOOLCHAIN}', 'clippy', '--locked', '--all-targets', '--quiet']
         if features:
             cmd += ['--features', features]
         if target:
@@ -78,22 +78,28 @@ def main():
         print(f'clippy {label}', flush=True)
         if subprocess.run(cmd, cwd=CRATE).returncode:
             failed.append(label)
-    for features in ("cache", "simd", "threads", "cache,prehash", "simd,threads"):
-        cmd = ['cargo', f'+{TOOLCHAIN}', 'clippy', '--quiet', "--locked", "--all-targets", "--features", features, "--", "-D", "warnings"]
-        label = f"host [{features}]"
+    # Lint the library without dev-dependency feature unification (so non-hazmat builds are checked).
+    for features in ("", "cache", "prehash", "simd", "threads", "cache,prehash", "simd,threads", "hw-sha2", "platform-sha2", "parallel"):
+        cmd = ['cargo', f'+{TOOLCHAIN}', 'clippy', '--quiet', '--locked', '--lib']
+        if features:
+            cmd += ['--features', features]
+        cmd += ['--', '-D', 'warnings']
+        label = f"host --lib [{features or 'default'}]"
         print(f"clippy {label}", flush=True)
-        r = subprocess.run(cmd, cwd=CRATE)
-        if r.returncode != 0:
+        if subprocess.run(cmd, cwd=CRATE).returncode != 0:
             failed.append(label)
     compat = CRATE.parent / "compat"
     compat_sets = (
-        ("compat [default]", []),
-        ("compat [no-default-features]", ["--no-default-features"]),
-        ("compat [hw-sha2]", ["--features", "hw-sha2"]),
-        ("compat [platform-sha2]", ["--features", "platform-sha2"]),
+        ("compat --lib [default]", ["--lib"]),
+        ("compat --lib [no-default-features]", ["--lib", "--no-default-features"]),
+        ("compat --lib [hw-sha2]", ["--lib", "--features", "hw-sha2"]),
+        ("compat --lib [platform-sha2]", ["--lib", "--features", "platform-sha2"]),
+        ("compat --lib [parallel]", ["--lib", "--features", "parallel"]),
+        ("compat --all-targets [default]", ["--all-targets"]),
+        ("compat --all-targets [all-features]", ["--all-targets", "--all-features"]),
     )
     for label, flags in compat_sets:
-        cmd = ['cargo', f'+{TOOLCHAIN}', 'clippy', '--quiet', "--locked", "--all-targets", *flags, "--", "-D", "warnings"]
+        cmd = ['cargo', f'+{TOOLCHAIN}', 'clippy', '--quiet', "--locked", *flags, "--", "-D", "warnings"]
         print(f"clippy {label}", flush=True)
         r = subprocess.run(cmd, cwd=compat)
         if r.returncode != 0:

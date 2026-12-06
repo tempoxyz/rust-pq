@@ -162,6 +162,7 @@ mod sha2_ops {
         (r, digest)
     }
 
+    #[cfg(any(feature = "hazmat", feature = "prehash"))]
     pub(super) fn internal_digest<const N: usize>(
         p: &Params,
         sk_prf: &[u8; N],
@@ -1068,6 +1069,7 @@ mod shake_ops {
         (r, d)
     }
 
+    #[cfg(any(feature = "hazmat", feature = "prehash"))]
     pub(super) fn internal_digest<const N: usize>(
         p: &Params,
         sk_prf: &[u8; N],
@@ -2044,11 +2046,27 @@ impl<const N: usize> TopTreeCache<N> {
 
     /// Algorithm 19 (`slh_sign_internal`) using this cache (immutable, thread-safe).
     /// Produces signatures 100% byte-for-byte identical to `slh_sign_internal`.
-    #[inline(never)]
+    /// Feature `hazmat`: no context and no domain separation; use [`Self::sign`]
+    /// in applications.
     ///
     /// `None` if `p` or `sk` is not the cache's.
+    #[cfg(feature = "hazmat")]
+    #[inline(never)]
     #[must_use]
     pub fn sign_internal(
+        &self,
+        p: &Params,
+        m: &[u8],
+        sk: &[u8],
+        addrnd: &[u8; N],
+    ) -> Option<Vec<u8>> {
+        self.sign_internal_raw(p, m, sk, addrnd)
+    }
+
+    #[cfg(any(feature = "hazmat", feature = "prehash"))]
+    #[inline(never)]
+    #[must_use]
+    pub(crate) fn sign_internal_raw(
         &self,
         p: &Params,
         m: &[u8],
@@ -2096,9 +2114,12 @@ impl<const N: usize> TopTreeCache<N> {
 
     /// Algorithm 19 (`slh_sign_internal`) using this cache, populating the dynamic
     /// layer `d - 2` MRU cache on misses when `layer_d2_capacity > 0`.
-    #[inline(never)]
+    /// Feature `hazmat`: no context and no domain separation; use [`Self::sign_mut`]
+    /// in applications.
     ///
     /// `None` if `p` or `sk` is not the cache's.
+    #[cfg(feature = "hazmat")]
+    #[inline(never)]
     #[must_use]
     pub fn sign_internal_mut(
         &mut self,
@@ -2533,10 +2554,13 @@ macro_rules! cache_set {
                 pub fn generate(seeds: &[u8; SEED_BYTES]) -> Option<(CachedSigner, VerifyingKey)> {
                     let mut sk = [0u8; SK_BYTES];
                     let mut pk = [0u8; PK_BYTES];
-                    let cache = keygen_with_cache(seeds, &mut sk, &mut pk)?;
-                    let vk = VerifyingKey::from_bytes(&pk)?;
+                    let Some(cache) = keygen_with_cache(seeds, &mut sk, &mut pk) else {
+                        zeroize::Zeroize::zeroize(&mut sk);
+                        return None;
+                    };
                     let signer = CachedSigner { sk, cache };
                     zeroize::Zeroize::zeroize(&mut sk);
+                    let vk = VerifyingKey::from_bytes(&pk)?;
                     Some((signer, vk))
                 }
 
@@ -2577,6 +2601,8 @@ macro_rules! cache_set {
                     zeroize::Zeroize::zeroize(&mut self.sk);
                 }
             }
+
+            impl zeroize::ZeroizeOnDrop for CachedSigner {}
 
             /// Does not print the private key.
             impl core::fmt::Debug for CachedSigner {

@@ -36,7 +36,8 @@ theorem avx512_fips {N : Usize} (p : params.Params) (hp : PN p N) (sig : Slice U
     WotsApiRust.wots.wots_pk_from_sig sig m s a ⦃ r =>
       bytes r.val = Spec.wotsPkFromSig (paramsS p) (bytes sig.val) (bytes m.val) (bytes s.pk_seed.val)
         (adrsS (coreAddress (WotsApiRust.wideAddress a))) ⦄ := by
-  unfold WotsApiRust.wots.wots_pk_from_sig
+  unfold WotsApiRust.wots.wots_pk_from_sig WotsApiRust.backend.sha2_wots_recover_arm WotsApiRust.backend.sha2_wots_recover_x86
+  simp only [bind_ok]
   have hn := hp.le32
   rw [show WotsApiRust.params.LEN2 = 3#usize by unfold WotsApiRust.params.LEN2; rfl]
   step as ⟨twice,ht⟩
@@ -44,8 +45,10 @@ theorem avx512_fips {N : Usize} (p : params.Params) (hp : PN p N) (sig : Slice U
   rw [show WotsApiRust.wots.wots_digits (N := N) = wots.wots_digits by with_unfolding_all rfl]
   step with wots_digits_spec p hp m as ⟨digits,eq,count,valid⟩
   have proof := withDigits p hp sig m s a seedOK cpu room digits eq count valid
-  rcases hp.nok with w|w|w <;> simpa only [w,bind_ok,WotsApiRust.sha256.x86.avx512_available,
-    WotsX86Rust.sha256.x86.avx512_available,WotsX86Rust.sha256.x86.has_avx512.get,
-    GatherRust.sha256.x86.avx512_available,cpu,ite_true] using proof
+  rcases hp.nok with w|w|w <;> (
+    simp only [w,bind_ok,WotsApiRust.sha256.x86.avx512_available,
+      WotsX86Rust.sha256.x86.avx512_available,WotsX86Rust.sha256.x86.has_avx512.get,
+      GatherRust.sha256.x86.avx512_available,cpu,ite_true,Std.bind_assoc]
+    exact WP.spec_bind proof (fun pk hpk => (WP.spec_ok pk).mpr hpk))
 
 end slhdsa.X86.Wots.Api

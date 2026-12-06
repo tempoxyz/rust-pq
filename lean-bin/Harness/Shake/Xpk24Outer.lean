@@ -265,7 +265,8 @@ theorem oloop (hmc : MemcpyOk) (hs24 : subroutine_ok Harness.Text.textProg 0x226
     RegsP s seedp layer kp → s.readReg64 (.gpr 22#5) = BitVec.ofNat 64 c →
     s.readReg64 (.gpr 26#5) = sigp →
     (∀ s' : State, s'.pc = 0x22b244#64 → s'.status = .Running → s'.spAligned = true →
-      s'.sp = s.sp → RegsP s' seedp layer kp → calleeSavedVRegs s' = calleeSavedVRegs s →
+      s'.sp = s.sp → RegsP s' seedp layer kp → s'.readReg64 (.gpr 26#5) = sigp →
+      calleeSavedVRegs s' = calleeSavedVRegs s →
       SepWP Harness.Text.textProg target s'
         (InvP s.sp seedp sigp dp seed sig ds layer tree kp lim 51 F) post) →
     SepWP Harness.Text.textProg target s
@@ -277,8 +278,8 @@ theorem oloop (hmc : MemcpyOk) (hs24 : subroutine_ok Harness.Text.textProg 0x226
     subst hc
     refine obody hmc hs24 s seedp sigp dp seed sig ds layer tree kp lim 50 hseed (by decide) hds hdig
       hsig (by omega) hlim2 F target post hpc hrun hal hR h22 h26 ?_
-    intro s' hpc' hrun' hal' hsp' hR' _ _ hv'
-    exact hnext s' (by simpa using hpc') hrun' hal' hsp' hR' hv'
+    intro s' hpc' hrun' hal' hsp' hR' _ h26' hv'
+    exact hnext s' (by simpa using hpc') hrun' hal' hsp' hR' h26' hv'
   | succ n ih =>
     intro s c F target post hcn hpc hrun hal hR h22 h26 hnext
     refine obody hmc hs24 s seedp sigp dp seed sig ds layer tree kp lim c hseed (by omega) hds hdig
@@ -287,8 +288,8 @@ theorem oloop (hmc : MemcpyOk) (hs24 : subroutine_ok Harness.Text.textProg 0x226
     have hne : c + 1 ≠ 51 := by omega
     simp only [hne, ite_false] at hpc'
     have := ih s' (c + 1) F target post (by omega) hpc' hrun' hal' hR' h22' h26'
-      (fun s2 h1 h2 h3 h4 h5 h6 =>
-        by rw [hsp']; exact hnext s2 h1 h2 h3 (h4.trans hsp') h5 (h6.trans hv'))
+      (fun s2 h1 h2 h3 h4 h5 h6 h7 =>
+        by rw [hsp']; exact hnext s2 h1 h2 h3 (h4.trans hsp') h5 h6 (h7.trans hv'))
     rwa [hsp'] at this
 
 end Harness.Shake.Xpk24

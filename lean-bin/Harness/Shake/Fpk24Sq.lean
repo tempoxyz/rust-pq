@@ -21,10 +21,10 @@ theorem sw0 (y : BitVec 64) : BitVec.setWidth 8 y = y.extractLsb' 0 8 := by
   simp [BitVec.getLsbD_setWidth, BitVec.getLsbD_extractLsb', hi]
 
 set_option maxHeartbeats 400000000 in
-/-- The squeeze from `0x0x22add8` to `0x0x22ae38`. -/
+/-- The squeeze from `0x22add8` to `0x22ae38`. -/
 theorem sqf (s : State) (p l0 l1 l2 : BitVec 64) (o : BitVec 64) (c0 c1 c2 c3 c4 c5 c6 c7 c8 c9 c10 c11 c12 c13 c14 c15 c16 c17 c18 c19 c20 c21 c22 c23 : BitVec 8)
     (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop)
-    (hpc : s.pc = 0x0x22add8#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
+    (hpc : s.pc = 0x22add8#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
     (hp : s.readReg64 (.gpr 19#5) = p)
     (hnext : ∀ (s' : State) (d0 d1 d2 d3 d4 d5 d6 d7 d8 d9 d10 d11 d12 d13 d14 d15 d16 d17 d18 d19 d20 d21 d22 d23 : BitVec 8),
       d0 = l0.extractLsb' 0 8 →
@@ -51,7 +51,7 @@ theorem sqf (s : State) (p l0 l1 l2 : BitVec 64) (o : BitVec 64) (c0 c1 c2 c3 c4
       d21 = l2.extractLsb' 40 8 →
       d22 = l2.extractLsb' 48 8 →
       d23 = l2.extractLsb' 56 8 →
-      s'.pc = 0x0x22ae38#64 → s'.status = .Running → s'.spAligned = true → s'.sp = s.sp →
+      s'.pc = 0x22ae38#64 → s'.status = .Running → s'.spAligned = true → s'.sp = s.sp →
       s'.readReg64 (.gpr 22#5) = o → KeepRegs [19#5, 23#5, 24#5, 25#5, 26#5, 27#5, 28#5] s s' →
       SepWP Harness.Text.textProg target s'
         ((p ↦₆₄ l0) ∗ ((p + 8#64) ↦₆₄ l1) ∗ ((p + 16#64) ↦₆₄ l2) ∗ ((s.sp + 16#64) ↦₆₄ o) ∗ 

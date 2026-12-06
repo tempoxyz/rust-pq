@@ -43,7 +43,6 @@ def codec (g : CompressionTables) : CoreWireCodec S.vp.params (P g).core where
   y := WireCodec.bytes _
   y_toBytes := fun _ => rfl
 
-set_option maxHeartbeats 1600000 in
 theorem structural (g : CompressionTables) : Structural S.vp (P g) :=
   by
   refine ⟨⟨fun _ _ h => h⟩, ?_, (MReduction.structural S).bounds⟩

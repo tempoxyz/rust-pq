@@ -1,5 +1,6 @@
 import Reduction.Basic
 import Reduction.Games
+import Reduction.Tactic
 import Reduction.WotsGame
 import Reduction.Steps
 import Reduction.Main

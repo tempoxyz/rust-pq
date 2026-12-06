@@ -18,7 +18,6 @@ open Reduction Reduction.Open Reduction.Lazy Reduction.Resources2 Ideal.Realize 
 
 set_option linter.unusedSectionVars false
 set_option linter.unusedVariables false
-set_option synthInstance.maxHeartbeats 400000
 
 variable (S : ForgerI) (oR : Bytes 16 → Bytes 16 → ProbComp (Bytes 16))
   (pkSeedDist : ProbComp (Bytes 16))

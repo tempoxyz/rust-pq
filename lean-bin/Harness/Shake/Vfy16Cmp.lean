@@ -53,4 +53,60 @@ theorem cmp_eq (b0 b1 b2 b3 b4 b5 b6 b7 b8 b9 b10 b11 b12 b13 b14 b15
   by_cases e2 : [b8, b9, b10, b11, b12, b13, b14, b15] = [c8, c9, c10, c11, c12, c13, c14, c15] <;>
   simp only [e, e1, e2, ← k1, ← k2] at * <;> simp_all
 
+
+/-- What the compare leaves alone. -/
+abbrev KM : List (BitVec 5) :=
+  [19#5, 20#5, 21#5, 22#5, 23#5, 24#5, 25#5, 26#5, 27#5, 28#5, 29#5]
+
+set_option maxHeartbeats 32000000 in
+/-- `0x22da34`: the root, reassembled from its spilled halfwords, against the node at
+`sp + 0x70`; `x0 = 1` exactly when they are equal. -/
+theorem vcmp (s : State) (node : List (BitVec 8)) (hnode : node.length = 16)
+    (c0 c1 c2 c3 c4 c5 c6 c7 c8 c9 c10 c11 c12 c13 c14 c15 : BitVec 8)
+    (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop)
+    (hpc : s.pc = 0x22da34#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
+    (hnext : ∀ s' : State, s'.pc = 0x22da74#64 → s'.status = .Running → s'.spAligned = true →
+      s'.sp = s.sp →
+      s'.readReg64 (.gpr 0#5) =
+        (if node = [c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15] then 1#64
+          else 0#64) →
+      KeepRegsV KM s s' →
+      SepWP Harness.Text.textProg target s'
+        (((s.sp + 8#64) ↦₆₄ BitVec.zeroExtend 64 (c9 ++ c8)) ∗
+         ((s.sp + 16#64) ↦₆₄ BitVec.zeroExtend 64 (c11 ++ c10)) ∗
+         ((s.sp + 24#64) ↦₃₂ BitVec.zeroExtend 32 (c5 ++ c4)) ∗
+         ((s.sp + 28#64) ↦₃₂ BitVec.zeroExtend 32 (c7 ++ c6)) ∗
+         ((s.sp + 32#64) ↦₆₄ BitVec.zeroExtend 64 (c1 ++ c0)) ∗
+         ((s.sp + 40#64) ↦₆₄ BitVec.zeroExtend 64 (c3 ++ c2)) ∗
+         ((s.sp + 48#64) ↦₃₂ BitVec.zeroExtend 32 (c13 ++ c12)) ∗
+         ((s.sp + 52#64) ↦₃₂ BitVec.zeroExtend 32 (c15 ++ c14)) ∗
+         ((s.sp + 112#64) ↦ₛ node) ∗ F) post) :
+    SepWP Harness.Text.textProg target s
+      (((s.sp + 8#64) ↦₆₄ BitVec.zeroExtend 64 (c9 ++ c8)) ∗
+       ((s.sp + 16#64) ↦₆₄ BitVec.zeroExtend 64 (c11 ++ c10)) ∗
+       ((s.sp + 24#64) ↦₃₂ BitVec.zeroExtend 32 (c5 ++ c4)) ∗
+       ((s.sp + 28#64) ↦₃₂ BitVec.zeroExtend 32 (c7 ++ c6)) ∗
+       ((s.sp + 32#64) ↦₆₄ BitVec.zeroExtend 64 (c1 ++ c0)) ∗
+       ((s.sp + 40#64) ↦₆₄ BitVec.zeroExtend 64 (c3 ++ c2)) ∗
+       ((s.sp + 48#64) ↦₃₂ BitVec.zeroExtend 32 (c13 ++ c12)) ∗
+       ((s.sp + 52#64) ↦₃₂ BitVec.zeroExtend 32 (c15 ++ c14)) ∗
+       ((s.sp + 112#64) ↦ₛ node) ∗ F) post := by
+  have hcode := vfy16_hasCode
+  obtain ⟨b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15, rfl⟩ :=
+    Fpk16.len16 node hnode
+  rw [Fpk16.split16 (s.sp + 112#64), pointsToBytes8_eq_pointsTo64, pointsToBytes8_eq_pointsTo64,
+    show s.sp + 112#64 + 8#64 = s.sp + 120#64 from by bv_omega]
+  wp_sym_steps 15
+  rw [rootw c0 c1 c2 c3 c4 c5 c6 c7, rootw c8 c9 c10 c11 c12 c13 c14 c15]
+  rw [cmp_eq]
+  refine sepWP_of_pre_eq ?_ (hnext _ (by simp [wp_norm]) (by simp [wp_norm, hrun])
+    (by unfold State.spAligned at *; simpa [wp_norm] using hal) (by simp [wp_norm])
+    (by simp [wp_norm]) ?_)
+  · rw [Fpk16.split16 (s.sp + 112#64), pointsToBytes8_eq_pointsTo64, pointsToBytes8_eq_pointsTo64,
+      show s.sp + 112#64 + 8#64 = s.sp + 120#64 from by bv_omega]
+  · refine ⟨fun r hr => ?_, trivial, ?_⟩
+    · simp only [KM, List.mem_cons, List.not_mem_nil, or_false] at hr
+      rcases hr with h | h | h | h | h | h | h | h | h | h | h <;> subst h <;> simp [wp_norm]
+    · simp [wp_norm]
+
 end Harness.Shake.Vfy16

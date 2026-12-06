@@ -1,7 +1,7 @@
 /-
 The hypertree signature `slh_sign_internal::<16>` builds, layer by layer, and its equality with
 FIPS 205's `ht_sign` (Algorithm 12) for the SHAKE parameter sets with `n = 16`. No addresses,
-registers or step counts: the binary glue states its results with `wsigB`, `authB` and `htStepS`.
+registers or step counts: the binary glue states its results with `wsigB`, `xauthB` and `htStepS`.
 -/
 import Harness.Shake.Xpk16Spec
 open Harness.Adrs
@@ -16,7 +16,7 @@ def wsigB (seed sk : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (kp
     Xmss16.chainH seed layer tree kp (BitVec.ofNat 32 c) 0 ds[c]! (Xmss16.skC seed sk layer tree kp c)
 
 /-- The authentication path of leaf `leaf`: the sibling at every height below `hp`. -/
-def authB (seed sk : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (leaf hp : Nat) :
+def xauthB (seed sk : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (leaf hp : Nat) :
     List (BitVec 8) :=
   (List.range hp).flatMap fun j =>
     Xmss16.xmssH seed sk layer tree j (BitVec.ofNat 32 ((leaf / 2 ^ j) ^^^ 1))
@@ -24,7 +24,7 @@ def authB (seed sk : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (le
 /-- The XMSS signature of `msg` at leaf `leaf`. -/
 def xsigB (seed sk : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (leaf hp : Nat)
     (msg : List (BitVec 8)) : List (BitVec 8) :=
-  wsigB seed sk layer tree (BitVec.ofNat 32 leaf) (WDig16.wdig msg) ++ authB seed sk layer tree leaf hp
+  wsigB seed sk layer tree (BitVec.ofNat 32 leaf) (WDig16.wdig msg) ++ xauthB seed sk layer tree leaf hp
 
 /-- One hypertree layer as the binary runs it: sign the current root, climb to the next one. -/
 def htStepS (seed sk : List (BitVec 8)) (hp : Nat)
@@ -95,15 +95,15 @@ theorem sib_bound (leaf hp j : Nat) (hleaf : leaf < 2 ^ hp) (hj : j < hp) (hp32 
     _ = 2 ^ hp := hpow.symm
     _ ≤ 2 ^ 32 := Nat.pow_le_pow_right (by decide) hp32
 
-/-- `authB` is Algorithm 10's `AUTH`. -/
-theorem authB_eq_spec (p : Spec.Params) (hf : p.family = .shake) (hn : p.n = 16) (hl : p.lgw = 4)
+/-- `xauthB` is Algorithm 10's `AUTH`. -/
+theorem xauthB_eq_spec (p : Spec.Params) (hf : p.family = .shake) (hn : p.n = 16) (hl : p.lgw = 4)
     (seed sk : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (leaf hp : Nat)
     (hhp : p.hp = hp) (hp32 : hp ≤ 32) (hleaf : leaf < 2 ^ hp) :
-    authB seed sk layer tree leaf hp = (List.range p.hp).flatMap fun j =>
+    xauthB seed sk layer tree leaf hp = (List.range p.hp).flatMap fun j =>
       Spec.xmssNode p sk ((leaf / 2 ^ j) ^^^ 1) j seed
         { Spec.Adrs.zero with layer := layer.toNat, tree := tree.toNat } := by
   rw [hhp]
-  unfold authB
+  unfold xauthB
   apply Xmss16.flatMap_range_congr
   intro j hj
   have hb := sib_bound leaf hp j hleaf hj hp32
@@ -127,7 +127,7 @@ theorem xsigB_eq_spec (p : Spec.Params) (hf : p.family = .shake) (hn : p.n = 16)
   have hl32 : leaf < 2 ^ 32 := Nat.lt_of_lt_of_le hleaf (Nat.pow_le_pow_right (by decide) hp32)
   unfold xsigB Spec.xmssSign
   rw [wsigB_eq_spec p hf hn hl seed sk msg hm _ _ _ { Spec.Adrs.zero with layer := j, tree := tree }
-    hjn.symm htn.symm, authB_eq_spec p hf hn hl seed sk _ _ leaf hp hhp hp32 hleaf, hjn, htn,
+    hjn.symm htn.symm, xauthB_eq_spec p hf hn hl seed sk _ _ leaf hp hhp hp32 hleaf, hjn, htn,
     Xmss16.ofNat_toNat32 leaf hl32]
 
 /-- One layer of `Spec.htSign`, as its fold states it. -/

@@ -30,22 +30,56 @@ arm=aarch64-unknown-linux-gnu
 job_tests() {
   (cd verify && cargo test --release --locked)
   python3 - <<'PY'
-import re, subprocess
+import re, subprocess, tomllib
 from pathlib import Path
-locked = dict(re.findall(r'\[\[package\]\]\nname = "([^"]+)"\nversion = "([^"]+)"', Path("rust/Cargo.lock").read_text()))
+rust_dir = str(Path("rust").resolve())
+verify_dir = str(Path("verify").resolve())
+rust_locked = {
+    (pkg["name"], pkg["version"], pkg["source"], pkg["checksum"])
+    for pkg in tomllib.loads(Path("rust/Cargo.lock").read_text()).get("package", [])
+    if pkg.get("source") and pkg.get("checksum")
+}
+verify_locked = {}
+for pkg in tomllib.loads(Path("verify/Cargo.lock").read_text()).get("package", []):
+    verify_locked.setdefault((pkg["name"], pkg["version"]), []).append((pkg.get("source"), pkg.get("checksum")))
+line_re = re.compile(r"^(\S+) v(\S+)(?: \(([^)]+)\))? \[([^\]]*)\](?: \(\*\))?$")
 for target, wanted in (("x86_64-unknown-linux-gnu", "hw-sha2,platform-sha2"), ("aarch64-unknown-linux-gnu", "hw-sha2")):
     subprocess.run(["cargo", "check", "--quiet", "--release", "--locked", "--target", target,
                     "--manifest-path", "verify/Cargo.toml"], check=True)
     tree = subprocess.run(["cargo", "tree", "--locked", "--target", target, "--edges", "normal", "--prefix", "none",
                            "--format", "{p} [{f}]", "--manifest-path", "verify/Cargo.toml"],
                           check=True, capture_output=True, text=True).stdout
-    for name, version, features in set(re.findall(r"^(\S+) v(\S+).*\[([^\]]*)\]", tree, re.MULTILINE)):
-        if name == "slhdsa" and features != wanted:
-            raise SystemExit(f"{target}: slhdsa is built with [{features}], the proofs are of [{wanted}]")
-        # The proofs translate slhdsa's dependencies at the versions rust/Cargo.lock names.
-        if name not in ("slhdsa", "slhdsa-verify") and locked.get(name) != version:
-            raise SystemExit(f"{target}: {name} {version} is not the proved {locked.get(name)}")
-    print(f"{target}: compiles; slhdsa with [{wanted}]; dependencies at the proved versions")
+    seen = set()
+    for raw in tree.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        match = line_re.fullmatch(line)
+        if not match:
+            raise SystemExit(f"{target}: unexpected cargo tree line: {line!r}")
+        seen.add(match.groups())
+    if not any(name == "slhdsa" for name, _, _, _ in seen):
+        raise SystemExit(f"{target}: slhdsa missing from cargo tree")
+    for name, version, origin, features in seen:
+        if name == "slhdsa":
+            if origin != rust_dir:
+                raise SystemExit(f"{target}: slhdsa origin {origin!r} != {rust_dir!r}")
+            if features != wanted:
+                raise SystemExit(f"{target}: slhdsa is built with [{features}], the proofs are of [{wanted}]")
+        elif name == "slhdsa-verify":
+            if origin != verify_dir:
+                raise SystemExit(f"{target}: slhdsa-verify origin {origin!r} != {verify_dir!r}")
+        else:
+            if origin is not None:
+                raise SystemExit(f"{target}: {name} {version} has non-registry origin {origin!r}")
+            # The proofs translate slhdsa's dependencies at the exact source and checksum rust/Cargo.lock names.
+            entries = verify_locked.get((name, version), [])
+            if len(entries) != 1:
+                raise SystemExit(f"{target}: {name} {version} has {len(entries)} entries in verify/Cargo.lock")
+            source, checksum = entries[0]
+            if not source or not checksum or (name, version, source, checksum) not in rust_locked:
+                raise SystemExit(f"{target}: {name} {version} ({source}, {checksum}) is not in rust/Cargo.lock")
+    print(f"{target}: compiles; slhdsa with [{wanted}]; dependencies match rust/Cargo.lock checksums")
 PY
 }
 if [ "${1:-}" = --job ] && [ "$#" -eq 2 ]; then

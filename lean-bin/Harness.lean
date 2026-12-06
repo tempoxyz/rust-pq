@@ -85,3 +85,4 @@ import Harness.Shake.Ht32Spec
 import Harness.Shake.Kg16Ok
 import Harness.Shake.Kg24Ok
 import Harness.Shake.Kg32Ok
+import Harness.Shake.Vfy16Ok

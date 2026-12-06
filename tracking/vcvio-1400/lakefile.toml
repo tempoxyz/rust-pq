@@ -1,0 +1,57 @@
+name = "tracking_vcvio_1400"
+defaultTargets = ["Tracking"]
+# Tracks VCVio pull request #1400 (quantum SUF-CMA of SLH-DSA-SHAKE-128s) at the commit in
+# vcvio.rev, a VCVio other than the one in ../../vcvio.rev. Nothing here but `Tracking` is new
+# source: the libraries below are compiled in place from ../../lean and ../../security, into this
+# package's own .lake, so the main build is untouched.
+
+# Reuse the dependency checkouts (Mathlib cache included) of the tracked VCVio clone.
+packagesDir = "../../.tools/VCVio-1400/.lake/packages"
+
+[[require]]
+name = "VCVio"
+path = "../../.tools/VCVio-1400"
+
+[[require]]
+name = "aeneas"
+path = "../../.tools/aeneas/backends/lean"
+
+[[lean_lib]]
+name = "Spec"
+srcDir = "../../lean"
+
+[[lean_lib]]
+name = "Slhdsa"
+srcDir = "../../lean"
+
+[[lean_lib]]
+name = "Link"
+srcDir = "../../security"
+
+[[lean_lib]]
+name = "Reduction"
+srcDir = "../../security"
+
+[[lean_lib]]
+name = "E2E"
+srcDir = "../../security"
+
+[[lean_lib]]
+name = "Ideal"
+srcDir = "../../security"
+
+[[lean_lib]]
+name = "MLink"
+srcDir = "../../security"
+
+[[lean_lib]]
+name = "MReduction"
+srcDir = "../../security"
+
+[[lean_lib]]
+name = "ME2E"
+srcDir = "../../security"
+
+# `Tracking.lean`: the Rust SHAKE-128s functions with the quantum bound of VCVio #1400.
+[[lean_lib]]
+name = "Tracking"

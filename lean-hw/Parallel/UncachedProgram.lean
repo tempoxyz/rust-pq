@@ -39,9 +39,9 @@ def signWith {N : Std.Usize}
   let r ← prf sk_prf addrnd m
   let digest ← hash p r pk_seed pk_root m
   let s := alloc.vec.Vec.deref digest
-  let idx_tree ← shake.slh.digest_tree p s
+  let idx_tree ← slh.digest_tree p s
   let s1 := alloc.vec.Vec.deref digest
-  let idx_leaf ← shake.slh.digest_leaf p s1
+  let idx_leaf ← slh.digest_leaf p s1
   let a ← address.Adrs.new
   let a1 ← address.Adrs.with_tree a idx_tree
   let a2 ← address.Adrs.with_type a1 address.FORS_TREE

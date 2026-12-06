@@ -19,15 +19,10 @@ def wots.wots_sign_loop0.body
   := do
   if i < len
   then
-    let a ← Array.index_usize blocks i
-    let i1 ← 22#usize + N
-    let s ←
-      core.array.Array.index (core.ops.index.IndexSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) a
-        { start := 22#usize, «end» := i1 }
-    let sig1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig s
-    let i2 ← i + 1#usize
-    ok (cont (sig1, i2))
+    let s ← lift (Array.to_slice blocks)
+    let sig1 ← wots.push_chain_value N sig s i
+    let i1 ← i + 1#usize
+    ok (cont (sig1, i1))
   else ok (done sig)
 
 @[rust_loop]
@@ -51,15 +46,10 @@ def wots.wots_sign_loop1.body
   := do
   if i < len
   then
-    let a ← Array.index_usize blocks i
-    let i1 ← 22#usize + N
-    let s ←
-      core.array.Array.index (core.ops.index.IndexSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) a
-        { start := 22#usize, «end» := i1 }
-    let sig1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig s
-    let i2 ← i + 1#usize
-    ok (cont (sig1, i2))
+    let s ← lift (Array.to_slice blocks)
+    let sig1 ← wots.push_chain_value N sig s i
+    let i1 ← i + 1#usize
+    ok (cont (sig1, i1))
   else ok (done sig)
 
 @[rust_loop]
@@ -94,30 +84,36 @@ def wots.wots_sign
       let len ← i + params.LEN2
       let msg ← wots.wots_digits m
       let blocks ← wots.sk_blocks sk_seed seed adrs
-      let (s, index_mut_back) ←
-        core.array.Array.index_mut (core.ops.index.IndexMutSlice
-          (core.slice.index.SliceIndexRangeUsizeSlice (Array Std.U8 64#usize)))
-          blocks { start := 0#usize, «end» := len }
+      let (s, to_slice_mut_back) ← lift (Array.to_slice_mut blocks)
+      let (o, get_mut_back) ←
+        core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice (Array
+          Std.U8 64#usize)) s { start := 0#usize, «end» := len }
+      let (s1, expect_back) ←
+        core.option.Option.expect_mut o (toStr "len <= LEN_MAX")
       let a := Array.repeat 67#usize 0#u32
-      let s1 ← lift (Array.to_slice a)
-      let s2 := alloc.vec.Vec.deref msg
-      let s3 ← hash.chain_blocks N seed.state s s1 s2
-      let blocks1 := index_mut_back s3
-      wots.wots_sign_loop0 N len blocks1 (alloc.vec.Vec.new Std.U8) 0#usize
+      let s2 ← lift (Array.to_slice a)
+      let s3 := alloc.vec.Vec.deref msg
+      let s4 ← hash.chain_blocks N seed.state s1 s2 s3
+      let o1 := expect_back s4
+      let s5 := get_mut_back o1
+      let a1 := to_slice_mut_back s5
+      wots.wots_sign_loop0 N len a1 (alloc.vec.Vec.new Std.U8) 0#usize
   else
     let i ← 2#usize * N
     let len ← i + params.LEN2
     let msg ← wots.wots_digits m
     let blocks ← wots.sk_blocks sk_seed seed adrs
-    let (s, index_mut_back) ←
-      core.array.Array.index_mut (core.ops.index.IndexMutSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice (Array Std.U8 64#usize)))
-        blocks { start := 0#usize, «end» := len }
+    let (s, to_slice_mut_back) ← lift (Array.to_slice_mut blocks)
+    let (o, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice (Array
+        Std.U8 64#usize)) s { start := 0#usize, «end» := len }
+    let (s1, expect_back) ←
+      core.option.Option.expect_mut o (toStr "len <= LEN_MAX")
     let a := Array.repeat 67#usize 0#u32
-    let s1 ← lift (Array.to_slice a)
-    let s2 := alloc.vec.Vec.deref msg
-    let s3 ← hash.chain_blocks N seed.state s s1 s2
-    let blocks1 := index_mut_back s3
-    wots.wots_sign_loop1 N len blocks1 (alloc.vec.Vec.new Std.U8) 0#usize
-end
-end slhdsa.Armwide.Public.Dispatcher
+    let s2 ← lift (Array.to_slice a)
+    let s3 := alloc.vec.Vec.deref msg
+    let s4 ← hash.chain_blocks N seed.state s1 s2 s3
+    let o1 := expect_back s4
+    let s5 := get_mut_back o1
+    let a1 := to_slice_mut_back s5
+    wots.wots_sign_loop1 N len a1 (alloc.vec.Vec.new Std.U8) 0#usize

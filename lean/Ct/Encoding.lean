@@ -1,4 +1,5 @@
 import Ct.Tactic
+import Ct.Util
 import Ct.Erase
 
 /-!
@@ -57,30 +58,14 @@ open slhdsa_leak
 
 /-! ## Nothing but lengths -/
 
-theorem secret_keys_equal_loop_body (a b a' b' : Slice U8) (ha : a.length = a'.length)
-    (hb : b.length = b'.length) (d d' : U8) (i : Usize) :
-    Rel (encoding.secret_keys_equal_loop.body a b d i)
-      (encoding.secret_keys_equal_loop.body a' b' d' i)
-      (CFRel (fun p q => p.2 = q.2) (fun _ _ => True)) := by
-  unfold encoding.secret_keys_equal_loop.body
-  simp only [(Ct.Facts.slice_len_congr ha).symm]
-  ct_steps
-  all_goals simp_all
-
-@[ct_rel] theorem secret_keys_equal_loop (a b a' b' : Slice U8) (ha : a.length = a'.length)
-    (hb : b.length = b'.length) (d d' : U8) (i : Usize) :
-    Rel (encoding.secret_keys_equal_loop a b d i) (encoding.secret_keys_equal_loop a' b' d' i)
-      (fun _ _ => True) := by
-  unfold encoding.secret_keys_equal_loop
-  refine Rel.loop (fun p q => p.2 = q.2) ?_ rfl
-  rintro ⟨x, j⟩ ⟨x', j'⟩ (rfl : j = j')
-  exact secret_keys_equal_loop_body a b a' b' ha hb x x' j
-
 @[ct_rel] theorem secret_keys_equal (a b a' b' : Slice U8) (ha : a.length = a'.length)
     (hb : b.length = b'.length) :
     Rel (encoding.secret_keys_equal a b) (encoding.secret_keys_equal a' b') (fun _ _ => True) := by
   unfold encoding.secret_keys_equal
-  ct_steps
+  simp only [slhdsa_leak.Slice.Insts.CtutilsTraitsCt_eqCtEqSlice.ct_eq,
+    slhdsa_leak.ctutils.choice.Choice.to_bool]
+  refine Rel.bind_prim (by simp [ha, hb]) (fun _ _ _ _ => ?_)
+  intro a t₁ b t₂ h1 h2; obtain ⟨_, rfl⟩ := Leak.prim_eq_ok.mp h1; obtain ⟨_, rfl⟩ := Leak.prim_eq_ok.mp h2; exact ⟨rfl, trivial⟩
 
 set_option maxHeartbeats 1000000 in
 @[ct_rel] theorem der_encode (pre key key' out out' : Slice U8) (hk : key.length = key'.length)
@@ -90,7 +75,7 @@ set_option maxHeartbeats 1000000 in
   unfold encoding.der_encode
   simp only [(Ct.Facts.slice_len_congr hk).symm]
   ct_steps
-  all_goals ct_side
+  all_goals first | ct_side | (ct_facts; ct_facts_get; simp_all)
 
 /-! ## The decoder: the length and the prefix -/
 
@@ -106,6 +91,37 @@ theorem slice_index_ok {s : Slice U8} {i : Usize} {x : U8}
     rw [Aeneas.Std.Slice.getElem?_Usize_eq] at hy
     simp [List.getElem!_eq_getElem?_getD, hy]
 
+/-- `byte_at` of two slices that agree at the index gives the same byte. -/
+theorem get_byte_eq (s s' : Slice U8) (i : Usize) (msg : Str) (h : s.length = s'.length)
+    (he : i.val < s.length → s.val[i.val]! = s'.val[i.val]!) :
+    Rel (do let o ← slhdsa_leak.core.slice.Slice.get (slhdsa_leak.core.slice.index.SliceIndexUsizeSlice U8) s i
+            slhdsa_leak.core.option.Option.expect o msg)
+        (do let o ← slhdsa_leak.core.slice.Slice.get (slhdsa_leak.core.slice.index.SliceIndexUsizeSlice U8) s' i
+            slhdsa_leak.core.option.Option.expect o msg)
+        (fun x y => x = y) := by
+  refine Rel.bind_prim (by simp [h]) (fun o o' ho ho' => ?_)
+  simp only [Aeneas.Std.core.slice.Slice.get,
+    Aeneas.Std.core.slice.index.Usize.get, Aeneas.Std.Result.ok.injEq] at ho ho'
+  subst ho ho'
+  by_cases hi : i.val < s.length
+  · have hi' : i.val < s'.length := h ▸ hi
+    have e := he hi
+    simp only [Slice.length] at hi hi'
+    rw [Aeneas.Std.Slice.getElem?_Usize_eq, Aeneas.Std.Slice.getElem?_Usize_eq,
+      List.getElem?_eq_getElem hi, List.getElem?_eq_getElem hi']
+    refine Rel.mono (Rel.prim rfl) (fun a b hab => ?_)
+    obtain ⟨ha, hb⟩ := hab
+    simp only [Ct.Util.expect_ok, Option.some.injEq] at ha hb
+    subst ha hb
+    simpa [List.getElem!_eq_getElem?_getD, List.getElem?_eq_getElem hi,
+      List.getElem?_eq_getElem hi'] using e
+  · have hi' : ¬ i.val < s'.length := h ▸ hi
+    simp only [Slice.length, not_lt] at hi hi'
+    rw [Aeneas.Std.Slice.getElem?_Usize_eq, Aeneas.Std.Slice.getElem?_Usize_eq,
+      List.getElem?_eq_none hi, List.getElem?_eq_none hi']
+    refine Rel.mono (Rel.prim rfl) (fun a b hab => ?_)
+    simp [Ct.Util.expect_ok] at hab
+
 theorem der_decode_loop_body (pre der der' key key' : Slice U8) (l : Usize) (i : Usize)
     (h : der.length = der'.length) (hk : key.length = key'.length)
     (hp : ∀ j < l.val, der.val[j]! = der'.val[j]!) :
@@ -113,14 +129,39 @@ theorem der_decode_loop_body (pre der der' key key' : Slice U8) (l : Usize) (i :
       (encoding.der_decode_loop.body pre der' key' l i)
       (CFRel (fun p q => p = q) (fun p q => p.1 = q.1)) := by
   unfold encoding.der_decode_loop.body
-  simp only [(Ct.Facts.slice_len_congr h).symm]
-  ct_steps
-  all_goals first | ct_side | skip
-  rename_i hlt _ x y hx hy _ _
-  have e1 := slice_index_ok hx
-  have e2 := slice_index_ok hy
-  have e3 := hp i.val (by simpa [UScalar.lt_equiv] using hlt)
-  rw [e1, e2, e3]
+  refine Rel.cond rfl (fun hlt _ => ?_) (fun _ _ => ?_)
+  · refine Rel.bind_prim (by simp [h]) (fun o o' ho ho' => ?_)
+    simp only [Aeneas.Std.core.slice.Slice.get,
+      Aeneas.Std.core.slice.index.Usize.get, Aeneas.Std.Slice.getElem?_Usize_eq,
+      Aeneas.Std.Result.ok.injEq] at ho ho'
+    subst ho ho'
+    have hlt' : i.val < l.val := by simpa [UScalar.lt_equiv] using hlt
+    have hxy_rel : Rel
+        (slhdsa_leak.core.option.Option.expect der.val[i.val]? (toStr "i < l <= der.len()"))
+        (slhdsa_leak.core.option.Option.expect der'.val[i.val]? (toStr "i < l <= der.len()"))
+        (fun x y => x = y) := by
+      by_cases hi : i.val < der.length
+      · have hi' : i.val < der'.length := h ▸ hi
+        have e := hp i.val hlt'
+        simp only [Slice.length] at hi hi'
+        rw [List.getElem?_eq_getElem hi, List.getElem?_eq_getElem hi']
+        refine Rel.mono (Rel.prim rfl) (fun a b hab => ?_)
+        obtain ⟨ha, hb⟩ := hab
+        simp only [Ct.Util.expect_ok, Option.some.injEq] at ha hb
+        subst ha hb
+        simpa [List.getElem!_eq_getElem?_getD, List.getElem?_eq_getElem hi,
+          List.getElem?_eq_getElem hi'] using e
+      · have hi' : ¬ i.val < der'.length := h ▸ hi
+        simp only [Slice.length, not_lt] at hi hi'
+        rw [List.getElem?_eq_none hi, List.getElem?_eq_none hi']
+        refine Rel.mono (Rel.prim rfl) (fun a b hab => ?_)
+        simp [Ct.Util.expect_ok] at hab
+    refine Rel.bind hxy_rel (fun x y hxy => ?_)
+    subst hxy
+    ct_steps
+    all_goals first | ct_side | (ct_facts; simp_all)
+  · ct_steps
+    all_goals first | ct_side | (ct_facts; ct_facts_get; simp_all)
 
 @[ct_rel] theorem der_decode_loop (pre der der' key key' : Slice U8) (l : Usize) (i : Usize)
     (h : der.length = der'.length) (hk : key.length = key'.length)

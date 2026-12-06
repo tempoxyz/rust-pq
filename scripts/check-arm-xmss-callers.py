@@ -28,7 +28,10 @@ def inspect(target, temp):
         "crate::util::block",
         *cache_check["builder_cuts"],
     ]
-    package = facade["extract"]("rust", target, "UpperArm", temp, roots, cuts)
+    # The typed slh_keygen_internal entries exist only with the hazmat feature,
+    # which the committed portable extraction also enables.
+    package = facade["extract"]("rust", target, "UpperArm", temp, roots, cuts,
+                                features="platform-sha2,hazmat")
 
     def declarations(path):
         return list(common["declarations"](common["body"](path)))

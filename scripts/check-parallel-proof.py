@@ -132,31 +132,26 @@ def check_entry_calls():
 
     single(
         "xmss.rs",
-        """shake_only! {
-        #[cfg(all(feature = "platform-sha2", any(
-            all(target_arch = "aarch64", target_endian = "little"),
-            all(target_arch = "x86_64", target_feature = "sse2")
-        )))]
-        if z >= 1 && super::batch::available::<N>() {
-            return super::batch::xmss_subtree(sk_seed, seed, i, z, adrs);
-        }
-    }""",
+        """#[cfg(feature = "simd")]
+        if let Some(root) = F::xmss_node_simd(sk_seed, i, z, seed, adrs) {
+            return root;
+        }""",
+    )
+    single(
+        "family.rs",
+        "crate::backend::shake_xmss_node(sk_seed, seed, i, z, adrs)",
     )
     single("shake/batch.rs", "matches!(N, 16 | 24 | 32) && parallel::available()")
     single(
         "slh.rs",
-        """#[cfg(all(feature = "parallel", not(target_os = "none")))]
-        if let Some(sig) = parallel::sign($p, md, &$sk_seed, &seed, adrs, &$r, idx_tree, idx_leaf) {
+        """#[cfg(all(feature = "threads", not(target_os = "none")))]
+        if let Some(sig) = <$F as Family<$N>>::parallel_sign($p, md, &$sk_seed, &seed, adrs, &$r, idx_tree, idx_leaf) {
             return sig;
         }""",
     )
-    for file in ("slh.rs", "slh/message.rs"):
-        single(
-            file,
-            "sign_digest!(N, p, sk_seed, pk_seed, r, digest)",
-            2 if file == "slh.rs" else 1,
-        )
-
+    single("slh.rs", "sign_digest!(F, N, p, sk_seed, pk_seed, r, digest)", 1)
+    single("slh.rs", "sign_digest!(crate::family::Shake, N, p, sk_seed, pk_seed, r, digest)", 1)
+    single("slh/message.rs", "sign_digest!(crate::family::Sha2, N, p, sk_seed, pk_seed, r, digest)", 1)
 
 def check_pool():
     # Match the production branches modeled by Parallel.Pool and reject new raw

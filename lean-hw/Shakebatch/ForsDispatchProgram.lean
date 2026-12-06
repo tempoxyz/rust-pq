@@ -40,7 +40,7 @@ def shake.fors.fors_pk_from_sig
     let a1 ← address.Adrs.with_keypair a adrs.keypair
     let roots ← shake.hash.start seed a1
     let roots1 ←
-      shake.fors.fors_pk_from_sig_loop p.a sig seed adrs.layer adrs.tree
+      shake.fors.fors_pk_from_sig_loop0 p.a sig seed adrs.layer adrs.tree
         adrs.typ adrs.keypair adrs.word2 adrs.word3 indices roots 0#usize
     shake.hash.digest N roots1
 end

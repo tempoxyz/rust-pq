@@ -49,10 +49,10 @@ theorem fors_node_spec_aux {N : Usize} (p : params.Params) (hp : PN p N) (sk : A
         omega
       have h2 : (2 * i.val + 1) * 2 ^ n < 2 ^ 32 := by nlinarith
       have h3 : 2 * i.val + 2 ≤ 2 ^ 32 := by nlinarith
-      step
-      step
+      step as ⟨i1, i1_post⟩
+      step as ⟨i2, i2_post⟩
       step with ih i1 i2 (by scalar_tac) (by simp [*]; omega)
-      step
+      step as ⟨i3, i3_post⟩
       step with ih i3 i2 (by scalar_tac) (by simp [*]; omega)
       step
       step
@@ -107,9 +107,10 @@ theorem fors_sign_inner_spec {N : Usize} (p : params.Params) (hp : PN p N) (sk :
         rw [s_post, UScalar.val_xor, i1_post, Nat.shiftRight_eq_div_pow]; rfl
       have hi3 : i3.val = i.val * 2 ^ (p.a.val - j.val) := by
         rw [i3_post, i2_post]; simpa [U32.size, U32.numBits] using ha1
+      step as ⟨o, r, ho, hr⟩
       step as ⟨i4, i4_post⟩
       have hi4 : i4.val = i.val * 2 ^ (p.a.val - j.val) + ((idx.val / 2 ^ j.val) ^^^ 1) := by
-        rw [i4_post, hi3, hs]
+        rw [i4_post, hr, hi3, hs]
       step with fors_node_spec p hp sk i4 j seed hseed a tree (by rw [hi4]; exact ha3)
         as ⟨node, node_post⟩
       step as ⟨s1, s1_post⟩
@@ -157,14 +158,20 @@ theorem fors_sign_loop_spec {N : Usize} (p : params.Params) (hp : PN p N) (sk : 
       obtain ⟨hs1, hs2⟩ := fors_shl_arith p.a.val i.val ha14 (by omega)
       step as ⟨i1, i1_post⟩
       have hi1 : i1.val = i.val := by rw [i1_post]; simp
-      step as ⟨idx, idx_post⟩
-      have hidx : idx.val < 2 ^ p.a.val := by rw [idx_post]; exact hbd _ (List.getElem_mem _)
+      step with slice_get_usize_spec (alloc.vec.Vec.deref indices) i1 (by simp [Slice.length, alloc.vec.Vec.deref, hi1, hlenI]; omega) as ⟨o_idx, o_idx_post⟩
+      step with option_expect_some_spec _ _ o_idx_post as ⟨idx, idx_post⟩
+      have hidx : idx.val < 2 ^ p.a.val := by
+        rw [idx_post]; exact hbd _ (by simpa [alloc.vec.Vec.deref] using List.getElem_mem (l := (alloc.vec.Vec.deref indices).val) (n := i1.val) (by simp [alloc.vec.Vec.deref, hi1, hlenI]; omega))
       have hind : (nats indices.val)[i.val]! = idx.val := by
-        rw [fors_nats_getElem! _ _ (by scalar_tac)]; simp [idx_post, hi1]
+        have hltI : i.val < indices.val.length := by scalar_tac
+        rw [fors_nats_getElem! _ _ hltI, idx_post]
+        simp [alloc.vec.Vec.deref, hi1, List.getElem!_eq_getElem?_getD, List.getElem?_eq_getElem hltI]
       step as ⟨i2, i2_post⟩
       have hi2 : i2.val = i.val * 2 ^ p.a.val := by
         rw [i2_post]; simpa [U32.size, U32.numBits] using hs1
+      step as ⟨o, r, ho, hr⟩
       step as ⟨i3, i3_post⟩
+      have hi3 : i3.val = i2.val + idx.val := by rw [i3_post, hr]
       step with fors_sk_gen_spec p hp sk seed hs a i3 as ⟨sk1, sk1_post⟩
       step as ⟨s, s_post⟩
       step as ⟨sig1, sig1_post, sig1_len⟩
@@ -177,7 +184,7 @@ theorem fors_sign_loop_spec {N : Usize} (p : params.Params) (hp : PN p N) (sk : 
       refine ⟨by scalar_tac, ?_, ?_, by scalar_tac⟩
       · rw [sig2_len, hl1, hlen, i4_post]; ring
       · rw [sig2_post, sig1_post, bytes_append, hinv, i4_post, fors_flatMap_range_succ _ i.val]
-        simp [forsSignTree, hind, sk1_post, i3_post, hi2, s_post]
+        simp [forsSignTree, hind, sk1_post, hi3, hi2, s_post]
     · simp only [hiK, ↓reduceIte]
       have hieq : i.val = p.k.val := by scalar_tac
       rw [hieq] at hlen hinv

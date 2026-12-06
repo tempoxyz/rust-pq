@@ -26,33 +26,22 @@ private theorem constants : ∀ i : Fin 64, (TreeRust.sha256.K.val[i.val]!).bv =
   unfold TreeRust.sha256.K Spec.SHA256.K
   decide
 
-theorem first_four (iv : Array Reg 8#usize) (w : Array Reg 16#usize) (blocks : Fin 16 → Spec.Bytes)
-    (hw : ∀ k, k < 16 → ∀ j, w.val[k]! j = Spec.SHA256.word (blocks j) (4*k)) :
-    fors_parents_loop0 ⟨0#usize,4#usize⟩ w iv ⦃ s =>
-      Trace s (fun j => Spec.SHA256.schedule (blocks j)) (laneState iv) 4 ⦄ := by
-  unfold fors_parents_loop0
-  apply loop.spec_decr_nat (measure := fun p : core.ops.range.Range Usize × Array Reg 8#usize => 4-p.1.start.val)
-    (inv := fun p => p.1.end = 4#usize ∧ p.1.start.val ≤ 4 ∧
-      Trace p.2 (fun j => Spec.SHA256.schedule (blocks j)) (laneState iv) p.1.start.val)
-  · rintro ⟨it,s⟩ ⟨he,hi,ht⟩
-    simp only at he hi ht
-    unfold fors_parents_loop0.body
-    by_cases hlt : it.start.val < it.end.val
-    · have hsmall : it.start.val < 4 := by rw [he] at hlt; exact hlt
-      step with core.iter.range.IteratorRange.next_Usize_some_spec it hlt as ⟨opt,nxt,hopt,hn,hen⟩
-      simp only [hopt]
-      step as ⟨v,hv⟩
-      step as ⟨c,hc⟩
-      have hconst := constants ⟨it.start.val,by omega⟩
-      step with round_spec s v c (fun j => Spec.SHA256.schedule (blocks j)) it.start.val
-        (by simpa only [hc,← getElem!_pos] using hconst)
-        (fun j => by rw [hv, ← getElem!_pos, hw _ (by omega), slhdsa.schedule_lt16 _ _ (by omega)]) as ⟨s',hs⟩
-      refine ⟨hen.trans he, by omega, fun j => ?_, by omega⟩
-      rw [hs,ht,hn,List.range_succ,List.foldl_append]; rfl
-    · step with core.iter.range.IteratorRange.next_Usize_none_spec it (by omega) as ⟨opt,nxt,hopt,hn⟩
-      simp only [hopt,step_simps]
-      have h : it.start.val = 4 := by rw [he] at hlt; change ¬it.start.val < 4 at hlt; omega
-      exact h ▸ ht
-  · simp [Trace]
+theorem prefix_round_step {α : Type} (iv s : Array Reg 8#usize) (w : Array Reg 16#usize)
+    (blocks : Fin 16 → Spec.Bytes) (r : Usize) (hr : r.val < 4)
+    (hw : ∀ k, k < 16 → ∀ j, w.val[k]! j = Spec.SHA256.word (blocks j) (4*k))
+    (ht : Trace s (fun j => Spec.SHA256.schedule (blocks j)) (laneState iv) r.val)
+    {k : Array Reg 8#usize → Result α} {P : α → Prop}
+    (hk : ∀ s', Trace s' (fun j => Spec.SHA256.schedule (blocks j)) (laneState iv) (r.val + 1) → k s' ⦃ P ⦄) :
+    (do let mi ← Array.index_usize w r
+        let c ← Array.index_usize TreeRust.sha256.K r
+        let s' ← round s mi c
+        k s') ⦃ P ⦄ := by
+  step as ⟨v, hv⟩
+  step as ⟨c, hc⟩
+  have hconst := constants ⟨r.val, by omega⟩
+  step with round_spec s v c (fun j => Spec.SHA256.schedule (blocks j)) r.val
+    (by simpa only [hc, ← getElem!_pos] using hconst)
+    (fun j => by rw [hv, ← getElem!_pos, hw _ (by omega), slhdsa.schedule_lt16 _ _ (by omega)]) as ⟨s', hs⟩
+  exact hk s' (fun j => by rw [hs, ht, List.range_succ, List.foldl_append]; rfl)
 
 end slhdsa.X86.Parent

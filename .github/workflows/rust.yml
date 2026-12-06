@@ -65,6 +65,11 @@ jobs:
           set -euo pipefail
           cargo test --locked --release --features platform-sha2
           cargo test --locked --release --features parallel
+          cargo test --locked --release --test feature_composition --features cache
+          cargo test --locked --release --test feature_composition --features cache,prehash
+          cargo test --locked --release --test feature_composition --features threads
+          cargo test --locked --release --test feature_composition --features cache,threads
+          cargo test --locked --release --test feature_composition --features simd
 
       - name: Save Cargo cache
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cargo-cache.outputs.cache-hit != 'true'

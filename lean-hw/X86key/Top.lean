@@ -15,6 +15,12 @@ theorem node_eq {N} (p : params.Params) (hp : PN p N) (sk : Array U8 N) (i z : U
   congr 1
   exact Aeneas.Std.Array.ext x y ((bytes_inj _ _).mp (fx.trans fy.symm))
 
+private theorem set_block_eq {N : Usize} (dst : Slice U8) (idx : Usize) (src : Array U8 N) :
+    X86KeyRust.util.set_block dst idx src = util.set_block dst idx src := by
+  unfold X86KeyRust.util.set_block util.set_block X86KeyRust.util.copy_at
+  have hlen : src.to_slice.len = N := by apply UScalar.eq_of_val_eq; simp
+  simp only [core.option.Option.expect_mut, lift, bind_ok, hlen]
+
 theorem internal_eq {N} (p : X86KeyRust.params.Params) (hp : PN (paramsOf p) N)
     (skSeed skPrf pkSeed : Array U8 N) (sk pk : Slice U8) :
     X86KeyRust.slh.slh_keygen_internal p skSeed skPrf pkSeed sk pk =
@@ -29,15 +35,19 @@ theorem internal_eq {N} (p : X86KeyRust.params.Params) (hp : PN (paramsOf p) N)
     rw [hx,hy]
     congr 1
     exact Aeneas.Std.Array.ext x y ((bytes_inj _ _).mp (by rw [fx,fy,pkX,pkB]))
-  unfold X86KeyRust.slh.slh_keygen_internal slh.slh_keygen_internal
+  unfold X86KeyRust.slh.slh_keygen_internal slh.slh_keygen_internal slh.slh_keygen_internal_with
   simp only [X86KeyRust.address.Adrs.new,address.Adrs.new,X86KeyRust.address.Adrs.with_layer,
-    address.Adrs.with_layer,actual,ctx,bind_ok,same]
+    address.Adrs.with_layer,family.Sha2.Insts.SlhdsaFamilyXmssNodeSeedN,
+    family.Sha2.Insts.SlhdsaFamilyXmssNodeSeedN.xmss_node,
+    family.Sha2.Insts.SlhdsaFamilyFamilySeedN,family.Sha2.Insts.SlhdsaFamilyFamilySeedN.seed_ctx,
+    actual,ctx,bind_ok,same,set_block_eq]
   rfl
 
 theorem keygen_eq {N} (p : X86KeyRust.params.Params) (hp : PN (paramsOf p) N)
     (seeds sk pk : Slice U8) : X86KeyRust.api.keygen N p seeds sk pk = api.keygen N (paramsOf p) seeds sk pk := by
   unfold X86KeyRust.api.keygen api.keygen
-  simp only [internal_eq p hp]
+  simp only [family.Sha2.Insts.SlhdsaFamilySlhInternalOps,
+    family.Sha2.Insts.SlhdsaFamilySlhInternalOps.slh_keygen_internal,internal_eq p hp]
   rfl
 
 /-- FIPS 205 key generation from the public x86 entry, for every SHA-2 parameter set and dispatch outcome. -/

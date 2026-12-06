@@ -24,8 +24,8 @@ def vectorBatch (N off : Usize) (b : Rows) (starts ends : Slice U32) (iv : Hash)
     let bits ← core.core_arch.x86.avx512f._mm512_set1_epi32 high
     let fixed ← core.core_arch.x86.avx512f._mm512_and_si512 word bits
     let half ← core.core_arch.x86.avx512f._mm512_set1_epi32 65535#i32
-    let pre ← chains_loop0_loop0 ⟨0#usize,4#usize⟩ w iv
-    chains_loop0_loop1 N ends iv off b start stop active active saved w fixed half pre
+    let pre ← prefixFour iv w
+    chains_loop0_loop0 N ends iv off b start stop active active saved w fixed half pre
 
 def BatchAt (N off : Usize) (iv : Hash) (b out : Rows) (starts ends : Slice U32) :=
   out.length = b.length ∧ ∀ (j : Fin 16), j.val < b.length →

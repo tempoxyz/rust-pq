@@ -18,7 +18,7 @@ def spec_tables():
     rot, constants = (re.search(rf'def {name} : Array \w+ := #\[(.*?)\]', source, re.S)[1]
                       for name in ('rotations', 'rc'))
     rotations = [int(x) for x in re.findall(r'\d+', rot)]
-    rounds = [int(x, 16) for x in re.findall(r'0x[0-9a-f]+', constants)]
+    rounds = [int(x.replace('_', ''), 16) for x in re.findall(r'0x[0-9a-f_]+', constants)]
     require(len(rotations) == 25 and len(rounds) == 24, 'has different specification table extents')
     return rotations, rounds
 

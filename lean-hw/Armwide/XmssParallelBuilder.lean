@@ -200,7 +200,8 @@ theorem parallel_cached_keys [Cpu] [Features] {N : Usize} (p : CacheopsRust.para
     (threads : Usize) (shake : CacheopsRust.cache.mutation.Builder N) (seeds sk pk : Slice U8)
     (ss : seeds.length=3*N.val) (ks : sk.length=4*N.val) (ps : pk.length=2*N.val) :
     CacheopsRust.cache.generatedKeys.keygen N (@sha2Tree _ _ (workerPool threads) N) shake .Sha2 p seeds sk pk
-      ⦃ out => CacheopsRust.cache.generatedKeys.Generated (paramsS (CacheopsRust.toSlhParams p)) .Sha2 seeds out ⦄ := by
+      ⦃ out => ∃ c, out.1 = some c ∧
+        CacheopsRust.cache.generatedKeys.Generated (paramsS (CacheopsRust.toSlhParams p)) .Sha2 seeds (c, out.2.1, out.2.2) ⦄ := by
   apply CacheopsRust.cache.generatedKeys.keygen_spec _ _ _ p _ hp.n_eq.symm hp.n rfl rfl hp.valid
   · intro _; exact parallel_tree_kernel _ hp threads
   · intro h; cases h

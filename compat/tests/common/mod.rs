@@ -4,7 +4,7 @@
 use core::convert::Infallible;
 use slh_dsa::signature::rand_core::{TryCryptoRng, TryRng};
 
-/// A fixed byte stream (SplitMix64), so that both crates see the same draws.
+/// A fixed byte stream (`SplitMix64`), so that both crates see the same draws.
 pub struct TestRng(pub u64);
 
 impl TestRng {

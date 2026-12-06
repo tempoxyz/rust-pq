@@ -83,11 +83,11 @@ theorem batches {N L} (P : Spec.Params) [Fact (P.family = .sha2)] (first : U32)
     (seed : ∀ j, stateWords (laneState iv j) = seedState P.n pk)
     (ready : ∀ j k, k < 16 → base.val[k]! j = word (padFrom 64 ((a.setTypeAndClear Spec.WOTS_PRF).compress ++ sk)) (4*k))
     (pre : Trace two (fun j => schedule (laneBlock base j)) (laneState iv) 2) :
-    wots_endpoints_loop1 N ⟨⟨0#usize,total⟩,16#usize⟩ first out base iv
+    wots_endpoints_loop0 N ⟨⟨0#usize,total⟩,16#usize⟩ first out base iv
       (fun j => BitVec.ofNat 32 j.val) (fun _ => 0xffff) (fun _ => 0x50000) len two ⦃ r =>
         processed N.val len.val (fun t => endpoint P a pk sk (first.val+t/len.val) (t%len.val)) out r total.val ⦄ := by
   let expected := fun t => endpoint P a pk sk (first.val+t/len.val) (t%len.val)
-  unfold wots_endpoints_loop1
+  unfold wots_endpoints_loop0
   apply loop.spec_decr_nat (measure := fun p : Leaf.Iter × Rows L => total.val-p.1.iter.start.val)
     (inv := fun p => p.1.iter.end = total ∧ p.1.step_by = 16#usize ∧ p.1.iter.start.val ≤ total.val ∧
       processed N.val len.val expected out p.2 p.1.iter.start.val)

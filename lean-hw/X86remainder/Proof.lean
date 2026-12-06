@@ -23,15 +23,14 @@ theorem remainder256 (st : Array U32 8#usize) (blocks : Slice (Array U8 64#usize
 theorem single256 (st : Array U32 8#usize) (data : Slice U8) (off : Usize) (room : off.val+64 ≤ data.length) :
     X86RemainderRust.sha256.compress st data off ⦃ out =>
       slhdsa.wv out.val = Spec.SHA256.compress (slhdsa.wv st.val) (((bytes data.val).drop off.val).take 64) ⦄ := by
-  unfold X86RemainderRust.sha256.compress
-  step as ⟨tail,ht,lt⟩
-  step as ⟨part,hp,lp⟩
-  have size : part.len = 64#usize := by scalar_tac
+  unfold X86RemainderRust.sha256.compress X86RemainderRust.backend.sha256_compress
+  step*
+  have size : s.len = 64#usize := by scalar_tac
   simp only [core.array.TryFromSharedArraySlice.try_from,size,dite_eq_left trivial,
     core.result.Result.unwrap,X86RemainderRust.core.slice.raw.from_ref,ArmStreamRust.core.slice.raw.from_ref,bind_ok]
   apply WP.spec_mono (remainder256 st _)
   intro out eq
-  simpa [fold256,hp,ht,bytes,List.slice,List.map_drop,List.map_take] using eq
+  simpa [fold256,s_post,i3_post,bytes,List.slice,List.map_drop,List.map_take] using eq
 
 theorem remainder512 (st : Array U64 8#usize) (blocks : Slice (Array U8 128#usize)) :
     X86RemainderRust.sha512.stream.remainder st blocks ⦃ out =>
@@ -48,14 +47,13 @@ theorem remainder512 (st : Array U64 8#usize) (blocks : Slice (Array U8 128#usiz
 theorem single512 (st : Array U64 8#usize) (data : Slice U8) (off : Usize) (room : off.val+128 ≤ data.length) :
     X86RemainderRust.sha512.compress st data off ⦃ out =>
       slhdsa.S512.wv out.val = Spec.SHA512.compress (slhdsa.S512.wv st.val) (((bytes data.val).drop off.val).take 128) ⦄ := by
-  unfold X86RemainderRust.sha512.compress
-  step as ⟨tail,ht,lt⟩
-  step as ⟨part,hp,lp⟩
-  have size : part.len = 128#usize := by scalar_tac
+  unfold X86RemainderRust.sha512.compress X86RemainderRust.backend.sha512_compress
+  step*
+  have size : s.len = 128#usize := by scalar_tac
   simp only [core.array.TryFromSharedArraySlice.try_from,size,dite_eq_left trivial,
     core.result.Result.unwrap,X86RemainderRust.core.slice.raw.from_ref,ArmStreamRust.core.slice.raw.from_ref,bind_ok]
   apply WP.spec_mono (remainder512 st _)
   intro out eq
-  simpa [fold512,hp,ht,bytes,List.slice,List.map_drop,List.map_take] using eq
+  simpa [fold512,s_post,i3_post,bytes,List.slice,List.map_drop,List.map_take] using eq
 
 end slhdsa.X86.Stream

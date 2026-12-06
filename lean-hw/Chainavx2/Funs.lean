@@ -26,7 +26,7 @@ noncomputable section
 namespace ChainAvx2Rust
 
 /-- [slhdsa::sha256::x86::avx2::chains::{impl core::ops::function::FnMut<(usize,), u32> for slhdsa::sha256::x86::avx2::chains::{closure#1}<'_0, '_1, '_2, N>}::call_mut]:
-    Source: 'src/sha256/x86/avx2.rs', lines 19:33-19:86 -/
+    Source: 'src/sha256/x86/avx2.rs', lines 18:33-18:86 -/
 def
   sha256.x86.avx2.chains.closure_1.Insts.CoreOpsFunctionFnMutTupleUsizeU32.call_mut
   {N : Std.Usize} (c : sha256.x86.avx2.chains.closure_1 N)
@@ -41,7 +41,7 @@ def
   ok (i4, c)
 
 /-- [slhdsa::sha256::x86::avx2::chains::{impl core::ops::function::FnOnce<(usize,), u32> for slhdsa::sha256::x86::avx2::chains::{closure#1}<'_0, '_1, '_2, N>}::call_once]:
-    Source: 'src/sha256/x86/avx2.rs', lines 19:33-19:86 -/
+    Source: 'src/sha256/x86/avx2.rs', lines 18:33-18:86 -/
 def
   sha256.x86.avx2.chains.closure_1.Insts.CoreOpsFunctionFnOnceTupleUsizeU32.call_once
   {N : Std.Usize} (c : sha256.x86.avx2.chains.closure_1 N) (i : Std.Usize) :
@@ -53,7 +53,7 @@ def
   ok i1
 
 /-- Trait implementation: [slhdsa::sha256::x86::avx2::chains::{impl core::ops::function::FnOnce<(usize,), u32> for slhdsa::sha256::x86::avx2::chains::{closure#1}<'_0, '_1, '_2, N>}]
-    Source: 'src/sha256/x86/avx2.rs', lines 19:33-19:86 -/
+    Source: 'src/sha256/x86/avx2.rs', lines 18:33-18:86 -/
 @[reducible]
 def sha256.x86.avx2.chains.closure_1.Insts.CoreOpsFunctionFnOnceTupleUsizeU32
   (N : Std.Usize) : core.ops.function.FnOnce (sha256.x86.avx2.chains.closure_1
@@ -63,7 +63,7 @@ def sha256.x86.avx2.chains.closure_1.Insts.CoreOpsFunctionFnOnceTupleUsizeU32
 }
 
 /-- Trait implementation: [slhdsa::sha256::x86::avx2::chains::{impl core::ops::function::FnMut<(usize,), u32> for slhdsa::sha256::x86::avx2::chains::{closure#1}<'_0, '_1, '_2, N>}]
-    Source: 'src/sha256/x86/avx2.rs', lines 19:33-19:86 -/
+    Source: 'src/sha256/x86/avx2.rs', lines 18:33-18:86 -/
 @[reducible]
 def sha256.x86.avx2.chains.closure_1.Insts.CoreOpsFunctionFnMutTupleUsizeU32 (N
   : Std.Usize) : core.ops.function.FnMut (sha256.x86.avx2.chains.closure_1 N)
@@ -121,37 +121,35 @@ def sha256.x86.avx2.chains.closure.Insts.CoreOpsFunctionFnMutTupleU32__m256i (N
 }
 
 /-- [slhdsa::sha256::x86::avx2::chains]: loop body 1:
-    Source: 'src/sha256/x86/avx2.rs', lines 21:8-23:9 -/
+    Source: 'src/sha256/x86/avx2.rs', lines 20:8-22:9 -/
 @[rust_loop_body]
 def sha256.x86.avx2.chains_loop0_loop0.body
-  (lengths : Array Std.U32 8#usize) (iter : core.ops.range.Range Std.Usize)
-  (longest : Std.U32) :
-  Result (ControlFlow ((core.ops.range.Range Std.Usize) × Std.U32) Std.U32)
+  (iter : core.array.iter.IntoIter Std.U32 8#usize) (longest : Std.U32) :
+  Result (ControlFlow ((core.array.iter.IntoIter Std.U32 8#usize) × Std.U32)
+    Std.U32)
   := do
   let (o, iter1) ←
-    core.iter.range.IteratorRange.next core.iter.range.StepUsize iter
+    core.array.iter.IntoIter.Insts.CoreIterTraitsIteratorIterator.next iter
   match o with
   | none => ok (done longest)
-  | some lane =>
-    let i ← Array.index_usize lengths lane
-    let longest1 ← lift (core.cmp.impls.OrdU32.max longest i)
+  | some length =>
+    let longest1 ← lift (core.cmp.impls.OrdU32.max longest length)
     ok (cont (iter1, longest1))
 
 /-- [slhdsa::sha256::x86::avx2::chains]: loop 1:
-    Source: 'src/sha256/x86/avx2.rs', lines 21:8-23:9 -/
+    Source: 'src/sha256/x86/avx2.rs', lines 20:8-22:9 -/
 @[rust_loop]
 def sha256.x86.avx2.chains_loop0_loop0
-  (iter : core.ops.range.Range Std.Usize) (lengths : Array Std.U32 8#usize)
-  (longest : Std.U32) :
+  (iter : core.array.iter.IntoIter Std.U32 8#usize) (longest : Std.U32) :
   Result Std.U32
   := do
   loop
-    (fun (iter1, longest1) => sha256.x86.avx2.chains_loop0_loop0.body lengths
-      iter1 longest1)
+    (fun (iter1, longest1) => sha256.x86.avx2.chains_loop0_loop0.body iter1
+      longest1)
     (iter, longest)
 
 /-- [slhdsa::sha256::x86::avx2::chains]: loop body 3:
-    Source: 'src/sha256/x86/avx2.rs', lines 25:12-30:13 -/
+    Source: 'src/sha256/x86/avx2.rs', lines 24:12-29:13 -/
 @[rust_loop_body]
 def sha256.x86.avx2.chains_loop0_loop1_loop0.body
   (start : Slice Std.U32) (offset : Std.Usize)
@@ -186,11 +184,11 @@ def sha256.x86.avx2.chains_loop0_loop1_loop0.body
     else ok (cont (iter1, batch))
 
 /-- [slhdsa::sha256::x86::avx2::chains]: loop 3:
-    Source: 'src/sha256/x86/avx2.rs', lines 25:12-30:13 -/
+    Source: 'src/sha256/x86/avx2.rs', lines 24:12-29:13 -/
 @[rust_loop]
 def sha256.x86.avx2.chains_loop0_loop1_loop0
   (iter : core.ops.range.Range Std.Usize) (start : Slice Std.U32)
-  (batch : Array (Array Std.U8 64#usize) 8#usize) (offset : Std.Usize)
+  (offset : Std.Usize) (batch : Array (Array Std.U8 64#usize) 8#usize)
   (lengths : Array Std.U32 8#usize) (step : Std.U32) :
   Result (Array (Array Std.U8 64#usize) 8#usize)
   := do
@@ -200,20 +198,27 @@ def sha256.x86.avx2.chains_loop0_loop1_loop0
     (iter, batch)
 
 /-- [slhdsa::sha256::x86::avx2::chains]: loop body 5:
-    Source: 'src/sha256/x86/avx2.rs', lines 36:20-41:21 -/
+    Source: 'src/sha256/x86/avx2.rs', lines 35:20-40:21 -/
 @[rust_loop_body]
 def sha256.x86.avx2.chains_loop0_loop1_loop1_loop0.body
-  (N : Std.Usize) (digest : Array (Array Std.U32 8#usize) 8#usize)
-  (lane : Std.Usize) (iter : core.ops.range.Range Std.Usize)
+  (N : Std.Usize) (lane : Std.Usize)
+  (iter : core.iter.adapters.enumerate.Enumerate (core.iter.adapters.take.Take
+  (core.slice.iter.Iter (Array Std.U32 8#usize))))
   (batch : Array (Array Std.U8 64#usize) 8#usize) :
-  Result (ControlFlow ((core.ops.range.Range Std.Usize) × (Array (Array Std.U8
-    64#usize) 8#usize)) (Array (Array Std.U8 64#usize) 8#usize))
+  Result (ControlFlow ((core.iter.adapters.enumerate.Enumerate
+    (core.iter.adapters.take.Take (core.slice.iter.Iter (Array Std.U32
+    8#usize)))) × (Array (Array Std.U8 64#usize) 8#usize)) (Array (Array
+    Std.U8 64#usize) 8#usize))
   := do
   let (o, iter1) ←
-    core.iter.range.IteratorRange.next core.iter.range.StepUsize iter
+    core.iter.adapters.enumerate.IteratorEnumerate.next
+      (core.iter.traits.iterator.IteratorTake
+      (core.iter.traits.iterator.IteratorSliceIter (Array Std.U32 8#usize)))
+      iter
   match o with
   | none => ok (done batch)
-  | some word =>
+  | some p =>
+    let (word, lanes) := p
     let i ← 4#usize * word
     let i1 ← N - i
     let count ← lift (core.cmp.impls.OrdUsize.min 4#usize i1)
@@ -224,34 +229,34 @@ def sha256.x86.avx2.chains_loop0_loop1_loop1_loop0.body
       core.array.Array.index_mut (core.ops.index.IndexMutSlice
         (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) a
         { start := pos, «end» := i2 }
-    let a1 ← Array.index_usize digest word
-    let i3 ← Array.index_usize a1 lane
-    let a2 ← lift (core.num.U32.to_be_bytes i3)
+    let i3 ← Array.index_usize lanes lane
+    let a1 ← lift (core.num.U32.to_be_bytes i3)
     let s1 ←
       core.array.Array.index (core.ops.index.IndexSlice
-        (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) a2
+        (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) a1
         { «end» := count }
     let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
-    let a3 := index_mut_back1 s2
-    let a4 := index_mut_back a3
-    ok (cont (iter1, a4))
+    let a2 := index_mut_back1 s2
+    let a3 := index_mut_back a2
+    ok (cont (iter1, a3))
 
 /-- [slhdsa::sha256::x86::avx2::chains]: loop 5:
-    Source: 'src/sha256/x86/avx2.rs', lines 36:20-41:21 -/
+    Source: 'src/sha256/x86/avx2.rs', lines 35:20-40:21 -/
 @[rust_loop]
 def sha256.x86.avx2.chains_loop0_loop1_loop1_loop0
-  (N : Std.Usize) (iter : core.ops.range.Range Std.Usize)
-  (batch : Array (Array Std.U8 64#usize) 8#usize)
-  (digest : Array (Array Std.U32 8#usize) 8#usize) (lane : Std.Usize) :
+  (N : Std.Usize)
+  (iter : core.iter.adapters.enumerate.Enumerate (core.iter.adapters.take.Take
+  (core.slice.iter.Iter (Array Std.U32 8#usize))))
+  (batch : Array (Array Std.U8 64#usize) 8#usize) (lane : Std.Usize) :
   Result (Array (Array Std.U8 64#usize) 8#usize)
   := do
   loop
     (fun (iter1, batch1) => sha256.x86.avx2.chains_loop0_loop1_loop1_loop0.body
-      N digest lane iter1 batch1)
+      N lane iter1 batch1)
     (iter, batch)
 
 /-- [slhdsa::sha256::x86::avx2::chains]: loop body 4:
-    Source: 'src/sha256/x86/avx2.rs', lines 34:12-43:13 -/
+    Source: 'src/sha256/x86/avx2.rs', lines 33:12-42:13 -/
 @[rust_loop_body]
 def sha256.x86.avx2.chains_loop0_loop1_loop1.body
   (N : Std.Usize) (lengths : Array Std.U32 8#usize) (step : Std.U32)
@@ -269,16 +274,26 @@ def sha256.x86.avx2.chains_loop0_loop1_loop1.body
     let i ← Array.index_usize lengths lane
     if step < i
     then
-      let i1 ← core.num.Usize.div_ceil N 4#usize
-      let i2 ← lift (core.cmp.impls.OrdUsize.min i1 8#usize)
+      let s ← lift (Array.to_slice digest)
+      let i1 ← core.slice.Slice.iter s
+      let i2 ← core.num.Usize.div_ceil N 4#usize
+      let i3 ← lift (core.cmp.impls.OrdUsize.min i2 8#usize)
+      let t ←
+        core.iter.traits.iterator.Iterator.take.trait_default
+          (core.iter.traits.iterator.IteratorSliceIter (Array Std.U32 8#usize))
+          i1 i3
+      let iter2 ←
+        core.iter.traits.iterator.Iterator.enumerate.trait_default
+          (core.iter.traits.iterator.IteratorTake
+          (core.iter.traits.iterator.IteratorSliceIter (Array Std.U32
+          8#usize))) t
       let batch1 ←
-        sha256.x86.avx2.chains_loop0_loop1_loop1_loop0 N
-          { start := 0#usize, «end» := i2 } batch digest lane
+        sha256.x86.avx2.chains_loop0_loop1_loop1_loop0 N iter2 batch lane
       ok (cont (iter1, batch1))
     else ok (cont (iter1, batch))
 
 /-- [slhdsa::sha256::x86::avx2::chains]: loop 4:
-    Source: 'src/sha256/x86/avx2.rs', lines 34:12-43:13 -/
+    Source: 'src/sha256/x86/avx2.rs', lines 33:12-42:13 -/
 @[rust_loop]
 def sha256.x86.avx2.chains_loop0_loop1_loop1
   (N : Std.Usize) (iter : core.ops.range.Range Std.Usize)
@@ -293,7 +308,7 @@ def sha256.x86.avx2.chains_loop0_loop1_loop1
     (iter, batch)
 
 /-- [slhdsa::sha256::x86::avx2::chains]: loop body 2:
-    Source: 'src/sha256/x86/avx2.rs', lines 24:8-44:9 -/
+    Source: 'src/sha256/x86/avx2.rs', lines 23:8-43:9 -/
 @[rust_loop_body]
 def sha256.x86.avx2.chains_loop0_loop1.body
   (N : Std.Usize) (start : Slice Std.U32)
@@ -310,7 +325,7 @@ def sha256.x86.avx2.chains_loop0_loop1.body
   | some step =>
     let batch1 ←
       sha256.x86.avx2.chains_loop0_loop1_loop0
-        { start := 0#usize, «end» := 8#usize } start batch offset lengths
+        { start := 0#usize, «end» := 8#usize } start offset batch lengths
         step
     let hash ← sha256.x86.avx2.compress8 initial batch1
     let digest ←
@@ -321,12 +336,12 @@ def sha256.x86.avx2.chains_loop0_loop1.body
     ok (cont (iter1, batch2))
 
 /-- [slhdsa::sha256::x86::avx2::chains]: loop 2:
-    Source: 'src/sha256/x86/avx2.rs', lines 24:8-44:9 -/
+    Source: 'src/sha256/x86/avx2.rs', lines 23:8-43:9 -/
 @[rust_loop]
 def sha256.x86.avx2.chains_loop0_loop1
   (N : Std.Usize) (iter : core.ops.range.Range Std.U32) (start : Slice Std.U32)
-  (initial : Array core.core_arch.x86.__m256i 8#usize)
-  (batch : Array (Array Std.U8 64#usize) 8#usize) (offset : Std.Usize)
+  (initial : Array core.core_arch.x86.__m256i 8#usize) (offset : Std.Usize)
+  (batch : Array (Array Std.U8 64#usize) 8#usize)
   (lengths : Array Std.U32 8#usize) :
   Result (Array (Array Std.U8 64#usize) 8#usize)
   := do
@@ -336,52 +351,57 @@ def sha256.x86.avx2.chains_loop0_loop1
     (iter, batch)
 
 /-- [slhdsa::sha256::x86::avx2::chains]: loop body 0:
-    Source: 'src/sha256/x86/avx2.rs', lines 15:4-45:5 -/
+    Source: 'src/sha256/x86/avx2.rs', lines 16:4-45:5 -/
 @[rust_loop_body]
 def sha256.x86.avx2.chains_loop0.body
   (N : Std.Usize) (start : Slice Std.U32) («end» : Slice Std.U32)
   (initial : Array core.core_arch.x86.__m256i 8#usize)
-  (iter : core.ops.range.Range Std.Usize)
-  (groups : Slice (Array (Array Std.U8 64#usize) 8#usize)) :
-  Result (ControlFlow ((core.ops.range.Range Std.Usize) × (Slice (Array (Array
-    Std.U8 64#usize) 8#usize))) (Slice (Array (Array Std.U8 64#usize)
-    8#usize)))
+  (iter : core.slice.iter.IterMut (Array (Array Std.U8 64#usize) 8#usize))
+  (back : core.slice.iter.IterMut (Array (Array Std.U8 64#usize) 8#usize) →
+  core.slice.iter.IterMut (Array (Array Std.U8 64#usize) 8#usize))
+  (offset : Std.Usize) :
+  Result (ControlFlow ((core.slice.iter.IterMut (Array (Array Std.U8 64#usize)
+    8#usize)) × (core.slice.iter.IterMut (Array (Array Std.U8 64#usize)
+    8#usize) → core.slice.iter.IterMut (Array (Array Std.U8 64#usize)
+    8#usize)) × Std.Usize) (core.slice.iter.IterMut (Array (Array Std.U8
+    64#usize) 8#usize)))
   := do
-  let (o, iter1) ←
-    core.iter.range.IteratorRange.next core.iter.range.StepUsize iter
+  let (o, iter1, next_back) ← core.slice.iter.IteratorIterMut.next iter
   match o with
-  | none => ok (done groups)
-  | some group =>
-    let (batch, index_mut_back) ← Slice.index_mut_usize groups group
-    let offset ← group * 8#usize
+  | none => ok (done (let im := next_back iter1 none
+                      back im))
+  | some batch =>
     let lengths ←
       core.array.from_fn 8#usize
         (sha256.x86.avx2.chains.closure_1.Insts.CoreOpsFunctionFnMutTupleUsizeU32
         N) («end», offset, start)
-    let longest ←
-      sha256.x86.avx2.chains_loop0_loop0
-        { start := 0#usize, «end» := 8#usize } lengths 0#u32
+    let iter2 ←
+      Array.Insts.CoreIterTraitsCollectIntoIteratorTIntoIter.into_iter lengths
+    let longest ← sha256.x86.avx2.chains_loop0_loop0 iter2 0#u32
     let batch1 ←
       sha256.x86.avx2.chains_loop0_loop1 N
-        { start := 0#u32, «end» := longest } start initial batch offset
+        { start := 0#u32, «end» := longest } start initial offset batch
         lengths
-    let s := index_mut_back batch1
-    ok (cont (iter1, s))
+    let offset1 ← offset + 8#usize
+    ok (cont (iter1, fun im => let im1 := next_back im (some batch1)
+                               back im1, offset1))
 
 /-- [slhdsa::sha256::x86::avx2::chains]: loop 0:
-    Source: 'src/sha256/x86/avx2.rs', lines 15:4-45:5 -/
+    Source: 'src/sha256/x86/avx2.rs', lines 16:4-45:5 -/
 @[rust_loop]
 def sha256.x86.avx2.chains_loop0
-  (N : Std.Usize) (iter : core.ops.range.Range Std.Usize)
+  (N : Std.Usize)
+  (iter : core.slice.iter.IterMut (Array (Array Std.U8 64#usize) 8#usize))
+  (back : core.slice.iter.IterMut (Array (Array Std.U8 64#usize) 8#usize) →
+  core.slice.iter.IterMut (Array (Array Std.U8 64#usize) 8#usize))
   (start : Slice Std.U32) («end» : Slice Std.U32)
-  (initial : Array core.core_arch.x86.__m256i 8#usize)
-  (groups : Slice (Array (Array Std.U8 64#usize) 8#usize)) :
-  Result (Slice (Array (Array Std.U8 64#usize) 8#usize))
+  (initial : Array core.core_arch.x86.__m256i 8#usize) (offset : Std.Usize) :
+  Result (core.slice.iter.IterMut (Array (Array Std.U8 64#usize) 8#usize))
   := do
   loop
-    (fun (iter1, groups1) => sha256.x86.avx2.chains_loop0.body N start «end»
-      initial iter1 groups1)
-    (iter, groups)
+    (fun (iter1, back1, offset1) => sha256.x86.avx2.chains_loop0.body N start
+      «end» initial iter1 back1 offset1)
+    (iter, back, offset)
 
 /-- [slhdsa::sha256::x86::avx2::chains]:
     Source: 'src/sha256/x86/avx2.rs', lines 6:0-47:1 -/
@@ -399,10 +419,12 @@ def sha256.x86.avx2.chains
     core.slice.Slice.as_chunks_mut 8#usize blocks
   let i := Slice.len groups
   let consumed ← 8#usize * i
-  let i1 := Slice.len groups
-  let groups1 ←
-    sha256.x86.avx2.chains_loop0 N { start := 0#usize, «end» := i1 } start
-      «end» initial groups
+  let (iter, into_iter_back) ←
+    core.slice.MutSlice.Insts.CoreIterTraitsCollectIntoIteratorMutIterMut.into_iter
+      groups
+  let back ←
+    sha256.x86.avx2.chains_loop0 N iter (fun im => im) start «end» initial
+      0#usize
   let s ←
     core.slice.index.Slice.index
       (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U32) start
@@ -412,6 +434,7 @@ def sha256.x86.avx2.chains
       (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U32) «end»
       { start := consumed }
   let tail1 ← hash.chain_blocks_portable N state tail s s1
+  let groups1 := into_iter_back back
   ok (as_chunks_mut_back (groups1, tail1))
 
 end ChainAvx2Rust

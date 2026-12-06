@@ -44,16 +44,16 @@ theorem loop_endpoints (P : Spec.Params) [Fact (P.family=.sha2)] (N : Usize)
       rowComplete N (fun i => chainAt P N pk a sig digits i 15) original out r) :
     let z : Reg := fun _ => 0
     let empty := Array.repeat 16#usize 0#i32
-    recover_loop5 N z sig digits out order work base iv pre (fun _ => 0xffff) Store.control empty empty z z
+    recover_loop4 N z sig digits out order work base iv pre (fun _ => 0xffff) Store.control empty empty z z
       0#u16 0#usize (Array.repeat 8#usize z) ⦃ buf =>
         endpointsInRows N digits (fun i => chainAt P N pk a sig digits i 15) original buf ⦄ := by
   dsimp only
   let expect i := chainAt P N pk a sig digits i 15
   have shapes : N.val=16 ∨ N.val=24 ∨ N.val=32 := width ▸ shape
-  unfold recover_loop5
+  unfold recover_loop4
   apply loop.spec_decr_nat (measure := loopWork work) (inv := invariant P N pk a sig digits original order work)
   · rintro ⟨buf,w,ix,st,id,c,m,p,h⟩ ⟨safe,cap,lanes,doneRows,owner,owns0,prior⟩
-    change recover_loop5.body N _ sig digits order work iv pre _ _ buf w ix st id c m p h ⦃ _ ⦄
+    change recover_loop4.body N _ sig digits order work iv pre _ _ buf w ix st id c m p h ⦃ _ ⦄
     rw [cycle_body_eq]
     split
     next guard =>

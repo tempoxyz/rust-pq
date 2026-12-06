@@ -26,7 +26,7 @@ noncomputable section
 namespace SegmentedApiRust
 
 /-- [slhdsa::sha256::H0]
-    Source: 'src/sha256.rs', lines 18:0-20:2
+    Source: 'src/sha256.rs', lines 19:0-21:2
     Visibility: public -/
 @[global_simps, irreducible]
 def sha256.H0 : Array Std.U32 8#usize :=
@@ -35,8 +35,35 @@ def sha256.H0 : Array Std.U32 8#usize :=
     1359893119#u32, 2600822924#u32, 528734635#u32, 1541459225#u32
     ]
 
+/-- [slhdsa::util::copy_at]:
+    Source: 'src/util.rs', lines 68:0-71:1
+    Visibility: public -/
+def util.copy_at
+  (dst : Slice Std.U8) (lo : Std.Usize) (src : Slice Std.U8) :
+  Result (Slice Std.U8)
+  := do
+  let i := Slice.len src
+  let hi ← lo + i
+  let (o, get_mut_back) ←
+    core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+      Std.U8) dst { start := lo, «end» := hi }
+  let (s, expect_back) ←
+    core.option.Option.expect_mut o (toStr
+      "the destination range is in bounds")
+  let s1 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s src
+  let o1 := expect_back s1
+  ok (get_mut_back o1)
+
+/-- [slhdsa::util::u32_at]:
+    Source: 'src/util.rs', lines 45:0-47:1
+    Visibility: public -/
+def util.u32_at (s : Slice Std.U32) (i : Std.Usize) : Result Std.U32 := do
+  let o ←
+    core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U32) s i
+  core.option.Option.expect o (toStr "the index is in bounds")
+
 /-- [slhdsa::sha256::digest]: loop body 0:
-    Source: 'src/sha256.rs', lines 132:4-139:5
+    Source: 'src/sha256.rs', lines 134:4-137:5
     Visibility: public -/
 @[rust_loop_body]
 def sha256.digest_loop.body
@@ -47,28 +74,20 @@ def sha256.digest_loop.body
   := do
   if i < 8#usize
   then
-    let s ← Array.index_usize state i
-    let i1 ← s >>> 24#i32
-    let i2 ← 4#usize * i
-    let i3 ← lift (UScalar.cast .U8 i1)
-    let out1 ← Array.update out i2 i3
-    let i4 ← s >>> 16#i32
-    let i5 ← i2 + 1#usize
-    let i6 ← lift (UScalar.cast .U8 i4)
-    let out2 ← Array.update out1 i5 i6
-    let i7 ← s >>> 8#i32
-    let i8 ← i2 + 2#usize
-    let i9 ← lift (UScalar.cast .U8 i7)
-    let out3 ← Array.update out2 i8 i9
-    let i10 ← i2 + 3#usize
-    let i11 ← lift (UScalar.cast .U8 s)
-    let a ← Array.update out3 i10 i11
-    let i12 ← i + 1#usize
-    ok (cont (a, i12))
+    let (s, to_slice_mut_back) ← lift (Array.to_slice_mut out)
+    let i1 ← i * 4#usize
+    let s1 ← lift (Array.to_slice state)
+    let i2 ← util.u32_at s1 i
+    let a ← lift (core.num.U32.to_be_bytes i2)
+    let s2 ← lift (Array.to_slice a)
+    let s3 ← util.copy_at s i1 s2
+    let i3 ← i + 1#usize
+    let out1 := to_slice_mut_back s3
+    ok (cont (out1, i3))
   else ok (done out)
 
 /-- [slhdsa::sha256::digest]: loop 0:
-    Source: 'src/sha256.rs', lines 132:4-139:5
+    Source: 'src/sha256.rs', lines 134:4-137:5
     Visibility: public -/
 @[rust_loop]
 def sha256.digest_loop
@@ -81,7 +100,7 @@ def sha256.digest_loop
     (out, i)
 
 /-- [slhdsa::sha256::digest]:
-    Source: 'src/sha256.rs', lines 129:0-141:1
+    Source: 'src/sha256.rs', lines 131:0-139:1
     Visibility: public -/
 def sha256.digest
   (state : Array Std.U32 8#usize) : Result (Array Std.U8 32#usize) := do
@@ -89,7 +108,7 @@ def sha256.digest
   sha256.digest_loop state out 0#usize
 
 /-- [slhdsa::sha512::H0]
-    Source: 'src/sha512.rs', lines 33:0-36:2
+    Source: 'src/sha512.rs', lines 34:0-37:2
     Visibility: public -/
 @[global_simps, irreducible]
 def sha512.H0 : Array Std.U64 8#usize :=
@@ -99,8 +118,16 @@ def sha512.H0 : Array Std.U64 8#usize :=
     11170449401992604703#u64, 2270897969802886507#u64, 6620516959819538809#u64
     ]
 
+/-- [slhdsa::util::u64_at]:
+    Source: 'src/util.rs', lines 106:0-108:1
+    Visibility: public -/
+def util.u64_at (s : Slice Std.U64) (i : Std.Usize) : Result Std.U64 := do
+  let o ←
+    core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U64) s i
+  core.option.Option.expect o (toStr "the index is in bounds")
+
 /-- [slhdsa::sha512::digest]: loop body 0:
-    Source: 'src/sha512.rs', lines 152:4-163:5
+    Source: 'src/sha512.rs', lines 153:4-156:5
     Visibility: public -/
 @[rust_loop_body]
 def sha512.digest_loop.body
@@ -111,44 +138,20 @@ def sha512.digest_loop.body
   := do
   if i < 8#usize
   then
-    let s ← Array.index_usize state i
-    let i1 ← s >>> 56#i32
-    let i2 ← 8#usize * i
-    let i3 ← lift (UScalar.cast .U8 i1)
-    let out1 ← Array.update out i2 i3
-    let i4 ← s >>> 48#i32
-    let i5 ← i2 + 1#usize
-    let i6 ← lift (UScalar.cast .U8 i4)
-    let out2 ← Array.update out1 i5 i6
-    let i7 ← s >>> 40#i32
-    let i8 ← i2 + 2#usize
-    let i9 ← lift (UScalar.cast .U8 i7)
-    let out3 ← Array.update out2 i8 i9
-    let i10 ← s >>> 32#i32
-    let i11 ← i2 + 3#usize
-    let i12 ← lift (UScalar.cast .U8 i10)
-    let out4 ← Array.update out3 i11 i12
-    let i13 ← s >>> 24#i32
-    let i14 ← i2 + 4#usize
-    let i15 ← lift (UScalar.cast .U8 i13)
-    let out5 ← Array.update out4 i14 i15
-    let i16 ← s >>> 16#i32
-    let i17 ← i2 + 5#usize
-    let i18 ← lift (UScalar.cast .U8 i16)
-    let out6 ← Array.update out5 i17 i18
-    let i19 ← s >>> 8#i32
-    let i20 ← i2 + 6#usize
-    let i21 ← lift (UScalar.cast .U8 i19)
-    let out7 ← Array.update out6 i20 i21
-    let i22 ← i2 + 7#usize
-    let i23 ← lift (UScalar.cast .U8 s)
-    let a ← Array.update out7 i22 i23
-    let i24 ← i + 1#usize
-    ok (cont (a, i24))
+    let (s, to_slice_mut_back) ← lift (Array.to_slice_mut out)
+    let i1 ← i * 8#usize
+    let s1 ← lift (Array.to_slice state)
+    let i2 ← util.u64_at s1 i
+    let a ← lift (core.num.U64.to_be_bytes i2)
+    let s2 ← lift (Array.to_slice a)
+    let s3 ← util.copy_at s i1 s2
+    let i3 ← i + 1#usize
+    let out1 := to_slice_mut_back s3
+    ok (cont (out1, i3))
   else ok (done out)
 
 /-- [slhdsa::sha512::digest]: loop 0:
-    Source: 'src/sha512.rs', lines 152:4-163:5
+    Source: 'src/sha512.rs', lines 153:4-156:5
     Visibility: public -/
 @[rust_loop]
 def sha512.digest_loop
@@ -161,7 +164,7 @@ def sha512.digest_loop
     (out, i)
 
 /-- [slhdsa::sha512::digest]:
-    Source: 'src/sha512.rs', lines 149:0-165:1
+    Source: 'src/sha512.rs', lines 150:0-158:1
     Visibility: public -/
 def sha512.digest
   (state : Array Std.U64 8#usize) : Result (Array Std.U8 64#usize) := do

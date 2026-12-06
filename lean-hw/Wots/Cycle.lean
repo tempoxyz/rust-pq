@@ -17,7 +17,7 @@ def cycle (N : Usize) (iv pre : Hash) (half : Reg) (out : Buffers) (indices star
 def iteration (N : Usize) (zero : Reg) (sig : Slice U8) (digits : Slice U32) (order : Order)
     (work : Usize) (iv pre : Hash) (half swap : Reg) (out : Buffers) (w : Words)
     (indices starts : LaneArray) (idx counter : Reg) (active : U16) (pos : Usize) (hash : Hash) := do
-  let (ix,st,mask,p,assigned) ← recover_loop5_loop0 digits order work indices starts active pos 0#u16
+  let (ix,st,mask,p,assigned) ← recover_loop4_loop0 digits order work indices starts active pos 0#u16
   if assigned != 0#u16 then
     let (idx',counter',h,w') ← loadAssigned N ix st counter zero assigned sig hash w swap
     cycle N iv pre half out ix st idx' counter' mask p h w'
@@ -41,17 +41,17 @@ set_option maxHeartbeats 5000000 in
 theorem cycle_body_eq (N : Usize) (zero : Reg) (sig : Slice U8) (digits : Slice U32) (order : Order)
     (work : Usize) (iv pre : Hash) (half swap : Reg) (out : Buffers) (w : Words)
     (indices starts : LaneArray) (idx counter : Reg) (active : U16) (pos : Usize) (hash : Hash) :
-    recover_loop5.body N zero sig digits order work iv pre half swap out w indices starts idx counter active pos hash =
+    recover_loop4.body N zero sig digits order work iv pre half swap out w indices starts idx counter active pos hash =
       if active ≠ 0#u16 ∨ pos < work then
         iteration N zero sig digits order work iv pre half swap out w indices starts idx counter active pos hash
       else ok (done out) := by
   obtain ⟨limit,divOK,_⟩ := UScalar.div_spec N (show (4#usize).val ≠ 0 by decide)
-  have p2 : recover_loop5_loop2 = wots_endpoints_loop1_loop0_loop0 := rfl
-  have p4 : recover_loop5_loop4 = wots_endpoints_loop1_loop0_loop0 := rfl
-  have p8 : recover_loop5_loop8 = wots_endpoints_loop1_loop0_loop0 := rfl
-  have p10 : recover_loop5_loop10 = wots_endpoints_loop1_loop0_loop0 := rfl
+  have p2 : recover_loop4_loop2 = wots_endpoints_loop0_loop0_loop0 := rfl
+  have p4 : recover_loop4_loop4 = wots_endpoints_loop0_loop0_loop0 := rfl
+  have p8 : recover_loop4_loop8 = wots_endpoints_loop0_loop0_loop0 := rfl
+  have p10 : recover_loop4_loop10 = wots_endpoints_loop0_loop0_loop0 := rfl
   obtain ⟨r5,r9,r11⟩ := retire_branch_eq (N := N)
-  unfold recover_loop5.body
+  unfold recover_loop4.body
   simp only [bne_iff_ne,refill_empty_branch,gather_empty_branch,p2,p4,p8,p10,r5,r9,r11]
   by_cases alive : active ≠ 0#u16 <;> first
     | rw [if_pos alive,if_pos (Or.inl alive)]

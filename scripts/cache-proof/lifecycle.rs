@@ -298,14 +298,14 @@ fn check_param_set<const N: usize>(family: HashFamily, p: Params, precompute: bo
 
     // 1. keygen_with_cache builds exactly 1 tree (top tree) and matches TopTreeCache::new
     BUILD_CALLS.store(0, Ordering::Relaxed);
-    let cache = keygen_with_cache::<N>(family, &p, &seeds, &mut sk, &mut pk);
+    let cache = keygen_with_cache::<N>(family, &p, &seeds, &mut sk, &mut pk).unwrap();
     assert_eq!(BUILD_CALLS.load(Ordering::Relaxed), 1);
     assert!(cache.matches_key(&sk));
     assert_eq!(cache.pk_seed(), &pk[..N]);
     assert_eq!(cache.pk_root(), &pk[N..]);
 
-    let cache2 = TopTreeCache::<N>::new(family, &p, &sk);
-    assert_eq!(cache, cache2);
+    let cache2 = TopTreeCache::<N>::new(family, &p, &sk).unwrap();
+    assert!(cache == cache2);
 
     // 2. Key-mismatch rejection: wrong len, flipped pk_seed, flipped pk_root
     assert!(!cache.matches_key(&sk[..4 * N - 1]));

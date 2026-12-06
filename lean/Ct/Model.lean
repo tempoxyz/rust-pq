@@ -28,8 +28,10 @@ arguments of the call:
 | `core.array.Array.index_mut inst a r`  | `inst`'s event on `a`                          |
 | `core.slice.index.Slice.index inst s r`| `inst`'s event on `s`                          |
 | `alloc.vec.Vec.index inst v i`         | `inst`'s event on `v`                          |
+| `core.slice.Slice.get{,_mut} inst s r` | `inst`'s event on `s`                          |
 |   with `SliceIndexRangeUsizeSlice`     | `range r.start r.end len`                      |
 |   with `SliceIndexUsizeSlice`          | `index i len`                                  |
+|   with `SliceIndexRangeFromUsizeSlice` | `range r.start len len`                        |
 | `core.slice.Slice.copy_from_slice _ d s` | `copy d.length s.length`                     |
 | `alloc.vec.Vec.extend_from_slice _ v s`| `extend v.length s.length`                     |
 | `alloc.vec.Vec.push v x`               | `extend v.length 1`                            |
@@ -127,6 +129,12 @@ abbrev core.slice.index.SliceIndexUsizeSlice (T : Type _) :
   base := Aeneas.Std.core.slice.index.SliceIndexUsizeSlice T
   ev i s := [.index i.val s.length]
 
+/-- `s[r.start..]`: emits the range up to the length. -/
+abbrev core.slice.index.SliceIndexRangeFromUsizeSlice (T : Type _) :
+    LSliceIndex (core.ops.range.RangeFrom Usize) (Aeneas.Std.Slice T) (Aeneas.Std.Slice T) where
+  base := Aeneas.Std.core.slice.index.SliceIndexRangeFromUsizeSlice T
+  ev r s := [.range r.start.val s.length s.length]
+
 abbrev core.ops.index.IndexSlice {T I Output : Type _}
     (inst : LSliceIndex I (Aeneas.Std.Slice T) Output) :
     LIndex (Aeneas.Std.Slice T) I Output where
@@ -159,6 +167,18 @@ abbrev alloc.vec.Vec.index {T I Output : Type _}
     Ct.Leak Output :=
   Leak.prim (inst.ev i (Aeneas.Std.alloc.vec.Vec.deref v))
     (Aeneas.Std.alloc.vec.Vec.index inst.base v i)
+
+/-- `s.get(i)`: the same events as `s[i]`; the bounds check is on public values. -/
+abbrev core.slice.Slice.get {T I Output : Type _}
+    (inst : LSliceIndex I (Aeneas.Std.Slice T) Output) (s : Aeneas.Std.Slice T) (i : I) :
+    Ct.Leak (Option Output) :=
+  Leak.prim (inst.ev i s) (Aeneas.Std.core.slice.Slice.get inst.base s i)
+
+/-- `s.get_mut(i)`: the same events as `&mut s[i]`. -/
+abbrev core.slice.Slice.get_mut {T I Output : Type _}
+    (inst : LSliceIndex I (Aeneas.Std.Slice T) Output) (s : Aeneas.Std.Slice T) (i : I) :
+    Ct.Leak (Option Output × (Option Output → Aeneas.Std.Slice T)) :=
+  Leak.prim (inst.ev i s) (Aeneas.Std.core.slice.Slice.get_mut inst.base s i)
 
 /-! ## Copies and vector growth -/
 
@@ -232,5 +252,34 @@ def core.clone.Clone.erase {Self : Type _} (c : core.clone.Clone Self) :
 def core.marker.Copy.erase {Self : Type _} (c : core.marker.Copy Self) :
     Aeneas.Std.core.marker.Copy Self where
   cloneInst := c.cloneInst.erase
+
+/-! ## Constant-time equality (`ctutils`) and zeroization (`zeroize`)
+
+`ctutils::CtEq` on byte slices compares every word without short-circuiting; both slice lengths
+and whether they agree can leak (word-loop count depends on length). `zeroize::Zeroize` on
+fixed-size arrays writes zeros to every element with no secret-dependent branches or indices. -/
+
+abbrev Slice.Insts.CtutilsTraitsCt_eqCtEqSlice.ct_eq {T : Type _}
+    (inst : Aeneas.Std.ctutils.traits.ct_eq.CtEqSlice T)
+    (a b : Aeneas.Std.Slice T) : Ct.Leak Aeneas.Std.ctutils.choice.Choice :=
+  Leak.prim [.branch (decide (a.length = b.length)), .copy a.length b.length]
+    (Aeneas.Std.Slice.Insts.CtutilsTraitsCt_eqCtEqSlice.ct_eq inst a b)
+
+abbrev ctutils.choice.Choice.to_bool (c : Aeneas.Std.ctutils.choice.Choice) : Ct.Leak Bool :=
+  Leak.prim [] (Aeneas.Std.ctutils.choice.Choice.to_bool c)
+
+abbrev Array.Insts.ZeroizeZeroize.zeroize {Z : Type _} {N : Usize}
+    (inst : Aeneas.Std.zeroize.Zeroize Z) (a : Aeneas.Std.Array Z N) :
+    Ct.Leak (Aeneas.Std.Array Z N) :=
+  Leak.prim [] (Aeneas.Std.Array.Insts.ZeroizeZeroize.zeroize inst a)
+
+/-- `Drop`, with a `Leak`-valued method. -/
+structure core.ops.drop.Drop (Self : Type _) where
+  drop : Self → Ct.Leak Self
+
+/-- Erasure of an instrumented `Drop` dictionary. -/
+def core.ops.drop.Drop.erase {Self : Type _} (d : core.ops.drop.Drop Self) :
+    Aeneas.Std.core.ops.drop.Drop Self where
+  drop x := (d.drop x).erase
 
 end slhdsa_leak

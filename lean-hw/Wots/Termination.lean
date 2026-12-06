@@ -50,12 +50,12 @@ theorem recovery_terminates (N : Usize) (zero : Reg) (sig : Slice U8) (digits : 
     (valid : ∀ i < digits.length, digits.val[i]!.val < 16)
     (workload : work.val = digits.length-frequency digits.val 15)
     (initial : Trace pre (fun j => Spec.SHA256.schedule (Leaf.blockOf (chainWords base j))) (laneState iv) 4) :
-    recover_loop5 N zero sig digits out order work base iv pre (fun _ => 0xffff) Store.control
+    recover_loop4 N zero sig digits out order work base iv pre (fun _ => 0xffff) Store.control
       ix st idx counter 0#u16 0#usize hash ⦃ buf => buf.length = out.length ⦄ := by
-  unfold recover_loop5
+  unfold recover_loop4
   apply loop.spec_decr_nat (measure := loopWork work) (inv := loopSafe base order work out.length)
   · rintro ⟨buf,w,indices,starts,id,c,m,p,h⟩ ⟨len,same,counts,cap,owner,owns0⟩
-    change recover_loop5.body N zero sig digits order work iv pre _ _ buf w indices starts id c m p h ⦃ _ ⦄
+    change recover_loop4.body N zero sig digits order work iv pre _ _ buf w indices starts id c m p h ⦃ _ ⦄
     rw [cycle_body_eq]
     split
     next guard =>

@@ -80,7 +80,7 @@ def
 }
 
 /-- [slhdsa::sha512::stream::prescheduled]: loop body 2:
-    Source: 'src/sha512/stream.rs', lines 124:12-126:13 -/
+    Source: 'src/sha512/stream.rs', lines 125:12-127:13 -/
 @[rust_loop_body]
 def sha512.stream.prescheduled_loop0_loop0_loop0.body
   (v : Array Std.U64 8#usize) (iter : core.ops.range.Range Std.Usize)
@@ -100,7 +100,7 @@ def sha512.stream.prescheduled_loop0_loop0_loop0.body
     ok (cont (iter1, a))
 
 /-- [slhdsa::sha512::stream::prescheduled]: loop 2:
-    Source: 'src/sha512/stream.rs', lines 124:12-126:13 -/
+    Source: 'src/sha512/stream.rs', lines 125:12-127:13 -/
 @[rust_loop]
 def sha512.stream.prescheduled_loop0_loop0_loop0
   (iter : core.ops.range.Range Std.Usize) (state : Array Std.U64 8#usize)
@@ -113,7 +113,7 @@ def sha512.stream.prescheduled_loop0_loop0_loop0
     (iter, state)
 
 /-- [slhdsa::sha512::stream::prescheduled]: loop body 1:
-    Source: 'src/sha512/stream.rs', lines 116:8-127:9 -/
+    Source: 'src/sha512/stream.rs', lines 117:8-128:9 -/
 @[rust_loop_body]
 def sha512.stream.prescheduled_loop0_loop0.body
   (ordered : Array (Array Std.U64 8#usize) 80#usize)
@@ -442,7 +442,7 @@ def sha512.stream.prescheduled_loop0_loop0.body
     ok (cont (iter1, state1))
 
 /-- [slhdsa::sha512::stream::prescheduled]: loop 1:
-    Source: 'src/sha512/stream.rs', lines 116:8-127:9 -/
+    Source: 'src/sha512/stream.rs', lines 117:8-128:9 -/
 @[rust_loop]
 def sha512.stream.prescheduled_loop0_loop0
   (iter : core.ops.range.Range Std.Usize) (state : Array Std.U64 8#usize)
@@ -455,7 +455,7 @@ def sha512.stream.prescheduled_loop0_loop0
     (iter, state)
 
 /-- [slhdsa::sha512::stream::prescheduled]: loop body 0:
-    Source: 'src/sha512/stream.rs', lines 106:4-128:5 -/
+    Source: 'src/sha512/stream.rs', lines 106:4-129:5 -/
 @[rust_loop_body]
 def sha512.stream.prescheduled_loop0.body
   (offsets : core.core_arch.x86.__m256i) (swap : core.core_arch.x86.__m512i)
@@ -479,7 +479,7 @@ def sha512.stream.prescheduled_loop0.body
     ok (cont (iter1, state1))
 
 /-- [slhdsa::sha512::stream::prescheduled]: loop 0:
-    Source: 'src/sha512/stream.rs', lines 106:4-128:5 -/
+    Source: 'src/sha512/stream.rs', lines 106:4-129:5 -/
 @[rust_loop]
 def sha512.stream.prescheduled_loop0
   (iter : core.slice.iter.Iter (Array (Array Std.U8 128#usize) 8#usize))
@@ -493,7 +493,7 @@ def sha512.stream.prescheduled_loop0
     (iter, state)
 
 /-- [slhdsa::sha512::stream::prescheduled]:
-    Source: 'src/sha512/stream.rs', lines 100:0-129:1 -/
+    Source: 'src/sha512/stream.rs', lines 100:0-130:1 -/
 def sha512.stream.prescheduled
   (state : Array Std.U64 8#usize)
   (groups : Slice (Array (Array Std.U8 128#usize) 8#usize)) :

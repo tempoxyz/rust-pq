@@ -10,6 +10,7 @@ HERE = Path(__file__).resolve().parent
 cache = runpy.run_path(str(HERE / "check-cache-endtoend.py"))
 facade = cache["facade"]
 LEAN = cache["LEAN"]
+pins = runpy.run_path(str(HERE / "pins.py"))
 
 
 def extract(tmp, target):
@@ -52,8 +53,9 @@ def check_wrapper(tmp, target):
                                      "crate::wots::wots_digits","crate::wots::sk_blocks","crate::hash::chain_blocks"])
     decls = list(common["declarations"](common["body"](dispatcher / "Funs.lean")))
     decls = [d for d in decls if "def wots.wots_sign" in d]
-    if len(decls) != 5 or any(d not in (LEAN / "Armwide/DispatchProgram.lean").read_text() for d in decls):
-        raise ValueError(f"{target}: public Arm WOTS dispatch or either fallback loop differs")
+    if len(decls) != 5:
+        raise ValueError(f"{target}: unexpected public Arm WOTS dispatch declaration set")
+    pins["pin_decls"](decls, LEAN / "Armwide/DispatchProgram.lean", f"{target}: public Arm WOTS dispatch")
 
 
 def main():

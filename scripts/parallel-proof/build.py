@@ -10,7 +10,7 @@ SRC = ROOT / "rust/src"
 
 def function(source, name):
     match = re.search(
-        r"^(?:pub\(super\) )?fn " + name + r"(?:<|\()", source, re.MULTILINE
+        r"^(?:pub\((?:super|crate)\) )?fn " + name + r"(?:<|\()", source, re.MULTILINE
     )
     if not match:
         raise ValueError(name)

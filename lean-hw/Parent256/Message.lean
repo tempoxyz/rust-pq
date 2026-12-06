@@ -10,7 +10,7 @@ def prepare (base : Array Reg 16#usize) (idx : Reg) (rows : Slice (Array U8 16#u
   let w4 ← TreeRust.core.core_arch.x86.avx512f._mm512_or_si512 b4 indexHi
   let a ← Array.update base 4#usize w4
   let carry ← TreeRust.core.core_arch.x86.avx512f._mm512_slli_epi32 16#u32 idx
-  let (w,last) ← fors_parents_loop1_loop0 ⟨0#usize,8#usize⟩ rows stride Store.control start mask a carry
+  let (w,last) ← fors_parents_loop0_loop0 ⟨0#usize,8#usize⟩ rows stride Store.control start mask a carry
   let b13 ← Array.index_usize w 13#usize
   let w13 ← TreeRust.core.core_arch.x86.avx512f._mm512_or_si512 last b13
   Array.update w 13#usize w13

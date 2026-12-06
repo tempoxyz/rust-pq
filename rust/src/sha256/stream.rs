@@ -40,7 +40,7 @@ fn round(v: [u32; 8], wk: u32) -> [u32; 8] {
     [t1.wrapping_add(t2), a, b, c, d.wrapping_add(t1), e, f, g]
 }
 
-pub(super) fn prefix<'a>(state: &mut [u32; 8], blocks: &'a [[u8; 64]]) -> &'a [[u8; 64]] {
+pub(crate) fn prefix<'a>(state: &mut [u32; 8], blocks: &'a [[u8; 64]]) -> &'a [[u8; 64]] {
     if FORCE_SOFT || blocks.len() < 8 || !available::get() || dedicated::get() {
         return blocks;
     }
@@ -77,7 +77,7 @@ fn expand<const I: usize>(
     }
     let wk = _mm256_add_epi32(w[I % 16], _mm256_set1_epi32(super::K[I] as i32));
     // SAFETY: the row and vector have the same size and x86 lane order.
-    (w, unsafe { core::mem::transmute(wk) })
+    (w, unsafe { core::mem::transmute::<__m256i, [u32; 8]>(wk) })
 }
 
 #[target_feature(enable = "avx512f,avx512bw,avx512vl,avx2,bmi2")]
@@ -133,7 +133,7 @@ cpufeatures::new!(hardware_backend, "sha", "ssse3", "sse4.1");
 #[allow(unexpected_cfgs)]
 const FORCE_SOFT: bool = cfg!(any(sha2_backend = "soft", sha2_256_backend = "soft"));
 
-pub(super) fn remainder(state: &mut [u32; 8], blocks: &[[u8; 64]]) {
+pub(crate) fn remainder(state: &mut [u32; 8], blocks: &[[u8; 64]]) {
     if FORCE_SOFT {
         scalar(state, blocks);
     } else if hardware_backend::get() {

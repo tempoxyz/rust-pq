@@ -18,8 +18,7 @@ theorem absorb_spec (s : ShakeAbsRust.shake256.Sponge) (data : Slice U8) (rate :
 theorem finish_spec (s : ShakeAbsRust.shake256.Sponge) (out : Slice U8) (rate : s.pos.val<136) :
     ShakeAbsRust.shake256.Sponge.finish s out ⦃ r => bytes r.val =
       Spec.Keccak.squeeze (Spec.Keccak.finalize (view s)) 0 out.length ⦄ := by
-  rw [finish_eq]
-  exact Keccak.finish_spec (asScalar s) out rate
+  exact finish_view_spec s out rate
 end slhdsa.PlatformShake
 
 open Lean Elab Command in

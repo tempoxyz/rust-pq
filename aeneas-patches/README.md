@@ -40,6 +40,12 @@ upstream commits, dropped once upstreamed, or cherry-picked cleanly:
    `ChunksExactMut::into_remainder`, `IntoIterator` for `&mut [T]`, `&Vec<T>`,
    and `&mut Vec<T>`, and `DoubleEndedIterator` for `RangeInclusive`,
    `slice::Iter`, `Chunks`, and `ChunksExact`.
+9. `0009-fix-lean-rename-locals-that-shadow-a-type-namespace.patch` —
+   Lean-only renaming of a local variable whose name equals the leading
+   namespace of an extracted type (`src/extract/ExtractBase.ml`). A Rust
+   parameter `family: HashFamily` in the `family` module otherwise shadows that
+   namespace, and `family.HashFamily.Sha2` stops elaborating; the local becomes
+   `family1`.
 
 ### Remaining Aeneas trait-level boundary
 
@@ -88,3 +94,6 @@ rm -f ../../aeneas-patches/[0-9][0-9][0-9][0-9]-*.patch
 git format-patch --no-signature --zero-commit -N \
   -o ../../aeneas-patches <new-rev>..HEAD
 ```
+- `0010-feat-std-zeroize.patch`: models `zeroize::{Zeroize, ZeroizeOnDrop, DefaultIsZeroes}` and `[Z; N]` / `[Z]` `zeroize` natively in `Aeneas.Std.Zeroize` so `SigningKey::drop` translates with zero external files or axioms.
+- `0011-feat-std-ctutils.patch`: models `ctutils::{Choice, CtEq, CtEqSlice}` (`[u8]::ct_eq` and `Choice::to_bool`) natively in `Aeneas.Std.Ctutils` so constant-time byte comparisons translate cleanly without hand-rolled loops or external files.
+- `0012-feat-std-option-expect-mut.patch`: dispatches `Option<&mut T>::expect` and `Option<&mut T>::unwrap` to `core.option.Option.expect_mut` / `unwrap_mut` (returning `T × (T → Option T)`) so mutable `slice.get_mut(...).expect(...)` translates natively without silent `if let Some` fallbacks.

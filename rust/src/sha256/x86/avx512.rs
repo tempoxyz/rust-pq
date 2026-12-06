@@ -136,10 +136,19 @@ pub(super) fn chains<const N: usize>(
         let fixed4 = _mm512_and_si512(words[4], _mm512_set1_epi32(0xffff0000u32 as i32));
         let half = _mm512_set1_epi32(0xffff);
         // W0..W3 hold the unchanged prefix. The first four rounds depend only on it.
-        let mut prefix = initial;
-        for i in 0..4 {
-            prefix = round(prefix, words[i], super::super::K[i]);
-        }
+        let prefix = round(
+            round(
+                round(
+                    round(initial, words[0], super::super::K[0]),
+                    words[1],
+                    super::super::K[1],
+                ),
+                words[2],
+                super::super::K[2],
+            ),
+            words[3],
+            super::super::K[3],
+        );
         loop {
             words = chain_address(words, fixed4, counter, half);
             let hash: [__m512i; 8] = compression!(initial, prefix, words);
@@ -302,10 +311,11 @@ pub(super) fn fors_leaves<const N: usize>(
     let state = state.map(|x| _mm512_set1_epi32(x as i32));
     let change = _mm512_set1_epi32(((adrs.typ as u8 ^ FORS_PRF as u8) as i32) << 16);
     // The address type first changes word two. Both hashes share the first two rounds.
-    let mut prefix = state;
-    for i in 0..2 {
-        prefix = round(prefix, base[i], super::super::K[i]);
-    }
+    let prefix = round(
+        round(state, base[0], super::super::K[0]),
+        base[1],
+        super::super::K[1],
+    );
     let prefix_prf = round(
         round(prefix, base[2], super::super::K[2]),
         base[3],
@@ -364,10 +374,19 @@ pub(super) fn fors_parents<const N: usize>(
         ))
     });
     let state = state.map(|x| _mm512_set1_epi32(x as i32));
-    let mut prefix = state;
-    for i in 0..4 {
-        prefix = round(prefix, base[i], super::super::K[i]);
-    }
+    let prefix = round(
+        round(
+            round(
+                round(state, base[0], super::super::K[0]),
+                base[1],
+                super::super::K[1],
+            ),
+            base[2],
+            super::super::K[2],
+        ),
+        base[3],
+        super::super::K[3],
+    );
     let lanes = _mm512_set_epi32(15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0);
     let children = _mm512_slli_epi32::<3>(lanes);
     let swap = _mm512_broadcast_i32x4(_mm_set_epi32(
@@ -420,10 +439,19 @@ pub(super) fn key_digests<const N: usize, const L: usize>(
                 swap,
             )
         });
-        let mut prefix = state;
-        for i in 0..4 {
-            prefix = round(prefix, words[i], super::super::K[i]);
-        }
+        let prefix = round(
+            round(
+                round(
+                    round(state, words[0], super::super::K[0]),
+                    words[1],
+                    super::super::K[1],
+                ),
+                words[2],
+                super::super::K[2],
+            ),
+            words[3],
+            super::super::K[3],
+        );
         state = compress(state, prefix, words);
     }
     write_words(&state, out);
@@ -449,10 +477,11 @@ pub(super) fn wots_endpoints<const N: usize, const L: usize>(
     let half = _mm512_set1_epi32(0xffff);
     let change = _mm512_set1_epi32(((WOTS_HASH ^ WOTS_PRF) << 16) as i32);
     let len = 2 * N + crate::params::LEN2;
-    let mut first_two = initial;
-    for i in 0..2 {
-        first_two = round(first_two, base[i], super::super::K[i]);
-    }
+    let first_two = round(
+        round(initial, base[0], super::super::K[0]),
+        base[1],
+        super::super::K[1],
+    );
     // At most one key boundary falls in a group of 16 consecutive chains.
     // Crossed lanes advance the keypair word and restart the chain word.
     for at in (0..len * out.len()).step_by(16) {
@@ -542,10 +571,19 @@ pub(super) fn recover<const N: usize>(
         ))
     });
     let initial = state.map(|x| _mm512_set1_epi32(x as i32));
-    let mut prefix = initial;
-    for i in 0..4 {
-        prefix = round(prefix, w[i], super::super::K[i]);
-    }
+    let prefix = round(
+        round(
+            round(
+                round(initial, w[0], super::super::K[0]),
+                w[1],
+                super::super::K[1],
+            ),
+            w[2],
+            super::super::K[2],
+        ),
+        w[3],
+        super::super::K[3],
+    );
     let half = _mm512_set1_epi32(0xffff);
     let swap = _mm512_broadcast_i32x4(_mm_set_epi32(
         0x0c0d0e0f, 0x08090a0b, 0x04050607, 0x00010203,
@@ -576,18 +614,19 @@ pub(super) fn recover<const N: usize>(
                 _mm512_loadu_si512(starts.as_ptr().cast())
             });
             let off = _mm512_mullo_epi32(idx, _mm512_set1_epi32(N as i32));
-            for j in 0..N / 4 {
+            let mut off_j = 0usize;
+            for slot in &mut hash[..N / 4] {
                 // Only newly assigned lanes read a signature element.
                 let input = unsafe {
                     _mm512_mask_i32gather_epi32::<1>(
                         _mm512_setzero_si512(),
                         assigned,
                         off,
-                        sig.as_ptr().add(4 * j).cast(),
+                        sig.as_ptr().add(off_j).cast(),
                     )
                 };
-                hash[j] =
-                    _mm512_mask_mov_epi32(hash[j], assigned, _mm512_shuffle_epi8(input, swap));
+                *slot = _mm512_mask_mov_epi32(*slot, assigned, _mm512_shuffle_epi8(input, swap));
+                off_j += 4;
             }
             w[4] = _mm512_slli_epi32::<16>(idx);
         }
@@ -633,6 +672,7 @@ fn write_words<const N: usize>(state: &[__m512i; 8], out: &mut [[u8; N]]) {
         let rows = transpose_rows(a, b, c, d);
         let width = (N - offset).min(16);
         let mut j = 0;
+        #[allow(clippy::explicit_counter_loop, reason = "Aeneas cannot chain IterMut with Iterator::enumerate (aeneas-patches/README.md)")]
         for row in out.iter_mut() {
             row[offset..offset + width].copy_from_slice(&rows[j % 4][j / 4][..width]);
             j += 1;

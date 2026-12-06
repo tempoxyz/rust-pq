@@ -33,9 +33,12 @@ theorem hw_compress_spec (state : Array U32 8#usize) (data : Slice U8) (off : Us
     rw [a_post]
     have hv : (Array.from_slice (Array.repeat 64#usize 0#u8) s1).val = s1.val :=
       Array.from_slice_val _ _ (by scalar_tac)
-    simp only [to_slice_mut_back_post, s2_post, hv, s1_post, i_post, List.slice]
+    simp only [to_slice_mut_back_post, s2_post, hv, s1_post, i3_post, List.slice]
     simp
-  · simp
+  · -- Without the instructions the bounds assertion holds trivially and the answer is `none`.
+    rename_i hnw
+    step*
+    all_goals simp_all
 
 @[step]
 theorem compress_spec (state : Array U32 8#usize) (data : Slice U8) (off : Usize)

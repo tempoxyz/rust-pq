@@ -47,19 +47,19 @@ private theorem node_by_flag (available : Usize → Result Bool) (fast : FastNod
   simp only [detect, bind_ok]
   cases flag
   · change _ = slhdsa.shake.xmss.xmss_node sk i z seed (toSlhAdrs a)
-    conv_rhs => rw [slhdsa.shake.xmss.xmss_node.eq_def]
+    conv_rhs => unfold slhdsa.shake.xmss.xmss_node; rw [slhdsa.xmss.xmss_node_with.eq_def]
     by_cases zero : z = 0#u32
     · simp only [zero, ↓reduceIte, Bool.false_eq_true, hleaf, address.Adrs.with_type,
         address.Adrs.with_keypair, slhdsa.address.Adrs.with_type, slhdsa.address.Adrs.with_keypair,
-        address.WOTS_HASH, slhdsa.address.WOTS_HASH, bind_ok]
+        address.WOTS_HASH, slhdsa.address.WOTS_HASH, slhdsa.family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN, slhdsa.family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.wots_pk_gen, bind_ok]
     · have hz : 1 ≤ z.val := by scalar_tac
       obtain ⟨next, sub, hn⟩ := spec_imp_exists (U32.sub_spec (x:=z) (y:=1#u32) hz)
       simp only [zero, ↓reduceIte, Bool.false_eq_true, sub, bind_ok,
         address.Adrs.with_type, address.Adrs.with_word2, address.Adrs.with_word3,
         slhdsa.address.Adrs.with_type, slhdsa.address.Adrs.with_word2, slhdsa.address.Adrs.with_word3,
-        address.TREE, slhdsa.address.TREE]
+        address.TREE, slhdsa.address.TREE, slhdsa.family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN, slhdsa.family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.thash_pair]
       have subtree (idx : U32) := node_by_flag available fast leaf false detect hfast hleaf sk idx next seed a
-      simp only [subtree]
+      simp only [subtree, slhdsa.shake.xmss.xmss_node]
       rfl
   · exact hfast rfl sk i z seed a
 termination_by z.val

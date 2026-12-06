@@ -78,7 +78,7 @@ theorem endpoint_chain_fips (P : Spec.Params) [Fact (P.family = .sha2)] (N : Usi
     (hm : ∀ j, (m j).length = P.n) (seed : ∀ j, stateWords (laneState iv j) = seedState P.n pk)
     (messageOK : ∀ j k, k < 16 → base.val[k]! j = word (template (A j) (m j)) (4*k))
     (prefixOK : Trace pre (fun j => schedule (Leaf.blockOf (chainWords base j))) (laneState iv) 4) :
-    WotsRust.sha256.x86.avx512.wots_endpoints_loop1_loop0 N ⟨0#i32,15#i32⟩ iv (fun _ => 0xffff) base initial pre ⦃ out =>
+    WotsRust.sha256.x86.avx512.wots_endpoints_loop0_loop0 N ⟨0#i32,15#i32⟩ iv (fun _ => 0xffff) base initial pre ⦃ out =>
       ∀ j, (ser (stateWords (laneState out j))).take P.n =
         Spec.chain P ((ser (stateWords (laneState initial j))).take P.n) 0 15 pk (A j) ⦄ := by
   apply WP.spec_mono (chain_spec N iv pre initial base (width ▸ shape) prefixOK)

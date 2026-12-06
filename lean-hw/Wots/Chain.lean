@@ -75,12 +75,12 @@ lane, from arbitrary starting digest words and a matching four-round prefix. -/
 theorem chain_spec (N : Usize) (iv pre initial : Hash) (base : Words)
     (shape : N.val=16 ∨ N.val=24 ∨ N.val=32)
     (prefixOK : Trace pre (fun j => schedule (Leaf.blockOf (chainWords base j))) (laneState iv) 4) :
-    wots_endpoints_loop1_loop0 N ⟨0#i32,15#i32⟩ iv (fun _ => 0xffff) base initial pre ⦃ out =>
+    wots_endpoints_loop0_loop0 N ⟨0#i32,15#i32⟩ iv (fun _ => 0xffff) base initial pre ⦃ out =>
       ∀ j, stateWords (laneState out j) = chainState (stateWords (laneState iv j)) (chainWords base j)
         (stateWords (laneState initial j)) N.val 15 ⦄ := by
   let holds := fun (h : Hash) k => ∀ j, stateWords (laneState h j) =
     chainState (stateWords (laneState iv j)) (chainWords base j) (stateWords (laneState initial j)) N.val k
-  unfold wots_endpoints_loop1_loop0
+  unfold wots_endpoints_loop0_loop0
   apply loop.spec_decr_nat (measure := fun p : core.ops.range.Range I32 × Words × Hash => 15-p.1.start.val.toNat)
     (inv := fun p => ∃ k ≤ 15, p.1 = ⟨counter k,15#i32⟩ ∧ Ready base p.2.1 N.val ∧ holds p.2.2 k)
   · rintro ⟨it,w,h⟩ ⟨k,hk,rfl,ready,old⟩

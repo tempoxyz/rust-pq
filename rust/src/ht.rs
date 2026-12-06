@@ -2,16 +2,23 @@
 
 use alloc::vec::Vec;
 use crate::address::Adrs;
-use super::hash::Seed;
+use crate::family::{Sha2, XmssOps};
+use crate::hash::Seed;
 use crate::params::Params;
-use super::xmss::{xmss_pk_from_sig, xmss_sign};
 
-/// Algorithm 12, `ht_sign`.
-pub fn ht_sign<const N: usize>(
+/// Generic Algorithm 12, `ht_sign`, for hash family `F`.
+///
+/// # Panics
+///
+/// Only if `p` is not one of the FIPS 205 parameter sets: an index
+/// bound stated in an `expect` would fail. The Lean proofs show it
+/// holds for every set.
+#[must_use]
+pub(crate) fn ht_sign_with<F: XmssOps<N>, const N: usize>(
     p: &Params,
     m: &[u8; N],
     sk_seed: &[u8; N],
-    seed: &Seed<N>,
+    seed: &F::Seed,
     idx_tree: u64,
     idx_leaf: u32,
 ) -> Vec<u8> {
@@ -22,10 +29,10 @@ pub fn ht_sign<const N: usize>(
     let mut j: u32 = 0;
     while j < p.d {
         let adrs = Adrs::new().with_layer(j).with_tree(tree);
-        let s = xmss_sign::<N>(p, &root, sk_seed, leaf, seed, adrs);
-        root = next_message(p, j, leaf, &s, &root, seed, adrs);
+        let s = F::xmss_sign(p, &root, sk_seed, leaf, seed, adrs);
+        root = next_message_with::<F, N>(p, j, leaf, &s, &root, seed, adrs);
         sig.extend_from_slice(&s);
-        leaf = (tree & ((1u64 << p.hp) - 1)) as u32;
+        leaf = u32::try_from(tree & ((1u64 << p.hp) - 1)).expect("the leaf index is below 2^hp <= 2^9");
         tree >>= p.hp;
         j += 1;
     }
@@ -33,22 +40,35 @@ pub fn ht_sign<const N: usize>(
 }
 
 // The next layer signs this root. The final layer has no successor.
-fn next_message<const N: usize>(
-    p: &Params, j: u32, leaf: u32, sig: &[u8], message: &[u8; N], seed: &Seed<N>, adrs: Adrs,
+fn next_message_with<F: XmssOps<N>, const N: usize>(
+    p: &Params,
+    j: u32,
+    leaf: u32,
+    sig: &[u8],
+    message: &[u8; N],
+    seed: &F::Seed,
+    adrs: Adrs,
 ) -> [u8; N] {
     if j + 1 < p.d {
-        xmss_pk_from_sig(p, leaf, sig, message, seed, adrs)
+        F::xmss_pk_from_sig(p, leaf, sig, message, seed, adrs)
     } else {
         *message
     }
 }
 
-/// Algorithm 13, `ht_verify`. `sig` holds `d` XMSS signatures.
-pub fn ht_verify<const N: usize>(
+/// Generic Algorithm 13, `ht_verify`, for hash family `F`.
+///
+/// # Panics
+///
+/// Only if `p` is not one of the FIPS 205 parameter sets: an index
+/// bound stated in an `expect` would fail. The Lean proofs show it
+/// holds for every set.
+#[must_use]
+pub(crate) fn ht_verify_with<F: XmssOps<N>, const N: usize>(
     p: &Params,
     m: &[u8; N],
     sig: &[u8],
-    seed: &Seed<N>,
+    seed: &F::Seed,
     idx_tree: u64,
     idx_leaf: u32,
     pk_root: &[u8; N],
@@ -60,11 +80,53 @@ pub fn ht_verify<const N: usize>(
     let mut j: u32 = 0;
     while j < p.d {
         let adrs = Adrs::new().with_layer(j).with_tree(tree);
-        let off = j as usize * xs;
-        node = xmss_pk_from_sig::<N>(p, leaf, &sig[off..off + xs], &node, seed, adrs);
-        leaf = (tree & ((1u64 << p.hp) - 1)) as u32;
+        let off = (j as usize) * xs;
+        let Some(layer) = sig.get(off..off + xs) else {
+            return false;
+        };
+        node = F::xmss_pk_from_sig(p, leaf, layer, &node, seed, adrs);
+        leaf = u32::try_from(tree & ((1u64 << p.hp) - 1)).expect("the leaf index is below 2^hp <= 2^9");
         tree >>= p.hp;
         j += 1;
     }
     node == *pk_root
+}
+
+/// Algorithm 12, `ht_sign`.
+///
+/// # Panics
+///
+/// Only if `p` is not one of the FIPS 205 parameter sets: an index
+/// bound stated in an `expect` would fail. The Lean proofs show it
+/// holds for every set.
+#[must_use]
+pub fn ht_sign<const N: usize>(
+    p: &Params,
+    m: &[u8; N],
+    sk_seed: &[u8; N],
+    seed: &Seed<N>,
+    idx_tree: u64,
+    idx_leaf: u32,
+) -> Vec<u8> {
+    ht_sign_with::<Sha2, N>(p, m, sk_seed, seed, idx_tree, idx_leaf)
+}
+
+/// Algorithm 13, `ht_verify`. `sig` holds `d` XMSS signatures.
+///
+/// # Panics
+///
+/// Only if `p` is not one of the FIPS 205 parameter sets: an index
+/// bound stated in an `expect` would fail. The Lean proofs show it
+/// holds for every set.
+#[must_use]
+pub fn ht_verify<const N: usize>(
+    p: &Params,
+    m: &[u8; N],
+    sig: &[u8],
+    seed: &Seed<N>,
+    idx_tree: u64,
+    idx_leaf: u32,
+    pk_root: &[u8; N],
+) -> bool {
+    ht_verify_with::<Sha2, N>(p, m, sig, seed, idx_tree, idx_leaf, pk_root)
 }

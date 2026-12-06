@@ -8,6 +8,7 @@ import tempfile
 
 facade = runpy.run_path(str(Path(__file__).with_name("check-platform-facade.py")))
 ROOT, LEAN, run = facade["ROOT"], facade["LEAN"], facade["run"]
+pins = runpy.run_path(str(Path(__file__).with_name("pins.py")))
 
 SEG_ROOTS = (
     "crate::shake::hash::prf_msg_ctx",
@@ -124,10 +125,9 @@ def check_target(scratch: Path, target: str) -> None:
     funs = (package / "Funs.lean").read_text()
     funs = funs.replace("public import Seg.Types", "public import Shakeopt.Seg.Types")
     funs = funs.replace("public import Seg.FunsExternal", "public import Shakeopt.Seg.FunsExternal")
-    if funs != (LEAN / "Shakeopt/Seg/Funs.lean").read_text():
-        raise ValueError(f"segmented SHAKE functions differ on {target}")
-    if shared_types((package / "Types.lean").read_text()) != (LEAN / "Shakeopt/Seg/Types.lean").read_text():
-        raise ValueError(f"segmented SHAKE types differ on {target}")
+    pins["pin"](funs, LEAN / "Shakeopt/Seg/Funs.lean", f"segmented SHAKE functions on {target}")
+    pins["pin"](shared_types((package / "Types.lean").read_text()), LEAN / "Shakeopt/Seg/Types.lean",
+                f"segmented SHAKE types on {target}")
     ext_types = set(
         re.findall(r"^axiom ([^ :\n]+)", (package / "TypesExternal_Template.lean").read_text(), re.MULTILINE)
     )

@@ -26,13 +26,16 @@ def htBody {N : Std.Usize} (p : params.Params) (sigHt : Slice Std.U8) (seed : St
     let adrs ← address.Adrs.with_tree a1 tree
     let s ← shake.xmss.xmss_sign p node (zeroN N) leaf seed adrs
     let s1 := chunk sigHt acc.length s.length
-    let root1 ← shake.ht.next_message p j leaf s1 node seed adrs
+    let root1 ← ht.next_message_with (family.Shake.Insts.SlhdsaFamilyXmssOpsArrayU8NN N) p j leaf s1 node seed adrs
     let s2 := alloc.vec.Vec.deref s
     let acc1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 acc s2
     let i ← 1#u64 <<< p.hp
     let i1 ← i - 1#u64
     let i2 ← lift (tree &&& i1)
-    let leaf1 ← lift (UScalar.cast .U32 i2)
+    let r ← core.convert.num.TryFromU32U64.try_from i2
+    let leaf1 ←
+      core.result.Result.expect core.num.error.DebugTryFromIntError r (toStr
+        "the leaf index is below 2^hp <= 2^9")
     let tree1 ← tree >>> p.hp
     let j1 ← j + 1#u32
     ok (cont (acc1, root1, tree1, leaf1, j1))
@@ -58,9 +61,9 @@ def signInternal (N : Std.Usize) (p : params.Params) (pk : Slice Std.U8) (m : Sl
   let r ← slhdsa.util.block N sig 0#usize
   let digest ← shake.hash.h_msg p r pk_seed pk_root m
   let s := alloc.vec.Vec.deref digest
-  let idx_tree ← shake.slh.digest_tree p s
+  let idx_tree ← slh.digest_tree p s
   let s1 := alloc.vec.Vec.deref digest
-  let idx_leaf ← shake.slh.digest_leaf p s1
+  let idx_leaf ← slh.digest_leaf p s1
   let a ← address.Adrs.new
   let a1 ← address.Adrs.with_tree a idx_tree
   let a2 ← address.Adrs.with_type a1 address.FORS_TREE
@@ -89,7 +92,7 @@ def sign (N : Std.Usize) (p : params.Params) (pk : Slice Std.U8) (m ctx sig : Sl
   if i > 255#usize
   then ok ()
   else
-    let mp ← shake.slh.with_context m ctx
+    let mp ← slh.with_context m ctx
     let s := alloc.vec.Vec.deref mp
     signInternal N p pk s sig
 
@@ -109,13 +112,14 @@ open Ct.Sign (chunk_eq hp_le skOf_len pk_len skOf_val sk_block_sim len_gt md_len
 theorem ht_sign_loop_post {N : Usize} (p : slhdsa.params.Params) (sk : Std.Array U8 N)
     (seed : Std.Array U8 N) (sig : alloc.vec.Vec U8) (root : Std.Array U8 N) (tree : U64)
     (leaf j : U32) (b : alloc.vec.Vec U8) (t : Trace)
-    (h : (shake.ht.ht_sign_loop p sk seed sig root tree leaf j).run = .ok (b, t)) :
+    (h : (ht.ht_sign_with_loop (family.Shake.Insts.SlhdsaFamilyXmssOpsArrayU8NN N) p sk seed sig root tree leaf j).run = .ok (b, t)) :
     ∃ rest, b.val = sig.val ++ rest := by
-  unfold shake.ht.ht_sign_loop at h
+  unfold ht.ht_sign_with_loop at h
   refine loop_post (P := fun (x : alloc.vec.Vec U8 × Std.Array U8 N × U64 × U32 × U32)
     (b : alloc.vec.Vec U8) => ∃ rest, b.val = x.1.val ++ rest) ?_ _ b t h
   rintro ⟨sig, root, tree, leaf, j⟩ c t₁ h
-  unfold shake.ht.ht_sign_loop.body at h
+  unfold ht.ht_sign_with_loop.body at h
+  dsimp only [family.Shake.Insts.SlhdsaFamilyXmssOpsArrayU8NN, family.Shake.Insts.SlhdsaFamilyXmssOpsArrayU8NN.xmss_sign, family.Shake.Insts.SlhdsaFamilyXmssOpsArrayU8NN.xmss_pk_from_sig] at h
   rw [Leak.cond_eq_ok] at h
   obtain ⟨t', -, h⟩ := h
   split at h
@@ -126,6 +130,8 @@ theorem ht_sign_loop_post {N : Usize} (p : slhdsa.params.Params) (sk : Std.Array
     inv h => sig1 hsig1
     inv h => i hi
     inv h => i1 hi1
+    inv h => r hr1
+    inv h => l hl1
     inv h => tree1 htree1
     inv h => j1 hj1
     obtain ⟨rfl, -⟩ := Leak.pure_eq_ok.mp h
@@ -150,14 +156,14 @@ theorem ht_sign_loop_sim {N : Usize} (p : slhdsa.params.Params) (hp : slhdsa.PN 
     (sk : Std.Array U8 N) (seed : Std.Array U8 N)
     (final : alloc.vec.Vec U8) :
     ∀ sig root tree leaf j t,
-      (shake.ht.ht_sign_loop p sk seed sig root tree leaf j).run = .ok (final, t) →
+      (ht.ht_sign_with_loop (family.Shake.Insts.SlhdsaFamilyXmssOpsArrayU8NN N) p sk seed sig root tree leaf j).run = .ok (final, t) →
       ∀ acc, acc.length = sig.length → leaf.val < 2 ^ p.hp.val →
       ∃ b', (Leak.loop (fun (q : alloc.vec.Vec U8 × Std.Array U8 N × U64 × U32 × U32) =>
           match q with
           | (acc, node, tree, leaf, j) => htBody p final.deref seed acc node tree leaf j)
           (acc, root, tree, leaf, j)).run = .ok (b', t) ∧ b'.length = final.length := by
   intro sig root tree leaf j t h acc hacc hl
-  unfold shake.ht.ht_sign_loop at h
+  unfold ht.ht_sign_with_loop at h
   have := loop_sim (body' := fun (q : alloc.vec.Vec U8 × Std.Array U8 N × U64 × U32 × U32) =>
           match q with
           | (acc, node, tree, leaf, j) => htBody p final.deref seed acc node tree leaf j)
@@ -169,7 +175,8 @@ theorem ht_sign_loop_sim {N : Usize} (p : slhdsa.params.Params) (hp : slhdsa.PN 
   simp only [Prod.mk.injEq] at heq hlen hl
   obtain ⟨rfl, rfl, rfl, rfl⟩ := heq
   simp only at hb ⊢
-  unfold shake.ht.ht_sign_loop.body at hb
+  unfold ht.ht_sign_with_loop.body at hb
+  dsimp only [family.Shake.Insts.SlhdsaFamilyXmssOpsArrayU8NN, family.Shake.Insts.SlhdsaFamilyXmssOpsArrayU8NN.xmss_sign, family.Shake.Insts.SlhdsaFamilyXmssOpsArrayU8NN.xmss_pk_from_sig] at hb
   unfold htBody
   rw [Leak.cond_eq_ok] at hb
   obtain ⟨t', rfl, hb⟩ := hb
@@ -182,12 +189,14 @@ theorem ht_sign_loop_sim {N : Usize} (p : slhdsa.params.Params) (hp : slhdsa.PN 
     inv hb => sig1 hsig1
     inv hb => i hi
     inv hb => i1 hi1
+    inv hb => r hr1
+    inv hb => l hl1
     inv hb => tree1 htree1
     inv hb => j1 hj1
     obtain ⟨rfl, rfl⟩ := Leak.pure_eq_ok.mp hb
     obtain ⟨t₂, hrest⟩ := hcont _ rfl
     obtain ⟨rest, hfinal⟩ := ht_sign_loop_post p sk seed _ _ _ _ _ _ _
-      (by unfold shake.ht.ht_sign_loop; exact hrest)
+      (by unfold ht.ht_sign_with_loop; exact hrest)
     have hsig1v := (SignFacts.extend_run hsig1).1
     obtain ⟨s', hs', hss', -⟩ := SignFacts.sim_of_spec
       (Ct.Shake.xmss_sign p root sk (zeroN N) leaf seed seed _) hs
@@ -202,15 +211,16 @@ theorem ht_sign_loop_sim {N : Usize} (p : slhdsa.params.Params) (hp : slhdsa.PN 
       simp [alloc.vec.Vec.deref, hfinal, hsig1v]
     obtain ⟨acc1, hacc1, hacc1v⟩ := SignFacts.extend_sim hsig1 hlen
       (show s.deref.length = s'.deref.length by simp [alloc.vec.Vec.deref, hss'])
-    refine ⟨.cont (acc1, root1, tree1, UScalar.cast UScalarTy.U32 (tree &&& i1), j1), ?_, ?_⟩
+    refine ⟨.cont (acc1, root1, tree1, l, j1), ?_, ?_⟩
     · rw [Leak.cond_eq_ok]
       refine ⟨_, rfl, ?_⟩
       rw [ite_eq_left_of_eq_true _ _ (eq_true hj)]
-      simp only [Leak.run_bind, hs', hch, hr, hacc1, hi, hi1, htree1, hj1, bind_ok, Leak.run_pure]
+      simp only [Leak.run_bind, hs', hch, hr, hacc1, hi, hi1, hr1, hl1, htree1, hj1, bind_ok,
+        Leak.run_pure, Leak.pure_bind]
     · refine ⟨?_, rfl, ?_⟩
       · simp [alloc.vec.Vec.length, hacc1v, hsig1v, hlen, alloc.vec.Vec.deref, hss']
-      · exact SignFacts.leaf_bound p (hp_le hp) tree i i1 (Leak.prim_eq_ok.mp hi).1
-          (Leak.prim_eq_ok.mp hi1).1
+      · exact SignFacts.leaf_bound' p (hp_le hp) tree i i1 r (Leak.prim_eq_ok.mp hi).1
+          (Leak.prim_eq_ok.mp hi1).1 (Leak.prim_eq_ok.mp hr1).1 l (Leak.prim_eq_ok.mp hl1).1
   · rename_i hj
     obtain ⟨rfl, rfl⟩ := Leak.pure_eq_ok.mp hb
     refine ⟨.done acc, ?_, ?_⟩
@@ -232,9 +242,9 @@ private theorem digest_facts {N : Usize} (p : slhdsa.params.Params)
 
 theorem leaf_lt (p : slhdsa.params.Params) (hv : (slhdsa.paramsS p).Valid) {d : Slice U8}
     {l : U32} {t : Trace} (hd : d.length = p.m.val)
-    (h : (shake.slh.digest_leaf p d).run = .ok (l, t)) : l.val < 2 ^ p.hp.val :=
-  (SignFacts.spec_of_run (slhdsa_leak.shake.slh.digest_leaf.erase_eq p d)
-    (slhdsa.Shake.digest_leaf_spec p d hv hd) h).2
+    (h : (slh.digest_leaf p d).run = .ok (l, t)) : l.val < 2 ^ p.hp.val :=
+  (SignFacts.spec_of_run (slhdsa_leak.slh.digest_leaf.erase_eq p d)
+    (slhdsa.digest_leaf_spec p d hv hd) h).2
 
 /-- **Signing, `slh_sign_internal`.** -/
 theorem sign_internal {N : Usize} (p : slhdsa.params.Params) (hp : slhdsa.PN p N)
@@ -243,7 +253,11 @@ theorem sign_internal {N : Usize} (p : slhdsa.params.Params) (hp : slhdsa.PN p N
     (sig : alloc.vec.Vec U8) (t : Trace)
     (h : (shake.slh.slh_sign_internal p m sk addrnd).run = .ok (sig, t)) :
     (signInternal N p pk m sig.deref).run = .ok ((), t) := by
-  unfold shake.slh.slh_sign_internal at h
+  unfold shake.slh.slh_sign_internal slh.slh_sign_internal_with at h
+  dsimp only [family.Shake.Insts.SlhdsaFamilyHtOpsArrayU8NN, family.Shake.Insts.SlhdsaFamilyHtOpsArrayU8NN.ht_sign,
+    family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN, family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.prf_msg,
+    family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.h_msg, family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.seed_ctx,
+    family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.fors_sign, family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.fors_pk_from_sig] at h
   simp only [address.Adrs.new, address.Adrs.with_tree, address.Adrs.with_type,
     address.Adrs.with_keypair, Leak.pure_bind] at h
   inv h => sk_seed h1
@@ -348,7 +362,8 @@ theorem slh_sign {N : Usize} (p : slhdsa.params.Params) (hp : slhdsa.PN p N)
     (sig : alloc.vec.Vec U8) (t : Trace)
     (h : (shake.slh.slh_sign p m ctx sk addrnd).run = .ok (some sig, t)) :
     (ShakeSim.sign N p pk m ctx sig.deref).run = .ok ((), t) := by
-  unfold shake.slh.slh_sign at h
+  unfold shake.slh.slh_sign slh.slh_sign_with at h
+  dsimp only [family.Shake.Insts.SlhdsaFamilySlhInternalOps, family.Shake.Insts.SlhdsaFamilySlhInternalOps.slh_sign_internal] at h
   rw [Leak.cond_eq_ok] at h
   obtain ⟨t', rfl, h⟩ := h
   split at h
@@ -372,7 +387,8 @@ theorem slh_sign_long_ctx {N : Usize} (p : slhdsa.params.Params) (m ctx sk : Sli
     (addrnd : Std.Array U8 N) (hc : 255 < ctx.length) :
     (shake.slh.slh_sign p m ctx sk addrnd).run = .ok (none, [.branch true]) := by
   have hc' : Slice.len ctx > 255#usize := len_gt.mpr hc
-  unfold shake.slh.slh_sign
+  unfold shake.slh.slh_sign slh.slh_sign_with
+  dsimp only [family.Shake.Insts.SlhdsaFamilySlhInternalOps, family.Shake.Insts.SlhdsaFamilySlhInternalOps.slh_sign_internal]
   rw [Leak.cond_eq_ok]
   exact ⟨[], by simp [hc'], by rw [ite_eq_left_of_eq_true _ _ (eq_true hc')]; rfl⟩
 

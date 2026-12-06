@@ -9,7 +9,7 @@ def outputKey (indices : LaneArray) (j : Fin 16) :=
 private theorem retire_step {N : Usize} (indices : LaneArray) (values : Staged N) (out : Buffers) (mask : U16)
     (nz : mask.bv ≠ 0) (width : N.val ≤ 32)
     (valid : ∀ j : Fin 16, enabled mask j = true → outputKey indices j < out.length) :
-    recover_loop5_loop3.body indices values out mask ⦃ flow => ∃ buf rest, ∃ lane : Fin 16,
+    recover_loop4_loop3.body indices values out mask ⦃ flow => ∃ buf rest, ∃ lane : Fin 16,
       flow = cont (buf,rest) ∧ lane.val = mask.bv.ctz.toNat ∧ rest.val < mask.val ∧
       (∀ j, enabled rest j = (enabled mask j && decide (j ≠ lane))) ∧
       piece out buf (outputKey indices lane) 22 values.val[lane.val]!.val ⦄ := by
@@ -21,7 +21,7 @@ private theorem retire_step {N : Usize} (indices : LaneArray) (values : Staged N
   have range := valid lane bit
   have nn : mask ≠ 0#u16 := by rintro rfl; exact nz rfl
   have positive : 0 < mask.val := by by_contra! h; apply nz; apply BitVec.eq_of_toNat_eq; change mask.val = 0; omega
-  unfold recover_loop5_loop3.body
+  unfold recover_loop4_loop3.body
   simp only [bne_iff_ne,if_pos nn,WotsRust.core.num.U16.trailing_zeros,ChainWriteRust.core.num.U16.trailing_zeros,
     lift,bind_ok]
   step as ⟨idx,hidx⟩
@@ -68,9 +68,9 @@ theorem retire_spec {N} (out : Buffers) (indices : LaneArray) (values : Staged N
     (width : N.val ≤ 32) (valid : ∀ j, enabled finished j = true → outputKey indices j < out.length)
     (uniqueKey : ∀ i j, enabled finished i = true → enabled finished j = true →
       outputKey indices i = outputKey indices j → i=j) :
-    recover_loop5_loop3 out indices values finished ⦃ after =>
+    recover_loop4_loop3 out indices values finished ⦃ after =>
       retired indices values out after (fun j => enabled finished j = true) ⦄ := by
-  unfold recover_loop5_loop3
+  unfold recover_loop4_loop3
   apply loop.spec_decr_nat (measure := fun p : Buffers × U16 => p.2.val)
     (inv := fun p => (∀ j, enabled p.2 j = true → enabled finished j = true) ∧
       retired indices values out p.1 (fun j => enabled finished j = true ∧ enabled p.2 j = false))
@@ -79,7 +79,7 @@ theorem retire_spec {N} (out : Buffers) (indices : LaneArray) (values : Staged N
     by_cases empty : m.bv=0
     · have eq : m=0#u16 := by apply U16.bv_eq_imp_eq; exact empty
       subst m
-      simp only [recover_loop5_loop3.body,bne_self_eq_false,ite_false,step_simps]
+      simp only [recover_loop4_loop3.body,bne_self_eq_false,ite_false,step_simps]
       simpa [enabled] using prior
     · apply WP.spec_mono (retire_step indices values buf m empty width (fun j hj => prior.1 ▸ valid _ (sub _ hj)))
       rintro flow ⟨b,rest,lane,rfl,hselected,decrease,bits,wrote⟩
@@ -111,6 +111,6 @@ theorem retire_spec {N} (out : Buffers) (indices : LaneArray) (values : Staged N
   · simp [retired]
 
 theorem retire_branch_eq {N} :
-    @recover_loop5_loop5 N = @recover_loop5_loop3 N ∧ @recover_loop5_loop9 N = @recover_loop5_loop3 N ∧
-    @recover_loop5_loop11 N = @recover_loop5_loop3 N := ⟨rfl,rfl,rfl⟩
+    @recover_loop4_loop5 N = @recover_loop4_loop3 N ∧ @recover_loop4_loop9 N = @recover_loop4_loop3 N ∧
+    @recover_loop4_loop11 N = @recover_loop4_loop3 N := ⟨rfl,rfl,rfl⟩
 end slhdsa.X86.Wots

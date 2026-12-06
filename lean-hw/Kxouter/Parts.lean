@@ -6,11 +6,32 @@ open Aeneas Aeneas.Std Result
 namespace slhdsa.PlatformShake.X86
 open Keccak (words)
 
+/-- The pinned x86 driver still indexes the round constants directly; the scalar
+permutation reads them through `u64_at` instead. -/
 theorem permuteEq : KxouterRust.shake256.permute = ShakeAbsRust.shake256.permute := by
+  have rc : KxouterRust.shake256.RC = KeccakScalarRust.shake256.RC := by
+    unfold KxouterRust.shake256.RC KeccakScalarRust.shake256.RC; rfl
+  have body : KxouterRust.shake256.permute_loop.body = KeccakScalarRust.shake256.permute_loop.body := by
+    funext state i
+    unfold KxouterRust.shake256.permute_loop.body KeccakScalarRust.shake256.permute_loop.body
+    rw [rc]
+    split
+    · have hi : i.val < 24 := by scalar_tac
+      have hrc_len : i.val < KeccakScalarRust.shake256.RC.val.length := by simp; omega
+      have hget : core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice U64) (Array.to_slice KeccakScalarRust.shake256.RC) i =
+          ok (some (KeccakScalarRust.shake256.RC.val[i.val]'hrc_len)) := by
+        simp only [core.slice.Slice.get, core.slice.index.Usize.get, Slice.getElem?_Usize_eq,
+          Array.val_to_slice, List.getElem?_eq_getElem hrc_len]
+      have hidx : Array.index_usize KeccakScalarRust.shake256.RC i =
+          ok (KeccakScalarRust.shake256.RC.val[i.val]'hrc_len) := by
+        simp only [Array.index_usize, Array.getElem?_Usize_eq, List.getElem?_eq_getElem hrc_len]
+      simp only [lift, hget, hidx, bind_ok, core.option.Option.expect, Result.ofOption]
+    · rfl
+  funext state
   unfold ShakeAbsRust.shake256.permute KxouterRust.shake256.permute KeccakScalarRust.shake256.permute
+    KeccakScalarRust.backend.shake_permute
     KxouterRust.shake256.permute_loop KeccakScalarRust.shake256.permute_loop
-    KxouterRust.shake256.permute_loop.body KeccakScalarRust.shake256.permute_loop.body
-    KxouterRust.shake256.RC KeccakScalarRust.shake256.RC
+  simp only [bind_ok, body]
   rfl
 
 theorem initialBytes (data : Slice U8) (s : KxouterRust.shake256.Sponge) (i : Usize)

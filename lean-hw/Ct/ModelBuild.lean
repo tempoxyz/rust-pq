@@ -1,3 +1,4 @@
+import Slhdsa.Types
 import Ct.Model
 import Slhdsa.FunsExternal
 
@@ -13,8 +14,10 @@ The union of two existing tables, and (since 2026-11-22) the ten SHA-512 wrapper
   `Slhdsa/FunsExternal.lean` (the single-set tree's file, unchanged); the kernel
   generic in `N` uses no other wrapper. `diff` against the single-set tree's file shows, below the
   documentation, only the added `Slice.index_mut` block and its entry in `modelConsts`;
-* `core.slice.index.Slice.index_mut`: this tree's portable `../lean/Ct/ModelBuild.lean`,
-  copied unchanged (mutable sub-slices of slices emit the range, as `Slice.index`).
+* `core.slice.index.Slice.index_mut`, `core.result.Result.expect` and
+  `core.option.Option.expect`: this tree's portable `../lean/Ct/ModelBuild.lean`, copied
+  unchanged (mutable sub-slices of slices emit the range, as `Slice.index`; an `expect` is a
+  match that panics, recorded as a branch).
 
 * the ten wrappers of `sha512::hw::arm` (new; last sections), on the same rules: `available`
   and the register-only wrappers (`add`, `ext1`, `sha512h`, `sha512h2`, `sha512su0`,
@@ -36,6 +39,8 @@ The single-set tree's description of the wrappers' events, quoted:
 | `uint32x4_t`'s `clone`                       | none                                            |
 | `massert c` (Aeneas's `assert!`)             | `branch (decide c)`                             |
 | `core.slice.index.Slice.index_mut inst s r`  | `inst`'s event on `s` (`range`/`index`)         |
+| `core.result.Result.expect inst r msg`       | `branch` (whether `r` is `Ok`)                  |
+| `core.option.Option.expect o msg`            | `branch o.isSome`                               |
 
 * `available` (`is_aarch64_feature_detected!`) emits nothing of its own. The `if` on its result
   is recorded as a branch like any other `if` of the program: whether the processor has the
@@ -150,6 +155,22 @@ abbrev core.slice.index.Slice.index_mut {T I Output : Type _}
   Leak.prim (inst.ev i s) (Aeneas.Std.core.slice.index.Slice.index_mut inst.base s i)
 
 
+/-! ## `expect` (this tree's portable `Ct/ModelBuild.lean`, unchanged) -/
+
+/-- `r.expect(msg)`: panics on `Err`; whether `r` is `Ok` is recorded as a branch. -/
+abbrev core.result.Result.expect {T E : Type} (inst : Aeneas.Std.core.fmt.Debug E)
+    (r : Aeneas.Std.core.result.Result T E) (msg : Aeneas.Std.Str) : Ct.Leak T :=
+  Leak.prim [.branch (match r with | .Ok _ => true | .Err _ => false)]
+    (Aeneas.Std.core.result.Result.expect inst r msg)
+
+/-- `o.expect(msg)`: panics on `None`; whether `o` is `Some` is recorded as a branch. -/
+abbrev core.option.Option.expect {T : Type} (o : Option T) (msg : Aeneas.Std.Str) : Ct.Leak T :=
+  Leak.prim [.branch o.isSome] (Aeneas.Std.core.option.Option.expect o msg)
+
+abbrev core.option.Option.expect_mut {T : Type} (o : Option T) (msg : Aeneas.Std.Str) :
+    Ct.Leak (T × (T → Option T)) :=
+  Leak.prim [.branch o.isSome] (Aeneas.Std.core.option.Option.expect_mut o msg)
+
 /-! ## The SHA-512 wrappers (`sha512::hw::arm`) -/
 
 /-- The vector type of the SHA-512 wrappers. -/
@@ -186,6 +207,107 @@ abbrev sha512.hw.arm.load_words (w : Aeneas.Std.Slice U64) (at' : Usize) : Ct.Le
 abbrev sha512.hw.arm.load_be (b : Aeneas.Std.Slice U8) (at' : Usize) : Ct.Leak V2 :=
   Leak.prim [.range at'.val (at'.val + 16) b.length] (slhdsa.sha512.hw.arm.load_be b at')
 
+
+/-- Leak-valued mirrors of the 6 `family` trait dictionaries (no events of their own;
+every call goes through a method that is itself instrumented). -/
+structure family.Family (Self : Type _) (Self_Seed : Type _) (N : Std.Usize) where
+  seed_ctx : Aeneas.Std.Array Std.U8 N → Ct.Leak Self_Seed
+  thash_pair : Self_Seed → slhdsa.address.Adrs → Aeneas.Std.Array Std.U8 N →
+    Aeneas.Std.Array Std.U8 N → Ct.Leak (Aeneas.Std.Array Std.U8 N)
+  wots_pk_gen : Aeneas.Std.Array Std.U8 N → Self_Seed → slhdsa.address.Adrs →
+    Ct.Leak (Aeneas.Std.Array Std.U8 N)
+  wots_sign : Aeneas.Std.Array Std.U8 N → Aeneas.Std.Array Std.U8 N → Self_Seed →
+    slhdsa.address.Adrs → Ct.Leak (Aeneas.Std.alloc.vec.Vec Std.U8)
+  wots_pk_from_sig : Aeneas.Std.Slice Std.U8 → Aeneas.Std.Array Std.U8 N → Self_Seed →
+    slhdsa.address.Adrs → Ct.Leak (Aeneas.Std.Array Std.U8 N)
+  fors_sign : slhdsa.params.Params → Aeneas.Std.Slice Std.U8 → Aeneas.Std.Array Std.U8 N →
+    Self_Seed → slhdsa.address.Adrs → Ct.Leak (Aeneas.Std.alloc.vec.Vec Std.U8)
+  fors_pk_from_sig : slhdsa.params.Params → Aeneas.Std.Slice Std.U8 →
+    Aeneas.Std.Slice Std.U8 → Self_Seed → slhdsa.address.Adrs →
+    Ct.Leak (Aeneas.Std.Array Std.U8 N)
+  prf_msg : Aeneas.Std.Array Std.U8 N → Aeneas.Std.Array Std.U8 N →
+    Aeneas.Std.Slice Std.U8 → Ct.Leak (Aeneas.Std.Array Std.U8 N)
+  h_msg : slhdsa.params.Params → Aeneas.Std.Array Std.U8 N → Aeneas.Std.Array Std.U8 N →
+    Aeneas.Std.Array Std.U8 N → Aeneas.Std.Slice Std.U8 →
+    Ct.Leak (Aeneas.Std.alloc.vec.Vec Std.U8)
+
+def family.Family.erase {Self Self_Seed : Type _} {N : Std.Usize}
+    (inst : family.Family Self Self_Seed N) : slhdsa.family.Family Self Self_Seed N :=
+  { seed_ctx := fun a => (inst.seed_ctx a).erase
+    thash_pair := fun a b c d => (inst.thash_pair a b c d).erase
+    wots_pk_gen := fun a b c => (inst.wots_pk_gen a b c).erase
+    wots_sign := fun a b c d => (inst.wots_sign a b c d).erase
+    wots_pk_from_sig := fun a b c d => (inst.wots_pk_from_sig a b c d).erase
+    fors_sign := fun a b c d e => (inst.fors_sign a b c d e).erase
+    fors_pk_from_sig := fun a b c d e => (inst.fors_pk_from_sig a b c d e).erase
+    prf_msg := fun a b c => (inst.prf_msg a b c).erase
+    h_msg := fun a b c d e => (inst.h_msg a b c d e).erase }
+
+structure family.XmssNode (Self : Type _) (Self_Clause0_Seed : Type _) (N : Std.Usize) where
+  FamilyInst : family.Family Self Self_Clause0_Seed N
+  xmss_node : Aeneas.Std.Array Std.U8 N → Std.U32 → Std.U32 → Self_Clause0_Seed →
+    slhdsa.address.Adrs → Ct.Leak (Aeneas.Std.Array Std.U8 N)
+
+def family.XmssNode.erase {Self Self_Seed : Type _} {N : Std.Usize}
+    (inst : family.XmssNode Self Self_Seed N) : slhdsa.family.XmssNode Self Self_Seed N :=
+  { FamilyInst := inst.FamilyInst.erase
+    xmss_node := fun a b c d e => (inst.xmss_node a b c d e).erase }
+
+structure family.XmssOps (Self : Type _) (Self_Seed : Type _) (N : Std.Usize) where
+  xmss_sign : slhdsa.params.Params → Aeneas.Std.Array Std.U8 N → Aeneas.Std.Array Std.U8 N →
+    Std.U32 → Self_Seed → slhdsa.address.Adrs → Ct.Leak (Aeneas.Std.alloc.vec.Vec Std.U8)
+  xmss_pk_from_sig : slhdsa.params.Params → Std.U32 → Aeneas.Std.Slice Std.U8 →
+    Aeneas.Std.Array Std.U8 N → Self_Seed → slhdsa.address.Adrs →
+    Ct.Leak (Aeneas.Std.Array Std.U8 N)
+
+def family.XmssOps.erase {Self Self_Seed : Type _} {N : Std.Usize}
+    (inst : family.XmssOps Self Self_Seed N) : slhdsa.family.XmssOps Self Self_Seed N :=
+  { xmss_sign := fun a b c d e f => (inst.xmss_sign a b c d e f).erase
+    xmss_pk_from_sig := fun a b c d e f => (inst.xmss_pk_from_sig a b c d e f).erase }
+
+structure family.HtOps (Self : Type _) (Self_Clause0_Seed : Type _) (N : Std.Usize) where
+  FamilyInst : family.Family Self Self_Clause0_Seed N
+  ht_sign : slhdsa.params.Params → Aeneas.Std.Array Std.U8 N → Aeneas.Std.Array Std.U8 N →
+    Self_Clause0_Seed → Std.U64 → Std.U32 → Ct.Leak (Aeneas.Std.alloc.vec.Vec Std.U8)
+  ht_verify : slhdsa.params.Params → Aeneas.Std.Array Std.U8 N → Aeneas.Std.Slice Std.U8 →
+    Self_Clause0_Seed → Std.U64 → Std.U32 → Aeneas.Std.Array Std.U8 N → Ct.Leak Bool
+
+def family.HtOps.erase {Self Self_Seed : Type _} {N : Std.Usize}
+    (inst : family.HtOps Self Self_Seed N) : slhdsa.family.HtOps Self Self_Seed N :=
+  { FamilyInst := inst.FamilyInst.erase
+    ht_sign := fun a b c d e f => (inst.ht_sign a b c d e f).erase
+    ht_verify := fun a b c d e f g => (inst.ht_verify a b c d e f g).erase }
+
+structure family.SlhInternalOps (Self : Type _) (N : Std.Usize) where
+  slh_keygen_internal : slhdsa.params.Params → Aeneas.Std.Array Std.U8 N →
+    Aeneas.Std.Array Std.U8 N → Aeneas.Std.Array Std.U8 N → Aeneas.Std.Slice Std.U8 →
+    Aeneas.Std.Slice Std.U8 → Ct.Leak ((Aeneas.Std.Slice Std.U8) × (Aeneas.Std.Slice Std.U8))
+  slh_sign_internal : slhdsa.params.Params → Aeneas.Std.Slice Std.U8 →
+    Aeneas.Std.Slice Std.U8 → Aeneas.Std.Array Std.U8 N →
+    Ct.Leak (Aeneas.Std.alloc.vec.Vec Std.U8)
+  slh_verify_internal : slhdsa.params.Params → Aeneas.Std.Slice Std.U8 →
+    Aeneas.Std.Slice Std.U8 → Aeneas.Std.Slice Std.U8 → Ct.Leak Bool
+
+def family.SlhInternalOps.erase {Self : Type _} {N : Std.Usize}
+    (inst : family.SlhInternalOps Self N) : slhdsa.family.SlhInternalOps Self N :=
+  { slh_keygen_internal := fun a b c d e f => (inst.slh_keygen_internal a b c d e f).erase
+    slh_sign_internal := fun a b c d => (inst.slh_sign_internal a b c d).erase
+    slh_verify_internal := fun a b c d => (inst.slh_verify_internal a b c d).erase }
+
+structure family.SlhPublicOps (Self : Type _) (N : Std.Usize) where
+  SlhInternalOpsInst : family.SlhInternalOps Self N
+  slh_verify : slhdsa.params.Params → Aeneas.Std.Slice Std.U8 → Aeneas.Std.Slice Std.U8 →
+    Aeneas.Std.Slice Std.U8 → Aeneas.Std.Slice Std.U8 → Ct.Leak Bool
+
+def family.SlhPublicOps.erase {Self : Type _} {N : Std.Usize}
+    (inst : family.SlhPublicOps Self N) : slhdsa.family.SlhPublicOps Self N :=
+  { SlhInternalOpsInst := inst.SlhInternalOpsInst.erase
+    slh_verify := fun a b c d e => (inst.slh_verify a b c d e).erase }
+
+abbrev core.option.OptionShared0T.copied {T : Type _}
+    (_inst : Aeneas.Std.core.marker.Copy T) (o : Option T) : Ct.Leak (Option T) :=
+  Leak.prim [] (Aeneas.Std.core.option.OptionShared0T.copied _inst o)
+
 end slhdsa_leak
 
 namespace Ct.Build
@@ -205,11 +327,34 @@ def modelConsts : List Lean.Name := [
   ``slhdsa_leak.core.core_arch.arm_shared.neon.uint32x4_t.Insts.CoreCloneClone.clone,
   ``slhdsa_leak.massert,
   ``slhdsa_leak.core.slice.index.Slice.index_mut,
+  ``slhdsa_leak.core.result.Result.expect, ``slhdsa_leak.core.option.Option.expect, ``slhdsa_leak.core.option.Option.expect_mut,
   ``slhdsa_leak.sha512.hw.arm.available, ``slhdsa_leak.sha512.hw.arm.add,
   ``slhdsa_leak.sha512.hw.arm.ext1, ``slhdsa_leak.sha512.hw.arm.sha512h,
   ``slhdsa_leak.sha512.hw.arm.sha512h2, ``slhdsa_leak.sha512.hw.arm.sha512su0,
   ``slhdsa_leak.sha512.hw.arm.sha512su1, ``slhdsa_leak.sha512.hw.arm.store_words,
   ``slhdsa_leak.sha512.hw.arm.load_words, ``slhdsa_leak.sha512.hw.arm.load_be
+
+  , ``slhdsa_leak.core.option.OptionShared0T.copied
+  , ``slhdsa_leak.family.Family, ``slhdsa_leak.family.Family.mk
+  , ``slhdsa_leak.family.Family.seed_ctx, ``slhdsa_leak.family.Family.thash_pair
+  , ``slhdsa_leak.family.Family.wots_pk_gen, ``slhdsa_leak.family.Family.wots_sign
+  , ``slhdsa_leak.family.Family.wots_pk_from_sig, ``slhdsa_leak.family.Family.fors_sign
+  , ``slhdsa_leak.family.Family.fors_pk_from_sig, ``slhdsa_leak.family.Family.prf_msg
+  , ``slhdsa_leak.family.Family.h_msg
+  , ``slhdsa_leak.family.XmssNode, ``slhdsa_leak.family.XmssNode.mk
+  , ``slhdsa_leak.family.XmssNode.FamilyInst, ``slhdsa_leak.family.XmssNode.xmss_node
+  , ``slhdsa_leak.family.XmssOps, ``slhdsa_leak.family.XmssOps.mk
+  , ``slhdsa_leak.family.XmssOps.xmss_sign, ``slhdsa_leak.family.XmssOps.xmss_pk_from_sig
+  , ``slhdsa_leak.family.HtOps, ``slhdsa_leak.family.HtOps.mk
+  , ``slhdsa_leak.family.HtOps.FamilyInst, ``slhdsa_leak.family.HtOps.ht_sign
+  , ``slhdsa_leak.family.HtOps.ht_verify
+  , ``slhdsa_leak.family.SlhInternalOps, ``slhdsa_leak.family.SlhInternalOps.mk
+  , ``slhdsa_leak.family.SlhInternalOps.slh_keygen_internal
+  , ``slhdsa_leak.family.SlhInternalOps.slh_sign_internal
+  , ``slhdsa_leak.family.SlhInternalOps.slh_verify_internal
+  , ``slhdsa_leak.family.SlhPublicOps, ``slhdsa_leak.family.SlhPublicOps.mk
+  , ``slhdsa_leak.family.SlhPublicOps.SlhInternalOpsInst
+  , ``slhdsa_leak.family.SlhPublicOps.slh_verify
 ]
 
 end Ct.Build

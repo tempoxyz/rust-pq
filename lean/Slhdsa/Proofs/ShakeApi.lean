@@ -1,3 +1,4 @@
+import Slhdsa.Proofs.Api
 import Slhdsa.Proofs.ShakeSlh
 open Aeneas Aeneas.Std Result
 
@@ -26,16 +27,9 @@ theorem api_keygen_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p
 @[step]
 theorem api_public_key_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N) (sk pk : Slice U8)
     (hsk : sk.length = 4 * N.val) (hpk : pk.length = 2 * N.val) :
-    shake.api.public_key N sk pk ⦃ r => bytes r.val = Spec.skPk (paramsS p) (bytes sk.val) ∧
-      r.length = 2 * N.val ⦄ := by
-  have hN := hp.le32
-  unfold shake.api.public_key
-  step*
-  all_goals try (rw [s_post1, i1_post, i_post]; scalar_tac)
-  refine ⟨?_, by rw [r_post, s_post1, i1_post, i_post]; omega⟩
-  rw [r_post, s_post]
-  simp only [List.slice, Spec.skPk, hp.n, bytes_take, bytes_drop, i_post, i1_post]
-  rw [List.take_of_length_le (by simp only [List.length_drop, bytes_length]; simp only [Slice.length] at hsk; omega)]
+    api.public_key N sk pk ⦃ r => bytes r.val = Spec.skPk (paramsS p) (bytes sk.val) ∧
+      r.length = 2 * N.val ⦄ :=
+  slhdsa.api_public_key_spec p hp sk pk hsk hpk
 
 /-- `shake.api.sign` is the plain signer `slh_sign`. -/
 @[step]

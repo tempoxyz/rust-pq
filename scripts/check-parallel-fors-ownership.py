@@ -16,16 +16,16 @@ root, lean = gate["common"]["ROOT"], gate["lean"]
 def build_source():
     raw = (root / "rust/src/slh/parallel.rs").read_text()
     sign = gate["ticket"]["shared"]["signer"].function(raw, "sign")
-    types = raw[raw.index("struct ForsSplitMeta") : raw.index("pub(super) fn sign")]
+    types = raw[raw.index("struct ForsSplitMeta") : raw.index("#[allow(clippy::too_many_arguments")]
     body = sign[
         sign.index("let fors_stride =") : sign.index("// Order largest-work-first")
     ]
     body = body.replace(
-        "if super::super::batch::available::<N>() {", "if simd {"
+        "if F::shake_fors_simd_available() {", "if simd {"
     ).replace("use crate::shake256::parallel::WIDTH;", "")
+    body = body.replace('feature = "simd",', "")
     return (
         """#![allow(dead_code)]
-macro_rules! shake_only { ($($i:tt)*) => {$($i)*} }
 struct Params {k:u32}
 """
         + types

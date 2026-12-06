@@ -22,7 +22,7 @@ set_option maxRecDepth 2048
 namespace slhdsa
 
 /-- [slhdsa::adapter::append]:
-    Source: 'src/adapter.rs', lines 30:0-32:1
+    Source: 'src/adapter.rs', lines 32:0-34:1
     Visibility: public -/
 def adapter.append
   (m : alloc.vec.Vec Std.U8) (part : Slice Std.U8) :
@@ -30,49 +30,400 @@ def adapter.append
   := do
   alloc.vec.Vec.extend_from_slice core.clone.CloneU8 m part
 
+/-- [slhdsa::adapter::sk_ok]:
+    Source: 'src/adapter.rs', lines 37:0-39:1 -/
+def adapter.sk_ok
+  (N : Std.Usize) (p : params.Params) (sk : Slice Std.U8) : Result Bool := do
+  if N = p.n
+  then let i := Slice.len sk
+       let i1 ← 4#usize * N
+       ok (i = i1)
+  else ok false
+
+/-- [slhdsa::adapter::pk_ok]:
+    Source: 'src/adapter.rs', lines 42:0-44:1 -/
+def adapter.pk_ok
+  (N : Std.Usize) (p : params.Params) (pk : Slice Std.U8) : Result Bool := do
+  if N = p.n
+  then let i := Slice.len pk
+       let i1 ← 2#usize * N
+       ok (i = i1)
+  else ok false
+
+/-- [slhdsa::adapter::addrnd_ok]:
+    Source: 'src/adapter.rs', lines 47:0-49:1 -/
+def adapter.addrnd_ok
+  (N : Std.Usize) (has_addrnd : Bool) (addrnd : Slice Std.U8) :
+  Result Bool
+  := do
+  if has_addrnd
+  then let i := Slice.len addrnd
+       ok (i = N)
+  else ok true
+
 /-- [slhdsa::util::block]:
-    Source: 'src/util.rs', lines 6:0-10:1
+    Source: 'src/util.rs', lines 14:0-19:1
     Visibility: public -/
 def util.block
   (N : Std.Usize) (s : Slice Std.U8) (i : Std.Usize) :
   Result (Array Std.U8 N)
   := do
+  let lo ← i * N
   let out := Array.repeat N 0#u8
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut out)
-  let i1 ← i * N
-  let i2 ← i1 + N
-  let s2 ←
-    core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
-      Std.U8) s { start := i1, «end» := i2 }
+  let i1 ← lo + N
+  let o ←
+    core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) s
+      { start := lo, «end» := i1 }
+  let s2 ← core.option.Option.expect o (toStr "block index is in bounds")
   let s3 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s1 s2
   ok (to_slice_mut_back s3)
 
 /-- [slhdsa::adapter::randomizer]:
-    Source: 'src/adapter.rs', lines 37:0-44:1 -/
+    Source: 'src/adapter.rs', lines 54:0-60:1 -/
 def adapter.randomizer
   (N : Std.Usize) (sk : Slice Std.U8) (has_addrnd : Bool)
   (addrnd : Slice Std.U8) :
   Result (Array Std.U8 N)
   := do
-  let i := Slice.len addrnd
-  massert ((¬ has_addrnd) || (i = N))
   if has_addrnd
   then util.block N addrnd 0#usize
   else util.block N sk 2#usize
 
 /-- [slhdsa::slh::with_context]:
-    Source: 'src/slh.rs', lines 120:0-127:1 -/
+    Source: 'src/slh.rs', lines 157:0-164:1 -/
 def slh.with_context
   (m : Slice Std.U8) (ctx : Slice Std.U8) : Result (alloc.vec.Vec Std.U8) := do
   let mp ← alloc.vec.Vec.push (alloc.vec.Vec.new Std.U8) 0#u8
   let i := Slice.len ctx
-  let i1 ← lift (UScalar.cast .U8 i)
+  let r ← core.convert.num.ptr_try_from_impls.TryFromU8Usize.try_from i
+  let i1 ←
+    core.result.Result.expect core.num.error.DebugTryFromIntError r (toStr
+      "the callers check |ctx| <= 255")
   let mp1 ← alloc.vec.Vec.push mp i1
   let mp2 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 mp1 ctx
   alloc.vec.Vec.extend_from_slice core.clone.CloneU8 mp2 m
 
+/-- [slhdsa::params::{slhdsa::params::Params}::fors_sig_bytes]:
+    Source: 'src/params.rs', lines 96:4-98:5
+    Visibility: public -/
+def params.Params.fors_sig_bytes
+  (self : params.Params) : Result Std.Usize := do
+  let i ← lift (UScalar.cast .Usize self.k)
+  let i1 ← lift (UScalar.cast .Usize self.a)
+  let i2 ← i1 + 1#usize
+  let i3 ← i * i2
+  i3 * self.n
+
+/-- [slhdsa::params::LEN2]
+    Source: 'src/params.rs', lines 13:0-13:26
+    Visibility: public -/
+@[global_simps, irreducible] def params.LEN2 : Std.Usize := 3#usize
+
+/-- [slhdsa::params::{slhdsa::params::Params}::len]:
+    Source: 'src/params.rs', lines 60:4-62:5
+    Visibility: public -/
+def params.Params.len (self : params.Params) : Result Std.Usize := do
+  let i ← 2#usize * self.n
+  i + params.LEN2
+
+/-- [slhdsa::params::{slhdsa::params::Params}::xmss_sig_bytes]:
+    Source: 'src/params.rs', lines 90:4-92:5
+    Visibility: public -/
+def params.Params.xmss_sig_bytes
+  (self : params.Params) : Result Std.Usize := do
+  let i ← params.Params.len self
+  let i1 ← lift (UScalar.cast .Usize self.hp)
+  let i2 ← i + i1
+  i2 * self.n
+
+/-- [slhdsa::params::{slhdsa::params::Params}::sig_bytes]:
+    Source: 'src/params.rs', lines 102:4-104:5
+    Visibility: public -/
+def params.Params.sig_bytes (self : params.Params) : Result Std.Usize := do
+  let i ← params.Params.fors_sig_bytes self
+  let i1 ← self.n + i
+  let i2 ← lift (UScalar.cast .Usize self.d)
+  let i3 ← params.Params.xmss_sig_bytes self
+  let i4 ← i2 * i3
+  i1 + i4
+
+/-- [slhdsa::adapter::sign_into_with]:
+    Source: 'src/adapter.rs', lines 64:0-88:1 -/
+def adapter.sign_into_with
+  {F : Type _} {N : Std.Usize} (familySlhPublicOpsInst : family.SlhPublicOps F
+  N) (p : params.Params) (m : Slice Std.U8) (ctx : Slice Std.U8)
+  (sk : Slice Std.U8) (has_addrnd : Bool) (addrnd : Slice Std.U8)
+  (sig : Slice Std.U8) :
+  Result (Bool × (Slice Std.U8))
+  := do
+  let i := Slice.len ctx
+  if i > 255#usize
+  then ok (false, sig)
+  else
+    let b ← adapter.sk_ok N p sk
+    if b
+    then
+      let b1 ← adapter.addrnd_ok N has_addrnd addrnd
+      if b1
+      then
+        let i1 := Slice.len sig
+        let i2 ← params.Params.sig_bytes p
+        if i1 != i2
+        then ok (false, sig)
+        else
+          let rand ← adapter.randomizer N sk has_addrnd addrnd
+          let mp ← slh.with_context m ctx
+          let s := alloc.vec.Vec.deref mp
+          let s1 ←
+            familySlhPublicOpsInst.SlhInternalOpsInst.slh_sign_internal p s sk
+              rand
+          let s2 := alloc.vec.Vec.deref s1
+          let sig1 ←
+            core.slice.Slice.copy_from_slice core.marker.CopyU8 sig s2
+          ok (true, sig1)
+      else ok (false, sig)
+    else ok (false, sig)
+
+/-- [slhdsa::adapter::sign_internal_into_with]:
+    Source: 'src/adapter.rs', lines 93:0-108:1 -/
+def adapter.sign_internal_into_with
+  {F : Type _} {N : Std.Usize} (familySlhInternalOpsInst :
+  family.SlhInternalOps F N) (p : params.Params) (m : Slice Std.U8)
+  (sk : Slice Std.U8) (has_addrnd : Bool) (addrnd : Slice Std.U8)
+  (sig : Slice Std.U8) :
+  Result (Bool × (Slice Std.U8))
+  := do
+  let b ← adapter.sk_ok N p sk
+  if b
+  then
+    let b1 ← adapter.addrnd_ok N has_addrnd addrnd
+    if b1
+    then
+      let i := Slice.len sig
+      let i1 ← params.Params.sig_bytes p
+      if i != i1
+      then ok (false, sig)
+      else
+        let rand ← adapter.randomizer N sk has_addrnd addrnd
+        let s ← familySlhInternalOpsInst.slh_sign_internal p m sk rand
+        let s1 := alloc.vec.Vec.deref s
+        let sig1 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 sig s1
+        ok (true, sig1)
+    else ok (false, sig)
+  else ok (false, sig)
+
+/-- [slhdsa::adapter::verify_internal_with]:
+    Source: 'src/adapter.rs', lines 113:0-120:1 -/
+def adapter.verify_internal_with
+  {F : Type _} {N : Std.Usize} (familySlhInternalOpsInst :
+  family.SlhInternalOps F N) (p : params.Params) (m : Slice Std.U8)
+  (sig : Slice Std.U8) (pk : Slice Std.U8) :
+  Result Bool
+  := do
+  let b ← adapter.pk_ok N p pk
+  if b
+  then familySlhInternalOpsInst.slh_verify_internal p m sig pk
+  else ok false
+
+/-- [slhdsa::adapter::keygen_into_with]:
+    Source: 'src/adapter.rs', lines 125:0-139:1 -/
+def adapter.keygen_into_with
+  {F : Type _} {N : Std.Usize} (familySlhInternalOpsInst :
+  family.SlhInternalOps F N) (p : params.Params) (seeds : Slice Std.U8)
+  (sk : Slice Std.U8) (pk : Slice Std.U8) :
+  Result (Bool × (Slice Std.U8) × (Slice Std.U8))
+  := do
+  if N != p.n
+  then ok (false, sk, pk)
+  else
+    let i := Slice.len seeds
+    let i1 ← 3#usize * N
+    if i != i1
+    then ok (false, sk, pk)
+    else
+      let i2 := Slice.len sk
+      let i3 ← 4#usize * N
+      if i2 != i3
+      then ok (false, sk, pk)
+      else
+        let i4 := Slice.len pk
+        let i5 ← 2#usize * N
+        if i4 != i5
+        then ok (false, sk, pk)
+        else
+          let a ← util.block N seeds 0#usize
+          let b ← util.block N seeds 1#usize
+          let c ← util.block N seeds 2#usize
+          let (sk1, pk1) ←
+            familySlhInternalOpsInst.slh_keygen_internal p a b c sk pk
+          ok (true, sk1, pk1)
+
+/-- [slhdsa::adapter::keygen_seeds_with]:
+    Source: 'src/adapter.rs', lines 144:0-166:1 -/
+def adapter.keygen_seeds_with
+  {F : Type _} {N : Std.Usize} (familySlhInternalOpsInst :
+  family.SlhInternalOps F N) (p : params.Params) (sk_seed : Slice Std.U8)
+  (sk_prf : Slice Std.U8) (pk_seed : Slice Std.U8) (sk : Slice Std.U8)
+  (pk : Slice Std.U8) :
+  Result (Bool × (Slice Std.U8) × (Slice Std.U8))
+  := do
+  if N != p.n
+  then ok (false, sk, pk)
+  else
+    let i := Slice.len sk_seed
+    if i != N
+    then ok (false, sk, pk)
+    else
+      let i1 := Slice.len sk_prf
+      if i1 != N
+      then ok (false, sk, pk)
+      else
+        let i2 := Slice.len pk_seed
+        if i2 != N
+        then ok (false, sk, pk)
+        else
+          let i3 := Slice.len sk
+          let i4 ← 4#usize * N
+          if i3 != i4
+          then ok (false, sk, pk)
+          else
+            let i5 := Slice.len pk
+            let i6 ← 2#usize * N
+            if i5 != i6
+            then ok (false, sk, pk)
+            else
+              let a ← util.block N sk_seed 0#usize
+              let b ← util.block N sk_prf 0#usize
+              let c ← util.block N pk_seed 0#usize
+              let (sk1, pk1) ←
+                familySlhInternalOpsInst.slh_keygen_internal p a b c sk pk
+              ok (true, sk1, pk1)
+
+/-- [slhdsa::adapter::verify_with]:
+    Source: 'src/adapter.rs', lines 170:0-178:1 -/
+def adapter.verify_with
+  {F : Type _} {N : Std.Usize} (familySlhPublicOpsInst : family.SlhPublicOps F
+  N) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
+  (ctx : Slice Std.U8) (pk : Slice Std.U8) :
+  Result Bool
+  := do
+  let b ← adapter.pk_ok N p pk
+  if b
+  then familySlhPublicOpsInst.slh_verify p m sig ctx pk
+  else ok false
+
+/-- [slhdsa::encoding::secret_keys_equal]:
+    Source: 'src/encoding.rs', lines 53:0-55:1
+    Visibility: public -/
+def encoding.secret_keys_equal
+  (a : Slice Std.U8) (b : Slice Std.U8) : Result Bool := do
+  let c ←
+    Slice.Insts.CtutilsTraitsCt_eqCtEqSlice.ct_eq
+      U8.Insts.CtutilsTraitsCt_eqCtEqSlice a b
+  ctutils.choice.Choice.to_bool c
+
+/-- [slhdsa::adapter::signing_key_from_checked_with]:
+    Source: 'src/adapter.rs', lines 187:0-214:1 -/
+def adapter.signing_key_from_checked_with
+  {F : Type _} {N : Std.Usize} (familySlhInternalOpsInst :
+  family.SlhInternalOps F N) (p : params.Params) (bytes : Slice Std.U8)
+  (sk : Slice Std.U8) (pk : Slice Std.U8) :
+  Result (Bool × (Slice Std.U8) × (Slice Std.U8))
+  := do
+  let n4 ← 4#usize * N
+  let n2 ← 2#usize * N
+  if N != p.n
+  then ok (false, sk, pk)
+  else
+    let i := Slice.len bytes
+    if i != n4
+    then ok (false, sk, pk)
+    else
+      let i1 := Slice.len sk
+      if i1 != n4
+      then ok (false, sk, pk)
+      else
+        let i2 := Slice.len pk
+        if i2 != n2
+        then ok (false, sk, pk)
+        else
+          let sk_seed ← util.block N bytes 0#usize
+          let sk_prf ← util.block N bytes 1#usize
+          let pk_seed ← util.block N bytes 2#usize
+          let sk2 := Array.repeat 128#usize 0#u8
+          let pk2 := Array.repeat 64#usize 0#u8
+          let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk2)
+          let (o, get_mut_back) ←
+            core.slice.Slice.get_mut
+              (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) s
+              { start := 0#usize, «end» := n4 }
+          let (sk_out, expect_back) ←
+            core.option.Option.expect_mut o (toStr "4*N <= 128 for FIPS 205")
+          let (s1, to_slice_mut_back1) ← lift (Array.to_slice_mut pk2)
+          let (o1, get_mut_back1) ←
+            core.slice.Slice.get_mut
+              (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) s1
+              { start := 0#usize, «end» := n2 }
+          let (pk_out, expect_back1) ←
+            core.option.Option.expect_mut o1 (toStr "2*N <= 64 for FIPS 205")
+          let (sk_out1, pk_out1) ←
+            familySlhInternalOpsInst.slh_keygen_internal p sk_seed sk_prf
+              pk_seed sk_out pk_out
+          let o2 := expect_back sk_out1
+          let s2 := get_mut_back o2
+          let sk21 := to_slice_mut_back s2
+          let s3 ← lift (Array.to_slice sk21)
+          let o3 ←
+            core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice
+              Std.U8) s3 { start := 0#usize, «end» := n4 }
+          let s4 ←
+            core.option.Option.expect o3 (toStr "4*N <= 128 for FIPS 205")
+          let ok1 ← encoding.secret_keys_equal s4 bytes
+          let _ ←
+            Array.Insts.ZeroizeZeroize.zeroize (zeroize.Zeroize.Blanket
+              U8.Insts.ZeroizeDefaultIsZeroes) sk21
+          if ok1
+          then
+            let sk1 ←
+              core.slice.Slice.copy_from_slice core.marker.CopyU8 sk bytes
+            let o4 := expect_back1 pk_out1
+            let s5 := get_mut_back1 o4
+            let pk21 := to_slice_mut_back1 s5
+            let s6 ← lift (Array.to_slice pk21)
+            let o5 ←
+              core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice
+                Std.U8) s6 { start := 0#usize, «end» := n2 }
+            let s7 ←
+              core.option.Option.expect o5 (toStr "2*N <= 64 for FIPS 205")
+            let pk1 ←
+              core.slice.Slice.copy_from_slice core.marker.CopyU8 pk s7
+            ok (true, sk1, pk1)
+          else ok (false, sk, pk)
+
+/-- [slhdsa::slh::slh_verify_with]:
+    Source: 'src/slh.rs', lines 188:0-204:1 -/
+def slh.slh_verify_with
+  {F : Type _} {N : Std.Usize} (familySlhInternalOpsInst :
+  family.SlhInternalOps F N) (p : params.Params) (m : Slice Std.U8)
+  (sig : Slice Std.U8) (ctx : Slice Std.U8) (pk : Slice Std.U8) :
+  Result Bool
+  := do
+  let i := Slice.len ctx
+  if i > 255#usize
+  then ok false
+  else
+    let i1 := Slice.len sig
+    let i2 ← params.Params.sig_bytes p
+    if i1 != i2
+    then ok false
+    else
+      let mp ← slh.with_context m ctx
+      let s := alloc.vec.Vec.deref mp
+      familySlhInternalOpsInst.slh_verify_internal p s sig pk
+
 /-- [slhdsa::util::to_int]: loop body 0:
-    Source: 'src/util.rs', lines 16:4-19:5
+    Source: 'src/util.rs', lines 43:4-46:5
     Visibility: public -/
 @[rust_loop_body]
 def util.to_int_loop.body
@@ -83,15 +434,17 @@ def util.to_int_loop.body
   if i < i1
   then
     let i2 ← total <<< 8#i32
-    let i3 ← Slice.index_usize x i
-    let i4 ← lift (UScalar.cast .U64 i3)
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U8) x i
+    let i3 ← core.option.Option.expect o (toStr "i < x.len()")
+    let i4 ← lift (core.convert.num.FromU64U8.from i3)
     let total1 ← lift (i2 ||| i4)
     let i5 ← i + 1#usize
     ok (cont (total1, i5))
   else ok (done total)
 
 /-- [slhdsa::util::to_int]: loop 0:
-    Source: 'src/util.rs', lines 16:4-19:5
+    Source: 'src/util.rs', lines 43:4-46:5
     Visibility: public -/
 @[rust_loop]
 def util.to_int_loop
@@ -101,40 +454,38 @@ def util.to_int_loop
     (total, i)
 
 /-- [slhdsa::util::to_int]:
-    Source: 'src/util.rs', lines 13:0-21:1
+    Source: 'src/util.rs', lines 40:0-48:1
     Visibility: public -/
 @[reducible]
 def util.to_int (x : Slice Std.U8) : Result Std.U64 := do
   util.to_int_loop x 0#u64 0#usize
 
 /-- [slhdsa::params::{slhdsa::params::Params}::leaf_bytes]:
-    Source: 'src/params.rs', lines 75:4-77:5
+    Source: 'src/params.rs', lines 84:4-86:5
     Visibility: public -/
 def params.Params.leaf_bytes (self : params.Params) : Result Std.Usize := do
-  let i ← self.hp + 7#u32
-  let i1 ← i / 8#u32
-  ok (UScalar.cast .Usize i1)
+  let i ← lift (UScalar.cast .Usize self.hp)
+  core.num.Usize.div_ceil i 8#usize
 
 /-- [slhdsa::params::{slhdsa::params::Params}::tree_bytes]:
-    Source: 'src/params.rs', lines 70:4-72:5
+    Source: 'src/params.rs', lines 78:4-80:5
     Visibility: public -/
 def params.Params.tree_bytes (self : params.Params) : Result Std.Usize := do
   let i ← self.h - self.hp
-  let i1 ← i + 7#u32
-  let i2 ← i1 / 8#u32
-  ok (UScalar.cast .Usize i2)
+  let i1 ← lift (UScalar.cast .Usize i)
+  core.num.Usize.div_ceil i1 8#usize
 
 /-- [slhdsa::params::{slhdsa::params::Params}::md_bytes]:
-    Source: 'src/params.rs', lines 60:4-62:5
+    Source: 'src/params.rs', lines 66:4-68:5
     Visibility: public -/
 def params.Params.md_bytes (self : params.Params) : Result Std.Usize := do
-  let i ← self.k * self.a
-  let i1 ← i + 7#u32
-  let i2 ← i1 / 8#u32
-  ok (UScalar.cast .Usize i2)
+  let i ← lift (UScalar.cast .Usize self.k)
+  let i1 ← lift (UScalar.cast .Usize self.a)
+  let i2 ← i * i1
+  core.num.Usize.div_ceil i2 8#usize
 
 /-- [slhdsa::slh::digest_leaf]:
-    Source: 'src/slh.rs', lines 52:0-55:1 -/
+    Source: 'src/slh.rs', lines 64:0-71:1 -/
 def slh.digest_leaf
   (p : params.Params) (digest : Slice Std.U8) : Result Std.U32 := do
   let i ← params.Params.md_bytes p
@@ -142,166 +493,416 @@ def slh.digest_leaf
   let lo ← i + i1
   let i2 ← params.Params.leaf_bytes p
   let i3 ← lo + i2
-  let s ←
-    core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
-      Std.U8) digest { start := lo, «end» := i3 }
+  let o ←
+    core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)
+      digest { start := lo, «end» := i3 }
+  let s ← core.option.Option.expect o (toStr "digest covers leaf bytes")
   let i4 ← util.to_int s
   let i5 ← 1#u64 <<< p.hp
   let i6 ← i5 - 1#u64
   let i7 ← lift (i4 &&& i6)
-  ok (UScalar.cast .U32 i7)
+  let r ← core.convert.num.TryFromU32U64.try_from i7
+  core.result.Result.expect core.num.error.DebugTryFromIntError r (toStr
+    "the leaf index is below 2^hp <= 2^9")
 
 /-- [slhdsa::params::{slhdsa::params::Params}::tree_bits]:
-    Source: 'src/params.rs', lines 65:4-67:5
+    Source: 'src/params.rs', lines 72:4-74:5
     Visibility: public -/
 def params.Params.tree_bits (self : params.Params) : Result Std.U32 := do
   self.h - self.hp
 
 /-- [slhdsa::slh::digest_tree]:
-    Source: 'src/slh.rs', lines 46:0-49:1 -/
+    Source: 'src/slh.rs', lines 50:0-56:1 -/
 def slh.digest_tree
   (p : params.Params) (digest : Slice Std.U8) : Result Std.U64 := do
-  let lo ← params.Params.md_bytes p
-  let i ← params.Params.tree_bytes p
-  let i1 ← lo + i
-  let s ←
-    core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
-      Std.U8) digest { start := lo, «end» := i1 }
-  let i2 ← util.to_int s
-  let i3 ← params.Params.tree_bits p
-  let i4 ← 64#u32 - i3
-  let i5 ← core.num.U64.MAX >>> i4
-  ok (i2 &&& i5)
+  let i ← params.Params.md_bytes p
+  let i1 ← params.Params.tree_bytes p
+  let i2 ← i + i1
+  let o ←
+    core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)
+      digest { start := i, «end» := i2 }
+  let s ← core.option.Option.expect o (toStr "digest covers tree bytes")
+  let i3 ← util.to_int s
+  let i4 ← params.Params.tree_bits p
+  let i5 ← 64#u32 - i4
+  let i6 ← core.num.U64.MAX >>> i5
+  ok (i3 &&& i6)
 
-/-- [slhdsa::sha512::load_be64]:
-    Source: 'src/sha512.rs', lines 39:0-48:1 -/
-def sha512.load_be64
-  (data : Slice Std.U8) (off : Std.Usize) : Result Std.U64 := do
-  let i ← Slice.index_usize data off
-  let i1 ← lift (UScalar.cast .U64 i)
-  let i2 ← i1 <<< 56#i32
-  let i3 ← off + 1#usize
-  let i4 ← Slice.index_usize data i3
-  let i5 ← lift (UScalar.cast .U64 i4)
-  let i6 ← i5 <<< 48#i32
-  let i7 ← lift (i2 ||| i6)
-  let i8 ← off + 2#usize
-  let i9 ← Slice.index_usize data i8
-  let i10 ← lift (UScalar.cast .U64 i9)
-  let i11 ← i10 <<< 40#i32
-  let i12 ← lift (i7 ||| i11)
-  let i13 ← off + 3#usize
-  let i14 ← Slice.index_usize data i13
-  let i15 ← lift (UScalar.cast .U64 i14)
-  let i16 ← i15 <<< 32#i32
-  let i17 ← lift (i12 ||| i16)
-  let i18 ← off + 4#usize
-  let i19 ← Slice.index_usize data i18
-  let i20 ← lift (UScalar.cast .U64 i19)
-  let i21 ← i20 <<< 24#i32
-  let i22 ← lift (i17 ||| i21)
-  let i23 ← off + 5#usize
-  let i24 ← Slice.index_usize data i23
-  let i25 ← lift (UScalar.cast .U64 i24)
-  let i26 ← i25 <<< 16#i32
-  let i27 ← lift (i22 ||| i26)
-  let i28 ← off + 6#usize
-  let i29 ← Slice.index_usize data i28
-  let i30 ← lift (UScalar.cast .U64 i29)
-  let i31 ← i30 <<< 8#i32
-  let i32 ← lift (i27 ||| i31)
-  let i33 ← off + 7#usize
-  let i34 ← Slice.index_usize data i33
-  let i35 ← lift (UScalar.cast .U64 i34)
-  ok (i32 ||| i35)
+/-- [slhdsa::address::{slhdsa::address::Adrs}::with_keypair]:
+    Source: 'src/address.rs', lines 61:4-63:5
+    Visibility: public -/
+def address.Adrs.with_keypair
+  (self : address.Adrs) (keypair : Std.U32) : Result address.Adrs := do
+  ok { self with keypair }
 
-/-- [slhdsa::sha512::schedule]: loop body 0:
-    Source: 'src/sha512.rs', lines 55:4-58:5 -/
-@[rust_loop_body]
-def sha512.schedule_loop0.body
-  (data : Slice Std.U8) (off : Std.Usize) (w : Array Std.U64 80#usize)
-  (i : Std.Usize) :
-  Result (ControlFlow ((Array Std.U64 80#usize) × Std.Usize) ((Array Std.U64
-    80#usize) × Std.Usize))
+/-- [slhdsa::address::{slhdsa::address::Adrs}::with_tree]:
+    Source: 'src/address.rs', lines 55:4-57:5
+    Visibility: public -/
+def address.Adrs.with_tree
+  (self : address.Adrs) (tree : Std.U64) : Result address.Adrs := do
+  ok { self with tree }
+
+/-- [slhdsa::address::{slhdsa::address::Adrs}::with_type]:
+    Source: 'src/address.rs', lines 43:4-45:5
+    Visibility: public -/
+def address.Adrs.with_type
+  (self : address.Adrs) (typ : Std.U32) : Result address.Adrs := do
+  ok { self with typ, keypair := 0#u32, word2 := 0#u32, word3 := 0#u32 }
+
+/-- [slhdsa::address::{slhdsa::address::Adrs}::new]:
+    Source: 'src/address.rs', lines 36:4-38:5
+    Visibility: public -/
+def address.Adrs.new : Result address.Adrs := do
+  ok
+    {
+      layer := 0#u32,
+      tree := 0#u64,
+      typ := 0#u32,
+      keypair := 0#u32,
+      word2 := 0#u32,
+      word3 := 0#u32
+    }
+
+/-- [slhdsa::address::FORS_TREE]
+    Source: 'src/address.rs', lines 7:0-7:29
+    Visibility: public -/
+@[global_simps, irreducible] def address.FORS_TREE : Std.U32 := 3#u32
+
+/-- [slhdsa::slh::slh_verify_internal_with]:
+    Source: 'src/slh.rs', lines 134:0-150:1 -/
+def slh.slh_verify_internal_with
+  {F : Type _} {Clause0_Clause0_Seed : Type _} {N : Std.Usize} (familyHtOpsInst
+  : family.HtOps F Clause0_Clause0_Seed N) (p : params.Params)
+  (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Slice Std.U8) :
+  Result Bool
   := do
-  if i < 16#usize
+  let sig_bytes ← params.Params.sig_bytes p
+  let i := Slice.len sig
+  if i != sig_bytes
+  then ok false
+  else
+    let i1 ← params.Params.fors_sig_bytes p
+    let fors_end ← N + i1
+    let pk_seed ← util.block N pk 0#usize
+    let pk_root ← util.block N pk 1#usize
+    let r ← util.block N sig 0#usize
+    let digest ← familyHtOpsInst.FamilyInst.h_msg p r pk_seed pk_root m
+    let s := alloc.vec.Vec.deref digest
+    let idx_tree ← slh.digest_tree p s
+    let s1 := alloc.vec.Vec.deref digest
+    let idx_leaf ← slh.digest_leaf p s1
+    let a ← address.Adrs.new
+    let a1 ← address.Adrs.with_tree a idx_tree
+    let a2 ← address.Adrs.with_type a1 address.FORS_TREE
+    let adrs ← address.Adrs.with_keypair a2 idx_leaf
+    let seed ← familyHtOpsInst.FamilyInst.seed_ctx pk_seed
+    let s2 ←
+      core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
+        Std.U8) sig { start := N, «end» := fors_end }
+    let i2 ← params.Params.md_bytes p
+    let s3 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)
+        digest { start := 0#usize, «end» := i2 }
+    let pk_fors ←
+      familyHtOpsInst.FamilyInst.fors_pk_from_sig p s2 s3 seed adrs
+    let s4 ←
+      core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
+        Std.U8) sig { start := fors_end, «end» := sig_bytes }
+    familyHtOpsInst.ht_verify p pk_fors s4 seed idx_tree idx_leaf pk_root
+
+/-- [slhdsa::address::{slhdsa::address::Adrs}::with_layer]:
+    Source: 'src/address.rs', lines 49:4-51:5
+    Visibility: public -/
+def address.Adrs.with_layer
+  (self : address.Adrs) (layer : Std.U32) : Result address.Adrs := do
+  ok { self with layer }
+
+/-- [slhdsa::ht::ht_verify_with]: loop body 0:
+    Source: 'src/ht.rs', lines 81:4-93:1 -/
+@[rust_loop_body]
+def ht.ht_verify_with_loop.body
+  {F : Type _} {Clause0_Seed : Type _} {N : Std.Usize} (familyXmssOpsInst :
+  family.XmssOps F Clause0_Seed N) (p : params.Params) (sig : Slice Std.U8)
+  (seed : Clause0_Seed) (pk_root : Array Std.U8 N) (xs : Std.Usize)
+  (node : Array Std.U8 N) (tree : Std.U64) (leaf : Std.U32) (j : Std.U32) :
+  Result (ControlFlow ((Array Std.U8 N) × Std.U64 × Std.U32 × Std.U32) Bool)
+  := do
+  if j < p.d
   then
-    let i1 ← 8#usize * i
-    let i2 ← off + i1
-    let i3 ← sha512.load_be64 data i2
-    let a ← Array.update w i i3
+    let a ← address.Adrs.new
+    let a1 ← address.Adrs.with_layer a j
+    let adrs ← address.Adrs.with_tree a1 tree
+    let i ← lift (UScalar.cast .Usize j)
+    let off ← i * xs
+    let i1 ← off + xs
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)
+        sig { start := off, «end» := i1 }
+    match o with
+    | none => ok (done false)
+    | some layer =>
+      let node1 ←
+        familyXmssOpsInst.xmss_pk_from_sig p leaf layer node seed adrs
+      let i2 ← 1#u64 <<< p.hp
+      let i3 ← i2 - 1#u64
+      let i4 ← lift (tree &&& i3)
+      let r ← core.convert.num.TryFromU32U64.try_from i4
+      let leaf1 ←
+        core.result.Result.expect core.num.error.DebugTryFromIntError r (toStr
+          "the leaf index is below 2^hp <= 2^9")
+      let tree1 ← tree >>> p.hp
+      let j1 ← j + 1#u32
+      ok (cont (node1, tree1, leaf1, j1))
+  else
+    let b ←
+      core.array.equality.PartialEqArray.eq core.cmp.PartialEqU8 node pk_root
+    ok (done b)
+
+/-- [slhdsa::ht::ht_verify_with]: loop 0:
+    Source: 'src/ht.rs', lines 81:4-93:1 -/
+@[rust_loop]
+def ht.ht_verify_with_loop
+  {F : Type _} {Clause0_Seed : Type _} {N : Std.Usize} (familyXmssOpsInst :
+  family.XmssOps F Clause0_Seed N) (p : params.Params) (sig : Slice Std.U8)
+  (seed : Clause0_Seed) (pk_root : Array Std.U8 N) (xs : Std.Usize)
+  (node : Array Std.U8 N) (tree : Std.U64) (leaf : Std.U32) (j : Std.U32) :
+  Result Bool
+  := do
+  loop
+    (fun (node1, tree1, leaf1, j1) => ht.ht_verify_with_loop.body
+      familyXmssOpsInst p sig seed pk_root xs node1 tree1 leaf1 j1)
+    (node, tree, leaf, j)
+
+/-- [slhdsa::ht::ht_verify_with]:
+    Source: 'src/ht.rs', lines 67:0-93:1 -/
+def ht.ht_verify_with
+  {F : Type _} {Clause0_Seed : Type _} {N : Std.Usize} (familyXmssOpsInst :
+  family.XmssOps F Clause0_Seed N) (p : params.Params) (m : Array Std.U8 N)
+  (sig : Slice Std.U8) (seed : Clause0_Seed) (idx_tree : Std.U64)
+  (idx_leaf : Std.U32) (pk_root : Array Std.U8 N) :
+  Result Bool
+  := do
+  let xs ← params.Params.xmss_sig_bytes p
+  ht.ht_verify_with_loop familyXmssOpsInst p sig seed pk_root xs m idx_tree
+    idx_leaf 0#u32
+
+/-- [slhdsa::xmss::hash2_with]:
+    Source: 'src/xmss.rs', lines 13:0-20:1 -/
+def xmss.hash2_with
+  {F : Type _} {Clause0_Seed : Type _} {N : Std.Usize} (familyFamilyInst :
+  family.Family F Clause0_Seed N) (seed : Clause0_Seed) (adrs : address.Adrs)
+  (left : Array Std.U8 N) (right : Array Std.U8 N) :
+  Result (Array Std.U8 N)
+  := do
+  familyFamilyInst.thash_pair seed adrs left right
+
+/-- [slhdsa::address::{slhdsa::address::Adrs}::with_word3]:
+    Source: 'src/address.rs', lines 75:4-77:5
+    Visibility: public -/
+def address.Adrs.with_word3
+  (self : address.Adrs) (word3 : Std.U32) : Result address.Adrs := do
+  ok { self with word3 }
+
+/-- [slhdsa::address::{slhdsa::address::Adrs}::with_word2]:
+    Source: 'src/address.rs', lines 68:4-70:5
+    Visibility: public -/
+def address.Adrs.with_word2
+  (self : address.Adrs) (word2 : Std.U32) : Result address.Adrs := do
+  ok { self with word2 }
+
+/-- [slhdsa::xmss::climb_with]: loop body 0:
+    Source: 'src/xmss.rs', lines 84:4-97:5 -/
+@[rust_loop_body]
+def xmss.climb_with_loop.body
+  {F : Type _} {Clause0_Seed : Type _} {N : Std.Usize} (familyFamilyInst :
+  family.Family F Clause0_Seed N) (auth : Slice Std.U8) (first : Std.Usize)
+  (height : Std.U32) (seed : Clause0_Seed) (adrs : address.Adrs)
+  (node : Array Std.U8 N) (index : Std.U32) (k : Std.U32) :
+  Result (ControlFlow ((Array Std.U8 N) × Std.U32 × Std.U32) (Array Std.U8
+    N))
+  := do
+  if k < height
+  then
+    let i ← lift (UScalar.cast .Usize k)
+    let i1 ← first + i
+    let sibling ← util.block N auth i1
+    let parent ← index >>> 1#i32
+    let o ← lift (U32.checked_add k 1#u32)
+    let i2 ← core.option.Option.expect o (toStr "tree height fits in u32")
+    let a ← address.Adrs.with_word2 adrs i2
+    let a1 ← address.Adrs.with_word3 a parent
+    let i3 ← lift (index &&& 1#u32)
+    let node1 ←
+      if i3 = 0#u32
+      then xmss.hash2_with familyFamilyInst seed a1 node sibling
+      else xmss.hash2_with familyFamilyInst seed a1 sibling node
+    let k1 ← k + 1#u32
+    ok (cont (node1, parent, k1))
+  else ok (done node)
+
+/-- [slhdsa::xmss::climb_with]: loop 0:
+    Source: 'src/xmss.rs', lines 84:4-97:5 -/
+@[rust_loop]
+def xmss.climb_with_loop
+  {F : Type _} {Clause0_Seed : Type _} {N : Std.Usize} (familyFamilyInst :
+  family.Family F Clause0_Seed N) (auth : Slice Std.U8) (first : Std.Usize)
+  (height : Std.U32) (seed : Clause0_Seed) (adrs : address.Adrs)
+  (node : Array Std.U8 N) (index : Std.U32) (k : Std.U32) :
+  Result (Array Std.U8 N)
+  := do
+  loop
+    (fun (node1, index1, k1) => xmss.climb_with_loop.body familyFamilyInst auth
+      first height seed adrs node1 index1 k1)
+    (node, index, k)
+
+/-- [slhdsa::xmss::climb_with]:
+    Source: 'src/xmss.rs', lines 72:0-99:1 -/
+@[reducible]
+def xmss.climb_with
+  {F : Type _} {Clause0_Seed : Type _} {N : Std.Usize} (familyFamilyInst :
+  family.Family F Clause0_Seed N) (node : Array Std.U8 N) (idx : Std.U32)
+  (auth : Slice Std.U8) (first : Std.Usize) (height : Std.U32)
+  (seed : Clause0_Seed) (adrs : address.Adrs) :
+  Result (Array Std.U8 N)
+  := do
+  xmss.climb_with_loop familyFamilyInst auth first height seed adrs node idx
+    0#u32
+
+/-- [slhdsa::address::TREE]
+    Source: 'src/address.rs', lines 6:0-6:24
+    Visibility: public -/
+@[global_simps, irreducible] def address.TREE : Std.U32 := 2#u32
+
+/-- [slhdsa::address::WOTS_HASH]
+    Source: 'src/address.rs', lines 4:0-4:29
+    Visibility: public -/
+@[global_simps, irreducible] def address.WOTS_HASH : Std.U32 := 0#u32
+
+/-- [slhdsa::xmss::xmss_pk_from_sig_with]:
+    Source: 'src/xmss.rs', lines 103:0-113:1 -/
+def xmss.xmss_pk_from_sig_with
+  {F : Type _} {Clause0_Seed : Type _} {N : Std.Usize} (familyFamilyInst :
+  family.Family F Clause0_Seed N) (p : params.Params) (idx : Std.U32)
+  (sig : Slice Std.U8) (m : Array Std.U8 N) (seed : Clause0_Seed)
+  (adrs : address.Adrs) :
+  Result (Array Std.U8 N)
+  := do
+  let a ← address.Adrs.with_type adrs address.WOTS_HASH
+  let a1 ← address.Adrs.with_keypair a idx
+  let node ← familyFamilyInst.wots_pk_from_sig sig m seed a1
+  let i ← 2#usize * N
+  let i1 ← i + params.LEN2
+  let a2 ← address.Adrs.with_type adrs address.TREE
+  xmss.climb_with familyFamilyInst node idx sig i1 p.hp seed a2
+
+/-- [slhdsa::sha512::H0]
+    Source: 'src/sha512.rs', lines 33:0-36:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def sha512.H0 : Array Std.U64 8#usize :=
+  Array.make 8#usize [
+    7640891576956012808#u64, 13503953896175478587#u64, 4354685564936845355#u64,
+    11912009170470909681#u64, 5840696475078001361#u64,
+    11170449401992604703#u64, 2270897969802886507#u64, 6620516959819538809#u64
+    ]
+
+/-- [slhdsa::sha512::digest]: loop body 0:
+    Source: 'src/sha512.rs', lines 169:4-172:5
+    Visibility: public -/
+@[rust_loop_body]
+def sha512.digest_loop.body
+  (state : Array Std.U64 8#usize) (out : Array Std.U8 64#usize) (i : Std.Usize)
+  :
+  Result (ControlFlow ((Array Std.U8 64#usize) × Std.Usize) (Array Std.U8
+    64#usize))
+  := do
+  if i < 8#usize
+  then
+    let (s, to_slice_mut_back) ← lift (Array.to_slice_mut out)
+    let i1 ← i * 8#usize
+    let i2 ← i1 + 8#usize
+    let (o, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+        Std.U8) s { start := i1, «end» := i2 }
+    let (s1, expect_back) ← core.option.Option.expect_mut o (toStr "i < 8")
+    let s2 ← lift (Array.to_slice state)
+    let o1 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U64) s2 i
+    let i3 ← core.option.Option.expect o1 (toStr "i < 8")
+    let a ← lift (core.num.U64.to_be_bytes i3)
+    let s3 ← lift (Array.to_slice a)
+    let s4 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s1 s3
     let i4 ← i + 1#usize
-    ok (cont (a, i4))
-  else ok (done (w, i))
+    let o2 := expect_back s4
+    let s5 := get_mut_back o2
+    let a1 := to_slice_mut_back s5
+    ok (cont (a1, i4))
+  else ok (done out)
 
-/-- [slhdsa::sha512::schedule]: loop 0:
-    Source: 'src/sha512.rs', lines 55:4-58:5 -/
+/-- [slhdsa::sha512::digest]: loop 0:
+    Source: 'src/sha512.rs', lines 169:4-172:5
+    Visibility: public -/
 @[rust_loop]
-def sha512.schedule_loop0
-  (data : Slice Std.U8) (off : Std.Usize) (w : Array Std.U64 80#usize)
-  (i : Std.Usize) :
-  Result ((Array Std.U64 80#usize) × Std.Usize)
+def sha512.digest_loop
+  (state : Array Std.U64 8#usize) (out : Array Std.U8 64#usize) (i : Std.Usize)
+  :
+  Result (Array Std.U8 64#usize)
   := do
   loop
-    (fun (w1, i1) => sha512.schedule_loop0.body data off w1 i1)
-    (w, i)
+    (fun (out1, i1) => sha512.digest_loop.body state out1 i1)
+    (out, i)
 
-/-- [slhdsa::sha512::schedule]: loop body 1:
-    Source: 'src/sha512.rs', lines 59:4-66:5 -/
+/-- [slhdsa::sha512::digest]:
+    Source: 'src/sha512.rs', lines 166:0-174:1
+    Visibility: public -/
+def sha512.digest
+  (state : Array Std.U64 8#usize) : Result (Array Std.U8 64#usize) := do
+  let out := Array.repeat 64#usize 0#u8
+  sha512.digest_loop state out 0#usize
+
+/-- [slhdsa::sha512::pad]: loop body 0:
+    Source: 'src/sha512.rs', lines 152:4-154:5 -/
 @[rust_loop_body]
-def sha512.schedule_loop1.body
-  (w : Array Std.U64 80#usize) (i : Std.Usize) :
-  Result (ControlFlow ((Array Std.U64 80#usize) × Std.Usize) (Array Std.U64
-    80#usize))
+def sha512.pad_loop.body
+  (p : alloc.vec.Vec Std.U8) :
+  Result (ControlFlow (alloc.vec.Vec Std.U8) (alloc.vec.Vec Std.U8))
   := do
-  if i < 80#usize
-  then
-    let i1 ← i - 15#usize
-    let x ← Array.index_usize w i1
-    let i2 ← i - 2#usize
-    let y ← Array.index_usize w i2
-    let i3 ← lift (core.num.U64.rotate_right x 1#u32)
-    let i4 ← lift (core.num.U64.rotate_right x 8#u32)
-    let i5 ← lift (i3 ^^^ i4)
-    let i6 ← x >>> 7#i32
-    let s0 ← lift (i5 ^^^ i6)
-    let i7 ← lift (core.num.U64.rotate_right y 19#u32)
-    let i8 ← lift (core.num.U64.rotate_right y 61#u32)
-    let i9 ← lift (i7 ^^^ i8)
-    let i10 ← y >>> 6#i32
-    let s1 ← lift (i9 ^^^ i10)
-    let i11 ← i - 16#usize
-    let i12 ← Array.index_usize w i11
-    let i13 ← lift (core.num.U64.wrapping_add i12 s0)
-    let i14 ← i - 7#usize
-    let i15 ← Array.index_usize w i14
-    let i16 ← lift (core.num.U64.wrapping_add i13 i15)
-    let i17 ← lift (core.num.U64.wrapping_add i16 s1)
-    let a ← Array.update w i i17
-    let i18 ← i + 1#usize
-    ok (cont (a, i18))
-  else ok (done w)
+  let i := alloc.vec.Vec.len p
+  let i1 ← i % 128#usize
+  if i1 != 112#usize
+  then let p1 ← alloc.vec.Vec.push p 0#u8
+       ok (cont p1)
+  else ok (done p)
 
-/-- [slhdsa::sha512::schedule]: loop 1:
-    Source: 'src/sha512.rs', lines 59:4-66:5 -/
+/-- [slhdsa::sha512::pad]: loop 0:
+    Source: 'src/sha512.rs', lines 152:4-154:5 -/
 @[rust_loop]
-def sha512.schedule_loop1
-  (w : Array Std.U64 80#usize) (i : Std.Usize) :
-  Result (Array Std.U64 80#usize)
-  := do
+def sha512.pad_loop
+  (p : alloc.vec.Vec Std.U8) : Result (alloc.vec.Vec Std.U8) := do
   loop
-    (fun (w1, i1) => sha512.schedule_loop1.body w1 i1)
-    (w, i)
+    (fun p1 => sha512.pad_loop.body p1)
+    p
 
-/-- [slhdsa::sha512::schedule]:
-    Source: 'src/sha512.rs', lines 52:0-68:1 -/
-def sha512.schedule
-  (data : Slice Std.U8) (off : Std.Usize) :
-  Result (Array Std.U64 80#usize)
-  := do
-  let w := Array.repeat 80#usize 0#u64
-  let (w1, i) ← sha512.schedule_loop0 data off w 0#usize
-  sha512.schedule_loop1 w1 i
+/-- [slhdsa::sha512::pad]:
+    Source: 'src/sha512.rs', lines 148:0-158:1 -/
+def sha512.pad
+  (msg : Slice Std.U8) (pre : Std.Usize) : Result (alloc.vec.Vec Std.U8) := do
+  let p ←
+    alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
+      Std.U8) msg
+  let p1 ← alloc.vec.Vec.push p 128#u8
+  let p2 ← sha512.pad_loop p1
+  let i := Slice.len msg
+  let o ← lift (Usize.checked_add pre i)
+  let i1 ←
+    core.option.Option.expect o (toStr "SHA-512 message length fits in usize")
+  let i2 ← lift (UScalar.cast .U128 i1)
+  let o1 ← lift (U128.checked_mul i2 8#u128)
+  let bitlen ←
+    core.option.Option.expect o1 (toStr "SHA-512 bit length fits in u128")
+  let a ← lift (core.num.U128.to_be_bytes bitlen)
+  let s ← lift (Array.to_slice a)
+  alloc.vec.Vec.extend_from_slice core.clone.CloneU8 p2 s
 
 /-- [slhdsa::sha512::K]
     Source: 'src/sha512.rs', lines 9:0-30:2 -/
@@ -341,8 +942,140 @@ def sha512.K : Array Std.U64 80#usize :=
     6902733635092675308#u64, 7801388544844847127#u64
     ]
 
+/-- [slhdsa::sha512::load_be64]:
+    Source: 'src/sha512.rs', lines 42:0-46:1 -/
+def sha512.load_be64
+  (data : Slice Std.U8) (off : Std.Usize) : Result Std.U64 := do
+  let b := Array.repeat 8#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut b)
+  let i ← off + 8#usize
+  let o ←
+    core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)
+      data { start := off, «end» := i }
+  let s1 ← core.option.Option.expect o (toStr "off + 8 <= data.len()")
+  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
+  let b1 := to_slice_mut_back s2
+  ok (core.num.U64.from_be_bytes b1)
+
+/-- [slhdsa::sha512::schedule]: loop body 0:
+    Source: 'src/sha512.rs', lines 57:4-61:5 -/
+@[rust_loop_body]
+def sha512.schedule_loop0.body
+  (data : Slice Std.U8) (off : Std.Usize) (w : Array Std.U64 80#usize)
+  (i : Std.Usize) :
+  Result (ControlFlow ((Array Std.U64 80#usize) × Std.Usize) ((Array Std.U64
+    80#usize) × Std.Usize))
+  := do
+  if i < 16#usize
+  then
+    let i1 ← i * 8#usize
+    let i2 ← off + i1
+    let word ← sha512.load_be64 data i2
+    let (s, to_slice_mut_back) ← lift (Array.to_slice_mut w)
+    let (o, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U64)
+        s i
+    let (_, expect_back) ← core.option.Option.expect_mut o (toStr "i < 80")
+    let i3 ← i + 1#usize
+    let o1 := expect_back word
+    let s1 := get_mut_back o1
+    let a := to_slice_mut_back s1
+    ok (cont (a, i3))
+  else ok (done (w, i))
+
+/-- [slhdsa::sha512::schedule]: loop 0:
+    Source: 'src/sha512.rs', lines 57:4-61:5 -/
+@[rust_loop]
+def sha512.schedule_loop0
+  (data : Slice Std.U8) (off : Std.Usize) (w : Array Std.U64 80#usize)
+  (i : Std.Usize) :
+  Result ((Array Std.U64 80#usize) × Std.Usize)
+  := do
+  loop
+    (fun (w1, i1) => sha512.schedule_loop0.body data off w1 i1)
+    (w, i)
+
+/-- [slhdsa::sha512::schedule]: loop body 1:
+    Source: 'src/sha512.rs', lines 62:4-70:5 -/
+@[rust_loop_body]
+def sha512.schedule_loop1.body
+  (w : Array Std.U64 80#usize) (i : Std.Usize) :
+  Result (ControlFlow ((Array Std.U64 80#usize) × Std.Usize) (Array Std.U64
+    80#usize))
+  := do
+  if i < 80#usize
+  then
+    let s ← lift (Array.to_slice w)
+    let i1 ← i - 15#usize
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U64) s i1
+    let x ← core.option.Option.expect o (toStr "i < 80")
+    let s1 ← lift (Array.to_slice w)
+    let i2 ← i - 2#usize
+    let o1 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U64) s1
+        i2
+    let y ← core.option.Option.expect o1 (toStr "i < 80")
+    let i3 ← lift (core.num.U64.rotate_right x 1#u32)
+    let i4 ← lift (core.num.U64.rotate_right x 8#u32)
+    let i5 ← lift (i3 ^^^ i4)
+    let i6 ← x >>> 7#i32
+    let s0 ← lift (i5 ^^^ i6)
+    let i7 ← lift (core.num.U64.rotate_right y 19#u32)
+    let i8 ← lift (core.num.U64.rotate_right y 61#u32)
+    let i9 ← lift (i7 ^^^ i8)
+    let i10 ← y >>> 6#i32
+    let s11 ← lift (i9 ^^^ i10)
+    let s2 ← lift (Array.to_slice w)
+    let i11 ← i - 16#usize
+    let o2 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U64) s2
+        i11
+    let i12 ← core.option.Option.expect o2 (toStr "i < 80")
+    let i13 ← lift (core.num.U64.wrapping_add i12 s0)
+    let s3 ← lift (Array.to_slice w)
+    let i14 ← i - 7#usize
+    let o3 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U64) s3
+        i14
+    let i15 ← core.option.Option.expect o3 (toStr "i < 80")
+    let i16 ← lift (core.num.U64.wrapping_add i13 i15)
+    let word ← lift (core.num.U64.wrapping_add i16 s11)
+    let (s4, to_slice_mut_back) ← lift (Array.to_slice_mut w)
+    let (o4, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U64)
+        s4 i
+    let (_, expect_back) ← core.option.Option.expect_mut o4 (toStr "i < 80")
+    let i17 ← i + 1#usize
+    let o5 := expect_back word
+    let s5 := get_mut_back o5
+    let a := to_slice_mut_back s5
+    ok (cont (a, i17))
+  else ok (done w)
+
+/-- [slhdsa::sha512::schedule]: loop 1:
+    Source: 'src/sha512.rs', lines 62:4-70:5 -/
+@[rust_loop]
+def sha512.schedule_loop1
+  (w : Array Std.U64 80#usize) (i : Std.Usize) :
+  Result (Array Std.U64 80#usize)
+  := do
+  loop
+    (fun (w1, i1) => sha512.schedule_loop1.body w1 i1)
+    (w, i)
+
+/-- [slhdsa::sha512::schedule]:
+    Source: 'src/sha512.rs', lines 54:0-72:1 -/
+def sha512.schedule
+  (data : Slice Std.U8) (off : Std.Usize) :
+  Result (Array Std.U64 80#usize)
+  := do
+  let w := Array.repeat 80#usize 0#u64
+  let (w1, i) ← sha512.schedule_loop0 data off w 0#usize
+  sha512.schedule_loop1 w1 i
+
 /-- [slhdsa::sha512::compress_portable]: loop body 0:
-    Source: 'src/sha512.rs', lines 99:4-115:5
+    Source: 'src/sha512.rs', lines 111:4-127:5
     Visibility: public -/
 @[rust_loop_body]
 def sha512.compress_portable_loop.body
@@ -366,9 +1099,15 @@ def sha512.compress_portable_loop.body
     let ch ← lift (i5 ^^^ i7)
     let i8 ← lift (core.num.U64.wrapping_add h s1)
     let i9 ← lift (core.num.U64.wrapping_add i8 ch)
-    let i10 ← Array.index_usize sha512.K i
+    let s ← lift (Array.to_slice sha512.K)
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U64) s i
+    let i10 ← core.option.Option.expect o (toStr "i < 80")
     let i11 ← lift (core.num.U64.wrapping_add i9 i10)
-    let i12 ← Array.index_usize w i
+    let s2 ← lift (Array.to_slice w)
+    let o1 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U64) s2 i
+    let i12 ← core.option.Option.expect o1 (toStr "i < 80")
     let t1 ← lift (core.num.U64.wrapping_add i11 i12)
     let i13 ← lift (core.num.U64.rotate_right a 28#u32)
     let i14 ← lift (core.num.U64.rotate_right a 34#u32)
@@ -388,7 +1127,7 @@ def sha512.compress_portable_loop.body
   else ok (done (a, b, c, d, e, f, g, h))
 
 /-- [slhdsa::sha512::compress_portable]: loop 0:
-    Source: 'src/sha512.rs', lines 99:4-115:5
+    Source: 'src/sha512.rs', lines 111:4-127:5
     Visibility: public -/
 @[rust_loop]
 def sha512.compress_portable_loop
@@ -404,12 +1143,15 @@ def sha512.compress_portable_loop
     (a, b, c, d, e, f, g, h, i)
 
 /-- [slhdsa::sha512::compress_portable]:
-    Source: 'src/sha512.rs', lines 88:0-126:1
+    Source: 'src/sha512.rs', lines 99:0-138:1
     Visibility: public -/
 def sha512.compress_portable
   (state : Array Std.U64 8#usize) (data : Slice Std.U8) (off : Std.Usize) :
   Result (Array Std.U64 8#usize)
   := do
+  let i ← off + 128#usize
+  let i1 := Slice.len data
+  massert (i <= i1)
   let w ← sha512.schedule data off
   let a ← Array.index_usize state 0#usize
   let b ← Array.index_usize state 1#usize
@@ -421,26 +1163,26 @@ def sha512.compress_portable
   let h ← Array.index_usize state 7#usize
   let (a1, b1, c1, d1, e1, f1, g1, h1) ←
     sha512.compress_portable_loop w a b c d e f g h 0#usize
-  let i ← Array.index_usize state 0#usize
-  let i1 ← lift (core.num.U64.wrapping_add i a1)
-  let i2 ← Array.index_usize state 1#usize
-  let i3 ← lift (core.num.U64.wrapping_add i2 b1)
-  let i4 ← Array.index_usize state 2#usize
-  let i5 ← lift (core.num.U64.wrapping_add i4 c1)
-  let i6 ← Array.index_usize state 3#usize
-  let i7 ← lift (core.num.U64.wrapping_add i6 d1)
-  let i8 ← Array.index_usize state 4#usize
-  let i9 ← lift (core.num.U64.wrapping_add i8 e1)
-  let i10 ← Array.index_usize state 5#usize
-  let i11 ← lift (core.num.U64.wrapping_add i10 f1)
-  let i12 ← Array.index_usize state 6#usize
-  let i13 ← lift (core.num.U64.wrapping_add i12 g1)
-  let i14 ← Array.index_usize state 7#usize
-  let i15 ← lift (core.num.U64.wrapping_add i14 h1)
-  ok (Array.make 8#usize [ i1, i3, i5, i7, i9, i11, i13, i15 ])
+  let i2 ← Array.index_usize state 0#usize
+  let i3 ← lift (core.num.U64.wrapping_add i2 a1)
+  let i4 ← Array.index_usize state 1#usize
+  let i5 ← lift (core.num.U64.wrapping_add i4 b1)
+  let i6 ← Array.index_usize state 2#usize
+  let i7 ← lift (core.num.U64.wrapping_add i6 c1)
+  let i8 ← Array.index_usize state 3#usize
+  let i9 ← lift (core.num.U64.wrapping_add i8 d1)
+  let i10 ← Array.index_usize state 4#usize
+  let i11 ← lift (core.num.U64.wrapping_add i10 e1)
+  let i12 ← Array.index_usize state 5#usize
+  let i13 ← lift (core.num.U64.wrapping_add i12 f1)
+  let i14 ← Array.index_usize state 6#usize
+  let i15 ← lift (core.num.U64.wrapping_add i14 g1)
+  let i16 ← Array.index_usize state 7#usize
+  let i17 ← lift (core.num.U64.wrapping_add i16 h1)
+  ok (Array.make 8#usize [ i3, i5, i7, i9, i11, i13, i15, i17 ])
 
 /-- [slhdsa::sha512::compress]:
-    Source: 'src/sha512.rs', lines 76:0-84:1
+    Source: 'src/sha512.rs', lines 81:0-89:1
     Visibility: public -/
 def sha512.compress
   (state : Array Std.U64 8#usize) (data : Slice Std.U8) (off : Std.Usize) :
@@ -448,115 +1190,252 @@ def sha512.compress
   := do
   sha512.compress_portable state data off
 
-/-- [slhdsa::sha256::load_be32]:
-    Source: 'src/sha256.rs', lines 22:0-27:1 -/
-def sha256.load_be32
-  (data : Slice Std.U8) (off : Std.Usize) : Result Std.U32 := do
-  let i ← Slice.index_usize data off
-  let i1 ← lift (UScalar.cast .U32 i)
-  let i2 ← i1 <<< 24#i32
-  let i3 ← off + 1#usize
-  let i4 ← Slice.index_usize data i3
-  let i5 ← lift (UScalar.cast .U32 i4)
-  let i6 ← i5 <<< 16#i32
-  let i7 ← lift (i2 ||| i6)
-  let i8 ← off + 2#usize
-  let i9 ← Slice.index_usize data i8
-  let i10 ← lift (UScalar.cast .U32 i9)
-  let i11 ← i10 <<< 8#i32
-  let i12 ← lift (i7 ||| i11)
-  let i13 ← off + 3#usize
-  let i14 ← Slice.index_usize data i13
-  let i15 ← lift (UScalar.cast .U32 i14)
-  ok (i12 ||| i15)
-
-/-- [slhdsa::sha256::schedule]: loop body 0:
-    Source: 'src/sha256.rs', lines 33:4-36:5 -/
+/-- [slhdsa::sha512::sha512_from]: loop body 0:
+    Source: 'src/sha512.rs', lines 189:4-192:5
+    Visibility: public -/
 @[rust_loop_body]
-def sha256.schedule_loop0.body
-  (data : Slice Std.U8) (off : Std.Usize) (w : Array Std.U32 64#usize)
-  (i : Std.Usize) :
-  Result (ControlFlow ((Array Std.U32 64#usize) × Std.Usize) ((Array Std.U32
-    64#usize) × Std.Usize))
+def sha512.sha512_from_loop0.body
+  (msg : Slice Std.U8) (st : Array Std.U64 8#usize) (off : Std.Usize) :
+  Result (ControlFlow ((Array Std.U64 8#usize) × Std.Usize) ((Array Std.U64
+    8#usize) × Std.Usize))
   := do
-  if i < 16#usize
+  let i ← off + 128#usize
+  let i1 := Slice.len msg
+  if i <= i1
+  then let st1 ← sha512.compress st msg off
+       ok (cont (st1, i))
+  else ok (done (st, off))
+
+/-- [slhdsa::sha512::sha512_from]: loop 0:
+    Source: 'src/sha512.rs', lines 189:4-192:5
+    Visibility: public -/
+@[rust_loop]
+def sha512.sha512_from_loop0
+  (msg : Slice Std.U8) (st : Array Std.U64 8#usize) (off : Std.Usize) :
+  Result ((Array Std.U64 8#usize) × Std.Usize)
+  := do
+  loop
+    (fun (st1, off1) => sha512.sha512_from_loop0.body msg st1 off1)
+    (st, off)
+
+/-- [slhdsa::sha512::sha512_from]: loop body 1:
+    Source: 'src/sha512.rs', lines 195:4-198:5
+    Visibility: public -/
+@[rust_loop_body]
+def sha512.sha512_from_loop1.body
+  (p : alloc.vec.Vec Std.U8) (st : Array Std.U64 8#usize) (o : Std.Usize) :
+  Result (ControlFlow ((Array Std.U64 8#usize) × Std.Usize) (Array Std.U64
+    8#usize))
+  := do
+  let i := alloc.vec.Vec.len p
+  if o < i
   then
-    let i1 ← 4#usize * i
-    let i2 ← off + i1
-    let i3 ← sha256.load_be32 data i2
-    let a ← Array.update w i i3
+    let s := alloc.vec.Vec.deref p
+    let st1 ← sha512.compress st s o
+    let o1 ← o + 128#usize
+    ok (cont (st1, o1))
+  else ok (done st)
+
+/-- [slhdsa::sha512::sha512_from]: loop 1:
+    Source: 'src/sha512.rs', lines 195:4-198:5
+    Visibility: public -/
+@[rust_loop]
+def sha512.sha512_from_loop1
+  (st : Array Std.U64 8#usize) (p : alloc.vec.Vec Std.U8) (o : Std.Usize) :
+  Result (Array Std.U64 8#usize)
+  := do
+  loop
+    (fun (st1, o1) => sha512.sha512_from_loop1.body p st1 o1)
+    (st, o)
+
+/-- [slhdsa::sha512::sha512_from]:
+    Source: 'src/sha512.rs', lines 186:0-200:1
+    Visibility: public -/
+def sha512.sha512_from
+  (state : Array Std.U64 8#usize) (pre : Std.Usize) (msg : Slice Std.U8) :
+  Result (Array Std.U8 64#usize)
+  := do
+  let (st, off) ← sha512.sha512_from_loop0 msg state 0#usize
+  let i := Slice.len msg
+  let o ←
+    core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)
+      msg { start := off, «end» := i }
+  let s ← core.option.Option.expect o (toStr "off <= msg.len()")
+  let i1 ← pre + off
+  let p ← sha512.pad s i1
+  let st1 ← sha512.sha512_from_loop1 st p 0#usize
+  sha512.digest st1
+
+/-- [slhdsa::sha512::sha512]:
+    Source: 'src/sha512.rs', lines 203:0-205:1
+    Visibility: public -/
+def sha512.sha512 (msg : Slice Std.U8) : Result (Array Std.U8 64#usize) := do
+  sha512.sha512_from sha512.H0 0#usize msg
+
+/-- [slhdsa::hash::mgf1_sha512]: loop body 0:
+    Source: 'src/hash.rs', lines 470:4-477:5
+    Visibility: public -/
+@[rust_loop_body]
+def hash.mgf1_sha512_loop.body
+  (seed : Slice Std.U8) (len : Std.Usize) (t : alloc.vec.Vec Std.U8)
+  (c : Std.U32) :
+  Result (ControlFlow ((alloc.vec.Vec Std.U8) × Std.U32) (alloc.vec.Vec
+    Std.U8))
+  := do
+  let i := alloc.vec.Vec.len t
+  if i < len
+  then
+    let buf ←
+      alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
+        Std.U8) seed
+    let a ← lift (core.num.U32.to_be_bytes c)
+    let s ← lift (Array.to_slice a)
+    let buf1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 buf s
+    let s1 := alloc.vec.Vec.deref buf1
+    let d ← sha512.sha512 s1
+    let s2 ← lift (Array.to_slice d)
+    let t1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 t s2
+    let o ← lift (U32.checked_add c 1#u32)
+    let c1 ←
+      core.option.Option.expect o (toStr
+        "MGF1 output length is under 2^32 blocks")
+    ok (cont (t1, c1))
+  else ok (done t)
+
+/-- [slhdsa::hash::mgf1_sha512]: loop 0:
+    Source: 'src/hash.rs', lines 470:4-477:5
+    Visibility: public -/
+@[rust_loop]
+def hash.mgf1_sha512_loop
+  (seed : Slice Std.U8) (len : Std.Usize) (t : alloc.vec.Vec Std.U8)
+  (c : Std.U32) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  loop
+    (fun (t1, c1) => hash.mgf1_sha512_loop.body seed len t1 c1)
+    (t, c)
+
+/-- [slhdsa::hash::mgf1_sha512]:
+    Source: 'src/hash.rs', lines 467:0-481:1
+    Visibility: public -/
+def hash.mgf1_sha512
+  (seed : Slice Std.U8) (len : Std.Usize) : Result (alloc.vec.Vec Std.U8) := do
+  let t ← hash.mgf1_sha512_loop seed len (alloc.vec.Vec.new Std.U8) 0#u32
+  let s := alloc.vec.Vec.deref t
+  let o ←
+    core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) s
+      { start := 0#usize, «end» := len }
+  let s1 ← core.option.Option.expect o (toStr "t.len() >= len")
+  alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new Std.U8)
+    s1
+
+/-- [slhdsa::sha256::H0]
+    Source: 'src/sha256.rs', lines 18:0-20:2
+    Visibility: public -/
+@[global_simps, irreducible]
+def sha256.H0 : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    1779033703#u32, 3144134277#u32, 1013904242#u32, 2773480762#u32,
+    1359893119#u32, 2600822924#u32, 528734635#u32, 1541459225#u32
+    ]
+
+/-- [slhdsa::sha256::digest]: loop body 0:
+    Source: 'src/sha256.rs', lines 150:4-153:5
+    Visibility: public -/
+@[rust_loop_body]
+def sha256.digest_loop.body
+  (state : Array Std.U32 8#usize) (out : Array Std.U8 32#usize) (i : Std.Usize)
+  :
+  Result (ControlFlow ((Array Std.U8 32#usize) × Std.Usize) (Array Std.U8
+    32#usize))
+  := do
+  if i < 8#usize
+  then
+    let (s, to_slice_mut_back) ← lift (Array.to_slice_mut out)
+    let i1 ← i * 4#usize
+    let i2 ← i1 + 4#usize
+    let (o, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+        Std.U8) s { start := i1, «end» := i2 }
+    let (s1, expect_back) ← core.option.Option.expect_mut o (toStr "i < 8")
+    let s2 ← lift (Array.to_slice state)
+    let o1 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U32) s2 i
+    let i3 ← core.option.Option.expect o1 (toStr "i < 8")
+    let a ← lift (core.num.U32.to_be_bytes i3)
+    let s3 ← lift (Array.to_slice a)
+    let s4 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s1 s3
     let i4 ← i + 1#usize
-    ok (cont (a, i4))
-  else ok (done (w, i))
+    let o2 := expect_back s4
+    let s5 := get_mut_back o2
+    let a1 := to_slice_mut_back s5
+    ok (cont (a1, i4))
+  else ok (done out)
 
-/-- [slhdsa::sha256::schedule]: loop 0:
-    Source: 'src/sha256.rs', lines 33:4-36:5 -/
+/-- [slhdsa::sha256::digest]: loop 0:
+    Source: 'src/sha256.rs', lines 150:4-153:5
+    Visibility: public -/
 @[rust_loop]
-def sha256.schedule_loop0
-  (data : Slice Std.U8) (off : Std.Usize) (w : Array Std.U32 64#usize)
-  (i : Std.Usize) :
-  Result ((Array Std.U32 64#usize) × Std.Usize)
+def sha256.digest_loop
+  (state : Array Std.U32 8#usize) (out : Array Std.U8 32#usize) (i : Std.Usize)
+  :
+  Result (Array Std.U8 32#usize)
   := do
   loop
-    (fun (w1, i1) => sha256.schedule_loop0.body data off w1 i1)
-    (w, i)
+    (fun (out1, i1) => sha256.digest_loop.body state out1 i1)
+    (out, i)
 
-/-- [slhdsa::sha256::schedule]: loop body 1:
-    Source: 'src/sha256.rs', lines 37:4-44:5 -/
+/-- [slhdsa::sha256::digest]:
+    Source: 'src/sha256.rs', lines 147:0-155:1
+    Visibility: public -/
+def sha256.digest
+  (state : Array Std.U32 8#usize) : Result (Array Std.U8 32#usize) := do
+  let out := Array.repeat 32#usize 0#u8
+  sha256.digest_loop state out 0#usize
+
+/-- [slhdsa::sha256::pad]: loop body 0:
+    Source: 'src/sha256.rs', lines 133:4-135:5 -/
 @[rust_loop_body]
-def sha256.schedule_loop1.body
-  (w : Array Std.U32 64#usize) (i : Std.Usize) :
-  Result (ControlFlow ((Array Std.U32 64#usize) × Std.Usize) (Array Std.U32
-    64#usize))
+def sha256.pad_loop.body
+  (p : alloc.vec.Vec Std.U8) :
+  Result (ControlFlow (alloc.vec.Vec Std.U8) (alloc.vec.Vec Std.U8))
   := do
-  if i < 64#usize
-  then
-    let i1 ← i - 15#usize
-    let x ← Array.index_usize w i1
-    let i2 ← i - 2#usize
-    let y ← Array.index_usize w i2
-    let i3 ← lift (core.num.U32.rotate_right x 7#u32)
-    let i4 ← lift (core.num.U32.rotate_right x 18#u32)
-    let i5 ← lift (i3 ^^^ i4)
-    let i6 ← x >>> 3#i32
-    let s0 ← lift (i5 ^^^ i6)
-    let i7 ← lift (core.num.U32.rotate_right y 17#u32)
-    let i8 ← lift (core.num.U32.rotate_right y 19#u32)
-    let i9 ← lift (i7 ^^^ i8)
-    let i10 ← y >>> 10#i32
-    let s1 ← lift (i9 ^^^ i10)
-    let i11 ← i - 16#usize
-    let i12 ← Array.index_usize w i11
-    let i13 ← lift (core.num.U32.wrapping_add i12 s0)
-    let i14 ← i - 7#usize
-    let i15 ← Array.index_usize w i14
-    let i16 ← lift (core.num.U32.wrapping_add i13 i15)
-    let i17 ← lift (core.num.U32.wrapping_add i16 s1)
-    let a ← Array.update w i i17
-    let i18 ← i + 1#usize
-    ok (cont (a, i18))
-  else ok (done w)
+  let i := alloc.vec.Vec.len p
+  let i1 ← i % 64#usize
+  if i1 != 56#usize
+  then let p1 ← alloc.vec.Vec.push p 0#u8
+       ok (cont p1)
+  else ok (done p)
 
-/-- [slhdsa::sha256::schedule]: loop 1:
-    Source: 'src/sha256.rs', lines 37:4-44:5 -/
+/-- [slhdsa::sha256::pad]: loop 0:
+    Source: 'src/sha256.rs', lines 133:4-135:5 -/
 @[rust_loop]
-def sha256.schedule_loop1
-  (w : Array Std.U32 64#usize) (i : Std.Usize) :
-  Result (Array Std.U32 64#usize)
-  := do
+def sha256.pad_loop
+  (p : alloc.vec.Vec Std.U8) : Result (alloc.vec.Vec Std.U8) := do
   loop
-    (fun (w1, i1) => sha256.schedule_loop1.body w1 i1)
-    (w, i)
+    (fun p1 => sha256.pad_loop.body p1)
+    p
 
-/-- [slhdsa::sha256::schedule]:
-    Source: 'src/sha256.rs', lines 30:0-46:1 -/
-def sha256.schedule
-  (data : Slice Std.U8) (off : Std.Usize) :
-  Result (Array Std.U32 64#usize)
-  := do
-  let w := Array.repeat 64#usize 0#u32
-  let (w1, i) ← sha256.schedule_loop0 data off w 0#usize
-  sha256.schedule_loop1 w1 i
+/-- [slhdsa::sha256::pad]:
+    Source: 'src/sha256.rs', lines 129:0-139:1 -/
+def sha256.pad
+  (msg : Slice Std.U8) (pre : Std.Usize) : Result (alloc.vec.Vec Std.U8) := do
+  let p ←
+    alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
+      Std.U8) msg
+  let p1 ← alloc.vec.Vec.push p 128#u8
+  let p2 ← sha256.pad_loop p1
+  let i := Slice.len msg
+  let o ← lift (Usize.checked_add pre i)
+  let i1 ←
+    core.option.Option.expect o (toStr "SHA-256 message length fits in usize")
+  let i2 ← lift (UScalar.cast .U64 i1)
+  let o1 ← lift (U64.checked_mul i2 8#u64)
+  let bitlen ←
+    core.option.Option.expect o1 (toStr "SHA-256 bit length fits in u64")
+  let a ← lift (core.num.U64.to_be_bytes bitlen)
+  let s ← lift (Array.to_slice a)
+  alloc.vec.Vec.extend_from_slice core.clone.CloneU8 p2 s
 
 /-- [slhdsa::sha256::K]
     Source: 'src/sha256.rs', lines 7:0-16:2 -/
@@ -581,8 +1460,140 @@ def sha256.K : Array Std.U32 64#usize :=
     2756734187#u32, 3204031479#u32, 3329325298#u32
     ]
 
+/-- [slhdsa::sha256::load_be32]:
+    Source: 'src/sha256.rs', lines 25:0-29:1 -/
+def sha256.load_be32
+  (data : Slice Std.U8) (off : Std.Usize) : Result Std.U32 := do
+  let b := Array.repeat 4#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut b)
+  let i ← off + 4#usize
+  let o ←
+    core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)
+      data { start := off, «end» := i }
+  let s1 ← core.option.Option.expect o (toStr "off + 4 <= data.len()")
+  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
+  let b1 := to_slice_mut_back s2
+  ok (core.num.U32.from_be_bytes b1)
+
+/-- [slhdsa::sha256::schedule]: loop body 0:
+    Source: 'src/sha256.rs', lines 39:4-43:5 -/
+@[rust_loop_body]
+def sha256.schedule_loop0.body
+  (data : Slice Std.U8) (off : Std.Usize) (w : Array Std.U32 64#usize)
+  (i : Std.Usize) :
+  Result (ControlFlow ((Array Std.U32 64#usize) × Std.Usize) ((Array Std.U32
+    64#usize) × Std.Usize))
+  := do
+  if i < 16#usize
+  then
+    let i1 ← i * 4#usize
+    let i2 ← off + i1
+    let word ← sha256.load_be32 data i2
+    let (s, to_slice_mut_back) ← lift (Array.to_slice_mut w)
+    let (o, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U32)
+        s i
+    let (_, expect_back) ← core.option.Option.expect_mut o (toStr "i < 64")
+    let i3 ← i + 1#usize
+    let o1 := expect_back word
+    let s1 := get_mut_back o1
+    let a := to_slice_mut_back s1
+    ok (cont (a, i3))
+  else ok (done (w, i))
+
+/-- [slhdsa::sha256::schedule]: loop 0:
+    Source: 'src/sha256.rs', lines 39:4-43:5 -/
+@[rust_loop]
+def sha256.schedule_loop0
+  (data : Slice Std.U8) (off : Std.Usize) (w : Array Std.U32 64#usize)
+  (i : Std.Usize) :
+  Result ((Array Std.U32 64#usize) × Std.Usize)
+  := do
+  loop
+    (fun (w1, i1) => sha256.schedule_loop0.body data off w1 i1)
+    (w, i)
+
+/-- [slhdsa::sha256::schedule]: loop body 1:
+    Source: 'src/sha256.rs', lines 44:4-52:5 -/
+@[rust_loop_body]
+def sha256.schedule_loop1.body
+  (w : Array Std.U32 64#usize) (i : Std.Usize) :
+  Result (ControlFlow ((Array Std.U32 64#usize) × Std.Usize) (Array Std.U32
+    64#usize))
+  := do
+  if i < 64#usize
+  then
+    let s ← lift (Array.to_slice w)
+    let i1 ← i - 15#usize
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U32) s i1
+    let x ← core.option.Option.expect o (toStr "i < 64")
+    let s1 ← lift (Array.to_slice w)
+    let i2 ← i - 2#usize
+    let o1 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U32) s1
+        i2
+    let y ← core.option.Option.expect o1 (toStr "i < 64")
+    let i3 ← lift (core.num.U32.rotate_right x 7#u32)
+    let i4 ← lift (core.num.U32.rotate_right x 18#u32)
+    let i5 ← lift (i3 ^^^ i4)
+    let i6 ← x >>> 3#i32
+    let s0 ← lift (i5 ^^^ i6)
+    let i7 ← lift (core.num.U32.rotate_right y 17#u32)
+    let i8 ← lift (core.num.U32.rotate_right y 19#u32)
+    let i9 ← lift (i7 ^^^ i8)
+    let i10 ← y >>> 10#i32
+    let s11 ← lift (i9 ^^^ i10)
+    let s2 ← lift (Array.to_slice w)
+    let i11 ← i - 16#usize
+    let o2 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U32) s2
+        i11
+    let i12 ← core.option.Option.expect o2 (toStr "i < 64")
+    let i13 ← lift (core.num.U32.wrapping_add i12 s0)
+    let s3 ← lift (Array.to_slice w)
+    let i14 ← i - 7#usize
+    let o3 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U32) s3
+        i14
+    let i15 ← core.option.Option.expect o3 (toStr "i < 64")
+    let i16 ← lift (core.num.U32.wrapping_add i13 i15)
+    let word ← lift (core.num.U32.wrapping_add i16 s11)
+    let (s4, to_slice_mut_back) ← lift (Array.to_slice_mut w)
+    let (o4, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U32)
+        s4 i
+    let (_, expect_back) ← core.option.Option.expect_mut o4 (toStr "i < 64")
+    let i17 ← i + 1#usize
+    let o5 := expect_back word
+    let s5 := get_mut_back o5
+    let a := to_slice_mut_back s5
+    ok (cont (a, i17))
+  else ok (done w)
+
+/-- [slhdsa::sha256::schedule]: loop 1:
+    Source: 'src/sha256.rs', lines 44:4-52:5 -/
+@[rust_loop]
+def sha256.schedule_loop1
+  (w : Array Std.U32 64#usize) (i : Std.Usize) :
+  Result (Array Std.U32 64#usize)
+  := do
+  loop
+    (fun (w1, i1) => sha256.schedule_loop1.body w1 i1)
+    (w, i)
+
+/-- [slhdsa::sha256::schedule]:
+    Source: 'src/sha256.rs', lines 36:0-54:1 -/
+def sha256.schedule
+  (data : Slice Std.U8) (off : Std.Usize) :
+  Result (Array Std.U32 64#usize)
+  := do
+  let w := Array.repeat 64#usize 0#u32
+  let (w1, i) ← sha256.schedule_loop0 data off w 0#usize
+  sha256.schedule_loop1 w1 i
+
 /-- [slhdsa::sha256::compress_portable]: loop body 0:
-    Source: 'src/sha256.rs', lines 77:4-93:5
+    Source: 'src/sha256.rs', lines 93:4-109:5
     Visibility: public -/
 @[rust_loop_body]
 def sha256.compress_portable_loop.body
@@ -606,9 +1617,15 @@ def sha256.compress_portable_loop.body
     let ch ← lift (i5 ^^^ i7)
     let i8 ← lift (core.num.U32.wrapping_add h s1)
     let i9 ← lift (core.num.U32.wrapping_add i8 ch)
-    let i10 ← Array.index_usize sha256.K i
+    let s ← lift (Array.to_slice sha256.K)
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U32) s i
+    let i10 ← core.option.Option.expect o (toStr "i < 64")
     let i11 ← lift (core.num.U32.wrapping_add i9 i10)
-    let i12 ← Array.index_usize w i
+    let s2 ← lift (Array.to_slice w)
+    let o1 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U32) s2 i
+    let i12 ← core.option.Option.expect o1 (toStr "i < 64")
     let t1 ← lift (core.num.U32.wrapping_add i11 i12)
     let i13 ← lift (core.num.U32.rotate_right a 2#u32)
     let i14 ← lift (core.num.U32.rotate_right a 13#u32)
@@ -628,7 +1645,7 @@ def sha256.compress_portable_loop.body
   else ok (done (a, b, c, d, e, f, g, h))
 
 /-- [slhdsa::sha256::compress_portable]: loop 0:
-    Source: 'src/sha256.rs', lines 77:4-93:5
+    Source: 'src/sha256.rs', lines 93:4-109:5
     Visibility: public -/
 @[rust_loop]
 def sha256.compress_portable_loop
@@ -644,12 +1661,15 @@ def sha256.compress_portable_loop
     (a, b, c, d, e, f, g, h, i)
 
 /-- [slhdsa::sha256::compress_portable]:
-    Source: 'src/sha256.rs', lines 66:0-104:1
+    Source: 'src/sha256.rs', lines 81:0-120:1
     Visibility: public -/
 def sha256.compress_portable
   (state : Array Std.U32 8#usize) (data : Slice Std.U8) (off : Std.Usize) :
   Result (Array Std.U32 8#usize)
   := do
+  let i ← off + 64#usize
+  let i1 := Slice.len data
+  massert (i <= i1)
   let w ← sha256.schedule data off
   let a ← Array.index_usize state 0#usize
   let b ← Array.index_usize state 1#usize
@@ -661,26 +1681,26 @@ def sha256.compress_portable
   let h ← Array.index_usize state 7#usize
   let (a1, b1, c1, d1, e1, f1, g1, h1) ←
     sha256.compress_portable_loop w a b c d e f g h 0#usize
-  let i ← Array.index_usize state 0#usize
-  let i1 ← lift (core.num.U32.wrapping_add i a1)
-  let i2 ← Array.index_usize state 1#usize
-  let i3 ← lift (core.num.U32.wrapping_add i2 b1)
-  let i4 ← Array.index_usize state 2#usize
-  let i5 ← lift (core.num.U32.wrapping_add i4 c1)
-  let i6 ← Array.index_usize state 3#usize
-  let i7 ← lift (core.num.U32.wrapping_add i6 d1)
-  let i8 ← Array.index_usize state 4#usize
-  let i9 ← lift (core.num.U32.wrapping_add i8 e1)
-  let i10 ← Array.index_usize state 5#usize
-  let i11 ← lift (core.num.U32.wrapping_add i10 f1)
-  let i12 ← Array.index_usize state 6#usize
-  let i13 ← lift (core.num.U32.wrapping_add i12 g1)
-  let i14 ← Array.index_usize state 7#usize
-  let i15 ← lift (core.num.U32.wrapping_add i14 h1)
-  ok (Array.make 8#usize [ i1, i3, i5, i7, i9, i11, i13, i15 ])
+  let i2 ← Array.index_usize state 0#usize
+  let i3 ← lift (core.num.U32.wrapping_add i2 a1)
+  let i4 ← Array.index_usize state 1#usize
+  let i5 ← lift (core.num.U32.wrapping_add i4 b1)
+  let i6 ← Array.index_usize state 2#usize
+  let i7 ← lift (core.num.U32.wrapping_add i6 c1)
+  let i8 ← Array.index_usize state 3#usize
+  let i9 ← lift (core.num.U32.wrapping_add i8 d1)
+  let i10 ← Array.index_usize state 4#usize
+  let i11 ← lift (core.num.U32.wrapping_add i10 e1)
+  let i12 ← Array.index_usize state 5#usize
+  let i13 ← lift (core.num.U32.wrapping_add i12 f1)
+  let i14 ← Array.index_usize state 6#usize
+  let i15 ← lift (core.num.U32.wrapping_add i14 g1)
+  let i16 ← Array.index_usize state 7#usize
+  let i17 ← lift (core.num.U32.wrapping_add i16 h1)
+  ok (Array.make 8#usize [ i3, i5, i7, i9, i11, i13, i15, i17 ])
 
 /-- [slhdsa::sha256::compress]:
-    Source: 'src/sha256.rs', lines 54:0-62:1
+    Source: 'src/sha256.rs', lines 63:0-71:1
     Visibility: public -/
 def sha256.compress
   (state : Array Std.U32 8#usize) (data : Slice Std.U8) (off : Std.Usize) :
@@ -688,1682 +1708,8 @@ def sha256.compress
   := do
   sha256.compress_portable state data off
 
-/-- [slhdsa::address::{slhdsa::address::Adrs}::compress]:
-    Source: 'src/address.rs', lines 83:4-112:5
-    Visibility: public -/
-def address.Adrs.compress
-  (self : address.Adrs) : Result (Array Std.U8 22#usize) := do
-  let i ← lift (UScalar.cast .U8 self.layer)
-  let i1 ← self.tree >>> 56#i32
-  let i2 ← lift (UScalar.cast .U8 i1)
-  let i3 ← self.tree >>> 48#i32
-  let i4 ← lift (UScalar.cast .U8 i3)
-  let i5 ← self.tree >>> 40#i32
-  let i6 ← lift (UScalar.cast .U8 i5)
-  let i7 ← self.tree >>> 32#i32
-  let i8 ← lift (UScalar.cast .U8 i7)
-  let i9 ← self.tree >>> 24#i32
-  let i10 ← lift (UScalar.cast .U8 i9)
-  let i11 ← self.tree >>> 16#i32
-  let i12 ← lift (UScalar.cast .U8 i11)
-  let i13 ← self.tree >>> 8#i32
-  let i14 ← lift (UScalar.cast .U8 i13)
-  let i15 ← lift (UScalar.cast .U8 self.tree)
-  let i16 ← lift (UScalar.cast .U8 self.typ)
-  let i17 ← self.keypair >>> 24#i32
-  let i18 ← lift (UScalar.cast .U8 i17)
-  let i19 ← self.keypair >>> 16#i32
-  let i20 ← lift (UScalar.cast .U8 i19)
-  let i21 ← self.keypair >>> 8#i32
-  let i22 ← lift (UScalar.cast .U8 i21)
-  let i23 ← lift (UScalar.cast .U8 self.keypair)
-  let i24 ← self.word2 >>> 24#i32
-  let i25 ← lift (UScalar.cast .U8 i24)
-  let i26 ← self.word2 >>> 16#i32
-  let i27 ← lift (UScalar.cast .U8 i26)
-  let i28 ← self.word2 >>> 8#i32
-  let i29 ← lift (UScalar.cast .U8 i28)
-  let i30 ← lift (UScalar.cast .U8 self.word2)
-  let i31 ← self.word3 >>> 24#i32
-  let i32 ← lift (UScalar.cast .U8 i31)
-  let i33 ← self.word3 >>> 16#i32
-  let i34 ← lift (UScalar.cast .U8 i33)
-  let i35 ← self.word3 >>> 8#i32
-  let i36 ← lift (UScalar.cast .U8 i35)
-  let i37 ← lift (UScalar.cast .U8 self.word3)
-  ok
-    (Array.make 22#usize [
-      i, i2, i4, i6, i8, i10, i12, i14, i15, i16, i18, i20, i22, i23, i25, i27,
-      i29, i30, i32, i34, i36, i37
-      ])
-
-/-- [slhdsa::hash::pair_block]:
-    Source: 'src/hash.rs', lines 121:0-131:1
-    Visibility: public -/
-def hash.pair_block
-  {N : Std.Usize} (adrs : address.Adrs) (left : Array Std.U8 N)
-  (right : Array Std.U8 N) :
-  Result (Array Std.U8 64#usize)
-  := do
-  let blk := Array.repeat 64#usize 0#u8
-  let (s, index_mut_back) ←
-    core.array.Array.index_mut (core.ops.index.IndexMutSlice
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) blk
-      { start := 0#usize, «end» := 22#usize }
-  let a ← address.Adrs.compress adrs
-  let s1 ← lift (Array.to_slice a)
-  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
-  let blk1 := index_mut_back s2
-  let i ← 22#usize + N
-  let (s3, index_mut_back1) ←
-    core.array.Array.index_mut (core.ops.index.IndexMutSlice
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) blk1
-      { start := 22#usize, «end» := i }
-  let s4 ← lift (Array.to_slice left)
-  let s5 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s3 s4
-  let blk2 := index_mut_back1 s5
-  let i1 ← 2#usize * N
-  let i2 ← 22#usize + i1
-  let (s6, index_mut_back2) ←
-    core.array.Array.index_mut (core.ops.index.IndexMutSlice
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) blk2
-      { start := i, «end» := i2 }
-  let s7 ← lift (Array.to_slice right)
-  let s8 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s6 s7
-  let i3 ← 22#usize + i1
-  let blk3 := index_mut_back2 s8
-  let blk4 ← Array.update blk3 i3 128#u8
-  let i4 ← 86#usize + i1
-  let bits ← i4 * 8#usize
-  let i5 ← bits >>> 8#i32
-  let i6 ← lift (UScalar.cast .U8 i5)
-  let blk5 ← Array.update blk4 62#usize i6
-  let i7 ← lift (UScalar.cast .U8 bits)
-  Array.update blk5 63#usize i7
-
-/-- [slhdsa::sha512::digest]: loop body 0:
-    Source: 'src/sha512.rs', lines 152:4-163:5
-    Visibility: public -/
-@[rust_loop_body]
-def sha512.digest_loop.body
-  (state : Array Std.U64 8#usize) (out : Array Std.U8 64#usize) (i : Std.Usize)
-  :
-  Result (ControlFlow ((Array Std.U8 64#usize) × Std.Usize) (Array Std.U8
-    64#usize))
-  := do
-  if i < 8#usize
-  then
-    let s ← Array.index_usize state i
-    let i1 ← s >>> 56#i32
-    let i2 ← 8#usize * i
-    let i3 ← lift (UScalar.cast .U8 i1)
-    let out1 ← Array.update out i2 i3
-    let i4 ← s >>> 48#i32
-    let i5 ← i2 + 1#usize
-    let i6 ← lift (UScalar.cast .U8 i4)
-    let out2 ← Array.update out1 i5 i6
-    let i7 ← s >>> 40#i32
-    let i8 ← i2 + 2#usize
-    let i9 ← lift (UScalar.cast .U8 i7)
-    let out3 ← Array.update out2 i8 i9
-    let i10 ← s >>> 32#i32
-    let i11 ← i2 + 3#usize
-    let i12 ← lift (UScalar.cast .U8 i10)
-    let out4 ← Array.update out3 i11 i12
-    let i13 ← s >>> 24#i32
-    let i14 ← i2 + 4#usize
-    let i15 ← lift (UScalar.cast .U8 i13)
-    let out5 ← Array.update out4 i14 i15
-    let i16 ← s >>> 16#i32
-    let i17 ← i2 + 5#usize
-    let i18 ← lift (UScalar.cast .U8 i16)
-    let out6 ← Array.update out5 i17 i18
-    let i19 ← s >>> 8#i32
-    let i20 ← i2 + 6#usize
-    let i21 ← lift (UScalar.cast .U8 i19)
-    let out7 ← Array.update out6 i20 i21
-    let i22 ← i2 + 7#usize
-    let i23 ← lift (UScalar.cast .U8 s)
-    let a ← Array.update out7 i22 i23
-    let i24 ← i + 1#usize
-    ok (cont (a, i24))
-  else ok (done out)
-
-/-- [slhdsa::sha512::digest]: loop 0:
-    Source: 'src/sha512.rs', lines 152:4-163:5
-    Visibility: public -/
-@[rust_loop]
-def sha512.digest_loop
-  (state : Array Std.U64 8#usize) (out : Array Std.U8 64#usize) (i : Std.Usize)
-  :
-  Result (Array Std.U8 64#usize)
-  := do
-  loop
-    (fun (out1, i1) => sha512.digest_loop.body state out1 i1)
-    (out, i)
-
-/-- [slhdsa::sha512::digest]:
-    Source: 'src/sha512.rs', lines 149:0-165:1
-    Visibility: public -/
-def sha512.digest
-  (state : Array Std.U64 8#usize) : Result (Array Std.U8 64#usize) := do
-  let out := Array.repeat 64#usize 0#u8
-  sha512.digest_loop state out 0#usize
-
-/-- [slhdsa::hash::trunc512]:
-    Source: 'src/hash.rs', lines 69:0-74:1
-    Visibility: public -/
-def hash.trunc512
-  (N : Std.Usize) (st : Array Std.U64 8#usize) : Result (Array Std.U8 N) := do
-  let d ← sha512.digest st
-  let out := Array.repeat N 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut out)
-  let s1 ←
-    core.array.Array.index (core.ops.index.IndexSlice
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) d
-      { start := 0#usize, «end» := N }
-  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
-  ok (to_slice_mut_back s2)
-
-/-- [slhdsa::sha256::digest]: loop body 0:
-    Source: 'src/sha256.rs', lines 132:4-139:5
-    Visibility: public -/
-@[rust_loop_body]
-def sha256.digest_loop.body
-  (state : Array Std.U32 8#usize) (out : Array Std.U8 32#usize) (i : Std.Usize)
-  :
-  Result (ControlFlow ((Array Std.U8 32#usize) × Std.Usize) (Array Std.U8
-    32#usize))
-  := do
-  if i < 8#usize
-  then
-    let s ← Array.index_usize state i
-    let i1 ← s >>> 24#i32
-    let i2 ← 4#usize * i
-    let i3 ← lift (UScalar.cast .U8 i1)
-    let out1 ← Array.update out i2 i3
-    let i4 ← s >>> 16#i32
-    let i5 ← i2 + 1#usize
-    let i6 ← lift (UScalar.cast .U8 i4)
-    let out2 ← Array.update out1 i5 i6
-    let i7 ← s >>> 8#i32
-    let i8 ← i2 + 2#usize
-    let i9 ← lift (UScalar.cast .U8 i7)
-    let out3 ← Array.update out2 i8 i9
-    let i10 ← i2 + 3#usize
-    let i11 ← lift (UScalar.cast .U8 s)
-    let a ← Array.update out3 i10 i11
-    let i12 ← i + 1#usize
-    ok (cont (a, i12))
-  else ok (done out)
-
-/-- [slhdsa::sha256::digest]: loop 0:
-    Source: 'src/sha256.rs', lines 132:4-139:5
-    Visibility: public -/
-@[rust_loop]
-def sha256.digest_loop
-  (state : Array Std.U32 8#usize) (out : Array Std.U8 32#usize) (i : Std.Usize)
-  :
-  Result (Array Std.U8 32#usize)
-  := do
-  loop
-    (fun (out1, i1) => sha256.digest_loop.body state out1 i1)
-    (out, i)
-
-/-- [slhdsa::sha256::digest]:
-    Source: 'src/sha256.rs', lines 129:0-141:1
-    Visibility: public -/
-def sha256.digest
-  (state : Array Std.U32 8#usize) : Result (Array Std.U8 32#usize) := do
-  let out := Array.repeat 32#usize 0#u8
-  sha256.digest_loop state out 0#usize
-
-/-- [slhdsa::hash::trunc]:
-    Source: 'src/hash.rs', lines 60:0-65:1
-    Visibility: public -/
-def hash.trunc
-  (N : Std.Usize) (st : Array Std.U32 8#usize) : Result (Array Std.U8 N) := do
-  let d ← sha256.digest st
-  let out := Array.repeat N 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut out)
-  let s1 ←
-    core.array.Array.index (core.ops.index.IndexSlice
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) d
-      { start := 0#usize, «end» := N }
-  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
-  ok (to_slice_mut_back s2)
-
-/-- [slhdsa::hash::thash_pair]:
-    Source: 'src/hash.rs', lines 209:0-226:1
-    Visibility: public -/
-def hash.thash_pair
-  {N : Std.Usize} (seed : hash.Seed N) (adrs : address.Adrs)
-  (left : Array Std.U8 N) (right : Array Std.U8 N) :
-  Result (Array Std.U8 N)
-  := do
-  if N = 16#usize
-  then
-    let blk ← hash.pair_block adrs left right
-    let s ← lift (Array.to_slice blk)
-    let st ← sha256.compress seed.state s 0#usize
-    hash.trunc N st
-  else
-    let blk := Array.repeat 128#usize 0#u8
-    let (s, index_mut_back) ←
-      core.array.Array.index_mut (core.ops.index.IndexMutSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) blk
-        { start := 0#usize, «end» := 22#usize }
-    let a ← address.Adrs.compress adrs
-    let s1 ← lift (Array.to_slice a)
-    let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
-    let blk1 := index_mut_back s2
-    let i ← 22#usize + N
-    let (s3, index_mut_back1) ←
-      core.array.Array.index_mut (core.ops.index.IndexMutSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) blk1
-        { start := 22#usize, «end» := i }
-    let s4 ← lift (Array.to_slice left)
-    let s5 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s3 s4
-    let blk2 := index_mut_back1 s5
-    let i1 ← 2#usize * N
-    let i2 ← 22#usize + i1
-    let (s6, index_mut_back2) ←
-      core.array.Array.index_mut (core.ops.index.IndexMutSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) blk2
-        { start := i, «end» := i2 }
-    let s7 ← lift (Array.to_slice right)
-    let s8 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s6 s7
-    let i3 ← 22#usize + i1
-    let blk3 := index_mut_back2 s8
-    let blk4 ← Array.update blk3 i3 128#u8
-    let i4 ← 150#usize + i1
-    let bits ← i4 * 8#usize
-    let i5 ← bits >>> 8#i32
-    let i6 ← lift (UScalar.cast .U8 i5)
-    let blk5 ← Array.update blk4 126#usize i6
-    let i7 ← lift (UScalar.cast .U8 bits)
-    let blk6 ← Array.update blk5 127#usize i7
-    let s9 ← lift (Array.to_slice blk6)
-    let st ← sha512.compress seed.state512 s9 0#usize
-    hash.trunc512 N st
-
-/-- [slhdsa::xmss::hash2]:
-    Source: 'src/xmss.rs', lines 11:0-13:1
-    Visibility: public -/
-def xmss.hash2
-  {N : Std.Usize} (seed : hash.Seed N) (adrs : address.Adrs)
-  (left : Array Std.U8 N) (right : Array Std.U8 N) :
-  Result (Array Std.U8 N)
-  := do
-  hash.thash_pair seed adrs left right
-
-/-- [slhdsa::params::W]
-    Source: 'src/params.rs', lines 9:0-9:22
-    Visibility: public -/
-@[global_simps, irreducible] def params.W : Std.U32 := 16#u32
-
-/-- [slhdsa::params::LEN2]
-    Source: 'src/params.rs', lines 11:0-11:26
-    Visibility: public -/
-@[global_simps, irreducible] def params.LEN2 : Std.Usize := 3#usize
-
-/-- [slhdsa::hash::chain_blocks_portable]: loop body 1:
-    Source: 'src/hash.rs', lines 104:8-113:9
-    Visibility: public -/
-@[rust_loop_body]
-def hash.chain_blocks_portable_loop0_loop0.body
-  (N : Std.Usize) (state : Array Std.U32 8#usize) («end» : Slice Std.U32)
-  (i : Std.Usize) (blocks : Slice (Array Std.U8 64#usize)) (t : Std.U32) :
-  Result (ControlFlow ((Slice (Array Std.U8 64#usize)) × Std.U32) (Slice
-    (Array Std.U8 64#usize)))
-  := do
-  let i1 ← Slice.index_usize «end» i
-  if t < i1
-  then
-    let i2 ← t >>> 24#i32
-    let (a, index_mut_back) ← Slice.index_mut_usize blocks i
-    let i3 ← lift (UScalar.cast .U8 i2)
-    let a1 ← Array.update a 18#usize i3
-    let i4 ← t >>> 16#i32
-    let blocks1 := index_mut_back a1
-    let (a2, index_mut_back1) ← Slice.index_mut_usize blocks1 i
-    let i5 ← lift (UScalar.cast .U8 i4)
-    let a3 ← Array.update a2 19#usize i5
-    let i6 ← t >>> 8#i32
-    let blocks2 := index_mut_back1 a3
-    let (a4, index_mut_back2) ← Slice.index_mut_usize blocks2 i
-    let i7 ← lift (UScalar.cast .U8 i6)
-    let a5 ← Array.update a4 20#usize i7
-    let blocks3 := index_mut_back2 a5
-    let (a6, index_mut_back3) ← Slice.index_mut_usize blocks3 i
-    let i8 ← lift (UScalar.cast .U8 t)
-    let a7 ← Array.update a6 21#usize i8
-    let blocks4 := index_mut_back3 a7
-    let a8 ← Slice.index_usize blocks4 i
-    let s ← lift (Array.to_slice a8)
-    let st ← sha256.compress state s 0#usize
-    let d ← hash.trunc N st
-    let (a9, index_mut_back4) ← Slice.index_mut_usize blocks4 i
-    let i9 ← 22#usize + N
-    let (s1, index_mut_back5) ←
-      core.array.Array.index_mut (core.ops.index.IndexMutSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) a9
-        { start := 22#usize, «end» := i9 }
-    let s2 ← lift (Array.to_slice d)
-    let s3 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s1 s2
-    let t1 ← t + 1#u32
-    let a10 := index_mut_back5 s3
-    let s4 := index_mut_back4 a10
-    ok (cont (s4, t1))
-  else ok (done blocks)
-
-/-- [slhdsa::hash::chain_blocks_portable]: loop 1:
-    Source: 'src/hash.rs', lines 104:8-113:9
-    Visibility: public -/
-@[rust_loop]
-def hash.chain_blocks_portable_loop0_loop0
-  (N : Std.Usize) (state : Array Std.U32 8#usize)
-  (blocks : Slice (Array Std.U8 64#usize)) («end» : Slice Std.U32)
-  (i : Std.Usize) (t : Std.U32) :
-  Result (Slice (Array Std.U8 64#usize))
-  := do
-  loop
-    (fun (blocks1, t1) => hash.chain_blocks_portable_loop0_loop0.body N state
-      «end» i blocks1 t1)
-    (blocks, t)
-
-/-- [slhdsa::hash::chain_blocks_portable]: loop body 0:
-    Source: 'src/hash.rs', lines 102:4-115:5
-    Visibility: public -/
-@[rust_loop_body]
-def hash.chain_blocks_portable_loop0.body
-  (N : Std.Usize) (state : Array Std.U32 8#usize) (start : Slice Std.U32)
-  («end» : Slice Std.U32) (blocks : Slice (Array Std.U8 64#usize))
-  (i : Std.Usize) :
-  Result (ControlFlow ((Slice (Array Std.U8 64#usize)) × Std.Usize) (Slice
-    (Array Std.U8 64#usize)))
-  := do
-  let i1 := Slice.len blocks
-  if i < i1
-  then
-    let t ← Slice.index_usize start i
-    let blocks1 ←
-      hash.chain_blocks_portable_loop0_loop0 N state blocks «end» i t
-    let i2 ← i + 1#usize
-    ok (cont (blocks1, i2))
-  else ok (done blocks)
-
-/-- [slhdsa::hash::chain_blocks_portable]: loop 0:
-    Source: 'src/hash.rs', lines 102:4-115:5
-    Visibility: public -/
-@[rust_loop]
-def hash.chain_blocks_portable_loop0
-  (N : Std.Usize) (state : Array Std.U32 8#usize)
-  (blocks : Slice (Array Std.U8 64#usize)) (start : Slice Std.U32)
-  («end» : Slice Std.U32) (i : Std.Usize) :
-  Result (Slice (Array Std.U8 64#usize))
-  := do
-  loop
-    (fun (blocks1, i1) => hash.chain_blocks_portable_loop0.body N state start
-      «end» blocks1 i1)
-    (blocks, i)
-
-/-- [slhdsa::hash::chain_blocks_portable]:
-    Source: 'src/hash.rs', lines 100:0-116:1
-    Visibility: public -/
-@[reducible]
-def hash.chain_blocks_portable
-  (N : Std.Usize) (state : Array Std.U32 8#usize)
-  (blocks : Slice (Array Std.U8 64#usize)) (start : Slice Std.U32)
-  («end» : Slice Std.U32) :
-  Result (Slice (Array Std.U8 64#usize))
-  := do
-  hash.chain_blocks_portable_loop0 N state blocks start «end» 0#usize
-
-/-- [slhdsa::hash::chain_blocks]:
-    Source: 'src/hash.rs', lines 88:0-96:1
-    Visibility: public -/
-def hash.chain_blocks
-  (N : Std.Usize) (state : Array Std.U32 8#usize)
-  (blocks : Slice (Array Std.U8 64#usize)) (start : Slice Std.U32)
-  («end» : Slice Std.U32) :
-  Result (Slice (Array Std.U8 64#usize))
-  := do
-  hash.chain_blocks_portable N state blocks start «end»
-
-/-- [slhdsa::hash::short_block]:
-    Source: 'src/hash.rs', lines 46:0-56:1
-    Visibility: public -/
-def hash.short_block
-  (adrs : address.Adrs) (m : Slice Std.U8) :
-  Result (Array Std.U8 64#usize)
-  := do
-  let len := Slice.len m
-  let blk := Array.repeat 64#usize 0#u8
-  let (s, index_mut_back) ←
-    core.array.Array.index_mut (core.ops.index.IndexMutSlice
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) blk
-      { start := 0#usize, «end» := 22#usize }
-  let a ← address.Adrs.compress adrs
-  let s1 ← lift (Array.to_slice a)
-  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
-  let blk1 := index_mut_back s2
-  let i ← 22#usize + len
-  let (s3, index_mut_back1) ←
-    core.array.Array.index_mut (core.ops.index.IndexMutSlice
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) blk1
-      { start := 22#usize, «end» := i }
-  let s4 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s3 m
-  let blk2 := index_mut_back1 s4
-  let blk3 ← Array.update blk2 i 128#u8
-  let i1 ← 86#usize + len
-  let bits ← i1 * 8#usize
-  let i2 ← bits >>> 8#i32
-  let i3 ← lift (UScalar.cast .U8 i2)
-  let blk4 ← Array.update blk3 62#usize i3
-  let i4 ← lift (UScalar.cast .U8 bits)
-  Array.update blk4 63#usize i4
-
-/-- [slhdsa::address::{slhdsa::address::Adrs}::with_word2]:
-    Source: 'src/address.rs', lines 57:4-59:5
-    Visibility: public -/
-def address.Adrs.with_word2
-  (self : address.Adrs) (word2 : Std.U32) : Result address.Adrs := do
-  ok { self with word2 }
-
-/-- [slhdsa::address::{slhdsa::address::Adrs}::with_keypair]:
-    Source: 'src/address.rs', lines 51:4-53:5
-    Visibility: public -/
-def address.Adrs.with_keypair
-  (self : address.Adrs) (keypair : Std.U32) : Result address.Adrs := do
-  ok { self with keypair }
-
-/-- [slhdsa::address::{slhdsa::address::Adrs}::with_type]:
-    Source: 'src/address.rs', lines 36:4-38:5
-    Visibility: public -/
-def address.Adrs.with_type
-  (self : address.Adrs) (typ : Std.U32) : Result address.Adrs := do
-  ok { self with typ, keypair := 0#u32, word2 := 0#u32, word3 := 0#u32 }
-
-/-- [slhdsa::address::WOTS_PRF]
-    Source: 'src/address.rs', lines 9:0-9:28
-    Visibility: public -/
-@[global_simps, irreducible] def address.WOTS_PRF : Std.U32 := 5#u32
-
-/-- [slhdsa::wots::sk_blocks]: loop body 0:
-    Source: 'src/wots.rs', lines 41:4-44:5 -/
-@[rust_loop_body]
-def wots.sk_blocks_loop0.body
-  {N : Std.Usize} (sk_seed : Array Std.U8 N) (len : Std.Usize)
-  (sk_adrs : address.Adrs) (blocks : Array (Array Std.U8 64#usize) 67#usize)
-  (i : Std.Usize) :
-  Result (ControlFlow ((Array (Array Std.U8 64#usize) 67#usize) × Std.Usize)
-    (Array (Array Std.U8 64#usize) 67#usize))
-  := do
-  if i < len
-  then
-    let i1 ← lift (UScalar.cast .U32 i)
-    let a ← address.Adrs.with_word2 sk_adrs i1
-    let s ← lift (Array.to_slice sk_seed)
-    let a1 ← hash.short_block a s
-    let a2 ← Array.update blocks i a1
-    let i2 ← i + 1#usize
-    ok (cont (a2, i2))
-  else ok (done blocks)
-
-/-- [slhdsa::wots::sk_blocks]: loop 0:
-    Source: 'src/wots.rs', lines 41:4-44:5 -/
-@[rust_loop]
-def wots.sk_blocks_loop0
-  {N : Std.Usize} (sk_seed : Array Std.U8 N) (len : Std.Usize)
-  (sk_adrs : address.Adrs) (blocks : Array (Array Std.U8 64#usize) 67#usize)
-  (i : Std.Usize) :
-  Result (Array (Array Std.U8 64#usize) 67#usize)
-  := do
-  loop
-    (fun (blocks1, i1) => wots.sk_blocks_loop0.body sk_seed len sk_adrs blocks1
-      i1)
-    (blocks, i)
-
-/-- [slhdsa::wots::sk_blocks]: loop body 1:
-    Source: 'src/wots.rs', lines 47:4-50:5 -/
-@[rust_loop_body]
-def wots.sk_blocks_loop1.body
-  (i : Std.U32) (len : Std.Usize)
-  (blocks : Array (Array Std.U8 64#usize) 67#usize) (i1 : Std.Usize) :
-  Result (ControlFlow ((Array (Array Std.U8 64#usize) 67#usize) × Std.Usize)
-    (Array (Array Std.U8 64#usize) 67#usize))
-  := do
-  if i1 < len
-  then
-    let (a, index_mut_back) ← Array.index_mut_usize blocks i1
-    let i2 ← lift (UScalar.cast .U8 i)
-    let a1 ← Array.update a 9#usize i2
-    let i3 ← i1 + 1#usize
-    let a2 := index_mut_back a1
-    ok (cont (a2, i3))
-  else ok (done blocks)
-
-/-- [slhdsa::wots::sk_blocks]: loop 1:
-    Source: 'src/wots.rs', lines 47:4-50:5 -/
-@[rust_loop]
-def wots.sk_blocks_loop1
-  (i : Std.U32) (len : Std.Usize)
-  (blocks : Array (Array Std.U8 64#usize) 67#usize) (i1 : Std.Usize) :
-  Result (Array (Array Std.U8 64#usize) 67#usize)
-  := do
-  loop
-    (fun (blocks1, i2) => wots.sk_blocks_loop1.body i len blocks1 i2)
-    (blocks, i1)
-
-/-- [slhdsa::wots::sk_blocks]:
-    Source: 'src/wots.rs', lines 36:0-52:1 -/
-def wots.sk_blocks
-  {N : Std.Usize} (sk_seed : Array Std.U8 N) (seed : hash.Seed N)
-  (adrs : address.Adrs) :
-  Result (Array (Array Std.U8 64#usize) 67#usize)
-  := do
-  let i ← 2#usize * N
-  let len ← i + params.LEN2
-  let a ← address.Adrs.with_type adrs address.WOTS_PRF
-  let sk_adrs ← address.Adrs.with_keypair a adrs.keypair
-  let a1 := Array.repeat 64#usize 0#u8
-  let blocks := Array.repeat 67#usize a1
-  let blocks1 ← wots.sk_blocks_loop0 sk_seed len sk_adrs blocks 0#usize
-  let (s, index_mut_back) ←
-    core.array.Array.index_mut (core.ops.index.IndexMutSlice
-      (core.slice.index.SliceIndexRangeUsizeSlice (Array Std.U8 64#usize)))
-      blocks1 { start := 0#usize, «end» := len }
-  let a2 := Array.repeat 67#usize 0#u32
-  let s1 ← lift (Array.to_slice a2)
-  let a3 := Array.repeat 67#usize 1#u32
-  let s2 ← lift (Array.to_slice a3)
-  let s3 ← hash.chain_blocks N seed.state s s1 s2
-  let blocks2 := index_mut_back s3
-  wots.sk_blocks_loop1 adrs.typ len blocks2 0#usize
-
-/-- [slhdsa::hash::thash_values]: loop body 0:
-    Source: 'src/hash.rs', lines 156:8-159:9
-    Visibility: public -/
-@[rust_loop_body]
-def hash.thash_values_loop0.body
-  (N : Std.Usize) (blocks : Slice (Array Std.U8 64#usize))
-  (buf : Array Std.U8 640#usize) (i : Std.Usize) :
-  Result (ControlFlow ((Array Std.U8 640#usize) × Std.Usize) (Array Std.U8
-    640#usize))
-  := do
-  let i1 := Slice.len blocks
-  if i < i1
-  then
-    let i2 ← N * i
-    let i3 ← 22#usize + i2
-    let i4 ← 22#usize + i2
-    let i5 ← i4 + N
-    let (s, index_mut_back) ←
-      core.array.Array.index_mut (core.ops.index.IndexMutSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) buf
-        { start := i3, «end» := i5 }
-    let a ← Slice.index_usize blocks i
-    let i6 ← 22#usize + N
-    let s1 ←
-      core.array.Array.index (core.ops.index.IndexSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) a
-        { start := 22#usize, «end» := i6 }
-    let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
-    let i7 ← i + 1#usize
-    let buf1 := index_mut_back s2
-    ok (cont (buf1, i7))
-  else ok (done buf)
-
-/-- [slhdsa::hash::thash_values]: loop 0:
-    Source: 'src/hash.rs', lines 156:8-159:9
-    Visibility: public -/
-@[rust_loop]
-def hash.thash_values_loop0
-  (N : Std.Usize) (blocks : Slice (Array Std.U8 64#usize))
-  (buf : Array Std.U8 640#usize) (i : Std.Usize) :
-  Result (Array Std.U8 640#usize)
-  := do
-  loop
-    (fun (buf1, i1) => hash.thash_values_loop0.body N blocks buf1 i1)
-    (buf, i)
-
-/-- [slhdsa::hash::thash_values]: loop body 1:
-    Source: 'src/hash.rs', lines 167:8-170:9
-    Visibility: public -/
-@[rust_loop_body]
-def hash.thash_values_loop1.body
-  (buf : Array Std.U8 640#usize) (total : Std.Usize)
-  (st : Array Std.U32 8#usize) (off : Std.Usize) :
-  Result (ControlFlow ((Array Std.U32 8#usize) × Std.Usize) (Array Std.U32
-    8#usize))
-  := do
-  if off < total
-  then
-    let s ← lift (Array.to_slice buf)
-    let st1 ← sha256.compress st s off
-    let off1 ← off + 64#usize
-    ok (cont (st1, off1))
-  else ok (done st)
-
-/-- [slhdsa::hash::thash_values]: loop 1:
-    Source: 'src/hash.rs', lines 167:8-170:9
-    Visibility: public -/
-@[rust_loop]
-def hash.thash_values_loop1
-  (buf : Array Std.U8 640#usize) (total : Std.Usize)
-  (st : Array Std.U32 8#usize) (off : Std.Usize) :
-  Result (Array Std.U32 8#usize)
-  := do
-  loop
-    (fun (st1, off1) => hash.thash_values_loop1.body buf total st1 off1)
-    (st, off)
-
-/-- [slhdsa::hash::thash_values]: loop body 2:
-    Source: 'src/hash.rs', lines 176:8-179:9
-    Visibility: public -/
-@[rust_loop_body]
-def hash.thash_values_loop2.body
-  (N : Std.Usize) (blocks : Slice (Array Std.U8 64#usize))
-  (buf : Array Std.U8 2304#usize) (i : Std.Usize) :
-  Result (ControlFlow ((Array Std.U8 2304#usize) × Std.Usize) (Array Std.U8
-    2304#usize))
-  := do
-  let i1 := Slice.len blocks
-  if i < i1
-  then
-    let i2 ← N * i
-    let i3 ← 22#usize + i2
-    let i4 ← 22#usize + i2
-    let i5 ← i4 + N
-    let (s, index_mut_back) ←
-      core.array.Array.index_mut (core.ops.index.IndexMutSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) buf
-        { start := i3, «end» := i5 }
-    let a ← Slice.index_usize blocks i
-    let i6 ← 22#usize + N
-    let s1 ←
-      core.array.Array.index (core.ops.index.IndexSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) a
-        { start := 22#usize, «end» := i6 }
-    let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
-    let i7 ← i + 1#usize
-    let buf1 := index_mut_back s2
-    ok (cont (buf1, i7))
-  else ok (done buf)
-
-/-- [slhdsa::hash::thash_values]: loop 2:
-    Source: 'src/hash.rs', lines 176:8-179:9
-    Visibility: public -/
-@[rust_loop]
-def hash.thash_values_loop2
-  (N : Std.Usize) (blocks : Slice (Array Std.U8 64#usize))
-  (buf : Array Std.U8 2304#usize) (i : Std.Usize) :
-  Result (Array Std.U8 2304#usize)
-  := do
-  loop
-    (fun (buf1, i1) => hash.thash_values_loop2.body N blocks buf1 i1)
-    (buf, i)
-
-/-- [slhdsa::hash::thash_values]: loop body 3:
-    Source: 'src/hash.rs', lines 187:8-190:9
-    Visibility: public -/
-@[rust_loop_body]
-def hash.thash_values_loop3.body
-  (buf : Array Std.U8 2304#usize) (total : Std.Usize)
-  (st : Array Std.U64 8#usize) (off : Std.Usize) :
-  Result (ControlFlow ((Array Std.U64 8#usize) × Std.Usize) (Array Std.U64
-    8#usize))
-  := do
-  if off < total
-  then
-    let s ← lift (Array.to_slice buf)
-    let st1 ← sha512.compress st s off
-    let off1 ← off + 128#usize
-    ok (cont (st1, off1))
-  else ok (done st)
-
-/-- [slhdsa::hash::thash_values]: loop 3:
-    Source: 'src/hash.rs', lines 187:8-190:9
-    Visibility: public -/
-@[rust_loop]
-def hash.thash_values_loop3
-  (buf : Array Std.U8 2304#usize) (total : Std.Usize)
-  (st : Array Std.U64 8#usize) (off : Std.Usize) :
-  Result (Array Std.U64 8#usize)
-  := do
-  loop
-    (fun (st1, off1) => hash.thash_values_loop3.body buf total st1 off1)
-    (st, off)
-
-/-- [slhdsa::hash::thash_values]:
-    Source: 'src/hash.rs', lines 150:0-193:1
-    Visibility: public -/
-def hash.thash_values
-  {N : Std.Usize} (seed : hash.Seed N) (adrs : address.Adrs)
-  (blocks : Slice (Array Std.U8 64#usize)) :
-  Result (Array Std.U8 N)
-  := do
-  let i := Slice.len blocks
-  let i1 ← N * i
-  let mlen ← 22#usize + i1
-  if N = 16#usize
-  then
-    let buf := Array.repeat 640#usize 0#u8
-    let (s, index_mut_back) ←
-      core.array.Array.index_mut (core.ops.index.IndexMutSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) buf
-        { start := 0#usize, «end» := 22#usize }
-    let a ← address.Adrs.compress adrs
-    let s1 ← lift (Array.to_slice a)
-    let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
-    let buf1 := index_mut_back s2
-    let buf2 ← hash.thash_values_loop0 N blocks buf1 0#usize
-    let buf3 ← Array.update buf2 mlen 128#u8
-    let i2 ← mlen + 9#usize
-    let i3 ← i2 + 63#usize
-    let i4 ← i3 / 64#usize
-    let total ← i4 * 64#usize
-    let i5 ← 64#usize + mlen
-    let bits ← i5 * 8#usize
-    let i6 ← bits >>> 8#i32
-    let i7 ← total - 2#usize
-    let i8 ← lift (UScalar.cast .U8 i6)
-    let buf4 ← Array.update buf3 i7 i8
-    let i9 ← total - 1#usize
-    let i10 ← lift (UScalar.cast .U8 bits)
-    let a1 ← Array.update buf4 i9 i10
-    let st ← hash.thash_values_loop1 a1 total seed.state 0#usize
-    hash.trunc N st
-  else
-    let buf := Array.repeat 2304#usize 0#u8
-    let (s, index_mut_back) ←
-      core.array.Array.index_mut (core.ops.index.IndexMutSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) buf
-        { start := 0#usize, «end» := 22#usize }
-    let a ← address.Adrs.compress adrs
-    let s1 ← lift (Array.to_slice a)
-    let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
-    let buf1 := index_mut_back s2
-    let buf2 ← hash.thash_values_loop2 N blocks buf1 0#usize
-    let buf3 ← Array.update buf2 mlen 128#u8
-    let i2 ← mlen + 17#usize
-    let i3 ← i2 + 127#usize
-    let i4 ← i3 / 128#usize
-    let total ← i4 * 128#usize
-    let i5 ← 128#usize + mlen
-    let bits ← i5 * 8#usize
-    let i6 ← bits >>> 8#i32
-    let i7 ← total - 2#usize
-    let i8 ← lift (UScalar.cast .U8 i6)
-    let buf4 ← Array.update buf3 i7 i8
-    let i9 ← total - 1#usize
-    let i10 ← lift (UScalar.cast .U8 bits)
-    let a1 ← Array.update buf4 i9 i10
-    let st ← hash.thash_values_loop3 a1 total seed.state512 0#usize
-    hash.trunc512 N st
-
-/-- [slhdsa::address::WOTS_PK]
-    Source: 'src/address.rs', lines 5:0-5:27
-    Visibility: public -/
-@[global_simps, irreducible] def address.WOTS_PK : Std.U32 := 1#u32
-
-/-- [slhdsa::wots::wots_pk_gen]:
-    Source: 'src/wots.rs', lines 55:0-65:1
-    Visibility: public -/
-def wots.wots_pk_gen
-  {N : Std.Usize} (sk_seed : Array Std.U8 N) (seed : hash.Seed N)
-  (adrs : address.Adrs) :
-  Result (Array Std.U8 N)
-  := do
-  let i ← 2#usize * N
-  let len ← i + params.LEN2
-  let blocks ← wots.sk_blocks sk_seed seed adrs
-  let (s, index_mut_back) ←
-    core.array.Array.index_mut (core.ops.index.IndexMutSlice
-      (core.slice.index.SliceIndexRangeUsizeSlice (Array Std.U8 64#usize)))
-      blocks { start := 0#usize, «end» := len }
-  let a := Array.repeat 67#usize 0#u32
-  let s1 ← lift (Array.to_slice a)
-  let _ ← params.W - 1#u32
-  let i1 ← lift (Std.U32.wrapping_sub params.W 1#u32)
-  let a1 := Array.repeat 67#usize i1
-  let s2 ← lift (Array.to_slice a1)
-  let s3 ← hash.chain_blocks N seed.state s s1 s2
-  let a2 ← address.Adrs.with_type adrs address.WOTS_PK
-  let pk_adrs ← address.Adrs.with_keypair a2 adrs.keypair
-  let blocks1 := index_mut_back s3
-  let s4 ←
-    core.array.Array.index (core.ops.index.IndexSlice
-      (core.slice.index.SliceIndexRangeUsizeSlice (Array Std.U8 64#usize)))
-      blocks1 { start := 0#usize, «end» := len }
-  hash.thash_values seed pk_adrs s4
-
-/-- [slhdsa::address::{slhdsa::address::Adrs}::with_word3]:
-    Source: 'src/address.rs', lines 63:4-65:5
-    Visibility: public -/
-def address.Adrs.with_word3
-  (self : address.Adrs) (word3 : Std.U32) : Result address.Adrs := do
-  ok { self with word3 }
-
-/-- [slhdsa::address::TREE]
-    Source: 'src/address.rs', lines 6:0-6:24
-    Visibility: public -/
-@[global_simps, irreducible] def address.TREE : Std.U32 := 2#u32
-
-/-- [slhdsa::address::WOTS_HASH]
-    Source: 'src/address.rs', lines 4:0-4:29
-    Visibility: public -/
-@[global_simps, irreducible] def address.WOTS_HASH : Std.U32 := 0#u32
-
-/-- [slhdsa::xmss::xmss_node]:
-    Source: 'src/xmss.rs', lines 16:0-47:1
-    Visibility: public -/
-def xmss.xmss_node
-  {N : Std.Usize} (sk_seed : Array Std.U8 N) (i : Std.U32) (z : Std.U32)
-  (seed : hash.Seed N) (adrs : address.Adrs) :
-  Result (Array Std.U8 N)
-  := do
-  if z = 0#u32
-  then
-    let a ← address.Adrs.with_type adrs address.WOTS_HASH
-    let a1 ← address.Adrs.with_keypair a i
-    wots.wots_pk_gen sk_seed seed a1
-  else
-    let i1 ← 2#u32 * i
-    let i2 ← z - 1#u32
-    let lnode ← xmss.xmss_node sk_seed i1 i2 seed adrs
-    let i3 ← i1 + 1#u32
-    let rnode ← xmss.xmss_node sk_seed i3 i2 seed adrs
-    let a ← address.Adrs.with_type adrs address.TREE
-    let a1 ← address.Adrs.with_word2 a z
-    let a2 ← address.Adrs.with_word3 a1 i
-    xmss.hash2 seed a2 lnode rnode
-partial_fixpoint
-
-/-- [slhdsa::util::base_2b]: loop body 1:
-    Source: 'src/util.rs', lines 34:8-38:9
-    Visibility: public -/
-@[rust_loop_body]
-def util.base_2b_loop0_loop0.body
-  (x : Slice Std.U8) (b : Std.U32) (input : Std.Usize) (bits : Std.U32)
-  (total : Std.U32) :
-  Result (ControlFlow (Std.Usize × Std.U32 × Std.U32) (Std.Usize × Std.U32
-    × Std.U32))
-  := do
-  if bits < b
-  then
-    let i ← total <<< 8#i32
-    let i1 ← Slice.index_usize x input
-    let i2 ← lift (UScalar.cast .U32 i1)
-    let total1 ← lift (i ||| i2)
-    let input1 ← input + 1#usize
-    let bits1 ← bits + 8#u32
-    ok (cont (input1, bits1, total1))
-  else ok (done (input, bits, total))
-
-/-- [slhdsa::util::base_2b]: loop 1:
-    Source: 'src/util.rs', lines 34:8-38:9
-    Visibility: public -/
-@[rust_loop]
-def util.base_2b_loop0_loop0
-  (x : Slice Std.U8) (b : Std.U32) (input : Std.Usize) (bits : Std.U32)
-  (total : Std.U32) :
-  Result (Std.Usize × Std.U32 × Std.U32)
-  := do
-  loop
-    (fun (input1, bits1, total1) => util.base_2b_loop0_loop0.body x b input1
-      bits1 total1)
-    (input, bits, total)
-
-/-- [slhdsa::util::base_2b]: loop body 0:
-    Source: 'src/util.rs', lines 33:4-42:5
-    Visibility: public -/
-@[rust_loop_body]
-def util.base_2b_loop0.body
-  (x : Slice Std.U8) (b : Std.U32) (out_len : Std.Usize) (input : Std.Usize)
-  (bits : Std.U32) (total : Std.U32) (out : alloc.vec.Vec Std.U32)
-  (i : Std.Usize) :
-  Result (ControlFlow (Std.Usize × Std.U32 × Std.U32 × (alloc.vec.Vec
-    Std.U32) × Std.Usize) (alloc.vec.Vec Std.U32))
-  := do
-  if i < out_len
-  then
-    let (input1, bits1, total1) ←
-      util.base_2b_loop0_loop0 x b input bits total
-    let bits2 ← bits1 - b
-    let i1 ← total1 >>> bits2
-    let i2 ← 1#u32 <<< b
-    let i3 ← i2 - 1#u32
-    let i4 ← lift (i1 &&& i3)
-    let out1 ← alloc.vec.Vec.push out i4
-    let i5 ← i + 1#usize
-    ok (cont (input1, bits2, total1, out1, i5))
-  else ok (done out)
-
-/-- [slhdsa::util::base_2b]: loop 0:
-    Source: 'src/util.rs', lines 33:4-42:5
-    Visibility: public -/
-@[rust_loop]
-def util.base_2b_loop0
-  (x : Slice Std.U8) (b : Std.U32) (out_len : Std.Usize) (input : Std.Usize)
-  (bits : Std.U32) (total : Std.U32) (out : alloc.vec.Vec Std.U32)
-  (i : Std.Usize) :
-  Result (alloc.vec.Vec Std.U32)
-  := do
-  loop
-    (fun (input1, bits1, total1, out1, i1) => util.base_2b_loop0.body x b
-      out_len input1 bits1 total1 out1 i1)
-    (input, bits, total, out, i)
-
-/-- [slhdsa::util::base_2b]:
-    Source: 'src/util.rs', lines 27:0-44:1
-    Visibility: public -/
-@[reducible]
-def util.base_2b
-  (x : Slice Std.U8) (b : Std.U32) (out_len : Std.Usize) :
-  Result (alloc.vec.Vec Std.U32)
-  := do
-  util.base_2b_loop0 x b out_len 0#usize 0#u32 0#u32 (alloc.vec.Vec.new
-    Std.U32) 0#usize
-
-/-- [slhdsa::params::LG_W]
-    Source: 'src/params.rs', lines 7:0-7:24
-    Visibility: public -/
-@[global_simps, irreducible] def params.LG_W : Std.U32 := 4#u32
-
-/-- [slhdsa::wots::wots_digits]: loop body 0:
-    Source: 'src/wots.rs', lines 20:4-23:5
-    Visibility: public -/
-@[rust_loop_body]
-def wots.wots_digits_loop.body
-  (len1 : Std.Usize) (msg : alloc.vec.Vec Std.U32) (csum : Std.U32)
-  (i : Std.Usize) :
-  Result (ControlFlow (Std.U32 × Std.Usize) Std.U32)
-  := do
-  if i < len1
-  then
-    let i1 ← params.W - 1#u32
-    let i2 ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U32) msg i
-    let i3 ← i1 - i2
-    let csum1 ← csum + i3
-    let i4 ← i + 1#usize
-    ok (cont (csum1, i4))
-  else ok (done csum)
-
-/-- [slhdsa::wots::wots_digits]: loop 0:
-    Source: 'src/wots.rs', lines 20:4-23:5
-    Visibility: public -/
-@[rust_loop]
-def wots.wots_digits_loop
-  (len1 : Std.Usize) (msg : alloc.vec.Vec Std.U32) (csum : Std.U32)
-  (i : Std.Usize) :
-  Result Std.U32
-  := do
-  loop
-    (fun (csum1, i1) => wots.wots_digits_loop.body len1 msg csum1 i1)
-    (csum, i)
-
-/-- [slhdsa::wots::wots_digits]:
-    Source: 'src/wots.rs', lines 15:0-29:1
-    Visibility: public -/
-def wots.wots_digits
-  {N : Std.Usize} (m : Array Std.U8 N) : Result (alloc.vec.Vec Std.U32) := do
-  let len1 ← 2#usize * N
-  let s ← lift (Array.to_slice m)
-  let msg ← util.base_2b s params.LG_W len1
-  let csum ← wots.wots_digits_loop len1 msg 0#u32 0#usize
-  let csum1 ← csum <<< 4#i32
-  let i ← csum1 >>> 8#i32
-  let i1 ← lift (UScalar.cast .U8 i)
-  let i2 ← lift (UScalar.cast .U8 csum1)
-  let s1 ← lift (Array.to_slice (Array.make 2#usize [ i1, i2 ]))
-  let tail ← util.base_2b s1 params.LG_W params.LEN2
-  let s2 := alloc.vec.Vec.deref tail
-  alloc.vec.Vec.extend_from_slice core.clone.CloneU32 msg s2
-
-/-- [slhdsa::wots::wots_sign]: loop body 0:
-    Source: 'src/wots.rs', lines 79:4-82:5
-    Visibility: public -/
-@[rust_loop_body]
-def wots.wots_sign_loop.body
-  (N : Std.Usize) (len : Std.Usize)
-  (blocks : Array (Array Std.U8 64#usize) 67#usize)
-  (sig : alloc.vec.Vec Std.U8) (i : Std.Usize) :
-  Result (ControlFlow ((alloc.vec.Vec Std.U8) × Std.Usize) (alloc.vec.Vec
-    Std.U8))
-  := do
-  if i < len
-  then
-    let a ← Array.index_usize blocks i
-    let i1 ← 22#usize + N
-    let s ←
-      core.array.Array.index (core.ops.index.IndexSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) a
-        { start := 22#usize, «end» := i1 }
-    let sig1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig s
-    let i2 ← i + 1#usize
-    ok (cont (sig1, i2))
-  else ok (done sig)
-
-/-- [slhdsa::wots::wots_sign]: loop 0:
-    Source: 'src/wots.rs', lines 79:4-82:5
-    Visibility: public -/
-@[rust_loop]
-def wots.wots_sign_loop
-  (N : Std.Usize) (len : Std.Usize)
-  (blocks : Array (Array Std.U8 64#usize) 67#usize)
-  (sig : alloc.vec.Vec Std.U8) (i : Std.Usize) :
-  Result (alloc.vec.Vec Std.U8)
-  := do
-  loop
-    (fun (sig1, i1) => wots.wots_sign_loop.body N len blocks sig1 i1)
-    (sig, i)
-
-/-- [slhdsa::wots::wots_sign]:
-    Source: 'src/wots.rs', lines 68:0-84:1
-    Visibility: public -/
-def wots.wots_sign
-  {N : Std.Usize} (m : Array Std.U8 N) (sk_seed : Array Std.U8 N)
-  (seed : hash.Seed N) (adrs : address.Adrs) :
-  Result (alloc.vec.Vec Std.U8)
-  := do
-  let i ← 2#usize * N
-  let len ← i + params.LEN2
-  let msg ← wots.wots_digits m
-  let blocks ← wots.sk_blocks sk_seed seed adrs
-  let (s, index_mut_back) ←
-    core.array.Array.index_mut (core.ops.index.IndexMutSlice
-      (core.slice.index.SliceIndexRangeUsizeSlice (Array Std.U8 64#usize)))
-      blocks { start := 0#usize, «end» := len }
-  let a := Array.repeat 67#usize 0#u32
-  let s1 ← lift (Array.to_slice a)
-  let s2 := alloc.vec.Vec.deref msg
-  let s3 ← hash.chain_blocks N seed.state s s1 s2
-  let blocks1 := index_mut_back s3
-  wots.wots_sign_loop N len blocks1 (alloc.vec.Vec.new Std.U8) 0#usize
-
-/-- [slhdsa::xmss::xmss_sign]: loop body 0:
-    Source: 'src/xmss.rs', lines 72:4-77:5
-    Visibility: public -/
-@[rust_loop_body]
-def xmss.xmss_sign_loop.body
-  {N : Std.Usize} (p : params.Params) (sk_seed : Array Std.U8 N)
-  (idx : Std.U32) (seed : hash.Seed N) (adrs : address.Adrs)
-  (sig : alloc.vec.Vec Std.U8) (j : Std.U32) :
-  Result (ControlFlow ((alloc.vec.Vec Std.U8) × Std.U32) (alloc.vec.Vec
-    Std.U8))
-  := do
-  if j < p.hp
-  then
-    let i ← idx >>> j
-    let k ← lift (i ^^^ 1#u32)
-    let node ← xmss.xmss_node sk_seed k j seed adrs
-    let s ← lift (Array.to_slice node)
-    let sig1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig s
-    let j1 ← j + 1#u32
-    ok (cont (sig1, j1))
-  else ok (done sig)
-
-/-- [slhdsa::xmss::xmss_sign]: loop 0:
-    Source: 'src/xmss.rs', lines 72:4-77:5
-    Visibility: public -/
-@[rust_loop]
-def xmss.xmss_sign_loop
-  {N : Std.Usize} (p : params.Params) (sk_seed : Array Std.U8 N)
-  (idx : Std.U32) (seed : hash.Seed N) (adrs : address.Adrs)
-  (sig : alloc.vec.Vec Std.U8) (j : Std.U32) :
-  Result (alloc.vec.Vec Std.U8)
-  := do
-  loop
-    (fun (sig1, j1) => xmss.xmss_sign_loop.body p sk_seed idx seed adrs sig1
-      j1)
-    (sig, j)
-
-/-- [slhdsa::xmss::xmss_sign]:
-    Source: 'src/xmss.rs', lines 50:0-79:1
-    Visibility: public -/
-def xmss.xmss_sign
-  {N : Std.Usize} (p : params.Params) (m : Array Std.U8 N)
-  (sk_seed : Array Std.U8 N) (idx : Std.U32) (seed : hash.Seed N)
-  (adrs : address.Adrs) :
-  Result (alloc.vec.Vec Std.U8)
-  := do
-  let a ← address.Adrs.with_type adrs address.WOTS_HASH
-  let a1 ← address.Adrs.with_keypair a idx
-  let sig ← wots.wots_sign m sk_seed seed a1
-  xmss.xmss_sign_loop p sk_seed idx seed adrs sig 0#u32
-
-/-- [slhdsa::xmss::climb]: loop body 0:
-    Source: 'src/xmss.rs', lines 96:4-107:5
-    Visibility: public -/
-@[rust_loop_body]
-def xmss.climb_loop.body
-  {N : Std.Usize} (auth : Slice Std.U8) (first : Std.Usize) (height : Std.U32)
-  (seed : hash.Seed N) (adrs : address.Adrs) (node : Array Std.U8 N)
-  (index : Std.U32) (k : Std.U32) :
-  Result (ControlFlow ((Array Std.U8 N) × Std.U32 × Std.U32) (Array Std.U8
-    N))
-  := do
-  if k < height
-  then
-    let i ← lift (UScalar.cast .Usize k)
-    let i1 ← first + i
-    let sibling ← util.block N auth i1
-    let parent ← index >>> 1#i32
-    let i2 ← k + 1#u32
-    let a ← address.Adrs.with_word2 adrs i2
-    let a1 ← address.Adrs.with_word3 a parent
-    let i3 ← lift (index &&& 1#u32)
-    let node1 ←
-      if i3 = 0#u32
-      then xmss.hash2 seed a1 node sibling
-      else xmss.hash2 seed a1 sibling node
-    ok (cont (node1, parent, i2))
-  else ok (done node)
-
-/-- [slhdsa::xmss::climb]: loop 0:
-    Source: 'src/xmss.rs', lines 96:4-107:5
-    Visibility: public -/
-@[rust_loop]
-def xmss.climb_loop
-  {N : Std.Usize} (auth : Slice Std.U8) (first : Std.Usize) (height : Std.U32)
-  (seed : hash.Seed N) (adrs : address.Adrs) (node : Array Std.U8 N)
-  (index : Std.U32) (k : Std.U32) :
-  Result (Array Std.U8 N)
-  := do
-  loop
-    (fun (node1, index1, k1) => xmss.climb_loop.body auth first height seed
-      adrs node1 index1 k1)
-    (node, index, k)
-
-/-- [slhdsa::xmss::climb]:
-    Source: 'src/xmss.rs', lines 84:0-109:1
-    Visibility: public -/
-@[reducible]
-def xmss.climb
-  {N : Std.Usize} (node : Array Std.U8 N) (idx : Std.U32) (auth : Slice Std.U8)
-  (first : Std.Usize) (height : Std.U32) (seed : hash.Seed N)
-  (adrs : address.Adrs) :
-  Result (Array Std.U8 N)
-  := do
-  xmss.climb_loop auth first height seed adrs node idx 0#u32
-
-/-- [slhdsa::wots::wots_pk_from_sig]: loop body 0:
-    Source: 'src/wots.rs', lines 100:4-103:5
-    Visibility: public -/
-@[rust_loop_body]
-def wots.wots_pk_from_sig_loop.body
-  (N : Std.Usize) (sig : Slice Std.U8) (adrs : address.Adrs) (len : Std.Usize)
-  (blocks : Array (Array Std.U8 64#usize) 67#usize) (i : Std.Usize) :
-  Result (ControlFlow ((Array (Array Std.U8 64#usize) 67#usize) × Std.Usize)
-    (Array (Array Std.U8 64#usize) 67#usize))
-  := do
-  if i < len
-  then
-    let i1 ← lift (UScalar.cast .U32 i)
-    let a ← address.Adrs.with_word2 adrs i1
-    let a1 ← util.block N sig i
-    let s ← lift (Array.to_slice a1)
-    let a2 ← hash.short_block a s
-    let a3 ← Array.update blocks i a2
-    let i2 ← i + 1#usize
-    ok (cont (a3, i2))
-  else ok (done blocks)
-
-/-- [slhdsa::wots::wots_pk_from_sig]: loop 0:
-    Source: 'src/wots.rs', lines 100:4-103:5
-    Visibility: public -/
-@[rust_loop]
-def wots.wots_pk_from_sig_loop
-  (N : Std.Usize) (sig : Slice Std.U8) (adrs : address.Adrs) (len : Std.Usize)
-  (blocks : Array (Array Std.U8 64#usize) 67#usize) (i : Std.Usize) :
-  Result (Array (Array Std.U8 64#usize) 67#usize)
-  := do
-  loop
-    (fun (blocks1, i1) => wots.wots_pk_from_sig_loop.body N sig adrs len
-      blocks1 i1)
-    (blocks, i)
-
-/-- [slhdsa::wots::wots_pk_from_sig]:
-    Source: 'src/wots.rs', lines 87:0-107:1
-    Visibility: public -/
-def wots.wots_pk_from_sig
-  {N : Std.Usize} (sig : Slice Std.U8) (m : Array Std.U8 N)
-  (seed : hash.Seed N) (adrs : address.Adrs) :
-  Result (Array Std.U8 N)
-  := do
-  let i ← 2#usize * N
-  let len ← i + params.LEN2
-  let msg ← wots.wots_digits m
-  let a := Array.repeat 64#usize 0#u8
-  let blocks := Array.repeat 67#usize a
-  let blocks1 ← wots.wots_pk_from_sig_loop N sig adrs len blocks 0#usize
-  let (s, index_mut_back) ←
-    core.array.Array.index_mut (core.ops.index.IndexMutSlice
-      (core.slice.index.SliceIndexRangeUsizeSlice (Array Std.U8 64#usize)))
-      blocks1 { start := 0#usize, «end» := len }
-  let s1 := alloc.vec.Vec.deref msg
-  let _ ← params.W - 1#u32
-  let i1 ← lift (Std.U32.wrapping_sub params.W 1#u32)
-  let a1 := Array.repeat 67#usize i1
-  let s2 ← lift (Array.to_slice a1)
-  let s3 ← hash.chain_blocks N seed.state s s1 s2
-  let a2 ← address.Adrs.with_type adrs address.WOTS_PK
-  let pk_adrs ← address.Adrs.with_keypair a2 adrs.keypair
-  let blocks2 := index_mut_back s3
-  let s4 ←
-    core.array.Array.index (core.ops.index.IndexSlice
-      (core.slice.index.SliceIndexRangeUsizeSlice (Array Std.U8 64#usize)))
-      blocks2 { start := 0#usize, «end» := len }
-  hash.thash_values seed pk_adrs s4
-
-/-- [slhdsa::xmss::xmss_pk_from_sig]:
-    Source: 'src/xmss.rs', lines 112:0-122:1
-    Visibility: public -/
-def xmss.xmss_pk_from_sig
-  {N : Std.Usize} (p : params.Params) (idx : Std.U32) (sig : Slice Std.U8)
-  (m : Array Std.U8 N) (seed : hash.Seed N) (adrs : address.Adrs) :
-  Result (Array Std.U8 N)
-  := do
-  let a ← address.Adrs.with_type adrs address.WOTS_HASH
-  let a1 ← address.Adrs.with_keypair a idx
-  let node ← wots.wots_pk_from_sig sig m seed a1
-  let i ← 2#usize * N
-  let i1 ← i + params.LEN2
-  let a2 ← address.Adrs.with_type adrs address.TREE
-  xmss.climb node idx sig i1 p.hp seed a2
-
-/-- [slhdsa::ht::next_message]:
-    Source: 'src/ht.rs', lines 36:0-44:1 -/
-def ht.next_message
-  {N : Std.Usize} (p : params.Params) (j : Std.U32) (leaf : Std.U32)
-  (sig : Slice Std.U8) (message : Array Std.U8 N) (seed : hash.Seed N)
-  (adrs : address.Adrs) :
-  Result (Array Std.U8 N)
-  := do
-  let i ← j + 1#u32
-  if i < p.d
-  then xmss.xmss_pk_from_sig p leaf sig message seed adrs
-  else ok message
-
-/-- [slhdsa::address::{slhdsa::address::Adrs}::with_tree]:
-    Source: 'src/address.rs', lines 46:4-48:5
-    Visibility: public -/
-def address.Adrs.with_tree
-  (self : address.Adrs) (tree : Std.U64) : Result address.Adrs := do
-  ok { self with tree }
-
-/-- [slhdsa::address::{slhdsa::address::Adrs}::with_layer]:
-    Source: 'src/address.rs', lines 41:4-43:5
-    Visibility: public -/
-def address.Adrs.with_layer
-  (self : address.Adrs) (layer : Std.U32) : Result address.Adrs := do
-  ok { self with layer }
-
-/-- [slhdsa::address::{slhdsa::address::Adrs}::new]:
-    Source: 'src/address.rs', lines 30:4-32:5
-    Visibility: public -/
-def address.Adrs.new : Result address.Adrs := do
-  ok
-    {
-      layer := 0#u32,
-      tree := 0#u64,
-      typ := 0#u32,
-      keypair := 0#u32,
-      word2 := 0#u32,
-      word3 := 0#u32
-    }
-
-/-- [slhdsa::ht::ht_sign]: loop body 0:
-    Source: 'src/ht.rs', lines 23:4-31:5
-    Visibility: public -/
-@[rust_loop_body]
-def ht.ht_sign_loop.body
-  {N : Std.Usize} (p : params.Params) (sk_seed : Array Std.U8 N)
-  (seed : hash.Seed N) (sig : alloc.vec.Vec Std.U8) (root : Array Std.U8 N)
-  (tree : Std.U64) (leaf : Std.U32) (j : Std.U32) :
-  Result (ControlFlow ((alloc.vec.Vec Std.U8) × (Array Std.U8 N) × Std.U64 ×
-    Std.U32 × Std.U32) (alloc.vec.Vec Std.U8))
-  := do
-  if j < p.d
-  then
-    let a ← address.Adrs.new
-    let a1 ← address.Adrs.with_layer a j
-    let adrs ← address.Adrs.with_tree a1 tree
-    let s ← xmss.xmss_sign p root sk_seed leaf seed adrs
-    let s1 := alloc.vec.Vec.deref s
-    let root1 ← ht.next_message p j leaf s1 root seed adrs
-    let s2 := alloc.vec.Vec.deref s
-    let sig1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig s2
-    let i ← 1#u64 <<< p.hp
-    let i1 ← i - 1#u64
-    let i2 ← lift (tree &&& i1)
-    let leaf1 ← lift (UScalar.cast .U32 i2)
-    let tree1 ← tree >>> p.hp
-    let j1 ← j + 1#u32
-    ok (cont (sig1, root1, tree1, leaf1, j1))
-  else ok (done sig)
-
-/-- [slhdsa::ht::ht_sign]: loop 0:
-    Source: 'src/ht.rs', lines 23:4-31:5
-    Visibility: public -/
-@[rust_loop]
-def ht.ht_sign_loop
-  {N : Std.Usize} (p : params.Params) (sk_seed : Array Std.U8 N)
-  (seed : hash.Seed N) (sig : alloc.vec.Vec Std.U8) (root : Array Std.U8 N)
-  (tree : Std.U64) (leaf : Std.U32) (j : Std.U32) :
-  Result (alloc.vec.Vec Std.U8)
-  := do
-  loop
-    (fun (sig1, root1, tree1, leaf1, j1) => ht.ht_sign_loop.body p sk_seed seed
-      sig1 root1 tree1 leaf1 j1)
-    (sig, root, tree, leaf, j)
-
-/-- [slhdsa::ht::ht_sign]:
-    Source: 'src/ht.rs', lines 10:0-33:1
-    Visibility: public -/
-@[reducible]
-def ht.ht_sign
-  {N : Std.Usize} (p : params.Params) (m : Array Std.U8 N)
-  (sk_seed : Array Std.U8 N) (seed : hash.Seed N) (idx_tree : Std.U64)
-  (idx_leaf : Std.U32) :
-  Result (alloc.vec.Vec Std.U8)
-  := do
-  ht.ht_sign_loop p sk_seed seed (alloc.vec.Vec.new Std.U8) m idx_tree idx_leaf
-    0#u32
-
-/-- [slhdsa::sha512::H0]
-    Source: 'src/sha512.rs', lines 33:0-36:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def sha512.H0 : Array Std.U64 8#usize :=
-  Array.make 8#usize [
-    7640891576956012808#u64, 13503953896175478587#u64, 4354685564936845355#u64,
-    11912009170470909681#u64, 5840696475078001361#u64,
-    11170449401992604703#u64, 2270897969802886507#u64, 6620516959819538809#u64
-    ]
-
-/-- [slhdsa::sha512::pad]: loop body 0:
-    Source: 'src/sha512.rs', lines 136:4-138:5 -/
-@[rust_loop_body]
-def sha512.pad_loop0.body
-  (p : alloc.vec.Vec Std.U8) :
-  Result (ControlFlow (alloc.vec.Vec Std.U8) (alloc.vec.Vec Std.U8))
-  := do
-  let i := alloc.vec.Vec.len p
-  let i1 ← i % 128#usize
-  if i1 != 112#usize
-  then let p1 ← alloc.vec.Vec.push p 0#u8
-       ok (cont p1)
-  else ok (done p)
-
-/-- [slhdsa::sha512::pad]: loop 0:
-    Source: 'src/sha512.rs', lines 136:4-138:5 -/
-@[rust_loop]
-def sha512.pad_loop0
-  (p : alloc.vec.Vec Std.U8) : Result (alloc.vec.Vec Std.U8) := do
-  loop
-    (fun p1 => sha512.pad_loop0.body p1)
-    p
-
-/-- [slhdsa::sha512::pad]: loop body 1:
-    Source: 'src/sha512.rs', lines 141:4-144:5 -/
-@[rust_loop_body]
-def sha512.pad_loop1.body
-  (bitlen : Std.U128) (p : alloc.vec.Vec Std.U8) (i : Std.U32) :
-  Result (ControlFlow ((alloc.vec.Vec Std.U8) × Std.U32) (alloc.vec.Vec
-    Std.U8))
-  := do
-  if i < 16#u32
-  then
-    let i1 ← 8#u32 * i
-    let i2 ← 120#u32 - i1
-    let i3 ← bitlen >>> i2
-    let i4 ← lift (UScalar.cast .U8 i3)
-    let p1 ← alloc.vec.Vec.push p i4
-    let i5 ← i + 1#u32
-    ok (cont (p1, i5))
-  else ok (done p)
-
-/-- [slhdsa::sha512::pad]: loop 1:
-    Source: 'src/sha512.rs', lines 141:4-144:5 -/
-@[rust_loop]
-def sha512.pad_loop1
-  (p : alloc.vec.Vec Std.U8) (bitlen : Std.U128) (i : Std.U32) :
-  Result (alloc.vec.Vec Std.U8)
-  := do
-  loop
-    (fun (p1, i1) => sha512.pad_loop1.body bitlen p1 i1)
-    (p, i)
-
-/-- [slhdsa::sha512::pad]:
-    Source: 'src/sha512.rs', lines 132:0-146:1 -/
-def sha512.pad
-  (msg : Slice Std.U8) (pre : Std.Usize) : Result (alloc.vec.Vec Std.U8) := do
-  let p ←
-    alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
-      Std.U8) msg
-  let p1 ← alloc.vec.Vec.push p 128#u8
-  let p2 ← sha512.pad_loop0 p1
-  let i := Slice.len msg
-  let i1 ← pre + i
-  let i2 ← lift (UScalar.cast .U128 i1)
-  let bitlen ← i2 * 8#u128
-  sha512.pad_loop1 p2 bitlen 0#u32
-
-/-- [slhdsa::sha512::sha512_from]: loop body 0:
-    Source: 'src/sha512.rs', lines 175:4-178:5
-    Visibility: public -/
-@[rust_loop_body]
-def sha512.sha512_from_loop0.body
-  (msg : Slice Std.U8) (st : Array Std.U64 8#usize) (off : Std.Usize) :
-  Result (ControlFlow ((Array Std.U64 8#usize) × Std.Usize) ((Array Std.U64
-    8#usize) × Std.Usize))
-  := do
-  let i ← off + 128#usize
-  let i1 := Slice.len msg
-  if i <= i1
-  then let st1 ← sha512.compress st msg off
-       ok (cont (st1, i))
-  else ok (done (st, off))
-
-/-- [slhdsa::sha512::sha512_from]: loop 0:
-    Source: 'src/sha512.rs', lines 175:4-178:5
-    Visibility: public -/
-@[rust_loop]
-def sha512.sha512_from_loop0
-  (msg : Slice Std.U8) (st : Array Std.U64 8#usize) (off : Std.Usize) :
-  Result ((Array Std.U64 8#usize) × Std.Usize)
-  := do
-  loop
-    (fun (st1, off1) => sha512.sha512_from_loop0.body msg st1 off1)
-    (st, off)
-
-/-- [slhdsa::sha512::sha512_from]: loop body 1:
-    Source: 'src/sha512.rs', lines 181:4-184:5
-    Visibility: public -/
-@[rust_loop_body]
-def sha512.sha512_from_loop1.body
-  (p : alloc.vec.Vec Std.U8) (st : Array Std.U64 8#usize) (o : Std.Usize) :
-  Result (ControlFlow ((Array Std.U64 8#usize) × Std.Usize) (Array Std.U64
-    8#usize))
-  := do
-  let i := alloc.vec.Vec.len p
-  if o < i
-  then
-    let s := alloc.vec.Vec.deref p
-    let st1 ← sha512.compress st s o
-    let o1 ← o + 128#usize
-    ok (cont (st1, o1))
-  else ok (done st)
-
-/-- [slhdsa::sha512::sha512_from]: loop 1:
-    Source: 'src/sha512.rs', lines 181:4-184:5
-    Visibility: public -/
-@[rust_loop]
-def sha512.sha512_from_loop1
-  (st : Array Std.U64 8#usize) (p : alloc.vec.Vec Std.U8) (o : Std.Usize) :
-  Result (Array Std.U64 8#usize)
-  := do
-  loop
-    (fun (st1, o1) => sha512.sha512_from_loop1.body p st1 o1)
-    (st, o)
-
-/-- [slhdsa::sha512::sha512_from]:
-    Source: 'src/sha512.rs', lines 172:0-186:1
-    Visibility: public -/
-def sha512.sha512_from
-  (state : Array Std.U64 8#usize) (pre : Std.Usize) (msg : Slice Std.U8) :
-  Result (Array Std.U8 64#usize)
-  := do
-  let (st, off) ← sha512.sha512_from_loop0 msg state 0#usize
-  let i := Slice.len msg
-  let s ←
-    core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
-      Std.U8) msg { start := off, «end» := i }
-  let i1 ← pre + off
-  let p ← sha512.pad s i1
-  let st1 ← sha512.sha512_from_loop1 st p 0#usize
-  sha512.digest st1
-
-/-- [slhdsa::sha512::sha512]:
-    Source: 'src/sha512.rs', lines 188:0-190:1
-    Visibility: public -/
-def sha512.sha512 (msg : Slice Std.U8) : Result (Array Std.U8 64#usize) := do
-  sha512.sha512_from sha512.H0 0#usize msg
-
-/-- [slhdsa::hash::mgf1_sha512]: loop body 0:
-    Source: 'src/hash.rs', lines 375:4-382:5
-    Visibility: public -/
-@[rust_loop_body]
-def hash.mgf1_sha512_loop.body
-  (seed : Slice Std.U8) (len : Std.Usize) (t : alloc.vec.Vec Std.U8)
-  (c : Std.U32) :
-  Result (ControlFlow ((alloc.vec.Vec Std.U8) × Std.U32) (alloc.vec.Vec
-    Std.U8))
-  := do
-  let i := alloc.vec.Vec.len t
-  if i < len
-  then
-    let buf ←
-      alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
-        Std.U8) seed
-    let i1 ← c >>> 24#i32
-    let i2 ← lift (UScalar.cast .U8 i1)
-    let i3 ← c >>> 16#i32
-    let i4 ← lift (UScalar.cast .U8 i3)
-    let i5 ← c >>> 8#i32
-    let i6 ← lift (UScalar.cast .U8 i5)
-    let i7 ← lift (UScalar.cast .U8 c)
-    let s ← lift (Array.to_slice (Array.make 4#usize [ i2, i4, i6, i7 ]))
-    let buf1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 buf s
-    let s1 := alloc.vec.Vec.deref buf1
-    let d ← sha512.sha512 s1
-    let s2 ← lift (Array.to_slice d)
-    let t1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 t s2
-    let c1 ← c + 1#u32
-    ok (cont (t1, c1))
-  else ok (done t)
-
-/-- [slhdsa::hash::mgf1_sha512]: loop 0:
-    Source: 'src/hash.rs', lines 375:4-382:5
-    Visibility: public -/
-@[rust_loop]
-def hash.mgf1_sha512_loop
-  (seed : Slice Std.U8) (len : Std.Usize) (t : alloc.vec.Vec Std.U8)
-  (c : Std.U32) :
-  Result (alloc.vec.Vec Std.U8)
-  := do
-  loop
-    (fun (t1, c1) => hash.mgf1_sha512_loop.body seed len t1 c1)
-    (t, c)
-
-/-- [slhdsa::hash::mgf1_sha512]:
-    Source: 'src/hash.rs', lines 372:0-386:1
-    Visibility: public -/
-def hash.mgf1_sha512
-  (seed : Slice Std.U8) (len : Std.Usize) : Result (alloc.vec.Vec Std.U8) := do
-  let t ← hash.mgf1_sha512_loop seed len (alloc.vec.Vec.new Std.U8) 0#u32
-  let s ←
-    alloc.vec.Vec.index (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) t
-      { start := 0#usize, «end» := len }
-  alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new Std.U8)
-    s
-
-/-- [slhdsa::sha256::H0]
-    Source: 'src/sha256.rs', lines 18:0-20:2
-    Visibility: public -/
-@[global_simps, irreducible]
-def sha256.H0 : Array Std.U32 8#usize :=
-  Array.make 8#usize [
-    1779033703#u32, 3144134277#u32, 1013904242#u32, 2773480762#u32,
-    1359893119#u32, 2600822924#u32, 528734635#u32, 1541459225#u32
-    ]
-
-/-- [slhdsa::sha256::pad]: loop body 0:
-    Source: 'src/sha256.rs', lines 113:4-115:5 -/
-@[rust_loop_body]
-def sha256.pad_loop.body
-  (p : alloc.vec.Vec Std.U8) :
-  Result (ControlFlow (alloc.vec.Vec Std.U8) (alloc.vec.Vec Std.U8))
-  := do
-  let i := alloc.vec.Vec.len p
-  let i1 ← i % 64#usize
-  if i1 != 56#usize
-  then let p1 ← alloc.vec.Vec.push p 0#u8
-       ok (cont p1)
-  else ok (done p)
-
-/-- [slhdsa::sha256::pad]: loop 0:
-    Source: 'src/sha256.rs', lines 113:4-115:5 -/
-@[rust_loop]
-def sha256.pad_loop
-  (p : alloc.vec.Vec Std.U8) : Result (alloc.vec.Vec Std.U8) := do
-  loop
-    (fun p1 => sha256.pad_loop.body p1)
-    p
-
-/-- [slhdsa::sha256::pad]:
-    Source: 'src/sha256.rs', lines 109:0-126:1 -/
-def sha256.pad
-  (msg : Slice Std.U8) (pre : Std.Usize) : Result (alloc.vec.Vec Std.U8) := do
-  let p ←
-    alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
-      Std.U8) msg
-  let p1 ← alloc.vec.Vec.push p 128#u8
-  let p2 ← sha256.pad_loop p1
-  let i := Slice.len msg
-  let i1 ← pre + i
-  let i2 ← lift (UScalar.cast .U64 i1)
-  let bitlen ← i2 * 8#u64
-  let i3 ← bitlen >>> 56#i32
-  let i4 ← lift (UScalar.cast .U8 i3)
-  let p3 ← alloc.vec.Vec.push p2 i4
-  let i5 ← bitlen >>> 48#i32
-  let i6 ← lift (UScalar.cast .U8 i5)
-  let p4 ← alloc.vec.Vec.push p3 i6
-  let i7 ← bitlen >>> 40#i32
-  let i8 ← lift (UScalar.cast .U8 i7)
-  let p5 ← alloc.vec.Vec.push p4 i8
-  let i9 ← bitlen >>> 32#i32
-  let i10 ← lift (UScalar.cast .U8 i9)
-  let p6 ← alloc.vec.Vec.push p5 i10
-  let i11 ← bitlen >>> 24#i32
-  let i12 ← lift (UScalar.cast .U8 i11)
-  let p7 ← alloc.vec.Vec.push p6 i12
-  let i13 ← bitlen >>> 16#i32
-  let i14 ← lift (UScalar.cast .U8 i13)
-  let p8 ← alloc.vec.Vec.push p7 i14
-  let i15 ← bitlen >>> 8#i32
-  let i16 ← lift (UScalar.cast .U8 i15)
-  let p9 ← alloc.vec.Vec.push p8 i16
-  let i17 ← lift (UScalar.cast .U8 bitlen)
-  alloc.vec.Vec.push p9 i17
-
 /-- [slhdsa::sha256::sha256_from]: loop body 0:
-    Source: 'src/sha256.rs', lines 151:4-154:5
+    Source: 'src/sha256.rs', lines 170:4-173:5
     Visibility: public -/
 @[rust_loop_body]
 def sha256.sha256_from_loop0.body
@@ -2379,7 +1725,7 @@ def sha256.sha256_from_loop0.body
   else ok (done (st, off))
 
 /-- [slhdsa::sha256::sha256_from]: loop 0:
-    Source: 'src/sha256.rs', lines 151:4-154:5
+    Source: 'src/sha256.rs', lines 170:4-173:5
     Visibility: public -/
 @[rust_loop]
 def sha256.sha256_from_loop0
@@ -2391,7 +1737,7 @@ def sha256.sha256_from_loop0
     (st, off)
 
 /-- [slhdsa::sha256::sha256_from]: loop body 1:
-    Source: 'src/sha256.rs', lines 157:4-160:5
+    Source: 'src/sha256.rs', lines 176:4-179:5
     Visibility: public -/
 @[rust_loop_body]
 def sha256.sha256_from_loop1.body
@@ -2409,7 +1755,7 @@ def sha256.sha256_from_loop1.body
   else ok (done st)
 
 /-- [slhdsa::sha256::sha256_from]: loop 1:
-    Source: 'src/sha256.rs', lines 157:4-160:5
+    Source: 'src/sha256.rs', lines 176:4-179:5
     Visibility: public -/
 @[rust_loop]
 def sha256.sha256_from_loop1
@@ -2421,7 +1767,7 @@ def sha256.sha256_from_loop1
     (st, o)
 
 /-- [slhdsa::sha256::sha256_from]:
-    Source: 'src/sha256.rs', lines 148:0-162:1
+    Source: 'src/sha256.rs', lines 167:0-181:1
     Visibility: public -/
 def sha256.sha256_from
   (state : Array Std.U32 8#usize) (pre : Std.Usize) (msg : Slice Std.U8) :
@@ -2429,22 +1775,23 @@ def sha256.sha256_from
   := do
   let (st, off) ← sha256.sha256_from_loop0 msg state 0#usize
   let i := Slice.len msg
-  let s ←
-    core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
-      Std.U8) msg { start := off, «end» := i }
+  let o ←
+    core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)
+      msg { start := off, «end» := i }
+  let s ← core.option.Option.expect o (toStr "off <= msg.len()")
   let i1 ← pre + off
   let p ← sha256.pad s i1
   let st1 ← sha256.sha256_from_loop1 st p 0#usize
   sha256.digest st1
 
 /-- [slhdsa::sha256::sha256]:
-    Source: 'src/sha256.rs', lines 164:0-166:1
+    Source: 'src/sha256.rs', lines 184:0-186:1
     Visibility: public -/
 def sha256.sha256 (msg : Slice Std.U8) : Result (Array Std.U8 32#usize) := do
   sha256.sha256_from sha256.H0 0#usize msg
 
 /-- [slhdsa::hash::mgf1_sha256]: loop body 0:
-    Source: 'src/hash.rs', lines 358:4-365:5
+    Source: 'src/hash.rs', lines 449:4-456:5
     Visibility: public -/
 @[rust_loop_body]
 def hash.mgf1_sha256_loop.body
@@ -2459,25 +1806,22 @@ def hash.mgf1_sha256_loop.body
     let buf ←
       alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
         Std.U8) seed
-    let i1 ← c >>> 24#i32
-    let i2 ← lift (UScalar.cast .U8 i1)
-    let i3 ← c >>> 16#i32
-    let i4 ← lift (UScalar.cast .U8 i3)
-    let i5 ← c >>> 8#i32
-    let i6 ← lift (UScalar.cast .U8 i5)
-    let i7 ← lift (UScalar.cast .U8 c)
-    let s ← lift (Array.to_slice (Array.make 4#usize [ i2, i4, i6, i7 ]))
+    let a ← lift (core.num.U32.to_be_bytes c)
+    let s ← lift (Array.to_slice a)
     let buf1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 buf s
     let s1 := alloc.vec.Vec.deref buf1
     let d ← sha256.sha256 s1
     let s2 ← lift (Array.to_slice d)
     let t1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 t s2
-    let c1 ← c + 1#u32
+    let o ← lift (U32.checked_add c 1#u32)
+    let c1 ←
+      core.option.Option.expect o (toStr
+        "MGF1 output length is under 2^32 blocks")
     ok (cont (t1, c1))
   else ok (done t)
 
 /-- [slhdsa::hash::mgf1_sha256]: loop 0:
-    Source: 'src/hash.rs', lines 358:4-365:5
+    Source: 'src/hash.rs', lines 449:4-456:5
     Visibility: public -/
 @[rust_loop]
 def hash.mgf1_sha256_loop
@@ -2490,19 +1834,21 @@ def hash.mgf1_sha256_loop
     (t, c)
 
 /-- [slhdsa::hash::mgf1_sha256]:
-    Source: 'src/hash.rs', lines 355:0-369:1
+    Source: 'src/hash.rs', lines 446:0-460:1
     Visibility: public -/
 def hash.mgf1_sha256
   (seed : Slice Std.U8) (len : Std.Usize) : Result (alloc.vec.Vec Std.U8) := do
   let t ← hash.mgf1_sha256_loop seed len (alloc.vec.Vec.new Std.U8) 0#u32
-  let s ←
-    alloc.vec.Vec.index (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) t
+  let s := alloc.vec.Vec.deref t
+  let o ←
+    core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) s
       { start := 0#usize, «end» := len }
+  let s1 ← core.option.Option.expect o (toStr "t.len() >= len")
   alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new Std.U8)
-    s
+    s1
 
 /-- [slhdsa::hash::h_msg_inner512]:
-    Source: 'src/hash.rs', lines 333:0-351:1 -/
+    Source: 'src/hash.rs', lines 420:0-438:1 -/
 def hash.h_msg_inner512
   {N : Std.Usize} (r : Array Std.U8 N) (pk_seed : Array Std.U8 N)
   (pk_root : Array Std.U8 N) (m : Slice Std.U8) :
@@ -2514,44 +1860,63 @@ def hash.h_msg_inner512
   if i1 >= head
   then
     let blk := Array.repeat 128#usize 0#u8
-    let (s, index_mut_back) ←
-      core.array.Array.index_mut (core.ops.index.IndexMutSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) blk
-        { start := 0#usize, «end» := N }
-    let s1 ← lift (Array.to_slice r)
-    let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
-    let blk1 := index_mut_back s2
+    let (s, to_slice_mut_back) ← lift (Array.to_slice_mut blk)
+    let (o, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+        Std.U8) s { start := 0#usize, «end» := N }
+    let (s1, expect_back) ←
+      core.option.Option.expect_mut o (toStr "N <= 128")
+    let s2 ← lift (Array.to_slice r)
+    let s3 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s1 s2
+    let o1 := expect_back s3
+    let s4 := get_mut_back o1
+    let blk1 := to_slice_mut_back s4
+    let (s5, to_slice_mut_back1) ← lift (Array.to_slice_mut blk1)
     let i2 ← 2#usize * N
-    let (s3, index_mut_back1) ←
-      core.array.Array.index_mut (core.ops.index.IndexMutSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) blk1
-        { start := N, «end» := i2 }
-    let s4 ← lift (Array.to_slice pk_seed)
-    let s5 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s3 s4
-    let blk2 := index_mut_back1 s5
-    let (s6, index_mut_back2) ←
-      core.array.Array.index_mut (core.ops.index.IndexMutSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) blk2
-        { start := i2, «end» := i }
-    let s7 ← lift (Array.to_slice pk_root)
+    let (o2, get_mut_back1) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+        Std.U8) s5 { start := N, «end» := i2 }
+    let (s6, expect_back1) ←
+      core.option.Option.expect_mut o2 (toStr "2*N <= 128")
+    let s7 ← lift (Array.to_slice pk_seed)
     let s8 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s6 s7
-    let blk3 := index_mut_back2 s8
-    let (s9, index_mut_back3) ←
-      core.array.Array.index_mut (core.ops.index.IndexMutSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) blk3
-        { start := i, «end» := 128#usize }
-    let s10 ←
-      core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
-        Std.U8) m { start := 0#usize, «end» := head }
-    let s11 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s9 s10
-    let blk4 := index_mut_back3 s11
-    let s12 ← lift (Array.to_slice blk4)
-    let st ← sha512.compress sha512.H0 s12 0#usize
-    let i3 := Slice.len m
-    let s13 ←
-      core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
-        Std.U8) m { start := head, «end» := i3 }
-    sha512.sha512_from st 128#usize s13
+    let o3 := expect_back1 s8
+    let s9 := get_mut_back1 o3
+    let blk2 := to_slice_mut_back1 s9
+    let (s10, to_slice_mut_back2) ← lift (Array.to_slice_mut blk2)
+    let (o4, get_mut_back2) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+        Std.U8) s10 { start := i2, «end» := i }
+    let (s11, expect_back2) ←
+      core.option.Option.expect_mut o4 (toStr "3*N <= 128")
+    let s12 ← lift (Array.to_slice pk_root)
+    let s13 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s11 s12
+    let o5 := expect_back2 s13
+    let s14 := get_mut_back2 o5
+    let blk3 := to_slice_mut_back2 s14
+    let (s15, to_slice_mut_back3) ← lift (Array.to_slice_mut blk3)
+    let i3 ← i + head
+    let (o6, get_mut_back3) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+        Std.U8) s15 { start := i, «end» := i3 }
+    let (s16, expect_back3) ←
+      core.option.Option.expect_mut o6 (toStr "3*N + head == 128")
+    let o7 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)
+        m { start := 0#usize, «end» := head }
+    let s17 ← core.option.Option.expect o7 (toStr "m.len() >= head")
+    let s18 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s16 s17
+    let o8 := expect_back3 s18
+    let s19 := get_mut_back3 o8
+    let blk4 := to_slice_mut_back3 s19
+    let s20 ← lift (Array.to_slice blk4)
+    let st ← sha512.compress sha512.H0 s20 0#usize
+    let i4 := Slice.len m
+    let o9 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)
+        m { start := head, «end» := i4 }
+    let s21 ← core.option.Option.expect o9 (toStr "head <= m.len()")
+    sha512.sha512_from st 128#usize s21
   else
     let s ← lift (Array.to_slice r)
     let buf ←
@@ -2566,7 +1931,7 @@ def hash.h_msg_inner512
     sha512.sha512 s3
 
 /-- [slhdsa::hash::h_msg_inner256]:
-    Source: 'src/hash.rs', lines 309:0-327:1 -/
+    Source: 'src/hash.rs', lines 392:0-410:1 -/
 def hash.h_msg_inner256
   {N : Std.Usize} (r : Array Std.U8 N) (pk_seed : Array Std.U8 N)
   (pk_root : Array Std.U8 N) (m : Slice Std.U8) :
@@ -2578,44 +1943,62 @@ def hash.h_msg_inner256
   if i1 >= head
   then
     let blk := Array.repeat 64#usize 0#u8
-    let (s, index_mut_back) ←
-      core.array.Array.index_mut (core.ops.index.IndexMutSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) blk
-        { start := 0#usize, «end» := N }
-    let s1 ← lift (Array.to_slice r)
-    let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
-    let blk1 := index_mut_back s2
+    let (s, to_slice_mut_back) ← lift (Array.to_slice_mut blk)
+    let (o, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+        Std.U8) s { start := 0#usize, «end» := N }
+    let (s1, expect_back) ← core.option.Option.expect_mut o (toStr "N <= 64")
+    let s2 ← lift (Array.to_slice r)
+    let s3 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s1 s2
+    let o1 := expect_back s3
+    let s4 := get_mut_back o1
+    let blk1 := to_slice_mut_back s4
+    let (s5, to_slice_mut_back1) ← lift (Array.to_slice_mut blk1)
     let i2 ← 2#usize * N
-    let (s3, index_mut_back1) ←
-      core.array.Array.index_mut (core.ops.index.IndexMutSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) blk1
-        { start := N, «end» := i2 }
-    let s4 ← lift (Array.to_slice pk_seed)
-    let s5 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s3 s4
-    let blk2 := index_mut_back1 s5
-    let (s6, index_mut_back2) ←
-      core.array.Array.index_mut (core.ops.index.IndexMutSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) blk2
-        { start := i2, «end» := i }
-    let s7 ← lift (Array.to_slice pk_root)
+    let (o2, get_mut_back1) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+        Std.U8) s5 { start := N, «end» := i2 }
+    let (s6, expect_back1) ←
+      core.option.Option.expect_mut o2 (toStr "2*N <= 64")
+    let s7 ← lift (Array.to_slice pk_seed)
     let s8 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s6 s7
-    let blk3 := index_mut_back2 s8
-    let (s9, index_mut_back3) ←
-      core.array.Array.index_mut (core.ops.index.IndexMutSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) blk3
-        { start := i, «end» := 64#usize }
-    let s10 ←
-      core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
-        Std.U8) m { start := 0#usize, «end» := head }
-    let s11 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s9 s10
-    let blk4 := index_mut_back3 s11
-    let s12 ← lift (Array.to_slice blk4)
-    let st ← sha256.compress sha256.H0 s12 0#usize
-    let i3 := Slice.len m
-    let s13 ←
-      core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
-        Std.U8) m { start := head, «end» := i3 }
-    sha256.sha256_from st 64#usize s13
+    let o3 := expect_back1 s8
+    let s9 := get_mut_back1 o3
+    let blk2 := to_slice_mut_back1 s9
+    let (s10, to_slice_mut_back2) ← lift (Array.to_slice_mut blk2)
+    let (o4, get_mut_back2) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+        Std.U8) s10 { start := i2, «end» := i }
+    let (s11, expect_back2) ←
+      core.option.Option.expect_mut o4 (toStr "3*N <= 64")
+    let s12 ← lift (Array.to_slice pk_root)
+    let s13 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s11 s12
+    let o5 := expect_back2 s13
+    let s14 := get_mut_back2 o5
+    let blk3 := to_slice_mut_back2 s14
+    let (s15, to_slice_mut_back3) ← lift (Array.to_slice_mut blk3)
+    let i3 ← i + head
+    let (o6, get_mut_back3) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+        Std.U8) s15 { start := i, «end» := i3 }
+    let (s16, expect_back3) ←
+      core.option.Option.expect_mut o6 (toStr "3*N + head == 64")
+    let o7 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)
+        m { start := 0#usize, «end» := head }
+    let s17 ← core.option.Option.expect o7 (toStr "m.len() >= head")
+    let s18 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s16 s17
+    let o8 := expect_back3 s18
+    let s19 := get_mut_back3 o8
+    let blk4 := to_slice_mut_back3 s19
+    let s20 ← lift (Array.to_slice blk4)
+    let st ← sha256.compress sha256.H0 s20 0#usize
+    let i4 := Slice.len m
+    let o9 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)
+        m { start := head, «end» := i4 }
+    let s21 ← core.option.Option.expect o9 (toStr "head <= m.len()")
+    sha256.sha256_from st 64#usize s21
   else
     let s ← lift (Array.to_slice r)
     let buf ←
@@ -2630,7 +2013,7 @@ def hash.h_msg_inner256
     sha256.sha256 s3
 
 /-- [slhdsa::hash::h_msg]:
-    Source: 'src/hash.rs', lines 391:0-404:1
+    Source: 'src/hash.rs', lines 487:0-500:1
     Visibility: public -/
 def hash.h_msg
   {N : Std.Usize} (p : params.Params) (r : Array Std.U8 N)
@@ -2657,8 +2040,17 @@ def hash.h_msg
     let s3 := alloc.vec.Vec.deref seed2
     hash.mgf1_sha512 s3 p.m
 
+/-- [slhdsa::family::{impl slhdsa::family::Family<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}::h_msg]:
+    Source: 'src/family.rs', lines 191:4-193:5 -/
+def family.Sha2.Insts.SlhdsaFamilyFamilySeedN.h_msg
+  {N : Std.Usize} (p : params.Params) (r : Array Std.U8 N)
+  (pk_seed : Array Std.U8 N) (pk_root : Array Std.U8 N) (m : Slice Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  hash.h_msg p r pk_seed pk_root m
+
 /-- [slhdsa::hash::prf_msg]: loop body 0:
-    Source: 'src/hash.rs', lines 263:8-267:9
+    Source: 'src/hash.rs', lines 337:8-342:9
     Visibility: public -/
 @[rust_loop_body]
 def hash.prf_msg_loop0.body
@@ -2669,17 +2061,36 @@ def hash.prf_msg_loop0.body
   := do
   if i < N
   then
-    let i1 ← Array.index_usize sk_prf i
-    let i2 ← lift (i1 ^^^ 54#u8)
-    let a ← Array.update ipad i i2
-    let i3 ← lift (i1 ^^^ 92#u8)
-    let a1 ← Array.update opad i i3
-    let i4 ← i + 1#usize
-    ok (cont (a, a1, i4))
+    let s ← lift (Array.to_slice sk_prf)
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U8) s i
+    let k ← core.option.Option.expect o (toStr "i < N")
+    let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut ipad)
+    let (o1, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U8)
+        s1 i
+    let (_, expect_back) ←
+      core.option.Option.expect_mut o1 (toStr "i < N <= 64")
+    let i1 ← lift (k ^^^ 54#u8)
+    let (s2, to_slice_mut_back1) ← lift (Array.to_slice_mut opad)
+    let (o2, get_mut_back1) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U8)
+        s2 i
+    let (_, expect_back1) ←
+      core.option.Option.expect_mut o2 (toStr "i < N <= 64")
+    let i2 ← lift (k ^^^ 92#u8)
+    let i3 ← i + 1#usize
+    let o3 := expect_back1 i2
+    let s3 := get_mut_back1 o3
+    let a := to_slice_mut_back1 s3
+    let o4 := expect_back i1
+    let s4 := get_mut_back o4
+    let a1 := to_slice_mut_back s4
+    ok (cont (a1, a, i3))
   else ok (done (ipad, opad))
 
 /-- [slhdsa::hash::prf_msg]: loop 0:
-    Source: 'src/hash.rs', lines 263:8-267:9
+    Source: 'src/hash.rs', lines 337:8-342:9
     Visibility: public -/
 @[rust_loop]
 def hash.prf_msg_loop0
@@ -2692,7 +2103,7 @@ def hash.prf_msg_loop0
     (ipad, opad, i)
 
 /-- [slhdsa::hash::prf_msg]: loop body 1:
-    Source: 'src/hash.rs', lines 283:8-287:9
+    Source: 'src/hash.rs', lines 360:8-365:9
     Visibility: public -/
 @[rust_loop_body]
 def hash.prf_msg_loop1.body
@@ -2703,17 +2114,36 @@ def hash.prf_msg_loop1.body
   := do
   if i < N
   then
-    let i1 ← Array.index_usize sk_prf i
-    let i2 ← lift (i1 ^^^ 54#u8)
-    let a ← Array.update ipad i i2
-    let i3 ← lift (i1 ^^^ 92#u8)
-    let a1 ← Array.update opad i i3
-    let i4 ← i + 1#usize
-    ok (cont (a, a1, i4))
+    let s ← lift (Array.to_slice sk_prf)
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U8) s i
+    let k ← core.option.Option.expect o (toStr "i < N")
+    let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut ipad)
+    let (o1, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U8)
+        s1 i
+    let (_, expect_back) ←
+      core.option.Option.expect_mut o1 (toStr "i < N <= 128")
+    let i1 ← lift (k ^^^ 54#u8)
+    let (s2, to_slice_mut_back1) ← lift (Array.to_slice_mut opad)
+    let (o2, get_mut_back1) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U8)
+        s2 i
+    let (_, expect_back1) ←
+      core.option.Option.expect_mut o2 (toStr "i < N <= 128")
+    let i2 ← lift (k ^^^ 92#u8)
+    let i3 ← i + 1#usize
+    let o3 := expect_back1 i2
+    let s3 := get_mut_back1 o3
+    let a := to_slice_mut_back1 s3
+    let o4 := expect_back i1
+    let s4 := get_mut_back o4
+    let a1 := to_slice_mut_back s4
+    ok (cont (a1, a, i3))
   else ok (done (ipad, opad))
 
 /-- [slhdsa::hash::prf_msg]: loop 1:
-    Source: 'src/hash.rs', lines 283:8-287:9
+    Source: 'src/hash.rs', lines 360:8-365:9
     Visibility: public -/
 @[rust_loop]
 def hash.prf_msg_loop1
@@ -2726,7 +2156,7 @@ def hash.prf_msg_loop1
     (ipad, opad, i)
 
 /-- [slhdsa::hash::prf_msg]:
-    Source: 'src/hash.rs', lines 254:0-301:1
+    Source: 'src/hash.rs', lines 329:0-380:1
     Visibility: public -/
 def hash.prf_msg
   {N : Std.Usize} (sk_prf : Array Std.U8 N) (opt_rand : Array Std.U8 N)
@@ -2738,7 +2168,6 @@ def hash.prf_msg
     alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
       Std.U8) s
   let buf1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 buf m
-  let out := Array.repeat N 0#u8
   if N = 16#usize
   then
     let ipad := Array.repeat 64#usize 54#u8
@@ -2763,13 +2192,15 @@ def hash.prf_msg
     let s7 ← lift (Array.to_slice fin3)
     let a ← sha256.compress outer_state s7 0#usize
     let d ← sha256.digest a
+    let out := Array.repeat N 0#u8
     let (s8, to_slice_mut_back) ← lift (Array.to_slice_mut out)
-    let s9 ←
-      core.array.Array.index (core.ops.index.IndexSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) d
-        { start := 0#usize, «end» := N }
-    let s10 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s8 s9
-    ok (to_slice_mut_back s10)
+    let s9 ← lift (Array.to_slice d)
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)
+        s9 { start := 0#usize, «end» := N }
+    let s10 ← core.option.Option.expect o (toStr "N <= 32")
+    let s11 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s8 s10
+    ok (to_slice_mut_back s11)
   else
     let ipad := Array.repeat 128#usize 54#u8
     let opad := Array.repeat 128#usize 92#u8
@@ -2793,47 +2224,155 @@ def hash.prf_msg
     let s7 ← lift (Array.to_slice fin3)
     let a ← sha512.compress outer_state s7 0#usize
     let d ← sha512.digest a
+    let out := Array.repeat N 0#u8
     let (s8, to_slice_mut_back) ← lift (Array.to_slice_mut out)
-    let s9 ←
-      core.array.Array.index (core.ops.index.IndexSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) d
-        { start := 0#usize, «end» := N }
-    let s10 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s8 s9
-    ok (to_slice_mut_back s10)
+    let s9 ← lift (Array.to_slice d)
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)
+        s9 { start := 0#usize, «end» := N }
+    let s10 ← core.option.Option.expect o (toStr "N <= 64")
+    let s11 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s8 s10
+    ok (to_slice_mut_back s11)
 
-/-- [slhdsa::hash::seed_ctx]:
-    Source: 'src/hash.rs', lines 29:0-40:1
+/-- [slhdsa::family::{impl slhdsa::family::Family<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}::prf_msg]:
+    Source: 'src/family.rs', lines 186:4-188:5 -/
+def family.Sha2.Insts.SlhdsaFamilyFamilySeedN.prf_msg
+  {N : Std.Usize} (sk_prf : Array Std.U8 N) (opt_rand : Array Std.U8 N)
+  (m : Slice Std.U8) :
+  Result (Array Std.U8 N)
+  := do
+  hash.prf_msg sk_prf opt_rand m
+
+/-- [slhdsa::util::base_2b]: loop body 1:
+    Source: 'src/util.rs', lines 65:8-69:9
     Visibility: public -/
-def hash.seed_ctx
-  {N : Std.Usize} (pk_seed : Array Std.U8 N) : Result (hash.Seed N) := do
-  let blk := Array.repeat 64#usize 0#u8
-  let (s, index_mut_back) ←
-    core.array.Array.index_mut (core.ops.index.IndexMutSlice
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) blk
-      { start := 0#usize, «end» := N }
-  let s1 ← lift (Array.to_slice pk_seed)
-  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
-  let blk1 := index_mut_back s2
-  let s3 ← lift (Array.to_slice blk1)
-  let state ← sha256.compress sha256.H0 s3 0#usize
-  let state512 := Array.repeat 8#usize 0#u64
-  if N != 16#usize
+@[rust_loop_body]
+def util.base_2b_loop0_loop0.body
+  (x : Slice Std.U8) (b : Std.U32) (input : Std.Usize) (bits : Std.U32)
+  (total : Std.U32) :
+  Result (ControlFlow (Std.Usize × Std.U32 × Std.U32) (Std.Usize × Std.U32
+    × Std.U32))
+  := do
+  if bits < b
   then
-    let blk512 := Array.repeat 128#usize 0#u8
-    let (s4, index_mut_back1) ←
-      core.array.Array.index_mut (core.ops.index.IndexMutSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) blk512
-        { start := 0#usize, «end» := N }
-    let s5 ← lift (Array.to_slice pk_seed)
-    let s6 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s4 s5
-    let blk5121 := index_mut_back1 s6
-    let s7 ← lift (Array.to_slice blk5121)
-    let state5121 ← sha512.compress sha512.H0 s7 0#usize
-    ok { pk_seed, state, state512 := state5121 }
-  else ok { pk_seed, state, state512 }
+    let i ← total <<< 8#i32
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U8) x
+        input
+    let i1 ←
+      core.option.Option.expect o (toStr "base_2b input has enough bytes")
+    let i2 ← lift (core.convert.num.FromU32U8.from i1)
+    let total1 ← lift (i ||| i2)
+    let input1 ← input + 1#usize
+    let bits1 ← bits + 8#u32
+    ok (cont (input1, bits1, total1))
+  else ok (done (input, bits, total))
+
+/-- [slhdsa::util::base_2b]: loop 1:
+    Source: 'src/util.rs', lines 65:8-69:9
+    Visibility: public -/
+@[rust_loop]
+def util.base_2b_loop0_loop0
+  (x : Slice Std.U8) (b : Std.U32) (input : Std.Usize) (bits : Std.U32)
+  (total : Std.U32) :
+  Result (Std.Usize × Std.U32 × Std.U32)
+  := do
+  loop
+    (fun (input1, bits1, total1) => util.base_2b_loop0_loop0.body x b input1
+      bits1 total1)
+    (input, bits, total)
+
+/-- [slhdsa::util::base_2b]: loop body 0:
+    Source: 'src/util.rs', lines 64:4-73:5
+    Visibility: public -/
+@[rust_loop_body]
+def util.base_2b_loop0.body
+  (x : Slice Std.U8) (b : Std.U32) (out_len : Std.Usize) (mask : Std.U32)
+  (input : Std.Usize) (bits : Std.U32) (total : Std.U32)
+  (out : alloc.vec.Vec Std.U32) (i : Std.Usize) :
+  Result (ControlFlow (Std.Usize × Std.U32 × Std.U32 × (alloc.vec.Vec
+    Std.U32) × Std.Usize) (alloc.vec.Vec Std.U32))
+  := do
+  if i < out_len
+  then
+    let (input1, bits1, total1) ←
+      util.base_2b_loop0_loop0 x b input bits total
+    let bits2 ← bits1 - b
+    let i1 ← total1 >>> bits2
+    let i2 ← lift (i1 &&& mask)
+    let out1 ← alloc.vec.Vec.push out i2
+    let i3 ← i + 1#usize
+    ok (cont (input1, bits2, total1, out1, i3))
+  else ok (done out)
+
+/-- [slhdsa::util::base_2b]: loop 0:
+    Source: 'src/util.rs', lines 64:4-73:5
+    Visibility: public -/
+@[rust_loop]
+def util.base_2b_loop0
+  (x : Slice Std.U8) (b : Std.U32) (out_len : Std.Usize) (input : Std.Usize)
+  (bits : Std.U32) (total : Std.U32) (out : alloc.vec.Vec Std.U32)
+  (mask : Std.U32) (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  loop
+    (fun (input1, bits1, total1, out1, i1) => util.base_2b_loop0.body x b
+      out_len mask input1 bits1 total1 out1 i1)
+    (input, bits, total, out, i)
+
+/-- [slhdsa::util::base_2b]:
+    Source: 'src/util.rs', lines 57:0-75:1
+    Visibility: public -/
+def util.base_2b
+  (x : Slice Std.U8) (b : Std.U32) (out_len : Std.Usize) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  let i ← 1#u32 <<< b
+  let mask ← i - 1#u32
+  util.base_2b_loop0 x b out_len 0#usize 0#u32 0#u32 (alloc.vec.Vec.new
+    Std.U32) mask 0#usize
+
+/-- [slhdsa::address::{slhdsa::address::Adrs}::compress]:
+    Source: 'src/address.rs', lines 104:4-119:5
+    Visibility: public -/
+def address.Adrs.compress
+  (self : address.Adrs) : Result (Array Std.U8 22#usize) := do
+  let layer ← lift (core.num.U32.to_be_bytes self.layer)
+  let tree ← lift (core.num.U64.to_be_bytes self.tree)
+  let typ ← lift (core.num.U32.to_be_bytes self.typ)
+  let kp ← lift (core.num.U32.to_be_bytes self.keypair)
+  let w2 ← lift (core.num.U32.to_be_bytes self.word2)
+  let w3 ← lift (core.num.U32.to_be_bytes self.word3)
+  let i ← Array.index_usize layer 3#usize
+  let i1 ← Array.index_usize tree 0#usize
+  let i2 ← Array.index_usize tree 1#usize
+  let i3 ← Array.index_usize tree 2#usize
+  let i4 ← Array.index_usize tree 3#usize
+  let i5 ← Array.index_usize tree 4#usize
+  let i6 ← Array.index_usize tree 5#usize
+  let i7 ← Array.index_usize tree 6#usize
+  let i8 ← Array.index_usize tree 7#usize
+  let i9 ← Array.index_usize typ 3#usize
+  let i10 ← Array.index_usize kp 0#usize
+  let i11 ← Array.index_usize kp 1#usize
+  let i12 ← Array.index_usize kp 2#usize
+  let i13 ← Array.index_usize kp 3#usize
+  let i14 ← Array.index_usize w2 0#usize
+  let i15 ← Array.index_usize w2 1#usize
+  let i16 ← Array.index_usize w2 2#usize
+  let i17 ← Array.index_usize w2 3#usize
+  let i18 ← Array.index_usize w3 0#usize
+  let i19 ← Array.index_usize w3 1#usize
+  let i20 ← Array.index_usize w3 2#usize
+  let i21 ← Array.index_usize w3 3#usize
+  ok
+    (Array.make 22#usize [
+      i, i1, i2, i3, i4, i5, i6, i7, i8, i9, i10, i11, i12, i13, i14, i15, i16,
+      i17, i18, i19, i20, i21
+      ])
 
 /-- [slhdsa::hash::thash]:
-    Source: 'src/hash.rs', lines 231:0-244:1
+    Source: 'src/hash.rs', lines 299:0-314:1
     Visibility: public -/
 def hash.thash
   {N : Std.Usize} (seed : hash.Seed N) (adrs : address.Adrs) (m : Slice Std.U8)
@@ -2846,31 +2385,390 @@ def hash.thash
     alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
       Std.U8) s
   let buf1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 buf m
-  let out := Array.repeat N 0#u8
   if N = 16#usize
   then
     let s1 := alloc.vec.Vec.deref buf1
     let d ← sha256.sha256_from seed.state 64#usize s1
+    let out := Array.repeat N 0#u8
     let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
-    let s3 ←
-      core.array.Array.index (core.ops.index.IndexSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) d
-        { start := 0#usize, «end» := N }
-    let s4 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s2 s3
-    ok (to_slice_mut_back s4)
+    let s3 ← lift (Array.to_slice d)
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)
+        s3 { start := 0#usize, «end» := N }
+    let s4 ← core.option.Option.expect o (toStr "N <= 32")
+    let s5 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s2 s4
+    ok (to_slice_mut_back s5)
   else
     let s1 := alloc.vec.Vec.deref buf1
     let d ← sha512.sha512_from seed.state512 128#usize s1
+    let out := Array.repeat N 0#u8
     let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
-    let s3 ←
-      core.array.Array.index (core.ops.index.IndexSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) d
-        { start := 0#usize, «end» := N }
+    let s3 ← lift (Array.to_slice d)
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)
+        s3 { start := 0#usize, «end» := N }
+    let s4 ← core.option.Option.expect o (toStr "N <= 64")
+    let s5 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s2 s4
+    ok (to_slice_mut_back s5)
+
+/-- [slhdsa::hash::bit_len]:
+    Source: 'src/hash.rs', lines 187:0-189:1 -/
+def hash.bit_len (bytes : Std.Usize) : Result (Array Std.U8 2#usize) := do
+  let o ← lift (Usize.checked_mul bytes 8#usize)
+  let i ←
+    core.option.Option.expect o (toStr "a padded message is under 8192 bytes")
+  let r ← core.convert.num.ptr_try_from_impls.TryFromU16Usize.try_from i
+  let i1 ←
+    core.result.Result.expect core.num.error.DebugTryFromIntError r (toStr
+      "a padded message is under 8192 bytes")
+  ok (core.num.U16.to_be_bytes i1)
+
+/-- [slhdsa::hash::pair_block]:
+    Source: 'src/hash.rs', lines 155:0-165:1
+    Visibility: public -/
+def hash.pair_block
+  {N : Std.Usize} (adrs : address.Adrs) (left : Array Std.U8 N)
+  (right : Array Std.U8 N) :
+  Result (Array Std.U8 64#usize)
+  := do
+  let blk := Array.repeat 64#usize 0#u8
+  let (s, index_mut_back) ←
+    core.array.Array.index_mut (core.ops.index.IndexMutSlice
+      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) blk
+      { start := 0#usize, «end» := 22#usize }
+  let a ← address.Adrs.compress adrs
+  let s1 ← lift (Array.to_slice a)
+  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
+  let blk1 := index_mut_back s2
+  let (s3, to_slice_mut_back) ← lift (Array.to_slice_mut blk1)
+  let i ← 22#usize + N
+  let (o, get_mut_back) ←
+    core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+      Std.U8) s3 { start := 22#usize, «end» := i }
+  let (s4, expect_back) ←
+    core.option.Option.expect_mut o (toStr "22 + N <= 64")
+  let s5 ← lift (Array.to_slice left)
+  let s6 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s4 s5
+  let o1 := expect_back s6
+  let s7 := get_mut_back o1
+  let blk2 := to_slice_mut_back s7
+  let (s8, to_slice_mut_back1) ← lift (Array.to_slice_mut blk2)
+  let i1 ← N + 22#usize
+  let i2 ← 2#usize * N
+  let i3 ← i2 + 22#usize
+  let (o2, get_mut_back1) ←
+    core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+      Std.U8) s8 { start := i1, «end» := i3 }
+  let (s9, expect_back1) ←
+    core.option.Option.expect_mut o2 (toStr "2*N + 22 <= 64")
+  let s10 ← lift (Array.to_slice right)
+  let s11 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s9 s10
+  let o3 := expect_back1 s11
+  let s12 := get_mut_back1 o3
+  let blk3 := to_slice_mut_back1 s12
+  let (s13, to_slice_mut_back2) ← lift (Array.to_slice_mut blk3)
+  let i4 ← i2 + 22#usize
+  let (o4, get_mut_back2) ←
+    core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U8) s13
+      i4
+  let (_, expect_back2) ←
+    core.option.Option.expect_mut o4 (toStr "2*N + 22 < 64")
+  let i5 ← i2 + 86#usize
+  let bits ← hash.bit_len i5
+  let i6 ← Array.index_usize bits 0#usize
+  let o5 := expect_back2 128#u8
+  let s14 := get_mut_back2 o5
+  let blk4 := to_slice_mut_back2 s14
+  let blk5 ← Array.update blk4 62#usize i6
+  let i7 ← Array.index_usize bits 1#usize
+  Array.update blk5 63#usize i7
+
+/-- [slhdsa::hash::trunc512]:
+    Source: 'src/hash.rs', lines 90:0-95:1
+    Visibility: public -/
+def hash.trunc512
+  (N : Std.Usize) (st : Array Std.U64 8#usize) : Result (Array Std.U8 N) := do
+  let d ← sha512.digest st
+  let out := Array.repeat N 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut out)
+  let s1 ← lift (Array.to_slice d)
+  let o ←
+    core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) s1
+      { start := 0#usize, «end» := N }
+  let s2 ← core.option.Option.expect o (toStr "N <= 64")
+  let s3 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s2
+  ok (to_slice_mut_back s3)
+
+/-- [slhdsa::hash::trunc]:
+    Source: 'src/hash.rs', lines 76:0-81:1
+    Visibility: public -/
+def hash.trunc
+  (N : Std.Usize) (st : Array Std.U32 8#usize) : Result (Array Std.U8 N) := do
+  let d ← sha256.digest st
+  let out := Array.repeat N 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut out)
+  let s1 ← lift (Array.to_slice d)
+  let o ←
+    core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) s1
+      { start := 0#usize, «end» := N }
+  let s2 ← core.option.Option.expect o (toStr "N <= 32")
+  let s3 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s2
+  ok (to_slice_mut_back s3)
+
+/-- [slhdsa::hash::thash_pair]:
+    Source: 'src/hash.rs', lines 272:0-289:1
+    Visibility: public -/
+def hash.thash_pair
+  {N : Std.Usize} (seed : hash.Seed N) (adrs : address.Adrs)
+  (left : Array Std.U8 N) (right : Array Std.U8 N) :
+  Result (Array Std.U8 N)
+  := do
+  if N = 16#usize
+  then
+    let blk ← hash.pair_block adrs left right
+    let s ← lift (Array.to_slice blk)
+    let st ← sha256.compress seed.state s 0#usize
+    hash.trunc N st
+  else
+    let blk := Array.repeat 128#usize 0#u8
+    let (s, index_mut_back) ←
+      core.array.Array.index_mut (core.ops.index.IndexMutSlice
+        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) blk
+        { start := 0#usize, «end» := 22#usize }
+    let a ← address.Adrs.compress adrs
+    let s1 ← lift (Array.to_slice a)
+    let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
+    let blk1 := index_mut_back s2
+    let (s3, to_slice_mut_back) ← lift (Array.to_slice_mut blk1)
+    let i ← 22#usize + N
+    let (o, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+        Std.U8) s3 { start := 22#usize, «end» := i }
+    let (s4, expect_back) ←
+      core.option.Option.expect_mut o (toStr "22 + N <= 128")
+    let s5 ← lift (Array.to_slice left)
+    let s6 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s4 s5
+    let o1 := expect_back s6
+    let s7 := get_mut_back o1
+    let blk2 := to_slice_mut_back s7
+    let (s8, to_slice_mut_back1) ← lift (Array.to_slice_mut blk2)
+    let i1 ← N + 22#usize
+    let i2 ← 2#usize * N
+    let i3 ← i2 + 22#usize
+    let (o2, get_mut_back1) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+        Std.U8) s8 { start := i1, «end» := i3 }
+    let (s9, expect_back1) ←
+      core.option.Option.expect_mut o2 (toStr "2*N + 22 <= 128")
+    let s10 ← lift (Array.to_slice right)
+    let s11 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s9 s10
+    let o3 := expect_back1 s11
+    let s12 := get_mut_back1 o3
+    let blk3 := to_slice_mut_back1 s12
+    let (s13, to_slice_mut_back2) ← lift (Array.to_slice_mut blk3)
+    let i4 ← i2 + 22#usize
+    let (o4, get_mut_back2) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U8)
+        s13 i4
+    let (_, expect_back2) ←
+      core.option.Option.expect_mut o4 (toStr "2*N + 22 < 128")
+    let i5 ← i2 + 150#usize
+    let bits ← hash.bit_len i5
+    let i6 ← Array.index_usize bits 0#usize
+    let o5 := expect_back2 128#u8
+    let s14 := get_mut_back2 o5
+    let blk4 := to_slice_mut_back2 s14
+    let blk5 ← Array.update blk4 126#usize i6
+    let i7 ← Array.index_usize bits 1#usize
+    let blk6 ← Array.update blk5 127#usize i7
+    let s15 ← lift (Array.to_slice blk6)
+    let st ← sha512.compress seed.state512 s15 0#usize
+    hash.trunc512 N st
+
+/-- [slhdsa::hash::chain_blocks_portable]: loop body 1:
+    Source: 'src/hash.rs', lines 132:8-141:9
+    Visibility: public -/
+@[rust_loop_body]
+def hash.chain_blocks_portable_loop0_loop0.body
+  (N : Std.Usize) (state : Array Std.U32 8#usize) (stop : Std.U32)
+  (blk : Array Std.U8 64#usize) (t : Std.U32) :
+  Result (ControlFlow ((Array Std.U8 64#usize) × Std.U32) (Array Std.U8
+    64#usize))
+  := do
+  if t < stop
+  then
+    let tb ← lift (core.num.U32.to_be_bytes t)
+    let i ← Array.index_usize tb 0#usize
+    let blk1 ← Array.update blk 18#usize i
+    let i1 ← Array.index_usize tb 1#usize
+    let blk2 ← Array.update blk1 19#usize i1
+    let i2 ← Array.index_usize tb 2#usize
+    let blk3 ← Array.update blk2 20#usize i2
+    let i3 ← Array.index_usize tb 3#usize
+    let blk4 ← Array.update blk3 21#usize i3
+    let s ← lift (Array.to_slice blk4)
+    let st ← sha256.compress state s 0#usize
+    let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut blk4)
+    let i4 ← 22#usize + N
+    let (o, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+        Std.U8) s1 { start := 22#usize, «end» := i4 }
+    let (s2, expect_back) ←
+      core.option.Option.expect_mut o (toStr "22 + N <= 64")
+    let a ← hash.trunc N st
+    let s3 ← lift (Array.to_slice a)
     let s4 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s2 s3
-    ok (to_slice_mut_back s4)
+    let t1 ← t + 1#u32
+    let o1 := expect_back s4
+    let s5 := get_mut_back o1
+    let a1 := to_slice_mut_back s5
+    ok (cont (a1, t1))
+  else ok (done blk)
+
+/-- [slhdsa::hash::chain_blocks_portable]: loop 1:
+    Source: 'src/hash.rs', lines 132:8-141:9
+    Visibility: public -/
+@[rust_loop]
+def hash.chain_blocks_portable_loop0_loop0
+  (N : Std.Usize) (state : Array Std.U32 8#usize) (blk : Array Std.U8 64#usize)
+  (t : Std.U32) (stop : Std.U32) :
+  Result (Array Std.U8 64#usize)
+  := do
+  loop
+    (fun (blk1, t1) => hash.chain_blocks_portable_loop0_loop0.body N state stop
+      blk1 t1)
+    (blk, t)
+
+/-- [slhdsa::hash::chain_blocks_portable]: loop body 0:
+    Source: 'src/hash.rs', lines 128:4-144:5
+    Visibility: public -/
+@[rust_loop_body]
+def hash.chain_blocks_portable_loop0.body
+  (N : Std.Usize) (state : Array Std.U32 8#usize) (start : Slice Std.U32)
+  («end» : Slice Std.U32) (blocks : Slice (Array Std.U8 64#usize))
+  (i : Std.Usize) :
+  Result (ControlFlow ((Slice (Array Std.U8 64#usize)) × Std.Usize) (Slice
+    (Array Std.U8 64#usize)))
+  := do
+  let i1 := Slice.len blocks
+  if i < i1
+  then
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice (Array Std.U8
+        64#usize)) blocks i
+    let blk ← core.option.Option.expect o (toStr "i < blocks.len()")
+    let o1 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U32)
+        start i
+    let t ← core.option.Option.expect o1 (toStr "i < start.len()")
+    let o2 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U32)
+        «end» i
+    let stop ← core.option.Option.expect o2 (toStr "i < end.len()")
+    let blk1 ← hash.chain_blocks_portable_loop0_loop0 N state blk t stop
+    let (o3, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice (Array
+        Std.U8 64#usize)) blocks i
+    let (_, expect_back) ←
+      core.option.Option.expect_mut o3 (toStr "i < blocks.len()")
+    let i2 ← i + 1#usize
+    let o4 := expect_back blk1
+    let s := get_mut_back o4
+    ok (cont (s, i2))
+  else ok (done blocks)
+
+/-- [slhdsa::hash::chain_blocks_portable]: loop 0:
+    Source: 'src/hash.rs', lines 128:4-144:5
+    Visibility: public -/
+@[rust_loop]
+def hash.chain_blocks_portable_loop0
+  (N : Std.Usize) (state : Array Std.U32 8#usize)
+  (blocks : Slice (Array Std.U8 64#usize)) (start : Slice Std.U32)
+  («end» : Slice Std.U32) (i : Std.Usize) :
+  Result (Slice (Array Std.U8 64#usize))
+  := do
+  loop
+    (fun (blocks1, i1) => hash.chain_blocks_portable_loop0.body N state start
+      «end» blocks1 i1)
+    (blocks, i)
+
+/-- [slhdsa::hash::chain_blocks_portable]:
+    Source: 'src/hash.rs', lines 125:0-145:1
+    Visibility: public -/
+def hash.chain_blocks_portable
+  (N : Std.Usize) (state : Array Std.U32 8#usize)
+  (blocks : Slice (Array Std.U8 64#usize)) (start : Slice Std.U32)
+  («end» : Slice Std.U32) :
+  Result (Slice (Array Std.U8 64#usize))
+  := do
+  let i := Slice.len start
+  let i1 := Slice.len blocks
+  massert (i >= i1)
+  let i2 := Slice.len «end»
+  let i3 := Slice.len blocks
+  massert (i2 >= i3)
+  hash.chain_blocks_portable_loop0 N state blocks start «end» 0#usize
+
+/-- [slhdsa::hash::chain_blocks]:
+    Source: 'src/hash.rs', lines 109:0-117:1
+    Visibility: public -/
+def hash.chain_blocks
+  (N : Std.Usize) (state : Array Std.U32 8#usize)
+  (blocks : Slice (Array Std.U8 64#usize)) (start : Slice Std.U32)
+  («end» : Slice Std.U32) :
+  Result (Slice (Array Std.U8 64#usize))
+  := do
+  hash.chain_blocks_portable N state blocks start «end»
+
+/-- [slhdsa::hash::short_block]:
+    Source: 'src/hash.rs', lines 57:0-67:1
+    Visibility: public -/
+def hash.short_block
+  (adrs : address.Adrs) (m : Slice Std.U8) :
+  Result (Array Std.U8 64#usize)
+  := do
+  let len := Slice.len m
+  let blk := Array.repeat 64#usize 0#u8
+  let (s, index_mut_back) ←
+    core.array.Array.index_mut (core.ops.index.IndexMutSlice
+      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) blk
+      { start := 0#usize, «end» := 22#usize }
+  let a ← address.Adrs.compress adrs
+  let s1 ← lift (Array.to_slice a)
+  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
+  let blk1 := index_mut_back s2
+  let (s3, to_slice_mut_back) ← lift (Array.to_slice_mut blk1)
+  let i ← 22#usize + len
+  let (o, get_mut_back) ←
+    core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+      Std.U8) s3 { start := 22#usize, «end» := i }
+  let (s4, expect_back) ←
+    core.option.Option.expect_mut o (toStr
+      "short_block input fits in 64-byte block")
+  let s5 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s4 m
+  let o1 := expect_back s5
+  let s6 := get_mut_back o1
+  let blk2 := to_slice_mut_back s6
+  let (s7, to_slice_mut_back1) ← lift (Array.to_slice_mut blk2)
+  let i1 ← len + 22#usize
+  let (o2, get_mut_back1) ←
+    core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U8) s7
+      i1
+  let (_, expect_back1) ←
+    core.option.Option.expect_mut o2 (toStr
+      "short_block padding byte fits in 64-byte block")
+  let i2 ← len + 86#usize
+  let bits ← hash.bit_len i2
+  let i3 ← Array.index_usize bits 0#usize
+  let o3 := expect_back1 128#u8
+  let s8 := get_mut_back1 o3
+  let blk3 := to_slice_mut_back1 s8
+  let blk4 ← Array.update blk3 62#usize i3
+  let i4 ← Array.index_usize bits 1#usize
+  Array.update blk4 63#usize i4
 
 /-- [slhdsa::hash::value]:
-    Source: 'src/hash.rs', lines 135:0-139:1
+    Source: 'src/hash.rs', lines 174:0-178:1
     Visibility: public -/
 def hash.value
   (N : Std.Usize) (block : Array Std.U8 64#usize) :
@@ -2878,13 +2776,63 @@ def hash.value
   := do
   let out := Array.repeat N 0#u8
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut out)
+  let s1 ← lift (Array.to_slice block)
   let i ← 22#usize + N
-  let s1 ←
-    core.array.Array.index (core.ops.index.IndexSlice
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) block
+  let o ←
+    core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) s1
       { start := 22#usize, «end» := i }
-  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
-  ok (to_slice_mut_back s2)
+  let s2 ← core.option.Option.expect o (toStr "22 + N <= 64")
+  let s3 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s2
+  ok (to_slice_mut_back s3)
+
+/-- [slhdsa::fors::values_into]: loop body 0:
+    Source: 'src/fors.rs', lines 104:4-108:5 -/
+@[rust_loop_body]
+def fors.values_into_loop.body
+  {N : Std.Usize} (blocks : Slice (Array Std.U8 64#usize)) (cnt : Std.Usize)
+  (vals : Slice (Array Std.U8 N)) (j : Std.Usize) :
+  Result (ControlFlow ((Slice (Array Std.U8 N)) × Std.Usize) (Slice (Array
+    Std.U8 N)))
+  := do
+  if j < cnt
+  then
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice (Array Std.U8
+        64#usize)) blocks j
+    let a ← core.option.Option.expect o (toStr "j < cnt <= blocks.len()")
+    let x ← hash.value N a
+    let (o1, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice (Array
+        Std.U8 N)) vals j
+    let (_, expect_back) ←
+      core.option.Option.expect_mut o1 (toStr "j < cnt <= vals.len()")
+    let j1 ← j + 1#usize
+    let o2 := expect_back x
+    let s := get_mut_back o2
+    ok (cont (s, j1))
+  else ok (done vals)
+
+/-- [slhdsa::fors::values_into]: loop 0:
+    Source: 'src/fors.rs', lines 104:4-108:5 -/
+@[rust_loop]
+def fors.values_into_loop
+  {N : Std.Usize} (vals : Slice (Array Std.U8 N))
+  (blocks : Slice (Array Std.U8 64#usize)) (cnt : Std.Usize) (j : Std.Usize) :
+  Result (Slice (Array Std.U8 N))
+  := do
+  loop
+    (fun (vals1, j1) => fors.values_into_loop.body blocks cnt vals1 j1)
+    (vals, j)
+
+/-- [slhdsa::fors::values_into]:
+    Source: 'src/fors.rs', lines 102:0-109:1 -/
+@[reducible]
+def fors.values_into
+  {N : Std.Usize} (vals : Slice (Array Std.U8 N))
+  (blocks : Slice (Array Std.U8 64#usize)) (cnt : Std.Usize) :
+  Result (Slice (Array Std.U8 N))
+  := do
+  fors.values_into_loop vals blocks cnt 0#usize
 
 /-- [slhdsa::address::FORS_ROOTS]
     Source: 'src/address.rs', lines 8:0-8:30
@@ -2892,12 +2840,12 @@ def hash.value
 @[global_simps, irreducible] def address.FORS_ROOTS : Std.U32 := 4#u32
 
 /-- [slhdsa::fors::fors_pk_from_sig]: loop body 0:
-    Source: 'src/fors.rs', lines 151:4-158:5
+    Source: 'src/fors.rs', lines 175:4-182:5
     Visibility: public -/
 @[rust_loop_body]
 def fors.fors_pk_from_sig_loop0.body
-  (N : Std.Usize) (sig : Slice Std.U8) (adrs : address.Adrs) (a : Std.U32)
-  (k : Std.Usize) (indices : alloc.vec.Vec Std.U32)
+  (N : Std.Usize) (sig : Slice Std.U8) (adrs : address.Adrs) (log_t : Std.U32)
+  (k : Std.Usize) (stride : Std.Usize) (indices : alloc.vec.Vec Std.U32)
   (blocks : Array (Array Std.U8 64#usize) 35#usize)
   (idx : Array Std.U32 35#usize) («end» : Array Std.U32 35#usize)
   (i : Std.Usize) :
@@ -2908,35 +2856,64 @@ def fors.fors_pk_from_sig_loop0.body
   := do
   if i < k
   then
-    let i1 ← lift (UScalar.cast .U32 i)
-    let i2 ← i1 <<< a
-    let i3 ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U32)
-        indices i
-    let leaf ← i2 + i3
-    let i4 ← lift (UScalar.cast .Usize a)
-    let i5 ← i4 + 1#usize
-    let i6 ← i * i5
-    let sk ← util.block N sig i6
-    let a1 ← address.Adrs.with_word2 adrs 0#u32
-    let a2 ← address.Adrs.with_word3 a1 leaf
-    let s ← lift (Array.to_slice sk)
-    let a3 ← hash.short_block a2 s
-    let a4 ← Array.update blocks i a3
-    let a5 ← Array.update idx i leaf
-    let i7 ← leaf + 1#u32
-    let a6 ← Array.update «end» i i7
-    let i8 ← i + 1#usize
-    ok (cont (a4, a5, a6, i8))
+    let r ← core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from i
+    let i1 ←
+      core.result.Result.expect core.num.error.DebugTryFromIntError r (toStr
+        "there are at most 35 FORS trees")
+    let i2 ← i1 <<< log_t
+    let s := alloc.vec.Vec.deref indices
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U32) s i
+    let o1 ← core.option.OptionShared0T.copied core.marker.CopyU32 o
+    let i3 ← core.option.Option.expect o1 (toStr "i < k == indices.len()")
+    let o2 ← lift (U32.checked_add i2 i3)
+    let leaf ←
+      core.option.Option.expect o2 (toStr "FORS leaf index fits in u32")
+    let i4 ← i * stride
+    let sk ← util.block N sig i4
+    let a ← address.Adrs.with_word2 adrs 0#u32
+    let a1 ← address.Adrs.with_word3 a leaf
+    let s1 ← lift (Array.to_slice sk)
+    let a2 ← hash.short_block a1 s1
+    let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut blocks)
+    let (o3, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice (Array
+        Std.U8 64#usize)) s2 i
+    let (_, expect_back) ←
+      core.option.Option.expect_mut o3 (toStr "i < k <= K_MAX")
+    let (s3, to_slice_mut_back1) ← lift (Array.to_slice_mut idx)
+    let (o4, get_mut_back1) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U32)
+        s3 i
+    let (_, expect_back1) ←
+      core.option.Option.expect_mut o4 (toStr "i < k <= K_MAX")
+    let i5 ← leaf + 1#u32
+    let (s4, to_slice_mut_back2) ← lift (Array.to_slice_mut «end»)
+    let (o5, get_mut_back2) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U32)
+        s4 i
+    let (_, expect_back2) ←
+      core.option.Option.expect_mut o5 (toStr "i < k <= K_MAX")
+    let i6 ← i + 1#usize
+    let o6 := expect_back2 i5
+    let s5 := get_mut_back2 o6
+    let a3 := to_slice_mut_back2 s5
+    let o7 := expect_back1 leaf
+    let s6 := get_mut_back1 o7
+    let a4 := to_slice_mut_back1 s6
+    let o8 := expect_back a2
+    let s7 := get_mut_back o8
+    let a5 := to_slice_mut_back s7
+    ok (cont (a5, a4, a3, i6))
   else ok (done (blocks, idx, «end»))
 
 /-- [slhdsa::fors::fors_pk_from_sig]: loop 0:
-    Source: 'src/fors.rs', lines 151:4-158:5
+    Source: 'src/fors.rs', lines 175:4-182:5
     Visibility: public -/
 @[rust_loop]
 def fors.fors_pk_from_sig_loop0
-  (N : Std.Usize) (sig : Slice Std.U8) (adrs : address.Adrs) (a : Std.U32)
-  (k : Std.Usize) (indices : alloc.vec.Vec Std.U32)
+  (N : Std.Usize) (sig : Slice Std.U8) (adrs : address.Adrs) (log_t : Std.U32)
+  (k : Std.Usize) (stride : Std.Usize) (indices : alloc.vec.Vec Std.U32)
   (blocks : Array (Array Std.U8 64#usize) 35#usize)
   (idx : Array Std.U32 35#usize) («end» : Array Std.U32 35#usize)
   (i : Std.Usize) :
@@ -2945,51 +2922,17 @@ def fors.fors_pk_from_sig_loop0
   := do
   loop
     (fun (blocks1, idx1, end1, i1) => fors.fors_pk_from_sig_loop0.body N sig
-      adrs a k indices blocks1 idx1 end1 i1)
+      adrs log_t k stride indices blocks1 idx1 end1 i1)
     (blocks, idx, «end», i)
 
-/-- [slhdsa::fors::fors_pk_from_sig]: loop body 1:
-    Source: 'src/fors.rs', lines 162:4-165:5
+/-- [slhdsa::fors::fors_pk_from_sig]: loop body 2:
+    Source: 'src/fors.rs', lines 190:12-205:13
     Visibility: public -/
 @[rust_loop_body]
-def fors.fors_pk_from_sig_loop1.body
-  {N : Std.Usize} (k : Std.Usize)
-  (blocks : Array (Array Std.U8 64#usize) 35#usize)
-  (vals : Array (Array Std.U8 N) 35#usize) (i : Std.Usize) :
-  Result (ControlFlow ((Array (Array Std.U8 N) 35#usize) × Std.Usize) (Array
-    (Array Std.U8 N) 35#usize))
-  := do
-  if i < k
-  then
-    let a ← Array.index_usize blocks i
-    let a1 ← hash.value N a
-    let a2 ← Array.update vals i a1
-    let i1 ← i + 1#usize
-    ok (cont (a2, i1))
-  else ok (done vals)
-
-/-- [slhdsa::fors::fors_pk_from_sig]: loop 1:
-    Source: 'src/fors.rs', lines 162:4-165:5
-    Visibility: public -/
-@[rust_loop]
-def fors.fors_pk_from_sig_loop1
-  {N : Std.Usize} (k : Std.Usize)
-  (blocks : Array (Array Std.U8 64#usize) 35#usize)
-  (vals : Array (Array Std.U8 N) 35#usize) (i : Std.Usize) :
-  Result (Array (Array Std.U8 N) 35#usize)
-  := do
-  loop
-    (fun (vals1, i1) => fors.fors_pk_from_sig_loop1.body k blocks vals1 i1)
-    (vals, i)
-
-/-- [slhdsa::fors::fors_pk_from_sig]: loop body 3:
-    Source: 'src/fors.rs', lines 170:12-182:13
-    Visibility: public -/
-@[rust_loop_body]
-def fors.fors_pk_from_sig_loop2_loop0.body
-  {N : Std.Usize} (sig : Slice Std.U8) (adrs : address.Adrs) (a : Std.U32)
-  (k : Std.Usize) (vals : Array (Array Std.U8 N) 35#usize) (h : Std.U32)
-  (blocks : Array (Array Std.U8 64#usize) 35#usize)
+def fors.fors_pk_from_sig_loop1_loop0.body
+  {N : Std.Usize} (sig : Slice Std.U8) (adrs : address.Adrs) (k : Std.Usize)
+  (stride : Std.Usize) (vals : Array (Array Std.U8 N) 35#usize)
+  (height : Std.U32) (blocks : Array (Array Std.U8 64#usize) 35#usize)
   (idx : Array Std.U32 35#usize) («end» : Array Std.U32 35#usize)
   (i : Std.Usize) :
   Result (ControlFlow ((Array (Array Std.U8 64#usize) 35#usize) × (Array
@@ -2999,98 +2942,91 @@ def fors.fors_pk_from_sig_loop2_loop0.body
   := do
   if i < k
   then
-    let i1 ← lift (UScalar.cast .Usize a)
+    let i1 ← i * stride
     let i2 ← i1 + 1#usize
-    let i3 ← i * i2
-    let i4 ← i3 + 1#usize
-    let i5 ← lift (UScalar.cast .Usize h)
-    let i6 ← i4 + i5
-    let sibling ← util.block N sig i6
-    let i7 ← Array.index_usize idx i
-    let parent ← i7 >>> 1#i32
-    let i8 ← h + 1#u32
-    let a1 ← address.Adrs.with_word2 adrs i8
-    let adr ← address.Adrs.with_word3 a1 parent
-    let i9 ← lift (i7 &&& 1#u32)
-    let blocks1 ←
-      if i9 = 0#u32
-      then
-        do
-        let a2 ← Array.index_usize vals i
-        let a3 ← hash.pair_block adr a2 sibling
-        Array.update blocks i a3
-      else
-        do
-        let a2 ← Array.index_usize vals i
-        let a3 ← hash.pair_block adr sibling a2
-        Array.update blocks i a3
-    let a2 ← Array.update idx i parent
-    let i10 ← parent + 1#u32
-    let a3 ← Array.update «end» i i10
-    let i11 ← i + 1#usize
-    ok (cont (blocks1, a2, a3, i11))
+    let i3 ← lift (UScalar.cast .Usize height)
+    let i4 ← i2 + i3
+    let sibling ← util.block N sig i4
+    let s ← lift (Array.to_slice idx)
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U32) s i
+    let o1 ← core.option.OptionShared0T.copied core.marker.CopyU32 o
+    let cur ← core.option.Option.expect o1 (toStr "i < k <= K_MAX")
+    let parent ← cur >>> 1#i32
+    let o2 ← lift (U32.checked_add height 1#u32)
+    let i5 ← core.option.Option.expect o2 (toStr "FORS height fits in u32")
+    let a ← address.Adrs.with_word2 adrs i5
+    let adr ← address.Adrs.with_word3 a parent
+    let s1 ← lift (Array.to_slice vals)
+    let o3 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice (Array Std.U8
+        N)) s1 i
+    let o4 ←
+      core.option.OptionShared0T.copied (Array.Insts.CoreMarkerCopy N
+        core.marker.CopyU8) o3
+    let node ← core.option.Option.expect o4 (toStr "i < k <= K_MAX")
+    let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut blocks)
+    let (o5, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice (Array
+        Std.U8 64#usize)) s2 i
+    let (_, expect_back) ←
+      core.option.Option.expect_mut o5 (toStr "i < k <= K_MAX")
+    let i6 ← lift (cur &&& 1#u32)
+    let slot ←
+      if i6 = 0#u32
+      then hash.pair_block adr node sibling
+      else hash.pair_block adr sibling node
+    let (s3, to_slice_mut_back1) ← lift (Array.to_slice_mut idx)
+    let (o6, get_mut_back1) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U32)
+        s3 i
+    let (_, expect_back1) ←
+      core.option.Option.expect_mut o6 (toStr "i < k <= K_MAX")
+    let i7 ← parent + 1#u32
+    let (s4, to_slice_mut_back2) ← lift (Array.to_slice_mut «end»)
+    let (o7, get_mut_back2) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U32)
+        s4 i
+    let (_, expect_back2) ←
+      core.option.Option.expect_mut o7 (toStr "i < k <= K_MAX")
+    let i8 ← i + 1#usize
+    let o8 := expect_back2 i7
+    let s5 := get_mut_back2 o8
+    let a1 := to_slice_mut_back2 s5
+    let o9 := expect_back1 parent
+    let s6 := get_mut_back1 o9
+    let a2 := to_slice_mut_back1 s6
+    let o10 := expect_back slot
+    let s7 := get_mut_back o10
+    let a3 := to_slice_mut_back s7
+    ok (cont (a3, a2, a1, i8))
   else ok (done (blocks, idx, «end»))
 
-/-- [slhdsa::fors::fors_pk_from_sig]: loop 3:
-    Source: 'src/fors.rs', lines 170:12-182:13
+/-- [slhdsa::fors::fors_pk_from_sig]: loop 2:
+    Source: 'src/fors.rs', lines 190:12-205:13
     Visibility: public -/
 @[rust_loop]
-def fors.fors_pk_from_sig_loop2_loop0
-  {N : Std.Usize} (sig : Slice Std.U8) (adrs : address.Adrs) (a : Std.U32)
-  (k : Std.Usize) (blocks : Array (Array Std.U8 64#usize) 35#usize)
+def fors.fors_pk_from_sig_loop1_loop0
+  {N : Std.Usize} (sig : Slice Std.U8) (adrs : address.Adrs) (k : Std.Usize)
+  (stride : Std.Usize) (blocks : Array (Array Std.U8 64#usize) 35#usize)
   (idx : Array Std.U32 35#usize) («end» : Array Std.U32 35#usize)
-  (vals : Array (Array Std.U8 N) 35#usize) (h : Std.U32) (i : Std.Usize) :
+  (vals : Array (Array Std.U8 N) 35#usize) (height : Std.U32) (i : Std.Usize) :
   Result ((Array (Array Std.U8 64#usize) 35#usize) × (Array Std.U32 35#usize)
     × (Array Std.U32 35#usize))
   := do
   loop
-    (fun (blocks1, idx1, end1, i1) => fors.fors_pk_from_sig_loop2_loop0.body
-      sig adrs a k vals h blocks1 idx1 end1 i1)
+    (fun (blocks1, idx1, end1, i1) => fors.fors_pk_from_sig_loop1_loop0.body
+      sig adrs k stride vals height blocks1 idx1 end1 i1)
     (blocks, idx, «end», i)
 
-/-- [slhdsa::fors::fors_pk_from_sig]: loop body 4:
-    Source: 'src/fors.rs', lines 185:12-188:13
+/-- [slhdsa::fors::fors_pk_from_sig]: loop body 3:
+    Source: 'src/fors.rs', lines 213:12-223:13
     Visibility: public -/
 @[rust_loop_body]
-def fors.fors_pk_from_sig_loop2_loop1.body
-  {N : Std.Usize} (k : Std.Usize)
-  (blocks : Array (Array Std.U8 64#usize) 35#usize)
-  (vals : Array (Array Std.U8 N) 35#usize) (i : Std.Usize) :
-  Result (ControlFlow ((Array (Array Std.U8 N) 35#usize) × Std.Usize) (Array
-    (Array Std.U8 N) 35#usize))
-  := do
-  if i < k
-  then
-    let a ← Array.index_usize blocks i
-    let a1 ← hash.value N a
-    let a2 ← Array.update vals i a1
-    let i1 ← i + 1#usize
-    ok (cont (a2, i1))
-  else ok (done vals)
-
-/-- [slhdsa::fors::fors_pk_from_sig]: loop 4:
-    Source: 'src/fors.rs', lines 185:12-188:13
-    Visibility: public -/
-@[rust_loop]
-def fors.fors_pk_from_sig_loop2_loop1
-  {N : Std.Usize} (k : Std.Usize)
-  (blocks : Array (Array Std.U8 64#usize) 35#usize)
-  (vals : Array (Array Std.U8 N) 35#usize) (i : Std.Usize) :
-  Result (Array (Array Std.U8 N) 35#usize)
-  := do
-  loop
-    (fun (vals1, i1) => fors.fors_pk_from_sig_loop2_loop1.body k blocks vals1
-      i1)
-    (vals, i)
-
-/-- [slhdsa::fors::fors_pk_from_sig]: loop body 5:
-    Source: 'src/fors.rs', lines 194:12-205:13
-    Visibility: public -/
-@[rust_loop_body]
-def fors.fors_pk_from_sig_loop2_loop2.body
+def fors.fors_pk_from_sig_loop1_loop1.body
   {N : Std.Usize} (sig : Slice Std.U8) (a : Array Std.U8 N)
   (a1 : Array Std.U32 8#usize) (a2 : Array Std.U64 8#usize)
-  (adrs : address.Adrs) (a3 : Std.U32) (k : Std.Usize) (h : Std.U32)
+  (adrs : address.Adrs) (k : Std.Usize) (stride : Std.Usize) (height : Std.U32)
   (idx : Array Std.U32 35#usize) (vals : Array (Array Std.U8 N) 35#usize)
   (i : Std.Usize) :
   Result (ControlFlow ((Array Std.U32 35#usize) × (Array (Array Std.U8 N)
@@ -3099,121 +3035,148 @@ def fors.fors_pk_from_sig_loop2_loop2.body
   := do
   if i < k
   then
-    let i1 ← lift (UScalar.cast .Usize a3)
+    let i1 ← i * stride
     let i2 ← i1 + 1#usize
-    let i3 ← i * i2
-    let i4 ← i3 + 1#usize
-    let i5 ← lift (UScalar.cast .Usize h)
-    let i6 ← i4 + i5
-    let sibling ← util.block N sig i6
-    let i7 ← Array.index_usize idx i
-    let parent ← i7 >>> 1#i32
-    let i8 ← h + 1#u32
-    let a4 ← address.Adrs.with_word2 adrs i8
-    let adr ← address.Adrs.with_word3 a4 parent
-    let i9 ← lift (i7 &&& 1#u32)
-    let vals1 ←
-      if i9 = 0#u32
-      then
-        do
-        let a5 ← Array.index_usize vals i
-        let a6 ←
-          hash.thash_pair { pk_seed := a, state := a1, state512 := a2 } adr a5
-            sibling
-        Array.update vals i a6
-      else
-        do
-        let a5 ← Array.index_usize vals i
-        let a6 ←
-          hash.thash_pair { pk_seed := a, state := a1, state512 := a2 } adr
-            sibling a5
-        Array.update vals i a6
-    let a5 ← Array.update idx i parent
-    let i10 ← i + 1#usize
-    ok (cont (a5, vals1, i10))
+    let i3 ← lift (UScalar.cast .Usize height)
+    let i4 ← i2 + i3
+    let sibling ← util.block N sig i4
+    let s ← lift (Array.to_slice idx)
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U32) s i
+    let o1 ← core.option.OptionShared0T.copied core.marker.CopyU32 o
+    let cur ← core.option.Option.expect o1 (toStr "i < k <= K_MAX")
+    let parent ← cur >>> 1#i32
+    let o2 ← lift (U32.checked_add height 1#u32)
+    let i5 ← core.option.Option.expect o2 (toStr "FORS height fits in u32")
+    let a3 ← address.Adrs.with_word2 adrs i5
+    let adr ← address.Adrs.with_word3 a3 parent
+    let s1 ← lift (Array.to_slice vals)
+    let o3 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice (Array Std.U8
+        N)) s1 i
+    let o4 ←
+      core.option.OptionShared0T.copied (Array.Insts.CoreMarkerCopy N
+        core.marker.CopyU8) o3
+    let node ← core.option.Option.expect o4 (toStr "i < k <= K_MAX")
+    let i6 ← lift (cur &&& 1#u32)
+    let (left, right) ←
+      if i6 = 0#u32
+      then ok (node, sibling)
+      else ok (sibling, node)
+    let a4 ←
+      hash.thash_pair { pk_seed := a, state := a1, state512 := a2 } adr left
+        right
+    let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut vals)
+    let (o5, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice (Array
+        Std.U8 N)) s2 i
+    let (_, expect_back) ←
+      core.option.Option.expect_mut o5 (toStr "i < k <= K_MAX")
+    let (s3, to_slice_mut_back1) ← lift (Array.to_slice_mut idx)
+    let (o6, get_mut_back1) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U32)
+        s3 i
+    let (_, expect_back1) ←
+      core.option.Option.expect_mut o6 (toStr "i < k <= K_MAX")
+    let i7 ← i + 1#usize
+    let o7 := expect_back a4
+    let s4 := get_mut_back o7
+    let a5 := to_slice_mut_back s4
+    let o8 := expect_back1 parent
+    let s5 := get_mut_back1 o8
+    let a6 := to_slice_mut_back1 s5
+    ok (cont (a6, a5, i7))
   else ok (done (idx, vals))
 
-/-- [slhdsa::fors::fors_pk_from_sig]: loop 5:
-    Source: 'src/fors.rs', lines 194:12-205:13
+/-- [slhdsa::fors::fors_pk_from_sig]: loop 3:
+    Source: 'src/fors.rs', lines 213:12-223:13
     Visibility: public -/
 @[rust_loop]
-def fors.fors_pk_from_sig_loop2_loop2
+def fors.fors_pk_from_sig_loop1_loop1
   {N : Std.Usize} (sig : Slice Std.U8) (a : Array Std.U8 N)
   (a1 : Array Std.U32 8#usize) (a2 : Array Std.U64 8#usize)
-  (adrs : address.Adrs) (a3 : Std.U32) (k : Std.Usize)
+  (adrs : address.Adrs) (k : Std.Usize) (stride : Std.Usize)
   (idx : Array Std.U32 35#usize) (vals : Array (Array Std.U8 N) 35#usize)
-  (h : Std.U32) (i : Std.Usize) :
+  (height : Std.U32) (i : Std.Usize) :
   Result ((Array Std.U32 35#usize) × (Array (Array Std.U8 N) 35#usize))
   := do
   loop
-    (fun (idx1, vals1, i1) => fors.fors_pk_from_sig_loop2_loop2.body sig a a1
-      a2 adrs a3 k h idx1 vals1 i1)
+    (fun (idx1, vals1, i1) => fors.fors_pk_from_sig_loop1_loop1.body sig a a1
+      a2 adrs k stride height idx1 vals1 i1)
     (idx, vals, i)
 
-/-- [slhdsa::fors::fors_pk_from_sig]: loop body 2:
-    Source: 'src/fors.rs', lines 167:4-208:5
+/-- [slhdsa::fors::fors_pk_from_sig]: loop body 1:
+    Source: 'src/fors.rs', lines 187:4-226:5
     Visibility: public -/
 @[rust_loop_body]
-def fors.fors_pk_from_sig_loop2.body
+def fors.fors_pk_from_sig_loop1.body
   {N : Std.Usize} (sig : Slice Std.U8) (a : Array Std.U8 N)
   (a1 : Array Std.U32 8#usize) (a2 : Array Std.U64 8#usize)
-  (adrs : address.Adrs) (a3 : Std.U32) (k : Std.Usize)
+  (adrs : address.Adrs) (log_t : Std.U32) (k : Std.Usize) (stride : Std.Usize)
   (blocks : Array (Array Std.U8 64#usize) 35#usize)
   (idx : Array Std.U32 35#usize) («end» : Array Std.U32 35#usize)
-  (vals : Array (Array Std.U8 N) 35#usize) (h : Std.U32) :
+  (vals : Array (Array Std.U8 N) 35#usize) (height : Std.U32) :
   Result (ControlFlow ((Array (Array Std.U8 64#usize) 35#usize) × (Array
     Std.U32 35#usize) × (Array Std.U32 35#usize) × (Array (Array Std.U8 N)
     35#usize) × Std.U32) (Array (Array Std.U8 N) 35#usize))
   := do
-  if h < a3
+  if height < log_t
   then
     if N = 16#usize
     then
       let (blocks1, idx1, end1) ←
-        fors.fors_pk_from_sig_loop2_loop0 sig adrs a3 k blocks idx «end» vals
-          h 0#usize
-      let (s, index_mut_back) ←
-        core.array.Array.index_mut (core.ops.index.IndexMutSlice
-          (core.slice.index.SliceIndexRangeUsizeSlice (Array Std.U8 64#usize)))
-          blocks1 { start := 0#usize, «end» := k }
-      let s1 ← lift (Array.to_slice idx1)
-      let s2 ← lift (Array.to_slice end1)
-      let s3 ← hash.chain_blocks N a1 s s1 s2
-      let blocks2 := index_mut_back s3
-      let vals1 ← fors.fors_pk_from_sig_loop2_loop1 k blocks2 vals 0#usize
-      let h1 ← h + 1#u32
-      ok (cont (blocks2, idx1, end1, vals1, h1))
+        fors.fors_pk_from_sig_loop1_loop0 sig adrs k stride blocks idx «end»
+          vals height 0#usize
+      let (s, to_slice_mut_back) ← lift (Array.to_slice_mut blocks1)
+      let (o, get_mut_back) ←
+        core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+          (Array Std.U8 64#usize)) s { start := 0#usize, «end» := k }
+      let (s1, expect_back) ←
+        core.option.Option.expect_mut o (toStr "k <= K_MAX")
+      let s2 ← lift (Array.to_slice idx1)
+      let s3 ← lift (Array.to_slice end1)
+      let s4 ← hash.chain_blocks N a1 s1 s2 s3
+      let (s5, to_slice_mut_back1) ← lift (Array.to_slice_mut vals)
+      let o1 := expect_back s4
+      let s6 := get_mut_back o1
+      let blocks2 := to_slice_mut_back s6
+      let s7 ← lift (Array.to_slice blocks2)
+      let s8 ← fors.values_into s5 s7 k
+      let height1 ← height + 1#u32
+      let vals1 := to_slice_mut_back1 s8
+      ok (cont (blocks2, idx1, end1, vals1, height1))
     else
       let (idx1, vals1) ←
-        fors.fors_pk_from_sig_loop2_loop2 sig a a1 a2 adrs a3 k idx vals h
-          0#usize
-      let h1 ← h + 1#u32
-      ok (cont (blocks, idx1, «end», vals1, h1))
+        fors.fors_pk_from_sig_loop1_loop1 sig a a1 a2 adrs k stride idx vals
+          height 0#usize
+      let height1 ← height + 1#u32
+      ok (cont (blocks, idx1, «end», vals1, height1))
   else ok (done vals)
 
-/-- [slhdsa::fors::fors_pk_from_sig]: loop 2:
-    Source: 'src/fors.rs', lines 167:4-208:5
+/-- [slhdsa::fors::fors_pk_from_sig]: loop 1:
+    Source: 'src/fors.rs', lines 187:4-226:5
     Visibility: public -/
 @[rust_loop]
-def fors.fors_pk_from_sig_loop2
+def fors.fors_pk_from_sig_loop1
   {N : Std.Usize} (sig : Slice Std.U8) (a : Array Std.U8 N)
   (a1 : Array Std.U32 8#usize) (a2 : Array Std.U64 8#usize)
-  (adrs : address.Adrs) (a3 : Std.U32) (k : Std.Usize)
+  (adrs : address.Adrs) (log_t : Std.U32) (k : Std.Usize) (stride : Std.Usize)
   (blocks : Array (Array Std.U8 64#usize) 35#usize)
   (idx : Array Std.U32 35#usize) («end» : Array Std.U32 35#usize)
-  (vals : Array (Array Std.U8 N) 35#usize) (h : Std.U32) :
+  (vals : Array (Array Std.U8 N) 35#usize) (height : Std.U32) :
   Result (Array (Array Std.U8 N) 35#usize)
   := do
   loop
-    (fun (blocks1, idx1, end1, vals1, h1) => fors.fors_pk_from_sig_loop2.body
-      sig a a1 a2 adrs a3 k blocks1 idx1 end1 vals1 h1)
-    (blocks, idx, «end», vals, h)
+    (fun (blocks1, idx1, end1, vals1, height1) =>
+      fors.fors_pk_from_sig_loop1.body sig a a1 a2 adrs log_t k stride blocks1
+      idx1 end1 vals1 height1)
+    (blocks, idx, «end», vals, height)
 
-/-- [slhdsa::fors::fors_pk_from_sig]: loop body 6:
-    Source: 'src/fors.rs', lines 211:4-214:5
+/-- [slhdsa::fors::fors_pk_from_sig]: loop body 4:
+    Source: 'src/fors.rs', lines 229:4-232:5
     Visibility: public -/
 @[rust_loop_body]
-def fors.fors_pk_from_sig_loop3.body
+def fors.fors_pk_from_sig_loop2.body
   {N : Std.Usize} (k : Std.Usize) (vals : Array (Array Std.U8 N) 35#usize)
   (roots : alloc.vec.Vec Std.U8) (i : Std.Usize) :
   Result (ControlFlow ((alloc.vec.Vec Std.U8) × Std.Usize) (alloc.vec.Vec
@@ -3221,28 +3184,32 @@ def fors.fors_pk_from_sig_loop3.body
   := do
   if i < k
   then
-    let a ← Array.index_usize vals i
-    let s ← lift (Array.to_slice a)
-    let roots1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 roots s
+    let s ← lift (Array.to_slice vals)
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice (Array Std.U8
+        N)) s i
+    let a ← core.option.Option.expect o (toStr "i < k <= K_MAX")
+    let s1 ← lift (Array.to_slice a)
+    let roots1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 roots s1
     let i1 ← i + 1#usize
     ok (cont (roots1, i1))
   else ok (done roots)
 
-/-- [slhdsa::fors::fors_pk_from_sig]: loop 6:
-    Source: 'src/fors.rs', lines 211:4-214:5
+/-- [slhdsa::fors::fors_pk_from_sig]: loop 4:
+    Source: 'src/fors.rs', lines 229:4-232:5
     Visibility: public -/
 @[rust_loop]
-def fors.fors_pk_from_sig_loop3
+def fors.fors_pk_from_sig_loop2
   {N : Std.Usize} (k : Std.Usize) (vals : Array (Array Std.U8 N) 35#usize)
   (roots : alloc.vec.Vec Std.U8) (i : Std.Usize) :
   Result (alloc.vec.Vec Std.U8)
   := do
   loop
-    (fun (roots1, i1) => fors.fors_pk_from_sig_loop3.body k vals roots1 i1)
+    (fun (roots1, i1) => fors.fors_pk_from_sig_loop2.body k vals roots1 i1)
     (roots, i)
 
 /-- [slhdsa::fors::fors_pk_from_sig]:
-    Source: 'src/fors.rs', lines 139:0-217:1
+    Source: 'src/fors.rs', lines 162:0-235:1
     Visibility: public -/
 def fors.fors_pk_from_sig
   {N : Std.Usize} (p : params.Params) (sig : Slice Std.U8) (md : Slice Std.U8)
@@ -3250,34 +3217,52 @@ def fors.fors_pk_from_sig
   Result (Array Std.U8 N)
   := do
   let k ← lift (UScalar.cast .Usize p.k)
+  let i ← lift (UScalar.cast .Usize p.a)
+  let stride ← i + 1#usize
   let indices ← util.base_2b md p.a k
   let a := Array.repeat 64#usize 0#u8
   let blocks := Array.repeat 35#usize a
   let idx := Array.repeat 35#usize 0#u32
   let «end» := Array.repeat 35#usize 0#u32
   let (blocks1, idx1, end1) ←
-    fors.fors_pk_from_sig_loop0 N sig adrs p.a k indices blocks idx «end»
-      0#usize
-  let (s, index_mut_back) ←
-    core.array.Array.index_mut (core.ops.index.IndexMutSlice
-      (core.slice.index.SliceIndexRangeUsizeSlice (Array Std.U8 64#usize)))
-      blocks1 { start := 0#usize, «end» := k }
-  let s1 ← lift (Array.to_slice idx1)
-  let s2 ← lift (Array.to_slice end1)
-  let s3 ← hash.chain_blocks N seed.state s s1 s2
+    fors.fors_pk_from_sig_loop0 N sig adrs p.a k stride indices blocks idx
+      «end» 0#usize
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut blocks1)
+  let (o, get_mut_back) ←
+    core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice (Array
+      Std.U8 64#usize)) s { start := 0#usize, «end» := k }
+  let (s1, expect_back) ←
+    core.option.Option.expect_mut o (toStr "k <= K_MAX")
+  let s2 ← lift (Array.to_slice idx1)
+  let s3 ← lift (Array.to_slice end1)
+  let s4 ← hash.chain_blocks N seed.state s1 s2 s3
   let a1 := Array.repeat N 0#u8
   let vals := Array.repeat 35#usize a1
-  let blocks2 := index_mut_back s3
-  let vals1 ← fors.fors_pk_from_sig_loop1 k blocks2 vals 0#usize
+  let (s5, to_slice_mut_back1) ← lift (Array.to_slice_mut vals)
+  let o1 := expect_back s4
+  let s6 := get_mut_back o1
+  let blocks2 := to_slice_mut_back s6
+  let s7 ← lift (Array.to_slice blocks2)
+  let s8 ← fors.values_into s5 s7 k
+  let vals1 := to_slice_mut_back1 s8
   let vals2 ←
-    fors.fors_pk_from_sig_loop2 sig seed.pk_seed seed.state seed.state512 adrs
-      p.a k blocks2 idx1 end1 vals1 0#u32
+    fors.fors_pk_from_sig_loop1 sig seed.pk_seed seed.state seed.state512 adrs
+      p.a k stride blocks2 idx1 end1 vals1 0#u32
   let roots ←
-    fors.fors_pk_from_sig_loop3 k vals2 (alloc.vec.Vec.new Std.U8) 0#usize
+    fors.fors_pk_from_sig_loop2 k vals2 (alloc.vec.Vec.new Std.U8) 0#usize
   let a2 ← address.Adrs.with_type adrs address.FORS_ROOTS
   let pk_adrs ← address.Adrs.with_keypair a2 adrs.keypair
-  let s4 := alloc.vec.Vec.deref roots
-  hash.thash seed pk_adrs s4
+  let s9 := alloc.vec.Vec.deref roots
+  hash.thash seed pk_adrs s9
+
+/-- [slhdsa::family::{impl slhdsa::family::Family<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}::fors_pk_from_sig]:
+    Source: 'src/family.rs', lines 181:4-183:5 -/
+def family.Sha2.Insts.SlhdsaFamilyFamilySeedN.fors_pk_from_sig
+  {N : Std.Usize} (p : params.Params) (sig : Slice Std.U8) (md : Slice Std.U8)
+  (seed : hash.Seed N) (adrs : address.Adrs) :
+  Result (Array Std.U8 N)
+  := do
+  fors.fors_pk_from_sig p sig md seed adrs
 
 /-- [slhdsa::address::FORS_PRF]
     Source: 'src/address.rs', lines 10:0-10:28
@@ -3301,17 +3286,46 @@ def fors.fors_batch_loop0.body
   if j < n
   then
     let i1 ← i <<< z
-    let i2 ← lift (UScalar.cast .U32 j)
-    let idx ← i1 + i2
+    let r ← core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from j
+    let i2 ←
+      core.result.Result.expect core.num.error.DebugTryFromIntError r (toStr
+        "a batch has at most 128 leaves")
+    let o ← lift (U32.checked_add i1 i2)
+    let idx ←
+      core.option.Option.expect o (toStr "FORS leaf index fits in u32")
     let a ← address.Adrs.with_word3 prf_adrs idx
     let s ← lift (Array.to_slice sk_seed)
     let a1 ← hash.short_block a s
-    let a2 ← Array.update blocks j a1
-    let a3 ← Array.update start j idx
+    let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut blocks)
+    let (o1, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice (Array
+        Std.U8 64#usize)) s1 j
+    let (_, expect_back) ←
+      core.option.Option.expect_mut o1 (toStr "j < n <= BATCH")
+    let (s2, to_slice_mut_back1) ← lift (Array.to_slice_mut start)
+    let (o2, get_mut_back1) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U32)
+        s2 j
+    let (_, expect_back1) ←
+      core.option.Option.expect_mut o2 (toStr "j < n <= BATCH")
     let i3 ← idx + 1#u32
-    let a4 ← Array.update «end» j i3
+    let (s3, to_slice_mut_back2) ← lift (Array.to_slice_mut «end»)
+    let (o3, get_mut_back2) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U32)
+        s3 j
+    let (_, expect_back2) ←
+      core.option.Option.expect_mut o3 (toStr "j < n <= BATCH")
     let j1 ← j + 1#usize
-    ok (cont (a2, a3, a4, j1))
+    let o4 := expect_back2 i3
+    let s4 := get_mut_back2 o4
+    let a2 := to_slice_mut_back2 s4
+    let o5 := expect_back1 idx
+    let s5 := get_mut_back1 o5
+    let a3 := to_slice_mut_back1 s5
+    let o6 := expect_back a1
+    let s6 := get_mut_back o6
+    let a4 := to_slice_mut_back s6
+    ok (cont (a4, a3, a2, j1))
   else ok (done (blocks, start, «end»))
 
 /-- [slhdsa::fors::fors_batch]: loop 0:
@@ -3332,72 +3346,46 @@ def fors.fors_batch_loop0
     (blocks, start, «end», j)
 
 /-- [slhdsa::fors::fors_batch]: loop body 1:
-    Source: 'src/fors.rs', lines 54:4-57:5 -/
+    Source: 'src/fors.rs', lines 55:4-58:5 -/
 @[rust_loop_body]
 def fors.fors_batch_loop1.body
-  (i : Std.U32) (n : Std.Usize)
+  (n : Std.Usize) (typ : Std.U8)
   (blocks : Array (Array Std.U8 64#usize) 128#usize) (j : Std.Usize) :
   Result (ControlFlow ((Array (Array Std.U8 64#usize) 128#usize) × Std.Usize)
     (Array (Array Std.U8 64#usize) 128#usize))
   := do
   if j < n
   then
-    let (a, index_mut_back) ← Array.index_mut_usize blocks j
-    let i1 ← lift (UScalar.cast .U8 i)
-    let a1 ← Array.update a 9#usize i1
+    let (s, to_slice_mut_back) ← lift (Array.to_slice_mut blocks)
+    let (o, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice (Array
+        Std.U8 64#usize)) s j
+    let (a, expect_back) ←
+      core.option.Option.expect_mut o (toStr "j < n <= BATCH")
+    let a1 ← Array.update a 9#usize typ
     let j1 ← j + 1#usize
-    let a2 := index_mut_back a1
+    let o1 := expect_back a1
+    let s1 := get_mut_back o1
+    let a2 := to_slice_mut_back s1
     ok (cont (a2, j1))
   else ok (done blocks)
 
 /-- [slhdsa::fors::fors_batch]: loop 1:
-    Source: 'src/fors.rs', lines 54:4-57:5 -/
+    Source: 'src/fors.rs', lines 55:4-58:5 -/
 @[rust_loop]
 def fors.fors_batch_loop1
-  (i : Std.U32) (n : Std.Usize)
-  (blocks : Array (Array Std.U8 64#usize) 128#usize) (j : Std.Usize) :
+  (n : Std.Usize) (blocks : Array (Array Std.U8 64#usize) 128#usize)
+  (typ : Std.U8) (j : Std.Usize) :
   Result (Array (Array Std.U8 64#usize) 128#usize)
   := do
   loop
-    (fun (blocks1, j1) => fors.fors_batch_loop1.body i n blocks1 j1)
+    (fun (blocks1, j1) => fors.fors_batch_loop1.body n typ blocks1 j1)
     (blocks, j)
 
-/-- [slhdsa::fors::fors_batch]: loop body 2:
-    Source: 'src/fors.rs', lines 61:4-64:5 -/
+/-- [slhdsa::fors::fors_batch]: loop body 3:
+    Source: 'src/fors.rs', lines 67:12-75:13 -/
 @[rust_loop_body]
-def fors.fors_batch_loop2.body
-  {N : Std.Usize} (n : Std.Usize)
-  (blocks : Array (Array Std.U8 64#usize) 128#usize)
-  (vals : Array (Array Std.U8 N) 128#usize) (j : Std.Usize) :
-  Result (ControlFlow ((Array (Array Std.U8 N) 128#usize) × Std.Usize) (Array
-    (Array Std.U8 N) 128#usize))
-  := do
-  if j < n
-  then
-    let a ← Array.index_usize blocks j
-    let a1 ← hash.value N a
-    let a2 ← Array.update vals j a1
-    let j1 ← j + 1#usize
-    ok (cont (a2, j1))
-  else ok (done vals)
-
-/-- [slhdsa::fors::fors_batch]: loop 2:
-    Source: 'src/fors.rs', lines 61:4-64:5 -/
-@[rust_loop]
-def fors.fors_batch_loop2
-  {N : Std.Usize} (n : Std.Usize)
-  (blocks : Array (Array Std.U8 64#usize) 128#usize)
-  (vals : Array (Array Std.U8 N) 128#usize) (j : Std.Usize) :
-  Result (Array (Array Std.U8 N) 128#usize)
-  := do
-  loop
-    (fun (vals1, j1) => fors.fors_batch_loop2.body n blocks vals1 j1)
-    (vals, j)
-
-/-- [slhdsa::fors::fors_batch]: loop body 4:
-    Source: 'src/fors.rs', lines 70:12-76:13 -/
-@[rust_loop_body]
-def fors.fors_batch_loop3_loop0.body
+def fors.fors_batch_loop2_loop0.body
   {N : Std.Usize} (i : Std.U32) (z : Std.U32) (i1 : Std.U32) (i2 : Std.U64)
   (i3 : Std.U32) (i4 : Std.U32) (i5 : Std.U32) (i6 : Std.U32)
   (vals : Array (Array Std.U8 N) 128#usize) (lvl : Std.U32) (cnt : Std.Usize)
@@ -3413,8 +3401,26 @@ def fors.fors_batch_loop3_loop0.body
   then
     let i7 ← z - lvl
     let i8 ← i <<< i7
-    let i9 ← lift (UScalar.cast .U32 j)
-    let idx ← i8 + i9
+    let r ← core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from j
+    let i9 ←
+      core.result.Result.expect core.num.error.DebugTryFromIntError r (toStr
+        "a batch has at most 128 leaves")
+    let o ← lift (U32.checked_add i8 i9)
+    let idx ←
+      core.option.Option.expect o (toStr "FORS node index fits in u32")
+    let s ← lift (Array.to_slice vals)
+    let i10 ← 2#usize * j
+    let o1 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice (Array Std.U8
+        N)) s i10
+    let left ← core.option.Option.expect o1 (toStr "2*j < 2*cnt <= BATCH")
+    let s1 ← lift (Array.to_slice vals)
+    let i11 ← i10 + 1#usize
+    let o2 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice (Array Std.U8
+        N)) s1 i11
+    let right ←
+      core.option.Option.expect o2 (toStr "2*j + 1 < 2*cnt <= BATCH")
     let a ←
       address.Adrs.with_word2
         {
@@ -3426,23 +3432,43 @@ def fors.fors_batch_loop3_loop0.body
           word3 := i6
         } lvl
     let a1 ← address.Adrs.with_word3 a idx
-    let i10 ← 2#usize * j
-    let a2 ← Array.index_usize vals i10
-    let i11 ← i10 + 1#usize
-    let a3 ← Array.index_usize vals i11
-    let a4 ← hash.pair_block a1 a2 a3
-    let a5 ← Array.update blocks j a4
-    let a6 ← Array.update start j idx
+    let a2 ← hash.pair_block a1 left right
+    let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut blocks)
+    let (o3, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice (Array
+        Std.U8 64#usize)) s2 j
+    let (_, expect_back) ←
+      core.option.Option.expect_mut o3 (toStr "j < cnt <= BATCH")
+    let (s3, to_slice_mut_back1) ← lift (Array.to_slice_mut start)
+    let (o4, get_mut_back1) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U32)
+        s3 j
+    let (_, expect_back1) ←
+      core.option.Option.expect_mut o4 (toStr "j < cnt <= BATCH")
     let i12 ← idx + 1#u32
-    let a7 ← Array.update «end» j i12
+    let (s4, to_slice_mut_back2) ← lift (Array.to_slice_mut «end»)
+    let (o5, get_mut_back2) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U32)
+        s4 j
+    let (_, expect_back2) ←
+      core.option.Option.expect_mut o5 (toStr "j < cnt <= BATCH")
     let j1 ← j + 1#usize
-    ok (cont (a5, a6, a7, j1))
+    let o6 := expect_back2 i12
+    let s5 := get_mut_back2 o6
+    let a3 := to_slice_mut_back2 s5
+    let o7 := expect_back1 idx
+    let s6 := get_mut_back1 o7
+    let a4 := to_slice_mut_back1 s6
+    let o8 := expect_back a2
+    let s7 := get_mut_back o8
+    let a5 := to_slice_mut_back s7
+    ok (cont (a5, a4, a3, j1))
   else ok (done (blocks, start, «end»))
 
-/-- [slhdsa::fors::fors_batch]: loop 4:
-    Source: 'src/fors.rs', lines 70:12-76:13 -/
+/-- [slhdsa::fors::fors_batch]: loop 3:
+    Source: 'src/fors.rs', lines 67:12-75:13 -/
 @[rust_loop]
-def fors.fors_batch_loop3_loop0
+def fors.fors_batch_loop2_loop0
   {N : Std.Usize} (i : Std.U32) (z : Std.U32) (i1 : Std.U32) (i2 : Std.U64)
   (i3 : Std.U32) (i4 : Std.U32) (i5 : Std.U32) (i6 : Std.U32)
   (blocks : Array (Array Std.U8 64#usize) 128#usize)
@@ -3453,44 +3479,14 @@ def fors.fors_batch_loop3_loop0
     128#usize) × (Array Std.U32 128#usize))
   := do
   loop
-    (fun (blocks1, start1, end1, j1) => fors.fors_batch_loop3_loop0.body i z i1
+    (fun (blocks1, start1, end1, j1) => fors.fors_batch_loop2_loop0.body i z i1
       i2 i3 i4 i5 i6 vals lvl cnt blocks1 start1 end1 j1)
     (blocks, start, «end», j)
 
-/-- [slhdsa::fors::fors_batch]: loop body 5:
-    Source: 'src/fors.rs', lines 79:12-82:13 -/
+/-- [slhdsa::fors::fors_batch]: loop body 4:
+    Source: 'src/fors.rs', lines 83:12-89:13 -/
 @[rust_loop_body]
-def fors.fors_batch_loop3_loop1.body
-  {N : Std.Usize} (blocks : Array (Array Std.U8 64#usize) 128#usize)
-  (cnt : Std.Usize) (vals : Array (Array Std.U8 N) 128#usize) (j : Std.Usize) :
-  Result (ControlFlow ((Array (Array Std.U8 N) 128#usize) × Std.Usize) (Array
-    (Array Std.U8 N) 128#usize))
-  := do
-  if j < cnt
-  then
-    let a ← Array.index_usize blocks j
-    let a1 ← hash.value N a
-    let a2 ← Array.update vals j a1
-    let j1 ← j + 1#usize
-    ok (cont (a2, j1))
-  else ok (done vals)
-
-/-- [slhdsa::fors::fors_batch]: loop 5:
-    Source: 'src/fors.rs', lines 79:12-82:13 -/
-@[rust_loop]
-def fors.fors_batch_loop3_loop1
-  {N : Std.Usize} (blocks : Array (Array Std.U8 64#usize) 128#usize)
-  (vals : Array (Array Std.U8 N) 128#usize) (cnt : Std.Usize) (j : Std.Usize) :
-  Result (Array (Array Std.U8 N) 128#usize)
-  := do
-  loop
-    (fun (vals1, j1) => fors.fors_batch_loop3_loop1.body blocks cnt vals1 j1)
-    (vals, j)
-
-/-- [slhdsa::fors::fors_batch]: loop body 6:
-    Source: 'src/fors.rs', lines 88:12-92:13 -/
-@[rust_loop_body]
-def fors.fors_batch_loop3_loop2.body
+def fors.fors_batch_loop2_loop1.body
   {N : Std.Usize} (i : Std.U32) (z : Std.U32) (a : Array Std.U8 N)
   (a1 : Array Std.U32 8#usize) (a2 : Array Std.U64 8#usize) (i1 : Std.U32)
   (i2 : Std.U64) (i3 : Std.U32) (i4 : Std.U32) (i5 : Std.U32) (i6 : Std.U32)
@@ -3503,8 +3499,26 @@ def fors.fors_batch_loop3_loop2.body
   then
     let i7 ← z - lvl
     let i8 ← i <<< i7
-    let i9 ← lift (UScalar.cast .U32 j)
-    let idx ← i8 + i9
+    let r ← core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from j
+    let i9 ←
+      core.result.Result.expect core.num.error.DebugTryFromIntError r (toStr
+        "a batch has at most 128 leaves")
+    let o ← lift (U32.checked_add i8 i9)
+    let idx ←
+      core.option.Option.expect o (toStr "FORS node index fits in u32")
+    let s ← lift (Array.to_slice vals)
+    let i10 ← 2#usize * j
+    let o1 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice (Array Std.U8
+        N)) s i10
+    let left ← core.option.Option.expect o1 (toStr "2*j < 2*cnt <= BATCH")
+    let s1 ← lift (Array.to_slice vals)
+    let i11 ← i10 + 1#usize
+    let o2 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice (Array Std.U8
+        N)) s1 i11
+    let right ←
+      core.option.Option.expect o2 (toStr "2*j + 1 < 2*cnt <= BATCH")
     let a3 ←
       address.Adrs.with_word2
         {
@@ -3516,21 +3530,26 @@ def fors.fors_batch_loop3_loop2.body
           word3 := i6
         } lvl
     let a4 ← address.Adrs.with_word3 a3 idx
-    let i10 ← 2#usize * j
-    let a5 ← Array.index_usize vals i10
-    let i11 ← i10 + 1#usize
-    let a6 ← Array.index_usize vals i11
-    let a7 ←
-      hash.thash_pair { pk_seed := a, state := a1, state512 := a2 } a4 a5 a6
-    let a8 ← Array.update vals j a7
+    let a5 ←
+      hash.thash_pair { pk_seed := a, state := a1, state512 := a2 } a4 left
+        right
+    let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut vals)
+    let (o3, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice (Array
+        Std.U8 N)) s2 j
+    let (_, expect_back) ←
+      core.option.Option.expect_mut o3 (toStr "j < cnt <= BATCH")
     let j1 ← j + 1#usize
-    ok (cont (a8, j1))
+    let o4 := expect_back a5
+    let s3 := get_mut_back o4
+    let a6 := to_slice_mut_back s3
+    ok (cont (a6, j1))
   else ok (done vals)
 
-/-- [slhdsa::fors::fors_batch]: loop 6:
-    Source: 'src/fors.rs', lines 88:12-92:13 -/
+/-- [slhdsa::fors::fors_batch]: loop 4:
+    Source: 'src/fors.rs', lines 83:12-89:13 -/
 @[rust_loop]
-def fors.fors_batch_loop3_loop2
+def fors.fors_batch_loop2_loop1
   {N : Std.Usize} (i : Std.U32) (z : Std.U32) (a : Array Std.U8 N)
   (a1 : Array Std.U32 8#usize) (a2 : Array Std.U64 8#usize) (i1 : Std.U32)
   (i2 : Std.U64) (i3 : Std.U32) (i4 : Std.U32) (i5 : Std.U32) (i6 : Std.U32)
@@ -3539,14 +3558,14 @@ def fors.fors_batch_loop3_loop2
   Result (Array (Array Std.U8 N) 128#usize)
   := do
   loop
-    (fun (vals1, j1) => fors.fors_batch_loop3_loop2.body i z a a1 a2 i1 i2 i3
+    (fun (vals1, j1) => fors.fors_batch_loop2_loop1.body i z a a1 a2 i1 i2 i3
       i4 i5 i6 lvl cnt vals1 j1)
     (vals, j)
 
-/-- [slhdsa::fors::fors_batch]: loop body 3:
-    Source: 'src/fors.rs', lines 67:4-96:5 -/
+/-- [slhdsa::fors::fors_batch]: loop body 2:
+    Source: 'src/fors.rs', lines 64:4-93:5 -/
 @[rust_loop_body]
-def fors.fors_batch_loop3.body
+def fors.fors_batch_loop2.body
   {N : Std.Usize} (i : Std.U32) (z : Std.U32) (a : Array Std.U8 N)
   (a1 : Array Std.U32 8#usize) (a2 : Array Std.U64 8#usize) (i1 : Std.U32)
   (i2 : Std.U64) (i3 : Std.U32) (i4 : Std.U32) (i5 : Std.U32) (i6 : Std.U32)
@@ -3562,33 +3581,40 @@ def fors.fors_batch_loop3.body
     if N = 16#usize
     then
       let (blocks1, start1, end1) ←
-        fors.fors_batch_loop3_loop0 i z i1 i2 i3 i4 i5 i6 blocks start «end»
+        fors.fors_batch_loop2_loop0 i z i1 i2 i3 i4 i5 i6 blocks start «end»
           vals lvl cnt 0#usize
-      let (s, index_mut_back) ←
-        core.array.Array.index_mut (core.ops.index.IndexMutSlice
-          (core.slice.index.SliceIndexRangeUsizeSlice (Array Std.U8 64#usize)))
-          blocks1 { start := 0#usize, «end» := cnt }
-      let s1 ← lift (Array.to_slice start1)
-      let s2 ← lift (Array.to_slice end1)
-      let s3 ← hash.chain_blocks N a1 s s1 s2
-      let blocks2 := index_mut_back s3
-      let vals1 ← fors.fors_batch_loop3_loop1 blocks2 vals cnt 0#usize
-      let cnt1 ← cnt / 2#usize
+      let (s, to_slice_mut_back) ← lift (Array.to_slice_mut blocks1)
+      let (o, get_mut_back) ←
+        core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+          (Array Std.U8 64#usize)) s { start := 0#usize, «end» := cnt }
+      let (s1, expect_back) ←
+        core.option.Option.expect_mut o (toStr "cnt <= BATCH")
+      let s2 ← lift (Array.to_slice start1)
+      let s3 ← lift (Array.to_slice end1)
+      let s4 ← hash.chain_blocks N a1 s1 s2 s3
+      let (s5, to_slice_mut_back1) ← lift (Array.to_slice_mut vals)
+      let o1 := expect_back s4
+      let s6 := get_mut_back o1
+      let blocks2 := to_slice_mut_back s6
+      let s7 ← lift (Array.to_slice blocks2)
+      let s8 ← fors.values_into s5 s7 cnt
+      let cnt1 ← cnt >>> 1#i32
       let lvl1 ← lvl + 1#u32
+      let vals1 := to_slice_mut_back1 s8
       ok (cont (blocks2, start1, end1, vals1, lvl1, cnt1))
     else
       let vals1 ←
-        fors.fors_batch_loop3_loop2 i z a a1 a2 i1 i2 i3 i4 i5 i6 vals lvl cnt
+        fors.fors_batch_loop2_loop1 i z a a1 a2 i1 i2 i3 i4 i5 i6 vals lvl cnt
           0#usize
-      let cnt1 ← cnt / 2#usize
+      let cnt1 ← cnt >>> 1#i32
       let lvl1 ← lvl + 1#u32
       ok (cont (blocks, start, «end», vals1, lvl1, cnt1))
   else ok (done vals)
 
-/-- [slhdsa::fors::fors_batch]: loop 3:
-    Source: 'src/fors.rs', lines 67:4-96:5 -/
+/-- [slhdsa::fors::fors_batch]: loop 2:
+    Source: 'src/fors.rs', lines 64:4-93:5 -/
 @[rust_loop]
-def fors.fors_batch_loop3
+def fors.fors_batch_loop2
   {N : Std.Usize} (i : Std.U32) (z : Std.U32) (a : Array Std.U8 N)
   (a1 : Array Std.U32 8#usize) (a2 : Array Std.U64 8#usize) (i1 : Std.U32)
   (i2 : Std.U64) (i3 : Std.U32) (i4 : Std.U32) (i5 : Std.U32) (i6 : Std.U32)
@@ -3599,12 +3625,12 @@ def fors.fors_batch_loop3
   := do
   loop
     (fun (blocks1, start1, end1, vals1, lvl1, cnt1) =>
-      fors.fors_batch_loop3.body i z a a1 a2 i1 i2 i3 i4 i5 i6 blocks1 start1
+      fors.fors_batch_loop2.body i z a a1 a2 i1 i2 i3 i4 i5 i6 blocks1 start1
       end1 vals1 lvl1 cnt1)
     (blocks, start, «end», vals, lvl, cnt)
 
 /-- [slhdsa::fors::fors_batch]:
-    Source: 'src/fors.rs', lines 30:0-98:1 -/
+    Source: 'src/fors.rs', lines 34:0-95:1 -/
 def fors.fors_batch
   {N : Std.Usize} (sk_seed : Array Std.U8 N) (i : Std.U32) (z : Std.U32)
   (seed : hash.Seed N) (adrs : address.Adrs) :
@@ -3619,30 +3645,43 @@ def fors.fors_batch
   let «end» := Array.repeat 128#usize 0#u32
   let (blocks1, start1, end1) ←
     fors.fors_batch_loop0 sk_seed i z n prf_adrs blocks start «end» 0#usize
-  let (s, index_mut_back) ←
-    core.array.Array.index_mut (core.ops.index.IndexMutSlice
-      (core.slice.index.SliceIndexRangeUsizeSlice (Array Std.U8 64#usize)))
-      blocks1 { start := 0#usize, «end» := n }
-  let s1 ← lift (Array.to_slice start1)
-  let s2 ← lift (Array.to_slice end1)
-  let s3 ← hash.chain_blocks N seed.state s s1 s2
-  let blocks2 := index_mut_back s3
-  let blocks3 ← fors.fors_batch_loop1 adrs.typ n blocks2 0#usize
-  let (s4, index_mut_back1) ←
-    core.array.Array.index_mut (core.ops.index.IndexMutSlice
-      (core.slice.index.SliceIndexRangeUsizeSlice (Array Std.U8 64#usize)))
-      blocks3 { start := 0#usize, «end» := n }
-  let s5 ← lift (Array.to_slice start1)
-  let s6 ← lift (Array.to_slice end1)
-  let s7 ← hash.chain_blocks N seed.state s4 s5 s6
-  let a2 := Array.repeat N 0#u8
-  let vals := Array.repeat 128#usize a2
-  let blocks4 := index_mut_back1 s7
-  let vals1 ← fors.fors_batch_loop2 n blocks4 vals 0#usize
-  let cnt ← n / 2#usize
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut blocks1)
+  let (o, get_mut_back) ←
+    core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice (Array
+      Std.U8 64#usize)) s { start := 0#usize, «end» := n }
+  let (s1, expect_back) ←
+    core.option.Option.expect_mut o (toStr "n <= BATCH")
+  let s2 ← lift (Array.to_slice start1)
+  let s3 ← lift (Array.to_slice end1)
+  let s4 ← hash.chain_blocks N seed.state s1 s2 s3
+  let a2 ← lift (core.num.U32.to_be_bytes adrs.typ)
+  let typ ← Array.index_usize a2 3#usize
+  let o1 := expect_back s4
+  let s5 := get_mut_back o1
+  let a3 := to_slice_mut_back s5
+  let blocks2 ← fors.fors_batch_loop1 n a3 typ 0#usize
+  let (s6, to_slice_mut_back1) ← lift (Array.to_slice_mut blocks2)
+  let (o2, get_mut_back1) ←
+    core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice (Array
+      Std.U8 64#usize)) s6 { start := 0#usize, «end» := n }
+  let (s7, expect_back1) ←
+    core.option.Option.expect_mut o2 (toStr "n <= BATCH")
+  let s8 ← lift (Array.to_slice start1)
+  let s9 ← lift (Array.to_slice end1)
+  let s10 ← hash.chain_blocks N seed.state s7 s8 s9
+  let a4 := Array.repeat N 0#u8
+  let vals := Array.repeat 128#usize a4
+  let (s11, to_slice_mut_back2) ← lift (Array.to_slice_mut vals)
+  let o3 := expect_back1 s10
+  let s12 := get_mut_back1 o3
+  let blocks3 := to_slice_mut_back1 s12
+  let s13 ← lift (Array.to_slice blocks3)
+  let s14 ← fors.values_into s11 s13 n
+  let cnt ← n >>> 1#i32
+  let vals1 := to_slice_mut_back2 s14
   let vals2 ←
-    fors.fors_batch_loop3 i z seed.pk_seed seed.state seed.state512 adrs.layer
-      adrs.tree adrs.typ adrs.keypair adrs.word2 adrs.word3 blocks4 start1 end1
+    fors.fors_batch_loop2 i z seed.pk_seed seed.state seed.state512 adrs.layer
+      adrs.tree adrs.typ adrs.keypair adrs.word2 adrs.word3 blocks3 start1 end1
       vals1 1#u32 cnt
   Array.index_usize vals2 0#usize
 
@@ -3651,7 +3690,7 @@ def fors.fors_batch
 @[global_simps, irreducible] def fors.BATCH_HEIGHT : Std.U32 := 7#u32
 
 /-- [slhdsa::fors::fors_node]:
-    Source: 'src/fors.rs', lines 101:0-109:1
+    Source: 'src/fors.rs', lines 113:0-121:1
     Visibility: public -/
 def fors.fors_node
   {N : Std.Usize} (sk_seed : Array Std.U8 N) (i : Std.U32) (z : Std.U32)
@@ -3668,11 +3707,11 @@ def fors.fors_node
     let rnode ← fors.fors_node sk_seed i3 i2 seed adrs
     let a ← address.Adrs.with_word2 adrs z
     let a1 ← address.Adrs.with_word3 a i
-    xmss.hash2 seed a1 lnode rnode
+    hash.thash_pair seed a1 lnode rnode
 partial_fixpoint
 
 /-- [slhdsa::hash::thash_short]:
-    Source: 'src/hash.rs', lines 200:0-204:1
+    Source: 'src/hash.rs', lines 258:0-262:1
     Visibility: public -/
 def hash.thash_short
   {N : Std.Usize} (seed : hash.Seed N) (adrs : address.Adrs) (m : Slice Std.U8)
@@ -3699,90 +3738,95 @@ def fors.fors_sk_gen
   hash.thash_short seed sk_adrs s
 
 /-- [slhdsa::fors::fors_sign]: loop body 1:
-    Source: 'src/fors.rs', lines 122:8-127:9
+    Source: 'src/fors.rs', lines 138:8-143:9
     Visibility: public -/
 @[rust_loop_body]
 def fors.fors_sign_loop0_loop0.body
   {N : Std.Usize} (sk_seed : Array Std.U8 N) (seed : hash.Seed N)
-  (adrs : address.Adrs) (a : Std.U32) (i : Std.U32) (idx : Std.U32)
+  (adrs : address.Adrs) (log_t : Std.U32) (i : Std.U32) (idx : Std.U32)
   (sig : alloc.vec.Vec Std.U8) (j : Std.U32) :
   Result (ControlFlow ((alloc.vec.Vec Std.U8) × Std.U32) (alloc.vec.Vec
     Std.U8))
   := do
-  if j < a
+  if j < log_t
   then
     let i1 ← idx >>> j
-    let s ← lift (i1 ^^^ 1#u32)
-    let i2 ← a - j
+    let sib ← lift (i1 ^^^ 1#u32)
+    let i2 ← log_t - j
     let i3 ← i <<< i2
-    let i4 ← i3 + s
+    let o ← lift (U32.checked_add i3 sib)
+    let i4 ←
+      core.option.Option.expect o (toStr "FORS node index fits in u32")
     let node ← fors.fors_node sk_seed i4 j seed adrs
-    let s1 ← lift (Array.to_slice node)
-    let sig1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig s1
+    let s ← lift (Array.to_slice node)
+    let sig1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig s
     let j1 ← j + 1#u32
     ok (cont (sig1, j1))
   else ok (done sig)
 
 /-- [slhdsa::fors::fors_sign]: loop 1:
-    Source: 'src/fors.rs', lines 122:8-127:9
+    Source: 'src/fors.rs', lines 138:8-143:9
     Visibility: public -/
 @[rust_loop]
 def fors.fors_sign_loop0_loop0
   {N : Std.Usize} (sk_seed : Array Std.U8 N) (seed : hash.Seed N)
-  (adrs : address.Adrs) (a : Std.U32) (sig : alloc.vec.Vec Std.U8)
+  (adrs : address.Adrs) (log_t : Std.U32) (sig : alloc.vec.Vec Std.U8)
   (i : Std.U32) (idx : Std.U32) (j : Std.U32) :
   Result (alloc.vec.Vec Std.U8)
   := do
   loop
-    (fun (sig1, j1) => fors.fors_sign_loop0_loop0.body sk_seed seed adrs a i
-      idx sig1 j1)
+    (fun (sig1, j1) => fors.fors_sign_loop0_loop0.body sk_seed seed adrs log_t
+      i idx sig1 j1)
     (sig, j)
 
 /-- [slhdsa::fors::fors_sign]: loop body 0:
-    Source: 'src/fors.rs', lines 117:4-129:5
+    Source: 'src/fors.rs', lines 133:4-145:5
     Visibility: public -/
 @[rust_loop_body]
 def fors.fors_sign_loop0.body
   {N : Std.Usize} (i : Std.U32) (sk_seed : Array Std.U8 N) (seed : hash.Seed N)
-  (adrs : address.Adrs) (a : Std.U32) (indices : alloc.vec.Vec Std.U32)
+  (adrs : address.Adrs) (log_t : Std.U32) (indices : alloc.vec.Vec Std.U32)
   (sig : alloc.vec.Vec Std.U8) (i1 : Std.U32) :
   Result (ControlFlow ((alloc.vec.Vec Std.U8) × Std.U32) (alloc.vec.Vec
     Std.U8))
   := do
   if i1 < i
   then
+    let s := alloc.vec.Vec.deref indices
     let i2 ← lift (UScalar.cast .Usize i1)
-    let idx ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U32)
-        indices i2
-    let i3 ← i1 <<< a
-    let i4 ← i3 + idx
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U32) s i2
+    let idx ← core.option.Option.expect o (toStr "i < p.k == indices.len()")
+    let i3 ← i1 <<< log_t
+    let o1 ← lift (U32.checked_add i3 idx)
+    let i4 ←
+      core.option.Option.expect o1 (toStr "FORS leaf index fits in u32")
     let sk ← fors.fors_sk_gen sk_seed seed adrs i4
-    let s ← lift (Array.to_slice sk)
-    let sig1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig s
+    let s1 ← lift (Array.to_slice sk)
+    let sig1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig s1
     let sig2 ←
-      fors.fors_sign_loop0_loop0 sk_seed seed adrs a sig1 i1 idx 0#u32
+      fors.fors_sign_loop0_loop0 sk_seed seed adrs log_t sig1 i1 idx 0#u32
     let i5 ← i1 + 1#u32
     ok (cont (sig2, i5))
   else ok (done sig)
 
 /-- [slhdsa::fors::fors_sign]: loop 0:
-    Source: 'src/fors.rs', lines 117:4-129:5
+    Source: 'src/fors.rs', lines 133:4-145:5
     Visibility: public -/
 @[rust_loop]
 def fors.fors_sign_loop0
   {N : Std.Usize} (i : Std.U32) (sk_seed : Array Std.U8 N) (seed : hash.Seed N)
-  (adrs : address.Adrs) (a : Std.U32) (indices : alloc.vec.Vec Std.U32)
+  (adrs : address.Adrs) (log_t : Std.U32) (indices : alloc.vec.Vec Std.U32)
   (sig : alloc.vec.Vec Std.U8) (i1 : Std.U32) :
   Result (alloc.vec.Vec Std.U8)
   := do
   loop
-    (fun (sig1, i2) => fors.fors_sign_loop0.body i sk_seed seed adrs a indices
-      sig1 i2)
+    (fun (sig1, i2) => fors.fors_sign_loop0.body i sk_seed seed adrs log_t
+      indices sig1 i2)
     (sig, i1)
 
 /-- [slhdsa::fors::fors_sign]:
-    Source: 'src/fors.rs', lines 112:0-131:1
+    Source: 'src/fors.rs', lines 128:0-147:1
     Visibility: public -/
 def fors.fors_sign
   {N : Std.Usize} (p : params.Params) (md : Slice Std.U8)
@@ -3794,25 +3838,1106 @@ def fors.fors_sign
   fors.fors_sign_loop0 p.k sk_seed seed adrs p.a indices (alloc.vec.Vec.new
     Std.U8) 0#u32
 
-/-- [slhdsa::address::FORS_TREE]
-    Source: 'src/address.rs', lines 7:0-7:29
-    Visibility: public -/
-@[global_simps, irreducible] def address.FORS_TREE : Std.U32 := 3#u32
+/-- [slhdsa::family::{impl slhdsa::family::Family<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}::fors_sign]:
+    Source: 'src/family.rs', lines 176:4-178:5 -/
+def family.Sha2.Insts.SlhdsaFamilyFamilySeedN.fors_sign
+  {N : Std.Usize} (p : params.Params) (md : Slice Std.U8)
+  (sk_seed : Array Std.U8 N) (seed : hash.Seed N) (adrs : address.Adrs) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  fors.fors_sign p md sk_seed seed adrs
 
-/-- [slhdsa::slh::slh_sign_internal]:
-    Source: 'src/slh.rs', lines 95:0-103:1
+/-- [slhdsa::params::W]
+    Source: 'src/params.rs', lines 11:0-11:22
     Visibility: public -/
-def slh.slh_sign_internal
-  {N : Std.Usize} (p : params.Params) (m : Slice Std.U8) (sk : Slice Std.U8)
-  (addrnd : Array Std.U8 N) :
+@[global_simps, irreducible] def params.W : Std.U32 := 16#u32
+
+/-- [slhdsa::params::LG_W]
+    Source: 'src/params.rs', lines 9:0-9:24
+    Visibility: public -/
+@[global_simps, irreducible] def params.LG_W : Std.U32 := 4#u32
+
+/-- [slhdsa::wots::wots_digits]: loop body 0:
+    Source: 'src/wots.rs', lines 24:4-27:5
+    Visibility: public -/
+@[rust_loop_body]
+def wots.wots_digits_loop.body
+  (len1 : Std.Usize) (msg : alloc.vec.Vec Std.U32) (csum : Std.U32)
+  (i : Std.Usize) :
+  Result (ControlFlow (Std.U32 × Std.Usize) Std.U32)
+  := do
+  if i < len1
+  then
+    let i1 ← params.W - 1#u32
+    let s := alloc.vec.Vec.deref msg
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U32) s i
+    let i2 ← core.option.Option.expect o (toStr "i < len1 == msg.len()")
+    let o1 ← lift (U32.checked_sub i1 i2)
+    let i3 ← core.option.Option.expect o1 (toStr "base-w digits are below W")
+    let o2 ← lift (U32.checked_add csum i3)
+    let csum1 ←
+      core.option.Option.expect o2 (toStr "WOTS+ checksum fits in u32")
+    let i4 ← i + 1#usize
+    ok (cont (csum1, i4))
+  else ok (done csum)
+
+/-- [slhdsa::wots::wots_digits]: loop 0:
+    Source: 'src/wots.rs', lines 24:4-27:5
+    Visibility: public -/
+@[rust_loop]
+def wots.wots_digits_loop
+  (len1 : Std.Usize) (msg : alloc.vec.Vec Std.U32) (csum : Std.U32)
+  (i : Std.Usize) :
+  Result Std.U32
+  := do
+  loop
+    (fun (csum1, i1) => wots.wots_digits_loop.body len1 msg csum1 i1)
+    (csum, i)
+
+/-- [slhdsa::wots::wots_digits]:
+    Source: 'src/wots.rs', lines 19:0-34:1
+    Visibility: public -/
+def wots.wots_digits
+  {N : Std.Usize} (m : Array Std.U8 N) : Result (alloc.vec.Vec Std.U32) := do
+  let len1 ← 2#usize * N
+  let s ← lift (Array.to_slice m)
+  let msg ← util.base_2b s params.LG_W len1
+  let csum ← wots.wots_digits_loop len1 msg 0#u32 0#usize
+  let csum1 ← csum <<< 4#i32
+  let a ← lift (core.num.U32.to_be_bytes csum1)
+  let c_hi ← Array.index_usize a 2#usize
+  let c_lo ← Array.index_usize a 3#usize
+  let s1 ← lift (Array.to_slice (Array.make 2#usize [ c_hi, c_lo ]))
+  let tail ← util.base_2b s1 params.LG_W params.LEN2
+  let s2 := alloc.vec.Vec.deref tail
+  alloc.vec.Vec.extend_from_slice core.clone.CloneU32 msg s2
+
+/-- [slhdsa::hash::thash_values]: loop body 0:
+    Source: 'src/hash.rs', lines 211:8-215:9
+    Visibility: public -/
+@[rust_loop_body]
+def hash.thash_values_loop0.body
+  (N : Std.Usize) (blocks : Slice (Array Std.U8 64#usize))
+  (buf : Array Std.U8 640#usize) (i : Std.Usize) :
+  Result (ControlFlow ((Array Std.U8 640#usize) × Std.Usize) (Array Std.U8
+    640#usize))
+  := do
+  let i1 := Slice.len blocks
+  if i < i1
+  then
+    let i2 ← N * i
+    let off_v ← i2 + 22#usize
+    let (s, to_slice_mut_back) ← lift (Array.to_slice_mut buf)
+    let i3 ← off_v + N
+    let (o, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+        Std.U8) s { start := off_v, «end» := i3 }
+    let (s1, expect_back) ←
+      core.option.Option.expect_mut o (toStr
+        "value fits in thash_values buffer")
+    let o1 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice (Array Std.U8
+        64#usize)) blocks i
+    let a ← core.option.Option.expect o1 (toStr "i < blocks.len()")
+    let a1 ← hash.value N a
+    let s2 ← lift (Array.to_slice a1)
+    let s3 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s1 s2
+    let i4 ← i + 1#usize
+    let o2 := expect_back s3
+    let s4 := get_mut_back o2
+    let a2 := to_slice_mut_back s4
+    ok (cont (a2, i4))
+  else ok (done buf)
+
+/-- [slhdsa::hash::thash_values]: loop 0:
+    Source: 'src/hash.rs', lines 211:8-215:9
+    Visibility: public -/
+@[rust_loop]
+def hash.thash_values_loop0
+  (N : Std.Usize) (blocks : Slice (Array Std.U8 64#usize))
+  (buf : Array Std.U8 640#usize) (i : Std.Usize) :
+  Result (Array Std.U8 640#usize)
+  := do
+  loop
+    (fun (buf1, i1) => hash.thash_values_loop0.body N blocks buf1 i1)
+    (buf, i)
+
+/-- [slhdsa::hash::thash_values]: loop body 1:
+    Source: 'src/hash.rs', lines 223:8-226:9
+    Visibility: public -/
+@[rust_loop_body]
+def hash.thash_values_loop1.body
+  (buf : Array Std.U8 640#usize) (total : Std.Usize)
+  (st : Array Std.U32 8#usize) (off : Std.Usize) :
+  Result (ControlFlow ((Array Std.U32 8#usize) × Std.Usize) (Array Std.U32
+    8#usize))
+  := do
+  if off < total
+  then
+    let s ← lift (Array.to_slice buf)
+    let st1 ← sha256.compress st s off
+    let off1 ← off + 64#usize
+    ok (cont (st1, off1))
+  else ok (done st)
+
+/-- [slhdsa::hash::thash_values]: loop 1:
+    Source: 'src/hash.rs', lines 223:8-226:9
+    Visibility: public -/
+@[rust_loop]
+def hash.thash_values_loop1
+  (buf : Array Std.U8 640#usize) (total : Std.Usize)
+  (st : Array Std.U32 8#usize) (off : Std.Usize) :
+  Result (Array Std.U32 8#usize)
+  := do
+  loop
+    (fun (st1, off1) => hash.thash_values_loop1.body buf total st1 off1)
+    (st, off)
+
+/-- [slhdsa::hash::thash_values]: loop body 2:
+    Source: 'src/hash.rs', lines 232:8-236:9
+    Visibility: public -/
+@[rust_loop_body]
+def hash.thash_values_loop2.body
+  (N : Std.Usize) (blocks : Slice (Array Std.U8 64#usize))
+  (buf : Array Std.U8 2304#usize) (i : Std.Usize) :
+  Result (ControlFlow ((Array Std.U8 2304#usize) × Std.Usize) (Array Std.U8
+    2304#usize))
+  := do
+  let i1 := Slice.len blocks
+  if i < i1
+  then
+    let i2 ← N * i
+    let off_v ← i2 + 22#usize
+    let (s, to_slice_mut_back) ← lift (Array.to_slice_mut buf)
+    let i3 ← off_v + N
+    let (o, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+        Std.U8) s { start := off_v, «end» := i3 }
+    let (s1, expect_back) ←
+      core.option.Option.expect_mut o (toStr
+        "value fits in thash_values buffer")
+    let o1 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice (Array Std.U8
+        64#usize)) blocks i
+    let a ← core.option.Option.expect o1 (toStr "i < blocks.len()")
+    let a1 ← hash.value N a
+    let s2 ← lift (Array.to_slice a1)
+    let s3 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s1 s2
+    let i4 ← i + 1#usize
+    let o2 := expect_back s3
+    let s4 := get_mut_back o2
+    let a2 := to_slice_mut_back s4
+    ok (cont (a2, i4))
+  else ok (done buf)
+
+/-- [slhdsa::hash::thash_values]: loop 2:
+    Source: 'src/hash.rs', lines 232:8-236:9
+    Visibility: public -/
+@[rust_loop]
+def hash.thash_values_loop2
+  (N : Std.Usize) (blocks : Slice (Array Std.U8 64#usize))
+  (buf : Array Std.U8 2304#usize) (i : Std.Usize) :
+  Result (Array Std.U8 2304#usize)
+  := do
+  loop
+    (fun (buf1, i1) => hash.thash_values_loop2.body N blocks buf1 i1)
+    (buf, i)
+
+/-- [slhdsa::hash::thash_values]: loop body 3:
+    Source: 'src/hash.rs', lines 244:8-247:9
+    Visibility: public -/
+@[rust_loop_body]
+def hash.thash_values_loop3.body
+  (buf : Array Std.U8 2304#usize) (total : Std.Usize)
+  (st : Array Std.U64 8#usize) (off : Std.Usize) :
+  Result (ControlFlow ((Array Std.U64 8#usize) × Std.Usize) (Array Std.U64
+    8#usize))
+  := do
+  if off < total
+  then
+    let s ← lift (Array.to_slice buf)
+    let st1 ← sha512.compress st s off
+    let off1 ← off + 128#usize
+    ok (cont (st1, off1))
+  else ok (done st)
+
+/-- [slhdsa::hash::thash_values]: loop 3:
+    Source: 'src/hash.rs', lines 244:8-247:9
+    Visibility: public -/
+@[rust_loop]
+def hash.thash_values_loop3
+  (buf : Array Std.U8 2304#usize) (total : Std.Usize)
+  (st : Array Std.U64 8#usize) (off : Std.Usize) :
+  Result (Array Std.U64 8#usize)
+  := do
+  loop
+    (fun (st1, off1) => hash.thash_values_loop3.body buf total st1 off1)
+    (st, off)
+
+/-- [slhdsa::hash::thash_values]:
+    Source: 'src/hash.rs', lines 205:0-250:1
+    Visibility: public -/
+def hash.thash_values
+  {N : Std.Usize} (seed : hash.Seed N) (adrs : address.Adrs)
+  (blocks : Slice (Array Std.U8 64#usize)) :
+  Result (Array Std.U8 N)
+  := do
+  let i := Slice.len blocks
+  let i1 ← N * i
+  let mlen ← i1 + 22#usize
+  if N = 16#usize
+  then
+    let buf := Array.repeat 640#usize 0#u8
+    let (s, index_mut_back) ←
+      core.array.Array.index_mut (core.ops.index.IndexMutSlice
+        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) buf
+        { start := 0#usize, «end» := 22#usize }
+    let a ← address.Adrs.compress adrs
+    let s1 ← lift (Array.to_slice a)
+    let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
+    let buf1 := index_mut_back s2
+    let buf2 ← hash.thash_values_loop0 N blocks buf1 0#usize
+    let (s3, to_slice_mut_back) ← lift (Array.to_slice_mut buf2)
+    let (o, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U8)
+        s3 mlen
+    let (_, expect_back) ←
+      core.option.Option.expect_mut o (toStr
+        "padding byte fits in 640-byte buffer")
+    let i2 ← mlen + 72#usize
+    let i3 ← i2 / 64#usize
+    let total ← i3 * 64#usize
+    let i4 ← mlen + 64#usize
+    let bits ← hash.bit_len i4
+    let i5 ← Array.index_usize bits 0#usize
+    let o1 := expect_back 128#u8
+    let s4 := get_mut_back o1
+    let buf3 := to_slice_mut_back s4
+    let (s5, to_slice_mut_back1) ← lift (Array.to_slice_mut buf3)
+    let i6 ← total - 2#usize
+    let (o2, get_mut_back1) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U8)
+        s5 i6
+    let (_, expect_back1) ←
+      core.option.Option.expect_mut o2 (toStr
+        "bit-length high byte fits in 640-byte buffer")
+    let i7 ← Array.index_usize bits 1#usize
+    let o3 := expect_back1 i5
+    let s6 := get_mut_back1 o3
+    let buf4 := to_slice_mut_back1 s6
+    let (s7, to_slice_mut_back2) ← lift (Array.to_slice_mut buf4)
+    let i8 ← total - 1#usize
+    let (o4, get_mut_back2) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U8)
+        s7 i8
+    let (_, expect_back2) ←
+      core.option.Option.expect_mut o4 (toStr
+        "bit-length low byte fits in 640-byte buffer")
+    let o5 := expect_back2 i7
+    let s8 := get_mut_back2 o5
+    let a1 := to_slice_mut_back2 s8
+    let st ← hash.thash_values_loop1 a1 total seed.state 0#usize
+    hash.trunc N st
+  else
+    let buf := Array.repeat 2304#usize 0#u8
+    let (s, index_mut_back) ←
+      core.array.Array.index_mut (core.ops.index.IndexMutSlice
+        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) buf
+        { start := 0#usize, «end» := 22#usize }
+    let a ← address.Adrs.compress adrs
+    let s1 ← lift (Array.to_slice a)
+    let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
+    let buf1 := index_mut_back s2
+    let buf2 ← hash.thash_values_loop2 N blocks buf1 0#usize
+    let (s3, to_slice_mut_back) ← lift (Array.to_slice_mut buf2)
+    let (o, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U8)
+        s3 mlen
+    let (_, expect_back) ←
+      core.option.Option.expect_mut o (toStr
+        "padding byte fits in 2304-byte buffer")
+    let i2 ← mlen + 144#usize
+    let i3 ← i2 / 128#usize
+    let total ← i3 * 128#usize
+    let i4 ← mlen + 128#usize
+    let bits ← hash.bit_len i4
+    let i5 ← Array.index_usize bits 0#usize
+    let o1 := expect_back 128#u8
+    let s4 := get_mut_back o1
+    let buf3 := to_slice_mut_back s4
+    let (s5, to_slice_mut_back1) ← lift (Array.to_slice_mut buf3)
+    let i6 ← total - 2#usize
+    let (o2, get_mut_back1) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U8)
+        s5 i6
+    let (_, expect_back1) ←
+      core.option.Option.expect_mut o2 (toStr
+        "bit-length high byte fits in 2304-byte buffer")
+    let i7 ← Array.index_usize bits 1#usize
+    let o3 := expect_back1 i5
+    let s6 := get_mut_back1 o3
+    let buf4 := to_slice_mut_back1 s6
+    let (s7, to_slice_mut_back2) ← lift (Array.to_slice_mut buf4)
+    let i8 ← total - 1#usize
+    let (o4, get_mut_back2) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U8)
+        s7 i8
+    let (_, expect_back2) ←
+      core.option.Option.expect_mut o4 (toStr
+        "bit-length low byte fits in 2304-byte buffer")
+    let o5 := expect_back2 i7
+    let s8 := get_mut_back2 o5
+    let a1 := to_slice_mut_back2 s8
+    let st ← hash.thash_values_loop3 a1 total seed.state512 0#usize
+    hash.trunc512 N st
+
+/-- [slhdsa::address::WOTS_PK]
+    Source: 'src/address.rs', lines 5:0-5:27
+    Visibility: public -/
+@[global_simps, irreducible] def address.WOTS_PK : Std.U32 := 1#u32
+
+/-- [slhdsa::wots::wots_pk_from_sig]: loop body 0:
+    Source: 'src/wots.rs', lines 135:4-138:5
+    Visibility: public -/
+@[rust_loop_body]
+def wots.wots_pk_from_sig_loop.body
+  (N : Std.Usize) (sig : Slice Std.U8) (adrs : address.Adrs) (len : Std.Usize)
+  (blocks : Array (Array Std.U8 64#usize) 67#usize) (i : Std.Usize) :
+  Result (ControlFlow ((Array (Array Std.U8 64#usize) 67#usize) × Std.Usize)
+    (Array (Array Std.U8 64#usize) 67#usize))
+  := do
+  if i < len
+  then
+    let r ← core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from i
+    let i1 ←
+      core.result.Result.expect core.num.error.DebugTryFromIntError r (toStr
+        "a WOTS+ key has at most 67 chains")
+    let a ← address.Adrs.with_word2 adrs i1
+    let a1 ← util.block N sig i
+    let s ← lift (Array.to_slice a1)
+    let a2 ← hash.short_block a s
+    let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut blocks)
+    let (o, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice (Array
+        Std.U8 64#usize)) s1 i
+    let (_, expect_back) ←
+      core.option.Option.expect_mut o (toStr "i < len <= LEN_MAX")
+    let i2 ← i + 1#usize
+    let o1 := expect_back a2
+    let s2 := get_mut_back o1
+    let a3 := to_slice_mut_back s2
+    ok (cont (a3, i2))
+  else ok (done blocks)
+
+/-- [slhdsa::wots::wots_pk_from_sig]: loop 0:
+    Source: 'src/wots.rs', lines 135:4-138:5
+    Visibility: public -/
+@[rust_loop]
+def wots.wots_pk_from_sig_loop
+  (N : Std.Usize) (sig : Slice Std.U8) (adrs : address.Adrs) (len : Std.Usize)
+  (blocks : Array (Array Std.U8 64#usize) 67#usize) (i : Std.Usize) :
+  Result (Array (Array Std.U8 64#usize) 67#usize)
+  := do
+  loop
+    (fun (blocks1, i1) => wots.wots_pk_from_sig_loop.body N sig adrs len
+      blocks1 i1)
+    (blocks, i)
+
+/-- [slhdsa::wots::wots_pk_from_sig]:
+    Source: 'src/wots.rs', lines 122:0-142:1
+    Visibility: public -/
+def wots.wots_pk_from_sig
+  {N : Std.Usize} (sig : Slice Std.U8) (m : Array Std.U8 N)
+  (seed : hash.Seed N) (adrs : address.Adrs) :
+  Result (Array Std.U8 N)
+  := do
+  let i ← 2#usize * N
+  let len ← i + params.LEN2
+  let msg ← wots.wots_digits m
+  let a := Array.repeat 64#usize 0#u8
+  let blocks := Array.repeat 67#usize a
+  let blocks1 ← wots.wots_pk_from_sig_loop N sig adrs len blocks 0#usize
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut blocks1)
+  let (o, get_mut_back) ←
+    core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice (Array
+      Std.U8 64#usize)) s { start := 0#usize, «end» := len }
+  let (s1, expect_back) ←
+    core.option.Option.expect_mut o (toStr "len <= LEN_MAX")
+  let s2 := alloc.vec.Vec.deref msg
+  let _ ← params.W - 1#u32
+  let i1 ← lift (Std.U32.wrapping_sub params.W 1#u32)
+  let a1 := Array.repeat 67#usize i1
+  let s3 ← lift (Array.to_slice a1)
+  let s4 ← hash.chain_blocks N seed.state s1 s2 s3
+  let a2 ← address.Adrs.with_type adrs address.WOTS_PK
+  let pk_adrs ← address.Adrs.with_keypair a2 adrs.keypair
+  let o1 := expect_back s4
+  let s5 := get_mut_back o1
+  let blocks2 := to_slice_mut_back s5
+  let s6 ← lift (Array.to_slice blocks2)
+  let o2 ←
+    core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice (Array
+      Std.U8 64#usize)) s6 { start := 0#usize, «end» := len }
+  let s7 ← core.option.Option.expect o2 (toStr "len <= LEN_MAX")
+  hash.thash_values seed pk_adrs s7
+
+/-- [slhdsa::family::{impl slhdsa::family::Family<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}::wots_pk_from_sig]:
+    Source: 'src/family.rs', lines 171:4-173:5 -/
+def family.Sha2.Insts.SlhdsaFamilyFamilySeedN.wots_pk_from_sig
+  {N : Std.Usize} (sig : Slice Std.U8) (m : Array Std.U8 N)
+  (seed : hash.Seed N) (adrs : address.Adrs) :
+  Result (Array Std.U8 N)
+  := do
+  wots.wots_pk_from_sig sig m seed adrs
+
+/-- [slhdsa::wots::push_chain_value]:
+    Source: 'src/wots.rs', lines 111:0-113:1 -/
+def wots.push_chain_value
+  (N : Std.Usize) (sig : alloc.vec.Vec Std.U8)
+  (blocks : Slice (Array Std.U8 64#usize)) (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let o ←
+    core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice (Array Std.U8
+      64#usize)) blocks i
+  let a ← core.option.Option.expect o (toStr "i < len <= LEN_MAX")
+  let s ← lift (Array.to_slice a)
+  let i1 ← 22#usize + N
+  let o1 ←
+    core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) s
+      { start := 22#usize, «end» := i1 }
+  let s1 ← core.option.Option.expect o1 (toStr "22 + N <= 64")
+  alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig s1
+
+/-- [slhdsa::address::WOTS_PRF]
+    Source: 'src/address.rs', lines 9:0-9:28
+    Visibility: public -/
+@[global_simps, irreducible] def address.WOTS_PRF : Std.U32 := 5#u32
+
+/-- [slhdsa::wots::sk_blocks]: loop body 0:
+    Source: 'src/wots.rs', lines 50:4-53:5 -/
+@[rust_loop_body]
+def wots.sk_blocks_loop0.body
+  {N : Std.Usize} (sk_seed : Array Std.U8 N) (len : Std.Usize)
+  (sk_adrs : address.Adrs) (blocks : Array (Array Std.U8 64#usize) 67#usize)
+  (i : Std.Usize) :
+  Result (ControlFlow ((Array (Array Std.U8 64#usize) 67#usize) × Std.Usize)
+    (Array (Array Std.U8 64#usize) 67#usize))
+  := do
+  if i < len
+  then
+    let r ← core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from i
+    let i1 ←
+      core.result.Result.expect core.num.error.DebugTryFromIntError r (toStr
+        "a WOTS+ key has at most 67 chains")
+    let a ← address.Adrs.with_word2 sk_adrs i1
+    let s ← lift (Array.to_slice sk_seed)
+    let a1 ← hash.short_block a s
+    let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut blocks)
+    let (o, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice (Array
+        Std.U8 64#usize)) s1 i
+    let (_, expect_back) ←
+      core.option.Option.expect_mut o (toStr "i < len <= LEN_MAX")
+    let i2 ← i + 1#usize
+    let o1 := expect_back a1
+    let s2 := get_mut_back o1
+    let a2 := to_slice_mut_back s2
+    ok (cont (a2, i2))
+  else ok (done blocks)
+
+/-- [slhdsa::wots::sk_blocks]: loop 0:
+    Source: 'src/wots.rs', lines 50:4-53:5 -/
+@[rust_loop]
+def wots.sk_blocks_loop0
+  {N : Std.Usize} (sk_seed : Array Std.U8 N) (len : Std.Usize)
+  (sk_adrs : address.Adrs) (blocks : Array (Array Std.U8 64#usize) 67#usize)
+  (i : Std.Usize) :
+  Result (Array (Array Std.U8 64#usize) 67#usize)
+  := do
+  loop
+    (fun (blocks1, i1) => wots.sk_blocks_loop0.body sk_seed len sk_adrs blocks1
+      i1)
+    (blocks, i)
+
+/-- [slhdsa::wots::sk_blocks]: loop body 1:
+    Source: 'src/wots.rs', lines 57:4-60:5 -/
+@[rust_loop_body]
+def wots.sk_blocks_loop1.body
+  (len : Std.Usize) (typ : Std.U8)
+  (blocks : Array (Array Std.U8 64#usize) 67#usize) (i : Std.Usize) :
+  Result (ControlFlow ((Array (Array Std.U8 64#usize) 67#usize) × Std.Usize)
+    (Array (Array Std.U8 64#usize) 67#usize))
+  := do
+  if i < len
+  then
+    let (s, to_slice_mut_back) ← lift (Array.to_slice_mut blocks)
+    let (o, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice (Array
+        Std.U8 64#usize)) s i
+    let (a, expect_back) ←
+      core.option.Option.expect_mut o (toStr "i < len <= LEN_MAX")
+    let a1 ← Array.update a 9#usize typ
+    let i1 ← i + 1#usize
+    let o1 := expect_back a1
+    let s1 := get_mut_back o1
+    let a2 := to_slice_mut_back s1
+    ok (cont (a2, i1))
+  else ok (done blocks)
+
+/-- [slhdsa::wots::sk_blocks]: loop 1:
+    Source: 'src/wots.rs', lines 57:4-60:5 -/
+@[rust_loop]
+def wots.sk_blocks_loop1
+  (len : Std.Usize) (blocks : Array (Array Std.U8 64#usize) 67#usize)
+  (typ : Std.U8) (i : Std.Usize) :
+  Result (Array (Array Std.U8 64#usize) 67#usize)
+  := do
+  loop
+    (fun (blocks1, i1) => wots.sk_blocks_loop1.body len typ blocks1 i1)
+    (blocks, i)
+
+/-- [slhdsa::wots::sk_blocks]:
+    Source: 'src/wots.rs', lines 45:0-62:1 -/
+def wots.sk_blocks
+  {N : Std.Usize} (sk_seed : Array Std.U8 N) (seed : hash.Seed N)
+  (adrs : address.Adrs) :
+  Result (Array (Array Std.U8 64#usize) 67#usize)
+  := do
+  let i ← 2#usize * N
+  let len ← i + params.LEN2
+  let a ← address.Adrs.with_type adrs address.WOTS_PRF
+  let sk_adrs ← address.Adrs.with_keypair a adrs.keypair
+  let a1 := Array.repeat 64#usize 0#u8
+  let blocks := Array.repeat 67#usize a1
+  let blocks1 ← wots.sk_blocks_loop0 sk_seed len sk_adrs blocks 0#usize
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut blocks1)
+  let (o, get_mut_back) ←
+    core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice (Array
+      Std.U8 64#usize)) s { start := 0#usize, «end» := len }
+  let (s1, expect_back) ←
+    core.option.Option.expect_mut o (toStr "len <= LEN_MAX")
+  let a2 := Array.repeat 67#usize 0#u32
+  let s2 ← lift (Array.to_slice a2)
+  let a3 := Array.repeat 67#usize 1#u32
+  let s3 ← lift (Array.to_slice a3)
+  let s4 ← hash.chain_blocks N seed.state s1 s2 s3
+  let a4 ← lift (core.num.U32.to_be_bytes adrs.typ)
+  let typ ← Array.index_usize a4 3#usize
+  let o1 := expect_back s4
+  let s5 := get_mut_back o1
+  let a5 := to_slice_mut_back s5
+  wots.sk_blocks_loop1 len a5 typ 0#usize
+
+/-- [slhdsa::wots::wots_sign]: loop body 0:
+    Source: 'src/wots.rs', lines 99:4-102:5
+    Visibility: public -/
+@[rust_loop_body]
+def wots.wots_sign_loop.body
+  (N : Std.Usize) (len : Std.Usize)
+  (blocks : Array (Array Std.U8 64#usize) 67#usize)
+  (sig : alloc.vec.Vec Std.U8) (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec Std.U8) × Std.Usize) (alloc.vec.Vec
+    Std.U8))
+  := do
+  if i < len
+  then
+    let s ← lift (Array.to_slice blocks)
+    let sig1 ← wots.push_chain_value N sig s i
+    let i1 ← i + 1#usize
+    ok (cont (sig1, i1))
+  else ok (done sig)
+
+/-- [slhdsa::wots::wots_sign]: loop 0:
+    Source: 'src/wots.rs', lines 99:4-102:5
+    Visibility: public -/
+@[rust_loop]
+def wots.wots_sign_loop
+  (N : Std.Usize) (len : Std.Usize)
+  (blocks : Array (Array Std.U8 64#usize) 67#usize)
+  (sig : alloc.vec.Vec Std.U8) (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  loop
+    (fun (sig1, i1) => wots.wots_sign_loop.body N len blocks sig1 i1)
+    (sig, i)
+
+/-- [slhdsa::wots::wots_sign]:
+    Source: 'src/wots.rs', lines 88:0-104:1
+    Visibility: public -/
+def wots.wots_sign
+  {N : Std.Usize} (m : Array Std.U8 N) (sk_seed : Array Std.U8 N)
+  (seed : hash.Seed N) (adrs : address.Adrs) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let i ← 2#usize * N
+  let len ← i + params.LEN2
+  let msg ← wots.wots_digits m
+  let blocks ← wots.sk_blocks sk_seed seed adrs
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut blocks)
+  let (o, get_mut_back) ←
+    core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice (Array
+      Std.U8 64#usize)) s { start := 0#usize, «end» := len }
+  let (s1, expect_back) ←
+    core.option.Option.expect_mut o (toStr "len <= LEN_MAX")
+  let a := Array.repeat 67#usize 0#u32
+  let s2 ← lift (Array.to_slice a)
+  let s3 := alloc.vec.Vec.deref msg
+  let s4 ← hash.chain_blocks N seed.state s1 s2 s3
+  let o1 := expect_back s4
+  let s5 := get_mut_back o1
+  let a1 := to_slice_mut_back s5
+  wots.wots_sign_loop N len a1 (alloc.vec.Vec.new Std.U8) 0#usize
+
+/-- [slhdsa::family::{impl slhdsa::family::Family<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}::wots_sign]:
+    Source: 'src/family.rs', lines 166:4-168:5 -/
+def family.Sha2.Insts.SlhdsaFamilyFamilySeedN.wots_sign
+  {N : Std.Usize} (m : Array Std.U8 N) (sk_seed : Array Std.U8 N)
+  (seed : hash.Seed N) (adrs : address.Adrs) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  wots.wots_sign m sk_seed seed adrs
+
+/-- [slhdsa::wots::wots_pk_gen]:
+    Source: 'src/wots.rs', lines 70:0-80:1
+    Visibility: public -/
+def wots.wots_pk_gen
+  {N : Std.Usize} (sk_seed : Array Std.U8 N) (seed : hash.Seed N)
+  (adrs : address.Adrs) :
+  Result (Array Std.U8 N)
+  := do
+  let i ← 2#usize * N
+  let len ← i + params.LEN2
+  let blocks ← wots.sk_blocks sk_seed seed adrs
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut blocks)
+  let (o, get_mut_back) ←
+    core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice (Array
+      Std.U8 64#usize)) s { start := 0#usize, «end» := len }
+  let (s1, expect_back) ←
+    core.option.Option.expect_mut o (toStr "len <= LEN_MAX")
+  let a := Array.repeat 67#usize 0#u32
+  let s2 ← lift (Array.to_slice a)
+  let _ ← params.W - 1#u32
+  let i1 ← lift (Std.U32.wrapping_sub params.W 1#u32)
+  let a1 := Array.repeat 67#usize i1
+  let s3 ← lift (Array.to_slice a1)
+  let s4 ← hash.chain_blocks N seed.state s1 s2 s3
+  let a2 ← address.Adrs.with_type adrs address.WOTS_PK
+  let pk_adrs ← address.Adrs.with_keypair a2 adrs.keypair
+  let o1 := expect_back s4
+  let s5 := get_mut_back o1
+  let blocks1 := to_slice_mut_back s5
+  let s6 ← lift (Array.to_slice blocks1)
+  let o2 ←
+    core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice (Array
+      Std.U8 64#usize)) s6 { start := 0#usize, «end» := len }
+  let s7 ← core.option.Option.expect o2 (toStr "len <= LEN_MAX")
+  hash.thash_values seed pk_adrs s7
+
+/-- [slhdsa::family::{impl slhdsa::family::Family<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}::wots_pk_gen]:
+    Source: 'src/family.rs', lines 161:4-163:5 -/
+def family.Sha2.Insts.SlhdsaFamilyFamilySeedN.wots_pk_gen
+  {N : Std.Usize} (sk_seed : Array Std.U8 N) (seed : hash.Seed N)
+  (adrs : address.Adrs) :
+  Result (Array Std.U8 N)
+  := do
+  wots.wots_pk_gen sk_seed seed adrs
+
+/-- [slhdsa::family::{impl slhdsa::family::Family<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}::thash_pair]:
+    Source: 'src/family.rs', lines 156:4-158:5 -/
+def family.Sha2.Insts.SlhdsaFamilyFamilySeedN.thash_pair
+  {N : Std.Usize} (seed : hash.Seed N) (adrs : address.Adrs)
+  (left : Array Std.U8 N) (right : Array Std.U8 N) :
+  Result (Array Std.U8 N)
+  := do
+  hash.thash_pair seed adrs left right
+
+/-- [slhdsa::hash::seed_ctx]:
+    Source: 'src/hash.rs', lines 35:0-46:1
+    Visibility: public -/
+def hash.seed_ctx
+  {N : Std.Usize} (pk_seed : Array Std.U8 N) : Result (hash.Seed N) := do
+  let blk := Array.repeat 64#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut blk)
+  let (o, get_mut_back) ←
+    core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+      Std.U8) s { start := 0#usize, «end» := N }
+  let (s1, expect_back) ← core.option.Option.expect_mut o (toStr "N <= 64")
+  let s2 ← lift (Array.to_slice pk_seed)
+  let s3 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s1 s2
+  let o1 := expect_back s3
+  let s4 := get_mut_back o1
+  let blk1 := to_slice_mut_back s4
+  let s5 ← lift (Array.to_slice blk1)
+  let state ← sha256.compress sha256.H0 s5 0#usize
+  let state512 := Array.repeat 8#usize 0#u64
+  if N != 16#usize
+  then
+    let blk512 := Array.repeat 128#usize 0#u8
+    let (s6, to_slice_mut_back1) ← lift (Array.to_slice_mut blk512)
+    let (o2, get_mut_back1) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+        Std.U8) s6 { start := 0#usize, «end» := N }
+    let (s7, expect_back1) ←
+      core.option.Option.expect_mut o2 (toStr "N <= 128")
+    let s8 ← lift (Array.to_slice pk_seed)
+    let s9 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s7 s8
+    let o3 := expect_back1 s9
+    let s10 := get_mut_back1 o3
+    let blk5121 := to_slice_mut_back1 s10
+    let s11 ← lift (Array.to_slice blk5121)
+    let state5121 ← sha512.compress sha512.H0 s11 0#usize
+    ok { pk_seed, state, state512 := state5121 }
+  else ok { pk_seed, state, state512 }
+
+/-- [slhdsa::family::{impl slhdsa::family::Family<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}::seed_ctx]:
+    Source: 'src/family.rs', lines 151:4-153:5 -/
+def family.Sha2.Insts.SlhdsaFamilyFamilySeedN.seed_ctx
+  {N : Std.Usize} (pk_seed : Array Std.U8 N) : Result (hash.Seed N) := do
+  hash.seed_ctx pk_seed
+
+/-- Trait implementation: [slhdsa::family::{impl slhdsa::family::Family<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}]
+    Source: 'src/family.rs', lines 147:0-299:1 -/
+@[reducible]
+def family.Sha2.Insts.SlhdsaFamilyFamilySeedN (N : Std.Usize) : family.Family
+  family.Sha2 (hash.Seed N) N := {
+  seed_ctx := family.Sha2.Insts.SlhdsaFamilyFamilySeedN.seed_ctx
+  thash_pair := family.Sha2.Insts.SlhdsaFamilyFamilySeedN.thash_pair
+  wots_pk_gen := family.Sha2.Insts.SlhdsaFamilyFamilySeedN.wots_pk_gen
+  wots_sign := family.Sha2.Insts.SlhdsaFamilyFamilySeedN.wots_sign
+  wots_pk_from_sig :=
+    family.Sha2.Insts.SlhdsaFamilyFamilySeedN.wots_pk_from_sig
+  fors_sign := family.Sha2.Insts.SlhdsaFamilyFamilySeedN.fors_sign
+  fors_pk_from_sig :=
+    family.Sha2.Insts.SlhdsaFamilyFamilySeedN.fors_pk_from_sig
+  prf_msg := family.Sha2.Insts.SlhdsaFamilyFamilySeedN.prf_msg
+  h_msg := family.Sha2.Insts.SlhdsaFamilyFamilySeedN.h_msg
+}
+
+/-- [slhdsa::xmss::xmss_pk_from_sig]:
+    Source: 'src/xmss.rs', lines 162:0-171:1
+    Visibility: public -/
+def xmss.xmss_pk_from_sig
+  {N : Std.Usize} (p : params.Params) (idx : Std.U32) (sig : Slice Std.U8)
+  (m : Array Std.U8 N) (seed : hash.Seed N) (adrs : address.Adrs) :
+  Result (Array Std.U8 N)
+  := do
+  xmss.xmss_pk_from_sig_with (family.Sha2.Insts.SlhdsaFamilyFamilySeedN N) p
+    idx sig m seed adrs
+
+/-- [slhdsa::family::{impl slhdsa::family::XmssOps<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}::xmss_pk_from_sig]:
+    Source: 'src/family.rs', lines 519:4-528:5 -/
+def family.Sha2.Insts.SlhdsaFamilyXmssOpsSeedN.xmss_pk_from_sig
+  {N : Std.Usize} (p : params.Params) (idx : Std.U32) (sig : Slice Std.U8)
+  (m : Array Std.U8 N) (seed : hash.Seed N) (adrs : address.Adrs) :
+  Result (Array Std.U8 N)
+  := do
+  xmss.xmss_pk_from_sig p idx sig m seed adrs
+
+/-- [slhdsa::xmss::xmss_sign_with]: loop body 0:
+    Source: 'src/xmss.rs', lines 57:4-62:5 -/
+@[rust_loop_body]
+def xmss.xmss_sign_with_loop.body
+  {F : Type _} {Clause0_Clause0_Seed : Type _} {N : Std.Usize}
+  (familyXmssNodeInst : family.XmssNode F Clause0_Clause0_Seed N)
+  (p : params.Params) (sk_seed : Array Std.U8 N) (idx : Std.U32)
+  (seed : Clause0_Clause0_Seed) (adrs : address.Adrs)
+  (sig : alloc.vec.Vec Std.U8) (j : Std.U32) :
+  Result (ControlFlow ((alloc.vec.Vec Std.U8) × Std.U32) (alloc.vec.Vec
+    Std.U8))
+  := do
+  if j < p.hp
+  then
+    let i ← idx >>> j
+    let k ← lift (i ^^^ 1#u32)
+    let node ← familyXmssNodeInst.xmss_node sk_seed k j seed adrs
+    let s ← lift (Array.to_slice node)
+    let sig1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig s
+    let j1 ← j + 1#u32
+    ok (cont (sig1, j1))
+  else ok (done sig)
+
+/-- [slhdsa::xmss::xmss_sign_with]: loop 0:
+    Source: 'src/xmss.rs', lines 57:4-62:5 -/
+@[rust_loop]
+def xmss.xmss_sign_with_loop
+  {F : Type _} {Clause0_Clause0_Seed : Type _} {N : Std.Usize}
+  (familyXmssNodeInst : family.XmssNode F Clause0_Clause0_Seed N)
+  (p : params.Params) (sk_seed : Array Std.U8 N) (idx : Std.U32)
+  (seed : Clause0_Clause0_Seed) (adrs : address.Adrs)
+  (sig : alloc.vec.Vec Std.U8) (j : Std.U32) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  loop
+    (fun (sig1, j1) => xmss.xmss_sign_with_loop.body familyXmssNodeInst p
+      sk_seed idx seed adrs sig1 j1)
+    (sig, j)
+
+/-- [slhdsa::xmss::xmss_sign_with]:
+    Source: 'src/xmss.rs', lines 47:0-64:1 -/
+def xmss.xmss_sign_with
+  {F : Type _} {Clause0_Clause0_Seed : Type _} {N : Std.Usize}
+  (familyXmssNodeInst : family.XmssNode F Clause0_Clause0_Seed N)
+  (p : params.Params) (m : Array Std.U8 N) (sk_seed : Array Std.U8 N)
+  (idx : Std.U32) (seed : Clause0_Clause0_Seed) (adrs : address.Adrs) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let a ← address.Adrs.with_type adrs address.WOTS_HASH
+  let a1 ← address.Adrs.with_keypair a idx
+  let sig ← familyXmssNodeInst.FamilyInst.wots_sign m sk_seed seed a1
+  xmss.xmss_sign_with_loop familyXmssNodeInst p sk_seed idx seed adrs sig 0#u32
+
+/-- [slhdsa::xmss::xmss_node_with]:
+    Source: 'src/xmss.rs', lines 24:0-43:1 -/
+def xmss.xmss_node_with
+  {F : Type _} {Clause0_Seed : Type _} {N : Std.Usize} (familyFamilyInst :
+  family.Family F Clause0_Seed N) (sk_seed : Array Std.U8 N) (i : Std.U32)
+  (z : Std.U32) (seed : Clause0_Seed) (adrs : address.Adrs) :
+  Result (Array Std.U8 N)
+  := do
+  if z = 0#u32
+  then
+    let a ← address.Adrs.with_type adrs address.WOTS_HASH
+    let a1 ← address.Adrs.with_keypair a i
+    familyFamilyInst.wots_pk_gen sk_seed seed a1
+  else
+    let i1 ← 2#u32 * i
+    let i2 ← z - 1#u32
+    let lnode ← xmss.xmss_node_with familyFamilyInst sk_seed i1 i2 seed adrs
+    let i3 ← i1 + 1#u32
+    let rnode ← xmss.xmss_node_with familyFamilyInst sk_seed i3 i2 seed adrs
+    let a ← address.Adrs.with_type adrs address.TREE
+    let a1 ← address.Adrs.with_word2 a z
+    let a2 ← address.Adrs.with_word3 a1 i
+    xmss.hash2_with familyFamilyInst seed a2 lnode rnode
+partial_fixpoint
+
+/-- [slhdsa::xmss::xmss_node]:
+    Source: 'src/xmss.rs', lines 123:0-125:1
+    Visibility: public -/
+def xmss.xmss_node
+  {N : Std.Usize} (sk_seed : Array Std.U8 N) (i : Std.U32) (z : Std.U32)
+  (seed : hash.Seed N) (adrs : address.Adrs) :
+  Result (Array Std.U8 N)
+  := do
+  xmss.xmss_node_with (family.Sha2.Insts.SlhdsaFamilyFamilySeedN N) sk_seed i z
+    seed adrs
+
+/-- [slhdsa::family::{impl slhdsa::family::XmssNode<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}::xmss_node]:
+    Source: 'src/family.rs', lines 465:4-467:5 -/
+def family.Sha2.Insts.SlhdsaFamilyXmssNodeSeedN.xmss_node
+  {N : Std.Usize} (sk_seed : Array Std.U8 N) (i : Std.U32) (z : Std.U32)
+  (seed : hash.Seed N) (adrs : address.Adrs) :
+  Result (Array Std.U8 N)
+  := do
+  xmss.xmss_node sk_seed i z seed adrs
+
+/-- Trait implementation: [slhdsa::family::{impl slhdsa::family::XmssNode<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}]
+    Source: 'src/family.rs', lines 463:0-468:1 -/
+@[reducible]
+def family.Sha2.Insts.SlhdsaFamilyXmssNodeSeedN (N : Std.Usize) :
+  family.XmssNode family.Sha2 (hash.Seed N) N := {
+  FamilyInst := family.Sha2.Insts.SlhdsaFamilyFamilySeedN N
+  xmss_node := family.Sha2.Insts.SlhdsaFamilyXmssNodeSeedN.xmss_node
+}
+
+/-- [slhdsa::xmss::xmss_sign]:
+    Source: 'src/xmss.rs', lines 129:0-138:1
+    Visibility: public -/
+def xmss.xmss_sign
+  {N : Std.Usize} (p : params.Params) (m : Array Std.U8 N)
+  (sk_seed : Array Std.U8 N) (idx : Std.U32) (seed : hash.Seed N)
+  (adrs : address.Adrs) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  xmss.xmss_sign_with (family.Sha2.Insts.SlhdsaFamilyXmssNodeSeedN N) p m
+    sk_seed idx seed adrs
+
+/-- [slhdsa::family::{impl slhdsa::family::XmssOps<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}::xmss_sign]:
+    Source: 'src/family.rs', lines 507:4-516:5 -/
+def family.Sha2.Insts.SlhdsaFamilyXmssOpsSeedN.xmss_sign
+  {N : Std.Usize} (p : params.Params) (m : Array Std.U8 N)
+  (sk_seed : Array Std.U8 N) (idx : Std.U32) (seed : hash.Seed N)
+  (adrs : address.Adrs) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  xmss.xmss_sign p m sk_seed idx seed adrs
+
+/-- Trait implementation: [slhdsa::family::{impl slhdsa::family::XmssOps<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}]
+    Source: 'src/family.rs', lines 503:0-529:1 -/
+@[reducible]
+def family.Sha2.Insts.SlhdsaFamilyXmssOpsSeedN (N : Std.Usize) : family.XmssOps
+  family.Sha2 (hash.Seed N) N := {
+  xmss_sign := family.Sha2.Insts.SlhdsaFamilyXmssOpsSeedN.xmss_sign
+  xmss_pk_from_sig :=
+    family.Sha2.Insts.SlhdsaFamilyXmssOpsSeedN.xmss_pk_from_sig
+}
+
+/-- [slhdsa::ht::ht_verify]:
+    Source: 'src/ht.rs', lines 122:0-132:1
+    Visibility: public -/
+def ht.ht_verify
+  {N : Std.Usize} (p : params.Params) (m : Array Std.U8 N) (sig : Slice Std.U8)
+  (seed : hash.Seed N) (idx_tree : Std.U64) (idx_leaf : Std.U32)
+  (pk_root : Array Std.U8 N) :
+  Result Bool
+  := do
+  ht.ht_verify_with (family.Sha2.Insts.SlhdsaFamilyXmssOpsSeedN N) p m sig seed
+    idx_tree idx_leaf pk_root
+
+/-- [slhdsa::family::{impl slhdsa::family::HtOps<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}::ht_verify]:
+    Source: 'src/family.rs', lines 597:4-607:5 -/
+def family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN.ht_verify
+  {N : Std.Usize} (p : params.Params) (m : Array Std.U8 N) (sig : Slice Std.U8)
+  (seed : hash.Seed N) (idx_tree : Std.U64) (idx_leaf : Std.U32)
+  (pk_root : Array Std.U8 N) :
+  Result Bool
+  := do
+  ht.ht_verify p m sig seed idx_tree idx_leaf pk_root
+
+/-- [slhdsa::ht::next_message_with]:
+    Source: 'src/ht.rs', lines 43:0-57:1 -/
+def ht.next_message_with
+  {F : Type _} {Clause0_Seed : Type _} {N : Std.Usize} (familyXmssOpsInst :
+  family.XmssOps F Clause0_Seed N) (p : params.Params) (j : Std.U32)
+  (leaf : Std.U32) (sig : Slice Std.U8) (message : Array Std.U8 N)
+  (seed : Clause0_Seed) (adrs : address.Adrs) :
+  Result (Array Std.U8 N)
+  := do
+  let i ← j + 1#u32
+  if i < p.d
+  then familyXmssOpsInst.xmss_pk_from_sig p leaf sig message seed adrs
+  else ok message
+
+/-- [slhdsa::ht::ht_sign_with]: loop body 0:
+    Source: 'src/ht.rs', lines 30:4-38:5 -/
+@[rust_loop_body]
+def ht.ht_sign_with_loop.body
+  {F : Type _} {Clause0_Seed : Type _} {N : Std.Usize} (familyXmssOpsInst :
+  family.XmssOps F Clause0_Seed N) (p : params.Params)
+  (sk_seed : Array Std.U8 N) (seed : Clause0_Seed) (sig : alloc.vec.Vec Std.U8)
+  (root : Array Std.U8 N) (tree : Std.U64) (leaf : Std.U32) (j : Std.U32) :
+  Result (ControlFlow ((alloc.vec.Vec Std.U8) × (Array Std.U8 N) × Std.U64 ×
+    Std.U32 × Std.U32) (alloc.vec.Vec Std.U8))
+  := do
+  if j < p.d
+  then
+    let a ← address.Adrs.new
+    let a1 ← address.Adrs.with_layer a j
+    let adrs ← address.Adrs.with_tree a1 tree
+    let s ← familyXmssOpsInst.xmss_sign p root sk_seed leaf seed adrs
+    let s1 := alloc.vec.Vec.deref s
+    let root1 ←
+      ht.next_message_with familyXmssOpsInst p j leaf s1 root seed adrs
+    let s2 := alloc.vec.Vec.deref s
+    let sig1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig s2
+    let i ← 1#u64 <<< p.hp
+    let i1 ← i - 1#u64
+    let i2 ← lift (tree &&& i1)
+    let r ← core.convert.num.TryFromU32U64.try_from i2
+    let leaf1 ←
+      core.result.Result.expect core.num.error.DebugTryFromIntError r (toStr
+        "the leaf index is below 2^hp <= 2^9")
+    let tree1 ← tree >>> p.hp
+    let j1 ← j + 1#u32
+    ok (cont (sig1, root1, tree1, leaf1, j1))
+  else ok (done sig)
+
+/-- [slhdsa::ht::ht_sign_with]: loop 0:
+    Source: 'src/ht.rs', lines 30:4-38:5 -/
+@[rust_loop]
+def ht.ht_sign_with_loop
+  {F : Type _} {Clause0_Seed : Type _} {N : Std.Usize} (familyXmssOpsInst :
+  family.XmssOps F Clause0_Seed N) (p : params.Params)
+  (sk_seed : Array Std.U8 N) (seed : Clause0_Seed) (sig : alloc.vec.Vec Std.U8)
+  (root : Array Std.U8 N) (tree : Std.U64) (leaf : Std.U32) (j : Std.U32) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  loop
+    (fun (sig1, root1, tree1, leaf1, j1) => ht.ht_sign_with_loop.body
+      familyXmssOpsInst p sk_seed seed sig1 root1 tree1 leaf1 j1)
+    (sig, root, tree, leaf, j)
+
+/-- [slhdsa::ht::ht_sign_with]:
+    Source: 'src/ht.rs', lines 17:0-40:1 -/
+@[reducible]
+def ht.ht_sign_with
+  {F : Type _} {Clause0_Seed : Type _} {N : Std.Usize} (familyXmssOpsInst :
+  family.XmssOps F Clause0_Seed N) (p : params.Params) (m : Array Std.U8 N)
+  (sk_seed : Array Std.U8 N) (seed : Clause0_Seed) (idx_tree : Std.U64)
+  (idx_leaf : Std.U32) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  ht.ht_sign_with_loop familyXmssOpsInst p sk_seed seed (alloc.vec.Vec.new
+    Std.U8) m idx_tree idx_leaf 0#u32
+
+/-- [slhdsa::ht::ht_sign]:
+    Source: 'src/ht.rs', lines 103:0-112:1
+    Visibility: public -/
+def ht.ht_sign
+  {N : Std.Usize} (p : params.Params) (m : Array Std.U8 N)
+  (sk_seed : Array Std.U8 N) (seed : hash.Seed N) (idx_tree : Std.U64)
+  (idx_leaf : Std.U32) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  ht.ht_sign_with (family.Sha2.Insts.SlhdsaFamilyXmssOpsSeedN N) p m sk_seed
+    seed idx_tree idx_leaf
+
+/-- [slhdsa::family::{impl slhdsa::family::HtOps<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}::ht_sign]:
+    Source: 'src/family.rs', lines 585:4-594:5 -/
+def family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN.ht_sign
+  {N : Std.Usize} (p : params.Params) (m : Array Std.U8 N)
+  (sk_seed : Array Std.U8 N) (seed : hash.Seed N) (idx_tree : Std.U64)
+  (idx_leaf : Std.U32) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  ht.ht_sign p m sk_seed seed idx_tree idx_leaf
+
+/-- Trait implementation: [slhdsa::family::{impl slhdsa::family::HtOps<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}]
+    Source: 'src/family.rs', lines 583:0-608:1 -/
+@[reducible]
+def family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN (N : Std.Usize) : family.HtOps
+  family.Sha2 (hash.Seed N) N := {
+  FamilyInst := family.Sha2.Insts.SlhdsaFamilyFamilySeedN N
+  ht_sign := family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN.ht_sign
+  ht_verify := family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN.ht_verify
+}
+
+/-- [slhdsa::slh::slh_verify_internal]:
+    Source: 'src/slh.rs', lines 234:0-236:1
+    Visibility: public -/
+def slh.slh_verify_internal
+  (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
+  (pk : Slice Std.U8) :
+  Result Bool
+  := do
+  slh.slh_verify_internal_with (family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN N) p m
+    sig pk
+
+/-- [slhdsa::family::{impl slhdsa::family::SlhInternalOps<N> for slhdsa::family::Sha2}::slh_verify_internal]:
+    Source: 'src/family.rs', lines 696:4-698:5 -/
+def family.Sha2.Insts.SlhdsaFamilySlhInternalOps.slh_verify_internal
+  (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
+  (pk : Slice Std.U8) :
+  Result Bool
+  := do
+  slh.slh_verify_internal N p m sig pk
+
+/-- [slhdsa::slh::slh_sign_internal_with]:
+    Source: 'src/slh.rs', lines 117:0-130:1 -/
+def slh.slh_sign_internal_with
+  {F : Type _} {Clause0_Clause0_Seed : Type _} {N : Std.Usize} (familyHtOpsInst
+  : family.HtOps F Clause0_Clause0_Seed N) (p : params.Params)
+  (m : Slice Std.U8) (sk : Slice Std.U8) (addrnd : Array Std.U8 N) :
   Result (alloc.vec.Vec Std.U8)
   := do
   let sk_seed ← util.block N sk 0#usize
   let sk_prf ← util.block N sk 1#usize
   let pk_seed ← util.block N sk 2#usize
   let pk_root ← util.block N sk 3#usize
-  let r ← hash.prf_msg sk_prf addrnd m
-  let digest ← hash.h_msg p r pk_seed pk_root m
+  let r ← familyHtOpsInst.FamilyInst.prf_msg sk_prf addrnd m
+  let digest ← familyHtOpsInst.FamilyInst.h_msg p r pk_seed pk_root m
   let s := alloc.vec.Vec.deref digest
   let idx_tree ← slh.digest_tree p s
   let s1 := alloc.vec.Vec.deref digest
@@ -3821,15 +4946,16 @@ def slh.slh_sign_internal
   let a1 ← address.Adrs.with_tree a idx_tree
   let a2 ← address.Adrs.with_type a1 address.FORS_TREE
   let adrs ← address.Adrs.with_keypair a2 idx_leaf
-  let seed ← hash.seed_ctx pk_seed
+  let seed ← familyHtOpsInst.FamilyInst.seed_ctx pk_seed
   let i ← params.Params.md_bytes p
   let md ←
     alloc.vec.Vec.index (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)
       digest { start := 0#usize, «end» := i }
-  let sig_fors ← fors.fors_sign p md sk_seed seed adrs
+  let sig_fors ← familyHtOpsInst.FamilyInst.fors_sign p md sk_seed seed adrs
   let s2 := alloc.vec.Vec.deref sig_fors
-  let pk_fors ← fors.fors_pk_from_sig p s2 md seed adrs
-  let sig_ht ← ht.ht_sign p pk_fors sk_seed seed idx_tree idx_leaf
+  let pk_fors ← familyHtOpsInst.FamilyInst.fors_pk_from_sig p s2 md seed adrs
+  let sig_ht ←
+    familyHtOpsInst.ht_sign p pk_fors sk_seed seed idx_tree idx_leaf
   let s3 ← lift (Array.to_slice r)
   let sig ←
     alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
@@ -3839,42 +4965,70 @@ def slh.slh_sign_internal
   let s5 := alloc.vec.Vec.deref sig_ht
   alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig1 s5
 
-/-- [slhdsa::adapter::sign_into]:
-    Source: 'src/adapter.rs', lines 51:0-76:1
+/-- [slhdsa::slh::slh_sign_internal]:
+    Source: 'src/slh.rs', lines 228:0-230:1
     Visibility: public -/
-def adapter.sign_into
-  (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (ctx : Slice Std.U8)
-  (sk : Slice Std.U8) (has_addrnd : Bool) (addrnd : Slice Std.U8)
-  (sig : Slice Std.U8) :
-  Result (Bool × (Slice Std.U8))
+def slh.slh_sign_internal
+  {N : Std.Usize} (p : params.Params) (m : Slice Std.U8) (sk : Slice Std.U8)
+  (addrnd : Array Std.U8 N) :
+  Result (alloc.vec.Vec Std.U8)
   := do
-  let i := Slice.len ctx
-  if i > 255#usize
-  then ok (false, sig)
-  else
-    let rand ← adapter.randomizer N sk has_addrnd addrnd
-    let mp ← slh.with_context m ctx
-    let s := alloc.vec.Vec.deref mp
-    let s1 ← slh.slh_sign_internal p s sk rand
-    let s2 := alloc.vec.Vec.deref s1
-    let sig1 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 sig s2
-    ok (true, sig1)
+  slh.slh_sign_internal_with (family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN N) p m
+    sk addrnd
 
-/-- [slhdsa::adapter::sign_internal_into]:
-    Source: 'src/adapter.rs', lines 80:0-91:1
+/-- [slhdsa::family::{impl slhdsa::family::SlhInternalOps<N> for slhdsa::family::Sha2}::slh_sign_internal]:
+    Source: 'src/family.rs', lines 691:4-693:5 -/
+def family.Sha2.Insts.SlhdsaFamilySlhInternalOps.slh_sign_internal
+  {N : Std.Usize} (p : params.Params) (m : Slice Std.U8) (sk : Slice Std.U8)
+  (addrnd : Array Std.U8 N) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  slh.slh_sign_internal p m sk addrnd
+
+/-- [slhdsa::util::set_block]:
+    Source: 'src/util.rs', lines 27:0-32:1
     Visibility: public -/
-def adapter.sign_internal_into
-  (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sk : Slice Std.U8)
-  (has_addrnd : Bool) (addrnd : Slice Std.U8) (sig : Slice Std.U8) :
+def util.set_block
+  {N : Std.Usize} (dst : Slice Std.U8) (i : Std.Usize) (src : Array Std.U8 N) :
   Result (Slice Std.U8)
   := do
-  let rand ← adapter.randomizer N sk has_addrnd addrnd
-  let s ← slh.slh_sign_internal p m sk rand
-  let s1 := alloc.vec.Vec.deref s
-  core.slice.Slice.copy_from_slice core.marker.CopyU8 sig s1
+  let lo ← i * N
+  let i1 ← lo + N
+  let (o, get_mut_back) ←
+    core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+      Std.U8) dst { start := lo, «end» := i1 }
+  let (s, expect_back) ←
+    core.option.Option.expect_mut o (toStr "block index is in bounds")
+  let s1 ← lift (Array.to_slice src)
+  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
+  let o1 := expect_back s2
+  ok (get_mut_back o1)
+
+/-- [slhdsa::slh::slh_keygen_internal_with]:
+    Source: 'src/slh.rs', lines 22:0-43:1 -/
+def slh.slh_keygen_internal_with
+  {F : Type _} {Clause0_Clause0_Seed : Type _} {N : Std.Usize}
+  (familyXmssNodeInst : family.XmssNode F Clause0_Clause0_Seed N)
+  (p : params.Params) (sk_seed : Array Std.U8 N) (sk_prf : Array Std.U8 N)
+  (pk_seed : Array Std.U8 N) (sk : Slice Std.U8) (pk : Slice Std.U8) :
+  Result ((Slice Std.U8) × (Slice Std.U8))
+  := do
+  let a ← address.Adrs.new
+  let o ← lift (U32.checked_sub p.d 1#u32)
+  let i ← core.option.Option.expect o (toStr "FIPS 205 sets have d >= 1")
+  let adrs ← address.Adrs.with_layer a i
+  let seed ← familyXmssNodeInst.FamilyInst.seed_ctx pk_seed
+  let pk_root ← familyXmssNodeInst.xmss_node sk_seed 0#u32 p.hp seed adrs
+  let sk1 ← util.set_block sk 0#usize sk_seed
+  let sk2 ← util.set_block sk1 1#usize sk_prf
+  let sk3 ← util.set_block sk2 2#usize pk_seed
+  let sk4 ← util.set_block sk3 3#usize pk_root
+  let pk1 ← util.set_block pk 0#usize pk_seed
+  let pk2 ← util.set_block pk1 1#usize pk_root
+  ok (sk4, pk2)
 
 /-- [slhdsa::slh::slh_keygen_internal]:
-    Source: 'src/slh.rs', lines 22:0-43:1
+    Source: 'src/slh.rs', lines 213:0-222:1
     Visibility: public -/
 def slh.slh_keygen_internal
   {N : Std.Usize} (p : params.Params) (sk_seed : Array Std.U8 N)
@@ -3882,77 +5036,128 @@ def slh.slh_keygen_internal
   (pk : Slice Std.U8) :
   Result ((Slice Std.U8) × (Slice Std.U8))
   := do
-  let a ← address.Adrs.new
-  let i ← p.d - 1#u32
-  let adrs ← address.Adrs.with_layer a i
-  let seed ← hash.seed_ctx pk_seed
-  let pk_root ← xmss.xmss_node sk_seed 0#u32 p.hp seed adrs
-  let (s, index_mut_back) ←
-    core.slice.index.Slice.index_mut
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) sk
-      { start := 0#usize, «end» := N }
-  let s1 ← lift (Array.to_slice sk_seed)
-  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
-  let sk1 := index_mut_back s2
-  let i1 ← 2#usize * N
-  let (s3, index_mut_back1) ←
-    core.slice.index.Slice.index_mut
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) sk1
-      { start := N, «end» := i1 }
-  let s4 ← lift (Array.to_slice sk_prf)
-  let s5 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s3 s4
-  let sk2 := index_mut_back1 s5
-  let i2 ← 3#usize * N
-  let (s6, index_mut_back2) ←
-    core.slice.index.Slice.index_mut
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) sk2
-      { start := i1, «end» := i2 }
-  let s7 ← lift (Array.to_slice pk_seed)
-  let s8 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s6 s7
-  let sk3 := index_mut_back2 s8
-  let i3 ← 4#usize * N
-  let (s9, index_mut_back3) ←
-    core.slice.index.Slice.index_mut
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) sk3
-      { start := i2, «end» := i3 }
-  let s10 ← lift (Array.to_slice pk_root)
-  let s11 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s9 s10
-  let (s12, index_mut_back4) ←
-    core.slice.index.Slice.index_mut
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) pk
-      { start := 0#usize, «end» := N }
-  let s13 ← lift (Array.to_slice pk_seed)
-  let s14 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s12 s13
-  let pk1 := index_mut_back4 s14
-  let (s15, index_mut_back5) ←
-    core.slice.index.Slice.index_mut
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) pk1
-      { start := N, «end» := i1 }
-  let s16 ← lift (Array.to_slice pk_root)
-  let s17 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s15 s16
-  let sk4 := index_mut_back3 s11
-  let pk2 := index_mut_back5 s17
-  ok (sk4, pk2)
+  slh.slh_keygen_internal_with (family.Sha2.Insts.SlhdsaFamilyXmssNodeSeedN N)
+    p sk_seed sk_prf pk_seed sk pk
+
+/-- [slhdsa::family::{impl slhdsa::family::SlhInternalOps<N> for slhdsa::family::Sha2}::slh_keygen_internal]:
+    Source: 'src/family.rs', lines 679:4-688:5 -/
+def family.Sha2.Insts.SlhdsaFamilySlhInternalOps.slh_keygen_internal
+  {N : Std.Usize} (p : params.Params) (sk_seed : Array Std.U8 N)
+  (sk_prf : Array Std.U8 N) (pk_seed : Array Std.U8 N) (sk : Slice Std.U8)
+  (pk : Slice Std.U8) :
+  Result ((Slice Std.U8) × (Slice Std.U8))
+  := do
+  slh.slh_keygen_internal p sk_seed sk_prf pk_seed sk pk
+
+/-- Trait implementation: [slhdsa::family::{impl slhdsa::family::SlhInternalOps<N> for slhdsa::family::Sha2}]
+    Source: 'src/family.rs', lines 677:0-731:1 -/
+@[reducible]
+def family.Sha2.Insts.SlhdsaFamilySlhInternalOps (N : Std.Usize) :
+  family.SlhInternalOps family.Sha2 N := {
+  slh_keygen_internal :=
+    family.Sha2.Insts.SlhdsaFamilySlhInternalOps.slh_keygen_internal
+  slh_sign_internal :=
+    family.Sha2.Insts.SlhdsaFamilySlhInternalOps.slh_sign_internal
+  slh_verify_internal :=
+    family.Sha2.Insts.SlhdsaFamilySlhInternalOps.slh_verify_internal N
+}
+
+/-- [slhdsa::slh::slh_verify]:
+    Source: 'src/slh.rs', lines 247:0-249:1
+    Visibility: public -/
+def slh.slh_verify
+  (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
+  (ctx : Slice Std.U8) (pk : Slice Std.U8) :
+  Result Bool
+  := do
+  slh.slh_verify_with (family.Sha2.Insts.SlhdsaFamilySlhInternalOps N) p m sig
+    ctx pk
+
+/-- [slhdsa::family::{impl slhdsa::family::SlhPublicOps<N> for slhdsa::family::Sha2}::slh_verify]:
+    Source: 'src/family.rs', lines 808:4-810:5 -/
+def family.Sha2.Insts.SlhdsaFamilySlhPublicOps.slh_verify
+  (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
+  (ctx : Slice Std.U8) (pk : Slice Std.U8) :
+  Result Bool
+  := do
+  slh.slh_verify N p m sig ctx pk
+
+/-- Trait implementation: [slhdsa::family::{impl slhdsa::family::SlhPublicOps<N> for slhdsa::family::Sha2}]
+    Source: 'src/family.rs', lines 806:0-834:1 -/
+@[reducible]
+def family.Sha2.Insts.SlhdsaFamilySlhPublicOps (N : Std.Usize) :
+  family.SlhPublicOps family.Sha2 N := {
+  SlhInternalOpsInst := family.Sha2.Insts.SlhdsaFamilySlhInternalOps N
+  slh_verify := family.Sha2.Insts.SlhdsaFamilySlhPublicOps.slh_verify N
+}
+
+/-- [slhdsa::adapter::sign_into]:
+    Source: 'src/adapter.rs', lines 222:0-232:1
+    Visibility: public -/
+def adapter.sign_into
+  (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (ctx : Slice Std.U8)
+  (sk : Slice Std.U8) (has_addrnd : Bool) (addrnd : Slice Std.U8)
+  (sig : Slice Std.U8) :
+  Result (Bool × (Slice Std.U8))
+  := do
+  adapter.sign_into_with (family.Sha2.Insts.SlhdsaFamilySlhPublicOps N) p m ctx
+    sk has_addrnd addrnd sig
+
+/-- [slhdsa::adapter::sign_internal_into]:
+    Source: 'src/adapter.rs', lines 242:0-251:1
+    Visibility: public -/
+def adapter.sign_internal_into
+  (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sk : Slice Std.U8)
+  (has_addrnd : Bool) (addrnd : Slice Std.U8) (sig : Slice Std.U8) :
+  Result (Bool × (Slice Std.U8))
+  := do
+  adapter.sign_internal_into_with (family.Sha2.Insts.SlhdsaFamilySlhInternalOps
+    N) p m sk has_addrnd addrnd sig
+
+/-- [slhdsa::adapter::verify_internal]:
+    Source: 'src/adapter.rs', lines 260:0-262:1
+    Visibility: public -/
+def adapter.verify_internal
+  (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
+  (pk : Slice Std.U8) :
+  Result Bool
+  := do
+  adapter.verify_internal_with (family.Sha2.Insts.SlhdsaFamilySlhInternalOps N)
+    p m sig pk
+
+/-- [slhdsa::adapter::keygen_into]:
+    Source: 'src/adapter.rs', lines 269:0-271:1
+    Visibility: public -/
+def adapter.keygen_into
+  (N : Std.Usize) (p : params.Params) (seeds : Slice Std.U8)
+  (sk : Slice Std.U8) (pk : Slice Std.U8) :
+  Result (Bool × (Slice Std.U8) × (Slice Std.U8))
+  := do
+  adapter.keygen_into_with (family.Sha2.Insts.SlhdsaFamilySlhInternalOps N) p
+    seeds sk pk
 
 /-- [slhdsa::adapter::keygen_seeds]:
-    Source: 'src/adapter.rs', lines 96:0-109:1
+    Source: 'src/adapter.rs', lines 278:0-287:1
     Visibility: public -/
 def adapter.keygen_seeds
   (N : Std.Usize) (p : params.Params) (sk_seed : Slice Std.U8)
   (sk_prf : Slice Std.U8) (pk_seed : Slice Std.U8) (sk : Slice Std.U8)
   (pk : Slice Std.U8) :
-  Result ((Slice Std.U8) × (Slice Std.U8))
+  Result (Bool × (Slice Std.U8) × (Slice Std.U8))
   := do
-  let i := Slice.len sk_seed
-  massert (i = N)
-  let i1 := Slice.len sk_prf
-  massert (i1 = N)
-  let i2 := Slice.len pk_seed
-  massert (i2 = N)
-  let a ← util.block N sk_seed 0#usize
-  let b ← util.block N sk_prf 0#usize
-  let c ← util.block N pk_seed 0#usize
-  slh.slh_keygen_internal p a b c sk pk
+  adapter.keygen_seeds_with (family.Sha2.Insts.SlhdsaFamilySlhInternalOps N) p
+    sk_seed sk_prf pk_seed sk pk
+
+/-- [slhdsa::adapter::verify]:
+    Source: 'src/adapter.rs', lines 292:0-294:1
+    Visibility: public -/
+def adapter.verify
+  (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
+  (ctx : Slice Std.U8) (pk : Slice Std.U8) :
+  Result Bool
+  := do
+  adapter.verify_with (family.Sha2.Insts.SlhdsaFamilySlhPublicOps N) p m sig
+    ctx pk
 
 /-- [slhdsa::encoding::secret_key_from]:
     Source: 'src/encoding.rs', lines 20:0-26:1
@@ -3970,7 +5175,7 @@ def encoding.secret_key_from
     ok (true, sk1)
 
 /-- [slhdsa::api::public_key]:
-    Source: 'src/api.rs', lines 34:0-36:1
+    Source: 'src/api.rs', lines 38:0-40:1
     Visibility: public -/
 def api.public_key
   (N : Std.Usize) (sk : Slice Std.U8) (pk : Slice Std.U8) :
@@ -3978,65 +5183,73 @@ def api.public_key
   := do
   let i ← 2#usize * N
   let i1 ← 4#usize * N
-  let s ←
-    core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
-      Std.U8) sk { start := i, «end» := i1 }
+  let o ←
+    core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) sk
+      { start := i, «end» := i1 }
+  let s ← core.option.Option.expect o (toStr "sk holds 4*N bytes")
   core.slice.Slice.copy_from_slice core.marker.CopyU8 pk s
 
 /-- [slhdsa::adapter::signing_key_from]:
-    Source: 'src/adapter.rs', lines 114:0-120:1
+    Source: 'src/adapter.rs', lines 303:0-309:1
     Visibility: public -/
 def adapter.signing_key_from
   (N : Std.Usize) (bytes : Slice Std.U8) (sk : Slice Std.U8)
   (pk : Slice Std.U8) :
   Result (Bool × (Slice Std.U8) × (Slice Std.U8))
   := do
-  let (b, sk1) ← encoding.secret_key_from bytes sk
-  if b
-  then let pk1 ← api.public_key N sk1 pk
-       ok (true, sk1, pk1)
-  else ok (false, sk1, pk)
+  let i := Slice.len sk
+  let i1 ← 4#usize * N
+  if i != i1
+  then ok (false, sk, pk)
+  else
+    let i2 := Slice.len pk
+    let i3 ← 2#usize * N
+    if i2 != i3
+    then ok (false, sk, pk)
+    else
+      let (b, sk1) ← encoding.secret_key_from bytes sk
+      if b
+      then let pk1 ← api.public_key N sk1 pk
+           ok (true, sk1, pk1)
+      else ok (false, sk1, pk)
 
-/-- [slhdsa::params::{slhdsa::params::Params}::fors_sig_bytes]:
-    Source: 'src/params.rs', lines 85:4-87:5
+/-- [slhdsa::adapter::signing_key_from_checked]:
+    Source: 'src/adapter.rs', lines 322:0-324:1
     Visibility: public -/
-def params.Params.fors_sig_bytes
-  (self : params.Params) : Result Std.Usize := do
-  let i ← 1#u32 + self.a
-  let i1 ← self.k * i
-  let i2 ← lift (UScalar.cast .Usize i1)
-  i2 * self.n
+def adapter.signing_key_from_checked
+  (N : Std.Usize) (p : params.Params) (bytes : Slice Std.U8)
+  (sk : Slice Std.U8) (pk : Slice Std.U8) :
+  Result (Bool × (Slice Std.U8) × (Slice Std.U8))
+  := do
+  adapter.signing_key_from_checked_with
+    (family.Sha2.Insts.SlhdsaFamilySlhInternalOps N) p bytes sk pk
 
-/-- [slhdsa::params::{slhdsa::params::Params}::len]:
-    Source: 'src/params.rs', lines 55:4-57:5
+/-- [slhdsa::encoding::public_key_from]:
+    Source: 'src/encoding.rs', lines 31:0-37:1
     Visibility: public -/
-def params.Params.len (self : params.Params) : Result Std.Usize := do
-  let i ← 2#usize * self.n
-  i + params.LEN2
+def encoding.public_key_from
+  (bytes : Slice Std.U8) (pk : Slice Std.U8) :
+  Result (Bool × (Slice Std.U8))
+  := do
+  let i := Slice.len bytes
+  let i1 := Slice.len pk
+  if i != i1
+  then ok (false, pk)
+  else
+    let pk1 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 pk bytes
+    ok (true, pk1)
 
-/-- [slhdsa::params::{slhdsa::params::Params}::xmss_sig_bytes]:
-    Source: 'src/params.rs', lines 80:4-82:5
+/-- [slhdsa::adapter::public_key_from]:
+    Source: 'src/adapter.rs', lines 329:0-331:1
     Visibility: public -/
-def params.Params.xmss_sig_bytes
-  (self : params.Params) : Result Std.Usize := do
-  let i ← params.Params.len self
-  let i1 ← lift (UScalar.cast .Usize self.hp)
-  let i2 ← i + i1
-  i2 * self.n
-
-/-- [slhdsa::params::{slhdsa::params::Params}::sig_bytes]:
-    Source: 'src/params.rs', lines 90:4-92:5
-    Visibility: public -/
-def params.Params.sig_bytes (self : params.Params) : Result Std.Usize := do
-  let i ← params.Params.fors_sig_bytes self
-  let i1 ← self.n + i
-  let i2 ← lift (UScalar.cast .Usize self.d)
-  let i3 ← params.Params.xmss_sig_bytes self
-  let i4 ← i2 * i3
-  i1 + i4
+def adapter.public_key_from
+  (bytes : Slice Std.U8) (pk : Slice Std.U8) :
+  Result (Bool × (Slice Std.U8))
+  := do
+  encoding.public_key_from bytes pk
 
 /-- [slhdsa::encoding::signature_len_ok]:
-    Source: 'src/encoding.rs', lines 41:0-43:1
+    Source: 'src/encoding.rs', lines 42:0-44:1
     Visibility: public -/
 def encoding.signature_len_ok
   (p : params.Params) (bytes : Slice Std.U8) : Result Bool := do
@@ -4045,7 +5258,7 @@ def encoding.signature_len_ok
   ok (i = i1)
 
 /-- [slhdsa::adapter::signature_from]:
-    Source: 'src/adapter.rs', lines 124:0-130:1
+    Source: 'src/adapter.rs', lines 336:0-342:1
     Visibility: public -/
 def adapter.signature_from
   (p : params.Params) (bytes : Slice Std.U8) (sig : Slice Std.U8) :
@@ -4054,59 +5267,67 @@ def adapter.signature_from
   let b ← encoding.signature_len_ok p bytes
   if b
   then
-    let sig1 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 sig bytes
-    ok (true, sig1)
+    let i := Slice.len sig
+    let i1 := Slice.len bytes
+    if i != i1
+    then ok (false, sig)
+    else
+      let sig1 ←
+        core.slice.Slice.copy_from_slice core.marker.CopyU8 sig bytes
+      ok (true, sig1)
   else ok (false, sig)
 
-/-- [slhdsa::encoding::secret_keys_equal]: loop body 0:
-    Source: 'src/encoding.rs', lines 50:4-53:5
+/-- [slhdsa::encoding::der_encode]:
+    Source: 'src/encoding.rs', lines 64:0-69:1
     Visibility: public -/
-@[rust_loop_body]
-def encoding.secret_keys_equal_loop.body
-  (a : Slice Std.U8) (b : Slice Std.U8) (diff : Std.U8) (i : Std.Usize) :
-  Result (ControlFlow (Std.U8 × Std.Usize) Std.U8)
+def encoding.der_encode
+  («prefix» : Slice Std.U8) (key : Slice Std.U8) (out : Slice Std.U8) :
+  Result (Slice Std.U8)
   := do
-  let i1 := Slice.len a
-  if i < i1
-  then
-    let i2 ← Slice.index_usize a i
-    let i3 ← Slice.index_usize b i
-    let i4 ← lift (i2 ^^^ i3)
-    let diff1 ← lift (diff ||| i4)
-    let i5 ← i + 1#usize
-    ok (cont (diff1, i5))
-  else ok (done diff)
+  let l := Slice.len «prefix»
+  let (o, get_mut_back) ←
+    core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+      Std.U8) out { start := 0#usize, «end» := l }
+  let (s, expect_back) ←
+    core.option.Option.expect_mut o (toStr "out holds prefix")
+  let s1 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s «prefix»
+  let i := Slice.len key
+  let o1 ← lift (Usize.checked_add l i)
+  let «end» ←
+    core.option.Option.expect o1 (toStr "DER length fits in usize")
+  let o2 := expect_back s1
+  let out1 := get_mut_back o2
+  let (o3, get_mut_back1) ←
+    core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+      Std.U8) out1 { start := l, «end» }
+  let (s2, expect_back1) ←
+    core.option.Option.expect_mut o3 (toStr "out holds prefix + key")
+  let s3 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s2 key
+  let o4 := expect_back1 s3
+  ok (get_mut_back1 o4)
 
-/-- [slhdsa::encoding::secret_keys_equal]: loop 0:
-    Source: 'src/encoding.rs', lines 50:4-53:5
+/-- [slhdsa::adapter::der_encode_into]:
+    Source: 'src/adapter.rs', lines 348:0-354:1
     Visibility: public -/
-@[rust_loop]
-def encoding.secret_keys_equal_loop
-  (a : Slice Std.U8) (b : Slice Std.U8) (diff : Std.U8) (i : Std.Usize) :
-  Result Std.U8
+def adapter.der_encode_into
+  («prefix» : Slice Std.U8) (key : Slice Std.U8) (out : Slice Std.U8) :
+  Result (Bool × (Slice Std.U8))
   := do
-  loop
-    (fun (diff1, i1) => encoding.secret_keys_equal_loop.body a b diff1 i1)
-    (diff, i)
-
-/-- [slhdsa::encoding::secret_keys_equal]:
-    Source: 'src/encoding.rs', lines 47:0-55:1
-    Visibility: public -/
-def encoding.secret_keys_equal
-  (a : Slice Std.U8) (b : Slice Std.U8) : Result Bool := do
-  let diff ← encoding.secret_keys_equal_loop a b 0#u8 0#usize
-  ok (diff = 0#u8)
+  let i := Slice.len out
+  let i1 := Slice.len «prefix»
+  let i2 := Slice.len key
+  let i3 ← i1 + i2
+  if i != i3
+  then ok (false, out)
+  else let out1 ← encoding.der_encode «prefix» key out
+       ok (true, out1)
 
 /-- [slhdsa::adapter::bytes_equal]:
-    Source: 'src/adapter.rs', lines 135:0-140:1
+    Source: 'src/adapter.rs', lines 360:0-362:1
     Visibility: public -/
 def adapter.bytes_equal
   (a : Slice Std.U8) (b : Slice Std.U8) : Result Bool := do
-  let i := Slice.len a
-  let i1 := Slice.len b
-  if i != i1
-  then ok false
-  else encoding.secret_keys_equal a b
+  encoding.secret_keys_equal a b
 
 /-- [slhdsa::address::{impl core::clone::Clone for slhdsa::address::Adrs}::clone]:
     Source: 'src/address.rs', lines 12:9-12:14
@@ -4130,65 +5351,49 @@ def address.Adrs.Insts.CoreMarkerCopy : core.marker.Copy address.Adrs := {
 }
 
 /-- [slhdsa::address::{slhdsa::address::Adrs}::full]:
-    Source: 'src/address.rs', lines 69:4-79:5
+    Source: 'src/address.rs', lines 82:4-98:5
     Visibility: public -/
 def address.Adrs.full
   (self : address.Adrs) : Result (Array Std.U8 32#usize) := do
-  let i ← self.layer >>> 24#i32
-  let i1 ← lift (UScalar.cast .U8 i)
-  let i2 ← self.layer >>> 16#i32
-  let i3 ← lift (UScalar.cast .U8 i2)
-  let i4 ← self.layer >>> 8#i32
-  let i5 ← lift (UScalar.cast .U8 i4)
-  let i6 ← lift (UScalar.cast .U8 self.layer)
-  let i7 ← self.tree >>> 56#i32
-  let i8 ← lift (UScalar.cast .U8 i7)
-  let i9 ← self.tree >>> 48#i32
-  let i10 ← lift (UScalar.cast .U8 i9)
-  let i11 ← self.tree >>> 40#i32
-  let i12 ← lift (UScalar.cast .U8 i11)
-  let i13 ← self.tree >>> 32#i32
-  let i14 ← lift (UScalar.cast .U8 i13)
-  let i15 ← self.tree >>> 24#i32
-  let i16 ← lift (UScalar.cast .U8 i15)
-  let i17 ← self.tree >>> 16#i32
-  let i18 ← lift (UScalar.cast .U8 i17)
-  let i19 ← self.tree >>> 8#i32
-  let i20 ← lift (UScalar.cast .U8 i19)
-  let i21 ← lift (UScalar.cast .U8 self.tree)
-  let i22 ← self.typ >>> 24#i32
-  let i23 ← lift (UScalar.cast .U8 i22)
-  let i24 ← self.typ >>> 16#i32
-  let i25 ← lift (UScalar.cast .U8 i24)
-  let i26 ← self.typ >>> 8#i32
-  let i27 ← lift (UScalar.cast .U8 i26)
-  let i28 ← lift (UScalar.cast .U8 self.typ)
-  let i29 ← self.keypair >>> 24#i32
-  let i30 ← lift (UScalar.cast .U8 i29)
-  let i31 ← self.keypair >>> 16#i32
-  let i32 ← lift (UScalar.cast .U8 i31)
-  let i33 ← self.keypair >>> 8#i32
-  let i34 ← lift (UScalar.cast .U8 i33)
-  let i35 ← lift (UScalar.cast .U8 self.keypair)
-  let i36 ← self.word2 >>> 24#i32
-  let i37 ← lift (UScalar.cast .U8 i36)
-  let i38 ← self.word2 >>> 16#i32
-  let i39 ← lift (UScalar.cast .U8 i38)
-  let i40 ← self.word2 >>> 8#i32
-  let i41 ← lift (UScalar.cast .U8 i40)
-  let i42 ← lift (UScalar.cast .U8 self.word2)
-  let i43 ← self.word3 >>> 24#i32
-  let i44 ← lift (UScalar.cast .U8 i43)
-  let i45 ← self.word3 >>> 16#i32
-  let i46 ← lift (UScalar.cast .U8 i45)
-  let i47 ← self.word3 >>> 8#i32
-  let i48 ← lift (UScalar.cast .U8 i47)
-  let i49 ← lift (UScalar.cast .U8 self.word3)
+  let layer ← lift (core.num.U32.to_be_bytes self.layer)
+  let tree ← lift (core.num.U64.to_be_bytes self.tree)
+  let typ ← lift (core.num.U32.to_be_bytes self.typ)
+  let kp ← lift (core.num.U32.to_be_bytes self.keypair)
+  let w2 ← lift (core.num.U32.to_be_bytes self.word2)
+  let w3 ← lift (core.num.U32.to_be_bytes self.word3)
+  let i ← Array.index_usize layer 0#usize
+  let i1 ← Array.index_usize layer 1#usize
+  let i2 ← Array.index_usize layer 2#usize
+  let i3 ← Array.index_usize layer 3#usize
+  let i4 ← Array.index_usize tree 0#usize
+  let i5 ← Array.index_usize tree 1#usize
+  let i6 ← Array.index_usize tree 2#usize
+  let i7 ← Array.index_usize tree 3#usize
+  let i8 ← Array.index_usize tree 4#usize
+  let i9 ← Array.index_usize tree 5#usize
+  let i10 ← Array.index_usize tree 6#usize
+  let i11 ← Array.index_usize tree 7#usize
+  let i12 ← Array.index_usize typ 0#usize
+  let i13 ← Array.index_usize typ 1#usize
+  let i14 ← Array.index_usize typ 2#usize
+  let i15 ← Array.index_usize typ 3#usize
+  let i16 ← Array.index_usize kp 0#usize
+  let i17 ← Array.index_usize kp 1#usize
+  let i18 ← Array.index_usize kp 2#usize
+  let i19 ← Array.index_usize kp 3#usize
+  let i20 ← Array.index_usize w2 0#usize
+  let i21 ← Array.index_usize w2 1#usize
+  let i22 ← Array.index_usize w2 2#usize
+  let i23 ← Array.index_usize w2 3#usize
+  let i24 ← Array.index_usize w3 0#usize
+  let i25 ← Array.index_usize w3 1#usize
+  let i26 ← Array.index_usize w3 2#usize
+  let i27 ← Array.index_usize w3 3#usize
   ok
     (Array.make 32#usize [
-      i1, i3, i5, i6, 0#u8, 0#u8, 0#u8, 0#u8, i8, i10, i12, i14, i16, i18, i20,
-      i21, i23, i25, i27, i28, i30, i32, i34, i35, i37, i39, i41, i42, i44,
-      i46, i48, i49
+      i, i1, i2, i3, 0#u8, 0#u8, 0#u8, 0#u8, i4, i5, i6, i7, i8, i9, i10, i11,
+      i12, i13, i14, i15, i16, i17, i18, i19, i20, i21, i22, i23, i24, i25,
+      i26, i27
       ])
 
 /-- [slhdsa::api::keygen]:
@@ -4204,12 +5409,12 @@ def api.keygen
   let pk_seed ← util.block N seeds 2#usize
   slh.slh_keygen_internal p sk_seed sk_prf pk_seed sk pk
 
-/-- [slhdsa::slh::slh_sign]:
-    Source: 'src/slh.rs', lines 131:0-149:1
-    Visibility: public -/
-def slh.slh_sign
-  {N : Std.Usize} (p : params.Params) (m : Slice Std.U8) (ctx : Slice Std.U8)
-  (sk : Slice Std.U8) (addrnd : Array Std.U8 N) :
+/-- [slhdsa::slh::slh_sign_with]:
+    Source: 'src/slh.rs', lines 168:0-184:1 -/
+def slh.slh_sign_with
+  {F : Type _} {N : Std.Usize} (familySlhInternalOpsInst :
+  family.SlhInternalOps F N) (p : params.Params) (m : Slice Std.U8)
+  (ctx : Slice Std.U8) (sk : Slice Std.U8) (addrnd : Array Std.U8 N) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
   let i := Slice.len ctx
@@ -4218,11 +5423,22 @@ def slh.slh_sign
   else
     let mp ← slh.with_context m ctx
     let s := alloc.vec.Vec.deref mp
-    let v ← slh.slh_sign_internal p s sk addrnd
+    let v ← familySlhInternalOpsInst.slh_sign_internal p s sk addrnd
     ok (some v)
 
+/-- [slhdsa::slh::slh_sign]:
+    Source: 'src/slh.rs', lines 241:0-243:1
+    Visibility: public -/
+def slh.slh_sign
+  {N : Std.Usize} (p : params.Params) (m : Slice Std.U8) (ctx : Slice Std.U8)
+  (sk : Slice Std.U8) (addrnd : Array Std.U8 N) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  slh.slh_sign_with (family.Sha2.Insts.SlhdsaFamilySlhInternalOps N) p m ctx sk
+    addrnd
+
 /-- [slhdsa::api::sign]:
-    Source: 'src/api.rs', lines 40:0-42:1
+    Source: 'src/api.rs', lines 45:0-47:1
     Visibility: public -/
 def api.sign
   {N : Std.Usize} (p : params.Params) (m : Slice Std.U8) (ctx : Slice Std.U8)
@@ -4232,7 +5448,7 @@ def api.sign
   slh.slh_sign p m ctx sk addrnd
 
 /-- [slhdsa::api::sign_deterministic]:
-    Source: 'src/api.rs', lines 46:0-49:1
+    Source: 'src/api.rs', lines 52:0-55:1
     Visibility: public -/
 def api.sign_deterministic
   (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (ctx : Slice Std.U8)
@@ -4242,130 +5458,8 @@ def api.sign_deterministic
   let pk_seed ← util.block N sk 2#usize
   slh.slh_sign p m ctx sk pk_seed
 
-/-- [slhdsa::ht::ht_verify]: loop body 0:
-    Source: 'src/ht.rs', lines 61:4-68:5
-    Visibility: public -/
-@[rust_loop_body]
-def ht.ht_verify_loop.body
-  {N : Std.Usize} (p : params.Params) (sig : Slice Std.U8) (seed : hash.Seed N)
-  (xs : Std.Usize) (node : Array Std.U8 N) (tree : Std.U64) (leaf : Std.U32)
-  (j : Std.U32) :
-  Result (ControlFlow ((Array Std.U8 N) × Std.U64 × Std.U32 × Std.U32)
-    (Array Std.U8 N))
-  := do
-  if j < p.d
-  then
-    let a ← address.Adrs.new
-    let a1 ← address.Adrs.with_layer a j
-    let adrs ← address.Adrs.with_tree a1 tree
-    let i ← lift (UScalar.cast .Usize j)
-    let off ← i * xs
-    let i1 ← off + xs
-    let s ←
-      core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
-        Std.U8) sig { start := off, «end» := i1 }
-    let node1 ← xmss.xmss_pk_from_sig p leaf s node seed adrs
-    let i2 ← 1#u64 <<< p.hp
-    let i3 ← i2 - 1#u64
-    let i4 ← lift (tree &&& i3)
-    let leaf1 ← lift (UScalar.cast .U32 i4)
-    let tree1 ← tree >>> p.hp
-    let j1 ← j + 1#u32
-    ok (cont (node1, tree1, leaf1, j1))
-  else ok (done node)
-
-/-- [slhdsa::ht::ht_verify]: loop 0:
-    Source: 'src/ht.rs', lines 61:4-68:5
-    Visibility: public -/
-@[rust_loop]
-def ht.ht_verify_loop
-  {N : Std.Usize} (p : params.Params) (sig : Slice Std.U8) (seed : hash.Seed N)
-  (xs : Std.Usize) (node : Array Std.U8 N) (tree : Std.U64) (leaf : Std.U32)
-  (j : Std.U32) :
-  Result (Array Std.U8 N)
-  := do
-  loop
-    (fun (node1, tree1, leaf1, j1) => ht.ht_verify_loop.body p sig seed xs
-      node1 tree1 leaf1 j1)
-    (node, tree, leaf, j)
-
-/-- [slhdsa::ht::ht_verify]:
-    Source: 'src/ht.rs', lines 47:0-70:1
-    Visibility: public -/
-def ht.ht_verify
-  {N : Std.Usize} (p : params.Params) (m : Array Std.U8 N) (sig : Slice Std.U8)
-  (seed : hash.Seed N) (idx_tree : Std.U64) (idx_leaf : Std.U32)
-  (pk_root : Array Std.U8 N) :
-  Result Bool
-  := do
-  let xs ← params.Params.xmss_sig_bytes p
-  let node ← ht.ht_verify_loop p sig seed xs m idx_tree idx_leaf 0#u32
-  core.array.equality.PartialEqArray.eq core.cmp.PartialEqU8 node pk_root
-
-/-- [slhdsa::slh::slh_verify_internal]:
-    Source: 'src/slh.rs', lines 106:0-117:1
-    Visibility: public -/
-def slh.slh_verify_internal
-  (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
-  (pk : Slice Std.U8) :
-  Result Bool
-  := do
-  let sig_bytes ← params.Params.sig_bytes p
-  let i := Slice.len sig
-  if i != sig_bytes
-  then ok false
-  else
-    let i1 ← params.Params.fors_sig_bytes p
-    let fors_end ← N + i1
-    let pk_seed ← util.block N pk 0#usize
-    let pk_root ← util.block N pk 1#usize
-    let r ← util.block N sig 0#usize
-    let digest ← hash.h_msg p r pk_seed pk_root m
-    let s := alloc.vec.Vec.deref digest
-    let idx_tree ← slh.digest_tree p s
-    let s1 := alloc.vec.Vec.deref digest
-    let idx_leaf ← slh.digest_leaf p s1
-    let a ← address.Adrs.new
-    let a1 ← address.Adrs.with_tree a idx_tree
-    let a2 ← address.Adrs.with_type a1 address.FORS_TREE
-    let adrs ← address.Adrs.with_keypair a2 idx_leaf
-    let seed ← hash.seed_ctx pk_seed
-    let s2 ←
-      core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
-        Std.U8) sig { start := N, «end» := fors_end }
-    let i2 ← params.Params.md_bytes p
-    let s3 ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)
-        digest { start := 0#usize, «end» := i2 }
-    let pk_fors ← fors.fors_pk_from_sig p s2 s3 seed adrs
-    let s4 ←
-      core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
-        Std.U8) sig { start := fors_end, «end» := sig_bytes }
-    ht.ht_verify p pk_fors s4 seed idx_tree idx_leaf pk_root
-
-/-- [slhdsa::slh::slh_verify]:
-    Source: 'src/slh.rs', lines 152:0-170:1
-    Visibility: public -/
-def slh.slh_verify
-  (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
-  (ctx : Slice Std.U8) (pk : Slice Std.U8) :
-  Result Bool
-  := do
-  let i := Slice.len ctx
-  if i > 255#usize
-  then ok false
-  else
-    let i1 := Slice.len sig
-    let i2 ← params.Params.sig_bytes p
-    if i1 != i2
-    then ok false
-    else
-      let mp ← slh.with_context m ctx
-      let s := alloc.vec.Vec.deref mp
-      slh.slh_verify_internal N p s sig pk
-
 /-- [slhdsa::api::verify]:
-    Source: 'src/api.rs', lines 52:0-54:1
+    Source: 'src/api.rs', lines 59:0-61:1
     Visibility: public -/
 def api.verify
   (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
@@ -4374,46 +5468,8 @@ def api.verify
   := do
   slh.slh_verify N p m sig ctx pk
 
-/-- [slhdsa::encoding::public_key_from]:
-    Source: 'src/encoding.rs', lines 31:0-37:1
-    Visibility: public -/
-def encoding.public_key_from
-  (bytes : Slice Std.U8) (pk : Slice Std.U8) :
-  Result (Bool × (Slice Std.U8))
-  := do
-  let i := Slice.len bytes
-  let i1 := Slice.len pk
-  if i != i1
-  then ok (false, pk)
-  else
-    let pk1 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 pk bytes
-    ok (true, pk1)
-
-/-- [slhdsa::encoding::der_encode]:
-    Source: 'src/encoding.rs', lines 60:0-64:1
-    Visibility: public -/
-def encoding.der_encode
-  («prefix» : Slice Std.U8) (key : Slice Std.U8) (out : Slice Std.U8) :
-  Result (Slice Std.U8)
-  := do
-  let l := Slice.len «prefix»
-  let (s, index_mut_back) ←
-    core.slice.index.Slice.index_mut
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) out
-      { start := 0#usize, «end» := l }
-  let s1 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s «prefix»
-  let out1 := index_mut_back s1
-  let i := Slice.len key
-  let i1 ← l + i
-  let (s2, index_mut_back1) ←
-    core.slice.index.Slice.index_mut
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) out1
-      { start := l, «end» := i1 }
-  let s3 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s2 key
-  ok (index_mut_back1 s3)
-
 /-- [slhdsa::encoding::der_decode]: loop body 0:
-    Source: 'src/encoding.rs', lines 75:4-83:1
+    Source: 'src/encoding.rs', lines 87:4-100:1
     Visibility: public -/
 @[rust_loop_body]
 def encoding.der_decode_loop.body
@@ -4423,22 +5479,29 @@ def encoding.der_decode_loop.body
   := do
   if i < l
   then
-    let i1 ← Slice.index_usize der i
-    let i2 ← Slice.index_usize «prefix» i
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U8) der i
+    let i1 ← core.option.Option.expect o (toStr "i < l <= der.len()")
+    let o1 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U8)
+        «prefix» i
+    let i2 ← core.option.Option.expect o1 (toStr "i < l == prefix.len()")
     if i1 != i2
     then ok (done (false, key))
     else let i3 ← i + 1#usize
          ok (cont i3)
   else
-    let i1 := Slice.len der
-    let s ←
-      core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
-        Std.U8) der { start := l, «end» := i1 }
-    let key1 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 key s
-    ok (done (true, key1))
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexRangeFromUsizeSlice
+        Std.U8) der { start := l }
+    match o with
+    | none => ok (done (false, key))
+    | some rest =>
+      let key1 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 key rest
+      ok (done (true, key1))
 
 /-- [slhdsa::encoding::der_decode]: loop 0:
-    Source: 'src/encoding.rs', lines 75:4-83:1
+    Source: 'src/encoding.rs', lines 87:4-100:1
     Visibility: public -/
 @[rust_loop]
 def encoding.der_decode_loop
@@ -4451,1998 +5514,39 @@ def encoding.der_decode_loop
     i
 
 /-- [slhdsa::encoding::der_decode]:
-    Source: 'src/encoding.rs', lines 69:0-83:1
+    Source: 'src/encoding.rs', lines 78:0-100:1
     Visibility: public -/
 def encoding.der_decode
   («prefix» : Slice Std.U8) (der : Slice Std.U8) (key : Slice Std.U8) :
   Result (Bool × (Slice Std.U8))
   := do
   let l := Slice.len «prefix»
-  let i := Slice.len der
-  let i1 := Slice.len key
-  let i2 ← l + i1
-  if i != i2
-  then ok (false, key)
-  else encoding.der_decode_loop «prefix» der key l 0#usize
+  let i := Slice.len key
+  let o ← lift (Usize.checked_add l i)
+  match o with
+  | none => ok (false, key)
+  | some total =>
+    let i1 := Slice.len der
+    if i1 != total
+    then ok (false, key)
+    else encoding.der_decode_loop «prefix» der key l 0#usize
 
-/-- [slhdsa::fors::BATCH]
-    Source: 'src/fors.rs', lines 18:0-18:25 -/
-@[global_simps, irreducible] def fors.BATCH : Std.Usize := 128#usize
-
-/-- [slhdsa::hash::{impl core::clone::Clone for slhdsa::hash::Seed<N>}::clone]:
-    Source: 'src/hash.rs', lines 20:9-20:14
-    Visibility: public -/
-def hash.Seed.Insts.CoreCloneClone.clone
-  {N : Std.Usize} (self : hash.Seed N) : Result (hash.Seed N) := do
-  ok self
-
-/-- Trait implementation: [slhdsa::hash::{impl core::clone::Clone for slhdsa::hash::Seed<N>}]
-    Source: 'src/hash.rs', lines 20:9-20:14 -/
-@[reducible]
-def hash.Seed.Insts.CoreCloneClone (N : Std.Usize) : core.clone.Clone
-  (hash.Seed N) := {
-  clone := hash.Seed.Insts.CoreCloneClone.clone
-}
-
-/-- Trait implementation: [slhdsa::hash::{impl core::marker::Copy for slhdsa::hash::Seed<N>}]
-    Source: 'src/hash.rs', lines 20:16-20:20 -/
-@[reducible]
-def hash.Seed.Insts.CoreMarkerCopy (N : Std.Usize) : core.marker.Copy
-  (hash.Seed N) := {
-  cloneInst := hash.Seed.Insts.CoreCloneClone N
-}
-
-/-- [slhdsa::params::LEN_MAX]
-    Source: 'src/params.rs', lines 14:0-14:30
-    Visibility: public -/
-@[global_simps, irreducible] def params.LEN_MAX : Std.Usize := 67#usize
-
-/-- [slhdsa::params::K_MAX]
-    Source: 'src/params.rs', lines 17:0-17:28
-    Visibility: public -/
-@[global_simps, irreducible] def params.K_MAX : Std.Usize := 35#usize
-
-/-- [slhdsa::params::SHA2_128S]
-    Source: 'src/params.rs', lines 41:0-41:88
-    Visibility: public -/
+/-- [slhdsa::shake256::RC]
+    Source: 'src/shake256.rs', lines 35:0-60:2 -/
 @[global_simps, irreducible]
-def params.SHA2_128S : params.Params :=
-  {
-    n := 16#usize,
-    h := 63#u32,
-    d := 7#u32,
-    hp := 9#u32,
-    a := 12#u32,
-    k := 14#u32,
-    m := 30#usize
-  }
-
-/-- [slhdsa::params::SHA2_128F]
-    Source: 'src/params.rs', lines 42:0-42:88
-    Visibility: public -/
-@[global_simps, irreducible]
-def params.SHA2_128F : params.Params :=
-  {
-    n := 16#usize,
-    h := 66#u32,
-    d := 22#u32,
-    hp := 3#u32,
-    a := 6#u32,
-    k := 33#u32,
-    m := 34#usize
-  }
-
-/-- [slhdsa::params::SHA2_192S]
-    Source: 'src/params.rs', lines 43:0-43:88
-    Visibility: public -/
-@[global_simps, irreducible]
-def params.SHA2_192S : params.Params :=
-  {
-    n := 24#usize,
-    h := 63#u32,
-    d := 7#u32,
-    hp := 9#u32,
-    a := 14#u32,
-    k := 17#u32,
-    m := 39#usize
-  }
-
-/-- [slhdsa::params::SHA2_192F]
-    Source: 'src/params.rs', lines 44:0-44:88
-    Visibility: public -/
-@[global_simps, irreducible]
-def params.SHA2_192F : params.Params :=
-  {
-    n := 24#usize,
-    h := 66#u32,
-    d := 22#u32,
-    hp := 3#u32,
-    a := 8#u32,
-    k := 33#u32,
-    m := 42#usize
-  }
-
-/-- [slhdsa::params::SHA2_256S]
-    Source: 'src/params.rs', lines 45:0-45:88
-    Visibility: public -/
-@[global_simps, irreducible]
-def params.SHA2_256S : params.Params :=
-  {
-    n := 32#usize,
-    h := 64#u32,
-    d := 8#u32,
-    hp := 8#u32,
-    a := 14#u32,
-    k := 22#u32,
-    m := 47#usize
-  }
-
-/-- [slhdsa::params::SHA2_256F]
-    Source: 'src/params.rs', lines 46:0-46:88
-    Visibility: public -/
-@[global_simps, irreducible]
-def params.SHA2_256F : params.Params :=
-  {
-    n := 32#usize,
-    h := 68#u32,
-    d := 17#u32,
-    hp := 4#u32,
-    a := 9#u32,
-    k := 35#u32,
-    m := 49#usize
-  }
-
-/-- [slhdsa::params::{slhdsa::params::Params}::len1]:
-    Source: 'src/params.rs', lines 50:4-52:5
-    Visibility: public -/
-def params.Params.len1 (self : params.Params) : Result Std.Usize := do
-  2#usize * self.n
-
-/-- [slhdsa::sets::sha2_128s::params::PARAMS]
-    Source: 'src/sets.rs', lines 20:16-20:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 197:0-199:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_128s.params.PARAMS : params.Params := params.SHA2_128S
-
-/-- [slhdsa::sets::sha2_128s::slh_keygen_internal]:
-    Source: 'src/sets.rs', lines 40:12-49:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 197:0-199:119
-    Visibility: public -/
-def sets.sha2_128s.slh_keygen_internal
-  (sk_seed : Array Std.U8 16#usize) (sk_prf : Array Std.U8 16#usize)
-  (pk_seed : Array Std.U8 16#usize) :
-  Result ((Array Std.U8 64#usize) × (Array Std.U8 32#usize))
-  := do
-  let sk := Array.repeat 64#usize 0#u8
-  let pk := Array.repeat 32#usize 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
-  let (s1, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
-  let (s2, s3) ←
-    slh.slh_keygen_internal sets.sha2_128s.params.PARAMS sk_seed sk_prf pk_seed
-      s s1
-  let sk1 := to_slice_mut_back s2
-  let pk1 := to_slice_mut_back1 s3
-  ok (sk1, pk1)
-
-/-- [slhdsa::sets::sha2_128s::slh_sign_internal]:
-    Source: 'src/sets.rs', lines 54:12-56:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 197:0-199:119
-    Visibility: public -/
-def sets.sha2_128s.slh_sign_internal
-  (m : Slice Std.U8) (sk : Array Std.U8 64#usize)
-  (addrnd : Array Std.U8 16#usize) :
-  Result (alloc.vec.Vec Std.U8)
-  := do
-  let s ← lift (Array.to_slice sk)
-  slh.slh_sign_internal sets.sha2_128s.params.PARAMS m s addrnd
-
-/-- [slhdsa::sets::sha2_128s::slh_verify_internal]:
-    Source: 'src/sets.rs', lines 59:12-61:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 197:0-199:119
-    Visibility: public -/
-def sets.sha2_128s.slh_verify_internal
-  (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Array Std.U8 32#usize) :
-  Result Bool
-  := do
-  let s ← lift (Array.to_slice pk)
-  slh.slh_verify_internal 16#usize sets.sha2_128s.params.PARAMS m sig s
-
-/-- [slhdsa::sets::sha2_128s::slh_sign]:
-    Source: 'src/sets.rs', lines 65:12-67:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 197:0-199:119
-    Visibility: public -/
-def sets.sha2_128s.slh_sign
-  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 64#usize)
-  (addrnd : Array Std.U8 16#usize) :
-  Result (Option (alloc.vec.Vec Std.U8))
-  := do
-  let s ← lift (Array.to_slice sk)
-  slh.slh_sign sets.sha2_128s.params.PARAMS m ctx s addrnd
-
-/-- [slhdsa::sets::sha2_128s::slh_verify]:
-    Source: 'src/sets.rs', lines 70:12-72:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 197:0-199:119
-    Visibility: public -/
-def sets.sha2_128s.slh_verify
-  (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
-  (pk : Array Std.U8 32#usize) :
-  Result Bool
-  := do
-  let s ← lift (Array.to_slice pk)
-  slh.slh_verify 16#usize sets.sha2_128s.params.PARAMS m sig ctx s
-
-/-- [slhdsa::sets::sha2_128s::keygen]:
-    Source: 'src/sets.rs', lines 85:12-87:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 197:0-199:119
-    Visibility: public -/
-def sets.sha2_128s.keygen
-  (seeds : Array Std.U8 48#usize) (sk : Array Std.U8 64#usize)
-  (pk : Array Std.U8 32#usize) :
-  Result ((Array Std.U8 64#usize) × (Array Std.U8 32#usize))
-  := do
-  let s ← lift (Array.to_slice seeds)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
-  let (s2, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
-  let (s3, s4) ← api.keygen 16#usize sets.sha2_128s.params.PARAMS s s1 s2
-  let sk1 := to_slice_mut_back s3
-  let pk1 := to_slice_mut_back1 s4
-  ok (sk1, pk1)
-
-/-- [slhdsa::sets::sha2_128s::public_key]:
-    Source: 'src/sets.rs', lines 91:12-95:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 197:0-199:119
-    Visibility: public -/
-def sets.sha2_128s.public_key
-  (sk : Array Std.U8 64#usize) : Result (Array Std.U8 32#usize) := do
-  let pk := Array.repeat 32#usize 0#u8
-  let s ← lift (Array.to_slice sk)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let s2 ← api.public_key 16#usize s s1
-  ok (to_slice_mut_back s2)
-
-/-- [slhdsa::sets::sha2_128s::sign]:
-    Source: 'src/sets.rs', lines 98:12-100:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 197:0-199:119
-    Visibility: public -/
-def sets.sha2_128s.sign
-  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 64#usize)
-  (addrnd : Array Std.U8 16#usize) :
-  Result (Option (alloc.vec.Vec Std.U8))
-  := do
-  let s ← lift (Array.to_slice sk)
-  api.sign sets.sha2_128s.params.PARAMS m ctx s addrnd
-
-/-- [slhdsa::sets::sha2_128s::sign_deterministic]:
-    Source: 'src/sets.rs', lines 103:12-105:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 197:0-199:119
-    Visibility: public -/
-def sets.sha2_128s.sign_deterministic
-  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 64#usize) :
-  Result (Option (alloc.vec.Vec Std.U8))
-  := do
-  let s ← lift (Array.to_slice sk)
-  api.sign_deterministic 16#usize sets.sha2_128s.params.PARAMS m ctx s
-
-/-- [slhdsa::sets::sha2_128s::verify]:
-    Source: 'src/sets.rs', lines 108:12-110:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 197:0-199:119
-    Visibility: public -/
-def sets.sha2_128s.verify
-  (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
-  (pk : Array Std.U8 32#usize) :
-  Result Bool
-  := do
-  let s ← lift (Array.to_slice pk)
-  api.verify 16#usize sets.sha2_128s.params.PARAMS m sig ctx s
-
-/-- [slhdsa::sets::sha2_128s::secret_key_from]:
-    Source: 'src/sets.rs', lines 121:12-128:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 197:0-199:119
-    Visibility: public -/
-def sets.sha2_128s.secret_key_from
-  (bytes : Slice Std.U8) : Result (Option (Array Std.U8 64#usize)) := do
-  let sk := Array.repeat 64#usize 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
-  let (b, s1) ← encoding.secret_key_from bytes s
-  if b
-  then let sk1 := to_slice_mut_back s1
-       ok (some sk1)
-  else ok none
-
-/-- [slhdsa::sets::sha2_128s::public_key_from]:
-    Source: 'src/sets.rs', lines 132:12-139:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 197:0-199:119
-    Visibility: public -/
-def sets.sha2_128s.public_key_from
-  (bytes : Slice Std.U8) : Result (Option (Array Std.U8 32#usize)) := do
-  let pk := Array.repeat 32#usize 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let (b, s1) ← encoding.public_key_from bytes s
-  if b
-  then let pk1 := to_slice_mut_back s1
-       ok (some pk1)
-  else ok none
-
-/-- [slhdsa::sets::sha2_128s::signature_len_ok]:
-    Source: 'src/sets.rs', lines 142:12-144:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 197:0-199:119
-    Visibility: public -/
-def sets.sha2_128s.signature_len_ok (bytes : Slice Std.U8) : Result Bool := do
-  encoding.signature_len_ok sets.sha2_128s.params.PARAMS bytes
-
-/-- [slhdsa::sets::sha2_128s::secret_keys_equal]:
-    Source: 'src/sets.rs', lines 147:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 197:0-199:119
-    Visibility: public -/
-def sets.sha2_128s.secret_keys_equal
-  (a : Array Std.U8 64#usize) (b : Array Std.U8 64#usize) : Result Bool := do
-  let s ← lift (Array.to_slice a)
-  let s1 ← lift (Array.to_slice b)
-  encoding.secret_keys_equal s s1
-
-/-- [slhdsa::sets::sha2_128s::PKCS8_PREFIX]
-    Source: 'src/sets.rs', lines 113:12-113:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 197:0-199:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_128s.PKCS8_PREFIX : Array Std.U8 20#usize :=
-  Array.make 20#usize [
-    48#u8, 82#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8,
-    72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 20#u8, 4#u8, 64#u8
+def shake256.RC : Array Std.U64 24#usize :=
+  Array.make 24#usize [
+    1#u64, 32898#u64, 9223372036854808714#u64, 9223372039002292224#u64,
+    32907#u64, 2147483649#u64, 9223372039002292353#u64,
+    9223372036854808585#u64, 138#u64, 136#u64, 2147516425#u64, 2147483658#u64,
+    2147516555#u64, 9223372036854775947#u64, 9223372036854808713#u64,
+    9223372036854808579#u64, 9223372036854808578#u64, 9223372036854775936#u64,
+    32778#u64, 9223372039002259466#u64, 9223372039002292353#u64,
+    9223372036854808704#u64, 2147483649#u64, 9223372039002292232#u64
     ]
-
-/-- [slhdsa::sets::sha2_128s::pkcs8_encode]:
-    Source: 'src/sets.rs', lines 152:12-154:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 197:0-199:119
-    Visibility: public -/
-def sets.sha2_128s.pkcs8_encode
-  (sk : Array Std.U8 64#usize) (out : Array Std.U8 84#usize) :
-  Result (Array Std.U8 84#usize)
-  := do
-  let s ← lift (Array.to_slice sets.sha2_128s.PKCS8_PREFIX)
-  let s1 ← lift (Array.to_slice sk)
-  let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
-  let s3 ← encoding.der_encode s s1 s2
-  ok (to_slice_mut_back s3)
-
-/-- [slhdsa::sets::sha2_128s::pkcs8_decode]:
-    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 197:0-199:119
-    Visibility: public -/
-def sets.sha2_128s.pkcs8_decode
-  (der : Slice Std.U8) (sk : Array Std.U8 64#usize) :
-  Result (Bool × (Array Std.U8 64#usize))
-  := do
-  let s ← lift (Array.to_slice sets.sha2_128s.PKCS8_PREFIX)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
-  let (b, s2) ← encoding.der_decode s der s1
-  let sk1 := to_slice_mut_back s2
-  ok (b, sk1)
-
-/-- [slhdsa::sets::sha2_128s::SPKI_PREFIX]
-    Source: 'src/sets.rs', lines 115:12-115:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 197:0-199:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_128s.SPKI_PREFIX : Array Std.U8 18#usize :=
-  Array.make 18#usize [
-    48#u8, 48#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
-    3#u8, 4#u8, 3#u8, 20#u8, 3#u8, 33#u8, 0#u8
-    ]
-
-/-- [slhdsa::sets::sha2_128s::spki_encode]:
-    Source: 'src/sets.rs', lines 164:12-168:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 197:0-199:119
-    Visibility: public -/
-def sets.sha2_128s.spki_encode
-  (pk : Array Std.U8 32#usize) : Result (Array Std.U8 50#usize) := do
-  let out := Array.repeat 50#usize 0#u8
-  let s ← lift (Array.to_slice sets.sha2_128s.SPKI_PREFIX)
-  let s1 ← lift (Array.to_slice pk)
-  let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
-  let s3 ← encoding.der_encode s s1 s2
-  ok (to_slice_mut_back s3)
-
-/-- [slhdsa::sets::sha2_128s::spki_decode]:
-    Source: 'src/sets.rs', lines 172:12-179:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 197:0-199:119
-    Visibility: public -/
-def sets.sha2_128s.spki_decode
-  (der : Slice Std.U8) : Result (Option (Array Std.U8 32#usize)) := do
-  let pk := Array.repeat 32#usize 0#u8
-  let s ← lift (Array.to_slice sets.sha2_128s.SPKI_PREFIX)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let (b, s2) ← encoding.der_decode s der s1
-  if b
-  then let pk1 := to_slice_mut_back s2
-       ok (some pk1)
-  else ok none
-
-/-- [slhdsa::sets::sha2_128s::params::N]
-    Source: 'src/sets.rs', lines 22:16-22:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 197:0-199:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_128s.params.N : Std.Usize := 16#usize
-
-/-- [slhdsa::sets::sha2_128s::params::SK_BYTES]
-    Source: 'src/sets.rs', lines 24:16-24:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 197:0-199:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_128s.params.SK_BYTES : Result Std.Usize :=
-  4#usize * sets.sha2_128s.params.N
-
-/-- [slhdsa::sets::sha2_128s::params::PK_BYTES]
-    Source: 'src/sets.rs', lines 23:16-23:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 197:0-199:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_128s.params.PK_BYTES : Result Std.Usize :=
-  2#usize * sets.sha2_128s.params.N
-
-/-- [slhdsa::sets::sha2_128s::params::SEED_BYTES]
-    Source: 'src/sets.rs', lines 26:16-26:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 197:0-199:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_128s.params.SEED_BYTES : Result Std.Usize :=
-  3#usize * sets.sha2_128s.params.N
-
-/-- [slhdsa::sets::sha2_128s::params::SIG_BYTES]
-    Source: 'src/sets.rs', lines 27:16-29:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 197:0-199:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_128s.params.SIG_BYTES : Result Std.Usize := do
-  let i ← 1#u32 + sets.sha2_128s.params.PARAMS.a
-  let i1 ← sets.sha2_128s.params.PARAMS.k * i
-  let i2 ← lift (UScalar.cast .Usize i1)
-  let i3 ← i2 * sets.sha2_128s.params.PARAMS.n
-  let i4 ← sets.sha2_128s.params.PARAMS.n + i3
-  let i5 ← lift (UScalar.cast .Usize sets.sha2_128s.params.PARAMS.d)
-  let i6 ← 2#usize * sets.sha2_128s.params.PARAMS.n
-  let i7 ← i6 + params.LEN2
-  let i8 ← lift (UScalar.cast .Usize sets.sha2_128s.params.PARAMS.hp)
-  let i9 ← i7 + i8
-  let i10 ← i5 * i9
-  let i11 ← i10 * sets.sha2_128s.params.PARAMS.n
-  i4 + i11
-
-/-- [slhdsa::sets::sha2_128s::params::PKCS8_BYTES]
-    Source: 'src/sets.rs', lines 32:16-32:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 197:0-199:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_128s.params.PKCS8_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.sha2_128s.PKCS8_PREFIX)
-  let i := Slice.len s
-  let i1 ← sets.sha2_128s.params.SK_BYTES
-  i + i1
-
-/-- [slhdsa::sets::sha2_128s::params::SPKI_BYTES]
-    Source: 'src/sets.rs', lines 33:16-33:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 197:0-199:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_128s.params.SPKI_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.sha2_128s.SPKI_PREFIX)
-  let i := Slice.len s
-  let i1 ← sets.sha2_128s.params.PK_BYTES
-  i + i1
-
-/-- [slhdsa::sets::sha2_128f::params::PARAMS]
-    Source: 'src/sets.rs', lines 20:16-20:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 200:0-202:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_128f.params.PARAMS : params.Params := params.SHA2_128F
-
-/-- [slhdsa::sets::sha2_128f::slh_keygen_internal]:
-    Source: 'src/sets.rs', lines 40:12-49:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 200:0-202:119
-    Visibility: public -/
-def sets.sha2_128f.slh_keygen_internal
-  (sk_seed : Array Std.U8 16#usize) (sk_prf : Array Std.U8 16#usize)
-  (pk_seed : Array Std.U8 16#usize) :
-  Result ((Array Std.U8 64#usize) × (Array Std.U8 32#usize))
-  := do
-  let sk := Array.repeat 64#usize 0#u8
-  let pk := Array.repeat 32#usize 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
-  let (s1, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
-  let (s2, s3) ←
-    slh.slh_keygen_internal sets.sha2_128f.params.PARAMS sk_seed sk_prf pk_seed
-      s s1
-  let sk1 := to_slice_mut_back s2
-  let pk1 := to_slice_mut_back1 s3
-  ok (sk1, pk1)
-
-/-- [slhdsa::sets::sha2_128f::slh_sign_internal]:
-    Source: 'src/sets.rs', lines 54:12-56:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 200:0-202:119
-    Visibility: public -/
-def sets.sha2_128f.slh_sign_internal
-  (m : Slice Std.U8) (sk : Array Std.U8 64#usize)
-  (addrnd : Array Std.U8 16#usize) :
-  Result (alloc.vec.Vec Std.U8)
-  := do
-  let s ← lift (Array.to_slice sk)
-  slh.slh_sign_internal sets.sha2_128f.params.PARAMS m s addrnd
-
-/-- [slhdsa::sets::sha2_128f::slh_verify_internal]:
-    Source: 'src/sets.rs', lines 59:12-61:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 200:0-202:119
-    Visibility: public -/
-def sets.sha2_128f.slh_verify_internal
-  (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Array Std.U8 32#usize) :
-  Result Bool
-  := do
-  let s ← lift (Array.to_slice pk)
-  slh.slh_verify_internal 16#usize sets.sha2_128f.params.PARAMS m sig s
-
-/-- [slhdsa::sets::sha2_128f::slh_sign]:
-    Source: 'src/sets.rs', lines 65:12-67:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 200:0-202:119
-    Visibility: public -/
-def sets.sha2_128f.slh_sign
-  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 64#usize)
-  (addrnd : Array Std.U8 16#usize) :
-  Result (Option (alloc.vec.Vec Std.U8))
-  := do
-  let s ← lift (Array.to_slice sk)
-  slh.slh_sign sets.sha2_128f.params.PARAMS m ctx s addrnd
-
-/-- [slhdsa::sets::sha2_128f::slh_verify]:
-    Source: 'src/sets.rs', lines 70:12-72:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 200:0-202:119
-    Visibility: public -/
-def sets.sha2_128f.slh_verify
-  (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
-  (pk : Array Std.U8 32#usize) :
-  Result Bool
-  := do
-  let s ← lift (Array.to_slice pk)
-  slh.slh_verify 16#usize sets.sha2_128f.params.PARAMS m sig ctx s
-
-/-- [slhdsa::sets::sha2_128f::keygen]:
-    Source: 'src/sets.rs', lines 85:12-87:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 200:0-202:119
-    Visibility: public -/
-def sets.sha2_128f.keygen
-  (seeds : Array Std.U8 48#usize) (sk : Array Std.U8 64#usize)
-  (pk : Array Std.U8 32#usize) :
-  Result ((Array Std.U8 64#usize) × (Array Std.U8 32#usize))
-  := do
-  let s ← lift (Array.to_slice seeds)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
-  let (s2, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
-  let (s3, s4) ← api.keygen 16#usize sets.sha2_128f.params.PARAMS s s1 s2
-  let sk1 := to_slice_mut_back s3
-  let pk1 := to_slice_mut_back1 s4
-  ok (sk1, pk1)
-
-/-- [slhdsa::sets::sha2_128f::public_key]:
-    Source: 'src/sets.rs', lines 91:12-95:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 200:0-202:119
-    Visibility: public -/
-def sets.sha2_128f.public_key
-  (sk : Array Std.U8 64#usize) : Result (Array Std.U8 32#usize) := do
-  let pk := Array.repeat 32#usize 0#u8
-  let s ← lift (Array.to_slice sk)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let s2 ← api.public_key 16#usize s s1
-  ok (to_slice_mut_back s2)
-
-/-- [slhdsa::sets::sha2_128f::sign]:
-    Source: 'src/sets.rs', lines 98:12-100:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 200:0-202:119
-    Visibility: public -/
-def sets.sha2_128f.sign
-  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 64#usize)
-  (addrnd : Array Std.U8 16#usize) :
-  Result (Option (alloc.vec.Vec Std.U8))
-  := do
-  let s ← lift (Array.to_slice sk)
-  api.sign sets.sha2_128f.params.PARAMS m ctx s addrnd
-
-/-- [slhdsa::sets::sha2_128f::sign_deterministic]:
-    Source: 'src/sets.rs', lines 103:12-105:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 200:0-202:119
-    Visibility: public -/
-def sets.sha2_128f.sign_deterministic
-  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 64#usize) :
-  Result (Option (alloc.vec.Vec Std.U8))
-  := do
-  let s ← lift (Array.to_slice sk)
-  api.sign_deterministic 16#usize sets.sha2_128f.params.PARAMS m ctx s
-
-/-- [slhdsa::sets::sha2_128f::verify]:
-    Source: 'src/sets.rs', lines 108:12-110:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 200:0-202:119
-    Visibility: public -/
-def sets.sha2_128f.verify
-  (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
-  (pk : Array Std.U8 32#usize) :
-  Result Bool
-  := do
-  let s ← lift (Array.to_slice pk)
-  api.verify 16#usize sets.sha2_128f.params.PARAMS m sig ctx s
-
-/-- [slhdsa::sets::sha2_128f::secret_key_from]:
-    Source: 'src/sets.rs', lines 121:12-128:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 200:0-202:119
-    Visibility: public -/
-def sets.sha2_128f.secret_key_from
-  (bytes : Slice Std.U8) : Result (Option (Array Std.U8 64#usize)) := do
-  let sk := Array.repeat 64#usize 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
-  let (b, s1) ← encoding.secret_key_from bytes s
-  if b
-  then let sk1 := to_slice_mut_back s1
-       ok (some sk1)
-  else ok none
-
-/-- [slhdsa::sets::sha2_128f::public_key_from]:
-    Source: 'src/sets.rs', lines 132:12-139:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 200:0-202:119
-    Visibility: public -/
-def sets.sha2_128f.public_key_from
-  (bytes : Slice Std.U8) : Result (Option (Array Std.U8 32#usize)) := do
-  let pk := Array.repeat 32#usize 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let (b, s1) ← encoding.public_key_from bytes s
-  if b
-  then let pk1 := to_slice_mut_back s1
-       ok (some pk1)
-  else ok none
-
-/-- [slhdsa::sets::sha2_128f::signature_len_ok]:
-    Source: 'src/sets.rs', lines 142:12-144:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 200:0-202:119
-    Visibility: public -/
-def sets.sha2_128f.signature_len_ok (bytes : Slice Std.U8) : Result Bool := do
-  encoding.signature_len_ok sets.sha2_128f.params.PARAMS bytes
-
-/-- [slhdsa::sets::sha2_128f::secret_keys_equal]:
-    Source: 'src/sets.rs', lines 147:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 200:0-202:119
-    Visibility: public -/
-def sets.sha2_128f.secret_keys_equal
-  (a : Array Std.U8 64#usize) (b : Array Std.U8 64#usize) : Result Bool := do
-  let s ← lift (Array.to_slice a)
-  let s1 ← lift (Array.to_slice b)
-  encoding.secret_keys_equal s s1
-
-/-- [slhdsa::sets::sha2_128f::PKCS8_PREFIX]
-    Source: 'src/sets.rs', lines 113:12-113:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 200:0-202:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_128f.PKCS8_PREFIX : Array Std.U8 20#usize :=
-  Array.make 20#usize [
-    48#u8, 82#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8,
-    72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 21#u8, 4#u8, 64#u8
-    ]
-
-/-- [slhdsa::sets::sha2_128f::pkcs8_encode]:
-    Source: 'src/sets.rs', lines 152:12-154:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 200:0-202:119
-    Visibility: public -/
-def sets.sha2_128f.pkcs8_encode
-  (sk : Array Std.U8 64#usize) (out : Array Std.U8 84#usize) :
-  Result (Array Std.U8 84#usize)
-  := do
-  let s ← lift (Array.to_slice sets.sha2_128f.PKCS8_PREFIX)
-  let s1 ← lift (Array.to_slice sk)
-  let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
-  let s3 ← encoding.der_encode s s1 s2
-  ok (to_slice_mut_back s3)
-
-/-- [slhdsa::sets::sha2_128f::pkcs8_decode]:
-    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 200:0-202:119
-    Visibility: public -/
-def sets.sha2_128f.pkcs8_decode
-  (der : Slice Std.U8) (sk : Array Std.U8 64#usize) :
-  Result (Bool × (Array Std.U8 64#usize))
-  := do
-  let s ← lift (Array.to_slice sets.sha2_128f.PKCS8_PREFIX)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
-  let (b, s2) ← encoding.der_decode s der s1
-  let sk1 := to_slice_mut_back s2
-  ok (b, sk1)
-
-/-- [slhdsa::sets::sha2_128f::SPKI_PREFIX]
-    Source: 'src/sets.rs', lines 115:12-115:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 200:0-202:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_128f.SPKI_PREFIX : Array Std.U8 18#usize :=
-  Array.make 18#usize [
-    48#u8, 48#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
-    3#u8, 4#u8, 3#u8, 21#u8, 3#u8, 33#u8, 0#u8
-    ]
-
-/-- [slhdsa::sets::sha2_128f::spki_encode]:
-    Source: 'src/sets.rs', lines 164:12-168:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 200:0-202:119
-    Visibility: public -/
-def sets.sha2_128f.spki_encode
-  (pk : Array Std.U8 32#usize) : Result (Array Std.U8 50#usize) := do
-  let out := Array.repeat 50#usize 0#u8
-  let s ← lift (Array.to_slice sets.sha2_128f.SPKI_PREFIX)
-  let s1 ← lift (Array.to_slice pk)
-  let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
-  let s3 ← encoding.der_encode s s1 s2
-  ok (to_slice_mut_back s3)
-
-/-- [slhdsa::sets::sha2_128f::spki_decode]:
-    Source: 'src/sets.rs', lines 172:12-179:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 200:0-202:119
-    Visibility: public -/
-def sets.sha2_128f.spki_decode
-  (der : Slice Std.U8) : Result (Option (Array Std.U8 32#usize)) := do
-  let pk := Array.repeat 32#usize 0#u8
-  let s ← lift (Array.to_slice sets.sha2_128f.SPKI_PREFIX)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let (b, s2) ← encoding.der_decode s der s1
-  if b
-  then let pk1 := to_slice_mut_back s2
-       ok (some pk1)
-  else ok none
-
-/-- [slhdsa::sets::sha2_128f::params::N]
-    Source: 'src/sets.rs', lines 22:16-22:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 200:0-202:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_128f.params.N : Std.Usize := 16#usize
-
-/-- [slhdsa::sets::sha2_128f::params::SK_BYTES]
-    Source: 'src/sets.rs', lines 24:16-24:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 200:0-202:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_128f.params.SK_BYTES : Result Std.Usize :=
-  4#usize * sets.sha2_128f.params.N
-
-/-- [slhdsa::sets::sha2_128f::params::PK_BYTES]
-    Source: 'src/sets.rs', lines 23:16-23:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 200:0-202:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_128f.params.PK_BYTES : Result Std.Usize :=
-  2#usize * sets.sha2_128f.params.N
-
-/-- [slhdsa::sets::sha2_128f::params::SEED_BYTES]
-    Source: 'src/sets.rs', lines 26:16-26:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 200:0-202:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_128f.params.SEED_BYTES : Result Std.Usize :=
-  3#usize * sets.sha2_128f.params.N
-
-/-- [slhdsa::sets::sha2_128f::params::SIG_BYTES]
-    Source: 'src/sets.rs', lines 27:16-29:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 200:0-202:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_128f.params.SIG_BYTES : Result Std.Usize := do
-  let i ← 1#u32 + sets.sha2_128f.params.PARAMS.a
-  let i1 ← sets.sha2_128f.params.PARAMS.k * i
-  let i2 ← lift (UScalar.cast .Usize i1)
-  let i3 ← i2 * sets.sha2_128f.params.PARAMS.n
-  let i4 ← sets.sha2_128f.params.PARAMS.n + i3
-  let i5 ← lift (UScalar.cast .Usize sets.sha2_128f.params.PARAMS.d)
-  let i6 ← 2#usize * sets.sha2_128f.params.PARAMS.n
-  let i7 ← i6 + params.LEN2
-  let i8 ← lift (UScalar.cast .Usize sets.sha2_128f.params.PARAMS.hp)
-  let i9 ← i7 + i8
-  let i10 ← i5 * i9
-  let i11 ← i10 * sets.sha2_128f.params.PARAMS.n
-  i4 + i11
-
-/-- [slhdsa::sets::sha2_128f::params::PKCS8_BYTES]
-    Source: 'src/sets.rs', lines 32:16-32:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 200:0-202:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_128f.params.PKCS8_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.sha2_128f.PKCS8_PREFIX)
-  let i := Slice.len s
-  let i1 ← sets.sha2_128f.params.SK_BYTES
-  i + i1
-
-/-- [slhdsa::sets::sha2_128f::params::SPKI_BYTES]
-    Source: 'src/sets.rs', lines 33:16-33:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 200:0-202:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_128f.params.SPKI_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.sha2_128f.SPKI_PREFIX)
-  let i := Slice.len s
-  let i1 ← sets.sha2_128f.params.PK_BYTES
-  i + i1
-
-/-- [slhdsa::sets::sha2_192s::params::PARAMS]
-    Source: 'src/sets.rs', lines 20:16-20:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 203:0-205:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_192s.params.PARAMS : params.Params := params.SHA2_192S
-
-/-- [slhdsa::sets::sha2_192s::slh_keygen_internal]:
-    Source: 'src/sets.rs', lines 40:12-49:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 203:0-205:119
-    Visibility: public -/
-def sets.sha2_192s.slh_keygen_internal
-  (sk_seed : Array Std.U8 24#usize) (sk_prf : Array Std.U8 24#usize)
-  (pk_seed : Array Std.U8 24#usize) :
-  Result ((Array Std.U8 96#usize) × (Array Std.U8 48#usize))
-  := do
-  let sk := Array.repeat 96#usize 0#u8
-  let pk := Array.repeat 48#usize 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
-  let (s1, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
-  let (s2, s3) ←
-    slh.slh_keygen_internal sets.sha2_192s.params.PARAMS sk_seed sk_prf pk_seed
-      s s1
-  let sk1 := to_slice_mut_back s2
-  let pk1 := to_slice_mut_back1 s3
-  ok (sk1, pk1)
-
-/-- [slhdsa::sets::sha2_192s::slh_sign_internal]:
-    Source: 'src/sets.rs', lines 54:12-56:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 203:0-205:119
-    Visibility: public -/
-def sets.sha2_192s.slh_sign_internal
-  (m : Slice Std.U8) (sk : Array Std.U8 96#usize)
-  (addrnd : Array Std.U8 24#usize) :
-  Result (alloc.vec.Vec Std.U8)
-  := do
-  let s ← lift (Array.to_slice sk)
-  slh.slh_sign_internal sets.sha2_192s.params.PARAMS m s addrnd
-
-/-- [slhdsa::sets::sha2_192s::slh_verify_internal]:
-    Source: 'src/sets.rs', lines 59:12-61:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 203:0-205:119
-    Visibility: public -/
-def sets.sha2_192s.slh_verify_internal
-  (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Array Std.U8 48#usize) :
-  Result Bool
-  := do
-  let s ← lift (Array.to_slice pk)
-  slh.slh_verify_internal 24#usize sets.sha2_192s.params.PARAMS m sig s
-
-/-- [slhdsa::sets::sha2_192s::slh_sign]:
-    Source: 'src/sets.rs', lines 65:12-67:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 203:0-205:119
-    Visibility: public -/
-def sets.sha2_192s.slh_sign
-  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 96#usize)
-  (addrnd : Array Std.U8 24#usize) :
-  Result (Option (alloc.vec.Vec Std.U8))
-  := do
-  let s ← lift (Array.to_slice sk)
-  slh.slh_sign sets.sha2_192s.params.PARAMS m ctx s addrnd
-
-/-- [slhdsa::sets::sha2_192s::slh_verify]:
-    Source: 'src/sets.rs', lines 70:12-72:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 203:0-205:119
-    Visibility: public -/
-def sets.sha2_192s.slh_verify
-  (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
-  (pk : Array Std.U8 48#usize) :
-  Result Bool
-  := do
-  let s ← lift (Array.to_slice pk)
-  slh.slh_verify 24#usize sets.sha2_192s.params.PARAMS m sig ctx s
-
-/-- [slhdsa::sets::sha2_192s::keygen]:
-    Source: 'src/sets.rs', lines 85:12-87:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 203:0-205:119
-    Visibility: public -/
-def sets.sha2_192s.keygen
-  (seeds : Array Std.U8 72#usize) (sk : Array Std.U8 96#usize)
-  (pk : Array Std.U8 48#usize) :
-  Result ((Array Std.U8 96#usize) × (Array Std.U8 48#usize))
-  := do
-  let s ← lift (Array.to_slice seeds)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
-  let (s2, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
-  let (s3, s4) ← api.keygen 24#usize sets.sha2_192s.params.PARAMS s s1 s2
-  let sk1 := to_slice_mut_back s3
-  let pk1 := to_slice_mut_back1 s4
-  ok (sk1, pk1)
-
-/-- [slhdsa::sets::sha2_192s::public_key]:
-    Source: 'src/sets.rs', lines 91:12-95:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 203:0-205:119
-    Visibility: public -/
-def sets.sha2_192s.public_key
-  (sk : Array Std.U8 96#usize) : Result (Array Std.U8 48#usize) := do
-  let pk := Array.repeat 48#usize 0#u8
-  let s ← lift (Array.to_slice sk)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let s2 ← api.public_key 24#usize s s1
-  ok (to_slice_mut_back s2)
-
-/-- [slhdsa::sets::sha2_192s::sign]:
-    Source: 'src/sets.rs', lines 98:12-100:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 203:0-205:119
-    Visibility: public -/
-def sets.sha2_192s.sign
-  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 96#usize)
-  (addrnd : Array Std.U8 24#usize) :
-  Result (Option (alloc.vec.Vec Std.U8))
-  := do
-  let s ← lift (Array.to_slice sk)
-  api.sign sets.sha2_192s.params.PARAMS m ctx s addrnd
-
-/-- [slhdsa::sets::sha2_192s::sign_deterministic]:
-    Source: 'src/sets.rs', lines 103:12-105:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 203:0-205:119
-    Visibility: public -/
-def sets.sha2_192s.sign_deterministic
-  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 96#usize) :
-  Result (Option (alloc.vec.Vec Std.U8))
-  := do
-  let s ← lift (Array.to_slice sk)
-  api.sign_deterministic 24#usize sets.sha2_192s.params.PARAMS m ctx s
-
-/-- [slhdsa::sets::sha2_192s::verify]:
-    Source: 'src/sets.rs', lines 108:12-110:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 203:0-205:119
-    Visibility: public -/
-def sets.sha2_192s.verify
-  (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
-  (pk : Array Std.U8 48#usize) :
-  Result Bool
-  := do
-  let s ← lift (Array.to_slice pk)
-  api.verify 24#usize sets.sha2_192s.params.PARAMS m sig ctx s
-
-/-- [slhdsa::sets::sha2_192s::secret_key_from]:
-    Source: 'src/sets.rs', lines 121:12-128:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 203:0-205:119
-    Visibility: public -/
-def sets.sha2_192s.secret_key_from
-  (bytes : Slice Std.U8) : Result (Option (Array Std.U8 96#usize)) := do
-  let sk := Array.repeat 96#usize 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
-  let (b, s1) ← encoding.secret_key_from bytes s
-  if b
-  then let sk1 := to_slice_mut_back s1
-       ok (some sk1)
-  else ok none
-
-/-- [slhdsa::sets::sha2_192s::public_key_from]:
-    Source: 'src/sets.rs', lines 132:12-139:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 203:0-205:119
-    Visibility: public -/
-def sets.sha2_192s.public_key_from
-  (bytes : Slice Std.U8) : Result (Option (Array Std.U8 48#usize)) := do
-  let pk := Array.repeat 48#usize 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let (b, s1) ← encoding.public_key_from bytes s
-  if b
-  then let pk1 := to_slice_mut_back s1
-       ok (some pk1)
-  else ok none
-
-/-- [slhdsa::sets::sha2_192s::signature_len_ok]:
-    Source: 'src/sets.rs', lines 142:12-144:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 203:0-205:119
-    Visibility: public -/
-def sets.sha2_192s.signature_len_ok (bytes : Slice Std.U8) : Result Bool := do
-  encoding.signature_len_ok sets.sha2_192s.params.PARAMS bytes
-
-/-- [slhdsa::sets::sha2_192s::secret_keys_equal]:
-    Source: 'src/sets.rs', lines 147:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 203:0-205:119
-    Visibility: public -/
-def sets.sha2_192s.secret_keys_equal
-  (a : Array Std.U8 96#usize) (b : Array Std.U8 96#usize) : Result Bool := do
-  let s ← lift (Array.to_slice a)
-  let s1 ← lift (Array.to_slice b)
-  encoding.secret_keys_equal s s1
-
-/-- [slhdsa::sets::sha2_192s::PKCS8_PREFIX]
-    Source: 'src/sets.rs', lines 113:12-113:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 203:0-205:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_192s.PKCS8_PREFIX : Array Std.U8 20#usize :=
-  Array.make 20#usize [
-    48#u8, 114#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8,
-    72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 22#u8, 4#u8, 96#u8
-    ]
-
-/-- [slhdsa::sets::sha2_192s::pkcs8_encode]:
-    Source: 'src/sets.rs', lines 152:12-154:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 203:0-205:119
-    Visibility: public -/
-def sets.sha2_192s.pkcs8_encode
-  (sk : Array Std.U8 96#usize) (out : Array Std.U8 116#usize) :
-  Result (Array Std.U8 116#usize)
-  := do
-  let s ← lift (Array.to_slice sets.sha2_192s.PKCS8_PREFIX)
-  let s1 ← lift (Array.to_slice sk)
-  let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
-  let s3 ← encoding.der_encode s s1 s2
-  ok (to_slice_mut_back s3)
-
-/-- [slhdsa::sets::sha2_192s::pkcs8_decode]:
-    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 203:0-205:119
-    Visibility: public -/
-def sets.sha2_192s.pkcs8_decode
-  (der : Slice Std.U8) (sk : Array Std.U8 96#usize) :
-  Result (Bool × (Array Std.U8 96#usize))
-  := do
-  let s ← lift (Array.to_slice sets.sha2_192s.PKCS8_PREFIX)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
-  let (b, s2) ← encoding.der_decode s der s1
-  let sk1 := to_slice_mut_back s2
-  ok (b, sk1)
-
-/-- [slhdsa::sets::sha2_192s::SPKI_PREFIX]
-    Source: 'src/sets.rs', lines 115:12-115:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 203:0-205:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_192s.SPKI_PREFIX : Array Std.U8 18#usize :=
-  Array.make 18#usize [
-    48#u8, 64#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
-    3#u8, 4#u8, 3#u8, 22#u8, 3#u8, 49#u8, 0#u8
-    ]
-
-/-- [slhdsa::sets::sha2_192s::spki_encode]:
-    Source: 'src/sets.rs', lines 164:12-168:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 203:0-205:119
-    Visibility: public -/
-def sets.sha2_192s.spki_encode
-  (pk : Array Std.U8 48#usize) : Result (Array Std.U8 66#usize) := do
-  let out := Array.repeat 66#usize 0#u8
-  let s ← lift (Array.to_slice sets.sha2_192s.SPKI_PREFIX)
-  let s1 ← lift (Array.to_slice pk)
-  let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
-  let s3 ← encoding.der_encode s s1 s2
-  ok (to_slice_mut_back s3)
-
-/-- [slhdsa::sets::sha2_192s::spki_decode]:
-    Source: 'src/sets.rs', lines 172:12-179:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 203:0-205:119
-    Visibility: public -/
-def sets.sha2_192s.spki_decode
-  (der : Slice Std.U8) : Result (Option (Array Std.U8 48#usize)) := do
-  let pk := Array.repeat 48#usize 0#u8
-  let s ← lift (Array.to_slice sets.sha2_192s.SPKI_PREFIX)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let (b, s2) ← encoding.der_decode s der s1
-  if b
-  then let pk1 := to_slice_mut_back s2
-       ok (some pk1)
-  else ok none
-
-/-- [slhdsa::sets::sha2_192s::params::N]
-    Source: 'src/sets.rs', lines 22:16-22:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 203:0-205:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_192s.params.N : Std.Usize := 24#usize
-
-/-- [slhdsa::sets::sha2_192s::params::SK_BYTES]
-    Source: 'src/sets.rs', lines 24:16-24:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 203:0-205:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_192s.params.SK_BYTES : Result Std.Usize :=
-  4#usize * sets.sha2_192s.params.N
-
-/-- [slhdsa::sets::sha2_192s::params::PK_BYTES]
-    Source: 'src/sets.rs', lines 23:16-23:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 203:0-205:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_192s.params.PK_BYTES : Result Std.Usize :=
-  2#usize * sets.sha2_192s.params.N
-
-/-- [slhdsa::sets::sha2_192s::params::SEED_BYTES]
-    Source: 'src/sets.rs', lines 26:16-26:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 203:0-205:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_192s.params.SEED_BYTES : Result Std.Usize :=
-  3#usize * sets.sha2_192s.params.N
-
-/-- [slhdsa::sets::sha2_192s::params::SIG_BYTES]
-    Source: 'src/sets.rs', lines 27:16-29:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 203:0-205:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_192s.params.SIG_BYTES : Result Std.Usize := do
-  let i ← 1#u32 + sets.sha2_192s.params.PARAMS.a
-  let i1 ← sets.sha2_192s.params.PARAMS.k * i
-  let i2 ← lift (UScalar.cast .Usize i1)
-  let i3 ← i2 * sets.sha2_192s.params.PARAMS.n
-  let i4 ← sets.sha2_192s.params.PARAMS.n + i3
-  let i5 ← lift (UScalar.cast .Usize sets.sha2_192s.params.PARAMS.d)
-  let i6 ← 2#usize * sets.sha2_192s.params.PARAMS.n
-  let i7 ← i6 + params.LEN2
-  let i8 ← lift (UScalar.cast .Usize sets.sha2_192s.params.PARAMS.hp)
-  let i9 ← i7 + i8
-  let i10 ← i5 * i9
-  let i11 ← i10 * sets.sha2_192s.params.PARAMS.n
-  i4 + i11
-
-/-- [slhdsa::sets::sha2_192s::params::PKCS8_BYTES]
-    Source: 'src/sets.rs', lines 32:16-32:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 203:0-205:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_192s.params.PKCS8_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.sha2_192s.PKCS8_PREFIX)
-  let i := Slice.len s
-  let i1 ← sets.sha2_192s.params.SK_BYTES
-  i + i1
-
-/-- [slhdsa::sets::sha2_192s::params::SPKI_BYTES]
-    Source: 'src/sets.rs', lines 33:16-33:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 203:0-205:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_192s.params.SPKI_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.sha2_192s.SPKI_PREFIX)
-  let i := Slice.len s
-  let i1 ← sets.sha2_192s.params.PK_BYTES
-  i + i1
-
-/-- [slhdsa::sets::sha2_192f::params::PARAMS]
-    Source: 'src/sets.rs', lines 20:16-20:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 206:0-208:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_192f.params.PARAMS : params.Params := params.SHA2_192F
-
-/-- [slhdsa::sets::sha2_192f::slh_keygen_internal]:
-    Source: 'src/sets.rs', lines 40:12-49:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 206:0-208:119
-    Visibility: public -/
-def sets.sha2_192f.slh_keygen_internal
-  (sk_seed : Array Std.U8 24#usize) (sk_prf : Array Std.U8 24#usize)
-  (pk_seed : Array Std.U8 24#usize) :
-  Result ((Array Std.U8 96#usize) × (Array Std.U8 48#usize))
-  := do
-  let sk := Array.repeat 96#usize 0#u8
-  let pk := Array.repeat 48#usize 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
-  let (s1, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
-  let (s2, s3) ←
-    slh.slh_keygen_internal sets.sha2_192f.params.PARAMS sk_seed sk_prf pk_seed
-      s s1
-  let sk1 := to_slice_mut_back s2
-  let pk1 := to_slice_mut_back1 s3
-  ok (sk1, pk1)
-
-/-- [slhdsa::sets::sha2_192f::slh_sign_internal]:
-    Source: 'src/sets.rs', lines 54:12-56:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 206:0-208:119
-    Visibility: public -/
-def sets.sha2_192f.slh_sign_internal
-  (m : Slice Std.U8) (sk : Array Std.U8 96#usize)
-  (addrnd : Array Std.U8 24#usize) :
-  Result (alloc.vec.Vec Std.U8)
-  := do
-  let s ← lift (Array.to_slice sk)
-  slh.slh_sign_internal sets.sha2_192f.params.PARAMS m s addrnd
-
-/-- [slhdsa::sets::sha2_192f::slh_verify_internal]:
-    Source: 'src/sets.rs', lines 59:12-61:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 206:0-208:119
-    Visibility: public -/
-def sets.sha2_192f.slh_verify_internal
-  (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Array Std.U8 48#usize) :
-  Result Bool
-  := do
-  let s ← lift (Array.to_slice pk)
-  slh.slh_verify_internal 24#usize sets.sha2_192f.params.PARAMS m sig s
-
-/-- [slhdsa::sets::sha2_192f::slh_sign]:
-    Source: 'src/sets.rs', lines 65:12-67:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 206:0-208:119
-    Visibility: public -/
-def sets.sha2_192f.slh_sign
-  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 96#usize)
-  (addrnd : Array Std.U8 24#usize) :
-  Result (Option (alloc.vec.Vec Std.U8))
-  := do
-  let s ← lift (Array.to_slice sk)
-  slh.slh_sign sets.sha2_192f.params.PARAMS m ctx s addrnd
-
-/-- [slhdsa::sets::sha2_192f::slh_verify]:
-    Source: 'src/sets.rs', lines 70:12-72:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 206:0-208:119
-    Visibility: public -/
-def sets.sha2_192f.slh_verify
-  (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
-  (pk : Array Std.U8 48#usize) :
-  Result Bool
-  := do
-  let s ← lift (Array.to_slice pk)
-  slh.slh_verify 24#usize sets.sha2_192f.params.PARAMS m sig ctx s
-
-/-- [slhdsa::sets::sha2_192f::keygen]:
-    Source: 'src/sets.rs', lines 85:12-87:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 206:0-208:119
-    Visibility: public -/
-def sets.sha2_192f.keygen
-  (seeds : Array Std.U8 72#usize) (sk : Array Std.U8 96#usize)
-  (pk : Array Std.U8 48#usize) :
-  Result ((Array Std.U8 96#usize) × (Array Std.U8 48#usize))
-  := do
-  let s ← lift (Array.to_slice seeds)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
-  let (s2, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
-  let (s3, s4) ← api.keygen 24#usize sets.sha2_192f.params.PARAMS s s1 s2
-  let sk1 := to_slice_mut_back s3
-  let pk1 := to_slice_mut_back1 s4
-  ok (sk1, pk1)
-
-/-- [slhdsa::sets::sha2_192f::public_key]:
-    Source: 'src/sets.rs', lines 91:12-95:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 206:0-208:119
-    Visibility: public -/
-def sets.sha2_192f.public_key
-  (sk : Array Std.U8 96#usize) : Result (Array Std.U8 48#usize) := do
-  let pk := Array.repeat 48#usize 0#u8
-  let s ← lift (Array.to_slice sk)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let s2 ← api.public_key 24#usize s s1
-  ok (to_slice_mut_back s2)
-
-/-- [slhdsa::sets::sha2_192f::sign]:
-    Source: 'src/sets.rs', lines 98:12-100:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 206:0-208:119
-    Visibility: public -/
-def sets.sha2_192f.sign
-  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 96#usize)
-  (addrnd : Array Std.U8 24#usize) :
-  Result (Option (alloc.vec.Vec Std.U8))
-  := do
-  let s ← lift (Array.to_slice sk)
-  api.sign sets.sha2_192f.params.PARAMS m ctx s addrnd
-
-/-- [slhdsa::sets::sha2_192f::sign_deterministic]:
-    Source: 'src/sets.rs', lines 103:12-105:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 206:0-208:119
-    Visibility: public -/
-def sets.sha2_192f.sign_deterministic
-  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 96#usize) :
-  Result (Option (alloc.vec.Vec Std.U8))
-  := do
-  let s ← lift (Array.to_slice sk)
-  api.sign_deterministic 24#usize sets.sha2_192f.params.PARAMS m ctx s
-
-/-- [slhdsa::sets::sha2_192f::verify]:
-    Source: 'src/sets.rs', lines 108:12-110:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 206:0-208:119
-    Visibility: public -/
-def sets.sha2_192f.verify
-  (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
-  (pk : Array Std.U8 48#usize) :
-  Result Bool
-  := do
-  let s ← lift (Array.to_slice pk)
-  api.verify 24#usize sets.sha2_192f.params.PARAMS m sig ctx s
-
-/-- [slhdsa::sets::sha2_192f::secret_key_from]:
-    Source: 'src/sets.rs', lines 121:12-128:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 206:0-208:119
-    Visibility: public -/
-def sets.sha2_192f.secret_key_from
-  (bytes : Slice Std.U8) : Result (Option (Array Std.U8 96#usize)) := do
-  let sk := Array.repeat 96#usize 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
-  let (b, s1) ← encoding.secret_key_from bytes s
-  if b
-  then let sk1 := to_slice_mut_back s1
-       ok (some sk1)
-  else ok none
-
-/-- [slhdsa::sets::sha2_192f::public_key_from]:
-    Source: 'src/sets.rs', lines 132:12-139:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 206:0-208:119
-    Visibility: public -/
-def sets.sha2_192f.public_key_from
-  (bytes : Slice Std.U8) : Result (Option (Array Std.U8 48#usize)) := do
-  let pk := Array.repeat 48#usize 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let (b, s1) ← encoding.public_key_from bytes s
-  if b
-  then let pk1 := to_slice_mut_back s1
-       ok (some pk1)
-  else ok none
-
-/-- [slhdsa::sets::sha2_192f::signature_len_ok]:
-    Source: 'src/sets.rs', lines 142:12-144:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 206:0-208:119
-    Visibility: public -/
-def sets.sha2_192f.signature_len_ok (bytes : Slice Std.U8) : Result Bool := do
-  encoding.signature_len_ok sets.sha2_192f.params.PARAMS bytes
-
-/-- [slhdsa::sets::sha2_192f::secret_keys_equal]:
-    Source: 'src/sets.rs', lines 147:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 206:0-208:119
-    Visibility: public -/
-def sets.sha2_192f.secret_keys_equal
-  (a : Array Std.U8 96#usize) (b : Array Std.U8 96#usize) : Result Bool := do
-  let s ← lift (Array.to_slice a)
-  let s1 ← lift (Array.to_slice b)
-  encoding.secret_keys_equal s s1
-
-/-- [slhdsa::sets::sha2_192f::PKCS8_PREFIX]
-    Source: 'src/sets.rs', lines 113:12-113:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 206:0-208:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_192f.PKCS8_PREFIX : Array Std.U8 20#usize :=
-  Array.make 20#usize [
-    48#u8, 114#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8,
-    72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 23#u8, 4#u8, 96#u8
-    ]
-
-/-- [slhdsa::sets::sha2_192f::pkcs8_encode]:
-    Source: 'src/sets.rs', lines 152:12-154:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 206:0-208:119
-    Visibility: public -/
-def sets.sha2_192f.pkcs8_encode
-  (sk : Array Std.U8 96#usize) (out : Array Std.U8 116#usize) :
-  Result (Array Std.U8 116#usize)
-  := do
-  let s ← lift (Array.to_slice sets.sha2_192f.PKCS8_PREFIX)
-  let s1 ← lift (Array.to_slice sk)
-  let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
-  let s3 ← encoding.der_encode s s1 s2
-  ok (to_slice_mut_back s3)
-
-/-- [slhdsa::sets::sha2_192f::pkcs8_decode]:
-    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 206:0-208:119
-    Visibility: public -/
-def sets.sha2_192f.pkcs8_decode
-  (der : Slice Std.U8) (sk : Array Std.U8 96#usize) :
-  Result (Bool × (Array Std.U8 96#usize))
-  := do
-  let s ← lift (Array.to_slice sets.sha2_192f.PKCS8_PREFIX)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
-  let (b, s2) ← encoding.der_decode s der s1
-  let sk1 := to_slice_mut_back s2
-  ok (b, sk1)
-
-/-- [slhdsa::sets::sha2_192f::SPKI_PREFIX]
-    Source: 'src/sets.rs', lines 115:12-115:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 206:0-208:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_192f.SPKI_PREFIX : Array Std.U8 18#usize :=
-  Array.make 18#usize [
-    48#u8, 64#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
-    3#u8, 4#u8, 3#u8, 23#u8, 3#u8, 49#u8, 0#u8
-    ]
-
-/-- [slhdsa::sets::sha2_192f::spki_encode]:
-    Source: 'src/sets.rs', lines 164:12-168:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 206:0-208:119
-    Visibility: public -/
-def sets.sha2_192f.spki_encode
-  (pk : Array Std.U8 48#usize) : Result (Array Std.U8 66#usize) := do
-  let out := Array.repeat 66#usize 0#u8
-  let s ← lift (Array.to_slice sets.sha2_192f.SPKI_PREFIX)
-  let s1 ← lift (Array.to_slice pk)
-  let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
-  let s3 ← encoding.der_encode s s1 s2
-  ok (to_slice_mut_back s3)
-
-/-- [slhdsa::sets::sha2_192f::spki_decode]:
-    Source: 'src/sets.rs', lines 172:12-179:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 206:0-208:119
-    Visibility: public -/
-def sets.sha2_192f.spki_decode
-  (der : Slice Std.U8) : Result (Option (Array Std.U8 48#usize)) := do
-  let pk := Array.repeat 48#usize 0#u8
-  let s ← lift (Array.to_slice sets.sha2_192f.SPKI_PREFIX)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let (b, s2) ← encoding.der_decode s der s1
-  if b
-  then let pk1 := to_slice_mut_back s2
-       ok (some pk1)
-  else ok none
-
-/-- [slhdsa::sets::sha2_192f::params::N]
-    Source: 'src/sets.rs', lines 22:16-22:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 206:0-208:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_192f.params.N : Std.Usize := 24#usize
-
-/-- [slhdsa::sets::sha2_192f::params::SK_BYTES]
-    Source: 'src/sets.rs', lines 24:16-24:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 206:0-208:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_192f.params.SK_BYTES : Result Std.Usize :=
-  4#usize * sets.sha2_192f.params.N
-
-/-- [slhdsa::sets::sha2_192f::params::PK_BYTES]
-    Source: 'src/sets.rs', lines 23:16-23:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 206:0-208:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_192f.params.PK_BYTES : Result Std.Usize :=
-  2#usize * sets.sha2_192f.params.N
-
-/-- [slhdsa::sets::sha2_192f::params::SEED_BYTES]
-    Source: 'src/sets.rs', lines 26:16-26:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 206:0-208:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_192f.params.SEED_BYTES : Result Std.Usize :=
-  3#usize * sets.sha2_192f.params.N
-
-/-- [slhdsa::sets::sha2_192f::params::SIG_BYTES]
-    Source: 'src/sets.rs', lines 27:16-29:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 206:0-208:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_192f.params.SIG_BYTES : Result Std.Usize := do
-  let i ← 1#u32 + sets.sha2_192f.params.PARAMS.a
-  let i1 ← sets.sha2_192f.params.PARAMS.k * i
-  let i2 ← lift (UScalar.cast .Usize i1)
-  let i3 ← i2 * sets.sha2_192f.params.PARAMS.n
-  let i4 ← sets.sha2_192f.params.PARAMS.n + i3
-  let i5 ← lift (UScalar.cast .Usize sets.sha2_192f.params.PARAMS.d)
-  let i6 ← 2#usize * sets.sha2_192f.params.PARAMS.n
-  let i7 ← i6 + params.LEN2
-  let i8 ← lift (UScalar.cast .Usize sets.sha2_192f.params.PARAMS.hp)
-  let i9 ← i7 + i8
-  let i10 ← i5 * i9
-  let i11 ← i10 * sets.sha2_192f.params.PARAMS.n
-  i4 + i11
-
-/-- [slhdsa::sets::sha2_192f::params::PKCS8_BYTES]
-    Source: 'src/sets.rs', lines 32:16-32:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 206:0-208:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_192f.params.PKCS8_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.sha2_192f.PKCS8_PREFIX)
-  let i := Slice.len s
-  let i1 ← sets.sha2_192f.params.SK_BYTES
-  i + i1
-
-/-- [slhdsa::sets::sha2_192f::params::SPKI_BYTES]
-    Source: 'src/sets.rs', lines 33:16-33:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 206:0-208:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_192f.params.SPKI_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.sha2_192f.SPKI_PREFIX)
-  let i := Slice.len s
-  let i1 ← sets.sha2_192f.params.PK_BYTES
-  i + i1
-
-/-- [slhdsa::sets::sha2_256s::params::PARAMS]
-    Source: 'src/sets.rs', lines 20:16-20:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 209:0-211:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_256s.params.PARAMS : params.Params := params.SHA2_256S
-
-/-- [slhdsa::sets::sha2_256s::slh_keygen_internal]:
-    Source: 'src/sets.rs', lines 40:12-49:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 209:0-211:119
-    Visibility: public -/
-def sets.sha2_256s.slh_keygen_internal
-  (sk_seed : Array Std.U8 32#usize) (sk_prf : Array Std.U8 32#usize)
-  (pk_seed : Array Std.U8 32#usize) :
-  Result ((Array Std.U8 128#usize) × (Array Std.U8 64#usize))
-  := do
-  let sk := Array.repeat 128#usize 0#u8
-  let pk := Array.repeat 64#usize 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
-  let (s1, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
-  let (s2, s3) ←
-    slh.slh_keygen_internal sets.sha2_256s.params.PARAMS sk_seed sk_prf pk_seed
-      s s1
-  let sk1 := to_slice_mut_back s2
-  let pk1 := to_slice_mut_back1 s3
-  ok (sk1, pk1)
-
-/-- [slhdsa::sets::sha2_256s::slh_sign_internal]:
-    Source: 'src/sets.rs', lines 54:12-56:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 209:0-211:119
-    Visibility: public -/
-def sets.sha2_256s.slh_sign_internal
-  (m : Slice Std.U8) (sk : Array Std.U8 128#usize)
-  (addrnd : Array Std.U8 32#usize) :
-  Result (alloc.vec.Vec Std.U8)
-  := do
-  let s ← lift (Array.to_slice sk)
-  slh.slh_sign_internal sets.sha2_256s.params.PARAMS m s addrnd
-
-/-- [slhdsa::sets::sha2_256s::slh_verify_internal]:
-    Source: 'src/sets.rs', lines 59:12-61:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 209:0-211:119
-    Visibility: public -/
-def sets.sha2_256s.slh_verify_internal
-  (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Array Std.U8 64#usize) :
-  Result Bool
-  := do
-  let s ← lift (Array.to_slice pk)
-  slh.slh_verify_internal 32#usize sets.sha2_256s.params.PARAMS m sig s
-
-/-- [slhdsa::sets::sha2_256s::slh_sign]:
-    Source: 'src/sets.rs', lines 65:12-67:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 209:0-211:119
-    Visibility: public -/
-def sets.sha2_256s.slh_sign
-  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 128#usize)
-  (addrnd : Array Std.U8 32#usize) :
-  Result (Option (alloc.vec.Vec Std.U8))
-  := do
-  let s ← lift (Array.to_slice sk)
-  slh.slh_sign sets.sha2_256s.params.PARAMS m ctx s addrnd
-
-/-- [slhdsa::sets::sha2_256s::slh_verify]:
-    Source: 'src/sets.rs', lines 70:12-72:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 209:0-211:119
-    Visibility: public -/
-def sets.sha2_256s.slh_verify
-  (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
-  (pk : Array Std.U8 64#usize) :
-  Result Bool
-  := do
-  let s ← lift (Array.to_slice pk)
-  slh.slh_verify 32#usize sets.sha2_256s.params.PARAMS m sig ctx s
-
-/-- [slhdsa::sets::sha2_256s::keygen]:
-    Source: 'src/sets.rs', lines 85:12-87:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 209:0-211:119
-    Visibility: public -/
-def sets.sha2_256s.keygen
-  (seeds : Array Std.U8 96#usize) (sk : Array Std.U8 128#usize)
-  (pk : Array Std.U8 64#usize) :
-  Result ((Array Std.U8 128#usize) × (Array Std.U8 64#usize))
-  := do
-  let s ← lift (Array.to_slice seeds)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
-  let (s2, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
-  let (s3, s4) ← api.keygen 32#usize sets.sha2_256s.params.PARAMS s s1 s2
-  let sk1 := to_slice_mut_back s3
-  let pk1 := to_slice_mut_back1 s4
-  ok (sk1, pk1)
-
-/-- [slhdsa::sets::sha2_256s::public_key]:
-    Source: 'src/sets.rs', lines 91:12-95:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 209:0-211:119
-    Visibility: public -/
-def sets.sha2_256s.public_key
-  (sk : Array Std.U8 128#usize) : Result (Array Std.U8 64#usize) := do
-  let pk := Array.repeat 64#usize 0#u8
-  let s ← lift (Array.to_slice sk)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let s2 ← api.public_key 32#usize s s1
-  ok (to_slice_mut_back s2)
-
-/-- [slhdsa::sets::sha2_256s::sign]:
-    Source: 'src/sets.rs', lines 98:12-100:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 209:0-211:119
-    Visibility: public -/
-def sets.sha2_256s.sign
-  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 128#usize)
-  (addrnd : Array Std.U8 32#usize) :
-  Result (Option (alloc.vec.Vec Std.U8))
-  := do
-  let s ← lift (Array.to_slice sk)
-  api.sign sets.sha2_256s.params.PARAMS m ctx s addrnd
-
-/-- [slhdsa::sets::sha2_256s::sign_deterministic]:
-    Source: 'src/sets.rs', lines 103:12-105:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 209:0-211:119
-    Visibility: public -/
-def sets.sha2_256s.sign_deterministic
-  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 128#usize) :
-  Result (Option (alloc.vec.Vec Std.U8))
-  := do
-  let s ← lift (Array.to_slice sk)
-  api.sign_deterministic 32#usize sets.sha2_256s.params.PARAMS m ctx s
-
-/-- [slhdsa::sets::sha2_256s::verify]:
-    Source: 'src/sets.rs', lines 108:12-110:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 209:0-211:119
-    Visibility: public -/
-def sets.sha2_256s.verify
-  (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
-  (pk : Array Std.U8 64#usize) :
-  Result Bool
-  := do
-  let s ← lift (Array.to_slice pk)
-  api.verify 32#usize sets.sha2_256s.params.PARAMS m sig ctx s
-
-/-- [slhdsa::sets::sha2_256s::secret_key_from]:
-    Source: 'src/sets.rs', lines 121:12-128:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 209:0-211:119
-    Visibility: public -/
-def sets.sha2_256s.secret_key_from
-  (bytes : Slice Std.U8) : Result (Option (Array Std.U8 128#usize)) := do
-  let sk := Array.repeat 128#usize 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
-  let (b, s1) ← encoding.secret_key_from bytes s
-  if b
-  then let sk1 := to_slice_mut_back s1
-       ok (some sk1)
-  else ok none
-
-/-- [slhdsa::sets::sha2_256s::public_key_from]:
-    Source: 'src/sets.rs', lines 132:12-139:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 209:0-211:119
-    Visibility: public -/
-def sets.sha2_256s.public_key_from
-  (bytes : Slice Std.U8) : Result (Option (Array Std.U8 64#usize)) := do
-  let pk := Array.repeat 64#usize 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let (b, s1) ← encoding.public_key_from bytes s
-  if b
-  then let pk1 := to_slice_mut_back s1
-       ok (some pk1)
-  else ok none
-
-/-- [slhdsa::sets::sha2_256s::signature_len_ok]:
-    Source: 'src/sets.rs', lines 142:12-144:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 209:0-211:119
-    Visibility: public -/
-def sets.sha2_256s.signature_len_ok (bytes : Slice Std.U8) : Result Bool := do
-  encoding.signature_len_ok sets.sha2_256s.params.PARAMS bytes
-
-/-- [slhdsa::sets::sha2_256s::secret_keys_equal]:
-    Source: 'src/sets.rs', lines 147:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 209:0-211:119
-    Visibility: public -/
-def sets.sha2_256s.secret_keys_equal
-  (a : Array Std.U8 128#usize) (b : Array Std.U8 128#usize) : Result Bool := do
-  let s ← lift (Array.to_slice a)
-  let s1 ← lift (Array.to_slice b)
-  encoding.secret_keys_equal s s1
-
-/-- [slhdsa::sets::sha2_256s::PKCS8_PREFIX]
-    Source: 'src/sets.rs', lines 113:12-113:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 209:0-211:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_256s.PKCS8_PREFIX : Array Std.U8 22#usize :=
-  Array.make 22#usize [
-    48#u8, 129#u8, 147#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8,
-    134#u8, 72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 24#u8, 4#u8, 129#u8, 128#u8
-    ]
-
-/-- [slhdsa::sets::sha2_256s::pkcs8_encode]:
-    Source: 'src/sets.rs', lines 152:12-154:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 209:0-211:119
-    Visibility: public -/
-def sets.sha2_256s.pkcs8_encode
-  (sk : Array Std.U8 128#usize) (out : Array Std.U8 150#usize) :
-  Result (Array Std.U8 150#usize)
-  := do
-  let s ← lift (Array.to_slice sets.sha2_256s.PKCS8_PREFIX)
-  let s1 ← lift (Array.to_slice sk)
-  let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
-  let s3 ← encoding.der_encode s s1 s2
-  ok (to_slice_mut_back s3)
-
-/-- [slhdsa::sets::sha2_256s::pkcs8_decode]:
-    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 209:0-211:119
-    Visibility: public -/
-def sets.sha2_256s.pkcs8_decode
-  (der : Slice Std.U8) (sk : Array Std.U8 128#usize) :
-  Result (Bool × (Array Std.U8 128#usize))
-  := do
-  let s ← lift (Array.to_slice sets.sha2_256s.PKCS8_PREFIX)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
-  let (b, s2) ← encoding.der_decode s der s1
-  let sk1 := to_slice_mut_back s2
-  ok (b, sk1)
-
-/-- [slhdsa::sets::sha2_256s::SPKI_PREFIX]
-    Source: 'src/sets.rs', lines 115:12-115:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 209:0-211:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_256s.SPKI_PREFIX : Array Std.U8 18#usize :=
-  Array.make 18#usize [
-    48#u8, 80#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
-    3#u8, 4#u8, 3#u8, 24#u8, 3#u8, 65#u8, 0#u8
-    ]
-
-/-- [slhdsa::sets::sha2_256s::spki_encode]:
-    Source: 'src/sets.rs', lines 164:12-168:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 209:0-211:119
-    Visibility: public -/
-def sets.sha2_256s.spki_encode
-  (pk : Array Std.U8 64#usize) : Result (Array Std.U8 82#usize) := do
-  let out := Array.repeat 82#usize 0#u8
-  let s ← lift (Array.to_slice sets.sha2_256s.SPKI_PREFIX)
-  let s1 ← lift (Array.to_slice pk)
-  let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
-  let s3 ← encoding.der_encode s s1 s2
-  ok (to_slice_mut_back s3)
-
-/-- [slhdsa::sets::sha2_256s::spki_decode]:
-    Source: 'src/sets.rs', lines 172:12-179:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 209:0-211:119
-    Visibility: public -/
-def sets.sha2_256s.spki_decode
-  (der : Slice Std.U8) : Result (Option (Array Std.U8 64#usize)) := do
-  let pk := Array.repeat 64#usize 0#u8
-  let s ← lift (Array.to_slice sets.sha2_256s.SPKI_PREFIX)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let (b, s2) ← encoding.der_decode s der s1
-  if b
-  then let pk1 := to_slice_mut_back s2
-       ok (some pk1)
-  else ok none
-
-/-- [slhdsa::sets::sha2_256s::params::N]
-    Source: 'src/sets.rs', lines 22:16-22:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 209:0-211:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_256s.params.N : Std.Usize := 32#usize
-
-/-- [slhdsa::sets::sha2_256s::params::SK_BYTES]
-    Source: 'src/sets.rs', lines 24:16-24:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 209:0-211:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_256s.params.SK_BYTES : Result Std.Usize :=
-  4#usize * sets.sha2_256s.params.N
-
-/-- [slhdsa::sets::sha2_256s::params::PK_BYTES]
-    Source: 'src/sets.rs', lines 23:16-23:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 209:0-211:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_256s.params.PK_BYTES : Result Std.Usize :=
-  2#usize * sets.sha2_256s.params.N
-
-/-- [slhdsa::sets::sha2_256s::params::SEED_BYTES]
-    Source: 'src/sets.rs', lines 26:16-26:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 209:0-211:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_256s.params.SEED_BYTES : Result Std.Usize :=
-  3#usize * sets.sha2_256s.params.N
-
-/-- [slhdsa::sets::sha2_256s::params::SIG_BYTES]
-    Source: 'src/sets.rs', lines 27:16-29:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 209:0-211:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_256s.params.SIG_BYTES : Result Std.Usize := do
-  let i ← 1#u32 + sets.sha2_256s.params.PARAMS.a
-  let i1 ← sets.sha2_256s.params.PARAMS.k * i
-  let i2 ← lift (UScalar.cast .Usize i1)
-  let i3 ← i2 * sets.sha2_256s.params.PARAMS.n
-  let i4 ← sets.sha2_256s.params.PARAMS.n + i3
-  let i5 ← lift (UScalar.cast .Usize sets.sha2_256s.params.PARAMS.d)
-  let i6 ← 2#usize * sets.sha2_256s.params.PARAMS.n
-  let i7 ← i6 + params.LEN2
-  let i8 ← lift (UScalar.cast .Usize sets.sha2_256s.params.PARAMS.hp)
-  let i9 ← i7 + i8
-  let i10 ← i5 * i9
-  let i11 ← i10 * sets.sha2_256s.params.PARAMS.n
-  i4 + i11
-
-/-- [slhdsa::sets::sha2_256s::params::PKCS8_BYTES]
-    Source: 'src/sets.rs', lines 32:16-32:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 209:0-211:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_256s.params.PKCS8_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.sha2_256s.PKCS8_PREFIX)
-  let i := Slice.len s
-  let i1 ← sets.sha2_256s.params.SK_BYTES
-  i + i1
-
-/-- [slhdsa::sets::sha2_256s::params::SPKI_BYTES]
-    Source: 'src/sets.rs', lines 33:16-33:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 209:0-211:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_256s.params.SPKI_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.sha2_256s.SPKI_PREFIX)
-  let i := Slice.len s
-  let i1 ← sets.sha2_256s.params.PK_BYTES
-  i + i1
-
-/-- [slhdsa::sets::sha2_256f::params::PARAMS]
-    Source: 'src/sets.rs', lines 20:16-20:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 212:0-214:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_256f.params.PARAMS : params.Params := params.SHA2_256F
-
-/-- [slhdsa::sets::sha2_256f::slh_keygen_internal]:
-    Source: 'src/sets.rs', lines 40:12-49:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 212:0-214:119
-    Visibility: public -/
-def sets.sha2_256f.slh_keygen_internal
-  (sk_seed : Array Std.U8 32#usize) (sk_prf : Array Std.U8 32#usize)
-  (pk_seed : Array Std.U8 32#usize) :
-  Result ((Array Std.U8 128#usize) × (Array Std.U8 64#usize))
-  := do
-  let sk := Array.repeat 128#usize 0#u8
-  let pk := Array.repeat 64#usize 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
-  let (s1, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
-  let (s2, s3) ←
-    slh.slh_keygen_internal sets.sha2_256f.params.PARAMS sk_seed sk_prf pk_seed
-      s s1
-  let sk1 := to_slice_mut_back s2
-  let pk1 := to_slice_mut_back1 s3
-  ok (sk1, pk1)
-
-/-- [slhdsa::sets::sha2_256f::slh_sign_internal]:
-    Source: 'src/sets.rs', lines 54:12-56:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 212:0-214:119
-    Visibility: public -/
-def sets.sha2_256f.slh_sign_internal
-  (m : Slice Std.U8) (sk : Array Std.U8 128#usize)
-  (addrnd : Array Std.U8 32#usize) :
-  Result (alloc.vec.Vec Std.U8)
-  := do
-  let s ← lift (Array.to_slice sk)
-  slh.slh_sign_internal sets.sha2_256f.params.PARAMS m s addrnd
-
-/-- [slhdsa::sets::sha2_256f::slh_verify_internal]:
-    Source: 'src/sets.rs', lines 59:12-61:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 212:0-214:119
-    Visibility: public -/
-def sets.sha2_256f.slh_verify_internal
-  (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Array Std.U8 64#usize) :
-  Result Bool
-  := do
-  let s ← lift (Array.to_slice pk)
-  slh.slh_verify_internal 32#usize sets.sha2_256f.params.PARAMS m sig s
-
-/-- [slhdsa::sets::sha2_256f::slh_sign]:
-    Source: 'src/sets.rs', lines 65:12-67:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 212:0-214:119
-    Visibility: public -/
-def sets.sha2_256f.slh_sign
-  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 128#usize)
-  (addrnd : Array Std.U8 32#usize) :
-  Result (Option (alloc.vec.Vec Std.U8))
-  := do
-  let s ← lift (Array.to_slice sk)
-  slh.slh_sign sets.sha2_256f.params.PARAMS m ctx s addrnd
-
-/-- [slhdsa::sets::sha2_256f::slh_verify]:
-    Source: 'src/sets.rs', lines 70:12-72:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 212:0-214:119
-    Visibility: public -/
-def sets.sha2_256f.slh_verify
-  (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
-  (pk : Array Std.U8 64#usize) :
-  Result Bool
-  := do
-  let s ← lift (Array.to_slice pk)
-  slh.slh_verify 32#usize sets.sha2_256f.params.PARAMS m sig ctx s
-
-/-- [slhdsa::sets::sha2_256f::keygen]:
-    Source: 'src/sets.rs', lines 85:12-87:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 212:0-214:119
-    Visibility: public -/
-def sets.sha2_256f.keygen
-  (seeds : Array Std.U8 96#usize) (sk : Array Std.U8 128#usize)
-  (pk : Array Std.U8 64#usize) :
-  Result ((Array Std.U8 128#usize) × (Array Std.U8 64#usize))
-  := do
-  let s ← lift (Array.to_slice seeds)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
-  let (s2, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
-  let (s3, s4) ← api.keygen 32#usize sets.sha2_256f.params.PARAMS s s1 s2
-  let sk1 := to_slice_mut_back s3
-  let pk1 := to_slice_mut_back1 s4
-  ok (sk1, pk1)
-
-/-- [slhdsa::sets::sha2_256f::public_key]:
-    Source: 'src/sets.rs', lines 91:12-95:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 212:0-214:119
-    Visibility: public -/
-def sets.sha2_256f.public_key
-  (sk : Array Std.U8 128#usize) : Result (Array Std.U8 64#usize) := do
-  let pk := Array.repeat 64#usize 0#u8
-  let s ← lift (Array.to_slice sk)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let s2 ← api.public_key 32#usize s s1
-  ok (to_slice_mut_back s2)
-
-/-- [slhdsa::sets::sha2_256f::sign]:
-    Source: 'src/sets.rs', lines 98:12-100:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 212:0-214:119
-    Visibility: public -/
-def sets.sha2_256f.sign
-  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 128#usize)
-  (addrnd : Array Std.U8 32#usize) :
-  Result (Option (alloc.vec.Vec Std.U8))
-  := do
-  let s ← lift (Array.to_slice sk)
-  api.sign sets.sha2_256f.params.PARAMS m ctx s addrnd
-
-/-- [slhdsa::sets::sha2_256f::sign_deterministic]:
-    Source: 'src/sets.rs', lines 103:12-105:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 212:0-214:119
-    Visibility: public -/
-def sets.sha2_256f.sign_deterministic
-  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 128#usize) :
-  Result (Option (alloc.vec.Vec Std.U8))
-  := do
-  let s ← lift (Array.to_slice sk)
-  api.sign_deterministic 32#usize sets.sha2_256f.params.PARAMS m ctx s
-
-/-- [slhdsa::sets::sha2_256f::verify]:
-    Source: 'src/sets.rs', lines 108:12-110:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 212:0-214:119
-    Visibility: public -/
-def sets.sha2_256f.verify
-  (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
-  (pk : Array Std.U8 64#usize) :
-  Result Bool
-  := do
-  let s ← lift (Array.to_slice pk)
-  api.verify 32#usize sets.sha2_256f.params.PARAMS m sig ctx s
-
-/-- [slhdsa::sets::sha2_256f::secret_key_from]:
-    Source: 'src/sets.rs', lines 121:12-128:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 212:0-214:119
-    Visibility: public -/
-def sets.sha2_256f.secret_key_from
-  (bytes : Slice Std.U8) : Result (Option (Array Std.U8 128#usize)) := do
-  let sk := Array.repeat 128#usize 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
-  let (b, s1) ← encoding.secret_key_from bytes s
-  if b
-  then let sk1 := to_slice_mut_back s1
-       ok (some sk1)
-  else ok none
-
-/-- [slhdsa::sets::sha2_256f::public_key_from]:
-    Source: 'src/sets.rs', lines 132:12-139:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 212:0-214:119
-    Visibility: public -/
-def sets.sha2_256f.public_key_from
-  (bytes : Slice Std.U8) : Result (Option (Array Std.U8 64#usize)) := do
-  let pk := Array.repeat 64#usize 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let (b, s1) ← encoding.public_key_from bytes s
-  if b
-  then let pk1 := to_slice_mut_back s1
-       ok (some pk1)
-  else ok none
-
-/-- [slhdsa::sets::sha2_256f::signature_len_ok]:
-    Source: 'src/sets.rs', lines 142:12-144:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 212:0-214:119
-    Visibility: public -/
-def sets.sha2_256f.signature_len_ok (bytes : Slice Std.U8) : Result Bool := do
-  encoding.signature_len_ok sets.sha2_256f.params.PARAMS bytes
-
-/-- [slhdsa::sets::sha2_256f::secret_keys_equal]:
-    Source: 'src/sets.rs', lines 147:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 212:0-214:119
-    Visibility: public -/
-def sets.sha2_256f.secret_keys_equal
-  (a : Array Std.U8 128#usize) (b : Array Std.U8 128#usize) : Result Bool := do
-  let s ← lift (Array.to_slice a)
-  let s1 ← lift (Array.to_slice b)
-  encoding.secret_keys_equal s s1
-
-/-- [slhdsa::sets::sha2_256f::PKCS8_PREFIX]
-    Source: 'src/sets.rs', lines 113:12-113:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 212:0-214:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_256f.PKCS8_PREFIX : Array Std.U8 22#usize :=
-  Array.make 22#usize [
-    48#u8, 129#u8, 147#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8,
-    134#u8, 72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 25#u8, 4#u8, 129#u8, 128#u8
-    ]
-
-/-- [slhdsa::sets::sha2_256f::pkcs8_encode]:
-    Source: 'src/sets.rs', lines 152:12-154:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 212:0-214:119
-    Visibility: public -/
-def sets.sha2_256f.pkcs8_encode
-  (sk : Array Std.U8 128#usize) (out : Array Std.U8 150#usize) :
-  Result (Array Std.U8 150#usize)
-  := do
-  let s ← lift (Array.to_slice sets.sha2_256f.PKCS8_PREFIX)
-  let s1 ← lift (Array.to_slice sk)
-  let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
-  let s3 ← encoding.der_encode s s1 s2
-  ok (to_slice_mut_back s3)
-
-/-- [slhdsa::sets::sha2_256f::pkcs8_decode]:
-    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 212:0-214:119
-    Visibility: public -/
-def sets.sha2_256f.pkcs8_decode
-  (der : Slice Std.U8) (sk : Array Std.U8 128#usize) :
-  Result (Bool × (Array Std.U8 128#usize))
-  := do
-  let s ← lift (Array.to_slice sets.sha2_256f.PKCS8_PREFIX)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
-  let (b, s2) ← encoding.der_decode s der s1
-  let sk1 := to_slice_mut_back s2
-  ok (b, sk1)
-
-/-- [slhdsa::sets::sha2_256f::SPKI_PREFIX]
-    Source: 'src/sets.rs', lines 115:12-115:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 212:0-214:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_256f.SPKI_PREFIX : Array Std.U8 18#usize :=
-  Array.make 18#usize [
-    48#u8, 80#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
-    3#u8, 4#u8, 3#u8, 25#u8, 3#u8, 65#u8, 0#u8
-    ]
-
-/-- [slhdsa::sets::sha2_256f::spki_encode]:
-    Source: 'src/sets.rs', lines 164:12-168:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 212:0-214:119
-    Visibility: public -/
-def sets.sha2_256f.spki_encode
-  (pk : Array Std.U8 64#usize) : Result (Array Std.U8 82#usize) := do
-  let out := Array.repeat 82#usize 0#u8
-  let s ← lift (Array.to_slice sets.sha2_256f.SPKI_PREFIX)
-  let s1 ← lift (Array.to_slice pk)
-  let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
-  let s3 ← encoding.der_encode s s1 s2
-  ok (to_slice_mut_back s3)
-
-/-- [slhdsa::sets::sha2_256f::spki_decode]:
-    Source: 'src/sets.rs', lines 172:12-179:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 212:0-214:119
-    Visibility: public -/
-def sets.sha2_256f.spki_decode
-  (der : Slice Std.U8) : Result (Option (Array Std.U8 64#usize)) := do
-  let pk := Array.repeat 64#usize 0#u8
-  let s ← lift (Array.to_slice sets.sha2_256f.SPKI_PREFIX)
-  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let (b, s2) ← encoding.der_decode s der s1
-  if b
-  then let pk1 := to_slice_mut_back s2
-       ok (some pk1)
-  else ok none
-
-/-- [slhdsa::sets::sha2_256f::params::N]
-    Source: 'src/sets.rs', lines 22:16-22:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 212:0-214:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_256f.params.N : Std.Usize := 32#usize
-
-/-- [slhdsa::sets::sha2_256f::params::SK_BYTES]
-    Source: 'src/sets.rs', lines 24:16-24:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 212:0-214:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_256f.params.SK_BYTES : Result Std.Usize :=
-  4#usize * sets.sha2_256f.params.N
-
-/-- [slhdsa::sets::sha2_256f::params::PK_BYTES]
-    Source: 'src/sets.rs', lines 23:16-23:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 212:0-214:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_256f.params.PK_BYTES : Result Std.Usize :=
-  2#usize * sets.sha2_256f.params.N
-
-/-- [slhdsa::sets::sha2_256f::params::SEED_BYTES]
-    Source: 'src/sets.rs', lines 26:16-26:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 212:0-214:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_256f.params.SEED_BYTES : Result Std.Usize :=
-  3#usize * sets.sha2_256f.params.N
-
-/-- [slhdsa::sets::sha2_256f::params::SIG_BYTES]
-    Source: 'src/sets.rs', lines 27:16-29:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 212:0-214:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_256f.params.SIG_BYTES : Result Std.Usize := do
-  let i ← 1#u32 + sets.sha2_256f.params.PARAMS.a
-  let i1 ← sets.sha2_256f.params.PARAMS.k * i
-  let i2 ← lift (UScalar.cast .Usize i1)
-  let i3 ← i2 * sets.sha2_256f.params.PARAMS.n
-  let i4 ← sets.sha2_256f.params.PARAMS.n + i3
-  let i5 ← lift (UScalar.cast .Usize sets.sha2_256f.params.PARAMS.d)
-  let i6 ← 2#usize * sets.sha2_256f.params.PARAMS.n
-  let i7 ← i6 + params.LEN2
-  let i8 ← lift (UScalar.cast .Usize sets.sha2_256f.params.PARAMS.hp)
-  let i9 ← i7 + i8
-  let i10 ← i5 * i9
-  let i11 ← i10 * sets.sha2_256f.params.PARAMS.n
-  i4 + i11
-
-/-- [slhdsa::sets::sha2_256f::params::PKCS8_BYTES]
-    Source: 'src/sets.rs', lines 32:16-32:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 212:0-214:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_256f.params.PKCS8_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.sha2_256f.PKCS8_PREFIX)
-  let i := Slice.len s
-  let i1 ← sets.sha2_256f.params.SK_BYTES
-  i + i1
-
-/-- [slhdsa::sets::sha2_256f::params::SPKI_BYTES]
-    Source: 'src/sets.rs', lines 33:16-33:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 212:0-214:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_256f.params.SPKI_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.sha2_256f.SPKI_PREFIX)
-  let i := Slice.len s
-  let i1 ← sets.sha2_256f.params.PK_BYTES
-  i + i1
-
-/-- [slhdsa::shake::hash::seed_ctx]:
-    Source: 'src/shake/hash.rs', lines 9:0-11:1
-    Visibility: public -/
-def shake.hash.seed_ctx
-  {N : Std.Usize} (pk_seed : Array Std.U8 N) : Result (Array Std.U8 N) := do
-  ok pk_seed
 
 /-- [slhdsa::shake256::chi]:
-    Source: 'src/shake256.rs', lines 91:0-119:1 -/
+    Source: 'src/shake256.rs', lines 96:0-124:1 -/
 def shake256.chi
   (b : Array Std.U64 25#usize) : Result (Array Std.U64 25#usize) := do
   let i ← Array.index_usize b 0#usize
@@ -6552,7 +5656,7 @@ def shake256.chi
       ])
 
 /-- [slhdsa::shake256::rho_pi]:
-    Source: 'src/shake256.rs', lines 60:0-88:1 -/
+    Source: 'src/shake256.rs', lines 65:0-93:1 -/
 def shake256.rho_pi
   (a : Array Std.U64 25#usize) (d : Array Std.U64 5#usize) :
   Result (Array Std.U64 25#usize)
@@ -6644,7 +5748,7 @@ def shake256.rho_pi
       ])
 
 /-- [slhdsa::shake256::round]: loop body 0:
-    Source: 'src/shake256.rs', lines 124:4-127:5 -/
+    Source: 'src/shake256.rs', lines 132:4-140:5 -/
 @[rust_loop_body]
 def shake256.round_loop0.body
   (a : Array Std.U64 25#usize) (parity : Array Std.U64 5#usize) (x : Std.Usize)
@@ -6654,26 +5758,52 @@ def shake256.round_loop0.body
   := do
   if x < 5#usize
   then
-    let i ← Array.index_usize a x
+    let s ← lift (Array.to_slice a)
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U64) s x
+    let i ← core.option.Option.expect o (toStr "x < 5")
+    let s1 ← lift (Array.to_slice a)
     let i1 ← x + 5#usize
-    let i2 ← Array.index_usize a i1
+    let o1 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U64) s1
+        i1
+    let i2 ← core.option.Option.expect o1 (toStr "x + 5 < 25")
     let i3 ← lift (i ^^^ i2)
+    let s2 ← lift (Array.to_slice a)
     let i4 ← x + 10#usize
-    let i5 ← Array.index_usize a i4
+    let o2 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U64) s2
+        i4
+    let i5 ← core.option.Option.expect o2 (toStr "x + 10 < 25")
     let i6 ← lift (i3 ^^^ i5)
+    let s3 ← lift (Array.to_slice a)
     let i7 ← x + 15#usize
-    let i8 ← Array.index_usize a i7
+    let o3 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U64) s3
+        i7
+    let i8 ← core.option.Option.expect o3 (toStr "x + 15 < 25")
     let i9 ← lift (i6 ^^^ i8)
+    let s4 ← lift (Array.to_slice a)
     let i10 ← x + 20#usize
-    let i11 ← Array.index_usize a i10
-    let i12 ← lift (i9 ^^^ i11)
-    let a1 ← Array.update parity x i12
+    let o4 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U64) s4
+        i10
+    let i11 ← core.option.Option.expect o4 (toStr "x + 20 < 25")
+    let v ← lift (i9 ^^^ i11)
+    let (s5, to_slice_mut_back) ← lift (Array.to_slice_mut parity)
+    let (o5, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U64)
+        s5 x
+    let (_, expect_back) ← core.option.Option.expect_mut o5 (toStr "x < 5")
     let x1 ← x + 1#usize
+    let o6 := expect_back v
+    let s6 := get_mut_back o6
+    let a1 := to_slice_mut_back s6
     ok (cont (a1, x1))
   else ok (done parity)
 
 /-- [slhdsa::shake256::round]: loop 0:
-    Source: 'src/shake256.rs', lines 124:4-127:5 -/
+    Source: 'src/shake256.rs', lines 132:4-140:5 -/
 @[rust_loop]
 def shake256.round_loop0
   (a : Array Std.U64 25#usize) (parity : Array Std.U64 5#usize) (x : Std.Usize)
@@ -6685,7 +5815,7 @@ def shake256.round_loop0
     (parity, x)
 
 /-- [slhdsa::shake256::round]: loop body 1:
-    Source: 'src/shake256.rs', lines 130:4-133:5 -/
+    Source: 'src/shake256.rs', lines 143:4-147:5 -/
 @[rust_loop_body]
 def shake256.round_loop1.body
   (parity : Array Std.U64 5#usize) (d : Array Std.U64 5#usize) (x : Std.Usize)
@@ -6695,20 +5825,34 @@ def shake256.round_loop1.body
   := do
   if x < 5#usize
   then
+    let s ← lift (Array.to_slice parity)
     let i ← x + 4#usize
     let i1 ← i % 5#usize
-    let i2 ← Array.index_usize parity i1
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U64) s i1
+    let i2 ← core.option.Option.expect o (toStr "mod 5 < 5")
+    let s1 ← lift (Array.to_slice parity)
     let i3 ← x + 1#usize
     let i4 ← i3 % 5#usize
-    let i5 ← Array.index_usize parity i4
+    let o1 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U64) s1
+        i4
+    let i5 ← core.option.Option.expect o1 (toStr "mod 5 < 5")
     let i6 ← lift (core.num.U64.rotate_left i5 1#u32)
-    let i7 ← lift (i2 ^^^ i6)
-    let a ← Array.update d x i7
+    let v ← lift (i2 ^^^ i6)
+    let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut d)
+    let (o2, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U64)
+        s2 x
+    let (_, expect_back) ← core.option.Option.expect_mut o2 (toStr "x < 5")
+    let o3 := expect_back v
+    let s3 := get_mut_back o3
+    let a := to_slice_mut_back s3
     ok (cont (a, i3))
   else ok (done d)
 
 /-- [slhdsa::shake256::round]: loop 1:
-    Source: 'src/shake256.rs', lines 130:4-133:5 -/
+    Source: 'src/shake256.rs', lines 143:4-147:5 -/
 @[rust_loop]
 def shake256.round_loop1
   (parity : Array Std.U64 5#usize) (d : Array Std.U64 5#usize) (x : Std.Usize)
@@ -6720,7 +5864,7 @@ def shake256.round_loop1
     (d, x)
 
 /-- [slhdsa::shake256::round]:
-    Source: 'src/shake256.rs', lines 121:0-139:1 -/
+    Source: 'src/shake256.rs', lines 129:0-153:1 -/
 def shake256.round
   (a : Array Std.U64 25#usize) (rc : Std.U64) :
   Result (Array Std.U64 25#usize)
@@ -6735,22 +5879,8 @@ def shake256.round
   let i1 ← lift (i ^^^ rc)
   Array.update out 0#usize i1
 
-/-- [slhdsa::shake256::RC]
-    Source: 'src/shake256.rs', lines 31:0-56:2 -/
-@[global_simps, irreducible]
-def shake256.RC : Array Std.U64 24#usize :=
-  Array.make 24#usize [
-    1#u64, 32898#u64, 9223372036854808714#u64, 9223372039002292224#u64,
-    32907#u64, 2147483649#u64, 9223372039002292353#u64,
-    9223372036854808585#u64, 138#u64, 136#u64, 2147516425#u64, 2147483658#u64,
-    2147516555#u64, 9223372036854775947#u64, 9223372036854808713#u64,
-    9223372036854808579#u64, 9223372036854808578#u64, 9223372036854775936#u64,
-    32778#u64, 9223372039002259466#u64, 9223372039002292353#u64,
-    9223372036854808704#u64, 2147483649#u64, 9223372039002292232#u64
-    ]
-
 /-- [slhdsa::shake256::permute]: loop body 0:
-    Source: 'src/shake256.rs', lines 175:8-178:9 -/
+    Source: 'src/shake256.rs', lines 165:8-168:9 -/
 @[rust_loop_body]
 def shake256.permute_loop.body
   (state : Array Std.U64 25#usize) (i : Std.Usize) :
@@ -6759,14 +5889,17 @@ def shake256.permute_loop.body
   := do
   if i < 24#usize
   then
-    let i1 ← Array.index_usize shake256.RC i
+    let s ← lift (Array.to_slice shake256.RC)
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U64) s i
+    let i1 ← core.option.Option.expect o (toStr "i < 24")
     let state1 ← shake256.round state i1
     let i2 ← i + 1#usize
     ok (cont (state1, i2))
   else ok (done state)
 
 /-- [slhdsa::shake256::permute]: loop 0:
-    Source: 'src/shake256.rs', lines 175:8-178:9 -/
+    Source: 'src/shake256.rs', lines 165:8-168:9 -/
 @[rust_loop]
 def shake256.permute_loop
   (state : Array Std.U64 25#usize) (i : Std.Usize) :
@@ -6777,69 +5910,18 @@ def shake256.permute_loop
     (state, i)
 
 /-- [slhdsa::shake256::permute]:
-    Source: 'src/shake256.rs', lines 141:0-180:1 -/
+    Source: 'src/shake256.rs', lines 158:0-170:1 -/
 @[reducible]
 def shake256.permute
   (state : Array Std.U64 25#usize) : Result (Array Std.U64 25#usize) := do
   shake256.permute_loop state 0#usize
 
 /-- [slhdsa::shake256::RATE]
-    Source: 'src/shake256.rs', lines 30:0-30:24 -/
+    Source: 'src/shake256.rs', lines 34:0-34:24 -/
 @[global_simps, irreducible] def shake256.RATE : Std.Usize := 136#usize
 
-/-- [slhdsa::shake256::{slhdsa::shake256::Sponge}::absorb]: loop body 0:
-    Source: 'src/shake256.rs', lines 255:8-263:9 -/
-@[rust_loop_body]
-def shake256.Sponge.absorb_loop.body
-  (data : Slice Std.U8) (self : shake256.Sponge) (i : Std.Usize) :
-  Result (ControlFlow (shake256.Sponge × Std.Usize) shake256.Sponge)
-  := do
-  let i1 := Slice.len data
-  if i < i1
-  then
-    let i2 ← Slice.index_usize data i
-    let i3 ← lift (UScalar.cast .U64 i2)
-    let i4 ← self.pos % 8#usize
-    let i5 ← 8#usize * i4
-    let i6 ← i3 <<< i5
-    let i7 ← self.pos / 8#usize
-    let i8 ← Array.index_usize self.lanes i7
-    let i9 ← lift (i8 ^^^ i6)
-    let (_, index_mut_back) ← Array.index_mut_usize self.lanes i7
-    let i10 ← self.pos + 1#usize
-    let (a, i11) ←
-      if i10 = shake256.RATE
-      then
-        do
-        let a1 := index_mut_back i9
-        let a2 ← shake256.permute a1
-        ok (a2, 0#usize)
-      else let a1 := index_mut_back i9
-           ok (a1, i10)
-    let i12 ← i + 1#usize
-    ok (cont ({ lanes := a, pos := i11 }, i12))
-  else ok (done self)
-
-/-- [slhdsa::shake256::{slhdsa::shake256::Sponge}::absorb]: loop 0:
-    Source: 'src/shake256.rs', lines 255:8-263:9 -/
-@[rust_loop]
-def shake256.Sponge.absorb_loop
-  (self : shake256.Sponge) (data : Slice Std.U8) (i : Std.Usize) :
-  Result shake256.Sponge
-  := do
-  loop
-    (fun (self1, i1) => shake256.Sponge.absorb_loop.body data self1 i1)
-    (self, i)
-
-/-- [slhdsa::shake256::{slhdsa::shake256::Sponge}::absorb]:
-    Source: 'src/shake256.rs', lines 196:4-264:5 -/
-@[reducible]
-def shake256.Sponge.absorb
-  (self : shake256.Sponge) (data : Slice Std.U8) : Result shake256.Sponge := do
-  shake256.Sponge.absorb_loop self data 0#usize
-
 /-- [slhdsa::shake256::{slhdsa::shake256::Sponge}::finish]: loop body 0:
-    Source: 'src/shake256.rs', lines 272:8-280:9 -/
+    Source: 'src/shake256.rs', lines 255:8-264:9 -/
 @[rust_loop_body]
 def shake256.Sponge.finish_loop.body
   (a : Array Std.U64 25#usize) (out : Slice Std.U8) (pos : Std.Usize)
@@ -6856,20 +5938,30 @@ def shake256.Sponge.finish_loop.body
            let a2 ← shake256.permute a
            ok (a2, 0#usize)
       else ok (a, pos)
+    let s ← lift (Array.to_slice a1)
     let i2 ← pos1 / 8#usize
-    let i3 ← Array.index_usize a1 i2
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U64) s i2
+    let i3 ← core.option.Option.expect o (toStr "pos < RATE")
     let i4 ← pos1 % 8#usize
-    let i5 ← 8#usize * i4
+    let i5 ← i4 * 8#usize
     let i6 ← i3 >>> i5
-    let i7 ← lift (UScalar.cast .U8 i6)
-    let s ← Slice.update out i i7
+    let a2 ← lift (core.num.U64.to_le_bytes i6)
+    let b ← Array.index_usize a2 0#usize
+    let (o1, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U8)
+        out i
+    let (_, expect_back) ←
+      core.option.Option.expect_mut o1 (toStr "i < out.len()")
     let pos2 ← pos1 + 1#usize
-    let i8 ← i + 1#usize
-    ok (cont (a1, s, pos2, i8))
+    let i7 ← i + 1#usize
+    let o2 := expect_back b
+    let s1 := get_mut_back o2
+    ok (cont (a1, s1, pos2, i7))
   else ok (done out)
 
 /-- [slhdsa::shake256::{slhdsa::shake256::Sponge}::finish]: loop 0:
-    Source: 'src/shake256.rs', lines 272:8-280:9 -/
+    Source: 'src/shake256.rs', lines 255:8-264:9 -/
 @[rust_loop]
 def shake256.Sponge.finish_loop
   (a : Array Std.U64 25#usize) (out : Slice Std.U8) (pos : Std.Usize)
@@ -6882,325 +5974,104 @@ def shake256.Sponge.finish_loop
     (a, out, pos, i)
 
 /-- [slhdsa::shake256::{slhdsa::shake256::Sponge}::finish]:
-    Source: 'src/shake256.rs', lines 266:4-281:5 -/
+    Source: 'src/shake256.rs', lines 248:4-265:5 -/
 def shake256.Sponge.finish
   (self : shake256.Sponge) (out : Slice Std.U8) : Result (Slice Std.U8) := do
   let i ← self.pos % 8#usize
-  let i1 ← 8#usize * i
-  let i2 ← 31#u64 <<< i1
-  let i3 ← self.pos / 8#usize
-  let i4 ← Array.index_usize self.lanes i3
-  let i5 ← lift (i4 ^^^ i2)
-  let a ← Array.update self.lanes i3 i5
-  let i6 ← 1#u64 <<< 63#i32
-  let i7 ← shake256.RATE / 8#usize
-  let i8 ← i7 - 1#usize
-  let i9 ← Array.index_usize a i8
-  let i10 ← lift (i9 ^^^ i6)
-  let a1 ← Array.update a i8 i10
+  let i1 ← i * 8#usize
+  let pad ← 31#u64 <<< i1
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut self.lanes)
+  let i2 ← self.pos / 8#usize
+  let (o, get_mut_back) ←
+    core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U64) s
+      i2
+  let (i3, expect_back) ←
+    core.option.Option.expect_mut o (toStr "pos < RATE")
+  let i4 ← lift (i3 ^^^ pad)
+  let i5 ← 1#u64 <<< 63#i32
+  let i6 ← shake256.RATE / 8#usize
+  let i7 ← i6 - 1#usize
+  let o1 := expect_back i4
+  let s1 := get_mut_back o1
+  let a := to_slice_mut_back s1
+  let i8 ← Array.index_usize a i7
+  let i9 ← lift (i8 ^^^ i5)
+  let a1 ← Array.update a i7 i9
   let a2 ← shake256.permute a1
   shake256.Sponge.finish_loop a2 out 0#usize 0#usize
 
-/-- [slhdsa::shake::hash::digest]:
-    Source: 'src/shake/hash.rs', lines 20:0-24:1 -/
-def shake.hash.digest
-  (N : Std.Usize) (sponge : shake256.Sponge) : Result (Array Std.U8 N) := do
-  let out := Array.repeat N 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut out)
-  let s1 ← shake256.Sponge.finish sponge s
-  ok (to_slice_mut_back s1)
+/-- [slhdsa::shake256::{slhdsa::shake256::Sponge}::absorb]: loop body 0:
+    Source: 'src/shake256.rs', lines 233:8-242:9 -/
+@[rust_loop_body]
+def shake256.Sponge.absorb_loop.body
+  (data : Slice Std.U8) (self : shake256.Sponge) (i : Std.Usize) :
+  Result (ControlFlow (shake256.Sponge × Std.Usize) shake256.Sponge)
+  := do
+  let i1 := Slice.len data
+  if i < i1
+  then
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U8) data
+        i
+    let o1 ← core.option.OptionShared0T.copied core.marker.CopyU8 o
+    let i2 ← core.option.Option.expect o1 (toStr "i < data.len()")
+    let i3 ← lift (core.convert.num.FromU64U8.from i2)
+    let i4 ← self.pos % 8#usize
+    let i5 ← i4 * 8#usize
+    let v ← i3 <<< i5
+    let (s, to_slice_mut_back) ← lift (Array.to_slice_mut self.lanes)
+    let i6 ← self.pos / 8#usize
+    let (o2, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U64)
+        s i6
+    let (i7, expect_back) ←
+      core.option.Option.expect_mut o2 (toStr "pos < RATE")
+    let i8 ← lift (i7 ^^^ v)
+    let i9 ← self.pos + 1#usize
+    let (a, i10) ←
+      if i9 = shake256.RATE
+      then
+        do
+        let o3 := expect_back i8
+        let s1 := get_mut_back o3
+        let a1 := to_slice_mut_back s1
+        let a2 ← shake256.permute a1
+        ok (a2, 0#usize)
+      else
+        let o3 := expect_back i8
+        let s1 := get_mut_back o3
+        let a1 := to_slice_mut_back s1
+        ok (a1, i9)
+    let i11 ← i + 1#usize
+    ok (cont ({ lanes := a, pos := i10 }, i11))
+  else ok (done self)
+
+/-- [slhdsa::shake256::{slhdsa::shake256::Sponge}::absorb]: loop 0:
+    Source: 'src/shake256.rs', lines 233:8-242:9 -/
+@[rust_loop]
+def shake256.Sponge.absorb_loop
+  (self : shake256.Sponge) (data : Slice Std.U8) (i : Std.Usize) :
+  Result shake256.Sponge
+  := do
+  loop
+    (fun (self1, i1) => shake256.Sponge.absorb_loop.body data self1 i1)
+    (self, i)
+
+/-- [slhdsa::shake256::{slhdsa::shake256::Sponge}::absorb]:
+    Source: 'src/shake256.rs', lines 189:4-243:5 -/
+@[reducible]
+def shake256.Sponge.absorb
+  (self : shake256.Sponge) (data : Slice Std.U8) : Result shake256.Sponge := do
+  shake256.Sponge.absorb_loop self data 0#usize
 
 /-- [slhdsa::shake256::{slhdsa::shake256::Sponge}::new]:
-    Source: 'src/shake256.rs', lines 189:4-194:5 -/
+    Source: 'src/shake256.rs', lines 179:4-184:5 -/
 def shake256.Sponge.new : Result shake256.Sponge := do
   let a := Array.repeat 25#usize 0#u64
   ok { lanes := a, pos := 0#usize }
 
-/-- [slhdsa::shake::hash::start]:
-    Source: 'src/shake/hash.rs', lines 13:0-18:1 -/
-def shake.hash.start
-  {N : Std.Usize} (seed : Array Std.U8 N) (adrs : address.Adrs) :
-  Result shake256.Sponge
-  := do
-  let sponge ← shake256.Sponge.new
-  let s ← lift (Array.to_slice seed)
-  let sponge1 ← shake256.Sponge.absorb sponge s
-  let a ← address.Adrs.full adrs
-  let s1 ← lift (Array.to_slice a)
-  shake256.Sponge.absorb sponge1 s1
-
-/-- [slhdsa::shake::hash::thash]:
-    Source: 'src/shake/hash.rs', lines 26:0-30:1 -/
-def shake.hash.thash
-  {N : Std.Usize} (seed : Array Std.U8 N) (adrs : address.Adrs)
-  (value : Array Std.U8 N) :
-  Result (Array Std.U8 N)
-  := do
-  let sponge ← shake.hash.start seed adrs
-  let s ← lift (Array.to_slice value)
-  let sponge1 ← shake256.Sponge.absorb sponge s
-  shake.hash.digest N sponge1
-
-/-- [slhdsa::shake::wots::chain]: loop body 0:
-    Source: 'src/shake/wots.rs', lines 24:4-27:5 -/
-@[rust_loop_body]
-def shake.wots.chain_loop.body
-  {N : Std.Usize} (seed : Array Std.U8 N) (adrs : address.Adrs)
-  («end» : Std.U32) (value : Array Std.U8 N) (j : Std.U32) :
-  Result (ControlFlow ((Array Std.U8 N) × Std.U32) (Array Std.U8 N))
-  := do
-  if j < «end»
-  then
-    let a ← address.Adrs.with_word3 adrs j
-    let value1 ← shake.hash.thash seed a value
-    let j1 ← j + 1#u32
-    ok (cont (value1, j1))
-  else ok (done value)
-
-/-- [slhdsa::shake::wots::chain]: loop 0:
-    Source: 'src/shake/wots.rs', lines 24:4-27:5 -/
-@[rust_loop]
-def shake.wots.chain_loop
-  {N : Std.Usize} (value : Array Std.U8 N) (seed : Array Std.U8 N)
-  (adrs : address.Adrs) (j : Std.U32) («end» : Std.U32) :
-  Result (Array Std.U8 N)
-  := do
-  loop
-    (fun (value1, j1) => shake.wots.chain_loop.body seed adrs «end» value1
-      j1)
-    (value, j)
-
-/-- [slhdsa::shake::wots::chain]:
-    Source: 'src/shake/wots.rs', lines 17:0-29:1 -/
-@[reducible]
-def shake.wots.chain
-  {N : Std.Usize} (value : Array Std.U8 N) (seed : Array Std.U8 N)
-  (adrs : address.Adrs) (j : Std.U32) («end» : Std.U32) :
-  Result (Array Std.U8 N)
-  := do
-  shake.wots.chain_loop value seed adrs j «end»
-
-/-- [slhdsa::shake::wots::secret]:
-    Source: 'src/shake/wots.rs', lines 9:0-15:1 -/
-def shake.wots.secret
-  {N : Std.Usize} (sk : Array Std.U8 N) (seed : Array Std.U8 N)
-  (adrs : address.Adrs) (i : Std.Usize) :
-  Result (Array Std.U8 N)
-  := do
-  let a ← address.Adrs.with_type adrs address.WOTS_PRF
-  let a1 ← address.Adrs.with_keypair a adrs.keypair
-  let i1 ← lift (UScalar.cast .U32 i)
-  let a2 ← address.Adrs.with_word2 a1 i1
-  shake.hash.thash seed a2 sk
-
-/-- [slhdsa::shake::wots::wots_pk_gen]: loop body 0:
-    Source: 'src/shake/wots.rs', lines 36:4-46:5 -/
-@[rust_loop_body]
-def shake.wots.wots_pk_gen_loop.body
-  {N : Std.Usize} (sk : Array Std.U8 N) (seed : Array Std.U8 N) (i : Std.U32)
-  (i1 : Std.U64) (i2 : Std.U32) (i3 : Std.U32) (i4 : Std.U32) (i5 : Std.U32)
-  (pk : shake256.Sponge) (i6 : Std.Usize) :
-  Result (ControlFlow (shake256.Sponge × Std.Usize) shake256.Sponge)
-  := do
-  let i7 ← 2#usize * N
-  let i8 ← i7 + params.LEN2
-  if i6 < i8
-  then
-    let a ←
-      shake.wots.secret sk seed
-        {
-          layer := i,
-          tree := i1,
-          typ := i2,
-          keypair := i3,
-          word2 := i4,
-          word3 := i5
-        } i6
-    let i9 ← lift (UScalar.cast .U32 i6)
-    let a1 ←
-      address.Adrs.with_word2
-        {
-          layer := i,
-          tree := i1,
-          typ := i2,
-          keypair := i3,
-          word2 := i4,
-          word3 := i5
-        } i9
-    let i10 ← params.W - 1#u32
-    let «end» ← shake.wots.chain a seed a1 0#u32 i10
-    let s ← lift (Array.to_slice «end»)
-    let pk1 ← shake256.Sponge.absorb pk s
-    let i11 ← i6 + 1#usize
-    ok (cont (pk1, i11))
-  else ok (done pk)
-
-/-- [slhdsa::shake::wots::wots_pk_gen]: loop 0:
-    Source: 'src/shake/wots.rs', lines 36:4-46:5 -/
-@[rust_loop]
-def shake.wots.wots_pk_gen_loop
-  {N : Std.Usize} (sk : Array Std.U8 N) (seed : Array Std.U8 N) (i : Std.U32)
-  (i1 : Std.U64) (i2 : Std.U32) (i3 : Std.U32) (i4 : Std.U32) (i5 : Std.U32)
-  (pk : shake256.Sponge) (i6 : Std.Usize) :
-  Result shake256.Sponge
-  := do
-  loop
-    (fun (pk1, i7) => shake.wots.wots_pk_gen_loop.body sk seed i i1 i2 i3 i4 i5
-      pk1 i7)
-    (pk, i6)
-
-/-- [slhdsa::shake::wots::wots_pk_gen]:
-    Source: 'src/shake/wots.rs', lines 31:0-48:1 -/
-def shake.wots.wots_pk_gen
-  {N : Std.Usize} (sk : Array Std.U8 N) (seed : Array Std.U8 N)
-  (adrs : address.Adrs) :
-  Result (Array Std.U8 N)
-  := do
-  let a ← address.Adrs.with_type adrs address.WOTS_PK
-  let a1 ← address.Adrs.with_keypair a adrs.keypair
-  let pk ← shake.hash.start seed a1
-  let pk1 ←
-    shake.wots.wots_pk_gen_loop sk seed adrs.layer adrs.tree adrs.typ
-      adrs.keypair adrs.word2 adrs.word3 pk 0#usize
-  shake.hash.digest N pk1
-
-/-- [slhdsa::shake::hash::thash_pair]:
-    Source: 'src/shake/hash.rs', lines 32:0-42:1 -/
-def shake.hash.thash_pair
-  {N : Std.Usize} (seed : Array Std.U8 N) (adrs : address.Adrs)
-  (a : Array Std.U8 N) (b : Array Std.U8 N) :
-  Result (Array Std.U8 N)
-  := do
-  let sponge ← shake.hash.start seed adrs
-  let s ← lift (Array.to_slice a)
-  let sponge1 ← shake256.Sponge.absorb sponge s
-  let s1 ← lift (Array.to_slice b)
-  let sponge2 ← shake256.Sponge.absorb sponge1 s1
-  shake.hash.digest N sponge2
-
-/-- [slhdsa::shake::xmss::hash2]:
-    Source: 'src/shake/../xmss.rs', lines 11:0-13:1
-    Visibility: public -/
-def shake.xmss.hash2
-  {N : Std.Usize} (seed : Array Std.U8 N) (adrs : address.Adrs)
-  (left : Array Std.U8 N) (right : Array Std.U8 N) :
-  Result (Array Std.U8 N)
-  := do
-  shake.hash.thash_pair seed adrs left right
-
-/-- [slhdsa::shake::xmss::xmss_node]:
-    Source: 'src/shake/../xmss.rs', lines 16:0-47:1
-    Visibility: public -/
-def shake.xmss.xmss_node
-  {N : Std.Usize} (sk_seed : Array Std.U8 N) (i : Std.U32) (z : Std.U32)
-  (seed : Array Std.U8 N) (adrs : address.Adrs) :
-  Result (Array Std.U8 N)
-  := do
-  if z = 0#u32
-  then
-    let a ← address.Adrs.with_type adrs address.WOTS_HASH
-    let a1 ← address.Adrs.with_keypair a i
-    shake.wots.wots_pk_gen sk_seed seed a1
-  else
-    let i1 ← 2#u32 * i
-    let i2 ← z - 1#u32
-    let lnode ← shake.xmss.xmss_node sk_seed i1 i2 seed adrs
-    let i3 ← i1 + 1#u32
-    let rnode ← shake.xmss.xmss_node sk_seed i3 i2 seed adrs
-    let a ← address.Adrs.with_type adrs address.TREE
-    let a1 ← address.Adrs.with_word2 a z
-    let a2 ← address.Adrs.with_word3 a1 i
-    shake.xmss.hash2 seed a2 lnode rnode
-partial_fixpoint
-
-/-- [slhdsa::shake::slh::slh_keygen_internal]:
-    Source: 'src/shake/../slh.rs', lines 22:0-43:1
-    Visibility: public -/
-def shake.slh.slh_keygen_internal
-  {N : Std.Usize} (p : params.Params) (sk_seed : Array Std.U8 N)
-  (sk_prf : Array Std.U8 N) (pk_seed : Array Std.U8 N) (sk : Slice Std.U8)
-  (pk : Slice Std.U8) :
-  Result ((Slice Std.U8) × (Slice Std.U8))
-  := do
-  let a ← address.Adrs.new
-  let i ← p.d - 1#u32
-  let adrs ← address.Adrs.with_layer a i
-  let seed ← shake.hash.seed_ctx pk_seed
-  let pk_root ← shake.xmss.xmss_node sk_seed 0#u32 p.hp seed adrs
-  let (s, index_mut_back) ←
-    core.slice.index.Slice.index_mut
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) sk
-      { start := 0#usize, «end» := N }
-  let s1 ← lift (Array.to_slice sk_seed)
-  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
-  let sk1 := index_mut_back s2
-  let i1 ← 2#usize * N
-  let (s3, index_mut_back1) ←
-    core.slice.index.Slice.index_mut
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) sk1
-      { start := N, «end» := i1 }
-  let s4 ← lift (Array.to_slice sk_prf)
-  let s5 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s3 s4
-  let sk2 := index_mut_back1 s5
-  let i2 ← 3#usize * N
-  let (s6, index_mut_back2) ←
-    core.slice.index.Slice.index_mut
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) sk2
-      { start := i1, «end» := i2 }
-  let s7 ← lift (Array.to_slice pk_seed)
-  let s8 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s6 s7
-  let sk3 := index_mut_back2 s8
-  let i3 ← 4#usize * N
-  let (s9, index_mut_back3) ←
-    core.slice.index.Slice.index_mut
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) sk3
-      { start := i2, «end» := i3 }
-  let s10 ← lift (Array.to_slice pk_root)
-  let s11 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s9 s10
-  let (s12, index_mut_back4) ←
-    core.slice.index.Slice.index_mut
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) pk
-      { start := 0#usize, «end» := N }
-  let s13 ← lift (Array.to_slice pk_seed)
-  let s14 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s12 s13
-  let pk1 := index_mut_back4 s14
-  let (s15, index_mut_back5) ←
-    core.slice.index.Slice.index_mut
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) pk1
-      { start := N, «end» := i1 }
-  let s16 ← lift (Array.to_slice pk_root)
-  let s17 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s15 s16
-  let sk4 := index_mut_back3 s11
-  let pk2 := index_mut_back5 s17
-  ok (sk4, pk2)
-
-/-- [slhdsa::sets::shake_128s::params::PARAMS]
-    Source: 'src/sets.rs', lines 20:16-20:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 216:0-218:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_128s.params.PARAMS : params.Params := params.SHA2_128S
-
-/-- [slhdsa::sets::shake_128s::slh_keygen_internal]:
-    Source: 'src/sets.rs', lines 40:12-49:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 216:0-218:119
-    Visibility: public -/
-def sets.shake_128s.slh_keygen_internal
-  (sk_seed : Array Std.U8 16#usize) (sk_prf : Array Std.U8 16#usize)
-  (pk_seed : Array Std.U8 16#usize) :
-  Result ((Array Std.U8 64#usize) × (Array Std.U8 32#usize))
-  := do
-  let sk := Array.repeat 64#usize 0#u8
-  let pk := Array.repeat 32#usize 0#u8
-  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
-  let (s1, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
-  let (s2, s3) ←
-    shake.slh.slh_keygen_internal sets.shake_128s.params.PARAMS sk_seed sk_prf
-      pk_seed s s1
-  let sk1 := to_slice_mut_back s2
-  let pk1 := to_slice_mut_back1 s3
-  ok (sk1, pk1)
-
 /-- [slhdsa::shake::hash::h_msg]:
-    Source: 'src/shake/hash.rs', lines 52:0-67:1 -/
+    Source: 'src/shake/hash.rs', lines 53:0-68:1 -/
 def shake.hash.h_msg
   {N : Std.Usize} (p : params.Params) (r : Array Std.U8 N)
   (pk_seed : Array Std.U8 N) (pk_root : Array Std.U8 N) (msg : Slice Std.U8) :
@@ -7219,8 +6090,26 @@ def shake.hash.h_msg
   let s4 ← shake256.Sponge.finish sponge4 s3
   ok (deref_mut_back s4)
 
+/-- [slhdsa::family::{impl slhdsa::family::Family<[u8; N], N> for slhdsa::family::Shake}::h_msg]:
+    Source: 'src/family.rs', lines 345:4-347:5 -/
+def family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.h_msg
+  {N : Std.Usize} (p : params.Params) (r : Array Std.U8 N)
+  (pk_seed : Array Std.U8 N) (pk_root : Array Std.U8 N) (m : Slice Std.U8) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  shake.hash.h_msg p r pk_seed pk_root m
+
+/-- [slhdsa::shake::hash::digest]:
+    Source: 'src/shake/hash.rs', lines 21:0-25:1 -/
+def shake.hash.digest
+  (N : Std.Usize) (sponge : shake256.Sponge) : Result (Array Std.U8 N) := do
+  let out := Array.repeat N 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut out)
+  let s1 ← shake256.Sponge.finish sponge s
+  ok (to_slice_mut_back s1)
+
 /-- [slhdsa::shake::hash::prf_msg]:
-    Source: 'src/shake/hash.rs', lines 44:0-50:1 -/
+    Source: 'src/shake/hash.rs', lines 45:0-51:1 -/
 def shake.hash.prf_msg
   {N : Std.Usize} (sk_prf : Array Std.U8 N) (opt_rand : Array Std.U8 N)
   (msg : Slice Std.U8) :
@@ -7234,65 +6123,113 @@ def shake.hash.prf_msg
   let sponge3 ← shake256.Sponge.absorb sponge2 msg
   shake.hash.digest N sponge3
 
-/-- [slhdsa::shake::xmss::climb]: loop body 0:
-    Source: 'src/shake/../xmss.rs', lines 96:4-107:5
-    Visibility: public -/
+/-- [slhdsa::family::{impl slhdsa::family::Family<[u8; N], N> for slhdsa::family::Shake}::prf_msg]:
+    Source: 'src/family.rs', lines 340:4-342:5 -/
+def family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.prf_msg
+  {N : Std.Usize} (sk_prf : Array Std.U8 N) (opt_rand : Array Std.U8 N)
+  (m : Slice Std.U8) :
+  Result (Array Std.U8 N)
+  := do
+  shake.hash.prf_msg sk_prf opt_rand m
+
+/-- [slhdsa::shake::hash::start]:
+    Source: 'src/shake/hash.rs', lines 14:0-19:1 -/
+def shake.hash.start
+  {N : Std.Usize} (seed : Array Std.U8 N) (adrs : address.Adrs) :
+  Result shake256.Sponge
+  := do
+  let sponge ← shake256.Sponge.new
+  let s ← lift (Array.to_slice seed)
+  let sponge1 ← shake256.Sponge.absorb sponge s
+  let a ← address.Adrs.full adrs
+  let s1 ← lift (Array.to_slice a)
+  shake256.Sponge.absorb sponge1 s1
+
+/-- [slhdsa::shake::hash::thash_pair]:
+    Source: 'src/shake/hash.rs', lines 33:0-43:1 -/
+def shake.hash.thash_pair
+  {N : Std.Usize} (seed : Array Std.U8 N) (adrs : address.Adrs)
+  (a : Array Std.U8 N) (b : Array Std.U8 N) :
+  Result (Array Std.U8 N)
+  := do
+  let sponge ← shake.hash.start seed adrs
+  let s ← lift (Array.to_slice a)
+  let sponge1 ← shake256.Sponge.absorb sponge s
+  let s1 ← lift (Array.to_slice b)
+  let sponge2 ← shake256.Sponge.absorb sponge1 s1
+  shake.hash.digest N sponge2
+
+/-- [slhdsa::shake::hash::thash]:
+    Source: 'src/shake/hash.rs', lines 27:0-31:1 -/
+def shake.hash.thash
+  {N : Std.Usize} (seed : Array Std.U8 N) (adrs : address.Adrs)
+  (value : Array Std.U8 N) :
+  Result (Array Std.U8 N)
+  := do
+  let sponge ← shake.hash.start seed adrs
+  let s ← lift (Array.to_slice value)
+  let sponge1 ← shake256.Sponge.absorb sponge s
+  shake.hash.digest N sponge1
+
+/-- [slhdsa::shake::fors::fors_pk_from_sig]: loop body 1:
+    Source: 'src/shake/fors.rs', lines 92:8-105:9 -/
 @[rust_loop_body]
-def shake.xmss.climb_loop.body
-  {N : Std.Usize} (auth : Slice Std.U8) (first : Std.Usize) (height : Std.U32)
-  (seed : Array Std.U8 N) (adrs : address.Adrs) (node : Array Std.U8 N)
-  (index : Std.U32) (k : Std.U32) :
+def shake.fors.fors_pk_from_sig_loop0_loop0.body
+  {N : Std.Usize} (i : Std.U32) (sig : Slice Std.U8) (seed : Array Std.U8 N)
+  (i1 : Std.U32) (i2 : Std.U64) (i3 : Std.U32) (i4 : Std.U32) (i5 : Std.U32)
+  (i6 : Std.U32) (offset : Std.Usize) (root : Array Std.U8 N) (index : Std.U32)
+  (h : Std.U32) :
   Result (ControlFlow ((Array Std.U8 N) × Std.U32 × Std.U32) (Array Std.U8
     N))
   := do
-  if k < height
+  if h < i
   then
-    let i ← lift (UScalar.cast .Usize k)
-    let i1 ← first + i
-    let sibling ← util.block N auth i1
+    let i7 ← offset + 1#usize
+    let i8 ← lift (UScalar.cast .Usize h)
+    let i9 ← i7 + i8
+    let sibling ← util.block N sig i9
     let parent ← index >>> 1#i32
-    let i2 ← k + 1#u32
-    let a ← address.Adrs.with_word2 adrs i2
+    let o ← lift (U32.checked_add h 1#u32)
+    let i10 ← core.option.Option.expect o (toStr "FORS height fits in u32")
+    let a ←
+      address.Adrs.with_word2
+        {
+          layer := i1,
+          tree := i2,
+          typ := i3,
+          keypair := i4,
+          word2 := i5,
+          word3 := i6
+        } i10
     let a1 ← address.Adrs.with_word3 a parent
-    let i3 ← lift (index &&& 1#u32)
-    let node1 ←
-      if i3 = 0#u32
-      then shake.xmss.hash2 seed a1 node sibling
-      else shake.xmss.hash2 seed a1 sibling node
-    ok (cont (node1, parent, i2))
-  else ok (done node)
+    let i11 ← lift (index &&& 1#u32)
+    let root1 ←
+      if i11 = 0#u32
+      then shake.hash.thash_pair seed a1 root sibling
+      else shake.hash.thash_pair seed a1 sibling root
+    let h1 ← h + 1#u32
+    ok (cont (root1, parent, h1))
+  else ok (done root)
 
-/-- [slhdsa::shake::xmss::climb]: loop 0:
-    Source: 'src/shake/../xmss.rs', lines 96:4-107:5
-    Visibility: public -/
+/-- [slhdsa::shake::fors::fors_pk_from_sig]: loop 1:
+    Source: 'src/shake/fors.rs', lines 92:8-105:9 -/
 @[rust_loop]
-def shake.xmss.climb_loop
-  {N : Std.Usize} (auth : Slice Std.U8) (first : Std.Usize) (height : Std.U32)
-  (seed : Array Std.U8 N) (adrs : address.Adrs) (node : Array Std.U8 N)
-  (index : Std.U32) (k : Std.U32) :
+def shake.fors.fors_pk_from_sig_loop0_loop0
+  {N : Std.Usize} (i : Std.U32) (sig : Slice Std.U8) (seed : Array Std.U8 N)
+  (i1 : Std.U32) (i2 : Std.U64) (i3 : Std.U32) (i4 : Std.U32) (i5 : Std.U32)
+  (i6 : Std.U32) (offset : Std.Usize) (root : Array Std.U8 N) (index : Std.U32)
+  (h : Std.U32) :
   Result (Array Std.U8 N)
   := do
   loop
-    (fun (node1, index1, k1) => shake.xmss.climb_loop.body auth first height
-      seed adrs node1 index1 k1)
-    (node, index, k)
-
-/-- [slhdsa::shake::xmss::climb]:
-    Source: 'src/shake/../xmss.rs', lines 84:0-109:1
-    Visibility: public -/
-@[reducible]
-def shake.xmss.climb
-  {N : Std.Usize} (node : Array Std.U8 N) (idx : Std.U32) (auth : Slice Std.U8)
-  (first : Std.Usize) (height : Std.U32) (seed : Array Std.U8 N)
-  (adrs : address.Adrs) :
-  Result (Array Std.U8 N)
-  := do
-  shake.xmss.climb_loop auth first height seed adrs node idx 0#u32
+    (fun (root1, index1, h1) => shake.fors.fors_pk_from_sig_loop0_loop0.body i
+      sig seed i1 i2 i3 i4 i5 i6 offset root1 index1 h1)
+    (root, index, h)
 
 /-- [slhdsa::shake::fors::fors_pk_from_sig]: loop body 0:
-    Source: 'src/shake/fors.rs', lines 74:4-85:5 -/
+    Source: 'src/shake/fors.rs', lines 81:4-108:5 -/
 @[rust_loop_body]
-def shake.fors.fors_pk_from_sig_loop.body
+def shake.fors.fors_pk_from_sig_loop0.body
   {N : Std.Usize} (i : Std.U32) (sig : Slice Std.U8) (seed : Array Std.U8 N)
   (i1 : Std.U32) (i2 : Std.U64) (i3 : Std.U32) (i4 : Std.U32) (i5 : Std.U32)
   (i6 : Std.U32) (indices : alloc.vec.Vec Std.U32) (roots : shake256.Sponge)
@@ -7303,14 +6240,20 @@ def shake.fors.fors_pk_from_sig_loop.body
   if i7 < i8
   then
     let i9 ← lift (UScalar.cast .Usize i)
-    let i10 ← 1#usize + i9
+    let i10 ← i9 + 1#usize
     let offset ← i7 * i10
-    let i11 ← lift (UScalar.cast .U32 i7)
+    let r ← core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from i7
+    let i11 ←
+      core.result.Result.expect core.num.error.DebugTryFromIntError r (toStr
+        "there are at most 35 FORS trees")
     let i12 ← i11 <<< i
-    let i13 ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U32)
-        indices i7
-    let idx ← i12 + i13
+    let s := alloc.vec.Vec.deref indices
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U32) s i7
+    let i13 ← core.option.Option.expect o (toStr "i < indices.len()")
+    let o1 ← lift (U32.checked_add i12 i13)
+    let idx ←
+      core.option.Option.expect o1 (toStr "FORS leaf index fits in u32")
     let a ←
       address.Adrs.with_word2
         {
@@ -7324,27 +6267,19 @@ def shake.fors.fors_pk_from_sig_loop.body
     let a1 ← address.Adrs.with_word3 a idx
     let a2 ← util.block N sig offset
     let value ← shake.hash.thash seed a1 a2
-    let i14 ← offset + 1#usize
     let root ←
-      shake.xmss.climb value idx sig i14 i seed
-        {
-          layer := i1,
-          tree := i2,
-          typ := i3,
-          keypair := i4,
-          word2 := i5,
-          word3 := i6
-        }
-    let s ← lift (Array.to_slice root)
-    let roots1 ← shake256.Sponge.absorb roots s
-    let i15 ← i7 + 1#usize
-    ok (cont (roots1, i15))
+      shake.fors.fors_pk_from_sig_loop0_loop0 i sig seed i1 i2 i3 i4 i5 i6
+        offset value idx 0#u32
+    let s1 ← lift (Array.to_slice root)
+    let roots1 ← shake256.Sponge.absorb roots s1
+    let i14 ← i7 + 1#usize
+    ok (cont (roots1, i14))
   else ok (done roots)
 
 /-- [slhdsa::shake::fors::fors_pk_from_sig]: loop 0:
-    Source: 'src/shake/fors.rs', lines 74:4-85:5 -/
+    Source: 'src/shake/fors.rs', lines 81:4-108:5 -/
 @[rust_loop]
-def shake.fors.fors_pk_from_sig_loop
+def shake.fors.fors_pk_from_sig_loop0
   {N : Std.Usize} (i : Std.U32) (sig : Slice Std.U8) (seed : Array Std.U8 N)
   (i1 : Std.U32) (i2 : Std.U64) (i3 : Std.U32) (i4 : Std.U32) (i5 : Std.U32)
   (i6 : Std.U32) (indices : alloc.vec.Vec Std.U32) (roots : shake256.Sponge)
@@ -7352,12 +6287,12 @@ def shake.fors.fors_pk_from_sig_loop
   Result shake256.Sponge
   := do
   loop
-    (fun (roots1, i8) => shake.fors.fors_pk_from_sig_loop.body i sig seed i1 i2
-      i3 i4 i5 i6 indices roots1 i8)
+    (fun (roots1, i8) => shake.fors.fors_pk_from_sig_loop0.body i sig seed i1
+      i2 i3 i4 i5 i6 indices roots1 i8)
     (roots, i7)
 
 /-- [slhdsa::shake::fors::fors_pk_from_sig]:
-    Source: 'src/shake/fors.rs', lines 62:0-87:1 -/
+    Source: 'src/shake/fors.rs', lines 69:0-110:1 -/
 def shake.fors.fors_pk_from_sig
   {N : Std.Usize} (p : params.Params) (sig : Slice Std.U8) (md : Slice Std.U8)
   (seed : Array Std.U8 N) (adrs : address.Adrs) :
@@ -7369,12 +6304,21 @@ def shake.fors.fors_pk_from_sig
   let a1 ← address.Adrs.with_keypair a adrs.keypair
   let roots ← shake.hash.start seed a1
   let roots1 ←
-    shake.fors.fors_pk_from_sig_loop p.a sig seed adrs.layer adrs.tree 
+    shake.fors.fors_pk_from_sig_loop0 p.a sig seed adrs.layer adrs.tree
       adrs.typ adrs.keypair adrs.word2 adrs.word3 indices roots 0#usize
   shake.hash.digest N roots1
 
+/-- [slhdsa::family::{impl slhdsa::family::Family<[u8; N], N> for slhdsa::family::Shake}::fors_pk_from_sig]:
+    Source: 'src/family.rs', lines 335:4-337:5 -/
+def family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.fors_pk_from_sig
+  {N : Std.Usize} (p : params.Params) (sig : Slice Std.U8) (md : Slice Std.U8)
+  (seed : Array Std.U8 N) (adrs : address.Adrs) :
+  Result (Array Std.U8 N)
+  := do
+  shake.fors.fors_pk_from_sig p sig md seed adrs
+
 /-- [slhdsa::shake::fors::fors_sk_gen]:
-    Source: 'src/shake/fors.rs', lines 9:0-15:1 -/
+    Source: 'src/shake/fors.rs', lines 8:0-14:1 -/
 def shake.fors.fors_sk_gen
   {N : Std.Usize} (sk : Array Std.U8 N) (seed : Array Std.U8 N)
   (adrs : address.Adrs) (idx : Std.U32) :
@@ -7386,7 +6330,7 @@ def shake.fors.fors_sk_gen
   shake.hash.thash seed a2 sk
 
 /-- [slhdsa::shake::fors::fors_node]:
-    Source: 'src/shake/fors.rs', lines 17:0-30:1 -/
+    Source: 'src/shake/fors.rs', lines 16:0-29:1 -/
 def shake.fors.fors_node
   {N : Std.Usize} (sk : Array Std.U8 N) (i : Std.U32) (z : Std.U32)
   (seed : Array Std.U8 N) (adrs : address.Adrs) :
@@ -7408,52 +6352,54 @@ def shake.fors.fors_node
 partial_fixpoint
 
 /-- [slhdsa::shake::fors::fors_sign]: loop body 1:
-    Source: 'src/shake/fors.rs', lines 51:8-56:9
+    Source: 'src/shake/fors.rs', lines 55:8-60:9
     Visibility: public -/
 @[rust_loop_body]
 def shake.fors.fors_sign_loop0_loop0.body
   {N : Std.Usize} (sk_seed : Array Std.U8 N) (seed : Array Std.U8 N)
-  (adrs : address.Adrs) (a : Std.U32) (i : Std.U32) (idx : Std.U32)
+  (adrs : address.Adrs) (log_t : Std.U32) (i : Std.U32) (idx : Std.U32)
   (sig : alloc.vec.Vec Std.U8) (j : Std.U32) :
   Result (ControlFlow ((alloc.vec.Vec Std.U8) × Std.U32) (alloc.vec.Vec
     Std.U8))
   := do
-  if j < a
+  if j < log_t
   then
     let i1 ← idx >>> j
-    let s ← lift (i1 ^^^ 1#u32)
-    let i2 ← a - j
+    let sib ← lift (i1 ^^^ 1#u32)
+    let i2 ← log_t - j
     let i3 ← i <<< i2
-    let i4 ← i3 + s
+    let o ← lift (U32.checked_add i3 sib)
+    let i4 ←
+      core.option.Option.expect o (toStr "FORS node index fits in u32")
     let node ← shake.fors.fors_node sk_seed i4 j seed adrs
-    let s1 ← lift (Array.to_slice node)
-    let sig1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig s1
+    let s ← lift (Array.to_slice node)
+    let sig1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig s
     let j1 ← j + 1#u32
     ok (cont (sig1, j1))
   else ok (done sig)
 
 /-- [slhdsa::shake::fors::fors_sign]: loop 1:
-    Source: 'src/shake/fors.rs', lines 51:8-56:9
+    Source: 'src/shake/fors.rs', lines 55:8-60:9
     Visibility: public -/
 @[rust_loop]
 def shake.fors.fors_sign_loop0_loop0
   {N : Std.Usize} (sk_seed : Array Std.U8 N) (seed : Array Std.U8 N)
-  (adrs : address.Adrs) (a : Std.U32) (sig : alloc.vec.Vec Std.U8)
+  (adrs : address.Adrs) (log_t : Std.U32) (sig : alloc.vec.Vec Std.U8)
   (i : Std.U32) (idx : Std.U32) (j : Std.U32) :
   Result (alloc.vec.Vec Std.U8)
   := do
   loop
     (fun (sig1, j1) => shake.fors.fors_sign_loop0_loop0.body sk_seed seed adrs
-      a i idx sig1 j1)
+      log_t i idx sig1 j1)
     (sig, j)
 
 /-- [slhdsa::shake::fors::fors_sign]: loop body 0:
-    Source: 'src/shake/fors.rs', lines 46:4-58:5
+    Source: 'src/shake/fors.rs', lines 50:4-62:5
     Visibility: public -/
 @[rust_loop_body]
 def shake.fors.fors_sign_loop0.body
   {N : Std.Usize} (i : Std.U32) (sk_seed : Array Std.U8 N)
-  (seed : Array Std.U8 N) (adrs : address.Adrs) (a : Std.U32)
+  (seed : Array Std.U8 N) (adrs : address.Adrs) (log_t : Std.U32)
   (indices : alloc.vec.Vec Std.U32) (sig : alloc.vec.Vec Std.U8) (i1 : Std.U32)
   :
   Result (ControlFlow ((alloc.vec.Vec Std.U8) × Std.U32) (alloc.vec.Vec
@@ -7461,39 +6407,43 @@ def shake.fors.fors_sign_loop0.body
   := do
   if i1 < i
   then
+    let s := alloc.vec.Vec.deref indices
     let i2 ← lift (UScalar.cast .Usize i1)
-    let idx ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U32)
-        indices i2
-    let i3 ← i1 <<< a
-    let i4 ← i3 + idx
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U32) s i2
+    let idx ← core.option.Option.expect o (toStr "i < p.k == indices.len()")
+    let i3 ← i1 <<< log_t
+    let o1 ← lift (U32.checked_add i3 idx)
+    let i4 ←
+      core.option.Option.expect o1 (toStr "FORS leaf index fits in u32")
     let sk ← shake.fors.fors_sk_gen sk_seed seed adrs i4
-    let s ← lift (Array.to_slice sk)
-    let sig1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig s
+    let s1 ← lift (Array.to_slice sk)
+    let sig1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig s1
     let sig2 ←
-      shake.fors.fors_sign_loop0_loop0 sk_seed seed adrs a sig1 i1 idx 0#u32
+      shake.fors.fors_sign_loop0_loop0 sk_seed seed adrs log_t sig1 i1 idx
+        0#u32
     let i5 ← i1 + 1#u32
     ok (cont (sig2, i5))
   else ok (done sig)
 
 /-- [slhdsa::shake::fors::fors_sign]: loop 0:
-    Source: 'src/shake/fors.rs', lines 46:4-58:5
+    Source: 'src/shake/fors.rs', lines 50:4-62:5
     Visibility: public -/
 @[rust_loop]
 def shake.fors.fors_sign_loop0
   {N : Std.Usize} (i : Std.U32) (sk_seed : Array Std.U8 N)
-  (seed : Array Std.U8 N) (adrs : address.Adrs) (a : Std.U32)
+  (seed : Array Std.U8 N) (adrs : address.Adrs) (log_t : Std.U32)
   (indices : alloc.vec.Vec Std.U32) (sig : alloc.vec.Vec Std.U8) (i1 : Std.U32)
   :
   Result (alloc.vec.Vec Std.U8)
   := do
   loop
-    (fun (sig1, i2) => shake.fors.fors_sign_loop0.body i sk_seed seed adrs a
-      indices sig1 i2)
+    (fun (sig1, i2) => shake.fors.fors_sign_loop0.body i sk_seed seed adrs
+      log_t indices sig1 i2)
     (sig, i1)
 
 /-- [slhdsa::shake::fors::fors_sign]:
-    Source: 'src/shake/fors.rs', lines 33:0-60:1
+    Source: 'src/shake/fors.rs', lines 37:0-64:1
     Visibility: public -/
 def shake.fors.fors_sign
   {N : Std.Usize} (p : params.Params) (md : Slice Std.U8)
@@ -7505,144 +6455,56 @@ def shake.fors.fors_sign
   shake.fors.fors_sign_loop0 p.k sk_seed seed adrs p.a indices
     (alloc.vec.Vec.new Std.U8) 0#u32
 
-/-- [slhdsa::shake::slh::digest_leaf]:
-    Source: 'src/shake/../slh.rs', lines 52:0-55:1 -/
-def shake.slh.digest_leaf
-  (p : params.Params) (digest : Slice Std.U8) : Result Std.U32 := do
-  let i ← params.Params.md_bytes p
-  let i1 ← params.Params.tree_bytes p
-  let lo ← i + i1
-  let i2 ← params.Params.leaf_bytes p
-  let i3 ← lo + i2
-  let s ←
-    core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
-      Std.U8) digest { start := lo, «end» := i3 }
-  let i4 ← util.to_int s
-  let i5 ← 1#u64 <<< p.hp
-  let i6 ← i5 - 1#u64
-  let i7 ← lift (i4 &&& i6)
-  ok (UScalar.cast .U32 i7)
-
-/-- [slhdsa::shake::slh::digest_tree]:
-    Source: 'src/shake/../slh.rs', lines 46:0-49:1 -/
-def shake.slh.digest_tree
-  (p : params.Params) (digest : Slice Std.U8) : Result Std.U64 := do
-  let lo ← params.Params.md_bytes p
-  let i ← params.Params.tree_bytes p
-  let i1 ← lo + i
-  let s ←
-    core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
-      Std.U8) digest { start := lo, «end» := i1 }
-  let i2 ← util.to_int s
-  let i3 ← params.Params.tree_bits p
-  let i4 ← 64#u32 - i3
-  let i5 ← core.num.U64.MAX >>> i4
-  ok (i2 &&& i5)
-
-/-- [slhdsa::shake::wots::wots_sign]: loop body 0:
-    Source: 'src/shake/wots.rs', lines 61:4-71:5 -/
-@[rust_loop_body]
-def shake.wots.wots_sign_loop.body
-  {N : Std.Usize} (sk : Array Std.U8 N) (seed : Array Std.U8 N)
-  (adrs : address.Adrs) (digits : alloc.vec.Vec Std.U32)
-  (sig : alloc.vec.Vec Std.U8) (i : Std.Usize) :
-  Result (ControlFlow ((alloc.vec.Vec Std.U8) × Std.Usize) (alloc.vec.Vec
-    Std.U8))
-  := do
-  let i1 := alloc.vec.Vec.len digits
-  if i < i1
-  then
-    let a ← shake.wots.secret sk seed adrs i
-    let i2 ← lift (UScalar.cast .U32 i)
-    let a1 ← address.Adrs.with_word2 adrs i2
-    let i3 ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U32)
-        digits i
-    let value ← shake.wots.chain a seed a1 0#u32 i3
-    let s ← lift (Array.to_slice value)
-    let sig1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig s
-    let i4 ← i + 1#usize
-    ok (cont (sig1, i4))
-  else ok (done sig)
-
-/-- [slhdsa::shake::wots::wots_sign]: loop 0:
-    Source: 'src/shake/wots.rs', lines 61:4-71:5 -/
-@[rust_loop]
-def shake.wots.wots_sign_loop
-  {N : Std.Usize} (sk : Array Std.U8 N) (seed : Array Std.U8 N)
-  (adrs : address.Adrs) (digits : alloc.vec.Vec Std.U32)
-  (sig : alloc.vec.Vec Std.U8) (i : Std.Usize) :
+/-- [slhdsa::family::{impl slhdsa::family::Family<[u8; N], N> for slhdsa::family::Shake}::fors_sign]:
+    Source: 'src/family.rs', lines 330:4-332:5 -/
+def family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.fors_sign
+  {N : Std.Usize} (p : params.Params) (md : Slice Std.U8)
+  (sk_seed : Array Std.U8 N) (seed : Array Std.U8 N) (adrs : address.Adrs) :
   Result (alloc.vec.Vec Std.U8)
   := do
-  loop
-    (fun (sig1, i1) => shake.wots.wots_sign_loop.body sk seed adrs digits sig1
-      i1)
-    (sig, i)
+  shake.fors.fors_sign p md sk_seed seed adrs
 
-/-- [slhdsa::shake::wots::wots_sign]:
-    Source: 'src/shake/wots.rs', lines 50:0-73:1 -/
-def shake.wots.wots_sign
-  {N : Std.Usize} (msg : Array Std.U8 N) (sk : Array Std.U8 N)
-  (seed : Array Std.U8 N) (adrs : address.Adrs) :
-  Result (alloc.vec.Vec Std.U8)
-  := do
-  let digits ← wots.wots_digits msg
-  shake.wots.wots_sign_loop sk seed adrs digits (alloc.vec.Vec.new Std.U8)
-    0#usize
-
-/-- [slhdsa::shake::xmss::xmss_sign]: loop body 0:
-    Source: 'src/shake/../xmss.rs', lines 72:4-77:5
-    Visibility: public -/
+/-- [slhdsa::shake::wots::chain]: loop body 0:
+    Source: 'src/shake/wots.rs', lines 27:4-30:5 -/
 @[rust_loop_body]
-def shake.xmss.xmss_sign_loop.body
-  {N : Std.Usize} (p : params.Params) (sk_seed : Array Std.U8 N)
-  (idx : Std.U32) (seed : Array Std.U8 N) (adrs : address.Adrs)
-  (sig : alloc.vec.Vec Std.U8) (j : Std.U32) :
-  Result (ControlFlow ((alloc.vec.Vec Std.U8) × Std.U32) (alloc.vec.Vec
-    Std.U8))
+def shake.wots.chain_loop.body
+  {N : Std.Usize} (seed : Array Std.U8 N) (adrs : address.Adrs)
+  («end» : Std.U32) (value : Array Std.U8 N) (j : Std.U32) :
+  Result (ControlFlow ((Array Std.U8 N) × Std.U32) (Array Std.U8 N))
   := do
-  if j < p.hp
+  if j < «end»
   then
-    let i ← idx >>> j
-    let k ← lift (i ^^^ 1#u32)
-    let node ← shake.xmss.xmss_node sk_seed k j seed adrs
-    let s ← lift (Array.to_slice node)
-    let sig1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig s
+    let a ← address.Adrs.with_word3 adrs j
+    let value1 ← shake.hash.thash seed a value
     let j1 ← j + 1#u32
-    ok (cont (sig1, j1))
-  else ok (done sig)
+    ok (cont (value1, j1))
+  else ok (done value)
 
-/-- [slhdsa::shake::xmss::xmss_sign]: loop 0:
-    Source: 'src/shake/../xmss.rs', lines 72:4-77:5
-    Visibility: public -/
+/-- [slhdsa::shake::wots::chain]: loop 0:
+    Source: 'src/shake/wots.rs', lines 27:4-30:5 -/
 @[rust_loop]
-def shake.xmss.xmss_sign_loop
-  {N : Std.Usize} (p : params.Params) (sk_seed : Array Std.U8 N)
-  (idx : Std.U32) (seed : Array Std.U8 N) (adrs : address.Adrs)
-  (sig : alloc.vec.Vec Std.U8) (j : Std.U32) :
-  Result (alloc.vec.Vec Std.U8)
+def shake.wots.chain_loop
+  {N : Std.Usize} (value : Array Std.U8 N) (seed : Array Std.U8 N)
+  (adrs : address.Adrs) (j : Std.U32) («end» : Std.U32) :
+  Result (Array Std.U8 N)
   := do
   loop
-    (fun (sig1, j1) => shake.xmss.xmss_sign_loop.body p sk_seed idx seed adrs
-      sig1 j1)
-    (sig, j)
+    (fun (value1, j1) => shake.wots.chain_loop.body seed adrs «end» value1
+      j1)
+    (value, j)
 
-/-- [slhdsa::shake::xmss::xmss_sign]:
-    Source: 'src/shake/../xmss.rs', lines 50:0-79:1
-    Visibility: public -/
-def shake.xmss.xmss_sign
-  {N : Std.Usize} (p : params.Params) (m : Array Std.U8 N)
-  (sk_seed : Array Std.U8 N) (idx : Std.U32) (seed : Array Std.U8 N)
-  (adrs : address.Adrs) :
-  Result (alloc.vec.Vec Std.U8)
+/-- [slhdsa::shake::wots::chain]:
+    Source: 'src/shake/wots.rs', lines 20:0-32:1 -/
+@[reducible]
+def shake.wots.chain
+  {N : Std.Usize} (value : Array Std.U8 N) (seed : Array Std.U8 N)
+  (adrs : address.Adrs) (j : Std.U32) («end» : Std.U32) :
+  Result (Array Std.U8 N)
   := do
-  let a ← address.Adrs.with_type adrs address.WOTS_HASH
-  let a1 ← address.Adrs.with_keypair a idx
-  let sig ← shake.wots.wots_sign m sk_seed seed a1
-  shake.xmss.xmss_sign_loop p sk_seed idx seed adrs sig 0#u32
+  shake.wots.chain_loop value seed adrs j «end»
 
 /-- [slhdsa::shake::wots::wots_pk_from_sig]: loop body 0:
-    Source: 'src/shake/wots.rs', lines 86:4-96:5 -/
+    Source: 'src/shake/wots.rs', lines 98:4-108:5 -/
 @[rust_loop_body]
 def shake.wots.wots_pk_from_sig_loop.body
   {N : Std.Usize} (sig : Slice Std.U8) (seed : Array Std.U8 N) (i : Std.U32)
@@ -7654,7 +6516,10 @@ def shake.wots.wots_pk_from_sig_loop.body
   if i6 < i7
   then
     let a ← util.block N sig i6
-    let i8 ← lift (UScalar.cast .U32 i6)
+    let r ← core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from i6
+    let i8 ←
+      core.result.Result.expect core.num.error.DebugTryFromIntError r (toStr
+        "a WOTS+ key has at most 67 chains")
     let a1 ←
       address.Adrs.with_word2
         {
@@ -7665,19 +6530,20 @@ def shake.wots.wots_pk_from_sig_loop.body
           word2 := i4,
           word3 := i5
         } i8
-    let i9 ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U32)
-        digits i6
+    let s := alloc.vec.Vec.deref digits
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U32) s i6
+    let i9 ← core.option.Option.expect o (toStr "i < digits.len()")
     let i10 ← params.W - 1#u32
     let «end» ← shake.wots.chain a seed a1 i9 i10
-    let s ← lift (Array.to_slice «end»)
-    let pk1 ← shake256.Sponge.absorb pk s
+    let s1 ← lift (Array.to_slice «end»)
+    let pk1 ← shake256.Sponge.absorb pk s1
     let i11 ← i6 + 1#usize
     ok (cont (pk1, i11))
   else ok (done pk)
 
 /-- [slhdsa::shake::wots::wots_pk_from_sig]: loop 0:
-    Source: 'src/shake/wots.rs', lines 86:4-96:5 -/
+    Source: 'src/shake/wots.rs', lines 98:4-108:5 -/
 @[rust_loop]
 def shake.wots.wots_pk_from_sig_loop
   {N : Std.Usize} (sig : Slice Std.U8) (seed : Array Std.U8 N) (i : Std.U32)
@@ -7691,7 +6557,7 @@ def shake.wots.wots_pk_from_sig_loop
     (pk, i6)
 
 /-- [slhdsa::shake::wots::wots_pk_from_sig]:
-    Source: 'src/shake/wots.rs', lines 75:0-98:1 -/
+    Source: 'src/shake/wots.rs', lines 87:0-110:1 -/
 def shake.wots.wots_pk_from_sig
   {N : Std.Usize} (sig : Slice Std.U8) (msg : Array Std.U8 N)
   (seed : Array Std.U8 N) (adrs : address.Adrs) :
@@ -7706,135 +6572,3223 @@ def shake.wots.wots_pk_from_sig
       adrs.keypair adrs.word2 adrs.word3 digits pk 0#usize
   shake.hash.digest N pk1
 
+/-- [slhdsa::family::{impl slhdsa::family::Family<[u8; N], N> for slhdsa::family::Shake}::wots_pk_from_sig]:
+    Source: 'src/family.rs', lines 325:4-327:5 -/
+def family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.wots_pk_from_sig
+  {N : Std.Usize} (sig : Slice Std.U8) (m : Array Std.U8 N)
+  (seed : Array Std.U8 N) (adrs : address.Adrs) :
+  Result (Array Std.U8 N)
+  := do
+  shake.wots.wots_pk_from_sig sig m seed adrs
+
+/-- [slhdsa::shake::wots::secret]:
+    Source: 'src/shake/wots.rs', lines 12:0-18:1 -/
+def shake.wots.secret
+  {N : Std.Usize} (sk : Array Std.U8 N) (seed : Array Std.U8 N)
+  (adrs : address.Adrs) (i : Std.Usize) :
+  Result (Array Std.U8 N)
+  := do
+  let a ← address.Adrs.with_type adrs address.WOTS_PRF
+  let a1 ← address.Adrs.with_keypair a adrs.keypair
+  let r ← core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from i
+  let i1 ←
+    core.result.Result.expect core.num.error.DebugTryFromIntError r (toStr
+      "a WOTS+ key has at most 67 chains")
+  let a2 ← address.Adrs.with_word2 a1 i1
+  shake.hash.thash seed a2 sk
+
+/-- [slhdsa::shake::wots::wots_sign]: loop body 0:
+    Source: 'src/shake/wots.rs', lines 70:4-80:5 -/
+@[rust_loop_body]
+def shake.wots.wots_sign_loop.body
+  {N : Std.Usize} (sk : Array Std.U8 N) (seed : Array Std.U8 N)
+  (adrs : address.Adrs) (digits : alloc.vec.Vec Std.U32)
+  (sig : alloc.vec.Vec Std.U8) (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec Std.U8) × Std.Usize) (alloc.vec.Vec
+    Std.U8))
+  := do
+  let i1 := alloc.vec.Vec.len digits
+  if i < i1
+  then
+    let a ← shake.wots.secret sk seed adrs i
+    let r ← core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from i
+    let i2 ←
+      core.result.Result.expect core.num.error.DebugTryFromIntError r (toStr
+        "a WOTS+ key has at most 67 chains")
+    let a1 ← address.Adrs.with_word2 adrs i2
+    let s := alloc.vec.Vec.deref digits
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U32) s i
+    let i3 ← core.option.Option.expect o (toStr "i < digits.len()")
+    let value ← shake.wots.chain a seed a1 0#u32 i3
+    let s1 ← lift (Array.to_slice value)
+    let sig1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig s1
+    let i4 ← i + 1#usize
+    ok (cont (sig1, i4))
+  else ok (done sig)
+
+/-- [slhdsa::shake::wots::wots_sign]: loop 0:
+    Source: 'src/shake/wots.rs', lines 70:4-80:5 -/
+@[rust_loop]
+def shake.wots.wots_sign_loop
+  {N : Std.Usize} (sk : Array Std.U8 N) (seed : Array Std.U8 N)
+  (adrs : address.Adrs) (digits : alloc.vec.Vec Std.U32)
+  (sig : alloc.vec.Vec Std.U8) (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  loop
+    (fun (sig1, i1) => shake.wots.wots_sign_loop.body sk seed adrs digits sig1
+      i1)
+    (sig, i)
+
+/-- [slhdsa::shake::wots::wots_sign]:
+    Source: 'src/shake/wots.rs', lines 59:0-82:1 -/
+def shake.wots.wots_sign
+  {N : Std.Usize} (msg : Array Std.U8 N) (sk : Array Std.U8 N)
+  (seed : Array Std.U8 N) (adrs : address.Adrs) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let digits ← wots.wots_digits msg
+  shake.wots.wots_sign_loop sk seed adrs digits (alloc.vec.Vec.new Std.U8)
+    0#usize
+
+/-- [slhdsa::family::{impl slhdsa::family::Family<[u8; N], N> for slhdsa::family::Shake}::wots_sign]:
+    Source: 'src/family.rs', lines 320:4-322:5 -/
+def family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.wots_sign
+  {N : Std.Usize} (m : Array Std.U8 N) (sk_seed : Array Std.U8 N)
+  (seed : Array Std.U8 N) (adrs : address.Adrs) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  shake.wots.wots_sign m sk_seed seed adrs
+
+/-- [slhdsa::shake::wots::wots_pk_gen]: loop body 0:
+    Source: 'src/shake/wots.rs', lines 42:4-52:5 -/
+@[rust_loop_body]
+def shake.wots.wots_pk_gen_loop.body
+  {N : Std.Usize} (sk : Array Std.U8 N) (seed : Array Std.U8 N) (i : Std.U32)
+  (i1 : Std.U64) (i2 : Std.U32) (i3 : Std.U32) (i4 : Std.U32) (i5 : Std.U32)
+  (pk : shake256.Sponge) (i6 : Std.Usize) :
+  Result (ControlFlow (shake256.Sponge × Std.Usize) shake256.Sponge)
+  := do
+  let i7 ← 2#usize * N
+  let i8 ← i7 + params.LEN2
+  if i6 < i8
+  then
+    let a ←
+      shake.wots.secret sk seed
+        {
+          layer := i,
+          tree := i1,
+          typ := i2,
+          keypair := i3,
+          word2 := i4,
+          word3 := i5
+        } i6
+    let r ← core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from i6
+    let i9 ←
+      core.result.Result.expect core.num.error.DebugTryFromIntError r (toStr
+        "a WOTS+ key has at most 67 chains")
+    let a1 ←
+      address.Adrs.with_word2
+        {
+          layer := i,
+          tree := i1,
+          typ := i2,
+          keypair := i3,
+          word2 := i4,
+          word3 := i5
+        } i9
+    let i10 ← params.W - 1#u32
+    let «end» ← shake.wots.chain a seed a1 0#u32 i10
+    let s ← lift (Array.to_slice «end»)
+    let pk1 ← shake256.Sponge.absorb pk s
+    let i11 ← i6 + 1#usize
+    ok (cont (pk1, i11))
+  else ok (done pk)
+
+/-- [slhdsa::shake::wots::wots_pk_gen]: loop 0:
+    Source: 'src/shake/wots.rs', lines 42:4-52:5 -/
+@[rust_loop]
+def shake.wots.wots_pk_gen_loop
+  {N : Std.Usize} (sk : Array Std.U8 N) (seed : Array Std.U8 N) (i : Std.U32)
+  (i1 : Std.U64) (i2 : Std.U32) (i3 : Std.U32) (i4 : Std.U32) (i5 : Std.U32)
+  (pk : shake256.Sponge) (i6 : Std.Usize) :
+  Result shake256.Sponge
+  := do
+  loop
+    (fun (pk1, i7) => shake.wots.wots_pk_gen_loop.body sk seed i i1 i2 i3 i4 i5
+      pk1 i7)
+    (pk, i6)
+
+/-- [slhdsa::shake::wots::wots_pk_gen]:
+    Source: 'src/shake/wots.rs', lines 37:0-54:1 -/
+def shake.wots.wots_pk_gen
+  {N : Std.Usize} (sk : Array Std.U8 N) (seed : Array Std.U8 N)
+  (adrs : address.Adrs) :
+  Result (Array Std.U8 N)
+  := do
+  let a ← address.Adrs.with_type adrs address.WOTS_PK
+  let a1 ← address.Adrs.with_keypair a adrs.keypair
+  let pk ← shake.hash.start seed a1
+  let pk1 ←
+    shake.wots.wots_pk_gen_loop sk seed adrs.layer adrs.tree adrs.typ
+      adrs.keypair adrs.word2 adrs.word3 pk 0#usize
+  shake.hash.digest N pk1
+
+/-- [slhdsa::family::{impl slhdsa::family::Family<[u8; N], N> for slhdsa::family::Shake}::wots_pk_gen]:
+    Source: 'src/family.rs', lines 315:4-317:5 -/
+def family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.wots_pk_gen
+  {N : Std.Usize} (sk_seed : Array Std.U8 N) (seed : Array Std.U8 N)
+  (adrs : address.Adrs) :
+  Result (Array Std.U8 N)
+  := do
+  shake.wots.wots_pk_gen sk_seed seed adrs
+
+/-- [slhdsa::family::{impl slhdsa::family::Family<[u8; N], N> for slhdsa::family::Shake}::thash_pair]:
+    Source: 'src/family.rs', lines 310:4-312:5 -/
+def family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.thash_pair
+  {N : Std.Usize} (seed : Array Std.U8 N) (adrs : address.Adrs)
+  (left : Array Std.U8 N) (right : Array Std.U8 N) :
+  Result (Array Std.U8 N)
+  := do
+  shake.hash.thash_pair seed adrs left right
+
+/-- [slhdsa::shake::hash::seed_ctx]:
+    Source: 'src/shake/hash.rs', lines 10:0-12:1
+    Visibility: public -/
+def shake.hash.seed_ctx
+  {N : Std.Usize} (pk_seed : Array Std.U8 N) : Result (Array Std.U8 N) := do
+  ok pk_seed
+
+/-- [slhdsa::family::{impl slhdsa::family::Family<[u8; N], N> for slhdsa::family::Shake}::seed_ctx]:
+    Source: 'src/family.rs', lines 305:4-307:5 -/
+def family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.seed_ctx
+  {N : Std.Usize} (pk_seed : Array Std.U8 N) : Result (Array Std.U8 N) := do
+  shake.hash.seed_ctx pk_seed
+
+/-- Trait implementation: [slhdsa::family::{impl slhdsa::family::Family<[u8; N], N> for slhdsa::family::Shake}]
+    Source: 'src/family.rs', lines 301:0-453:1 -/
+@[reducible]
+def family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN (N : Std.Usize) :
+  family.Family family.Shake (Array Std.U8 N) N := {
+  seed_ctx := family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.seed_ctx
+  thash_pair := family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.thash_pair
+  wots_pk_gen := family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.wots_pk_gen
+  wots_sign := family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.wots_sign
+  wots_pk_from_sig :=
+    family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.wots_pk_from_sig
+  fors_sign := family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.fors_sign
+  fors_pk_from_sig :=
+    family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.fors_pk_from_sig
+  prf_msg := family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.prf_msg
+  h_msg := family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.h_msg
+}
+
+/-- [slhdsa::shake::xmss::xmss_node]:
+    Source: 'src/shake/mod.rs', lines 46:4-48:5
+    Visibility: public -/
+def shake.xmss.xmss_node
+  {N : Std.Usize} (sk_seed : Array Std.U8 N) (i : Std.U32) (z : Std.U32)
+  (seed : Array Std.U8 N) (adrs : address.Adrs) :
+  Result (Array Std.U8 N)
+  := do
+  xmss.xmss_node_with (family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN N)
+    sk_seed i z seed adrs
+
+/-- [slhdsa::family::{impl slhdsa::family::XmssNode<[u8; N], N> for slhdsa::family::Shake}::xmss_node]:
+    Source: 'src/family.rs', lines 472:4-474:5 -/
+def family.Shake.Insts.SlhdsaFamilyXmssNodeArrayU8NN.xmss_node
+  {N : Std.Usize} (sk_seed : Array Std.U8 N) (i : Std.U32) (z : Std.U32)
+  (seed : Array Std.U8 N) (adrs : address.Adrs) :
+  Result (Array Std.U8 N)
+  := do
+  shake.xmss.xmss_node sk_seed i z seed adrs
+
+/-- Trait implementation: [slhdsa::family::{impl slhdsa::family::XmssNode<[u8; N], N> for slhdsa::family::Shake}]
+    Source: 'src/family.rs', lines 470:0-475:1 -/
+@[reducible]
+def family.Shake.Insts.SlhdsaFamilyXmssNodeArrayU8NN (N : Std.Usize) :
+  family.XmssNode family.Shake (Array Std.U8 N) N := {
+  FamilyInst := family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN N
+  xmss_node := family.Shake.Insts.SlhdsaFamilyXmssNodeArrayU8NN.xmss_node
+}
+
 /-- [slhdsa::shake::xmss::xmss_pk_from_sig]:
-    Source: 'src/shake/../xmss.rs', lines 112:0-122:1
+    Source: 'src/shake/mod.rs', lines 91:4-100:5
     Visibility: public -/
 def shake.xmss.xmss_pk_from_sig
   {N : Std.Usize} (p : params.Params) (idx : Std.U32) (sig : Slice Std.U8)
   (m : Array Std.U8 N) (seed : Array Std.U8 N) (adrs : address.Adrs) :
   Result (Array Std.U8 N)
   := do
-  let a ← address.Adrs.with_type adrs address.WOTS_HASH
-  let a1 ← address.Adrs.with_keypair a idx
-  let node ← shake.wots.wots_pk_from_sig sig m seed a1
-  let i ← 2#usize * N
-  let i1 ← i + params.LEN2
-  let a2 ← address.Adrs.with_type adrs address.TREE
-  shake.xmss.climb node idx sig i1 p.hp seed a2
+  xmss.xmss_pk_from_sig_with (family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN N)
+    p idx sig m seed adrs
 
-/-- [slhdsa::shake::ht::next_message]:
-    Source: 'src/shake/../ht.rs', lines 36:0-44:1 -/
-def shake.ht.next_message
-  {N : Std.Usize} (p : params.Params) (j : Std.U32) (leaf : Std.U32)
-  (sig : Slice Std.U8) (message : Array Std.U8 N) (seed : Array Std.U8 N)
-  (adrs : address.Adrs) :
+/-- [slhdsa::family::{impl slhdsa::family::XmssOps<[u8; N], N> for slhdsa::family::Shake}::xmss_pk_from_sig]:
+    Source: 'src/family.rs', lines 547:4-556:5 -/
+def family.Shake.Insts.SlhdsaFamilyXmssOpsArrayU8NN.xmss_pk_from_sig
+  {N : Std.Usize} (p : params.Params) (idx : Std.U32) (sig : Slice Std.U8)
+  (m : Array Std.U8 N) (seed : Array Std.U8 N) (adrs : address.Adrs) :
   Result (Array Std.U8 N)
   := do
-  let i ← j + 1#u32
-  if i < p.d
-  then shake.xmss.xmss_pk_from_sig p leaf sig message seed adrs
-  else ok message
+  shake.xmss.xmss_pk_from_sig p idx sig m seed adrs
 
-/-- [slhdsa::shake::ht::ht_sign]: loop body 0:
-    Source: 'src/shake/../ht.rs', lines 23:4-31:5
+/-- [slhdsa::shake::xmss::xmss_sign]:
+    Source: 'src/shake/mod.rs', lines 52:4-69:5
     Visibility: public -/
-@[rust_loop_body]
-def shake.ht.ht_sign_loop.body
-  {N : Std.Usize} (p : params.Params) (sk_seed : Array Std.U8 N)
-  (seed : Array Std.U8 N) (sig : alloc.vec.Vec Std.U8) (root : Array Std.U8 N)
-  (tree : Std.U64) (leaf : Std.U32) (j : Std.U32) :
-  Result (ControlFlow ((alloc.vec.Vec Std.U8) × (Array Std.U8 N) × Std.U64 ×
-    Std.U32 × Std.U32) (alloc.vec.Vec Std.U8))
-  := do
-  if j < p.d
-  then
-    let a ← address.Adrs.new
-    let a1 ← address.Adrs.with_layer a j
-    let adrs ← address.Adrs.with_tree a1 tree
-    let s ← shake.xmss.xmss_sign p root sk_seed leaf seed adrs
-    let s1 := alloc.vec.Vec.deref s
-    let root1 ← shake.ht.next_message p j leaf s1 root seed adrs
-    let s2 := alloc.vec.Vec.deref s
-    let sig1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig s2
-    let i ← 1#u64 <<< p.hp
-    let i1 ← i - 1#u64
-    let i2 ← lift (tree &&& i1)
-    let leaf1 ← lift (UScalar.cast .U32 i2)
-    let tree1 ← tree >>> p.hp
-    let j1 ← j + 1#u32
-    ok (cont (sig1, root1, tree1, leaf1, j1))
-  else ok (done sig)
-
-/-- [slhdsa::shake::ht::ht_sign]: loop 0:
-    Source: 'src/shake/../ht.rs', lines 23:4-31:5
-    Visibility: public -/
-@[rust_loop]
-def shake.ht.ht_sign_loop
-  {N : Std.Usize} (p : params.Params) (sk_seed : Array Std.U8 N)
-  (seed : Array Std.U8 N) (sig : alloc.vec.Vec Std.U8) (root : Array Std.U8 N)
-  (tree : Std.U64) (leaf : Std.U32) (j : Std.U32) :
+def shake.xmss.xmss_sign
+  {N : Std.Usize} (p : params.Params) (m : Array Std.U8 N)
+  (sk_seed : Array Std.U8 N) (idx : Std.U32) (seed : Array Std.U8 N)
+  (adrs : address.Adrs) :
   Result (alloc.vec.Vec Std.U8)
   := do
-  loop
-    (fun (sig1, root1, tree1, leaf1, j1) => shake.ht.ht_sign_loop.body p
-      sk_seed seed sig1 root1 tree1 leaf1 j1)
-    (sig, root, tree, leaf, j)
+  xmss.xmss_sign_with (family.Shake.Insts.SlhdsaFamilyXmssNodeArrayU8NN N) p m
+    sk_seed idx seed adrs
+
+/-- [slhdsa::family::{impl slhdsa::family::XmssOps<[u8; N], N> for slhdsa::family::Shake}::xmss_sign]:
+    Source: 'src/family.rs', lines 535:4-544:5 -/
+def family.Shake.Insts.SlhdsaFamilyXmssOpsArrayU8NN.xmss_sign
+  {N : Std.Usize} (p : params.Params) (m : Array Std.U8 N)
+  (sk_seed : Array Std.U8 N) (idx : Std.U32) (seed : Array Std.U8 N)
+  (adrs : address.Adrs) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  shake.xmss.xmss_sign p m sk_seed idx seed adrs
+
+/-- Trait implementation: [slhdsa::family::{impl slhdsa::family::XmssOps<[u8; N], N> for slhdsa::family::Shake}]
+    Source: 'src/family.rs', lines 531:0-557:1 -/
+@[reducible]
+def family.Shake.Insts.SlhdsaFamilyXmssOpsArrayU8NN (N : Std.Usize) :
+  family.XmssOps family.Shake (Array Std.U8 N) N := {
+  xmss_sign := family.Shake.Insts.SlhdsaFamilyXmssOpsArrayU8NN.xmss_sign
+  xmss_pk_from_sig :=
+    family.Shake.Insts.SlhdsaFamilyXmssOpsArrayU8NN.xmss_pk_from_sig
+}
+
+/-- [slhdsa::shake::ht::ht_verify]:
+    Source: 'src/shake/mod.rs', lines 133:4-143:5
+    Visibility: public -/
+def shake.ht.ht_verify
+  {N : Std.Usize} (p : params.Params) (m : Array Std.U8 N) (sig : Slice Std.U8)
+  (seed : Array Std.U8 N) (idx_tree : Std.U64) (idx_leaf : Std.U32)
+  (pk_root : Array Std.U8 N) :
+  Result Bool
+  := do
+  ht.ht_verify_with (family.Shake.Insts.SlhdsaFamilyXmssOpsArrayU8NN N) p m sig
+    seed idx_tree idx_leaf pk_root
+
+/-- [slhdsa::family::{impl slhdsa::family::HtOps<[u8; N], N> for slhdsa::family::Shake}::ht_verify]:
+    Source: 'src/family.rs', lines 624:4-634:5 -/
+def family.Shake.Insts.SlhdsaFamilyHtOpsArrayU8NN.ht_verify
+  {N : Std.Usize} (p : params.Params) (m : Array Std.U8 N) (sig : Slice Std.U8)
+  (seed : Array Std.U8 N) (idx_tree : Std.U64) (idx_leaf : Std.U32)
+  (pk_root : Array Std.U8 N) :
+  Result Bool
+  := do
+  shake.ht.ht_verify p m sig seed idx_tree idx_leaf pk_root
 
 /-- [slhdsa::shake::ht::ht_sign]:
-    Source: 'src/shake/../ht.rs', lines 10:0-33:1
+    Source: 'src/shake/mod.rs', lines 116:4-125:5
     Visibility: public -/
-@[reducible]
 def shake.ht.ht_sign
   {N : Std.Usize} (p : params.Params) (m : Array Std.U8 N)
   (sk_seed : Array Std.U8 N) (seed : Array Std.U8 N) (idx_tree : Std.U64)
   (idx_leaf : Std.U32) :
   Result (alloc.vec.Vec Std.U8)
   := do
-  shake.ht.ht_sign_loop p sk_seed seed (alloc.vec.Vec.new Std.U8) m idx_tree
-    idx_leaf 0#u32
+  ht.ht_sign_with (family.Shake.Insts.SlhdsaFamilyXmssOpsArrayU8NN N) p m
+    sk_seed seed idx_tree idx_leaf
+
+/-- [slhdsa::family::{impl slhdsa::family::HtOps<[u8; N], N> for slhdsa::family::Shake}::ht_sign]:
+    Source: 'src/family.rs', lines 612:4-621:5 -/
+def family.Shake.Insts.SlhdsaFamilyHtOpsArrayU8NN.ht_sign
+  {N : Std.Usize} (p : params.Params) (m : Array Std.U8 N)
+  (sk_seed : Array Std.U8 N) (seed : Array Std.U8 N) (idx_tree : Std.U64)
+  (idx_leaf : Std.U32) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  shake.ht.ht_sign p m sk_seed seed idx_tree idx_leaf
+
+/-- Trait implementation: [slhdsa::family::{impl slhdsa::family::HtOps<[u8; N], N> for slhdsa::family::Shake}]
+    Source: 'src/family.rs', lines 610:0-635:1 -/
+@[reducible]
+def family.Shake.Insts.SlhdsaFamilyHtOpsArrayU8NN (N : Std.Usize) :
+  family.HtOps family.Shake (Array Std.U8 N) N := {
+  FamilyInst := family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN N
+  ht_sign := family.Shake.Insts.SlhdsaFamilyHtOpsArrayU8NN.ht_sign
+  ht_verify := family.Shake.Insts.SlhdsaFamilyHtOpsArrayU8NN.ht_verify
+}
+
+/-- [slhdsa::shake::slh::slh_verify_internal]:
+    Source: 'src/shake/mod.rs', lines 178:4-180:5
+    Visibility: public -/
+def shake.slh.slh_verify_internal
+  (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
+  (pk : Slice Std.U8) :
+  Result Bool
+  := do
+  slh.slh_verify_internal_with (family.Shake.Insts.SlhdsaFamilyHtOpsArrayU8NN
+    N) p m sig pk
+
+/-- [slhdsa::family::{impl slhdsa::family::SlhInternalOps<N> for slhdsa::family::Shake}::slh_verify_internal]:
+    Source: 'src/family.rs', lines 752:4-754:5 -/
+def family.Shake.Insts.SlhdsaFamilySlhInternalOps.slh_verify_internal
+  (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
+  (pk : Slice Std.U8) :
+  Result Bool
+  := do
+  shake.slh.slh_verify_internal N p m sig pk
 
 /-- [slhdsa::shake::slh::slh_sign_internal]:
-    Source: 'src/shake/../slh.rs', lines 95:0-103:1
+    Source: 'src/shake/mod.rs', lines 172:4-174:5
     Visibility: public -/
 def shake.slh.slh_sign_internal
   {N : Std.Usize} (p : params.Params) (m : Slice Std.U8) (sk : Slice Std.U8)
   (addrnd : Array Std.U8 N) :
   Result (alloc.vec.Vec Std.U8)
   := do
-  let sk_seed ← util.block N sk 0#usize
-  let sk_prf ← util.block N sk 1#usize
-  let pk_seed ← util.block N sk 2#usize
-  let pk_root ← util.block N sk 3#usize
-  let r ← shake.hash.prf_msg sk_prf addrnd m
-  let digest ← shake.hash.h_msg p r pk_seed pk_root m
-  let s := alloc.vec.Vec.deref digest
-  let idx_tree ← shake.slh.digest_tree p s
-  let s1 := alloc.vec.Vec.deref digest
-  let idx_leaf ← shake.slh.digest_leaf p s1
-  let a ← address.Adrs.new
-  let a1 ← address.Adrs.with_tree a idx_tree
-  let a2 ← address.Adrs.with_type a1 address.FORS_TREE
-  let adrs ← address.Adrs.with_keypair a2 idx_leaf
-  let seed ← shake.hash.seed_ctx pk_seed
-  let i ← params.Params.md_bytes p
-  let md ←
-    alloc.vec.Vec.index (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)
-      digest { start := 0#usize, «end» := i }
-  let sig_fors ← shake.fors.fors_sign p md sk_seed seed adrs
-  let s2 := alloc.vec.Vec.deref sig_fors
-  let pk_fors ← shake.fors.fors_pk_from_sig p s2 md seed adrs
-  let sig_ht ← shake.ht.ht_sign p pk_fors sk_seed seed idx_tree idx_leaf
-  let s3 ← lift (Array.to_slice r)
-  let sig ←
-    alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
-      Std.U8) s3
-  let s4 := alloc.vec.Vec.deref sig_fors
-  let sig1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig s4
-  let s5 := alloc.vec.Vec.deref sig_ht
-  alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig1 s5
+  slh.slh_sign_internal_with (family.Shake.Insts.SlhdsaFamilyHtOpsArrayU8NN N)
+    p m sk addrnd
+
+/-- [slhdsa::family::{impl slhdsa::family::SlhInternalOps<N> for slhdsa::family::Shake}::slh_sign_internal]:
+    Source: 'src/family.rs', lines 747:4-749:5 -/
+def family.Shake.Insts.SlhdsaFamilySlhInternalOps.slh_sign_internal
+  {N : Std.Usize} (p : params.Params) (m : Slice Std.U8) (sk : Slice Std.U8)
+  (addrnd : Array Std.U8 N) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  shake.slh.slh_sign_internal p m sk addrnd
+
+/-- [slhdsa::shake::slh::slh_keygen_internal]:
+    Source: 'src/shake/mod.rs', lines 158:4-167:5
+    Visibility: public -/
+def shake.slh.slh_keygen_internal
+  {N : Std.Usize} (p : params.Params) (sk_seed : Array Std.U8 N)
+  (sk_prf : Array Std.U8 N) (pk_seed : Array Std.U8 N) (sk : Slice Std.U8)
+  (pk : Slice Std.U8) :
+  Result ((Slice Std.U8) × (Slice Std.U8))
+  := do
+  slh.slh_keygen_internal_with
+    (family.Shake.Insts.SlhdsaFamilyXmssNodeArrayU8NN N) p sk_seed sk_prf
+    pk_seed sk pk
+
+/-- [slhdsa::family::{impl slhdsa::family::SlhInternalOps<N> for slhdsa::family::Shake}::slh_keygen_internal]:
+    Source: 'src/family.rs', lines 735:4-744:5 -/
+def family.Shake.Insts.SlhdsaFamilySlhInternalOps.slh_keygen_internal
+  {N : Std.Usize} (p : params.Params) (sk_seed : Array Std.U8 N)
+  (sk_prf : Array Std.U8 N) (pk_seed : Array Std.U8 N) (sk : Slice Std.U8)
+  (pk : Slice Std.U8) :
+  Result ((Slice Std.U8) × (Slice Std.U8))
+  := do
+  shake.slh.slh_keygen_internal p sk_seed sk_prf pk_seed sk pk
+
+/-- Trait implementation: [slhdsa::family::{impl slhdsa::family::SlhInternalOps<N> for slhdsa::family::Shake}]
+    Source: 'src/family.rs', lines 733:0-787:1 -/
+@[reducible]
+def family.Shake.Insts.SlhdsaFamilySlhInternalOps (N : Std.Usize) :
+  family.SlhInternalOps family.Shake N := {
+  slh_keygen_internal :=
+    family.Shake.Insts.SlhdsaFamilySlhInternalOps.slh_keygen_internal
+  slh_sign_internal :=
+    family.Shake.Insts.SlhdsaFamilySlhInternalOps.slh_sign_internal
+  slh_verify_internal :=
+    family.Shake.Insts.SlhdsaFamilySlhInternalOps.slh_verify_internal N
+}
+
+/-- [slhdsa::shake::slh::slh_verify]:
+    Source: 'src/shake/mod.rs', lines 190:4-192:5
+    Visibility: public -/
+def shake.slh.slh_verify
+  (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
+  (ctx : Slice Std.U8) (pk : Slice Std.U8) :
+  Result Bool
+  := do
+  slh.slh_verify_with (family.Shake.Insts.SlhdsaFamilySlhInternalOps N) p m sig
+    ctx pk
+
+/-- [slhdsa::family::{impl slhdsa::family::SlhPublicOps<N> for slhdsa::family::Shake}::slh_verify]:
+    Source: 'src/family.rs', lines 838:4-840:5 -/
+def family.Shake.Insts.SlhdsaFamilySlhPublicOps.slh_verify
+  (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
+  (ctx : Slice Std.U8) (pk : Slice Std.U8) :
+  Result Bool
+  := do
+  shake.slh.slh_verify N p m sig ctx pk
+
+/-- Trait implementation: [slhdsa::family::{impl slhdsa::family::SlhPublicOps<N> for slhdsa::family::Shake}]
+    Source: 'src/family.rs', lines 836:0-854:1 -/
+@[reducible]
+def family.Shake.Insts.SlhdsaFamilySlhPublicOps (N : Std.Usize) :
+  family.SlhPublicOps family.Shake N := {
+  SlhInternalOpsInst := family.Shake.Insts.SlhdsaFamilySlhInternalOps N
+  slh_verify := family.Shake.Insts.SlhdsaFamilySlhPublicOps.slh_verify N
+}
+
+/-- [slhdsa::fors::BATCH]
+    Source: 'src/fors.rs', lines 18:0-18:25 -/
+@[global_simps, irreducible] def fors.BATCH : Std.Usize := 128#usize
+
+/-- [slhdsa::hash::{impl core::clone::Clone for slhdsa::hash::Seed<N>}::clone]:
+    Source: 'src/hash.rs', lines 20:9-20:14
+    Visibility: public -/
+def hash.Seed.Insts.CoreCloneClone.clone
+  {N : Std.Usize} (self : hash.Seed N) : Result (hash.Seed N) := do
+  ok self
+
+/-- Trait implementation: [slhdsa::hash::{impl core::clone::Clone for slhdsa::hash::Seed<N>}]
+    Source: 'src/hash.rs', lines 20:9-20:14 -/
+@[reducible]
+def hash.Seed.Insts.CoreCloneClone (N : Std.Usize) : core.clone.Clone
+  (hash.Seed N) := {
+  clone := hash.Seed.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [slhdsa::hash::{impl core::marker::Copy for slhdsa::hash::Seed<N>}]
+    Source: 'src/hash.rs', lines 20:16-20:20 -/
+@[reducible]
+def hash.Seed.Insts.CoreMarkerCopy (N : Std.Usize) : core.marker.Copy
+  (hash.Seed N) := {
+  cloneInst := hash.Seed.Insts.CoreCloneClone N
+}
+
+/-- [slhdsa::params::LEN_MAX]
+    Source: 'src/params.rs', lines 16:0-16:30
+    Visibility: public -/
+@[global_simps, irreducible] def params.LEN_MAX : Std.Usize := 67#usize
+
+/-- [slhdsa::params::K_MAX]
+    Source: 'src/params.rs', lines 19:0-19:28
+    Visibility: public -/
+@[global_simps, irreducible] def params.K_MAX : Std.Usize := 35#usize
+
+/-- [slhdsa::params::SHA2_128S]
+    Source: 'src/params.rs', lines 43:0-43:88
+    Visibility: public -/
+@[global_simps, irreducible]
+def params.SHA2_128S : params.Params :=
+  {
+    n := 16#usize,
+    h := 63#u32,
+    d := 7#u32,
+    hp := 9#u32,
+    a := 12#u32,
+    k := 14#u32,
+    m := 30#usize
+  }
+
+/-- [slhdsa::params::SHA2_128F]
+    Source: 'src/params.rs', lines 44:0-44:88
+    Visibility: public -/
+@[global_simps, irreducible]
+def params.SHA2_128F : params.Params :=
+  {
+    n := 16#usize,
+    h := 66#u32,
+    d := 22#u32,
+    hp := 3#u32,
+    a := 6#u32,
+    k := 33#u32,
+    m := 34#usize
+  }
+
+/-- [slhdsa::params::SHA2_192S]
+    Source: 'src/params.rs', lines 45:0-45:88
+    Visibility: public -/
+@[global_simps, irreducible]
+def params.SHA2_192S : params.Params :=
+  {
+    n := 24#usize,
+    h := 63#u32,
+    d := 7#u32,
+    hp := 9#u32,
+    a := 14#u32,
+    k := 17#u32,
+    m := 39#usize
+  }
+
+/-- [slhdsa::params::SHA2_192F]
+    Source: 'src/params.rs', lines 46:0-46:88
+    Visibility: public -/
+@[global_simps, irreducible]
+def params.SHA2_192F : params.Params :=
+  {
+    n := 24#usize,
+    h := 66#u32,
+    d := 22#u32,
+    hp := 3#u32,
+    a := 8#u32,
+    k := 33#u32,
+    m := 42#usize
+  }
+
+/-- [slhdsa::params::SHA2_256S]
+    Source: 'src/params.rs', lines 47:0-47:88
+    Visibility: public -/
+@[global_simps, irreducible]
+def params.SHA2_256S : params.Params :=
+  {
+    n := 32#usize,
+    h := 64#u32,
+    d := 8#u32,
+    hp := 8#u32,
+    a := 14#u32,
+    k := 22#u32,
+    m := 47#usize
+  }
+
+/-- [slhdsa::params::SHA2_256F]
+    Source: 'src/params.rs', lines 48:0-48:88
+    Visibility: public -/
+@[global_simps, irreducible]
+def params.SHA2_256F : params.Params :=
+  {
+    n := 32#usize,
+    h := 68#u32,
+    d := 17#u32,
+    hp := 4#u32,
+    a := 9#u32,
+    k := 35#u32,
+    m := 49#usize
+  }
+
+/-- [slhdsa::params::{slhdsa::params::Params}::len1]:
+    Source: 'src/params.rs', lines 53:4-55:5
+    Visibility: public -/
+def params.Params.len1 (self : params.Params) : Result Std.Usize := do
+  2#usize * self.n
+
+/-- [slhdsa::sets::sha2_128s::{impl core::ops::drop::Drop for slhdsa::sets::sha2_128s::SigningKey}::drop]:
+    Source: 'src/sets.rs', lines 258:16-260:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+def sets.sha2_128s.SigningKey.Insts.CoreOpsDropDrop.drop
+  (self : sets.sha2_128s.SigningKey) : Result sets.sha2_128s.SigningKey := do
+  let a ←
+    Array.Insts.ZeroizeZeroize.zeroize (zeroize.Zeroize.Blanket
+      U8.Insts.ZeroizeDefaultIsZeroes) self.bytes
+  ok { bytes := a }
+
+/-- Trait implementation: [slhdsa::sets::sha2_128s::{impl core::ops::drop::Drop for slhdsa::sets::sha2_128s::SigningKey}]
+    Source: 'src/sets.rs', lines 257:12-261:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119 -/
+@[reducible]
+def sets.sha2_128s.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
+  sets.sha2_128s.SigningKey := {
+  drop := sets.sha2_128s.SigningKey.Insts.CoreOpsDropDrop.drop
+}
+
+/-- Trait implementation: [slhdsa::sets::sha2_128s::{impl zeroize::ZeroizeOnDrop for slhdsa::sets::sha2_128s::SigningKey}]
+    Source: 'src/sets.rs', lines 263:12-263:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119 -/
+@[reducible]
+def sets.sha2_128s.SigningKey.Insts.ZeroizeZeroizeOnDrop :
+  zeroize.ZeroizeOnDrop sets.sha2_128s.SigningKey := {
+}
+
+/-- [slhdsa::sets::sha2_128s::params::PARAMS]
+    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128s.params.PARAMS : params.Params := params.SHA2_128S
+
+/-- [slhdsa::sets::sha2_128s::slh_keygen_internal]:
+    Source: 'src/sets.rs', lines 82:12-91:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+def sets.sha2_128s.slh_keygen_internal
+  (sk_seed : Array Std.U8 16#usize) (sk_prf : Array Std.U8 16#usize)
+  (pk_seed : Array Std.U8 16#usize) :
+  Result ((Array Std.U8 64#usize) × (Array Std.U8 32#usize))
+  := do
+  let sk := Array.repeat 64#usize 0#u8
+  let pk := Array.repeat 32#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (s1, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
+  let (s2, s3) ←
+    slh.slh_keygen_internal sets.sha2_128s.params.PARAMS sk_seed sk_prf pk_seed
+      s s1
+  let sk1 := to_slice_mut_back s2
+  let pk1 := to_slice_mut_back1 s3
+  ok (sk1, pk1)
+
+/-- [slhdsa::sets::sha2_128s::slh_sign_internal]:
+    Source: 'src/sets.rs', lines 102:12-104:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+def sets.sha2_128s.slh_sign_internal
+  (m : Slice Std.U8) (sk : Array Std.U8 64#usize)
+  (addrnd : Array Std.U8 16#usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let s ← lift (Array.to_slice sk)
+  slh.slh_sign_internal sets.sha2_128s.params.PARAMS m s addrnd
+
+/-- [slhdsa::sets::sha2_128s::slh_verify_internal]:
+    Source: 'src/sets.rs', lines 110:12-112:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+def sets.sha2_128s.slh_verify_internal
+  (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Array Std.U8 32#usize) :
+  Result Bool
+  := do
+  let s ← lift (Array.to_slice pk)
+  slh.slh_verify_internal 16#usize sets.sha2_128s.params.PARAMS m sig s
+
+/-- [slhdsa::sets::sha2_128s::slh_sign]:
+    Source: 'src/sets.rs', lines 117:12-119:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+def sets.sha2_128s.slh_sign
+  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 64#usize)
+  (addrnd : Array Std.U8 16#usize) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  let s ← lift (Array.to_slice sk)
+  slh.slh_sign sets.sha2_128s.params.PARAMS m ctx s addrnd
+
+/-- [slhdsa::sets::sha2_128s::slh_verify]:
+    Source: 'src/sets.rs', lines 123:12-125:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+def sets.sha2_128s.slh_verify
+  (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
+  (pk : Array Std.U8 32#usize) :
+  Result Bool
+  := do
+  let s ← lift (Array.to_slice pk)
+  slh.slh_verify 16#usize sets.sha2_128s.params.PARAMS m sig ctx s
+
+/-- [slhdsa::sets::sha2_128s::keygen]:
+    Source: 'src/sets.rs', lines 138:12-140:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+def sets.sha2_128s.keygen
+  (seeds : Array Std.U8 48#usize) (sk : Array Std.U8 64#usize)
+  (pk : Array Std.U8 32#usize) :
+  Result ((Array Std.U8 64#usize) × (Array Std.U8 32#usize))
+  := do
+  let s ← lift (Array.to_slice seeds)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (s2, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
+  let (s3, s4) ← api.keygen 16#usize sets.sha2_128s.params.PARAMS s s1 s2
+  let sk1 := to_slice_mut_back s3
+  let pk1 := to_slice_mut_back1 s4
+  ok (sk1, pk1)
+
+/-- [slhdsa::sets::sha2_128s::public_key]:
+    Source: 'src/sets.rs', lines 145:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+def sets.sha2_128s.public_key
+  (sk : Array Std.U8 64#usize) : Result (Array Std.U8 32#usize) := do
+  let pk := Array.repeat 32#usize 0#u8
+  let s ← lift (Array.to_slice sk)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
+  let s2 ← api.public_key 16#usize s s1
+  ok (to_slice_mut_back s2)
+
+/-- [slhdsa::sets::sha2_128s::sign]:
+    Source: 'src/sets.rs', lines 153:12-155:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+def sets.sha2_128s.sign
+  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 64#usize)
+  (addrnd : Array Std.U8 16#usize) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  let s ← lift (Array.to_slice sk)
+  api.sign sets.sha2_128s.params.PARAMS m ctx s addrnd
+
+/-- [slhdsa::sets::sha2_128s::sign_deterministic]:
+    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+def sets.sha2_128s.sign_deterministic
+  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 64#usize) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  let s ← lift (Array.to_slice sk)
+  api.sign_deterministic 16#usize sets.sha2_128s.params.PARAMS m ctx s
+
+/-- [slhdsa::sets::sha2_128s::verify]:
+    Source: 'src/sets.rs', lines 165:12-167:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+def sets.sha2_128s.verify
+  (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
+  (pk : Array Std.U8 32#usize) :
+  Result Bool
+  := do
+  let s ← lift (Array.to_slice pk)
+  api.verify 16#usize sets.sha2_128s.params.PARAMS m sig ctx s
+
+/-- [slhdsa::sets::sha2_128s::secret_key_from]:
+    Source: 'src/sets.rs', lines 179:12-186:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+def sets.sha2_128s.secret_key_from
+  (bytes : Slice Std.U8) : Result (Option (Array Std.U8 64#usize)) := do
+  let sk := Array.repeat 64#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (b, s1) ← encoding.secret_key_from bytes s
+  if b
+  then let sk1 := to_slice_mut_back s1
+       ok (some sk1)
+  else ok none
+
+/-- [slhdsa::sets::sha2_128s::public_key_from]:
+    Source: 'src/sets.rs', lines 191:12-198:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+def sets.sha2_128s.public_key_from
+  (bytes : Slice Std.U8) : Result (Option (Array Std.U8 32#usize)) := do
+  let pk := Array.repeat 32#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
+  let (b, s1) ← encoding.public_key_from bytes s
+  if b
+  then let pk1 := to_slice_mut_back s1
+       ok (some pk1)
+  else ok none
+
+/-- [slhdsa::sets::sha2_128s::signature_len_ok]:
+    Source: 'src/sets.rs', lines 202:12-204:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+def sets.sha2_128s.signature_len_ok (bytes : Slice Std.U8) : Result Bool := do
+  encoding.signature_len_ok sets.sha2_128s.params.PARAMS bytes
+
+/-- [slhdsa::sets::sha2_128s::secret_keys_equal]:
+    Source: 'src/sets.rs', lines 208:12-210:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+def sets.sha2_128s.secret_keys_equal
+  (a : Array Std.U8 64#usize) (b : Array Std.U8 64#usize) : Result Bool := do
+  let s ← lift (Array.to_slice a)
+  let s1 ← lift (Array.to_slice b)
+  encoding.secret_keys_equal s s1
+
+/-- [slhdsa::sets::sha2_128s::PKCS8_PREFIX]
+    Source: 'src/sets.rs', lines 170:12-170:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128s.PKCS8_PREFIX : Array Std.U8 20#usize :=
+  Array.make 20#usize [
+    48#u8, 82#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8,
+    72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 20#u8, 4#u8, 64#u8
+    ]
+
+/-- [slhdsa::sets::sha2_128s::pkcs8_encode]:
+    Source: 'src/sets.rs', lines 213:12-215:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+def sets.sha2_128s.pkcs8_encode
+  (sk : Array Std.U8 64#usize) (out : Array Std.U8 84#usize) :
+  Result (Array Std.U8 84#usize)
+  := do
+  let s ← lift (Array.to_slice sets.sha2_128s.PKCS8_PREFIX)
+  let s1 ← lift (Array.to_slice sk)
+  let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
+  let s3 ← encoding.der_encode s s1 s2
+  ok (to_slice_mut_back s3)
+
+/-- [slhdsa::sets::sha2_128s::pkcs8_decode]:
+    Source: 'src/sets.rs', lines 221:12-223:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+def sets.sha2_128s.pkcs8_decode
+  (der : Slice Std.U8) (sk : Array Std.U8 64#usize) :
+  Result (Bool × (Array Std.U8 64#usize))
+  := do
+  let s ← lift (Array.to_slice sets.sha2_128s.PKCS8_PREFIX)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (b, s2) ← encoding.der_decode s der s1
+  let sk1 := to_slice_mut_back s2
+  ok (b, sk1)
+
+/-- [slhdsa::sets::sha2_128s::SPKI_PREFIX]
+    Source: 'src/sets.rs', lines 172:12-172:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128s.SPKI_PREFIX : Array Std.U8 18#usize :=
+  Array.make 18#usize [
+    48#u8, 48#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
+    3#u8, 4#u8, 3#u8, 20#u8, 3#u8, 33#u8, 0#u8
+    ]
+
+/-- [slhdsa::sets::sha2_128s::spki_encode]:
+    Source: 'src/sets.rs', lines 227:12-231:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+def sets.sha2_128s.spki_encode
+  (pk : Array Std.U8 32#usize) : Result (Array Std.U8 50#usize) := do
+  let out := Array.repeat 50#usize 0#u8
+  let s ← lift (Array.to_slice sets.sha2_128s.SPKI_PREFIX)
+  let s1 ← lift (Array.to_slice pk)
+  let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
+  let s3 ← encoding.der_encode s s1 s2
+  ok (to_slice_mut_back s3)
+
+/-- [slhdsa::sets::sha2_128s::spki_decode]:
+    Source: 'src/sets.rs', lines 236:12-243:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+def sets.sha2_128s.spki_decode
+  (der : Slice Std.U8) : Result (Option (Array Std.U8 32#usize)) := do
+  let pk := Array.repeat 32#usize 0#u8
+  let s ← lift (Array.to_slice sets.sha2_128s.SPKI_PREFIX)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
+  let (b, s2) ← encoding.der_decode s der s1
+  if b
+  then let pk1 := to_slice_mut_back s2
+       ok (some pk1)
+  else ok none
+
+/-- [slhdsa::sets::sha2_128s::{slhdsa::sets::sha2_128s::SigningKey}::generate]:
+    Source: 'src/sets.rs', lines 274:16-279:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+def sets.sha2_128s.SigningKey.generate
+  (seeds : Array Std.U8 48#usize) :
+  Result (sets.sha2_128s.SigningKey × sets.sha2_128s.VerifyingKey)
+  := do
+  let a := Array.repeat 64#usize 0#u8
+  let pk := Array.repeat 32#usize 0#u8
+  let (a1, pk1) ← sets.sha2_128s.keygen seeds a pk
+  ok ({ bytes := a1 }, { bytes := pk1 })
+
+/-- [slhdsa::sets::sha2_128s::{slhdsa::sets::sha2_128s::SigningKey}::from_bytes]:
+    Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+def sets.sha2_128s.SigningKey.from_bytes
+  (bytes : Slice Std.U8) : Result (Option sets.sha2_128s.SigningKey) := do
+  let a := Array.repeat 64#usize 0#u8
+  let pk := Array.repeat 32#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
+  let (s1, _) ← lift (Array.to_slice_mut pk)
+  let (b, s2, _) ←
+    adapter.signing_key_from_checked 16#usize sets.sha2_128s.params.PARAMS
+      bytes s s1
+  if b
+  then let a1 := to_slice_mut_back s2
+       ok (some { bytes := a1 })
+  else ok none
+
+/-- [slhdsa::sets::sha2_128s::{slhdsa::sets::sha2_128s::SigningKey}::as_bytes]:
+    Source: 'src/sets.rs', lines 297:16-299:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+def sets.sha2_128s.SigningKey.as_bytes
+  (self : sets.sha2_128s.SigningKey) : Result (Array Std.U8 64#usize) := do
+  ok self.bytes
+
+/-- [slhdsa::sets::sha2_128s::{slhdsa::sets::sha2_128s::SigningKey}::verifying_key]:
+    Source: 'src/sets.rs', lines 303:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+def sets.sha2_128s.SigningKey.verifying_key
+  (self : sets.sha2_128s.SigningKey) : Result sets.sha2_128s.VerifyingKey := do
+  let a ← sets.sha2_128s.public_key self.bytes
+  ok { bytes := a }
+
+/-- [slhdsa::sets::sha2_128s::{slhdsa::sets::sha2_128s::SigningKey}::ct_eq]:
+    Source: 'src/sets.rs', lines 309:16-311:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+def sets.sha2_128s.SigningKey.ct_eq
+  (self : sets.sha2_128s.SigningKey) (other : sets.sha2_128s.SigningKey) :
+  Result Bool
+  := do
+  sets.sha2_128s.secret_keys_equal self.bytes other.bytes
+
+/-- [slhdsa::sets::sha2_128s::{slhdsa::sets::sha2_128s::SigningKey}::sign]:
+    Source: 'src/sets.rs', lines 316:16-318:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+def sets.sha2_128s.SigningKey.sign
+  (self : sets.sha2_128s.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8)
+  (addrnd : Array Std.U8 16#usize) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  sets.sha2_128s.sign m ctx self.bytes addrnd
+
+/-- [slhdsa::sets::sha2_128s::{slhdsa::sets::sha2_128s::SigningKey}::sign_deterministic]:
+    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+def sets.sha2_128s.SigningKey.sign_deterministic
+  (self : sets.sha2_128s.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  sets.sha2_128s.sign_deterministic m ctx self.bytes
+
+/-- [slhdsa::sets::sha2_128s::{slhdsa::sets::sha2_128s::VerifyingKey}::from_bytes]:
+    Source: 'src/sets.rs', lines 331:16-336:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+def sets.sha2_128s.VerifyingKey.from_bytes
+  (bytes : Slice Std.U8) : Result (Option sets.sha2_128s.VerifyingKey) := do
+  let o ← sets.sha2_128s.public_key_from bytes
+  match o with
+  | none => ok none
+  | some pk => ok (some { bytes := pk })
+
+/-- [slhdsa::sets::sha2_128s::{slhdsa::sets::sha2_128s::VerifyingKey}::as_bytes]:
+    Source: 'src/sets.rs', lines 340:16-342:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+def sets.sha2_128s.VerifyingKey.as_bytes
+  (self : sets.sha2_128s.VerifyingKey) : Result (Array Std.U8 32#usize) := do
+  ok self.bytes
+
+/-- [slhdsa::sets::sha2_128s::{slhdsa::sets::sha2_128s::VerifyingKey}::verify]:
+    Source: 'src/sets.rs', lines 347:16-349:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+def sets.sha2_128s.VerifyingKey.verify
+  (self : sets.sha2_128s.VerifyingKey) (m : Slice Std.U8) (sig : Slice Std.U8)
+  (ctx : Slice Std.U8) :
+  Result Bool
+  := do
+  sets.sha2_128s.verify m sig ctx self.bytes
+
+/-- [slhdsa::sets::sha2_128s::params::N]
+    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128s.params.N : Std.Usize := 16#usize
+
+/-- [slhdsa::sets::sha2_128s::params::SK_BYTES]
+    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128s.params.SK_BYTES : Result Std.Usize :=
+  4#usize * sets.sha2_128s.params.N
+
+/-- [slhdsa::sets::sha2_128s::params::PK_BYTES]
+    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128s.params.PK_BYTES : Result Std.Usize :=
+  2#usize * sets.sha2_128s.params.N
+
+/-- [slhdsa::sets::sha2_128s::params::SEED_BYTES]
+    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128s.params.SEED_BYTES : Result Std.Usize :=
+  3#usize * sets.sha2_128s.params.N
+
+/-- [slhdsa::sets::sha2_128s::params::SIG_BYTES]
+    Source: 'src/sets.rs', lines 66:16-68:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128s.params.SIG_BYTES : Result Std.Usize := do
+  let i ← 1#u32 + sets.sha2_128s.params.PARAMS.a
+  let i1 ← sets.sha2_128s.params.PARAMS.k * i
+  let i2 ← lift (UScalar.cast .Usize i1)
+  let i3 ← i2 * sets.sha2_128s.params.PARAMS.n
+  let i4 ← sets.sha2_128s.params.PARAMS.n + i3
+  let i5 ← lift (UScalar.cast .Usize sets.sha2_128s.params.PARAMS.d)
+  let i6 ← 2#usize * sets.sha2_128s.params.PARAMS.n
+  let i7 ← i6 + params.LEN2
+  let i8 ← lift (UScalar.cast .Usize sets.sha2_128s.params.PARAMS.hp)
+  let i9 ← i7 + i8
+  let i10 ← i5 * i9
+  let i11 ← i10 * sets.sha2_128s.params.PARAMS.n
+  i4 + i11
+
+/-- [slhdsa::sets::sha2_128s::params::PKCS8_BYTES]
+    Source: 'src/sets.rs', lines 71:16-71:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128s.params.PKCS8_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.sha2_128s.PKCS8_PREFIX)
+  let i := Slice.len s
+  let i1 ← sets.sha2_128s.params.SK_BYTES
+  i + i1
+
+/-- [slhdsa::sets::sha2_128s::params::SPKI_BYTES]
+    Source: 'src/sets.rs', lines 72:16-72:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128s.params.SPKI_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.sha2_128s.SPKI_PREFIX)
+  let i := Slice.len s
+  let i1 ← sets.sha2_128s.params.PK_BYTES
+  i + i1
+
+/-- [slhdsa::sets::sha2_128f::{impl core::ops::drop::Drop for slhdsa::sets::sha2_128f::SigningKey}::drop]:
+    Source: 'src/sets.rs', lines 258:16-260:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+def sets.sha2_128f.SigningKey.Insts.CoreOpsDropDrop.drop
+  (self : sets.sha2_128f.SigningKey) : Result sets.sha2_128f.SigningKey := do
+  let a ←
+    Array.Insts.ZeroizeZeroize.zeroize (zeroize.Zeroize.Blanket
+      U8.Insts.ZeroizeDefaultIsZeroes) self.bytes
+  ok { bytes := a }
+
+/-- Trait implementation: [slhdsa::sets::sha2_128f::{impl core::ops::drop::Drop for slhdsa::sets::sha2_128f::SigningKey}]
+    Source: 'src/sets.rs', lines 257:12-261:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119 -/
+@[reducible]
+def sets.sha2_128f.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
+  sets.sha2_128f.SigningKey := {
+  drop := sets.sha2_128f.SigningKey.Insts.CoreOpsDropDrop.drop
+}
+
+/-- Trait implementation: [slhdsa::sets::sha2_128f::{impl zeroize::ZeroizeOnDrop for slhdsa::sets::sha2_128f::SigningKey}]
+    Source: 'src/sets.rs', lines 263:12-263:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119 -/
+@[reducible]
+def sets.sha2_128f.SigningKey.Insts.ZeroizeZeroizeOnDrop :
+  zeroize.ZeroizeOnDrop sets.sha2_128f.SigningKey := {
+}
+
+/-- [slhdsa::sets::sha2_128f::params::PARAMS]
+    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128f.params.PARAMS : params.Params := params.SHA2_128F
+
+/-- [slhdsa::sets::sha2_128f::slh_keygen_internal]:
+    Source: 'src/sets.rs', lines 82:12-91:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+def sets.sha2_128f.slh_keygen_internal
+  (sk_seed : Array Std.U8 16#usize) (sk_prf : Array Std.U8 16#usize)
+  (pk_seed : Array Std.U8 16#usize) :
+  Result ((Array Std.U8 64#usize) × (Array Std.U8 32#usize))
+  := do
+  let sk := Array.repeat 64#usize 0#u8
+  let pk := Array.repeat 32#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (s1, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
+  let (s2, s3) ←
+    slh.slh_keygen_internal sets.sha2_128f.params.PARAMS sk_seed sk_prf pk_seed
+      s s1
+  let sk1 := to_slice_mut_back s2
+  let pk1 := to_slice_mut_back1 s3
+  ok (sk1, pk1)
+
+/-- [slhdsa::sets::sha2_128f::slh_sign_internal]:
+    Source: 'src/sets.rs', lines 102:12-104:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+def sets.sha2_128f.slh_sign_internal
+  (m : Slice Std.U8) (sk : Array Std.U8 64#usize)
+  (addrnd : Array Std.U8 16#usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let s ← lift (Array.to_slice sk)
+  slh.slh_sign_internal sets.sha2_128f.params.PARAMS m s addrnd
+
+/-- [slhdsa::sets::sha2_128f::slh_verify_internal]:
+    Source: 'src/sets.rs', lines 110:12-112:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+def sets.sha2_128f.slh_verify_internal
+  (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Array Std.U8 32#usize) :
+  Result Bool
+  := do
+  let s ← lift (Array.to_slice pk)
+  slh.slh_verify_internal 16#usize sets.sha2_128f.params.PARAMS m sig s
+
+/-- [slhdsa::sets::sha2_128f::slh_sign]:
+    Source: 'src/sets.rs', lines 117:12-119:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+def sets.sha2_128f.slh_sign
+  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 64#usize)
+  (addrnd : Array Std.U8 16#usize) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  let s ← lift (Array.to_slice sk)
+  slh.slh_sign sets.sha2_128f.params.PARAMS m ctx s addrnd
+
+/-- [slhdsa::sets::sha2_128f::slh_verify]:
+    Source: 'src/sets.rs', lines 123:12-125:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+def sets.sha2_128f.slh_verify
+  (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
+  (pk : Array Std.U8 32#usize) :
+  Result Bool
+  := do
+  let s ← lift (Array.to_slice pk)
+  slh.slh_verify 16#usize sets.sha2_128f.params.PARAMS m sig ctx s
+
+/-- [slhdsa::sets::sha2_128f::keygen]:
+    Source: 'src/sets.rs', lines 138:12-140:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+def sets.sha2_128f.keygen
+  (seeds : Array Std.U8 48#usize) (sk : Array Std.U8 64#usize)
+  (pk : Array Std.U8 32#usize) :
+  Result ((Array Std.U8 64#usize) × (Array Std.U8 32#usize))
+  := do
+  let s ← lift (Array.to_slice seeds)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (s2, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
+  let (s3, s4) ← api.keygen 16#usize sets.sha2_128f.params.PARAMS s s1 s2
+  let sk1 := to_slice_mut_back s3
+  let pk1 := to_slice_mut_back1 s4
+  ok (sk1, pk1)
+
+/-- [slhdsa::sets::sha2_128f::public_key]:
+    Source: 'src/sets.rs', lines 145:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+def sets.sha2_128f.public_key
+  (sk : Array Std.U8 64#usize) : Result (Array Std.U8 32#usize) := do
+  let pk := Array.repeat 32#usize 0#u8
+  let s ← lift (Array.to_slice sk)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
+  let s2 ← api.public_key 16#usize s s1
+  ok (to_slice_mut_back s2)
+
+/-- [slhdsa::sets::sha2_128f::sign]:
+    Source: 'src/sets.rs', lines 153:12-155:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+def sets.sha2_128f.sign
+  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 64#usize)
+  (addrnd : Array Std.U8 16#usize) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  let s ← lift (Array.to_slice sk)
+  api.sign sets.sha2_128f.params.PARAMS m ctx s addrnd
+
+/-- [slhdsa::sets::sha2_128f::sign_deterministic]:
+    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+def sets.sha2_128f.sign_deterministic
+  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 64#usize) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  let s ← lift (Array.to_slice sk)
+  api.sign_deterministic 16#usize sets.sha2_128f.params.PARAMS m ctx s
+
+/-- [slhdsa::sets::sha2_128f::verify]:
+    Source: 'src/sets.rs', lines 165:12-167:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+def sets.sha2_128f.verify
+  (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
+  (pk : Array Std.U8 32#usize) :
+  Result Bool
+  := do
+  let s ← lift (Array.to_slice pk)
+  api.verify 16#usize sets.sha2_128f.params.PARAMS m sig ctx s
+
+/-- [slhdsa::sets::sha2_128f::secret_key_from]:
+    Source: 'src/sets.rs', lines 179:12-186:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+def sets.sha2_128f.secret_key_from
+  (bytes : Slice Std.U8) : Result (Option (Array Std.U8 64#usize)) := do
+  let sk := Array.repeat 64#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (b, s1) ← encoding.secret_key_from bytes s
+  if b
+  then let sk1 := to_slice_mut_back s1
+       ok (some sk1)
+  else ok none
+
+/-- [slhdsa::sets::sha2_128f::public_key_from]:
+    Source: 'src/sets.rs', lines 191:12-198:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+def sets.sha2_128f.public_key_from
+  (bytes : Slice Std.U8) : Result (Option (Array Std.U8 32#usize)) := do
+  let pk := Array.repeat 32#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
+  let (b, s1) ← encoding.public_key_from bytes s
+  if b
+  then let pk1 := to_slice_mut_back s1
+       ok (some pk1)
+  else ok none
+
+/-- [slhdsa::sets::sha2_128f::signature_len_ok]:
+    Source: 'src/sets.rs', lines 202:12-204:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+def sets.sha2_128f.signature_len_ok (bytes : Slice Std.U8) : Result Bool := do
+  encoding.signature_len_ok sets.sha2_128f.params.PARAMS bytes
+
+/-- [slhdsa::sets::sha2_128f::secret_keys_equal]:
+    Source: 'src/sets.rs', lines 208:12-210:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+def sets.sha2_128f.secret_keys_equal
+  (a : Array Std.U8 64#usize) (b : Array Std.U8 64#usize) : Result Bool := do
+  let s ← lift (Array.to_slice a)
+  let s1 ← lift (Array.to_slice b)
+  encoding.secret_keys_equal s s1
+
+/-- [slhdsa::sets::sha2_128f::PKCS8_PREFIX]
+    Source: 'src/sets.rs', lines 170:12-170:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128f.PKCS8_PREFIX : Array Std.U8 20#usize :=
+  Array.make 20#usize [
+    48#u8, 82#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8,
+    72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 21#u8, 4#u8, 64#u8
+    ]
+
+/-- [slhdsa::sets::sha2_128f::pkcs8_encode]:
+    Source: 'src/sets.rs', lines 213:12-215:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+def sets.sha2_128f.pkcs8_encode
+  (sk : Array Std.U8 64#usize) (out : Array Std.U8 84#usize) :
+  Result (Array Std.U8 84#usize)
+  := do
+  let s ← lift (Array.to_slice sets.sha2_128f.PKCS8_PREFIX)
+  let s1 ← lift (Array.to_slice sk)
+  let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
+  let s3 ← encoding.der_encode s s1 s2
+  ok (to_slice_mut_back s3)
+
+/-- [slhdsa::sets::sha2_128f::pkcs8_decode]:
+    Source: 'src/sets.rs', lines 221:12-223:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+def sets.sha2_128f.pkcs8_decode
+  (der : Slice Std.U8) (sk : Array Std.U8 64#usize) :
+  Result (Bool × (Array Std.U8 64#usize))
+  := do
+  let s ← lift (Array.to_slice sets.sha2_128f.PKCS8_PREFIX)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (b, s2) ← encoding.der_decode s der s1
+  let sk1 := to_slice_mut_back s2
+  ok (b, sk1)
+
+/-- [slhdsa::sets::sha2_128f::SPKI_PREFIX]
+    Source: 'src/sets.rs', lines 172:12-172:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128f.SPKI_PREFIX : Array Std.U8 18#usize :=
+  Array.make 18#usize [
+    48#u8, 48#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
+    3#u8, 4#u8, 3#u8, 21#u8, 3#u8, 33#u8, 0#u8
+    ]
+
+/-- [slhdsa::sets::sha2_128f::spki_encode]:
+    Source: 'src/sets.rs', lines 227:12-231:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+def sets.sha2_128f.spki_encode
+  (pk : Array Std.U8 32#usize) : Result (Array Std.U8 50#usize) := do
+  let out := Array.repeat 50#usize 0#u8
+  let s ← lift (Array.to_slice sets.sha2_128f.SPKI_PREFIX)
+  let s1 ← lift (Array.to_slice pk)
+  let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
+  let s3 ← encoding.der_encode s s1 s2
+  ok (to_slice_mut_back s3)
+
+/-- [slhdsa::sets::sha2_128f::spki_decode]:
+    Source: 'src/sets.rs', lines 236:12-243:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+def sets.sha2_128f.spki_decode
+  (der : Slice Std.U8) : Result (Option (Array Std.U8 32#usize)) := do
+  let pk := Array.repeat 32#usize 0#u8
+  let s ← lift (Array.to_slice sets.sha2_128f.SPKI_PREFIX)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
+  let (b, s2) ← encoding.der_decode s der s1
+  if b
+  then let pk1 := to_slice_mut_back s2
+       ok (some pk1)
+  else ok none
+
+/-- [slhdsa::sets::sha2_128f::{slhdsa::sets::sha2_128f::SigningKey}::generate]:
+    Source: 'src/sets.rs', lines 274:16-279:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+def sets.sha2_128f.SigningKey.generate
+  (seeds : Array Std.U8 48#usize) :
+  Result (sets.sha2_128f.SigningKey × sets.sha2_128f.VerifyingKey)
+  := do
+  let a := Array.repeat 64#usize 0#u8
+  let pk := Array.repeat 32#usize 0#u8
+  let (a1, pk1) ← sets.sha2_128f.keygen seeds a pk
+  ok ({ bytes := a1 }, { bytes := pk1 })
+
+/-- [slhdsa::sets::sha2_128f::{slhdsa::sets::sha2_128f::SigningKey}::from_bytes]:
+    Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+def sets.sha2_128f.SigningKey.from_bytes
+  (bytes : Slice Std.U8) : Result (Option sets.sha2_128f.SigningKey) := do
+  let a := Array.repeat 64#usize 0#u8
+  let pk := Array.repeat 32#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
+  let (s1, _) ← lift (Array.to_slice_mut pk)
+  let (b, s2, _) ←
+    adapter.signing_key_from_checked 16#usize sets.sha2_128f.params.PARAMS
+      bytes s s1
+  if b
+  then let a1 := to_slice_mut_back s2
+       ok (some { bytes := a1 })
+  else ok none
+
+/-- [slhdsa::sets::sha2_128f::{slhdsa::sets::sha2_128f::SigningKey}::as_bytes]:
+    Source: 'src/sets.rs', lines 297:16-299:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+def sets.sha2_128f.SigningKey.as_bytes
+  (self : sets.sha2_128f.SigningKey) : Result (Array Std.U8 64#usize) := do
+  ok self.bytes
+
+/-- [slhdsa::sets::sha2_128f::{slhdsa::sets::sha2_128f::SigningKey}::verifying_key]:
+    Source: 'src/sets.rs', lines 303:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+def sets.sha2_128f.SigningKey.verifying_key
+  (self : sets.sha2_128f.SigningKey) : Result sets.sha2_128f.VerifyingKey := do
+  let a ← sets.sha2_128f.public_key self.bytes
+  ok { bytes := a }
+
+/-- [slhdsa::sets::sha2_128f::{slhdsa::sets::sha2_128f::SigningKey}::ct_eq]:
+    Source: 'src/sets.rs', lines 309:16-311:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+def sets.sha2_128f.SigningKey.ct_eq
+  (self : sets.sha2_128f.SigningKey) (other : sets.sha2_128f.SigningKey) :
+  Result Bool
+  := do
+  sets.sha2_128f.secret_keys_equal self.bytes other.bytes
+
+/-- [slhdsa::sets::sha2_128f::{slhdsa::sets::sha2_128f::SigningKey}::sign]:
+    Source: 'src/sets.rs', lines 316:16-318:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+def sets.sha2_128f.SigningKey.sign
+  (self : sets.sha2_128f.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8)
+  (addrnd : Array Std.U8 16#usize) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  sets.sha2_128f.sign m ctx self.bytes addrnd
+
+/-- [slhdsa::sets::sha2_128f::{slhdsa::sets::sha2_128f::SigningKey}::sign_deterministic]:
+    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+def sets.sha2_128f.SigningKey.sign_deterministic
+  (self : sets.sha2_128f.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  sets.sha2_128f.sign_deterministic m ctx self.bytes
+
+/-- [slhdsa::sets::sha2_128f::{slhdsa::sets::sha2_128f::VerifyingKey}::from_bytes]:
+    Source: 'src/sets.rs', lines 331:16-336:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+def sets.sha2_128f.VerifyingKey.from_bytes
+  (bytes : Slice Std.U8) : Result (Option sets.sha2_128f.VerifyingKey) := do
+  let o ← sets.sha2_128f.public_key_from bytes
+  match o with
+  | none => ok none
+  | some pk => ok (some { bytes := pk })
+
+/-- [slhdsa::sets::sha2_128f::{slhdsa::sets::sha2_128f::VerifyingKey}::as_bytes]:
+    Source: 'src/sets.rs', lines 340:16-342:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+def sets.sha2_128f.VerifyingKey.as_bytes
+  (self : sets.sha2_128f.VerifyingKey) : Result (Array Std.U8 32#usize) := do
+  ok self.bytes
+
+/-- [slhdsa::sets::sha2_128f::{slhdsa::sets::sha2_128f::VerifyingKey}::verify]:
+    Source: 'src/sets.rs', lines 347:16-349:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+def sets.sha2_128f.VerifyingKey.verify
+  (self : sets.sha2_128f.VerifyingKey) (m : Slice Std.U8) (sig : Slice Std.U8)
+  (ctx : Slice Std.U8) :
+  Result Bool
+  := do
+  sets.sha2_128f.verify m sig ctx self.bytes
+
+/-- [slhdsa::sets::sha2_128f::params::N]
+    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128f.params.N : Std.Usize := 16#usize
+
+/-- [slhdsa::sets::sha2_128f::params::SK_BYTES]
+    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128f.params.SK_BYTES : Result Std.Usize :=
+  4#usize * sets.sha2_128f.params.N
+
+/-- [slhdsa::sets::sha2_128f::params::PK_BYTES]
+    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128f.params.PK_BYTES : Result Std.Usize :=
+  2#usize * sets.sha2_128f.params.N
+
+/-- [slhdsa::sets::sha2_128f::params::SEED_BYTES]
+    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128f.params.SEED_BYTES : Result Std.Usize :=
+  3#usize * sets.sha2_128f.params.N
+
+/-- [slhdsa::sets::sha2_128f::params::SIG_BYTES]
+    Source: 'src/sets.rs', lines 66:16-68:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128f.params.SIG_BYTES : Result Std.Usize := do
+  let i ← 1#u32 + sets.sha2_128f.params.PARAMS.a
+  let i1 ← sets.sha2_128f.params.PARAMS.k * i
+  let i2 ← lift (UScalar.cast .Usize i1)
+  let i3 ← i2 * sets.sha2_128f.params.PARAMS.n
+  let i4 ← sets.sha2_128f.params.PARAMS.n + i3
+  let i5 ← lift (UScalar.cast .Usize sets.sha2_128f.params.PARAMS.d)
+  let i6 ← 2#usize * sets.sha2_128f.params.PARAMS.n
+  let i7 ← i6 + params.LEN2
+  let i8 ← lift (UScalar.cast .Usize sets.sha2_128f.params.PARAMS.hp)
+  let i9 ← i7 + i8
+  let i10 ← i5 * i9
+  let i11 ← i10 * sets.sha2_128f.params.PARAMS.n
+  i4 + i11
+
+/-- [slhdsa::sets::sha2_128f::params::PKCS8_BYTES]
+    Source: 'src/sets.rs', lines 71:16-71:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128f.params.PKCS8_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.sha2_128f.PKCS8_PREFIX)
+  let i := Slice.len s
+  let i1 ← sets.sha2_128f.params.SK_BYTES
+  i + i1
+
+/-- [slhdsa::sets::sha2_128f::params::SPKI_BYTES]
+    Source: 'src/sets.rs', lines 72:16-72:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128f.params.SPKI_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.sha2_128f.SPKI_PREFIX)
+  let i := Slice.len s
+  let i1 ← sets.sha2_128f.params.PK_BYTES
+  i + i1
+
+/-- [slhdsa::sets::sha2_192s::{impl core::ops::drop::Drop for slhdsa::sets::sha2_192s::SigningKey}::drop]:
+    Source: 'src/sets.rs', lines 258:16-260:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+def sets.sha2_192s.SigningKey.Insts.CoreOpsDropDrop.drop
+  (self : sets.sha2_192s.SigningKey) : Result sets.sha2_192s.SigningKey := do
+  let a ←
+    Array.Insts.ZeroizeZeroize.zeroize (zeroize.Zeroize.Blanket
+      U8.Insts.ZeroizeDefaultIsZeroes) self.bytes
+  ok { bytes := a }
+
+/-- Trait implementation: [slhdsa::sets::sha2_192s::{impl core::ops::drop::Drop for slhdsa::sets::sha2_192s::SigningKey}]
+    Source: 'src/sets.rs', lines 257:12-261:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119 -/
+@[reducible]
+def sets.sha2_192s.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
+  sets.sha2_192s.SigningKey := {
+  drop := sets.sha2_192s.SigningKey.Insts.CoreOpsDropDrop.drop
+}
+
+/-- Trait implementation: [slhdsa::sets::sha2_192s::{impl zeroize::ZeroizeOnDrop for slhdsa::sets::sha2_192s::SigningKey}]
+    Source: 'src/sets.rs', lines 263:12-263:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119 -/
+@[reducible]
+def sets.sha2_192s.SigningKey.Insts.ZeroizeZeroizeOnDrop :
+  zeroize.ZeroizeOnDrop sets.sha2_192s.SigningKey := {
+}
+
+/-- [slhdsa::sets::sha2_192s::params::PARAMS]
+    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_192s.params.PARAMS : params.Params := params.SHA2_192S
+
+/-- [slhdsa::sets::sha2_192s::slh_keygen_internal]:
+    Source: 'src/sets.rs', lines 82:12-91:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+def sets.sha2_192s.slh_keygen_internal
+  (sk_seed : Array Std.U8 24#usize) (sk_prf : Array Std.U8 24#usize)
+  (pk_seed : Array Std.U8 24#usize) :
+  Result ((Array Std.U8 96#usize) × (Array Std.U8 48#usize))
+  := do
+  let sk := Array.repeat 96#usize 0#u8
+  let pk := Array.repeat 48#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (s1, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
+  let (s2, s3) ←
+    slh.slh_keygen_internal sets.sha2_192s.params.PARAMS sk_seed sk_prf pk_seed
+      s s1
+  let sk1 := to_slice_mut_back s2
+  let pk1 := to_slice_mut_back1 s3
+  ok (sk1, pk1)
+
+/-- [slhdsa::sets::sha2_192s::slh_sign_internal]:
+    Source: 'src/sets.rs', lines 102:12-104:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+def sets.sha2_192s.slh_sign_internal
+  (m : Slice Std.U8) (sk : Array Std.U8 96#usize)
+  (addrnd : Array Std.U8 24#usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let s ← lift (Array.to_slice sk)
+  slh.slh_sign_internal sets.sha2_192s.params.PARAMS m s addrnd
+
+/-- [slhdsa::sets::sha2_192s::slh_verify_internal]:
+    Source: 'src/sets.rs', lines 110:12-112:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+def sets.sha2_192s.slh_verify_internal
+  (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Array Std.U8 48#usize) :
+  Result Bool
+  := do
+  let s ← lift (Array.to_slice pk)
+  slh.slh_verify_internal 24#usize sets.sha2_192s.params.PARAMS m sig s
+
+/-- [slhdsa::sets::sha2_192s::slh_sign]:
+    Source: 'src/sets.rs', lines 117:12-119:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+def sets.sha2_192s.slh_sign
+  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 96#usize)
+  (addrnd : Array Std.U8 24#usize) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  let s ← lift (Array.to_slice sk)
+  slh.slh_sign sets.sha2_192s.params.PARAMS m ctx s addrnd
+
+/-- [slhdsa::sets::sha2_192s::slh_verify]:
+    Source: 'src/sets.rs', lines 123:12-125:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+def sets.sha2_192s.slh_verify
+  (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
+  (pk : Array Std.U8 48#usize) :
+  Result Bool
+  := do
+  let s ← lift (Array.to_slice pk)
+  slh.slh_verify 24#usize sets.sha2_192s.params.PARAMS m sig ctx s
+
+/-- [slhdsa::sets::sha2_192s::keygen]:
+    Source: 'src/sets.rs', lines 138:12-140:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+def sets.sha2_192s.keygen
+  (seeds : Array Std.U8 72#usize) (sk : Array Std.U8 96#usize)
+  (pk : Array Std.U8 48#usize) :
+  Result ((Array Std.U8 96#usize) × (Array Std.U8 48#usize))
+  := do
+  let s ← lift (Array.to_slice seeds)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (s2, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
+  let (s3, s4) ← api.keygen 24#usize sets.sha2_192s.params.PARAMS s s1 s2
+  let sk1 := to_slice_mut_back s3
+  let pk1 := to_slice_mut_back1 s4
+  ok (sk1, pk1)
+
+/-- [slhdsa::sets::sha2_192s::public_key]:
+    Source: 'src/sets.rs', lines 145:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+def sets.sha2_192s.public_key
+  (sk : Array Std.U8 96#usize) : Result (Array Std.U8 48#usize) := do
+  let pk := Array.repeat 48#usize 0#u8
+  let s ← lift (Array.to_slice sk)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
+  let s2 ← api.public_key 24#usize s s1
+  ok (to_slice_mut_back s2)
+
+/-- [slhdsa::sets::sha2_192s::sign]:
+    Source: 'src/sets.rs', lines 153:12-155:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+def sets.sha2_192s.sign
+  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 96#usize)
+  (addrnd : Array Std.U8 24#usize) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  let s ← lift (Array.to_slice sk)
+  api.sign sets.sha2_192s.params.PARAMS m ctx s addrnd
+
+/-- [slhdsa::sets::sha2_192s::sign_deterministic]:
+    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+def sets.sha2_192s.sign_deterministic
+  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 96#usize) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  let s ← lift (Array.to_slice sk)
+  api.sign_deterministic 24#usize sets.sha2_192s.params.PARAMS m ctx s
+
+/-- [slhdsa::sets::sha2_192s::verify]:
+    Source: 'src/sets.rs', lines 165:12-167:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+def sets.sha2_192s.verify
+  (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
+  (pk : Array Std.U8 48#usize) :
+  Result Bool
+  := do
+  let s ← lift (Array.to_slice pk)
+  api.verify 24#usize sets.sha2_192s.params.PARAMS m sig ctx s
+
+/-- [slhdsa::sets::sha2_192s::secret_key_from]:
+    Source: 'src/sets.rs', lines 179:12-186:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+def sets.sha2_192s.secret_key_from
+  (bytes : Slice Std.U8) : Result (Option (Array Std.U8 96#usize)) := do
+  let sk := Array.repeat 96#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (b, s1) ← encoding.secret_key_from bytes s
+  if b
+  then let sk1 := to_slice_mut_back s1
+       ok (some sk1)
+  else ok none
+
+/-- [slhdsa::sets::sha2_192s::public_key_from]:
+    Source: 'src/sets.rs', lines 191:12-198:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+def sets.sha2_192s.public_key_from
+  (bytes : Slice Std.U8) : Result (Option (Array Std.U8 48#usize)) := do
+  let pk := Array.repeat 48#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
+  let (b, s1) ← encoding.public_key_from bytes s
+  if b
+  then let pk1 := to_slice_mut_back s1
+       ok (some pk1)
+  else ok none
+
+/-- [slhdsa::sets::sha2_192s::signature_len_ok]:
+    Source: 'src/sets.rs', lines 202:12-204:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+def sets.sha2_192s.signature_len_ok (bytes : Slice Std.U8) : Result Bool := do
+  encoding.signature_len_ok sets.sha2_192s.params.PARAMS bytes
+
+/-- [slhdsa::sets::sha2_192s::secret_keys_equal]:
+    Source: 'src/sets.rs', lines 208:12-210:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+def sets.sha2_192s.secret_keys_equal
+  (a : Array Std.U8 96#usize) (b : Array Std.U8 96#usize) : Result Bool := do
+  let s ← lift (Array.to_slice a)
+  let s1 ← lift (Array.to_slice b)
+  encoding.secret_keys_equal s s1
+
+/-- [slhdsa::sets::sha2_192s::PKCS8_PREFIX]
+    Source: 'src/sets.rs', lines 170:12-170:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_192s.PKCS8_PREFIX : Array Std.U8 20#usize :=
+  Array.make 20#usize [
+    48#u8, 114#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8,
+    72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 22#u8, 4#u8, 96#u8
+    ]
+
+/-- [slhdsa::sets::sha2_192s::pkcs8_encode]:
+    Source: 'src/sets.rs', lines 213:12-215:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+def sets.sha2_192s.pkcs8_encode
+  (sk : Array Std.U8 96#usize) (out : Array Std.U8 116#usize) :
+  Result (Array Std.U8 116#usize)
+  := do
+  let s ← lift (Array.to_slice sets.sha2_192s.PKCS8_PREFIX)
+  let s1 ← lift (Array.to_slice sk)
+  let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
+  let s3 ← encoding.der_encode s s1 s2
+  ok (to_slice_mut_back s3)
+
+/-- [slhdsa::sets::sha2_192s::pkcs8_decode]:
+    Source: 'src/sets.rs', lines 221:12-223:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+def sets.sha2_192s.pkcs8_decode
+  (der : Slice Std.U8) (sk : Array Std.U8 96#usize) :
+  Result (Bool × (Array Std.U8 96#usize))
+  := do
+  let s ← lift (Array.to_slice sets.sha2_192s.PKCS8_PREFIX)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (b, s2) ← encoding.der_decode s der s1
+  let sk1 := to_slice_mut_back s2
+  ok (b, sk1)
+
+/-- [slhdsa::sets::sha2_192s::SPKI_PREFIX]
+    Source: 'src/sets.rs', lines 172:12-172:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_192s.SPKI_PREFIX : Array Std.U8 18#usize :=
+  Array.make 18#usize [
+    48#u8, 64#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
+    3#u8, 4#u8, 3#u8, 22#u8, 3#u8, 49#u8, 0#u8
+    ]
+
+/-- [slhdsa::sets::sha2_192s::spki_encode]:
+    Source: 'src/sets.rs', lines 227:12-231:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+def sets.sha2_192s.spki_encode
+  (pk : Array Std.U8 48#usize) : Result (Array Std.U8 66#usize) := do
+  let out := Array.repeat 66#usize 0#u8
+  let s ← lift (Array.to_slice sets.sha2_192s.SPKI_PREFIX)
+  let s1 ← lift (Array.to_slice pk)
+  let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
+  let s3 ← encoding.der_encode s s1 s2
+  ok (to_slice_mut_back s3)
+
+/-- [slhdsa::sets::sha2_192s::spki_decode]:
+    Source: 'src/sets.rs', lines 236:12-243:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+def sets.sha2_192s.spki_decode
+  (der : Slice Std.U8) : Result (Option (Array Std.U8 48#usize)) := do
+  let pk := Array.repeat 48#usize 0#u8
+  let s ← lift (Array.to_slice sets.sha2_192s.SPKI_PREFIX)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
+  let (b, s2) ← encoding.der_decode s der s1
+  if b
+  then let pk1 := to_slice_mut_back s2
+       ok (some pk1)
+  else ok none
+
+/-- [slhdsa::sets::sha2_192s::{slhdsa::sets::sha2_192s::SigningKey}::generate]:
+    Source: 'src/sets.rs', lines 274:16-279:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+def sets.sha2_192s.SigningKey.generate
+  (seeds : Array Std.U8 72#usize) :
+  Result (sets.sha2_192s.SigningKey × sets.sha2_192s.VerifyingKey)
+  := do
+  let a := Array.repeat 96#usize 0#u8
+  let pk := Array.repeat 48#usize 0#u8
+  let (a1, pk1) ← sets.sha2_192s.keygen seeds a pk
+  ok ({ bytes := a1 }, { bytes := pk1 })
+
+/-- [slhdsa::sets::sha2_192s::{slhdsa::sets::sha2_192s::SigningKey}::from_bytes]:
+    Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+def sets.sha2_192s.SigningKey.from_bytes
+  (bytes : Slice Std.U8) : Result (Option sets.sha2_192s.SigningKey) := do
+  let a := Array.repeat 96#usize 0#u8
+  let pk := Array.repeat 48#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
+  let (s1, _) ← lift (Array.to_slice_mut pk)
+  let (b, s2, _) ←
+    adapter.signing_key_from_checked 24#usize sets.sha2_192s.params.PARAMS
+      bytes s s1
+  if b
+  then let a1 := to_slice_mut_back s2
+       ok (some { bytes := a1 })
+  else ok none
+
+/-- [slhdsa::sets::sha2_192s::{slhdsa::sets::sha2_192s::SigningKey}::as_bytes]:
+    Source: 'src/sets.rs', lines 297:16-299:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+def sets.sha2_192s.SigningKey.as_bytes
+  (self : sets.sha2_192s.SigningKey) : Result (Array Std.U8 96#usize) := do
+  ok self.bytes
+
+/-- [slhdsa::sets::sha2_192s::{slhdsa::sets::sha2_192s::SigningKey}::verifying_key]:
+    Source: 'src/sets.rs', lines 303:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+def sets.sha2_192s.SigningKey.verifying_key
+  (self : sets.sha2_192s.SigningKey) : Result sets.sha2_192s.VerifyingKey := do
+  let a ← sets.sha2_192s.public_key self.bytes
+  ok { bytes := a }
+
+/-- [slhdsa::sets::sha2_192s::{slhdsa::sets::sha2_192s::SigningKey}::ct_eq]:
+    Source: 'src/sets.rs', lines 309:16-311:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+def sets.sha2_192s.SigningKey.ct_eq
+  (self : sets.sha2_192s.SigningKey) (other : sets.sha2_192s.SigningKey) :
+  Result Bool
+  := do
+  sets.sha2_192s.secret_keys_equal self.bytes other.bytes
+
+/-- [slhdsa::sets::sha2_192s::{slhdsa::sets::sha2_192s::SigningKey}::sign]:
+    Source: 'src/sets.rs', lines 316:16-318:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+def sets.sha2_192s.SigningKey.sign
+  (self : sets.sha2_192s.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8)
+  (addrnd : Array Std.U8 24#usize) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  sets.sha2_192s.sign m ctx self.bytes addrnd
+
+/-- [slhdsa::sets::sha2_192s::{slhdsa::sets::sha2_192s::SigningKey}::sign_deterministic]:
+    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+def sets.sha2_192s.SigningKey.sign_deterministic
+  (self : sets.sha2_192s.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  sets.sha2_192s.sign_deterministic m ctx self.bytes
+
+/-- [slhdsa::sets::sha2_192s::{slhdsa::sets::sha2_192s::VerifyingKey}::from_bytes]:
+    Source: 'src/sets.rs', lines 331:16-336:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+def sets.sha2_192s.VerifyingKey.from_bytes
+  (bytes : Slice Std.U8) : Result (Option sets.sha2_192s.VerifyingKey) := do
+  let o ← sets.sha2_192s.public_key_from bytes
+  match o with
+  | none => ok none
+  | some pk => ok (some { bytes := pk })
+
+/-- [slhdsa::sets::sha2_192s::{slhdsa::sets::sha2_192s::VerifyingKey}::as_bytes]:
+    Source: 'src/sets.rs', lines 340:16-342:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+def sets.sha2_192s.VerifyingKey.as_bytes
+  (self : sets.sha2_192s.VerifyingKey) : Result (Array Std.U8 48#usize) := do
+  ok self.bytes
+
+/-- [slhdsa::sets::sha2_192s::{slhdsa::sets::sha2_192s::VerifyingKey}::verify]:
+    Source: 'src/sets.rs', lines 347:16-349:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+def sets.sha2_192s.VerifyingKey.verify
+  (self : sets.sha2_192s.VerifyingKey) (m : Slice Std.U8) (sig : Slice Std.U8)
+  (ctx : Slice Std.U8) :
+  Result Bool
+  := do
+  sets.sha2_192s.verify m sig ctx self.bytes
+
+/-- [slhdsa::sets::sha2_192s::params::N]
+    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_192s.params.N : Std.Usize := 24#usize
+
+/-- [slhdsa::sets::sha2_192s::params::SK_BYTES]
+    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_192s.params.SK_BYTES : Result Std.Usize :=
+  4#usize * sets.sha2_192s.params.N
+
+/-- [slhdsa::sets::sha2_192s::params::PK_BYTES]
+    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_192s.params.PK_BYTES : Result Std.Usize :=
+  2#usize * sets.sha2_192s.params.N
+
+/-- [slhdsa::sets::sha2_192s::params::SEED_BYTES]
+    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_192s.params.SEED_BYTES : Result Std.Usize :=
+  3#usize * sets.sha2_192s.params.N
+
+/-- [slhdsa::sets::sha2_192s::params::SIG_BYTES]
+    Source: 'src/sets.rs', lines 66:16-68:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_192s.params.SIG_BYTES : Result Std.Usize := do
+  let i ← 1#u32 + sets.sha2_192s.params.PARAMS.a
+  let i1 ← sets.sha2_192s.params.PARAMS.k * i
+  let i2 ← lift (UScalar.cast .Usize i1)
+  let i3 ← i2 * sets.sha2_192s.params.PARAMS.n
+  let i4 ← sets.sha2_192s.params.PARAMS.n + i3
+  let i5 ← lift (UScalar.cast .Usize sets.sha2_192s.params.PARAMS.d)
+  let i6 ← 2#usize * sets.sha2_192s.params.PARAMS.n
+  let i7 ← i6 + params.LEN2
+  let i8 ← lift (UScalar.cast .Usize sets.sha2_192s.params.PARAMS.hp)
+  let i9 ← i7 + i8
+  let i10 ← i5 * i9
+  let i11 ← i10 * sets.sha2_192s.params.PARAMS.n
+  i4 + i11
+
+/-- [slhdsa::sets::sha2_192s::params::PKCS8_BYTES]
+    Source: 'src/sets.rs', lines 71:16-71:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_192s.params.PKCS8_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.sha2_192s.PKCS8_PREFIX)
+  let i := Slice.len s
+  let i1 ← sets.sha2_192s.params.SK_BYTES
+  i + i1
+
+/-- [slhdsa::sets::sha2_192s::params::SPKI_BYTES]
+    Source: 'src/sets.rs', lines 72:16-72:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_192s.params.SPKI_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.sha2_192s.SPKI_PREFIX)
+  let i := Slice.len s
+  let i1 ← sets.sha2_192s.params.PK_BYTES
+  i + i1
+
+/-- [slhdsa::sets::sha2_192f::{impl core::ops::drop::Drop for slhdsa::sets::sha2_192f::SigningKey}::drop]:
+    Source: 'src/sets.rs', lines 258:16-260:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+def sets.sha2_192f.SigningKey.Insts.CoreOpsDropDrop.drop
+  (self : sets.sha2_192f.SigningKey) : Result sets.sha2_192f.SigningKey := do
+  let a ←
+    Array.Insts.ZeroizeZeroize.zeroize (zeroize.Zeroize.Blanket
+      U8.Insts.ZeroizeDefaultIsZeroes) self.bytes
+  ok { bytes := a }
+
+/-- Trait implementation: [slhdsa::sets::sha2_192f::{impl core::ops::drop::Drop for slhdsa::sets::sha2_192f::SigningKey}]
+    Source: 'src/sets.rs', lines 257:12-261:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119 -/
+@[reducible]
+def sets.sha2_192f.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
+  sets.sha2_192f.SigningKey := {
+  drop := sets.sha2_192f.SigningKey.Insts.CoreOpsDropDrop.drop
+}
+
+/-- Trait implementation: [slhdsa::sets::sha2_192f::{impl zeroize::ZeroizeOnDrop for slhdsa::sets::sha2_192f::SigningKey}]
+    Source: 'src/sets.rs', lines 263:12-263:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119 -/
+@[reducible]
+def sets.sha2_192f.SigningKey.Insts.ZeroizeZeroizeOnDrop :
+  zeroize.ZeroizeOnDrop sets.sha2_192f.SigningKey := {
+}
+
+/-- [slhdsa::sets::sha2_192f::params::PARAMS]
+    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_192f.params.PARAMS : params.Params := params.SHA2_192F
+
+/-- [slhdsa::sets::sha2_192f::slh_keygen_internal]:
+    Source: 'src/sets.rs', lines 82:12-91:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+def sets.sha2_192f.slh_keygen_internal
+  (sk_seed : Array Std.U8 24#usize) (sk_prf : Array Std.U8 24#usize)
+  (pk_seed : Array Std.U8 24#usize) :
+  Result ((Array Std.U8 96#usize) × (Array Std.U8 48#usize))
+  := do
+  let sk := Array.repeat 96#usize 0#u8
+  let pk := Array.repeat 48#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (s1, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
+  let (s2, s3) ←
+    slh.slh_keygen_internal sets.sha2_192f.params.PARAMS sk_seed sk_prf pk_seed
+      s s1
+  let sk1 := to_slice_mut_back s2
+  let pk1 := to_slice_mut_back1 s3
+  ok (sk1, pk1)
+
+/-- [slhdsa::sets::sha2_192f::slh_sign_internal]:
+    Source: 'src/sets.rs', lines 102:12-104:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+def sets.sha2_192f.slh_sign_internal
+  (m : Slice Std.U8) (sk : Array Std.U8 96#usize)
+  (addrnd : Array Std.U8 24#usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let s ← lift (Array.to_slice sk)
+  slh.slh_sign_internal sets.sha2_192f.params.PARAMS m s addrnd
+
+/-- [slhdsa::sets::sha2_192f::slh_verify_internal]:
+    Source: 'src/sets.rs', lines 110:12-112:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+def sets.sha2_192f.slh_verify_internal
+  (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Array Std.U8 48#usize) :
+  Result Bool
+  := do
+  let s ← lift (Array.to_slice pk)
+  slh.slh_verify_internal 24#usize sets.sha2_192f.params.PARAMS m sig s
+
+/-- [slhdsa::sets::sha2_192f::slh_sign]:
+    Source: 'src/sets.rs', lines 117:12-119:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+def sets.sha2_192f.slh_sign
+  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 96#usize)
+  (addrnd : Array Std.U8 24#usize) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  let s ← lift (Array.to_slice sk)
+  slh.slh_sign sets.sha2_192f.params.PARAMS m ctx s addrnd
+
+/-- [slhdsa::sets::sha2_192f::slh_verify]:
+    Source: 'src/sets.rs', lines 123:12-125:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+def sets.sha2_192f.slh_verify
+  (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
+  (pk : Array Std.U8 48#usize) :
+  Result Bool
+  := do
+  let s ← lift (Array.to_slice pk)
+  slh.slh_verify 24#usize sets.sha2_192f.params.PARAMS m sig ctx s
+
+/-- [slhdsa::sets::sha2_192f::keygen]:
+    Source: 'src/sets.rs', lines 138:12-140:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+def sets.sha2_192f.keygen
+  (seeds : Array Std.U8 72#usize) (sk : Array Std.U8 96#usize)
+  (pk : Array Std.U8 48#usize) :
+  Result ((Array Std.U8 96#usize) × (Array Std.U8 48#usize))
+  := do
+  let s ← lift (Array.to_slice seeds)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (s2, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
+  let (s3, s4) ← api.keygen 24#usize sets.sha2_192f.params.PARAMS s s1 s2
+  let sk1 := to_slice_mut_back s3
+  let pk1 := to_slice_mut_back1 s4
+  ok (sk1, pk1)
+
+/-- [slhdsa::sets::sha2_192f::public_key]:
+    Source: 'src/sets.rs', lines 145:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+def sets.sha2_192f.public_key
+  (sk : Array Std.U8 96#usize) : Result (Array Std.U8 48#usize) := do
+  let pk := Array.repeat 48#usize 0#u8
+  let s ← lift (Array.to_slice sk)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
+  let s2 ← api.public_key 24#usize s s1
+  ok (to_slice_mut_back s2)
+
+/-- [slhdsa::sets::sha2_192f::sign]:
+    Source: 'src/sets.rs', lines 153:12-155:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+def sets.sha2_192f.sign
+  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 96#usize)
+  (addrnd : Array Std.U8 24#usize) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  let s ← lift (Array.to_slice sk)
+  api.sign sets.sha2_192f.params.PARAMS m ctx s addrnd
+
+/-- [slhdsa::sets::sha2_192f::sign_deterministic]:
+    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+def sets.sha2_192f.sign_deterministic
+  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 96#usize) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  let s ← lift (Array.to_slice sk)
+  api.sign_deterministic 24#usize sets.sha2_192f.params.PARAMS m ctx s
+
+/-- [slhdsa::sets::sha2_192f::verify]:
+    Source: 'src/sets.rs', lines 165:12-167:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+def sets.sha2_192f.verify
+  (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
+  (pk : Array Std.U8 48#usize) :
+  Result Bool
+  := do
+  let s ← lift (Array.to_slice pk)
+  api.verify 24#usize sets.sha2_192f.params.PARAMS m sig ctx s
+
+/-- [slhdsa::sets::sha2_192f::secret_key_from]:
+    Source: 'src/sets.rs', lines 179:12-186:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+def sets.sha2_192f.secret_key_from
+  (bytes : Slice Std.U8) : Result (Option (Array Std.U8 96#usize)) := do
+  let sk := Array.repeat 96#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (b, s1) ← encoding.secret_key_from bytes s
+  if b
+  then let sk1 := to_slice_mut_back s1
+       ok (some sk1)
+  else ok none
+
+/-- [slhdsa::sets::sha2_192f::public_key_from]:
+    Source: 'src/sets.rs', lines 191:12-198:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+def sets.sha2_192f.public_key_from
+  (bytes : Slice Std.U8) : Result (Option (Array Std.U8 48#usize)) := do
+  let pk := Array.repeat 48#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
+  let (b, s1) ← encoding.public_key_from bytes s
+  if b
+  then let pk1 := to_slice_mut_back s1
+       ok (some pk1)
+  else ok none
+
+/-- [slhdsa::sets::sha2_192f::signature_len_ok]:
+    Source: 'src/sets.rs', lines 202:12-204:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+def sets.sha2_192f.signature_len_ok (bytes : Slice Std.U8) : Result Bool := do
+  encoding.signature_len_ok sets.sha2_192f.params.PARAMS bytes
+
+/-- [slhdsa::sets::sha2_192f::secret_keys_equal]:
+    Source: 'src/sets.rs', lines 208:12-210:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+def sets.sha2_192f.secret_keys_equal
+  (a : Array Std.U8 96#usize) (b : Array Std.U8 96#usize) : Result Bool := do
+  let s ← lift (Array.to_slice a)
+  let s1 ← lift (Array.to_slice b)
+  encoding.secret_keys_equal s s1
+
+/-- [slhdsa::sets::sha2_192f::PKCS8_PREFIX]
+    Source: 'src/sets.rs', lines 170:12-170:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_192f.PKCS8_PREFIX : Array Std.U8 20#usize :=
+  Array.make 20#usize [
+    48#u8, 114#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8,
+    72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 23#u8, 4#u8, 96#u8
+    ]
+
+/-- [slhdsa::sets::sha2_192f::pkcs8_encode]:
+    Source: 'src/sets.rs', lines 213:12-215:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+def sets.sha2_192f.pkcs8_encode
+  (sk : Array Std.U8 96#usize) (out : Array Std.U8 116#usize) :
+  Result (Array Std.U8 116#usize)
+  := do
+  let s ← lift (Array.to_slice sets.sha2_192f.PKCS8_PREFIX)
+  let s1 ← lift (Array.to_slice sk)
+  let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
+  let s3 ← encoding.der_encode s s1 s2
+  ok (to_slice_mut_back s3)
+
+/-- [slhdsa::sets::sha2_192f::pkcs8_decode]:
+    Source: 'src/sets.rs', lines 221:12-223:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+def sets.sha2_192f.pkcs8_decode
+  (der : Slice Std.U8) (sk : Array Std.U8 96#usize) :
+  Result (Bool × (Array Std.U8 96#usize))
+  := do
+  let s ← lift (Array.to_slice sets.sha2_192f.PKCS8_PREFIX)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (b, s2) ← encoding.der_decode s der s1
+  let sk1 := to_slice_mut_back s2
+  ok (b, sk1)
+
+/-- [slhdsa::sets::sha2_192f::SPKI_PREFIX]
+    Source: 'src/sets.rs', lines 172:12-172:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_192f.SPKI_PREFIX : Array Std.U8 18#usize :=
+  Array.make 18#usize [
+    48#u8, 64#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
+    3#u8, 4#u8, 3#u8, 23#u8, 3#u8, 49#u8, 0#u8
+    ]
+
+/-- [slhdsa::sets::sha2_192f::spki_encode]:
+    Source: 'src/sets.rs', lines 227:12-231:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+def sets.sha2_192f.spki_encode
+  (pk : Array Std.U8 48#usize) : Result (Array Std.U8 66#usize) := do
+  let out := Array.repeat 66#usize 0#u8
+  let s ← lift (Array.to_slice sets.sha2_192f.SPKI_PREFIX)
+  let s1 ← lift (Array.to_slice pk)
+  let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
+  let s3 ← encoding.der_encode s s1 s2
+  ok (to_slice_mut_back s3)
+
+/-- [slhdsa::sets::sha2_192f::spki_decode]:
+    Source: 'src/sets.rs', lines 236:12-243:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+def sets.sha2_192f.spki_decode
+  (der : Slice Std.U8) : Result (Option (Array Std.U8 48#usize)) := do
+  let pk := Array.repeat 48#usize 0#u8
+  let s ← lift (Array.to_slice sets.sha2_192f.SPKI_PREFIX)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
+  let (b, s2) ← encoding.der_decode s der s1
+  if b
+  then let pk1 := to_slice_mut_back s2
+       ok (some pk1)
+  else ok none
+
+/-- [slhdsa::sets::sha2_192f::{slhdsa::sets::sha2_192f::SigningKey}::generate]:
+    Source: 'src/sets.rs', lines 274:16-279:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+def sets.sha2_192f.SigningKey.generate
+  (seeds : Array Std.U8 72#usize) :
+  Result (sets.sha2_192f.SigningKey × sets.sha2_192f.VerifyingKey)
+  := do
+  let a := Array.repeat 96#usize 0#u8
+  let pk := Array.repeat 48#usize 0#u8
+  let (a1, pk1) ← sets.sha2_192f.keygen seeds a pk
+  ok ({ bytes := a1 }, { bytes := pk1 })
+
+/-- [slhdsa::sets::sha2_192f::{slhdsa::sets::sha2_192f::SigningKey}::from_bytes]:
+    Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+def sets.sha2_192f.SigningKey.from_bytes
+  (bytes : Slice Std.U8) : Result (Option sets.sha2_192f.SigningKey) := do
+  let a := Array.repeat 96#usize 0#u8
+  let pk := Array.repeat 48#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
+  let (s1, _) ← lift (Array.to_slice_mut pk)
+  let (b, s2, _) ←
+    adapter.signing_key_from_checked 24#usize sets.sha2_192f.params.PARAMS
+      bytes s s1
+  if b
+  then let a1 := to_slice_mut_back s2
+       ok (some { bytes := a1 })
+  else ok none
+
+/-- [slhdsa::sets::sha2_192f::{slhdsa::sets::sha2_192f::SigningKey}::as_bytes]:
+    Source: 'src/sets.rs', lines 297:16-299:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+def sets.sha2_192f.SigningKey.as_bytes
+  (self : sets.sha2_192f.SigningKey) : Result (Array Std.U8 96#usize) := do
+  ok self.bytes
+
+/-- [slhdsa::sets::sha2_192f::{slhdsa::sets::sha2_192f::SigningKey}::verifying_key]:
+    Source: 'src/sets.rs', lines 303:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+def sets.sha2_192f.SigningKey.verifying_key
+  (self : sets.sha2_192f.SigningKey) : Result sets.sha2_192f.VerifyingKey := do
+  let a ← sets.sha2_192f.public_key self.bytes
+  ok { bytes := a }
+
+/-- [slhdsa::sets::sha2_192f::{slhdsa::sets::sha2_192f::SigningKey}::ct_eq]:
+    Source: 'src/sets.rs', lines 309:16-311:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+def sets.sha2_192f.SigningKey.ct_eq
+  (self : sets.sha2_192f.SigningKey) (other : sets.sha2_192f.SigningKey) :
+  Result Bool
+  := do
+  sets.sha2_192f.secret_keys_equal self.bytes other.bytes
+
+/-- [slhdsa::sets::sha2_192f::{slhdsa::sets::sha2_192f::SigningKey}::sign]:
+    Source: 'src/sets.rs', lines 316:16-318:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+def sets.sha2_192f.SigningKey.sign
+  (self : sets.sha2_192f.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8)
+  (addrnd : Array Std.U8 24#usize) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  sets.sha2_192f.sign m ctx self.bytes addrnd
+
+/-- [slhdsa::sets::sha2_192f::{slhdsa::sets::sha2_192f::SigningKey}::sign_deterministic]:
+    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+def sets.sha2_192f.SigningKey.sign_deterministic
+  (self : sets.sha2_192f.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  sets.sha2_192f.sign_deterministic m ctx self.bytes
+
+/-- [slhdsa::sets::sha2_192f::{slhdsa::sets::sha2_192f::VerifyingKey}::from_bytes]:
+    Source: 'src/sets.rs', lines 331:16-336:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+def sets.sha2_192f.VerifyingKey.from_bytes
+  (bytes : Slice Std.U8) : Result (Option sets.sha2_192f.VerifyingKey) := do
+  let o ← sets.sha2_192f.public_key_from bytes
+  match o with
+  | none => ok none
+  | some pk => ok (some { bytes := pk })
+
+/-- [slhdsa::sets::sha2_192f::{slhdsa::sets::sha2_192f::VerifyingKey}::as_bytes]:
+    Source: 'src/sets.rs', lines 340:16-342:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+def sets.sha2_192f.VerifyingKey.as_bytes
+  (self : sets.sha2_192f.VerifyingKey) : Result (Array Std.U8 48#usize) := do
+  ok self.bytes
+
+/-- [slhdsa::sets::sha2_192f::{slhdsa::sets::sha2_192f::VerifyingKey}::verify]:
+    Source: 'src/sets.rs', lines 347:16-349:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+def sets.sha2_192f.VerifyingKey.verify
+  (self : sets.sha2_192f.VerifyingKey) (m : Slice Std.U8) (sig : Slice Std.U8)
+  (ctx : Slice Std.U8) :
+  Result Bool
+  := do
+  sets.sha2_192f.verify m sig ctx self.bytes
+
+/-- [slhdsa::sets::sha2_192f::params::N]
+    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_192f.params.N : Std.Usize := 24#usize
+
+/-- [slhdsa::sets::sha2_192f::params::SK_BYTES]
+    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_192f.params.SK_BYTES : Result Std.Usize :=
+  4#usize * sets.sha2_192f.params.N
+
+/-- [slhdsa::sets::sha2_192f::params::PK_BYTES]
+    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_192f.params.PK_BYTES : Result Std.Usize :=
+  2#usize * sets.sha2_192f.params.N
+
+/-- [slhdsa::sets::sha2_192f::params::SEED_BYTES]
+    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_192f.params.SEED_BYTES : Result Std.Usize :=
+  3#usize * sets.sha2_192f.params.N
+
+/-- [slhdsa::sets::sha2_192f::params::SIG_BYTES]
+    Source: 'src/sets.rs', lines 66:16-68:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_192f.params.SIG_BYTES : Result Std.Usize := do
+  let i ← 1#u32 + sets.sha2_192f.params.PARAMS.a
+  let i1 ← sets.sha2_192f.params.PARAMS.k * i
+  let i2 ← lift (UScalar.cast .Usize i1)
+  let i3 ← i2 * sets.sha2_192f.params.PARAMS.n
+  let i4 ← sets.sha2_192f.params.PARAMS.n + i3
+  let i5 ← lift (UScalar.cast .Usize sets.sha2_192f.params.PARAMS.d)
+  let i6 ← 2#usize * sets.sha2_192f.params.PARAMS.n
+  let i7 ← i6 + params.LEN2
+  let i8 ← lift (UScalar.cast .Usize sets.sha2_192f.params.PARAMS.hp)
+  let i9 ← i7 + i8
+  let i10 ← i5 * i9
+  let i11 ← i10 * sets.sha2_192f.params.PARAMS.n
+  i4 + i11
+
+/-- [slhdsa::sets::sha2_192f::params::PKCS8_BYTES]
+    Source: 'src/sets.rs', lines 71:16-71:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_192f.params.PKCS8_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.sha2_192f.PKCS8_PREFIX)
+  let i := Slice.len s
+  let i1 ← sets.sha2_192f.params.SK_BYTES
+  i + i1
+
+/-- [slhdsa::sets::sha2_192f::params::SPKI_BYTES]
+    Source: 'src/sets.rs', lines 72:16-72:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_192f.params.SPKI_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.sha2_192f.SPKI_PREFIX)
+  let i := Slice.len s
+  let i1 ← sets.sha2_192f.params.PK_BYTES
+  i + i1
+
+/-- [slhdsa::sets::sha2_256s::{impl core::ops::drop::Drop for slhdsa::sets::sha2_256s::SigningKey}::drop]:
+    Source: 'src/sets.rs', lines 258:16-260:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+def sets.sha2_256s.SigningKey.Insts.CoreOpsDropDrop.drop
+  (self : sets.sha2_256s.SigningKey) : Result sets.sha2_256s.SigningKey := do
+  let a ←
+    Array.Insts.ZeroizeZeroize.zeroize (zeroize.Zeroize.Blanket
+      U8.Insts.ZeroizeDefaultIsZeroes) self.bytes
+  ok { bytes := a }
+
+/-- Trait implementation: [slhdsa::sets::sha2_256s::{impl core::ops::drop::Drop for slhdsa::sets::sha2_256s::SigningKey}]
+    Source: 'src/sets.rs', lines 257:12-261:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119 -/
+@[reducible]
+def sets.sha2_256s.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
+  sets.sha2_256s.SigningKey := {
+  drop := sets.sha2_256s.SigningKey.Insts.CoreOpsDropDrop.drop
+}
+
+/-- Trait implementation: [slhdsa::sets::sha2_256s::{impl zeroize::ZeroizeOnDrop for slhdsa::sets::sha2_256s::SigningKey}]
+    Source: 'src/sets.rs', lines 263:12-263:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119 -/
+@[reducible]
+def sets.sha2_256s.SigningKey.Insts.ZeroizeZeroizeOnDrop :
+  zeroize.ZeroizeOnDrop sets.sha2_256s.SigningKey := {
+}
+
+/-- [slhdsa::sets::sha2_256s::params::PARAMS]
+    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_256s.params.PARAMS : params.Params := params.SHA2_256S
+
+/-- [slhdsa::sets::sha2_256s::slh_keygen_internal]:
+    Source: 'src/sets.rs', lines 82:12-91:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+def sets.sha2_256s.slh_keygen_internal
+  (sk_seed : Array Std.U8 32#usize) (sk_prf : Array Std.U8 32#usize)
+  (pk_seed : Array Std.U8 32#usize) :
+  Result ((Array Std.U8 128#usize) × (Array Std.U8 64#usize))
+  := do
+  let sk := Array.repeat 128#usize 0#u8
+  let pk := Array.repeat 64#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (s1, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
+  let (s2, s3) ←
+    slh.slh_keygen_internal sets.sha2_256s.params.PARAMS sk_seed sk_prf pk_seed
+      s s1
+  let sk1 := to_slice_mut_back s2
+  let pk1 := to_slice_mut_back1 s3
+  ok (sk1, pk1)
+
+/-- [slhdsa::sets::sha2_256s::slh_sign_internal]:
+    Source: 'src/sets.rs', lines 102:12-104:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+def sets.sha2_256s.slh_sign_internal
+  (m : Slice Std.U8) (sk : Array Std.U8 128#usize)
+  (addrnd : Array Std.U8 32#usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let s ← lift (Array.to_slice sk)
+  slh.slh_sign_internal sets.sha2_256s.params.PARAMS m s addrnd
+
+/-- [slhdsa::sets::sha2_256s::slh_verify_internal]:
+    Source: 'src/sets.rs', lines 110:12-112:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+def sets.sha2_256s.slh_verify_internal
+  (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Array Std.U8 64#usize) :
+  Result Bool
+  := do
+  let s ← lift (Array.to_slice pk)
+  slh.slh_verify_internal 32#usize sets.sha2_256s.params.PARAMS m sig s
+
+/-- [slhdsa::sets::sha2_256s::slh_sign]:
+    Source: 'src/sets.rs', lines 117:12-119:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+def sets.sha2_256s.slh_sign
+  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 128#usize)
+  (addrnd : Array Std.U8 32#usize) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  let s ← lift (Array.to_slice sk)
+  slh.slh_sign sets.sha2_256s.params.PARAMS m ctx s addrnd
+
+/-- [slhdsa::sets::sha2_256s::slh_verify]:
+    Source: 'src/sets.rs', lines 123:12-125:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+def sets.sha2_256s.slh_verify
+  (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
+  (pk : Array Std.U8 64#usize) :
+  Result Bool
+  := do
+  let s ← lift (Array.to_slice pk)
+  slh.slh_verify 32#usize sets.sha2_256s.params.PARAMS m sig ctx s
+
+/-- [slhdsa::sets::sha2_256s::keygen]:
+    Source: 'src/sets.rs', lines 138:12-140:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+def sets.sha2_256s.keygen
+  (seeds : Array Std.U8 96#usize) (sk : Array Std.U8 128#usize)
+  (pk : Array Std.U8 64#usize) :
+  Result ((Array Std.U8 128#usize) × (Array Std.U8 64#usize))
+  := do
+  let s ← lift (Array.to_slice seeds)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (s2, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
+  let (s3, s4) ← api.keygen 32#usize sets.sha2_256s.params.PARAMS s s1 s2
+  let sk1 := to_slice_mut_back s3
+  let pk1 := to_slice_mut_back1 s4
+  ok (sk1, pk1)
+
+/-- [slhdsa::sets::sha2_256s::public_key]:
+    Source: 'src/sets.rs', lines 145:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+def sets.sha2_256s.public_key
+  (sk : Array Std.U8 128#usize) : Result (Array Std.U8 64#usize) := do
+  let pk := Array.repeat 64#usize 0#u8
+  let s ← lift (Array.to_slice sk)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
+  let s2 ← api.public_key 32#usize s s1
+  ok (to_slice_mut_back s2)
+
+/-- [slhdsa::sets::sha2_256s::sign]:
+    Source: 'src/sets.rs', lines 153:12-155:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+def sets.sha2_256s.sign
+  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 128#usize)
+  (addrnd : Array Std.U8 32#usize) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  let s ← lift (Array.to_slice sk)
+  api.sign sets.sha2_256s.params.PARAMS m ctx s addrnd
+
+/-- [slhdsa::sets::sha2_256s::sign_deterministic]:
+    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+def sets.sha2_256s.sign_deterministic
+  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 128#usize) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  let s ← lift (Array.to_slice sk)
+  api.sign_deterministic 32#usize sets.sha2_256s.params.PARAMS m ctx s
+
+/-- [slhdsa::sets::sha2_256s::verify]:
+    Source: 'src/sets.rs', lines 165:12-167:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+def sets.sha2_256s.verify
+  (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
+  (pk : Array Std.U8 64#usize) :
+  Result Bool
+  := do
+  let s ← lift (Array.to_slice pk)
+  api.verify 32#usize sets.sha2_256s.params.PARAMS m sig ctx s
+
+/-- [slhdsa::sets::sha2_256s::secret_key_from]:
+    Source: 'src/sets.rs', lines 179:12-186:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+def sets.sha2_256s.secret_key_from
+  (bytes : Slice Std.U8) : Result (Option (Array Std.U8 128#usize)) := do
+  let sk := Array.repeat 128#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (b, s1) ← encoding.secret_key_from bytes s
+  if b
+  then let sk1 := to_slice_mut_back s1
+       ok (some sk1)
+  else ok none
+
+/-- [slhdsa::sets::sha2_256s::public_key_from]:
+    Source: 'src/sets.rs', lines 191:12-198:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+def sets.sha2_256s.public_key_from
+  (bytes : Slice Std.U8) : Result (Option (Array Std.U8 64#usize)) := do
+  let pk := Array.repeat 64#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
+  let (b, s1) ← encoding.public_key_from bytes s
+  if b
+  then let pk1 := to_slice_mut_back s1
+       ok (some pk1)
+  else ok none
+
+/-- [slhdsa::sets::sha2_256s::signature_len_ok]:
+    Source: 'src/sets.rs', lines 202:12-204:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+def sets.sha2_256s.signature_len_ok (bytes : Slice Std.U8) : Result Bool := do
+  encoding.signature_len_ok sets.sha2_256s.params.PARAMS bytes
+
+/-- [slhdsa::sets::sha2_256s::secret_keys_equal]:
+    Source: 'src/sets.rs', lines 208:12-210:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+def sets.sha2_256s.secret_keys_equal
+  (a : Array Std.U8 128#usize) (b : Array Std.U8 128#usize) : Result Bool := do
+  let s ← lift (Array.to_slice a)
+  let s1 ← lift (Array.to_slice b)
+  encoding.secret_keys_equal s s1
+
+/-- [slhdsa::sets::sha2_256s::PKCS8_PREFIX]
+    Source: 'src/sets.rs', lines 170:12-170:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_256s.PKCS8_PREFIX : Array Std.U8 22#usize :=
+  Array.make 22#usize [
+    48#u8, 129#u8, 147#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8,
+    134#u8, 72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 24#u8, 4#u8, 129#u8, 128#u8
+    ]
+
+/-- [slhdsa::sets::sha2_256s::pkcs8_encode]:
+    Source: 'src/sets.rs', lines 213:12-215:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+def sets.sha2_256s.pkcs8_encode
+  (sk : Array Std.U8 128#usize) (out : Array Std.U8 150#usize) :
+  Result (Array Std.U8 150#usize)
+  := do
+  let s ← lift (Array.to_slice sets.sha2_256s.PKCS8_PREFIX)
+  let s1 ← lift (Array.to_slice sk)
+  let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
+  let s3 ← encoding.der_encode s s1 s2
+  ok (to_slice_mut_back s3)
+
+/-- [slhdsa::sets::sha2_256s::pkcs8_decode]:
+    Source: 'src/sets.rs', lines 221:12-223:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+def sets.sha2_256s.pkcs8_decode
+  (der : Slice Std.U8) (sk : Array Std.U8 128#usize) :
+  Result (Bool × (Array Std.U8 128#usize))
+  := do
+  let s ← lift (Array.to_slice sets.sha2_256s.PKCS8_PREFIX)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (b, s2) ← encoding.der_decode s der s1
+  let sk1 := to_slice_mut_back s2
+  ok (b, sk1)
+
+/-- [slhdsa::sets::sha2_256s::SPKI_PREFIX]
+    Source: 'src/sets.rs', lines 172:12-172:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_256s.SPKI_PREFIX : Array Std.U8 18#usize :=
+  Array.make 18#usize [
+    48#u8, 80#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
+    3#u8, 4#u8, 3#u8, 24#u8, 3#u8, 65#u8, 0#u8
+    ]
+
+/-- [slhdsa::sets::sha2_256s::spki_encode]:
+    Source: 'src/sets.rs', lines 227:12-231:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+def sets.sha2_256s.spki_encode
+  (pk : Array Std.U8 64#usize) : Result (Array Std.U8 82#usize) := do
+  let out := Array.repeat 82#usize 0#u8
+  let s ← lift (Array.to_slice sets.sha2_256s.SPKI_PREFIX)
+  let s1 ← lift (Array.to_slice pk)
+  let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
+  let s3 ← encoding.der_encode s s1 s2
+  ok (to_slice_mut_back s3)
+
+/-- [slhdsa::sets::sha2_256s::spki_decode]:
+    Source: 'src/sets.rs', lines 236:12-243:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+def sets.sha2_256s.spki_decode
+  (der : Slice Std.U8) : Result (Option (Array Std.U8 64#usize)) := do
+  let pk := Array.repeat 64#usize 0#u8
+  let s ← lift (Array.to_slice sets.sha2_256s.SPKI_PREFIX)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
+  let (b, s2) ← encoding.der_decode s der s1
+  if b
+  then let pk1 := to_slice_mut_back s2
+       ok (some pk1)
+  else ok none
+
+/-- [slhdsa::sets::sha2_256s::{slhdsa::sets::sha2_256s::SigningKey}::generate]:
+    Source: 'src/sets.rs', lines 274:16-279:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+def sets.sha2_256s.SigningKey.generate
+  (seeds : Array Std.U8 96#usize) :
+  Result (sets.sha2_256s.SigningKey × sets.sha2_256s.VerifyingKey)
+  := do
+  let a := Array.repeat 128#usize 0#u8
+  let pk := Array.repeat 64#usize 0#u8
+  let (a1, pk1) ← sets.sha2_256s.keygen seeds a pk
+  ok ({ bytes := a1 }, { bytes := pk1 })
+
+/-- [slhdsa::sets::sha2_256s::{slhdsa::sets::sha2_256s::SigningKey}::from_bytes]:
+    Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+def sets.sha2_256s.SigningKey.from_bytes
+  (bytes : Slice Std.U8) : Result (Option sets.sha2_256s.SigningKey) := do
+  let a := Array.repeat 128#usize 0#u8
+  let pk := Array.repeat 64#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
+  let (s1, _) ← lift (Array.to_slice_mut pk)
+  let (b, s2, _) ←
+    adapter.signing_key_from_checked 32#usize sets.sha2_256s.params.PARAMS
+      bytes s s1
+  if b
+  then let a1 := to_slice_mut_back s2
+       ok (some { bytes := a1 })
+  else ok none
+
+/-- [slhdsa::sets::sha2_256s::{slhdsa::sets::sha2_256s::SigningKey}::as_bytes]:
+    Source: 'src/sets.rs', lines 297:16-299:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+def sets.sha2_256s.SigningKey.as_bytes
+  (self : sets.sha2_256s.SigningKey) : Result (Array Std.U8 128#usize) := do
+  ok self.bytes
+
+/-- [slhdsa::sets::sha2_256s::{slhdsa::sets::sha2_256s::SigningKey}::verifying_key]:
+    Source: 'src/sets.rs', lines 303:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+def sets.sha2_256s.SigningKey.verifying_key
+  (self : sets.sha2_256s.SigningKey) : Result sets.sha2_256s.VerifyingKey := do
+  let a ← sets.sha2_256s.public_key self.bytes
+  ok { bytes := a }
+
+/-- [slhdsa::sets::sha2_256s::{slhdsa::sets::sha2_256s::SigningKey}::ct_eq]:
+    Source: 'src/sets.rs', lines 309:16-311:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+def sets.sha2_256s.SigningKey.ct_eq
+  (self : sets.sha2_256s.SigningKey) (other : sets.sha2_256s.SigningKey) :
+  Result Bool
+  := do
+  sets.sha2_256s.secret_keys_equal self.bytes other.bytes
+
+/-- [slhdsa::sets::sha2_256s::{slhdsa::sets::sha2_256s::SigningKey}::sign]:
+    Source: 'src/sets.rs', lines 316:16-318:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+def sets.sha2_256s.SigningKey.sign
+  (self : sets.sha2_256s.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8)
+  (addrnd : Array Std.U8 32#usize) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  sets.sha2_256s.sign m ctx self.bytes addrnd
+
+/-- [slhdsa::sets::sha2_256s::{slhdsa::sets::sha2_256s::SigningKey}::sign_deterministic]:
+    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+def sets.sha2_256s.SigningKey.sign_deterministic
+  (self : sets.sha2_256s.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  sets.sha2_256s.sign_deterministic m ctx self.bytes
+
+/-- [slhdsa::sets::sha2_256s::{slhdsa::sets::sha2_256s::VerifyingKey}::from_bytes]:
+    Source: 'src/sets.rs', lines 331:16-336:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+def sets.sha2_256s.VerifyingKey.from_bytes
+  (bytes : Slice Std.U8) : Result (Option sets.sha2_256s.VerifyingKey) := do
+  let o ← sets.sha2_256s.public_key_from bytes
+  match o with
+  | none => ok none
+  | some pk => ok (some { bytes := pk })
+
+/-- [slhdsa::sets::sha2_256s::{slhdsa::sets::sha2_256s::VerifyingKey}::as_bytes]:
+    Source: 'src/sets.rs', lines 340:16-342:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+def sets.sha2_256s.VerifyingKey.as_bytes
+  (self : sets.sha2_256s.VerifyingKey) : Result (Array Std.U8 64#usize) := do
+  ok self.bytes
+
+/-- [slhdsa::sets::sha2_256s::{slhdsa::sets::sha2_256s::VerifyingKey}::verify]:
+    Source: 'src/sets.rs', lines 347:16-349:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+def sets.sha2_256s.VerifyingKey.verify
+  (self : sets.sha2_256s.VerifyingKey) (m : Slice Std.U8) (sig : Slice Std.U8)
+  (ctx : Slice Std.U8) :
+  Result Bool
+  := do
+  sets.sha2_256s.verify m sig ctx self.bytes
+
+/-- [slhdsa::sets::sha2_256s::params::N]
+    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_256s.params.N : Std.Usize := 32#usize
+
+/-- [slhdsa::sets::sha2_256s::params::SK_BYTES]
+    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_256s.params.SK_BYTES : Result Std.Usize :=
+  4#usize * sets.sha2_256s.params.N
+
+/-- [slhdsa::sets::sha2_256s::params::PK_BYTES]
+    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_256s.params.PK_BYTES : Result Std.Usize :=
+  2#usize * sets.sha2_256s.params.N
+
+/-- [slhdsa::sets::sha2_256s::params::SEED_BYTES]
+    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_256s.params.SEED_BYTES : Result Std.Usize :=
+  3#usize * sets.sha2_256s.params.N
+
+/-- [slhdsa::sets::sha2_256s::params::SIG_BYTES]
+    Source: 'src/sets.rs', lines 66:16-68:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_256s.params.SIG_BYTES : Result Std.Usize := do
+  let i ← 1#u32 + sets.sha2_256s.params.PARAMS.a
+  let i1 ← sets.sha2_256s.params.PARAMS.k * i
+  let i2 ← lift (UScalar.cast .Usize i1)
+  let i3 ← i2 * sets.sha2_256s.params.PARAMS.n
+  let i4 ← sets.sha2_256s.params.PARAMS.n + i3
+  let i5 ← lift (UScalar.cast .Usize sets.sha2_256s.params.PARAMS.d)
+  let i6 ← 2#usize * sets.sha2_256s.params.PARAMS.n
+  let i7 ← i6 + params.LEN2
+  let i8 ← lift (UScalar.cast .Usize sets.sha2_256s.params.PARAMS.hp)
+  let i9 ← i7 + i8
+  let i10 ← i5 * i9
+  let i11 ← i10 * sets.sha2_256s.params.PARAMS.n
+  i4 + i11
+
+/-- [slhdsa::sets::sha2_256s::params::PKCS8_BYTES]
+    Source: 'src/sets.rs', lines 71:16-71:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_256s.params.PKCS8_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.sha2_256s.PKCS8_PREFIX)
+  let i := Slice.len s
+  let i1 ← sets.sha2_256s.params.SK_BYTES
+  i + i1
+
+/-- [slhdsa::sets::sha2_256s::params::SPKI_BYTES]
+    Source: 'src/sets.rs', lines 72:16-72:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_256s.params.SPKI_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.sha2_256s.SPKI_PREFIX)
+  let i := Slice.len s
+  let i1 ← sets.sha2_256s.params.PK_BYTES
+  i + i1
+
+/-- [slhdsa::sets::sha2_256f::{impl core::ops::drop::Drop for slhdsa::sets::sha2_256f::SigningKey}::drop]:
+    Source: 'src/sets.rs', lines 258:16-260:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+def sets.sha2_256f.SigningKey.Insts.CoreOpsDropDrop.drop
+  (self : sets.sha2_256f.SigningKey) : Result sets.sha2_256f.SigningKey := do
+  let a ←
+    Array.Insts.ZeroizeZeroize.zeroize (zeroize.Zeroize.Blanket
+      U8.Insts.ZeroizeDefaultIsZeroes) self.bytes
+  ok { bytes := a }
+
+/-- Trait implementation: [slhdsa::sets::sha2_256f::{impl core::ops::drop::Drop for slhdsa::sets::sha2_256f::SigningKey}]
+    Source: 'src/sets.rs', lines 257:12-261:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119 -/
+@[reducible]
+def sets.sha2_256f.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
+  sets.sha2_256f.SigningKey := {
+  drop := sets.sha2_256f.SigningKey.Insts.CoreOpsDropDrop.drop
+}
+
+/-- Trait implementation: [slhdsa::sets::sha2_256f::{impl zeroize::ZeroizeOnDrop for slhdsa::sets::sha2_256f::SigningKey}]
+    Source: 'src/sets.rs', lines 263:12-263:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119 -/
+@[reducible]
+def sets.sha2_256f.SigningKey.Insts.ZeroizeZeroizeOnDrop :
+  zeroize.ZeroizeOnDrop sets.sha2_256f.SigningKey := {
+}
+
+/-- [slhdsa::sets::sha2_256f::params::PARAMS]
+    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_256f.params.PARAMS : params.Params := params.SHA2_256F
+
+/-- [slhdsa::sets::sha2_256f::slh_keygen_internal]:
+    Source: 'src/sets.rs', lines 82:12-91:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+def sets.sha2_256f.slh_keygen_internal
+  (sk_seed : Array Std.U8 32#usize) (sk_prf : Array Std.U8 32#usize)
+  (pk_seed : Array Std.U8 32#usize) :
+  Result ((Array Std.U8 128#usize) × (Array Std.U8 64#usize))
+  := do
+  let sk := Array.repeat 128#usize 0#u8
+  let pk := Array.repeat 64#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (s1, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
+  let (s2, s3) ←
+    slh.slh_keygen_internal sets.sha2_256f.params.PARAMS sk_seed sk_prf pk_seed
+      s s1
+  let sk1 := to_slice_mut_back s2
+  let pk1 := to_slice_mut_back1 s3
+  ok (sk1, pk1)
+
+/-- [slhdsa::sets::sha2_256f::slh_sign_internal]:
+    Source: 'src/sets.rs', lines 102:12-104:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+def sets.sha2_256f.slh_sign_internal
+  (m : Slice Std.U8) (sk : Array Std.U8 128#usize)
+  (addrnd : Array Std.U8 32#usize) :
+  Result (alloc.vec.Vec Std.U8)
+  := do
+  let s ← lift (Array.to_slice sk)
+  slh.slh_sign_internal sets.sha2_256f.params.PARAMS m s addrnd
+
+/-- [slhdsa::sets::sha2_256f::slh_verify_internal]:
+    Source: 'src/sets.rs', lines 110:12-112:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+def sets.sha2_256f.slh_verify_internal
+  (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Array Std.U8 64#usize) :
+  Result Bool
+  := do
+  let s ← lift (Array.to_slice pk)
+  slh.slh_verify_internal 32#usize sets.sha2_256f.params.PARAMS m sig s
+
+/-- [slhdsa::sets::sha2_256f::slh_sign]:
+    Source: 'src/sets.rs', lines 117:12-119:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+def sets.sha2_256f.slh_sign
+  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 128#usize)
+  (addrnd : Array Std.U8 32#usize) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  let s ← lift (Array.to_slice sk)
+  slh.slh_sign sets.sha2_256f.params.PARAMS m ctx s addrnd
+
+/-- [slhdsa::sets::sha2_256f::slh_verify]:
+    Source: 'src/sets.rs', lines 123:12-125:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+def sets.sha2_256f.slh_verify
+  (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
+  (pk : Array Std.U8 64#usize) :
+  Result Bool
+  := do
+  let s ← lift (Array.to_slice pk)
+  slh.slh_verify 32#usize sets.sha2_256f.params.PARAMS m sig ctx s
+
+/-- [slhdsa::sets::sha2_256f::keygen]:
+    Source: 'src/sets.rs', lines 138:12-140:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+def sets.sha2_256f.keygen
+  (seeds : Array Std.U8 96#usize) (sk : Array Std.U8 128#usize)
+  (pk : Array Std.U8 64#usize) :
+  Result ((Array Std.U8 128#usize) × (Array Std.U8 64#usize))
+  := do
+  let s ← lift (Array.to_slice seeds)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (s2, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
+  let (s3, s4) ← api.keygen 32#usize sets.sha2_256f.params.PARAMS s s1 s2
+  let sk1 := to_slice_mut_back s3
+  let pk1 := to_slice_mut_back1 s4
+  ok (sk1, pk1)
+
+/-- [slhdsa::sets::sha2_256f::public_key]:
+    Source: 'src/sets.rs', lines 145:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+def sets.sha2_256f.public_key
+  (sk : Array Std.U8 128#usize) : Result (Array Std.U8 64#usize) := do
+  let pk := Array.repeat 64#usize 0#u8
+  let s ← lift (Array.to_slice sk)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
+  let s2 ← api.public_key 32#usize s s1
+  ok (to_slice_mut_back s2)
+
+/-- [slhdsa::sets::sha2_256f::sign]:
+    Source: 'src/sets.rs', lines 153:12-155:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+def sets.sha2_256f.sign
+  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 128#usize)
+  (addrnd : Array Std.U8 32#usize) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  let s ← lift (Array.to_slice sk)
+  api.sign sets.sha2_256f.params.PARAMS m ctx s addrnd
+
+/-- [slhdsa::sets::sha2_256f::sign_deterministic]:
+    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+def sets.sha2_256f.sign_deterministic
+  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 128#usize) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  let s ← lift (Array.to_slice sk)
+  api.sign_deterministic 32#usize sets.sha2_256f.params.PARAMS m ctx s
+
+/-- [slhdsa::sets::sha2_256f::verify]:
+    Source: 'src/sets.rs', lines 165:12-167:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+def sets.sha2_256f.verify
+  (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
+  (pk : Array Std.U8 64#usize) :
+  Result Bool
+  := do
+  let s ← lift (Array.to_slice pk)
+  api.verify 32#usize sets.sha2_256f.params.PARAMS m sig ctx s
+
+/-- [slhdsa::sets::sha2_256f::secret_key_from]:
+    Source: 'src/sets.rs', lines 179:12-186:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+def sets.sha2_256f.secret_key_from
+  (bytes : Slice Std.U8) : Result (Option (Array Std.U8 128#usize)) := do
+  let sk := Array.repeat 128#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (b, s1) ← encoding.secret_key_from bytes s
+  if b
+  then let sk1 := to_slice_mut_back s1
+       ok (some sk1)
+  else ok none
+
+/-- [slhdsa::sets::sha2_256f::public_key_from]:
+    Source: 'src/sets.rs', lines 191:12-198:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+def sets.sha2_256f.public_key_from
+  (bytes : Slice Std.U8) : Result (Option (Array Std.U8 64#usize)) := do
+  let pk := Array.repeat 64#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
+  let (b, s1) ← encoding.public_key_from bytes s
+  if b
+  then let pk1 := to_slice_mut_back s1
+       ok (some pk1)
+  else ok none
+
+/-- [slhdsa::sets::sha2_256f::signature_len_ok]:
+    Source: 'src/sets.rs', lines 202:12-204:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+def sets.sha2_256f.signature_len_ok (bytes : Slice Std.U8) : Result Bool := do
+  encoding.signature_len_ok sets.sha2_256f.params.PARAMS bytes
+
+/-- [slhdsa::sets::sha2_256f::secret_keys_equal]:
+    Source: 'src/sets.rs', lines 208:12-210:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+def sets.sha2_256f.secret_keys_equal
+  (a : Array Std.U8 128#usize) (b : Array Std.U8 128#usize) : Result Bool := do
+  let s ← lift (Array.to_slice a)
+  let s1 ← lift (Array.to_slice b)
+  encoding.secret_keys_equal s s1
+
+/-- [slhdsa::sets::sha2_256f::PKCS8_PREFIX]
+    Source: 'src/sets.rs', lines 170:12-170:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_256f.PKCS8_PREFIX : Array Std.U8 22#usize :=
+  Array.make 22#usize [
+    48#u8, 129#u8, 147#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8,
+    134#u8, 72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 25#u8, 4#u8, 129#u8, 128#u8
+    ]
+
+/-- [slhdsa::sets::sha2_256f::pkcs8_encode]:
+    Source: 'src/sets.rs', lines 213:12-215:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+def sets.sha2_256f.pkcs8_encode
+  (sk : Array Std.U8 128#usize) (out : Array Std.U8 150#usize) :
+  Result (Array Std.U8 150#usize)
+  := do
+  let s ← lift (Array.to_slice sets.sha2_256f.PKCS8_PREFIX)
+  let s1 ← lift (Array.to_slice sk)
+  let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
+  let s3 ← encoding.der_encode s s1 s2
+  ok (to_slice_mut_back s3)
+
+/-- [slhdsa::sets::sha2_256f::pkcs8_decode]:
+    Source: 'src/sets.rs', lines 221:12-223:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+def sets.sha2_256f.pkcs8_decode
+  (der : Slice Std.U8) (sk : Array Std.U8 128#usize) :
+  Result (Bool × (Array Std.U8 128#usize))
+  := do
+  let s ← lift (Array.to_slice sets.sha2_256f.PKCS8_PREFIX)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (b, s2) ← encoding.der_decode s der s1
+  let sk1 := to_slice_mut_back s2
+  ok (b, sk1)
+
+/-- [slhdsa::sets::sha2_256f::SPKI_PREFIX]
+    Source: 'src/sets.rs', lines 172:12-172:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_256f.SPKI_PREFIX : Array Std.U8 18#usize :=
+  Array.make 18#usize [
+    48#u8, 80#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
+    3#u8, 4#u8, 3#u8, 25#u8, 3#u8, 65#u8, 0#u8
+    ]
+
+/-- [slhdsa::sets::sha2_256f::spki_encode]:
+    Source: 'src/sets.rs', lines 227:12-231:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+def sets.sha2_256f.spki_encode
+  (pk : Array Std.U8 64#usize) : Result (Array Std.U8 82#usize) := do
+  let out := Array.repeat 82#usize 0#u8
+  let s ← lift (Array.to_slice sets.sha2_256f.SPKI_PREFIX)
+  let s1 ← lift (Array.to_slice pk)
+  let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
+  let s3 ← encoding.der_encode s s1 s2
+  ok (to_slice_mut_back s3)
+
+/-- [slhdsa::sets::sha2_256f::spki_decode]:
+    Source: 'src/sets.rs', lines 236:12-243:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+def sets.sha2_256f.spki_decode
+  (der : Slice Std.U8) : Result (Option (Array Std.U8 64#usize)) := do
+  let pk := Array.repeat 64#usize 0#u8
+  let s ← lift (Array.to_slice sets.sha2_256f.SPKI_PREFIX)
+  let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
+  let (b, s2) ← encoding.der_decode s der s1
+  if b
+  then let pk1 := to_slice_mut_back s2
+       ok (some pk1)
+  else ok none
+
+/-- [slhdsa::sets::sha2_256f::{slhdsa::sets::sha2_256f::SigningKey}::generate]:
+    Source: 'src/sets.rs', lines 274:16-279:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+def sets.sha2_256f.SigningKey.generate
+  (seeds : Array Std.U8 96#usize) :
+  Result (sets.sha2_256f.SigningKey × sets.sha2_256f.VerifyingKey)
+  := do
+  let a := Array.repeat 128#usize 0#u8
+  let pk := Array.repeat 64#usize 0#u8
+  let (a1, pk1) ← sets.sha2_256f.keygen seeds a pk
+  ok ({ bytes := a1 }, { bytes := pk1 })
+
+/-- [slhdsa::sets::sha2_256f::{slhdsa::sets::sha2_256f::SigningKey}::from_bytes]:
+    Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+def sets.sha2_256f.SigningKey.from_bytes
+  (bytes : Slice Std.U8) : Result (Option sets.sha2_256f.SigningKey) := do
+  let a := Array.repeat 128#usize 0#u8
+  let pk := Array.repeat 64#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
+  let (s1, _) ← lift (Array.to_slice_mut pk)
+  let (b, s2, _) ←
+    adapter.signing_key_from_checked 32#usize sets.sha2_256f.params.PARAMS
+      bytes s s1
+  if b
+  then let a1 := to_slice_mut_back s2
+       ok (some { bytes := a1 })
+  else ok none
+
+/-- [slhdsa::sets::sha2_256f::{slhdsa::sets::sha2_256f::SigningKey}::as_bytes]:
+    Source: 'src/sets.rs', lines 297:16-299:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+def sets.sha2_256f.SigningKey.as_bytes
+  (self : sets.sha2_256f.SigningKey) : Result (Array Std.U8 128#usize) := do
+  ok self.bytes
+
+/-- [slhdsa::sets::sha2_256f::{slhdsa::sets::sha2_256f::SigningKey}::verifying_key]:
+    Source: 'src/sets.rs', lines 303:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+def sets.sha2_256f.SigningKey.verifying_key
+  (self : sets.sha2_256f.SigningKey) : Result sets.sha2_256f.VerifyingKey := do
+  let a ← sets.sha2_256f.public_key self.bytes
+  ok { bytes := a }
+
+/-- [slhdsa::sets::sha2_256f::{slhdsa::sets::sha2_256f::SigningKey}::ct_eq]:
+    Source: 'src/sets.rs', lines 309:16-311:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+def sets.sha2_256f.SigningKey.ct_eq
+  (self : sets.sha2_256f.SigningKey) (other : sets.sha2_256f.SigningKey) :
+  Result Bool
+  := do
+  sets.sha2_256f.secret_keys_equal self.bytes other.bytes
+
+/-- [slhdsa::sets::sha2_256f::{slhdsa::sets::sha2_256f::SigningKey}::sign]:
+    Source: 'src/sets.rs', lines 316:16-318:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+def sets.sha2_256f.SigningKey.sign
+  (self : sets.sha2_256f.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8)
+  (addrnd : Array Std.U8 32#usize) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  sets.sha2_256f.sign m ctx self.bytes addrnd
+
+/-- [slhdsa::sets::sha2_256f::{slhdsa::sets::sha2_256f::SigningKey}::sign_deterministic]:
+    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+def sets.sha2_256f.SigningKey.sign_deterministic
+  (self : sets.sha2_256f.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  sets.sha2_256f.sign_deterministic m ctx self.bytes
+
+/-- [slhdsa::sets::sha2_256f::{slhdsa::sets::sha2_256f::VerifyingKey}::from_bytes]:
+    Source: 'src/sets.rs', lines 331:16-336:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+def sets.sha2_256f.VerifyingKey.from_bytes
+  (bytes : Slice Std.U8) : Result (Option sets.sha2_256f.VerifyingKey) := do
+  let o ← sets.sha2_256f.public_key_from bytes
+  match o with
+  | none => ok none
+  | some pk => ok (some { bytes := pk })
+
+/-- [slhdsa::sets::sha2_256f::{slhdsa::sets::sha2_256f::VerifyingKey}::as_bytes]:
+    Source: 'src/sets.rs', lines 340:16-342:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+def sets.sha2_256f.VerifyingKey.as_bytes
+  (self : sets.sha2_256f.VerifyingKey) : Result (Array Std.U8 64#usize) := do
+  ok self.bytes
+
+/-- [slhdsa::sets::sha2_256f::{slhdsa::sets::sha2_256f::VerifyingKey}::verify]:
+    Source: 'src/sets.rs', lines 347:16-349:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+def sets.sha2_256f.VerifyingKey.verify
+  (self : sets.sha2_256f.VerifyingKey) (m : Slice Std.U8) (sig : Slice Std.U8)
+  (ctx : Slice Std.U8) :
+  Result Bool
+  := do
+  sets.sha2_256f.verify m sig ctx self.bytes
+
+/-- [slhdsa::sets::sha2_256f::params::N]
+    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_256f.params.N : Std.Usize := 32#usize
+
+/-- [slhdsa::sets::sha2_256f::params::SK_BYTES]
+    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_256f.params.SK_BYTES : Result Std.Usize :=
+  4#usize * sets.sha2_256f.params.N
+
+/-- [slhdsa::sets::sha2_256f::params::PK_BYTES]
+    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_256f.params.PK_BYTES : Result Std.Usize :=
+  2#usize * sets.sha2_256f.params.N
+
+/-- [slhdsa::sets::sha2_256f::params::SEED_BYTES]
+    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_256f.params.SEED_BYTES : Result Std.Usize :=
+  3#usize * sets.sha2_256f.params.N
+
+/-- [slhdsa::sets::sha2_256f::params::SIG_BYTES]
+    Source: 'src/sets.rs', lines 66:16-68:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_256f.params.SIG_BYTES : Result Std.Usize := do
+  let i ← 1#u32 + sets.sha2_256f.params.PARAMS.a
+  let i1 ← sets.sha2_256f.params.PARAMS.k * i
+  let i2 ← lift (UScalar.cast .Usize i1)
+  let i3 ← i2 * sets.sha2_256f.params.PARAMS.n
+  let i4 ← sets.sha2_256f.params.PARAMS.n + i3
+  let i5 ← lift (UScalar.cast .Usize sets.sha2_256f.params.PARAMS.d)
+  let i6 ← 2#usize * sets.sha2_256f.params.PARAMS.n
+  let i7 ← i6 + params.LEN2
+  let i8 ← lift (UScalar.cast .Usize sets.sha2_256f.params.PARAMS.hp)
+  let i9 ← i7 + i8
+  let i10 ← i5 * i9
+  let i11 ← i10 * sets.sha2_256f.params.PARAMS.n
+  i4 + i11
+
+/-- [slhdsa::sets::sha2_256f::params::PKCS8_BYTES]
+    Source: 'src/sets.rs', lines 71:16-71:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_256f.params.PKCS8_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.sha2_256f.PKCS8_PREFIX)
+  let i := Slice.len s
+  let i1 ← sets.sha2_256f.params.SK_BYTES
+  i + i1
+
+/-- [slhdsa::sets::sha2_256f::params::SPKI_BYTES]
+    Source: 'src/sets.rs', lines 72:16-72:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_256f.params.SPKI_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.sha2_256f.SPKI_PREFIX)
+  let i := Slice.len s
+  let i1 ← sets.sha2_256f.params.PK_BYTES
+  i + i1
+
+/-- [slhdsa::sets::shake_128s::{impl core::ops::drop::Drop for slhdsa::sets::shake_128s::SigningKey}::drop]:
+    Source: 'src/sets.rs', lines 258:16-260:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+    Visibility: public -/
+def sets.shake_128s.SigningKey.Insts.CoreOpsDropDrop.drop
+  (self : sets.shake_128s.SigningKey) : Result sets.shake_128s.SigningKey := do
+  let a ←
+    Array.Insts.ZeroizeZeroize.zeroize (zeroize.Zeroize.Blanket
+      U8.Insts.ZeroizeDefaultIsZeroes) self.bytes
+  ok { bytes := a }
+
+/-- Trait implementation: [slhdsa::sets::shake_128s::{impl core::ops::drop::Drop for slhdsa::sets::shake_128s::SigningKey}]
+    Source: 'src/sets.rs', lines 257:12-261:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119 -/
+@[reducible]
+def sets.shake_128s.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
+  sets.shake_128s.SigningKey := {
+  drop := sets.shake_128s.SigningKey.Insts.CoreOpsDropDrop.drop
+}
+
+/-- Trait implementation: [slhdsa::sets::shake_128s::{impl zeroize::ZeroizeOnDrop for slhdsa::sets::shake_128s::SigningKey}]
+    Source: 'src/sets.rs', lines 263:12-263:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119 -/
+@[reducible]
+def sets.shake_128s.SigningKey.Insts.ZeroizeZeroizeOnDrop :
+  zeroize.ZeroizeOnDrop sets.shake_128s.SigningKey := {
+}
+
+/-- [slhdsa::sets::shake_128s::params::PARAMS]
+    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_128s.params.PARAMS : params.Params := params.SHA2_128S
+
+/-- [slhdsa::sets::shake_128s::slh_keygen_internal]:
+    Source: 'src/sets.rs', lines 82:12-91:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+    Visibility: public -/
+def sets.shake_128s.slh_keygen_internal
+  (sk_seed : Array Std.U8 16#usize) (sk_prf : Array Std.U8 16#usize)
+  (pk_seed : Array Std.U8 16#usize) :
+  Result ((Array Std.U8 64#usize) × (Array Std.U8 32#usize))
+  := do
+  let sk := Array.repeat 64#usize 0#u8
+  let pk := Array.repeat 32#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
+  let (s1, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
+  let (s2, s3) ←
+    shake.slh.slh_keygen_internal sets.shake_128s.params.PARAMS sk_seed sk_prf
+      pk_seed s s1
+  let sk1 := to_slice_mut_back s2
+  let pk1 := to_slice_mut_back1 s3
+  ok (sk1, pk1)
 
 /-- [slhdsa::sets::shake_128s::slh_sign_internal]:
-    Source: 'src/sets.rs', lines 54:12-56:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 216:0-218:119
+    Source: 'src/sets.rs', lines 102:12-104:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
     Visibility: public -/
 def sets.shake_128s.slh_sign_internal
   (m : Slice Std.U8) (sk : Array Std.U8 64#usize)
@@ -7844,109 +9798,8 @@ def sets.shake_128s.slh_sign_internal
   let s ← lift (Array.to_slice sk)
   shake.slh.slh_sign_internal sets.shake_128s.params.PARAMS m s addrnd
 
-/-- [slhdsa::shake::ht::ht_verify]: loop body 0:
-    Source: 'src/shake/../ht.rs', lines 61:4-68:5
-    Visibility: public -/
-@[rust_loop_body]
-def shake.ht.ht_verify_loop.body
-  {N : Std.Usize} (p : params.Params) (sig : Slice Std.U8)
-  (seed : Array Std.U8 N) (xs : Std.Usize) (node : Array Std.U8 N)
-  (tree : Std.U64) (leaf : Std.U32) (j : Std.U32) :
-  Result (ControlFlow ((Array Std.U8 N) × Std.U64 × Std.U32 × Std.U32)
-    (Array Std.U8 N))
-  := do
-  if j < p.d
-  then
-    let a ← address.Adrs.new
-    let a1 ← address.Adrs.with_layer a j
-    let adrs ← address.Adrs.with_tree a1 tree
-    let i ← lift (UScalar.cast .Usize j)
-    let off ← i * xs
-    let i1 ← off + xs
-    let s ←
-      core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
-        Std.U8) sig { start := off, «end» := i1 }
-    let node1 ← shake.xmss.xmss_pk_from_sig p leaf s node seed adrs
-    let i2 ← 1#u64 <<< p.hp
-    let i3 ← i2 - 1#u64
-    let i4 ← lift (tree &&& i3)
-    let leaf1 ← lift (UScalar.cast .U32 i4)
-    let tree1 ← tree >>> p.hp
-    let j1 ← j + 1#u32
-    ok (cont (node1, tree1, leaf1, j1))
-  else ok (done node)
-
-/-- [slhdsa::shake::ht::ht_verify]: loop 0:
-    Source: 'src/shake/../ht.rs', lines 61:4-68:5
-    Visibility: public -/
-@[rust_loop]
-def shake.ht.ht_verify_loop
-  {N : Std.Usize} (p : params.Params) (sig : Slice Std.U8)
-  (seed : Array Std.U8 N) (xs : Std.Usize) (node : Array Std.U8 N)
-  (tree : Std.U64) (leaf : Std.U32) (j : Std.U32) :
-  Result (Array Std.U8 N)
-  := do
-  loop
-    (fun (node1, tree1, leaf1, j1) => shake.ht.ht_verify_loop.body p sig seed
-      xs node1 tree1 leaf1 j1)
-    (node, tree, leaf, j)
-
-/-- [slhdsa::shake::ht::ht_verify]:
-    Source: 'src/shake/../ht.rs', lines 47:0-70:1
-    Visibility: public -/
-def shake.ht.ht_verify
-  {N : Std.Usize} (p : params.Params) (m : Array Std.U8 N) (sig : Slice Std.U8)
-  (seed : Array Std.U8 N) (idx_tree : Std.U64) (idx_leaf : Std.U32)
-  (pk_root : Array Std.U8 N) :
-  Result Bool
-  := do
-  let xs ← params.Params.xmss_sig_bytes p
-  let node ← shake.ht.ht_verify_loop p sig seed xs m idx_tree idx_leaf 0#u32
-  core.array.equality.PartialEqArray.eq core.cmp.PartialEqU8 node pk_root
-
-/-- [slhdsa::shake::slh::slh_verify_internal]:
-    Source: 'src/shake/../slh.rs', lines 106:0-117:1
-    Visibility: public -/
-def shake.slh.slh_verify_internal
-  (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
-  (pk : Slice Std.U8) :
-  Result Bool
-  := do
-  let sig_bytes ← params.Params.sig_bytes p
-  let i := Slice.len sig
-  if i != sig_bytes
-  then ok false
-  else
-    let i1 ← params.Params.fors_sig_bytes p
-    let fors_end ← N + i1
-    let pk_seed ← util.block N pk 0#usize
-    let pk_root ← util.block N pk 1#usize
-    let r ← util.block N sig 0#usize
-    let digest ← shake.hash.h_msg p r pk_seed pk_root m
-    let s := alloc.vec.Vec.deref digest
-    let idx_tree ← shake.slh.digest_tree p s
-    let s1 := alloc.vec.Vec.deref digest
-    let idx_leaf ← shake.slh.digest_leaf p s1
-    let a ← address.Adrs.new
-    let a1 ← address.Adrs.with_tree a idx_tree
-    let a2 ← address.Adrs.with_type a1 address.FORS_TREE
-    let adrs ← address.Adrs.with_keypair a2 idx_leaf
-    let seed ← shake.hash.seed_ctx pk_seed
-    let s2 ←
-      core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
-        Std.U8) sig { start := N, «end» := fors_end }
-    let i2 ← params.Params.md_bytes p
-    let s3 ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)
-        digest { start := 0#usize, «end» := i2 }
-    let pk_fors ← shake.fors.fors_pk_from_sig p s2 s3 seed adrs
-    let s4 ←
-      core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
-        Std.U8) sig { start := fors_end, «end» := sig_bytes }
-    shake.ht.ht_verify p pk_fors s4 seed idx_tree idx_leaf pk_root
-
 /-- [slhdsa::sets::shake_128s::slh_verify_internal]:
-    Source: 'src/sets.rs', lines 59:12-61:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 216:0-218:119
+    Source: 'src/sets.rs', lines 110:12-112:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
     Visibility: public -/
 def sets.shake_128s.slh_verify_internal
   (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Array Std.U8 32#usize) :
@@ -7955,36 +9808,19 @@ def sets.shake_128s.slh_verify_internal
   let s ← lift (Array.to_slice pk)
   shake.slh.slh_verify_internal 16#usize sets.shake_128s.params.PARAMS m sig s
 
-/-- [slhdsa::shake::slh::with_context]:
-    Source: 'src/shake/../slh.rs', lines 120:0-127:1 -/
-def shake.slh.with_context
-  (m : Slice Std.U8) (ctx : Slice Std.U8) : Result (alloc.vec.Vec Std.U8) := do
-  let mp ← alloc.vec.Vec.push (alloc.vec.Vec.new Std.U8) 0#u8
-  let i := Slice.len ctx
-  let i1 ← lift (UScalar.cast .U8 i)
-  let mp1 ← alloc.vec.Vec.push mp i1
-  let mp2 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 mp1 ctx
-  alloc.vec.Vec.extend_from_slice core.clone.CloneU8 mp2 m
-
 /-- [slhdsa::shake::slh::slh_sign]:
-    Source: 'src/shake/../slh.rs', lines 131:0-149:1
+    Source: 'src/shake/mod.rs', lines 184:4-186:5
     Visibility: public -/
 def shake.slh.slh_sign
   {N : Std.Usize} (p : params.Params) (m : Slice Std.U8) (ctx : Slice Std.U8)
   (sk : Slice Std.U8) (addrnd : Array Std.U8 N) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
-  let i := Slice.len ctx
-  if i > 255#usize
-  then ok none
-  else
-    let mp ← shake.slh.with_context m ctx
-    let s := alloc.vec.Vec.deref mp
-    let v ← shake.slh.slh_sign_internal p s sk addrnd
-    ok (some v)
+  slh.slh_sign_with (family.Shake.Insts.SlhdsaFamilySlhInternalOps N) p m ctx
+    sk addrnd
 
 /-- [slhdsa::sets::shake_128s::slh_sign]:
-    Source: 'src/sets.rs', lines 65:12-67:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 216:0-218:119
+    Source: 'src/sets.rs', lines 117:12-119:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
     Visibility: public -/
 def sets.shake_128s.slh_sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 64#usize)
@@ -7994,29 +9830,8 @@ def sets.shake_128s.slh_sign
   let s ← lift (Array.to_slice sk)
   shake.slh.slh_sign sets.shake_128s.params.PARAMS m ctx s addrnd
 
-/-- [slhdsa::shake::slh::slh_verify]:
-    Source: 'src/shake/../slh.rs', lines 152:0-170:1
-    Visibility: public -/
-def shake.slh.slh_verify
-  (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
-  (ctx : Slice Std.U8) (pk : Slice Std.U8) :
-  Result Bool
-  := do
-  let i := Slice.len ctx
-  if i > 255#usize
-  then ok false
-  else
-    let i1 := Slice.len sig
-    let i2 ← params.Params.sig_bytes p
-    if i1 != i2
-    then ok false
-    else
-      let mp ← shake.slh.with_context m ctx
-      let s := alloc.vec.Vec.deref mp
-      shake.slh.slh_verify_internal N p s sig pk
-
 /-- [slhdsa::sets::shake_128s::slh_verify]:
-    Source: 'src/sets.rs', lines 70:12-72:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 216:0-218:119
+    Source: 'src/sets.rs', lines 123:12-125:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
     Visibility: public -/
 def sets.shake_128s.slh_verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -8027,7 +9842,7 @@ def sets.shake_128s.slh_verify
   shake.slh.slh_verify 16#usize sets.shake_128s.params.PARAMS m sig ctx s
 
 /-- [slhdsa::shake::api::keygen]:
-    Source: 'src/shake/../api.rs', lines 24:0-29:1
+    Source: 'src/shake/mod.rs', lines 206:4-211:5
     Visibility: public -/
 def shake.api.keygen
   (N : Std.Usize) (p : params.Params) (seeds : Slice Std.U8)
@@ -8040,7 +9855,7 @@ def shake.api.keygen
   shake.slh.slh_keygen_internal p sk_seed sk_prf pk_seed sk pk
 
 /-- [slhdsa::sets::shake_128s::keygen]:
-    Source: 'src/sets.rs', lines 85:12-87:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 216:0-218:119
+    Source: 'src/sets.rs', lines 138:12-140:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
     Visibility: public -/
 def sets.shake_128s.keygen
   (seeds : Array Std.U8 48#usize) (sk : Array Std.U8 64#usize)
@@ -8056,33 +9871,19 @@ def sets.shake_128s.keygen
   let pk1 := to_slice_mut_back1 s4
   ok (sk1, pk1)
 
-/-- [slhdsa::shake::api::public_key]:
-    Source: 'src/shake/../api.rs', lines 34:0-36:1
-    Visibility: public -/
-def shake.api.public_key
-  (N : Std.Usize) (sk : Slice Std.U8) (pk : Slice Std.U8) :
-  Result (Slice Std.U8)
-  := do
-  let i ← 2#usize * N
-  let i1 ← 4#usize * N
-  let s ←
-    core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
-      Std.U8) sk { start := i, «end» := i1 }
-  core.slice.Slice.copy_from_slice core.marker.CopyU8 pk s
-
 /-- [slhdsa::sets::shake_128s::public_key]:
-    Source: 'src/sets.rs', lines 91:12-95:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 216:0-218:119
+    Source: 'src/sets.rs', lines 145:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
     Visibility: public -/
 def sets.shake_128s.public_key
   (sk : Array Std.U8 64#usize) : Result (Array Std.U8 32#usize) := do
   let pk := Array.repeat 32#usize 0#u8
   let s ← lift (Array.to_slice sk)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let s2 ← shake.api.public_key 16#usize s s1
+  let s2 ← api.public_key 16#usize s s1
   ok (to_slice_mut_back s2)
 
 /-- [slhdsa::shake::api::sign]:
-    Source: 'src/shake/../api.rs', lines 40:0-42:1
+    Source: 'src/shake/mod.rs', lines 215:4-217:5
     Visibility: public -/
 def shake.api.sign
   {N : Std.Usize} (p : params.Params) (m : Slice Std.U8) (ctx : Slice Std.U8)
@@ -8092,7 +9893,7 @@ def shake.api.sign
   shake.slh.slh_sign p m ctx sk addrnd
 
 /-- [slhdsa::sets::shake_128s::sign]:
-    Source: 'src/sets.rs', lines 98:12-100:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 216:0-218:119
+    Source: 'src/sets.rs', lines 153:12-155:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
     Visibility: public -/
 def sets.shake_128s.sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 64#usize)
@@ -8103,7 +9904,7 @@ def sets.shake_128s.sign
   shake.api.sign sets.shake_128s.params.PARAMS m ctx s addrnd
 
 /-- [slhdsa::shake::api::sign_deterministic]:
-    Source: 'src/shake/../api.rs', lines 46:0-49:1
+    Source: 'src/shake/mod.rs', lines 221:4-224:5
     Visibility: public -/
 def shake.api.sign_deterministic
   (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (ctx : Slice Std.U8)
@@ -8114,7 +9915,7 @@ def shake.api.sign_deterministic
   shake.slh.slh_sign p m ctx sk pk_seed
 
 /-- [slhdsa::sets::shake_128s::sign_deterministic]:
-    Source: 'src/sets.rs', lines 103:12-105:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 216:0-218:119
+    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
     Visibility: public -/
 def sets.shake_128s.sign_deterministic
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 64#usize) :
@@ -8124,7 +9925,7 @@ def sets.shake_128s.sign_deterministic
   shake.api.sign_deterministic 16#usize sets.shake_128s.params.PARAMS m ctx s
 
 /-- [slhdsa::shake::api::verify]:
-    Source: 'src/shake/../api.rs', lines 52:0-54:1
+    Source: 'src/shake/mod.rs', lines 228:4-230:5
     Visibility: public -/
 def shake.api.verify
   (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
@@ -8134,7 +9935,7 @@ def shake.api.verify
   shake.slh.slh_verify N p m sig ctx pk
 
 /-- [slhdsa::sets::shake_128s::verify]:
-    Source: 'src/sets.rs', lines 108:12-110:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 216:0-218:119
+    Source: 'src/sets.rs', lines 165:12-167:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
     Visibility: public -/
 def sets.shake_128s.verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -8145,7 +9946,7 @@ def sets.shake_128s.verify
   shake.api.verify 16#usize sets.shake_128s.params.PARAMS m sig ctx s
 
 /-- [slhdsa::sets::shake_128s::secret_key_from]:
-    Source: 'src/sets.rs', lines 121:12-128:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 216:0-218:119
+    Source: 'src/sets.rs', lines 179:12-186:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
     Visibility: public -/
 def sets.shake_128s.secret_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 64#usize)) := do
@@ -8158,7 +9959,7 @@ def sets.shake_128s.secret_key_from
   else ok none
 
 /-- [slhdsa::sets::shake_128s::public_key_from]:
-    Source: 'src/sets.rs', lines 132:12-139:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 216:0-218:119
+    Source: 'src/sets.rs', lines 191:12-198:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
     Visibility: public -/
 def sets.shake_128s.public_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 32#usize)) := do
@@ -8171,13 +9972,13 @@ def sets.shake_128s.public_key_from
   else ok none
 
 /-- [slhdsa::sets::shake_128s::signature_len_ok]:
-    Source: 'src/sets.rs', lines 142:12-144:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 216:0-218:119
+    Source: 'src/sets.rs', lines 202:12-204:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
     Visibility: public -/
 def sets.shake_128s.signature_len_ok (bytes : Slice Std.U8) : Result Bool := do
   encoding.signature_len_ok sets.shake_128s.params.PARAMS bytes
 
 /-- [slhdsa::sets::shake_128s::secret_keys_equal]:
-    Source: 'src/sets.rs', lines 147:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 216:0-218:119
+    Source: 'src/sets.rs', lines 208:12-210:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
     Visibility: public -/
 def sets.shake_128s.secret_keys_equal
   (a : Array Std.U8 64#usize) (b : Array Std.U8 64#usize) : Result Bool := do
@@ -8186,7 +9987,7 @@ def sets.shake_128s.secret_keys_equal
   encoding.secret_keys_equal s s1
 
 /-- [slhdsa::sets::shake_128s::PKCS8_PREFIX]
-    Source: 'src/sets.rs', lines 113:12-113:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 216:0-218:119
+    Source: 'src/sets.rs', lines 170:12-170:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_128s.PKCS8_PREFIX : Array Std.U8 20#usize :=
@@ -8196,7 +9997,7 @@ def sets.shake_128s.PKCS8_PREFIX : Array Std.U8 20#usize :=
     ]
 
 /-- [slhdsa::sets::shake_128s::pkcs8_encode]:
-    Source: 'src/sets.rs', lines 152:12-154:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 216:0-218:119
+    Source: 'src/sets.rs', lines 213:12-215:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
     Visibility: public -/
 def sets.shake_128s.pkcs8_encode
   (sk : Array Std.U8 64#usize) (out : Array Std.U8 84#usize) :
@@ -8209,7 +10010,7 @@ def sets.shake_128s.pkcs8_encode
   ok (to_slice_mut_back s3)
 
 /-- [slhdsa::sets::shake_128s::pkcs8_decode]:
-    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 216:0-218:119
+    Source: 'src/sets.rs', lines 221:12-223:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
     Visibility: public -/
 def sets.shake_128s.pkcs8_decode
   (der : Slice Std.U8) (sk : Array Std.U8 64#usize) :
@@ -8222,7 +10023,7 @@ def sets.shake_128s.pkcs8_decode
   ok (b, sk1)
 
 /-- [slhdsa::sets::shake_128s::SPKI_PREFIX]
-    Source: 'src/sets.rs', lines 115:12-115:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 216:0-218:119
+    Source: 'src/sets.rs', lines 172:12-172:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_128s.SPKI_PREFIX : Array Std.U8 18#usize :=
@@ -8232,7 +10033,7 @@ def sets.shake_128s.SPKI_PREFIX : Array Std.U8 18#usize :=
     ]
 
 /-- [slhdsa::sets::shake_128s::spki_encode]:
-    Source: 'src/sets.rs', lines 164:12-168:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 216:0-218:119
+    Source: 'src/sets.rs', lines 227:12-231:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
     Visibility: public -/
 def sets.shake_128s.spki_encode
   (pk : Array Std.U8 32#usize) : Result (Array Std.U8 50#usize) := do
@@ -8244,7 +10045,7 @@ def sets.shake_128s.spki_encode
   ok (to_slice_mut_back s3)
 
 /-- [slhdsa::sets::shake_128s::spki_decode]:
-    Source: 'src/sets.rs', lines 172:12-179:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 216:0-218:119
+    Source: 'src/sets.rs', lines 236:12-243:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
     Visibility: public -/
 def sets.shake_128s.spki_decode
   (der : Slice Std.U8) : Result (Option (Array Std.U8 32#usize)) := do
@@ -8257,35 +10058,147 @@ def sets.shake_128s.spki_decode
        ok (some pk1)
   else ok none
 
+/-- [slhdsa::sets::shake_128s::{slhdsa::sets::shake_128s::SigningKey}::generate]:
+    Source: 'src/sets.rs', lines 274:16-279:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+    Visibility: public -/
+def sets.shake_128s.SigningKey.generate
+  (seeds : Array Std.U8 48#usize) :
+  Result (sets.shake_128s.SigningKey × sets.shake_128s.VerifyingKey)
+  := do
+  let a := Array.repeat 64#usize 0#u8
+  let pk := Array.repeat 32#usize 0#u8
+  let (a1, pk1) ← sets.shake_128s.keygen seeds a pk
+  ok ({ bytes := a1 }, { bytes := pk1 })
+
+/-- [slhdsa::shake::adapter::signing_key_from_checked]:
+    Source: 'src/shake/mod.rs', lines 311:4-318:5
+    Visibility: public -/
+def shake.adapter.signing_key_from_checked
+  (N : Std.Usize) (p : params.Params) (bytes : Slice Std.U8)
+  (sk : Slice Std.U8) (pk : Slice Std.U8) :
+  Result (Bool × (Slice Std.U8) × (Slice Std.U8))
+  := do
+  adapter.signing_key_from_checked_with
+    (family.Shake.Insts.SlhdsaFamilySlhInternalOps N) p bytes sk pk
+
+/-- [slhdsa::sets::shake_128s::{slhdsa::sets::shake_128s::SigningKey}::from_bytes]:
+    Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+    Visibility: public -/
+def sets.shake_128s.SigningKey.from_bytes
+  (bytes : Slice Std.U8) : Result (Option sets.shake_128s.SigningKey) := do
+  let a := Array.repeat 64#usize 0#u8
+  let pk := Array.repeat 32#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
+  let (s1, _) ← lift (Array.to_slice_mut pk)
+  let (b, s2, _) ←
+    shake.adapter.signing_key_from_checked 16#usize
+      sets.shake_128s.params.PARAMS bytes s s1
+  if b
+  then let a1 := to_slice_mut_back s2
+       ok (some { bytes := a1 })
+  else ok none
+
+/-- [slhdsa::sets::shake_128s::{slhdsa::sets::shake_128s::SigningKey}::as_bytes]:
+    Source: 'src/sets.rs', lines 297:16-299:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+    Visibility: public -/
+def sets.shake_128s.SigningKey.as_bytes
+  (self : sets.shake_128s.SigningKey) : Result (Array Std.U8 64#usize) := do
+  ok self.bytes
+
+/-- [slhdsa::sets::shake_128s::{slhdsa::sets::shake_128s::SigningKey}::verifying_key]:
+    Source: 'src/sets.rs', lines 303:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+    Visibility: public -/
+def sets.shake_128s.SigningKey.verifying_key
+  (self : sets.shake_128s.SigningKey) :
+  Result sets.shake_128s.VerifyingKey
+  := do
+  let a ← sets.shake_128s.public_key self.bytes
+  ok { bytes := a }
+
+/-- [slhdsa::sets::shake_128s::{slhdsa::sets::shake_128s::SigningKey}::ct_eq]:
+    Source: 'src/sets.rs', lines 309:16-311:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+    Visibility: public -/
+def sets.shake_128s.SigningKey.ct_eq
+  (self : sets.shake_128s.SigningKey) (other : sets.shake_128s.SigningKey) :
+  Result Bool
+  := do
+  sets.shake_128s.secret_keys_equal self.bytes other.bytes
+
+/-- [slhdsa::sets::shake_128s::{slhdsa::sets::shake_128s::SigningKey}::sign]:
+    Source: 'src/sets.rs', lines 316:16-318:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+    Visibility: public -/
+def sets.shake_128s.SigningKey.sign
+  (self : sets.shake_128s.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8)
+  (addrnd : Array Std.U8 16#usize) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  sets.shake_128s.sign m ctx self.bytes addrnd
+
+/-- [slhdsa::sets::shake_128s::{slhdsa::sets::shake_128s::SigningKey}::sign_deterministic]:
+    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+    Visibility: public -/
+def sets.shake_128s.SigningKey.sign_deterministic
+  (self : sets.shake_128s.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  sets.shake_128s.sign_deterministic m ctx self.bytes
+
+/-- [slhdsa::sets::shake_128s::{slhdsa::sets::shake_128s::VerifyingKey}::from_bytes]:
+    Source: 'src/sets.rs', lines 331:16-336:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+    Visibility: public -/
+def sets.shake_128s.VerifyingKey.from_bytes
+  (bytes : Slice Std.U8) : Result (Option sets.shake_128s.VerifyingKey) := do
+  let o ← sets.shake_128s.public_key_from bytes
+  match o with
+  | none => ok none
+  | some pk => ok (some { bytes := pk })
+
+/-- [slhdsa::sets::shake_128s::{slhdsa::sets::shake_128s::VerifyingKey}::as_bytes]:
+    Source: 'src/sets.rs', lines 340:16-342:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+    Visibility: public -/
+def sets.shake_128s.VerifyingKey.as_bytes
+  (self : sets.shake_128s.VerifyingKey) : Result (Array Std.U8 32#usize) := do
+  ok self.bytes
+
+/-- [slhdsa::sets::shake_128s::{slhdsa::sets::shake_128s::VerifyingKey}::verify]:
+    Source: 'src/sets.rs', lines 347:16-349:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+    Visibility: public -/
+def sets.shake_128s.VerifyingKey.verify
+  (self : sets.shake_128s.VerifyingKey) (m : Slice Std.U8) (sig : Slice Std.U8)
+  (ctx : Slice Std.U8) :
+  Result Bool
+  := do
+  sets.shake_128s.verify m sig ctx self.bytes
+
 /-- [slhdsa::sets::shake_128s::params::N]
-    Source: 'src/sets.rs', lines 22:16-22:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 216:0-218:119
+    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_128s.params.N : Std.Usize := 16#usize
 
 /-- [slhdsa::sets::shake_128s::params::SK_BYTES]
-    Source: 'src/sets.rs', lines 24:16-24:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 216:0-218:119
+    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_128s.params.SK_BYTES : Result Std.Usize :=
   4#usize * sets.shake_128s.params.N
 
 /-- [slhdsa::sets::shake_128s::params::PK_BYTES]
-    Source: 'src/sets.rs', lines 23:16-23:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 216:0-218:119
+    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_128s.params.PK_BYTES : Result Std.Usize :=
   2#usize * sets.shake_128s.params.N
 
 /-- [slhdsa::sets::shake_128s::params::SEED_BYTES]
-    Source: 'src/sets.rs', lines 26:16-26:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 216:0-218:119
+    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_128s.params.SEED_BYTES : Result Std.Usize :=
   3#usize * sets.shake_128s.params.N
 
 /-- [slhdsa::sets::shake_128s::params::SIG_BYTES]
-    Source: 'src/sets.rs', lines 27:16-29:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 216:0-218:119
+    Source: 'src/sets.rs', lines 66:16-68:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_128s.params.SIG_BYTES : Result Std.Usize := do
@@ -8304,7 +10217,7 @@ def sets.shake_128s.params.SIG_BYTES : Result Std.Usize := do
   i4 + i11
 
 /-- [slhdsa::sets::shake_128s::params::PKCS8_BYTES]
-    Source: 'src/sets.rs', lines 32:16-32:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 216:0-218:119
+    Source: 'src/sets.rs', lines 71:16-71:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_128s.params.PKCS8_BYTES : Result Std.Usize := do
@@ -8314,7 +10227,7 @@ def sets.shake_128s.params.PKCS8_BYTES : Result Std.Usize := do
   i + i1
 
 /-- [slhdsa::sets::shake_128s::params::SPKI_BYTES]
-    Source: 'src/sets.rs', lines 33:16-33:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 216:0-218:119
+    Source: 'src/sets.rs', lines 72:16-72:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_128s.params.SPKI_BYTES : Result Std.Usize := do
@@ -8323,14 +10236,39 @@ def sets.shake_128s.params.SPKI_BYTES : Result Std.Usize := do
   let i1 ← sets.shake_128s.params.PK_BYTES
   i + i1
 
+/-- [slhdsa::sets::shake_128f::{impl core::ops::drop::Drop for slhdsa::sets::shake_128f::SigningKey}::drop]:
+    Source: 'src/sets.rs', lines 258:16-260:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+    Visibility: public -/
+def sets.shake_128f.SigningKey.Insts.CoreOpsDropDrop.drop
+  (self : sets.shake_128f.SigningKey) : Result sets.shake_128f.SigningKey := do
+  let a ←
+    Array.Insts.ZeroizeZeroize.zeroize (zeroize.Zeroize.Blanket
+      U8.Insts.ZeroizeDefaultIsZeroes) self.bytes
+  ok { bytes := a }
+
+/-- Trait implementation: [slhdsa::sets::shake_128f::{impl core::ops::drop::Drop for slhdsa::sets::shake_128f::SigningKey}]
+    Source: 'src/sets.rs', lines 257:12-261:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119 -/
+@[reducible]
+def sets.shake_128f.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
+  sets.shake_128f.SigningKey := {
+  drop := sets.shake_128f.SigningKey.Insts.CoreOpsDropDrop.drop
+}
+
+/-- Trait implementation: [slhdsa::sets::shake_128f::{impl zeroize::ZeroizeOnDrop for slhdsa::sets::shake_128f::SigningKey}]
+    Source: 'src/sets.rs', lines 263:12-263:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119 -/
+@[reducible]
+def sets.shake_128f.SigningKey.Insts.ZeroizeZeroizeOnDrop :
+  zeroize.ZeroizeOnDrop sets.shake_128f.SigningKey := {
+}
+
 /-- [slhdsa::sets::shake_128f::params::PARAMS]
-    Source: 'src/sets.rs', lines 20:16-20:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 219:0-221:119
+    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_128f.params.PARAMS : params.Params := params.SHA2_128F
 
 /-- [slhdsa::sets::shake_128f::slh_keygen_internal]:
-    Source: 'src/sets.rs', lines 40:12-49:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 219:0-221:119
+    Source: 'src/sets.rs', lines 82:12-91:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
     Visibility: public -/
 def sets.shake_128f.slh_keygen_internal
   (sk_seed : Array Std.U8 16#usize) (sk_prf : Array Std.U8 16#usize)
@@ -8349,7 +10287,7 @@ def sets.shake_128f.slh_keygen_internal
   ok (sk1, pk1)
 
 /-- [slhdsa::sets::shake_128f::slh_sign_internal]:
-    Source: 'src/sets.rs', lines 54:12-56:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 219:0-221:119
+    Source: 'src/sets.rs', lines 102:12-104:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
     Visibility: public -/
 def sets.shake_128f.slh_sign_internal
   (m : Slice Std.U8) (sk : Array Std.U8 64#usize)
@@ -8360,7 +10298,7 @@ def sets.shake_128f.slh_sign_internal
   shake.slh.slh_sign_internal sets.shake_128f.params.PARAMS m s addrnd
 
 /-- [slhdsa::sets::shake_128f::slh_verify_internal]:
-    Source: 'src/sets.rs', lines 59:12-61:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 219:0-221:119
+    Source: 'src/sets.rs', lines 110:12-112:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
     Visibility: public -/
 def sets.shake_128f.slh_verify_internal
   (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Array Std.U8 32#usize) :
@@ -8370,7 +10308,7 @@ def sets.shake_128f.slh_verify_internal
   shake.slh.slh_verify_internal 16#usize sets.shake_128f.params.PARAMS m sig s
 
 /-- [slhdsa::sets::shake_128f::slh_sign]:
-    Source: 'src/sets.rs', lines 65:12-67:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 219:0-221:119
+    Source: 'src/sets.rs', lines 117:12-119:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
     Visibility: public -/
 def sets.shake_128f.slh_sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 64#usize)
@@ -8381,7 +10319,7 @@ def sets.shake_128f.slh_sign
   shake.slh.slh_sign sets.shake_128f.params.PARAMS m ctx s addrnd
 
 /-- [slhdsa::sets::shake_128f::slh_verify]:
-    Source: 'src/sets.rs', lines 70:12-72:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 219:0-221:119
+    Source: 'src/sets.rs', lines 123:12-125:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
     Visibility: public -/
 def sets.shake_128f.slh_verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -8392,7 +10330,7 @@ def sets.shake_128f.slh_verify
   shake.slh.slh_verify 16#usize sets.shake_128f.params.PARAMS m sig ctx s
 
 /-- [slhdsa::sets::shake_128f::keygen]:
-    Source: 'src/sets.rs', lines 85:12-87:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 219:0-221:119
+    Source: 'src/sets.rs', lines 138:12-140:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
     Visibility: public -/
 def sets.shake_128f.keygen
   (seeds : Array Std.U8 48#usize) (sk : Array Std.U8 64#usize)
@@ -8409,18 +10347,18 @@ def sets.shake_128f.keygen
   ok (sk1, pk1)
 
 /-- [slhdsa::sets::shake_128f::public_key]:
-    Source: 'src/sets.rs', lines 91:12-95:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 219:0-221:119
+    Source: 'src/sets.rs', lines 145:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
     Visibility: public -/
 def sets.shake_128f.public_key
   (sk : Array Std.U8 64#usize) : Result (Array Std.U8 32#usize) := do
   let pk := Array.repeat 32#usize 0#u8
   let s ← lift (Array.to_slice sk)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let s2 ← shake.api.public_key 16#usize s s1
+  let s2 ← api.public_key 16#usize s s1
   ok (to_slice_mut_back s2)
 
 /-- [slhdsa::sets::shake_128f::sign]:
-    Source: 'src/sets.rs', lines 98:12-100:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 219:0-221:119
+    Source: 'src/sets.rs', lines 153:12-155:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
     Visibility: public -/
 def sets.shake_128f.sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 64#usize)
@@ -8431,7 +10369,7 @@ def sets.shake_128f.sign
   shake.api.sign sets.shake_128f.params.PARAMS m ctx s addrnd
 
 /-- [slhdsa::sets::shake_128f::sign_deterministic]:
-    Source: 'src/sets.rs', lines 103:12-105:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 219:0-221:119
+    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
     Visibility: public -/
 def sets.shake_128f.sign_deterministic
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 64#usize) :
@@ -8441,7 +10379,7 @@ def sets.shake_128f.sign_deterministic
   shake.api.sign_deterministic 16#usize sets.shake_128f.params.PARAMS m ctx s
 
 /-- [slhdsa::sets::shake_128f::verify]:
-    Source: 'src/sets.rs', lines 108:12-110:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 219:0-221:119
+    Source: 'src/sets.rs', lines 165:12-167:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
     Visibility: public -/
 def sets.shake_128f.verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -8452,7 +10390,7 @@ def sets.shake_128f.verify
   shake.api.verify 16#usize sets.shake_128f.params.PARAMS m sig ctx s
 
 /-- [slhdsa::sets::shake_128f::secret_key_from]:
-    Source: 'src/sets.rs', lines 121:12-128:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 219:0-221:119
+    Source: 'src/sets.rs', lines 179:12-186:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
     Visibility: public -/
 def sets.shake_128f.secret_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 64#usize)) := do
@@ -8465,7 +10403,7 @@ def sets.shake_128f.secret_key_from
   else ok none
 
 /-- [slhdsa::sets::shake_128f::public_key_from]:
-    Source: 'src/sets.rs', lines 132:12-139:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 219:0-221:119
+    Source: 'src/sets.rs', lines 191:12-198:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
     Visibility: public -/
 def sets.shake_128f.public_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 32#usize)) := do
@@ -8478,13 +10416,13 @@ def sets.shake_128f.public_key_from
   else ok none
 
 /-- [slhdsa::sets::shake_128f::signature_len_ok]:
-    Source: 'src/sets.rs', lines 142:12-144:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 219:0-221:119
+    Source: 'src/sets.rs', lines 202:12-204:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
     Visibility: public -/
 def sets.shake_128f.signature_len_ok (bytes : Slice Std.U8) : Result Bool := do
   encoding.signature_len_ok sets.shake_128f.params.PARAMS bytes
 
 /-- [slhdsa::sets::shake_128f::secret_keys_equal]:
-    Source: 'src/sets.rs', lines 147:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 219:0-221:119
+    Source: 'src/sets.rs', lines 208:12-210:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
     Visibility: public -/
 def sets.shake_128f.secret_keys_equal
   (a : Array Std.U8 64#usize) (b : Array Std.U8 64#usize) : Result Bool := do
@@ -8493,7 +10431,7 @@ def sets.shake_128f.secret_keys_equal
   encoding.secret_keys_equal s s1
 
 /-- [slhdsa::sets::shake_128f::PKCS8_PREFIX]
-    Source: 'src/sets.rs', lines 113:12-113:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 219:0-221:119
+    Source: 'src/sets.rs', lines 170:12-170:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_128f.PKCS8_PREFIX : Array Std.U8 20#usize :=
@@ -8503,7 +10441,7 @@ def sets.shake_128f.PKCS8_PREFIX : Array Std.U8 20#usize :=
     ]
 
 /-- [slhdsa::sets::shake_128f::pkcs8_encode]:
-    Source: 'src/sets.rs', lines 152:12-154:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 219:0-221:119
+    Source: 'src/sets.rs', lines 213:12-215:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
     Visibility: public -/
 def sets.shake_128f.pkcs8_encode
   (sk : Array Std.U8 64#usize) (out : Array Std.U8 84#usize) :
@@ -8516,7 +10454,7 @@ def sets.shake_128f.pkcs8_encode
   ok (to_slice_mut_back s3)
 
 /-- [slhdsa::sets::shake_128f::pkcs8_decode]:
-    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 219:0-221:119
+    Source: 'src/sets.rs', lines 221:12-223:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
     Visibility: public -/
 def sets.shake_128f.pkcs8_decode
   (der : Slice Std.U8) (sk : Array Std.U8 64#usize) :
@@ -8529,7 +10467,7 @@ def sets.shake_128f.pkcs8_decode
   ok (b, sk1)
 
 /-- [slhdsa::sets::shake_128f::SPKI_PREFIX]
-    Source: 'src/sets.rs', lines 115:12-115:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 219:0-221:119
+    Source: 'src/sets.rs', lines 172:12-172:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_128f.SPKI_PREFIX : Array Std.U8 18#usize :=
@@ -8539,7 +10477,7 @@ def sets.shake_128f.SPKI_PREFIX : Array Std.U8 18#usize :=
     ]
 
 /-- [slhdsa::sets::shake_128f::spki_encode]:
-    Source: 'src/sets.rs', lines 164:12-168:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 219:0-221:119
+    Source: 'src/sets.rs', lines 227:12-231:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
     Visibility: public -/
 def sets.shake_128f.spki_encode
   (pk : Array Std.U8 32#usize) : Result (Array Std.U8 50#usize) := do
@@ -8551,7 +10489,7 @@ def sets.shake_128f.spki_encode
   ok (to_slice_mut_back s3)
 
 /-- [slhdsa::sets::shake_128f::spki_decode]:
-    Source: 'src/sets.rs', lines 172:12-179:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 219:0-221:119
+    Source: 'src/sets.rs', lines 236:12-243:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
     Visibility: public -/
 def sets.shake_128f.spki_decode
   (der : Slice Std.U8) : Result (Option (Array Std.U8 32#usize)) := do
@@ -8564,35 +10502,136 @@ def sets.shake_128f.spki_decode
        ok (some pk1)
   else ok none
 
+/-- [slhdsa::sets::shake_128f::{slhdsa::sets::shake_128f::SigningKey}::generate]:
+    Source: 'src/sets.rs', lines 274:16-279:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+    Visibility: public -/
+def sets.shake_128f.SigningKey.generate
+  (seeds : Array Std.U8 48#usize) :
+  Result (sets.shake_128f.SigningKey × sets.shake_128f.VerifyingKey)
+  := do
+  let a := Array.repeat 64#usize 0#u8
+  let pk := Array.repeat 32#usize 0#u8
+  let (a1, pk1) ← sets.shake_128f.keygen seeds a pk
+  ok ({ bytes := a1 }, { bytes := pk1 })
+
+/-- [slhdsa::sets::shake_128f::{slhdsa::sets::shake_128f::SigningKey}::from_bytes]:
+    Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+    Visibility: public -/
+def sets.shake_128f.SigningKey.from_bytes
+  (bytes : Slice Std.U8) : Result (Option sets.shake_128f.SigningKey) := do
+  let a := Array.repeat 64#usize 0#u8
+  let pk := Array.repeat 32#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
+  let (s1, _) ← lift (Array.to_slice_mut pk)
+  let (b, s2, _) ←
+    shake.adapter.signing_key_from_checked 16#usize
+      sets.shake_128f.params.PARAMS bytes s s1
+  if b
+  then let a1 := to_slice_mut_back s2
+       ok (some { bytes := a1 })
+  else ok none
+
+/-- [slhdsa::sets::shake_128f::{slhdsa::sets::shake_128f::SigningKey}::as_bytes]:
+    Source: 'src/sets.rs', lines 297:16-299:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+    Visibility: public -/
+def sets.shake_128f.SigningKey.as_bytes
+  (self : sets.shake_128f.SigningKey) : Result (Array Std.U8 64#usize) := do
+  ok self.bytes
+
+/-- [slhdsa::sets::shake_128f::{slhdsa::sets::shake_128f::SigningKey}::verifying_key]:
+    Source: 'src/sets.rs', lines 303:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+    Visibility: public -/
+def sets.shake_128f.SigningKey.verifying_key
+  (self : sets.shake_128f.SigningKey) :
+  Result sets.shake_128f.VerifyingKey
+  := do
+  let a ← sets.shake_128f.public_key self.bytes
+  ok { bytes := a }
+
+/-- [slhdsa::sets::shake_128f::{slhdsa::sets::shake_128f::SigningKey}::ct_eq]:
+    Source: 'src/sets.rs', lines 309:16-311:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+    Visibility: public -/
+def sets.shake_128f.SigningKey.ct_eq
+  (self : sets.shake_128f.SigningKey) (other : sets.shake_128f.SigningKey) :
+  Result Bool
+  := do
+  sets.shake_128f.secret_keys_equal self.bytes other.bytes
+
+/-- [slhdsa::sets::shake_128f::{slhdsa::sets::shake_128f::SigningKey}::sign]:
+    Source: 'src/sets.rs', lines 316:16-318:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+    Visibility: public -/
+def sets.shake_128f.SigningKey.sign
+  (self : sets.shake_128f.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8)
+  (addrnd : Array Std.U8 16#usize) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  sets.shake_128f.sign m ctx self.bytes addrnd
+
+/-- [slhdsa::sets::shake_128f::{slhdsa::sets::shake_128f::SigningKey}::sign_deterministic]:
+    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+    Visibility: public -/
+def sets.shake_128f.SigningKey.sign_deterministic
+  (self : sets.shake_128f.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  sets.shake_128f.sign_deterministic m ctx self.bytes
+
+/-- [slhdsa::sets::shake_128f::{slhdsa::sets::shake_128f::VerifyingKey}::from_bytes]:
+    Source: 'src/sets.rs', lines 331:16-336:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+    Visibility: public -/
+def sets.shake_128f.VerifyingKey.from_bytes
+  (bytes : Slice Std.U8) : Result (Option sets.shake_128f.VerifyingKey) := do
+  let o ← sets.shake_128f.public_key_from bytes
+  match o with
+  | none => ok none
+  | some pk => ok (some { bytes := pk })
+
+/-- [slhdsa::sets::shake_128f::{slhdsa::sets::shake_128f::VerifyingKey}::as_bytes]:
+    Source: 'src/sets.rs', lines 340:16-342:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+    Visibility: public -/
+def sets.shake_128f.VerifyingKey.as_bytes
+  (self : sets.shake_128f.VerifyingKey) : Result (Array Std.U8 32#usize) := do
+  ok self.bytes
+
+/-- [slhdsa::sets::shake_128f::{slhdsa::sets::shake_128f::VerifyingKey}::verify]:
+    Source: 'src/sets.rs', lines 347:16-349:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+    Visibility: public -/
+def sets.shake_128f.VerifyingKey.verify
+  (self : sets.shake_128f.VerifyingKey) (m : Slice Std.U8) (sig : Slice Std.U8)
+  (ctx : Slice Std.U8) :
+  Result Bool
+  := do
+  sets.shake_128f.verify m sig ctx self.bytes
+
 /-- [slhdsa::sets::shake_128f::params::N]
-    Source: 'src/sets.rs', lines 22:16-22:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 219:0-221:119
+    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_128f.params.N : Std.Usize := 16#usize
 
 /-- [slhdsa::sets::shake_128f::params::SK_BYTES]
-    Source: 'src/sets.rs', lines 24:16-24:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 219:0-221:119
+    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_128f.params.SK_BYTES : Result Std.Usize :=
   4#usize * sets.shake_128f.params.N
 
 /-- [slhdsa::sets::shake_128f::params::PK_BYTES]
-    Source: 'src/sets.rs', lines 23:16-23:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 219:0-221:119
+    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_128f.params.PK_BYTES : Result Std.Usize :=
   2#usize * sets.shake_128f.params.N
 
 /-- [slhdsa::sets::shake_128f::params::SEED_BYTES]
-    Source: 'src/sets.rs', lines 26:16-26:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 219:0-221:119
+    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_128f.params.SEED_BYTES : Result Std.Usize :=
   3#usize * sets.shake_128f.params.N
 
 /-- [slhdsa::sets::shake_128f::params::SIG_BYTES]
-    Source: 'src/sets.rs', lines 27:16-29:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 219:0-221:119
+    Source: 'src/sets.rs', lines 66:16-68:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_128f.params.SIG_BYTES : Result Std.Usize := do
@@ -8611,7 +10650,7 @@ def sets.shake_128f.params.SIG_BYTES : Result Std.Usize := do
   i4 + i11
 
 /-- [slhdsa::sets::shake_128f::params::PKCS8_BYTES]
-    Source: 'src/sets.rs', lines 32:16-32:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 219:0-221:119
+    Source: 'src/sets.rs', lines 71:16-71:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_128f.params.PKCS8_BYTES : Result Std.Usize := do
@@ -8621,7 +10660,7 @@ def sets.shake_128f.params.PKCS8_BYTES : Result Std.Usize := do
   i + i1
 
 /-- [slhdsa::sets::shake_128f::params::SPKI_BYTES]
-    Source: 'src/sets.rs', lines 33:16-33:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 219:0-221:119
+    Source: 'src/sets.rs', lines 72:16-72:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_128f.params.SPKI_BYTES : Result Std.Usize := do
@@ -8630,14 +10669,39 @@ def sets.shake_128f.params.SPKI_BYTES : Result Std.Usize := do
   let i1 ← sets.shake_128f.params.PK_BYTES
   i + i1
 
+/-- [slhdsa::sets::shake_192s::{impl core::ops::drop::Drop for slhdsa::sets::shake_192s::SigningKey}::drop]:
+    Source: 'src/sets.rs', lines 258:16-260:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+    Visibility: public -/
+def sets.shake_192s.SigningKey.Insts.CoreOpsDropDrop.drop
+  (self : sets.shake_192s.SigningKey) : Result sets.shake_192s.SigningKey := do
+  let a ←
+    Array.Insts.ZeroizeZeroize.zeroize (zeroize.Zeroize.Blanket
+      U8.Insts.ZeroizeDefaultIsZeroes) self.bytes
+  ok { bytes := a }
+
+/-- Trait implementation: [slhdsa::sets::shake_192s::{impl core::ops::drop::Drop for slhdsa::sets::shake_192s::SigningKey}]
+    Source: 'src/sets.rs', lines 257:12-261:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119 -/
+@[reducible]
+def sets.shake_192s.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
+  sets.shake_192s.SigningKey := {
+  drop := sets.shake_192s.SigningKey.Insts.CoreOpsDropDrop.drop
+}
+
+/-- Trait implementation: [slhdsa::sets::shake_192s::{impl zeroize::ZeroizeOnDrop for slhdsa::sets::shake_192s::SigningKey}]
+    Source: 'src/sets.rs', lines 263:12-263:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119 -/
+@[reducible]
+def sets.shake_192s.SigningKey.Insts.ZeroizeZeroizeOnDrop :
+  zeroize.ZeroizeOnDrop sets.shake_192s.SigningKey := {
+}
+
 /-- [slhdsa::sets::shake_192s::params::PARAMS]
-    Source: 'src/sets.rs', lines 20:16-20:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 222:0-224:119
+    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_192s.params.PARAMS : params.Params := params.SHA2_192S
 
 /-- [slhdsa::sets::shake_192s::slh_keygen_internal]:
-    Source: 'src/sets.rs', lines 40:12-49:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 222:0-224:119
+    Source: 'src/sets.rs', lines 82:12-91:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
     Visibility: public -/
 def sets.shake_192s.slh_keygen_internal
   (sk_seed : Array Std.U8 24#usize) (sk_prf : Array Std.U8 24#usize)
@@ -8656,7 +10720,7 @@ def sets.shake_192s.slh_keygen_internal
   ok (sk1, pk1)
 
 /-- [slhdsa::sets::shake_192s::slh_sign_internal]:
-    Source: 'src/sets.rs', lines 54:12-56:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 222:0-224:119
+    Source: 'src/sets.rs', lines 102:12-104:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
     Visibility: public -/
 def sets.shake_192s.slh_sign_internal
   (m : Slice Std.U8) (sk : Array Std.U8 96#usize)
@@ -8667,7 +10731,7 @@ def sets.shake_192s.slh_sign_internal
   shake.slh.slh_sign_internal sets.shake_192s.params.PARAMS m s addrnd
 
 /-- [slhdsa::sets::shake_192s::slh_verify_internal]:
-    Source: 'src/sets.rs', lines 59:12-61:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 222:0-224:119
+    Source: 'src/sets.rs', lines 110:12-112:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
     Visibility: public -/
 def sets.shake_192s.slh_verify_internal
   (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Array Std.U8 48#usize) :
@@ -8677,7 +10741,7 @@ def sets.shake_192s.slh_verify_internal
   shake.slh.slh_verify_internal 24#usize sets.shake_192s.params.PARAMS m sig s
 
 /-- [slhdsa::sets::shake_192s::slh_sign]:
-    Source: 'src/sets.rs', lines 65:12-67:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 222:0-224:119
+    Source: 'src/sets.rs', lines 117:12-119:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
     Visibility: public -/
 def sets.shake_192s.slh_sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 96#usize)
@@ -8688,7 +10752,7 @@ def sets.shake_192s.slh_sign
   shake.slh.slh_sign sets.shake_192s.params.PARAMS m ctx s addrnd
 
 /-- [slhdsa::sets::shake_192s::slh_verify]:
-    Source: 'src/sets.rs', lines 70:12-72:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 222:0-224:119
+    Source: 'src/sets.rs', lines 123:12-125:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
     Visibility: public -/
 def sets.shake_192s.slh_verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -8699,7 +10763,7 @@ def sets.shake_192s.slh_verify
   shake.slh.slh_verify 24#usize sets.shake_192s.params.PARAMS m sig ctx s
 
 /-- [slhdsa::sets::shake_192s::keygen]:
-    Source: 'src/sets.rs', lines 85:12-87:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 222:0-224:119
+    Source: 'src/sets.rs', lines 138:12-140:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
     Visibility: public -/
 def sets.shake_192s.keygen
   (seeds : Array Std.U8 72#usize) (sk : Array Std.U8 96#usize)
@@ -8716,18 +10780,18 @@ def sets.shake_192s.keygen
   ok (sk1, pk1)
 
 /-- [slhdsa::sets::shake_192s::public_key]:
-    Source: 'src/sets.rs', lines 91:12-95:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 222:0-224:119
+    Source: 'src/sets.rs', lines 145:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
     Visibility: public -/
 def sets.shake_192s.public_key
   (sk : Array Std.U8 96#usize) : Result (Array Std.U8 48#usize) := do
   let pk := Array.repeat 48#usize 0#u8
   let s ← lift (Array.to_slice sk)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let s2 ← shake.api.public_key 24#usize s s1
+  let s2 ← api.public_key 24#usize s s1
   ok (to_slice_mut_back s2)
 
 /-- [slhdsa::sets::shake_192s::sign]:
-    Source: 'src/sets.rs', lines 98:12-100:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 222:0-224:119
+    Source: 'src/sets.rs', lines 153:12-155:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
     Visibility: public -/
 def sets.shake_192s.sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 96#usize)
@@ -8738,7 +10802,7 @@ def sets.shake_192s.sign
   shake.api.sign sets.shake_192s.params.PARAMS m ctx s addrnd
 
 /-- [slhdsa::sets::shake_192s::sign_deterministic]:
-    Source: 'src/sets.rs', lines 103:12-105:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 222:0-224:119
+    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
     Visibility: public -/
 def sets.shake_192s.sign_deterministic
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 96#usize) :
@@ -8748,7 +10812,7 @@ def sets.shake_192s.sign_deterministic
   shake.api.sign_deterministic 24#usize sets.shake_192s.params.PARAMS m ctx s
 
 /-- [slhdsa::sets::shake_192s::verify]:
-    Source: 'src/sets.rs', lines 108:12-110:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 222:0-224:119
+    Source: 'src/sets.rs', lines 165:12-167:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
     Visibility: public -/
 def sets.shake_192s.verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -8759,7 +10823,7 @@ def sets.shake_192s.verify
   shake.api.verify 24#usize sets.shake_192s.params.PARAMS m sig ctx s
 
 /-- [slhdsa::sets::shake_192s::secret_key_from]:
-    Source: 'src/sets.rs', lines 121:12-128:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 222:0-224:119
+    Source: 'src/sets.rs', lines 179:12-186:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
     Visibility: public -/
 def sets.shake_192s.secret_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 96#usize)) := do
@@ -8772,7 +10836,7 @@ def sets.shake_192s.secret_key_from
   else ok none
 
 /-- [slhdsa::sets::shake_192s::public_key_from]:
-    Source: 'src/sets.rs', lines 132:12-139:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 222:0-224:119
+    Source: 'src/sets.rs', lines 191:12-198:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
     Visibility: public -/
 def sets.shake_192s.public_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 48#usize)) := do
@@ -8785,13 +10849,13 @@ def sets.shake_192s.public_key_from
   else ok none
 
 /-- [slhdsa::sets::shake_192s::signature_len_ok]:
-    Source: 'src/sets.rs', lines 142:12-144:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 222:0-224:119
+    Source: 'src/sets.rs', lines 202:12-204:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
     Visibility: public -/
 def sets.shake_192s.signature_len_ok (bytes : Slice Std.U8) : Result Bool := do
   encoding.signature_len_ok sets.shake_192s.params.PARAMS bytes
 
 /-- [slhdsa::sets::shake_192s::secret_keys_equal]:
-    Source: 'src/sets.rs', lines 147:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 222:0-224:119
+    Source: 'src/sets.rs', lines 208:12-210:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
     Visibility: public -/
 def sets.shake_192s.secret_keys_equal
   (a : Array Std.U8 96#usize) (b : Array Std.U8 96#usize) : Result Bool := do
@@ -8800,7 +10864,7 @@ def sets.shake_192s.secret_keys_equal
   encoding.secret_keys_equal s s1
 
 /-- [slhdsa::sets::shake_192s::PKCS8_PREFIX]
-    Source: 'src/sets.rs', lines 113:12-113:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 222:0-224:119
+    Source: 'src/sets.rs', lines 170:12-170:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_192s.PKCS8_PREFIX : Array Std.U8 20#usize :=
@@ -8810,7 +10874,7 @@ def sets.shake_192s.PKCS8_PREFIX : Array Std.U8 20#usize :=
     ]
 
 /-- [slhdsa::sets::shake_192s::pkcs8_encode]:
-    Source: 'src/sets.rs', lines 152:12-154:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 222:0-224:119
+    Source: 'src/sets.rs', lines 213:12-215:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
     Visibility: public -/
 def sets.shake_192s.pkcs8_encode
   (sk : Array Std.U8 96#usize) (out : Array Std.U8 116#usize) :
@@ -8823,7 +10887,7 @@ def sets.shake_192s.pkcs8_encode
   ok (to_slice_mut_back s3)
 
 /-- [slhdsa::sets::shake_192s::pkcs8_decode]:
-    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 222:0-224:119
+    Source: 'src/sets.rs', lines 221:12-223:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
     Visibility: public -/
 def sets.shake_192s.pkcs8_decode
   (der : Slice Std.U8) (sk : Array Std.U8 96#usize) :
@@ -8836,7 +10900,7 @@ def sets.shake_192s.pkcs8_decode
   ok (b, sk1)
 
 /-- [slhdsa::sets::shake_192s::SPKI_PREFIX]
-    Source: 'src/sets.rs', lines 115:12-115:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 222:0-224:119
+    Source: 'src/sets.rs', lines 172:12-172:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_192s.SPKI_PREFIX : Array Std.U8 18#usize :=
@@ -8846,7 +10910,7 @@ def sets.shake_192s.SPKI_PREFIX : Array Std.U8 18#usize :=
     ]
 
 /-- [slhdsa::sets::shake_192s::spki_encode]:
-    Source: 'src/sets.rs', lines 164:12-168:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 222:0-224:119
+    Source: 'src/sets.rs', lines 227:12-231:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
     Visibility: public -/
 def sets.shake_192s.spki_encode
   (pk : Array Std.U8 48#usize) : Result (Array Std.U8 66#usize) := do
@@ -8858,7 +10922,7 @@ def sets.shake_192s.spki_encode
   ok (to_slice_mut_back s3)
 
 /-- [slhdsa::sets::shake_192s::spki_decode]:
-    Source: 'src/sets.rs', lines 172:12-179:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 222:0-224:119
+    Source: 'src/sets.rs', lines 236:12-243:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
     Visibility: public -/
 def sets.shake_192s.spki_decode
   (der : Slice Std.U8) : Result (Option (Array Std.U8 48#usize)) := do
@@ -8871,35 +10935,136 @@ def sets.shake_192s.spki_decode
        ok (some pk1)
   else ok none
 
+/-- [slhdsa::sets::shake_192s::{slhdsa::sets::shake_192s::SigningKey}::generate]:
+    Source: 'src/sets.rs', lines 274:16-279:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+    Visibility: public -/
+def sets.shake_192s.SigningKey.generate
+  (seeds : Array Std.U8 72#usize) :
+  Result (sets.shake_192s.SigningKey × sets.shake_192s.VerifyingKey)
+  := do
+  let a := Array.repeat 96#usize 0#u8
+  let pk := Array.repeat 48#usize 0#u8
+  let (a1, pk1) ← sets.shake_192s.keygen seeds a pk
+  ok ({ bytes := a1 }, { bytes := pk1 })
+
+/-- [slhdsa::sets::shake_192s::{slhdsa::sets::shake_192s::SigningKey}::from_bytes]:
+    Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+    Visibility: public -/
+def sets.shake_192s.SigningKey.from_bytes
+  (bytes : Slice Std.U8) : Result (Option sets.shake_192s.SigningKey) := do
+  let a := Array.repeat 96#usize 0#u8
+  let pk := Array.repeat 48#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
+  let (s1, _) ← lift (Array.to_slice_mut pk)
+  let (b, s2, _) ←
+    shake.adapter.signing_key_from_checked 24#usize
+      sets.shake_192s.params.PARAMS bytes s s1
+  if b
+  then let a1 := to_slice_mut_back s2
+       ok (some { bytes := a1 })
+  else ok none
+
+/-- [slhdsa::sets::shake_192s::{slhdsa::sets::shake_192s::SigningKey}::as_bytes]:
+    Source: 'src/sets.rs', lines 297:16-299:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+    Visibility: public -/
+def sets.shake_192s.SigningKey.as_bytes
+  (self : sets.shake_192s.SigningKey) : Result (Array Std.U8 96#usize) := do
+  ok self.bytes
+
+/-- [slhdsa::sets::shake_192s::{slhdsa::sets::shake_192s::SigningKey}::verifying_key]:
+    Source: 'src/sets.rs', lines 303:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+    Visibility: public -/
+def sets.shake_192s.SigningKey.verifying_key
+  (self : sets.shake_192s.SigningKey) :
+  Result sets.shake_192s.VerifyingKey
+  := do
+  let a ← sets.shake_192s.public_key self.bytes
+  ok { bytes := a }
+
+/-- [slhdsa::sets::shake_192s::{slhdsa::sets::shake_192s::SigningKey}::ct_eq]:
+    Source: 'src/sets.rs', lines 309:16-311:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+    Visibility: public -/
+def sets.shake_192s.SigningKey.ct_eq
+  (self : sets.shake_192s.SigningKey) (other : sets.shake_192s.SigningKey) :
+  Result Bool
+  := do
+  sets.shake_192s.secret_keys_equal self.bytes other.bytes
+
+/-- [slhdsa::sets::shake_192s::{slhdsa::sets::shake_192s::SigningKey}::sign]:
+    Source: 'src/sets.rs', lines 316:16-318:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+    Visibility: public -/
+def sets.shake_192s.SigningKey.sign
+  (self : sets.shake_192s.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8)
+  (addrnd : Array Std.U8 24#usize) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  sets.shake_192s.sign m ctx self.bytes addrnd
+
+/-- [slhdsa::sets::shake_192s::{slhdsa::sets::shake_192s::SigningKey}::sign_deterministic]:
+    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+    Visibility: public -/
+def sets.shake_192s.SigningKey.sign_deterministic
+  (self : sets.shake_192s.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  sets.shake_192s.sign_deterministic m ctx self.bytes
+
+/-- [slhdsa::sets::shake_192s::{slhdsa::sets::shake_192s::VerifyingKey}::from_bytes]:
+    Source: 'src/sets.rs', lines 331:16-336:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+    Visibility: public -/
+def sets.shake_192s.VerifyingKey.from_bytes
+  (bytes : Slice Std.U8) : Result (Option sets.shake_192s.VerifyingKey) := do
+  let o ← sets.shake_192s.public_key_from bytes
+  match o with
+  | none => ok none
+  | some pk => ok (some { bytes := pk })
+
+/-- [slhdsa::sets::shake_192s::{slhdsa::sets::shake_192s::VerifyingKey}::as_bytes]:
+    Source: 'src/sets.rs', lines 340:16-342:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+    Visibility: public -/
+def sets.shake_192s.VerifyingKey.as_bytes
+  (self : sets.shake_192s.VerifyingKey) : Result (Array Std.U8 48#usize) := do
+  ok self.bytes
+
+/-- [slhdsa::sets::shake_192s::{slhdsa::sets::shake_192s::VerifyingKey}::verify]:
+    Source: 'src/sets.rs', lines 347:16-349:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+    Visibility: public -/
+def sets.shake_192s.VerifyingKey.verify
+  (self : sets.shake_192s.VerifyingKey) (m : Slice Std.U8) (sig : Slice Std.U8)
+  (ctx : Slice Std.U8) :
+  Result Bool
+  := do
+  sets.shake_192s.verify m sig ctx self.bytes
+
 /-- [slhdsa::sets::shake_192s::params::N]
-    Source: 'src/sets.rs', lines 22:16-22:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 222:0-224:119
+    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_192s.params.N : Std.Usize := 24#usize
 
 /-- [slhdsa::sets::shake_192s::params::SK_BYTES]
-    Source: 'src/sets.rs', lines 24:16-24:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 222:0-224:119
+    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_192s.params.SK_BYTES : Result Std.Usize :=
   4#usize * sets.shake_192s.params.N
 
 /-- [slhdsa::sets::shake_192s::params::PK_BYTES]
-    Source: 'src/sets.rs', lines 23:16-23:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 222:0-224:119
+    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_192s.params.PK_BYTES : Result Std.Usize :=
   2#usize * sets.shake_192s.params.N
 
 /-- [slhdsa::sets::shake_192s::params::SEED_BYTES]
-    Source: 'src/sets.rs', lines 26:16-26:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 222:0-224:119
+    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_192s.params.SEED_BYTES : Result Std.Usize :=
   3#usize * sets.shake_192s.params.N
 
 /-- [slhdsa::sets::shake_192s::params::SIG_BYTES]
-    Source: 'src/sets.rs', lines 27:16-29:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 222:0-224:119
+    Source: 'src/sets.rs', lines 66:16-68:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_192s.params.SIG_BYTES : Result Std.Usize := do
@@ -8918,7 +11083,7 @@ def sets.shake_192s.params.SIG_BYTES : Result Std.Usize := do
   i4 + i11
 
 /-- [slhdsa::sets::shake_192s::params::PKCS8_BYTES]
-    Source: 'src/sets.rs', lines 32:16-32:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 222:0-224:119
+    Source: 'src/sets.rs', lines 71:16-71:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_192s.params.PKCS8_BYTES : Result Std.Usize := do
@@ -8928,7 +11093,7 @@ def sets.shake_192s.params.PKCS8_BYTES : Result Std.Usize := do
   i + i1
 
 /-- [slhdsa::sets::shake_192s::params::SPKI_BYTES]
-    Source: 'src/sets.rs', lines 33:16-33:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 222:0-224:119
+    Source: 'src/sets.rs', lines 72:16-72:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_192s.params.SPKI_BYTES : Result Std.Usize := do
@@ -8937,14 +11102,39 @@ def sets.shake_192s.params.SPKI_BYTES : Result Std.Usize := do
   let i1 ← sets.shake_192s.params.PK_BYTES
   i + i1
 
+/-- [slhdsa::sets::shake_192f::{impl core::ops::drop::Drop for slhdsa::sets::shake_192f::SigningKey}::drop]:
+    Source: 'src/sets.rs', lines 258:16-260:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+    Visibility: public -/
+def sets.shake_192f.SigningKey.Insts.CoreOpsDropDrop.drop
+  (self : sets.shake_192f.SigningKey) : Result sets.shake_192f.SigningKey := do
+  let a ←
+    Array.Insts.ZeroizeZeroize.zeroize (zeroize.Zeroize.Blanket
+      U8.Insts.ZeroizeDefaultIsZeroes) self.bytes
+  ok { bytes := a }
+
+/-- Trait implementation: [slhdsa::sets::shake_192f::{impl core::ops::drop::Drop for slhdsa::sets::shake_192f::SigningKey}]
+    Source: 'src/sets.rs', lines 257:12-261:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119 -/
+@[reducible]
+def sets.shake_192f.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
+  sets.shake_192f.SigningKey := {
+  drop := sets.shake_192f.SigningKey.Insts.CoreOpsDropDrop.drop
+}
+
+/-- Trait implementation: [slhdsa::sets::shake_192f::{impl zeroize::ZeroizeOnDrop for slhdsa::sets::shake_192f::SigningKey}]
+    Source: 'src/sets.rs', lines 263:12-263:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119 -/
+@[reducible]
+def sets.shake_192f.SigningKey.Insts.ZeroizeZeroizeOnDrop :
+  zeroize.ZeroizeOnDrop sets.shake_192f.SigningKey := {
+}
+
 /-- [slhdsa::sets::shake_192f::params::PARAMS]
-    Source: 'src/sets.rs', lines 20:16-20:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 225:0-227:119
+    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_192f.params.PARAMS : params.Params := params.SHA2_192F
 
 /-- [slhdsa::sets::shake_192f::slh_keygen_internal]:
-    Source: 'src/sets.rs', lines 40:12-49:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 225:0-227:119
+    Source: 'src/sets.rs', lines 82:12-91:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
     Visibility: public -/
 def sets.shake_192f.slh_keygen_internal
   (sk_seed : Array Std.U8 24#usize) (sk_prf : Array Std.U8 24#usize)
@@ -8963,7 +11153,7 @@ def sets.shake_192f.slh_keygen_internal
   ok (sk1, pk1)
 
 /-- [slhdsa::sets::shake_192f::slh_sign_internal]:
-    Source: 'src/sets.rs', lines 54:12-56:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 225:0-227:119
+    Source: 'src/sets.rs', lines 102:12-104:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
     Visibility: public -/
 def sets.shake_192f.slh_sign_internal
   (m : Slice Std.U8) (sk : Array Std.U8 96#usize)
@@ -8974,7 +11164,7 @@ def sets.shake_192f.slh_sign_internal
   shake.slh.slh_sign_internal sets.shake_192f.params.PARAMS m s addrnd
 
 /-- [slhdsa::sets::shake_192f::slh_verify_internal]:
-    Source: 'src/sets.rs', lines 59:12-61:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 225:0-227:119
+    Source: 'src/sets.rs', lines 110:12-112:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
     Visibility: public -/
 def sets.shake_192f.slh_verify_internal
   (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Array Std.U8 48#usize) :
@@ -8984,7 +11174,7 @@ def sets.shake_192f.slh_verify_internal
   shake.slh.slh_verify_internal 24#usize sets.shake_192f.params.PARAMS m sig s
 
 /-- [slhdsa::sets::shake_192f::slh_sign]:
-    Source: 'src/sets.rs', lines 65:12-67:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 225:0-227:119
+    Source: 'src/sets.rs', lines 117:12-119:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
     Visibility: public -/
 def sets.shake_192f.slh_sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 96#usize)
@@ -8995,7 +11185,7 @@ def sets.shake_192f.slh_sign
   shake.slh.slh_sign sets.shake_192f.params.PARAMS m ctx s addrnd
 
 /-- [slhdsa::sets::shake_192f::slh_verify]:
-    Source: 'src/sets.rs', lines 70:12-72:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 225:0-227:119
+    Source: 'src/sets.rs', lines 123:12-125:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
     Visibility: public -/
 def sets.shake_192f.slh_verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -9006,7 +11196,7 @@ def sets.shake_192f.slh_verify
   shake.slh.slh_verify 24#usize sets.shake_192f.params.PARAMS m sig ctx s
 
 /-- [slhdsa::sets::shake_192f::keygen]:
-    Source: 'src/sets.rs', lines 85:12-87:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 225:0-227:119
+    Source: 'src/sets.rs', lines 138:12-140:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
     Visibility: public -/
 def sets.shake_192f.keygen
   (seeds : Array Std.U8 72#usize) (sk : Array Std.U8 96#usize)
@@ -9023,18 +11213,18 @@ def sets.shake_192f.keygen
   ok (sk1, pk1)
 
 /-- [slhdsa::sets::shake_192f::public_key]:
-    Source: 'src/sets.rs', lines 91:12-95:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 225:0-227:119
+    Source: 'src/sets.rs', lines 145:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
     Visibility: public -/
 def sets.shake_192f.public_key
   (sk : Array Std.U8 96#usize) : Result (Array Std.U8 48#usize) := do
   let pk := Array.repeat 48#usize 0#u8
   let s ← lift (Array.to_slice sk)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let s2 ← shake.api.public_key 24#usize s s1
+  let s2 ← api.public_key 24#usize s s1
   ok (to_slice_mut_back s2)
 
 /-- [slhdsa::sets::shake_192f::sign]:
-    Source: 'src/sets.rs', lines 98:12-100:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 225:0-227:119
+    Source: 'src/sets.rs', lines 153:12-155:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
     Visibility: public -/
 def sets.shake_192f.sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 96#usize)
@@ -9045,7 +11235,7 @@ def sets.shake_192f.sign
   shake.api.sign sets.shake_192f.params.PARAMS m ctx s addrnd
 
 /-- [slhdsa::sets::shake_192f::sign_deterministic]:
-    Source: 'src/sets.rs', lines 103:12-105:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 225:0-227:119
+    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
     Visibility: public -/
 def sets.shake_192f.sign_deterministic
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 96#usize) :
@@ -9055,7 +11245,7 @@ def sets.shake_192f.sign_deterministic
   shake.api.sign_deterministic 24#usize sets.shake_192f.params.PARAMS m ctx s
 
 /-- [slhdsa::sets::shake_192f::verify]:
-    Source: 'src/sets.rs', lines 108:12-110:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 225:0-227:119
+    Source: 'src/sets.rs', lines 165:12-167:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
     Visibility: public -/
 def sets.shake_192f.verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -9066,7 +11256,7 @@ def sets.shake_192f.verify
   shake.api.verify 24#usize sets.shake_192f.params.PARAMS m sig ctx s
 
 /-- [slhdsa::sets::shake_192f::secret_key_from]:
-    Source: 'src/sets.rs', lines 121:12-128:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 225:0-227:119
+    Source: 'src/sets.rs', lines 179:12-186:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
     Visibility: public -/
 def sets.shake_192f.secret_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 96#usize)) := do
@@ -9079,7 +11269,7 @@ def sets.shake_192f.secret_key_from
   else ok none
 
 /-- [slhdsa::sets::shake_192f::public_key_from]:
-    Source: 'src/sets.rs', lines 132:12-139:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 225:0-227:119
+    Source: 'src/sets.rs', lines 191:12-198:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
     Visibility: public -/
 def sets.shake_192f.public_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 48#usize)) := do
@@ -9092,13 +11282,13 @@ def sets.shake_192f.public_key_from
   else ok none
 
 /-- [slhdsa::sets::shake_192f::signature_len_ok]:
-    Source: 'src/sets.rs', lines 142:12-144:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 225:0-227:119
+    Source: 'src/sets.rs', lines 202:12-204:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
     Visibility: public -/
 def sets.shake_192f.signature_len_ok (bytes : Slice Std.U8) : Result Bool := do
   encoding.signature_len_ok sets.shake_192f.params.PARAMS bytes
 
 /-- [slhdsa::sets::shake_192f::secret_keys_equal]:
-    Source: 'src/sets.rs', lines 147:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 225:0-227:119
+    Source: 'src/sets.rs', lines 208:12-210:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
     Visibility: public -/
 def sets.shake_192f.secret_keys_equal
   (a : Array Std.U8 96#usize) (b : Array Std.U8 96#usize) : Result Bool := do
@@ -9107,7 +11297,7 @@ def sets.shake_192f.secret_keys_equal
   encoding.secret_keys_equal s s1
 
 /-- [slhdsa::sets::shake_192f::PKCS8_PREFIX]
-    Source: 'src/sets.rs', lines 113:12-113:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 225:0-227:119
+    Source: 'src/sets.rs', lines 170:12-170:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_192f.PKCS8_PREFIX : Array Std.U8 20#usize :=
@@ -9117,7 +11307,7 @@ def sets.shake_192f.PKCS8_PREFIX : Array Std.U8 20#usize :=
     ]
 
 /-- [slhdsa::sets::shake_192f::pkcs8_encode]:
-    Source: 'src/sets.rs', lines 152:12-154:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 225:0-227:119
+    Source: 'src/sets.rs', lines 213:12-215:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
     Visibility: public -/
 def sets.shake_192f.pkcs8_encode
   (sk : Array Std.U8 96#usize) (out : Array Std.U8 116#usize) :
@@ -9130,7 +11320,7 @@ def sets.shake_192f.pkcs8_encode
   ok (to_slice_mut_back s3)
 
 /-- [slhdsa::sets::shake_192f::pkcs8_decode]:
-    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 225:0-227:119
+    Source: 'src/sets.rs', lines 221:12-223:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
     Visibility: public -/
 def sets.shake_192f.pkcs8_decode
   (der : Slice Std.U8) (sk : Array Std.U8 96#usize) :
@@ -9143,7 +11333,7 @@ def sets.shake_192f.pkcs8_decode
   ok (b, sk1)
 
 /-- [slhdsa::sets::shake_192f::SPKI_PREFIX]
-    Source: 'src/sets.rs', lines 115:12-115:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 225:0-227:119
+    Source: 'src/sets.rs', lines 172:12-172:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_192f.SPKI_PREFIX : Array Std.U8 18#usize :=
@@ -9153,7 +11343,7 @@ def sets.shake_192f.SPKI_PREFIX : Array Std.U8 18#usize :=
     ]
 
 /-- [slhdsa::sets::shake_192f::spki_encode]:
-    Source: 'src/sets.rs', lines 164:12-168:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 225:0-227:119
+    Source: 'src/sets.rs', lines 227:12-231:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
     Visibility: public -/
 def sets.shake_192f.spki_encode
   (pk : Array Std.U8 48#usize) : Result (Array Std.U8 66#usize) := do
@@ -9165,7 +11355,7 @@ def sets.shake_192f.spki_encode
   ok (to_slice_mut_back s3)
 
 /-- [slhdsa::sets::shake_192f::spki_decode]:
-    Source: 'src/sets.rs', lines 172:12-179:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 225:0-227:119
+    Source: 'src/sets.rs', lines 236:12-243:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
     Visibility: public -/
 def sets.shake_192f.spki_decode
   (der : Slice Std.U8) : Result (Option (Array Std.U8 48#usize)) := do
@@ -9178,35 +11368,136 @@ def sets.shake_192f.spki_decode
        ok (some pk1)
   else ok none
 
+/-- [slhdsa::sets::shake_192f::{slhdsa::sets::shake_192f::SigningKey}::generate]:
+    Source: 'src/sets.rs', lines 274:16-279:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+    Visibility: public -/
+def sets.shake_192f.SigningKey.generate
+  (seeds : Array Std.U8 72#usize) :
+  Result (sets.shake_192f.SigningKey × sets.shake_192f.VerifyingKey)
+  := do
+  let a := Array.repeat 96#usize 0#u8
+  let pk := Array.repeat 48#usize 0#u8
+  let (a1, pk1) ← sets.shake_192f.keygen seeds a pk
+  ok ({ bytes := a1 }, { bytes := pk1 })
+
+/-- [slhdsa::sets::shake_192f::{slhdsa::sets::shake_192f::SigningKey}::from_bytes]:
+    Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+    Visibility: public -/
+def sets.shake_192f.SigningKey.from_bytes
+  (bytes : Slice Std.U8) : Result (Option sets.shake_192f.SigningKey) := do
+  let a := Array.repeat 96#usize 0#u8
+  let pk := Array.repeat 48#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
+  let (s1, _) ← lift (Array.to_slice_mut pk)
+  let (b, s2, _) ←
+    shake.adapter.signing_key_from_checked 24#usize
+      sets.shake_192f.params.PARAMS bytes s s1
+  if b
+  then let a1 := to_slice_mut_back s2
+       ok (some { bytes := a1 })
+  else ok none
+
+/-- [slhdsa::sets::shake_192f::{slhdsa::sets::shake_192f::SigningKey}::as_bytes]:
+    Source: 'src/sets.rs', lines 297:16-299:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+    Visibility: public -/
+def sets.shake_192f.SigningKey.as_bytes
+  (self : sets.shake_192f.SigningKey) : Result (Array Std.U8 96#usize) := do
+  ok self.bytes
+
+/-- [slhdsa::sets::shake_192f::{slhdsa::sets::shake_192f::SigningKey}::verifying_key]:
+    Source: 'src/sets.rs', lines 303:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+    Visibility: public -/
+def sets.shake_192f.SigningKey.verifying_key
+  (self : sets.shake_192f.SigningKey) :
+  Result sets.shake_192f.VerifyingKey
+  := do
+  let a ← sets.shake_192f.public_key self.bytes
+  ok { bytes := a }
+
+/-- [slhdsa::sets::shake_192f::{slhdsa::sets::shake_192f::SigningKey}::ct_eq]:
+    Source: 'src/sets.rs', lines 309:16-311:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+    Visibility: public -/
+def sets.shake_192f.SigningKey.ct_eq
+  (self : sets.shake_192f.SigningKey) (other : sets.shake_192f.SigningKey) :
+  Result Bool
+  := do
+  sets.shake_192f.secret_keys_equal self.bytes other.bytes
+
+/-- [slhdsa::sets::shake_192f::{slhdsa::sets::shake_192f::SigningKey}::sign]:
+    Source: 'src/sets.rs', lines 316:16-318:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+    Visibility: public -/
+def sets.shake_192f.SigningKey.sign
+  (self : sets.shake_192f.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8)
+  (addrnd : Array Std.U8 24#usize) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  sets.shake_192f.sign m ctx self.bytes addrnd
+
+/-- [slhdsa::sets::shake_192f::{slhdsa::sets::shake_192f::SigningKey}::sign_deterministic]:
+    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+    Visibility: public -/
+def sets.shake_192f.SigningKey.sign_deterministic
+  (self : sets.shake_192f.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  sets.shake_192f.sign_deterministic m ctx self.bytes
+
+/-- [slhdsa::sets::shake_192f::{slhdsa::sets::shake_192f::VerifyingKey}::from_bytes]:
+    Source: 'src/sets.rs', lines 331:16-336:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+    Visibility: public -/
+def sets.shake_192f.VerifyingKey.from_bytes
+  (bytes : Slice Std.U8) : Result (Option sets.shake_192f.VerifyingKey) := do
+  let o ← sets.shake_192f.public_key_from bytes
+  match o with
+  | none => ok none
+  | some pk => ok (some { bytes := pk })
+
+/-- [slhdsa::sets::shake_192f::{slhdsa::sets::shake_192f::VerifyingKey}::as_bytes]:
+    Source: 'src/sets.rs', lines 340:16-342:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+    Visibility: public -/
+def sets.shake_192f.VerifyingKey.as_bytes
+  (self : sets.shake_192f.VerifyingKey) : Result (Array Std.U8 48#usize) := do
+  ok self.bytes
+
+/-- [slhdsa::sets::shake_192f::{slhdsa::sets::shake_192f::VerifyingKey}::verify]:
+    Source: 'src/sets.rs', lines 347:16-349:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+    Visibility: public -/
+def sets.shake_192f.VerifyingKey.verify
+  (self : sets.shake_192f.VerifyingKey) (m : Slice Std.U8) (sig : Slice Std.U8)
+  (ctx : Slice Std.U8) :
+  Result Bool
+  := do
+  sets.shake_192f.verify m sig ctx self.bytes
+
 /-- [slhdsa::sets::shake_192f::params::N]
-    Source: 'src/sets.rs', lines 22:16-22:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 225:0-227:119
+    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_192f.params.N : Std.Usize := 24#usize
 
 /-- [slhdsa::sets::shake_192f::params::SK_BYTES]
-    Source: 'src/sets.rs', lines 24:16-24:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 225:0-227:119
+    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_192f.params.SK_BYTES : Result Std.Usize :=
   4#usize * sets.shake_192f.params.N
 
 /-- [slhdsa::sets::shake_192f::params::PK_BYTES]
-    Source: 'src/sets.rs', lines 23:16-23:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 225:0-227:119
+    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_192f.params.PK_BYTES : Result Std.Usize :=
   2#usize * sets.shake_192f.params.N
 
 /-- [slhdsa::sets::shake_192f::params::SEED_BYTES]
-    Source: 'src/sets.rs', lines 26:16-26:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 225:0-227:119
+    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_192f.params.SEED_BYTES : Result Std.Usize :=
   3#usize * sets.shake_192f.params.N
 
 /-- [slhdsa::sets::shake_192f::params::SIG_BYTES]
-    Source: 'src/sets.rs', lines 27:16-29:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 225:0-227:119
+    Source: 'src/sets.rs', lines 66:16-68:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_192f.params.SIG_BYTES : Result Std.Usize := do
@@ -9225,7 +11516,7 @@ def sets.shake_192f.params.SIG_BYTES : Result Std.Usize := do
   i4 + i11
 
 /-- [slhdsa::sets::shake_192f::params::PKCS8_BYTES]
-    Source: 'src/sets.rs', lines 32:16-32:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 225:0-227:119
+    Source: 'src/sets.rs', lines 71:16-71:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_192f.params.PKCS8_BYTES : Result Std.Usize := do
@@ -9235,7 +11526,7 @@ def sets.shake_192f.params.PKCS8_BYTES : Result Std.Usize := do
   i + i1
 
 /-- [slhdsa::sets::shake_192f::params::SPKI_BYTES]
-    Source: 'src/sets.rs', lines 33:16-33:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 225:0-227:119
+    Source: 'src/sets.rs', lines 72:16-72:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_192f.params.SPKI_BYTES : Result Std.Usize := do
@@ -9244,14 +11535,39 @@ def sets.shake_192f.params.SPKI_BYTES : Result Std.Usize := do
   let i1 ← sets.shake_192f.params.PK_BYTES
   i + i1
 
+/-- [slhdsa::sets::shake_256s::{impl core::ops::drop::Drop for slhdsa::sets::shake_256s::SigningKey}::drop]:
+    Source: 'src/sets.rs', lines 258:16-260:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+    Visibility: public -/
+def sets.shake_256s.SigningKey.Insts.CoreOpsDropDrop.drop
+  (self : sets.shake_256s.SigningKey) : Result sets.shake_256s.SigningKey := do
+  let a ←
+    Array.Insts.ZeroizeZeroize.zeroize (zeroize.Zeroize.Blanket
+      U8.Insts.ZeroizeDefaultIsZeroes) self.bytes
+  ok { bytes := a }
+
+/-- Trait implementation: [slhdsa::sets::shake_256s::{impl core::ops::drop::Drop for slhdsa::sets::shake_256s::SigningKey}]
+    Source: 'src/sets.rs', lines 257:12-261:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119 -/
+@[reducible]
+def sets.shake_256s.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
+  sets.shake_256s.SigningKey := {
+  drop := sets.shake_256s.SigningKey.Insts.CoreOpsDropDrop.drop
+}
+
+/-- Trait implementation: [slhdsa::sets::shake_256s::{impl zeroize::ZeroizeOnDrop for slhdsa::sets::shake_256s::SigningKey}]
+    Source: 'src/sets.rs', lines 263:12-263:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119 -/
+@[reducible]
+def sets.shake_256s.SigningKey.Insts.ZeroizeZeroizeOnDrop :
+  zeroize.ZeroizeOnDrop sets.shake_256s.SigningKey := {
+}
+
 /-- [slhdsa::sets::shake_256s::params::PARAMS]
-    Source: 'src/sets.rs', lines 20:16-20:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 228:0-230:119
+    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_256s.params.PARAMS : params.Params := params.SHA2_256S
 
 /-- [slhdsa::sets::shake_256s::slh_keygen_internal]:
-    Source: 'src/sets.rs', lines 40:12-49:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 228:0-230:119
+    Source: 'src/sets.rs', lines 82:12-91:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
     Visibility: public -/
 def sets.shake_256s.slh_keygen_internal
   (sk_seed : Array Std.U8 32#usize) (sk_prf : Array Std.U8 32#usize)
@@ -9270,7 +11586,7 @@ def sets.shake_256s.slh_keygen_internal
   ok (sk1, pk1)
 
 /-- [slhdsa::sets::shake_256s::slh_sign_internal]:
-    Source: 'src/sets.rs', lines 54:12-56:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 228:0-230:119
+    Source: 'src/sets.rs', lines 102:12-104:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
     Visibility: public -/
 def sets.shake_256s.slh_sign_internal
   (m : Slice Std.U8) (sk : Array Std.U8 128#usize)
@@ -9281,7 +11597,7 @@ def sets.shake_256s.slh_sign_internal
   shake.slh.slh_sign_internal sets.shake_256s.params.PARAMS m s addrnd
 
 /-- [slhdsa::sets::shake_256s::slh_verify_internal]:
-    Source: 'src/sets.rs', lines 59:12-61:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 228:0-230:119
+    Source: 'src/sets.rs', lines 110:12-112:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
     Visibility: public -/
 def sets.shake_256s.slh_verify_internal
   (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Array Std.U8 64#usize) :
@@ -9291,7 +11607,7 @@ def sets.shake_256s.slh_verify_internal
   shake.slh.slh_verify_internal 32#usize sets.shake_256s.params.PARAMS m sig s
 
 /-- [slhdsa::sets::shake_256s::slh_sign]:
-    Source: 'src/sets.rs', lines 65:12-67:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 228:0-230:119
+    Source: 'src/sets.rs', lines 117:12-119:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
     Visibility: public -/
 def sets.shake_256s.slh_sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 128#usize)
@@ -9302,7 +11618,7 @@ def sets.shake_256s.slh_sign
   shake.slh.slh_sign sets.shake_256s.params.PARAMS m ctx s addrnd
 
 /-- [slhdsa::sets::shake_256s::slh_verify]:
-    Source: 'src/sets.rs', lines 70:12-72:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 228:0-230:119
+    Source: 'src/sets.rs', lines 123:12-125:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
     Visibility: public -/
 def sets.shake_256s.slh_verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -9313,7 +11629,7 @@ def sets.shake_256s.slh_verify
   shake.slh.slh_verify 32#usize sets.shake_256s.params.PARAMS m sig ctx s
 
 /-- [slhdsa::sets::shake_256s::keygen]:
-    Source: 'src/sets.rs', lines 85:12-87:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 228:0-230:119
+    Source: 'src/sets.rs', lines 138:12-140:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
     Visibility: public -/
 def sets.shake_256s.keygen
   (seeds : Array Std.U8 96#usize) (sk : Array Std.U8 128#usize)
@@ -9330,18 +11646,18 @@ def sets.shake_256s.keygen
   ok (sk1, pk1)
 
 /-- [slhdsa::sets::shake_256s::public_key]:
-    Source: 'src/sets.rs', lines 91:12-95:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 228:0-230:119
+    Source: 'src/sets.rs', lines 145:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
     Visibility: public -/
 def sets.shake_256s.public_key
   (sk : Array Std.U8 128#usize) : Result (Array Std.U8 64#usize) := do
   let pk := Array.repeat 64#usize 0#u8
   let s ← lift (Array.to_slice sk)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let s2 ← shake.api.public_key 32#usize s s1
+  let s2 ← api.public_key 32#usize s s1
   ok (to_slice_mut_back s2)
 
 /-- [slhdsa::sets::shake_256s::sign]:
-    Source: 'src/sets.rs', lines 98:12-100:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 228:0-230:119
+    Source: 'src/sets.rs', lines 153:12-155:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
     Visibility: public -/
 def sets.shake_256s.sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 128#usize)
@@ -9352,7 +11668,7 @@ def sets.shake_256s.sign
   shake.api.sign sets.shake_256s.params.PARAMS m ctx s addrnd
 
 /-- [slhdsa::sets::shake_256s::sign_deterministic]:
-    Source: 'src/sets.rs', lines 103:12-105:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 228:0-230:119
+    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
     Visibility: public -/
 def sets.shake_256s.sign_deterministic
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 128#usize) :
@@ -9362,7 +11678,7 @@ def sets.shake_256s.sign_deterministic
   shake.api.sign_deterministic 32#usize sets.shake_256s.params.PARAMS m ctx s
 
 /-- [slhdsa::sets::shake_256s::verify]:
-    Source: 'src/sets.rs', lines 108:12-110:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 228:0-230:119
+    Source: 'src/sets.rs', lines 165:12-167:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
     Visibility: public -/
 def sets.shake_256s.verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -9373,7 +11689,7 @@ def sets.shake_256s.verify
   shake.api.verify 32#usize sets.shake_256s.params.PARAMS m sig ctx s
 
 /-- [slhdsa::sets::shake_256s::secret_key_from]:
-    Source: 'src/sets.rs', lines 121:12-128:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 228:0-230:119
+    Source: 'src/sets.rs', lines 179:12-186:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
     Visibility: public -/
 def sets.shake_256s.secret_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 128#usize)) := do
@@ -9386,7 +11702,7 @@ def sets.shake_256s.secret_key_from
   else ok none
 
 /-- [slhdsa::sets::shake_256s::public_key_from]:
-    Source: 'src/sets.rs', lines 132:12-139:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 228:0-230:119
+    Source: 'src/sets.rs', lines 191:12-198:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
     Visibility: public -/
 def sets.shake_256s.public_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 64#usize)) := do
@@ -9399,13 +11715,13 @@ def sets.shake_256s.public_key_from
   else ok none
 
 /-- [slhdsa::sets::shake_256s::signature_len_ok]:
-    Source: 'src/sets.rs', lines 142:12-144:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 228:0-230:119
+    Source: 'src/sets.rs', lines 202:12-204:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
     Visibility: public -/
 def sets.shake_256s.signature_len_ok (bytes : Slice Std.U8) : Result Bool := do
   encoding.signature_len_ok sets.shake_256s.params.PARAMS bytes
 
 /-- [slhdsa::sets::shake_256s::secret_keys_equal]:
-    Source: 'src/sets.rs', lines 147:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 228:0-230:119
+    Source: 'src/sets.rs', lines 208:12-210:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
     Visibility: public -/
 def sets.shake_256s.secret_keys_equal
   (a : Array Std.U8 128#usize) (b : Array Std.U8 128#usize) : Result Bool := do
@@ -9414,7 +11730,7 @@ def sets.shake_256s.secret_keys_equal
   encoding.secret_keys_equal s s1
 
 /-- [slhdsa::sets::shake_256s::PKCS8_PREFIX]
-    Source: 'src/sets.rs', lines 113:12-113:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 228:0-230:119
+    Source: 'src/sets.rs', lines 170:12-170:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_256s.PKCS8_PREFIX : Array Std.U8 22#usize :=
@@ -9424,7 +11740,7 @@ def sets.shake_256s.PKCS8_PREFIX : Array Std.U8 22#usize :=
     ]
 
 /-- [slhdsa::sets::shake_256s::pkcs8_encode]:
-    Source: 'src/sets.rs', lines 152:12-154:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 228:0-230:119
+    Source: 'src/sets.rs', lines 213:12-215:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
     Visibility: public -/
 def sets.shake_256s.pkcs8_encode
   (sk : Array Std.U8 128#usize) (out : Array Std.U8 150#usize) :
@@ -9437,7 +11753,7 @@ def sets.shake_256s.pkcs8_encode
   ok (to_slice_mut_back s3)
 
 /-- [slhdsa::sets::shake_256s::pkcs8_decode]:
-    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 228:0-230:119
+    Source: 'src/sets.rs', lines 221:12-223:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
     Visibility: public -/
 def sets.shake_256s.pkcs8_decode
   (der : Slice Std.U8) (sk : Array Std.U8 128#usize) :
@@ -9450,7 +11766,7 @@ def sets.shake_256s.pkcs8_decode
   ok (b, sk1)
 
 /-- [slhdsa::sets::shake_256s::SPKI_PREFIX]
-    Source: 'src/sets.rs', lines 115:12-115:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 228:0-230:119
+    Source: 'src/sets.rs', lines 172:12-172:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_256s.SPKI_PREFIX : Array Std.U8 18#usize :=
@@ -9460,7 +11776,7 @@ def sets.shake_256s.SPKI_PREFIX : Array Std.U8 18#usize :=
     ]
 
 /-- [slhdsa::sets::shake_256s::spki_encode]:
-    Source: 'src/sets.rs', lines 164:12-168:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 228:0-230:119
+    Source: 'src/sets.rs', lines 227:12-231:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
     Visibility: public -/
 def sets.shake_256s.spki_encode
   (pk : Array Std.U8 64#usize) : Result (Array Std.U8 82#usize) := do
@@ -9472,7 +11788,7 @@ def sets.shake_256s.spki_encode
   ok (to_slice_mut_back s3)
 
 /-- [slhdsa::sets::shake_256s::spki_decode]:
-    Source: 'src/sets.rs', lines 172:12-179:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 228:0-230:119
+    Source: 'src/sets.rs', lines 236:12-243:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
     Visibility: public -/
 def sets.shake_256s.spki_decode
   (der : Slice Std.U8) : Result (Option (Array Std.U8 64#usize)) := do
@@ -9485,35 +11801,136 @@ def sets.shake_256s.spki_decode
        ok (some pk1)
   else ok none
 
+/-- [slhdsa::sets::shake_256s::{slhdsa::sets::shake_256s::SigningKey}::generate]:
+    Source: 'src/sets.rs', lines 274:16-279:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+    Visibility: public -/
+def sets.shake_256s.SigningKey.generate
+  (seeds : Array Std.U8 96#usize) :
+  Result (sets.shake_256s.SigningKey × sets.shake_256s.VerifyingKey)
+  := do
+  let a := Array.repeat 128#usize 0#u8
+  let pk := Array.repeat 64#usize 0#u8
+  let (a1, pk1) ← sets.shake_256s.keygen seeds a pk
+  ok ({ bytes := a1 }, { bytes := pk1 })
+
+/-- [slhdsa::sets::shake_256s::{slhdsa::sets::shake_256s::SigningKey}::from_bytes]:
+    Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+    Visibility: public -/
+def sets.shake_256s.SigningKey.from_bytes
+  (bytes : Slice Std.U8) : Result (Option sets.shake_256s.SigningKey) := do
+  let a := Array.repeat 128#usize 0#u8
+  let pk := Array.repeat 64#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
+  let (s1, _) ← lift (Array.to_slice_mut pk)
+  let (b, s2, _) ←
+    shake.adapter.signing_key_from_checked 32#usize
+      sets.shake_256s.params.PARAMS bytes s s1
+  if b
+  then let a1 := to_slice_mut_back s2
+       ok (some { bytes := a1 })
+  else ok none
+
+/-- [slhdsa::sets::shake_256s::{slhdsa::sets::shake_256s::SigningKey}::as_bytes]:
+    Source: 'src/sets.rs', lines 297:16-299:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+    Visibility: public -/
+def sets.shake_256s.SigningKey.as_bytes
+  (self : sets.shake_256s.SigningKey) : Result (Array Std.U8 128#usize) := do
+  ok self.bytes
+
+/-- [slhdsa::sets::shake_256s::{slhdsa::sets::shake_256s::SigningKey}::verifying_key]:
+    Source: 'src/sets.rs', lines 303:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+    Visibility: public -/
+def sets.shake_256s.SigningKey.verifying_key
+  (self : sets.shake_256s.SigningKey) :
+  Result sets.shake_256s.VerifyingKey
+  := do
+  let a ← sets.shake_256s.public_key self.bytes
+  ok { bytes := a }
+
+/-- [slhdsa::sets::shake_256s::{slhdsa::sets::shake_256s::SigningKey}::ct_eq]:
+    Source: 'src/sets.rs', lines 309:16-311:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+    Visibility: public -/
+def sets.shake_256s.SigningKey.ct_eq
+  (self : sets.shake_256s.SigningKey) (other : sets.shake_256s.SigningKey) :
+  Result Bool
+  := do
+  sets.shake_256s.secret_keys_equal self.bytes other.bytes
+
+/-- [slhdsa::sets::shake_256s::{slhdsa::sets::shake_256s::SigningKey}::sign]:
+    Source: 'src/sets.rs', lines 316:16-318:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+    Visibility: public -/
+def sets.shake_256s.SigningKey.sign
+  (self : sets.shake_256s.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8)
+  (addrnd : Array Std.U8 32#usize) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  sets.shake_256s.sign m ctx self.bytes addrnd
+
+/-- [slhdsa::sets::shake_256s::{slhdsa::sets::shake_256s::SigningKey}::sign_deterministic]:
+    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+    Visibility: public -/
+def sets.shake_256s.SigningKey.sign_deterministic
+  (self : sets.shake_256s.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  sets.shake_256s.sign_deterministic m ctx self.bytes
+
+/-- [slhdsa::sets::shake_256s::{slhdsa::sets::shake_256s::VerifyingKey}::from_bytes]:
+    Source: 'src/sets.rs', lines 331:16-336:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+    Visibility: public -/
+def sets.shake_256s.VerifyingKey.from_bytes
+  (bytes : Slice Std.U8) : Result (Option sets.shake_256s.VerifyingKey) := do
+  let o ← sets.shake_256s.public_key_from bytes
+  match o with
+  | none => ok none
+  | some pk => ok (some { bytes := pk })
+
+/-- [slhdsa::sets::shake_256s::{slhdsa::sets::shake_256s::VerifyingKey}::as_bytes]:
+    Source: 'src/sets.rs', lines 340:16-342:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+    Visibility: public -/
+def sets.shake_256s.VerifyingKey.as_bytes
+  (self : sets.shake_256s.VerifyingKey) : Result (Array Std.U8 64#usize) := do
+  ok self.bytes
+
+/-- [slhdsa::sets::shake_256s::{slhdsa::sets::shake_256s::VerifyingKey}::verify]:
+    Source: 'src/sets.rs', lines 347:16-349:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+    Visibility: public -/
+def sets.shake_256s.VerifyingKey.verify
+  (self : sets.shake_256s.VerifyingKey) (m : Slice Std.U8) (sig : Slice Std.U8)
+  (ctx : Slice Std.U8) :
+  Result Bool
+  := do
+  sets.shake_256s.verify m sig ctx self.bytes
+
 /-- [slhdsa::sets::shake_256s::params::N]
-    Source: 'src/sets.rs', lines 22:16-22:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 228:0-230:119
+    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_256s.params.N : Std.Usize := 32#usize
 
 /-- [slhdsa::sets::shake_256s::params::SK_BYTES]
-    Source: 'src/sets.rs', lines 24:16-24:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 228:0-230:119
+    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_256s.params.SK_BYTES : Result Std.Usize :=
   4#usize * sets.shake_256s.params.N
 
 /-- [slhdsa::sets::shake_256s::params::PK_BYTES]
-    Source: 'src/sets.rs', lines 23:16-23:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 228:0-230:119
+    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_256s.params.PK_BYTES : Result Std.Usize :=
   2#usize * sets.shake_256s.params.N
 
 /-- [slhdsa::sets::shake_256s::params::SEED_BYTES]
-    Source: 'src/sets.rs', lines 26:16-26:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 228:0-230:119
+    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_256s.params.SEED_BYTES : Result Std.Usize :=
   3#usize * sets.shake_256s.params.N
 
 /-- [slhdsa::sets::shake_256s::params::SIG_BYTES]
-    Source: 'src/sets.rs', lines 27:16-29:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 228:0-230:119
+    Source: 'src/sets.rs', lines 66:16-68:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_256s.params.SIG_BYTES : Result Std.Usize := do
@@ -9532,7 +11949,7 @@ def sets.shake_256s.params.SIG_BYTES : Result Std.Usize := do
   i4 + i11
 
 /-- [slhdsa::sets::shake_256s::params::PKCS8_BYTES]
-    Source: 'src/sets.rs', lines 32:16-32:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 228:0-230:119
+    Source: 'src/sets.rs', lines 71:16-71:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_256s.params.PKCS8_BYTES : Result Std.Usize := do
@@ -9542,7 +11959,7 @@ def sets.shake_256s.params.PKCS8_BYTES : Result Std.Usize := do
   i + i1
 
 /-- [slhdsa::sets::shake_256s::params::SPKI_BYTES]
-    Source: 'src/sets.rs', lines 33:16-33:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 228:0-230:119
+    Source: 'src/sets.rs', lines 72:16-72:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_256s.params.SPKI_BYTES : Result Std.Usize := do
@@ -9551,14 +11968,39 @@ def sets.shake_256s.params.SPKI_BYTES : Result Std.Usize := do
   let i1 ← sets.shake_256s.params.PK_BYTES
   i + i1
 
+/-- [slhdsa::sets::shake_256f::{impl core::ops::drop::Drop for slhdsa::sets::shake_256f::SigningKey}::drop]:
+    Source: 'src/sets.rs', lines 258:16-260:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Visibility: public -/
+def sets.shake_256f.SigningKey.Insts.CoreOpsDropDrop.drop
+  (self : sets.shake_256f.SigningKey) : Result sets.shake_256f.SigningKey := do
+  let a ←
+    Array.Insts.ZeroizeZeroize.zeroize (zeroize.Zeroize.Blanket
+      U8.Insts.ZeroizeDefaultIsZeroes) self.bytes
+  ok { bytes := a }
+
+/-- Trait implementation: [slhdsa::sets::shake_256f::{impl core::ops::drop::Drop for slhdsa::sets::shake_256f::SigningKey}]
+    Source: 'src/sets.rs', lines 257:12-261:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119 -/
+@[reducible]
+def sets.shake_256f.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
+  sets.shake_256f.SigningKey := {
+  drop := sets.shake_256f.SigningKey.Insts.CoreOpsDropDrop.drop
+}
+
+/-- Trait implementation: [slhdsa::sets::shake_256f::{impl zeroize::ZeroizeOnDrop for slhdsa::sets::shake_256f::SigningKey}]
+    Source: 'src/sets.rs', lines 263:12-263:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119 -/
+@[reducible]
+def sets.shake_256f.SigningKey.Insts.ZeroizeZeroizeOnDrop :
+  zeroize.ZeroizeOnDrop sets.shake_256f.SigningKey := {
+}
+
 /-- [slhdsa::sets::shake_256f::params::PARAMS]
-    Source: 'src/sets.rs', lines 20:16-20:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 231:0-233:119
+    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_256f.params.PARAMS : params.Params := params.SHA2_256F
 
 /-- [slhdsa::sets::shake_256f::slh_keygen_internal]:
-    Source: 'src/sets.rs', lines 40:12-49:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 231:0-233:119
+    Source: 'src/sets.rs', lines 82:12-91:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_256f.slh_keygen_internal
   (sk_seed : Array Std.U8 32#usize) (sk_prf : Array Std.U8 32#usize)
@@ -9577,7 +12019,7 @@ def sets.shake_256f.slh_keygen_internal
   ok (sk1, pk1)
 
 /-- [slhdsa::sets::shake_256f::slh_sign_internal]:
-    Source: 'src/sets.rs', lines 54:12-56:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 231:0-233:119
+    Source: 'src/sets.rs', lines 102:12-104:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_256f.slh_sign_internal
   (m : Slice Std.U8) (sk : Array Std.U8 128#usize)
@@ -9588,7 +12030,7 @@ def sets.shake_256f.slh_sign_internal
   shake.slh.slh_sign_internal sets.shake_256f.params.PARAMS m s addrnd
 
 /-- [slhdsa::sets::shake_256f::slh_verify_internal]:
-    Source: 'src/sets.rs', lines 59:12-61:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 231:0-233:119
+    Source: 'src/sets.rs', lines 110:12-112:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_256f.slh_verify_internal
   (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Array Std.U8 64#usize) :
@@ -9598,7 +12040,7 @@ def sets.shake_256f.slh_verify_internal
   shake.slh.slh_verify_internal 32#usize sets.shake_256f.params.PARAMS m sig s
 
 /-- [slhdsa::sets::shake_256f::slh_sign]:
-    Source: 'src/sets.rs', lines 65:12-67:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 231:0-233:119
+    Source: 'src/sets.rs', lines 117:12-119:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_256f.slh_sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 128#usize)
@@ -9609,7 +12051,7 @@ def sets.shake_256f.slh_sign
   shake.slh.slh_sign sets.shake_256f.params.PARAMS m ctx s addrnd
 
 /-- [slhdsa::sets::shake_256f::slh_verify]:
-    Source: 'src/sets.rs', lines 70:12-72:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 231:0-233:119
+    Source: 'src/sets.rs', lines 123:12-125:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_256f.slh_verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -9620,7 +12062,7 @@ def sets.shake_256f.slh_verify
   shake.slh.slh_verify 32#usize sets.shake_256f.params.PARAMS m sig ctx s
 
 /-- [slhdsa::sets::shake_256f::keygen]:
-    Source: 'src/sets.rs', lines 85:12-87:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 231:0-233:119
+    Source: 'src/sets.rs', lines 138:12-140:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_256f.keygen
   (seeds : Array Std.U8 96#usize) (sk : Array Std.U8 128#usize)
@@ -9637,18 +12079,18 @@ def sets.shake_256f.keygen
   ok (sk1, pk1)
 
 /-- [slhdsa::sets::shake_256f::public_key]:
-    Source: 'src/sets.rs', lines 91:12-95:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 231:0-233:119
+    Source: 'src/sets.rs', lines 145:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_256f.public_key
   (sk : Array Std.U8 128#usize) : Result (Array Std.U8 64#usize) := do
   let pk := Array.repeat 64#usize 0#u8
   let s ← lift (Array.to_slice sk)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let s2 ← shake.api.public_key 32#usize s s1
+  let s2 ← api.public_key 32#usize s s1
   ok (to_slice_mut_back s2)
 
 /-- [slhdsa::sets::shake_256f::sign]:
-    Source: 'src/sets.rs', lines 98:12-100:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 231:0-233:119
+    Source: 'src/sets.rs', lines 153:12-155:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_256f.sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 128#usize)
@@ -9659,7 +12101,7 @@ def sets.shake_256f.sign
   shake.api.sign sets.shake_256f.params.PARAMS m ctx s addrnd
 
 /-- [slhdsa::sets::shake_256f::sign_deterministic]:
-    Source: 'src/sets.rs', lines 103:12-105:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 231:0-233:119
+    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_256f.sign_deterministic
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 128#usize) :
@@ -9669,7 +12111,7 @@ def sets.shake_256f.sign_deterministic
   shake.api.sign_deterministic 32#usize sets.shake_256f.params.PARAMS m ctx s
 
 /-- [slhdsa::sets::shake_256f::verify]:
-    Source: 'src/sets.rs', lines 108:12-110:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 231:0-233:119
+    Source: 'src/sets.rs', lines 165:12-167:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_256f.verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -9680,7 +12122,7 @@ def sets.shake_256f.verify
   shake.api.verify 32#usize sets.shake_256f.params.PARAMS m sig ctx s
 
 /-- [slhdsa::sets::shake_256f::secret_key_from]:
-    Source: 'src/sets.rs', lines 121:12-128:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 231:0-233:119
+    Source: 'src/sets.rs', lines 179:12-186:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_256f.secret_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 128#usize)) := do
@@ -9693,7 +12135,7 @@ def sets.shake_256f.secret_key_from
   else ok none
 
 /-- [slhdsa::sets::shake_256f::public_key_from]:
-    Source: 'src/sets.rs', lines 132:12-139:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 231:0-233:119
+    Source: 'src/sets.rs', lines 191:12-198:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_256f.public_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 64#usize)) := do
@@ -9706,13 +12148,13 @@ def sets.shake_256f.public_key_from
   else ok none
 
 /-- [slhdsa::sets::shake_256f::signature_len_ok]:
-    Source: 'src/sets.rs', lines 142:12-144:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 231:0-233:119
+    Source: 'src/sets.rs', lines 202:12-204:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_256f.signature_len_ok (bytes : Slice Std.U8) : Result Bool := do
   encoding.signature_len_ok sets.shake_256f.params.PARAMS bytes
 
 /-- [slhdsa::sets::shake_256f::secret_keys_equal]:
-    Source: 'src/sets.rs', lines 147:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 231:0-233:119
+    Source: 'src/sets.rs', lines 208:12-210:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_256f.secret_keys_equal
   (a : Array Std.U8 128#usize) (b : Array Std.U8 128#usize) : Result Bool := do
@@ -9721,7 +12163,7 @@ def sets.shake_256f.secret_keys_equal
   encoding.secret_keys_equal s s1
 
 /-- [slhdsa::sets::shake_256f::PKCS8_PREFIX]
-    Source: 'src/sets.rs', lines 113:12-113:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 231:0-233:119
+    Source: 'src/sets.rs', lines 170:12-170:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_256f.PKCS8_PREFIX : Array Std.U8 22#usize :=
@@ -9731,7 +12173,7 @@ def sets.shake_256f.PKCS8_PREFIX : Array Std.U8 22#usize :=
     ]
 
 /-- [slhdsa::sets::shake_256f::pkcs8_encode]:
-    Source: 'src/sets.rs', lines 152:12-154:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 231:0-233:119
+    Source: 'src/sets.rs', lines 213:12-215:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_256f.pkcs8_encode
   (sk : Array Std.U8 128#usize) (out : Array Std.U8 150#usize) :
@@ -9744,7 +12186,7 @@ def sets.shake_256f.pkcs8_encode
   ok (to_slice_mut_back s3)
 
 /-- [slhdsa::sets::shake_256f::pkcs8_decode]:
-    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 231:0-233:119
+    Source: 'src/sets.rs', lines 221:12-223:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_256f.pkcs8_decode
   (der : Slice Std.U8) (sk : Array Std.U8 128#usize) :
@@ -9757,7 +12199,7 @@ def sets.shake_256f.pkcs8_decode
   ok (b, sk1)
 
 /-- [slhdsa::sets::shake_256f::SPKI_PREFIX]
-    Source: 'src/sets.rs', lines 115:12-115:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 231:0-233:119
+    Source: 'src/sets.rs', lines 172:12-172:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_256f.SPKI_PREFIX : Array Std.U8 18#usize :=
@@ -9767,7 +12209,7 @@ def sets.shake_256f.SPKI_PREFIX : Array Std.U8 18#usize :=
     ]
 
 /-- [slhdsa::sets::shake_256f::spki_encode]:
-    Source: 'src/sets.rs', lines 164:12-168:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 231:0-233:119
+    Source: 'src/sets.rs', lines 227:12-231:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_256f.spki_encode
   (pk : Array Std.U8 64#usize) : Result (Array Std.U8 82#usize) := do
@@ -9779,7 +12221,7 @@ def sets.shake_256f.spki_encode
   ok (to_slice_mut_back s3)
 
 /-- [slhdsa::sets::shake_256f::spki_decode]:
-    Source: 'src/sets.rs', lines 172:12-179:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 231:0-233:119
+    Source: 'src/sets.rs', lines 236:12-243:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_256f.spki_decode
   (der : Slice Std.U8) : Result (Option (Array Std.U8 64#usize)) := do
@@ -9792,35 +12234,136 @@ def sets.shake_256f.spki_decode
        ok (some pk1)
   else ok none
 
+/-- [slhdsa::sets::shake_256f::{slhdsa::sets::shake_256f::SigningKey}::generate]:
+    Source: 'src/sets.rs', lines 274:16-279:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Visibility: public -/
+def sets.shake_256f.SigningKey.generate
+  (seeds : Array Std.U8 96#usize) :
+  Result (sets.shake_256f.SigningKey × sets.shake_256f.VerifyingKey)
+  := do
+  let a := Array.repeat 128#usize 0#u8
+  let pk := Array.repeat 64#usize 0#u8
+  let (a1, pk1) ← sets.shake_256f.keygen seeds a pk
+  ok ({ bytes := a1 }, { bytes := pk1 })
+
+/-- [slhdsa::sets::shake_256f::{slhdsa::sets::shake_256f::SigningKey}::from_bytes]:
+    Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Visibility: public -/
+def sets.shake_256f.SigningKey.from_bytes
+  (bytes : Slice Std.U8) : Result (Option sets.shake_256f.SigningKey) := do
+  let a := Array.repeat 128#usize 0#u8
+  let pk := Array.repeat 64#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
+  let (s1, _) ← lift (Array.to_slice_mut pk)
+  let (b, s2, _) ←
+    shake.adapter.signing_key_from_checked 32#usize
+      sets.shake_256f.params.PARAMS bytes s s1
+  if b
+  then let a1 := to_slice_mut_back s2
+       ok (some { bytes := a1 })
+  else ok none
+
+/-- [slhdsa::sets::shake_256f::{slhdsa::sets::shake_256f::SigningKey}::as_bytes]:
+    Source: 'src/sets.rs', lines 297:16-299:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Visibility: public -/
+def sets.shake_256f.SigningKey.as_bytes
+  (self : sets.shake_256f.SigningKey) : Result (Array Std.U8 128#usize) := do
+  ok self.bytes
+
+/-- [slhdsa::sets::shake_256f::{slhdsa::sets::shake_256f::SigningKey}::verifying_key]:
+    Source: 'src/sets.rs', lines 303:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Visibility: public -/
+def sets.shake_256f.SigningKey.verifying_key
+  (self : sets.shake_256f.SigningKey) :
+  Result sets.shake_256f.VerifyingKey
+  := do
+  let a ← sets.shake_256f.public_key self.bytes
+  ok { bytes := a }
+
+/-- [slhdsa::sets::shake_256f::{slhdsa::sets::shake_256f::SigningKey}::ct_eq]:
+    Source: 'src/sets.rs', lines 309:16-311:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Visibility: public -/
+def sets.shake_256f.SigningKey.ct_eq
+  (self : sets.shake_256f.SigningKey) (other : sets.shake_256f.SigningKey) :
+  Result Bool
+  := do
+  sets.shake_256f.secret_keys_equal self.bytes other.bytes
+
+/-- [slhdsa::sets::shake_256f::{slhdsa::sets::shake_256f::SigningKey}::sign]:
+    Source: 'src/sets.rs', lines 316:16-318:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Visibility: public -/
+def sets.shake_256f.SigningKey.sign
+  (self : sets.shake_256f.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8)
+  (addrnd : Array Std.U8 32#usize) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  sets.shake_256f.sign m ctx self.bytes addrnd
+
+/-- [slhdsa::sets::shake_256f::{slhdsa::sets::shake_256f::SigningKey}::sign_deterministic]:
+    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Visibility: public -/
+def sets.shake_256f.SigningKey.sign_deterministic
+  (self : sets.shake_256f.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8) :
+  Result (Option (alloc.vec.Vec Std.U8))
+  := do
+  sets.shake_256f.sign_deterministic m ctx self.bytes
+
+/-- [slhdsa::sets::shake_256f::{slhdsa::sets::shake_256f::VerifyingKey}::from_bytes]:
+    Source: 'src/sets.rs', lines 331:16-336:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Visibility: public -/
+def sets.shake_256f.VerifyingKey.from_bytes
+  (bytes : Slice Std.U8) : Result (Option sets.shake_256f.VerifyingKey) := do
+  let o ← sets.shake_256f.public_key_from bytes
+  match o with
+  | none => ok none
+  | some pk => ok (some { bytes := pk })
+
+/-- [slhdsa::sets::shake_256f::{slhdsa::sets::shake_256f::VerifyingKey}::as_bytes]:
+    Source: 'src/sets.rs', lines 340:16-342:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Visibility: public -/
+def sets.shake_256f.VerifyingKey.as_bytes
+  (self : sets.shake_256f.VerifyingKey) : Result (Array Std.U8 64#usize) := do
+  ok self.bytes
+
+/-- [slhdsa::sets::shake_256f::{slhdsa::sets::shake_256f::VerifyingKey}::verify]:
+    Source: 'src/sets.rs', lines 347:16-349:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Visibility: public -/
+def sets.shake_256f.VerifyingKey.verify
+  (self : sets.shake_256f.VerifyingKey) (m : Slice Std.U8) (sig : Slice Std.U8)
+  (ctx : Slice Std.U8) :
+  Result Bool
+  := do
+  sets.shake_256f.verify m sig ctx self.bytes
+
 /-- [slhdsa::sets::shake_256f::params::N]
-    Source: 'src/sets.rs', lines 22:16-22:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 231:0-233:119
+    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_256f.params.N : Std.Usize := 32#usize
 
 /-- [slhdsa::sets::shake_256f::params::SK_BYTES]
-    Source: 'src/sets.rs', lines 24:16-24:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 231:0-233:119
+    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_256f.params.SK_BYTES : Result Std.Usize :=
   4#usize * sets.shake_256f.params.N
 
 /-- [slhdsa::sets::shake_256f::params::PK_BYTES]
-    Source: 'src/sets.rs', lines 23:16-23:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 231:0-233:119
+    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_256f.params.PK_BYTES : Result Std.Usize :=
   2#usize * sets.shake_256f.params.N
 
 /-- [slhdsa::sets::shake_256f::params::SEED_BYTES]
-    Source: 'src/sets.rs', lines 26:16-26:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 231:0-233:119
+    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_256f.params.SEED_BYTES : Result Std.Usize :=
   3#usize * sets.shake_256f.params.N
 
 /-- [slhdsa::sets::shake_256f::params::SIG_BYTES]
-    Source: 'src/sets.rs', lines 27:16-29:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 231:0-233:119
+    Source: 'src/sets.rs', lines 66:16-68:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_256f.params.SIG_BYTES : Result Std.Usize := do
@@ -9839,7 +12382,7 @@ def sets.shake_256f.params.SIG_BYTES : Result Std.Usize := do
   i4 + i11
 
 /-- [slhdsa::sets::shake_256f::params::PKCS8_BYTES]
-    Source: 'src/sets.rs', lines 32:16-32:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 231:0-233:119
+    Source: 'src/sets.rs', lines 71:16-71:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_256f.params.PKCS8_BYTES : Result Std.Usize := do
@@ -9849,7 +12392,7 @@ def sets.shake_256f.params.PKCS8_BYTES : Result Std.Usize := do
   i + i1
 
 /-- [slhdsa::sets::shake_256f::params::SPKI_BYTES]
-    Source: 'src/sets.rs', lines 33:16-33:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 231:0-233:119
+    Source: 'src/sets.rs', lines 72:16-72:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 @[global_simps, irreducible]
 def sets.shake_256f.params.SPKI_BYTES : Result Std.Usize := do
@@ -9859,7 +12402,7 @@ def sets.shake_256f.params.SPKI_BYTES : Result Std.Usize := do
   i + i1
 
 /-- [slhdsa::sha256::hmac_sha256]: loop body 0:
-    Source: 'src/sha256.rs', lines 173:4-178:5
+    Source: 'src/sha256.rs', lines 198:4-203:5
     Visibility: public -/
 @[rust_loop_body]
 def sha256.hmac_sha256_loop.body
@@ -9871,9 +12414,15 @@ def sha256.hmac_sha256_loop.body
   if i < 64#usize
   then
     let i1 := Slice.len key
-    let k ← if i < i1
-              then Slice.index_usize key i
-              else ok 0#u8
+    let k ←
+      if i < i1
+      then
+        do
+        let o ←
+          core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U8)
+            key i
+        core.option.Option.expect o (toStr "i < key.len()")
+      else ok 0#u8
     let i2 ← lift (k ^^^ 54#u8)
     let inner1 ← alloc.vec.Vec.push inner i2
     let i3 ← lift (k ^^^ 92#u8)
@@ -9883,7 +12432,7 @@ def sha256.hmac_sha256_loop.body
   else ok (done (inner, outer))
 
 /-- [slhdsa::sha256::hmac_sha256]: loop 0:
-    Source: 'src/sha256.rs', lines 173:4-178:5
+    Source: 'src/sha256.rs', lines 198:4-203:5
     Visibility: public -/
 @[rust_loop]
 def sha256.hmac_sha256_loop
@@ -9897,7 +12446,7 @@ def sha256.hmac_sha256_loop
     (inner, outer, i)
 
 /-- [slhdsa::sha256::hmac_sha256]:
-    Source: 'src/sha256.rs', lines 169:0-183:1
+    Source: 'src/sha256.rs', lines 194:0-208:1
     Visibility: public -/
 def sha256.hmac_sha256
   (key : Slice Std.U8) (msg : Slice Std.U8) :
@@ -9915,7 +12464,7 @@ def sha256.hmac_sha256
   sha256.sha256 s2
 
 /-- [slhdsa::sha512::hmac_sha512]: loop body 0:
-    Source: 'src/sha512.rs', lines 197:4-202:5
+    Source: 'src/sha512.rs', lines 217:4-222:5
     Visibility: public -/
 @[rust_loop_body]
 def sha512.hmac_sha512_loop.body
@@ -9927,9 +12476,15 @@ def sha512.hmac_sha512_loop.body
   if i < 128#usize
   then
     let i1 := Slice.len key
-    let k ← if i < i1
-              then Slice.index_usize key i
-              else ok 0#u8
+    let k ←
+      if i < i1
+      then
+        do
+        let o ←
+          core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U8)
+            key i
+        core.option.Option.expect o (toStr "i < key.len()")
+      else ok 0#u8
     let i2 ← lift (k ^^^ 54#u8)
     let inner1 ← alloc.vec.Vec.push inner i2
     let i3 ← lift (k ^^^ 92#u8)
@@ -9939,7 +12494,7 @@ def sha512.hmac_sha512_loop.body
   else ok (done (inner, outer))
 
 /-- [slhdsa::sha512::hmac_sha512]: loop 0:
-    Source: 'src/sha512.rs', lines 197:4-202:5
+    Source: 'src/sha512.rs', lines 217:4-222:5
     Visibility: public -/
 @[rust_loop]
 def sha512.hmac_sha512_loop
@@ -9953,7 +12508,7 @@ def sha512.hmac_sha512_loop
     (inner, outer, i)
 
 /-- [slhdsa::sha512::hmac_sha512]:
-    Source: 'src/sha512.rs', lines 193:0-207:1
+    Source: 'src/sha512.rs', lines 213:0-227:1
     Visibility: public -/
 def sha512.hmac_sha512
   (key : Slice Std.U8) (msg : Slice Std.U8) :
@@ -9970,30 +12525,30 @@ def sha512.hmac_sha512
   let s2 := alloc.vec.Vec.deref outer1
   sha512.sha512 s2
 
-/-- [slhdsa::shake::adapter::append]:
-    Source: 'src/shake/../adapter.rs', lines 30:0-32:1
+/-- [slhdsa::shake::xmss::hash2]:
+    Source: 'src/shake/mod.rs', lines 40:4-42:5
     Visibility: public -/
-def shake.adapter.append
-  (m : alloc.vec.Vec Std.U8) (part : Slice Std.U8) :
-  Result (alloc.vec.Vec Std.U8)
-  := do
-  alloc.vec.Vec.extend_from_slice core.clone.CloneU8 m part
-
-/-- [slhdsa::shake::adapter::randomizer]:
-    Source: 'src/shake/../adapter.rs', lines 37:0-44:1 -/
-def shake.adapter.randomizer
-  (N : Std.Usize) (sk : Slice Std.U8) (has_addrnd : Bool)
-  (addrnd : Slice Std.U8) :
+def shake.xmss.hash2
+  {N : Std.Usize} (seed : Array Std.U8 N) (adrs : address.Adrs)
+  (left : Array Std.U8 N) (right : Array Std.U8 N) :
   Result (Array Std.U8 N)
   := do
-  let i := Slice.len addrnd
-  massert ((¬ has_addrnd) || (i = N))
-  if has_addrnd
-  then util.block N addrnd 0#usize
-  else util.block N sk 2#usize
+  shake.hash.thash_pair seed adrs left right
+
+/-- [slhdsa::shake::xmss::climb]:
+    Source: 'src/shake/mod.rs', lines 77:4-87:5
+    Visibility: public -/
+def shake.xmss.climb
+  {N : Std.Usize} (node : Array Std.U8 N) (idx : Std.U32) (auth : Slice Std.U8)
+  (first : Std.Usize) (height : Std.U32) (seed : Array Std.U8 N)
+  (adrs : address.Adrs) :
+  Result (Array Std.U8 N)
+  := do
+  xmss.climb_with (family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN N) node idx
+    auth first height seed adrs
 
 /-- [slhdsa::shake::adapter::sign_into]:
-    Source: 'src/shake/../adapter.rs', lines 51:0-76:1
+    Source: 'src/shake/mod.rs', lines 244:4-254:5
     Visibility: public -/
 def shake.adapter.sign_into
   (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (ctx : Slice Std.U8)
@@ -10001,92 +12556,68 @@ def shake.adapter.sign_into
   (sig : Slice Std.U8) :
   Result (Bool × (Slice Std.U8))
   := do
-  let i := Slice.len ctx
-  if i > 255#usize
-  then ok (false, sig)
-  else
-    let rand ← shake.adapter.randomizer N sk has_addrnd addrnd
-    let mp ← shake.slh.with_context m ctx
-    let s := alloc.vec.Vec.deref mp
-    let s1 ← shake.slh.slh_sign_internal p s sk rand
-    let s2 := alloc.vec.Vec.deref s1
-    let sig1 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 sig s2
-    ok (true, sig1)
+  adapter.sign_into_with (family.Shake.Insts.SlhdsaFamilySlhPublicOps N) p m
+    ctx sk has_addrnd addrnd sig
 
 /-- [slhdsa::shake::adapter::sign_internal_into]:
-    Source: 'src/shake/../adapter.rs', lines 80:0-91:1
+    Source: 'src/shake/mod.rs', lines 259:4-268:5
     Visibility: public -/
 def shake.adapter.sign_internal_into
   (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sk : Slice Std.U8)
   (has_addrnd : Bool) (addrnd : Slice Std.U8) (sig : Slice Std.U8) :
-  Result (Slice Std.U8)
+  Result (Bool × (Slice Std.U8))
   := do
-  let rand ← shake.adapter.randomizer N sk has_addrnd addrnd
-  let s ← shake.slh.slh_sign_internal p m sk rand
-  let s1 := alloc.vec.Vec.deref s
-  core.slice.Slice.copy_from_slice core.marker.CopyU8 sig s1
+  adapter.sign_internal_into_with
+    (family.Shake.Insts.SlhdsaFamilySlhInternalOps N) p m sk has_addrnd addrnd
+    sig
+
+/-- [slhdsa::shake::adapter::verify_internal]:
+    Source: 'src/shake/mod.rs', lines 273:4-275:5
+    Visibility: public -/
+def shake.adapter.verify_internal
+  (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
+  (pk : Slice Std.U8) :
+  Result Bool
+  := do
+  adapter.verify_internal_with (family.Shake.Insts.SlhdsaFamilySlhInternalOps
+    N) p m sig pk
+
+/-- [slhdsa::shake::adapter::keygen_into]:
+    Source: 'src/shake/mod.rs', lines 280:4-282:5
+    Visibility: public -/
+def shake.adapter.keygen_into
+  (N : Std.Usize) (p : params.Params) (seeds : Slice Std.U8)
+  (sk : Slice Std.U8) (pk : Slice Std.U8) :
+  Result (Bool × (Slice Std.U8) × (Slice Std.U8))
+  := do
+  adapter.keygen_into_with (family.Shake.Insts.SlhdsaFamilySlhInternalOps N) p
+    seeds sk pk
 
 /-- [slhdsa::shake::adapter::keygen_seeds]:
-    Source: 'src/shake/../adapter.rs', lines 96:0-109:1
+    Source: 'src/shake/mod.rs', lines 287:4-296:5
     Visibility: public -/
 def shake.adapter.keygen_seeds
   (N : Std.Usize) (p : params.Params) (sk_seed : Slice Std.U8)
   (sk_prf : Slice Std.U8) (pk_seed : Slice Std.U8) (sk : Slice Std.U8)
   (pk : Slice Std.U8) :
-  Result ((Slice Std.U8) × (Slice Std.U8))
-  := do
-  let i := Slice.len sk_seed
-  massert (i = N)
-  let i1 := Slice.len sk_prf
-  massert (i1 = N)
-  let i2 := Slice.len pk_seed
-  massert (i2 = N)
-  let a ← util.block N sk_seed 0#usize
-  let b ← util.block N sk_prf 0#usize
-  let c ← util.block N pk_seed 0#usize
-  shake.slh.slh_keygen_internal p a b c sk pk
-
-/-- [slhdsa::shake::adapter::signing_key_from]:
-    Source: 'src/shake/../adapter.rs', lines 114:0-120:1
-    Visibility: public -/
-def shake.adapter.signing_key_from
-  (N : Std.Usize) (bytes : Slice Std.U8) (sk : Slice Std.U8)
-  (pk : Slice Std.U8) :
   Result (Bool × (Slice Std.U8) × (Slice Std.U8))
   := do
-  let (b, sk1) ← encoding.secret_key_from bytes sk
-  if b
-  then let pk1 ← shake.api.public_key N sk1 pk
-       ok (true, sk1, pk1)
-  else ok (false, sk1, pk)
+  adapter.keygen_seeds_with (family.Shake.Insts.SlhdsaFamilySlhInternalOps N) p
+    sk_seed sk_prf pk_seed sk pk
 
-/-- [slhdsa::shake::adapter::signature_from]:
-    Source: 'src/shake/../adapter.rs', lines 124:0-130:1
+/-- [slhdsa::shake::adapter::verify]:
+    Source: 'src/shake/mod.rs', lines 300:4-302:5
     Visibility: public -/
-def shake.adapter.signature_from
-  (p : params.Params) (bytes : Slice Std.U8) (sig : Slice Std.U8) :
-  Result (Bool × (Slice Std.U8))
+def shake.adapter.verify
+  (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
+  (ctx : Slice Std.U8) (pk : Slice Std.U8) :
+  Result Bool
   := do
-  let b ← encoding.signature_len_ok p bytes
-  if b
-  then
-    let sig1 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 sig bytes
-    ok (true, sig1)
-  else ok (false, sig)
-
-/-- [slhdsa::shake::adapter::bytes_equal]:
-    Source: 'src/shake/../adapter.rs', lines 135:0-140:1
-    Visibility: public -/
-def shake.adapter.bytes_equal
-  (a : Slice Std.U8) (b : Slice Std.U8) : Result Bool := do
-  let i := Slice.len a
-  let i1 := Slice.len b
-  if i != i1
-  then ok false
-  else encoding.secret_keys_equal a b
+  adapter.verify_with (family.Shake.Insts.SlhdsaFamilySlhPublicOps N) p m sig
+    ctx pk
 
 /-- [slhdsa::shake256::shake256]:
-    Source: 'src/shake256.rs', lines 285:0-289:1
+    Source: 'src/shake256.rs', lines 269:0-273:1
     Visibility: public -/
 def shake256.shake256
   (input : Slice Std.U8) (output : Slice Std.U8) : Result (Slice Std.U8) := do
@@ -10094,46 +12625,35 @@ def shake256.shake256
   let sponge1 ← shake256.Sponge.absorb sponge input
   shake256.Sponge.finish sponge1 output
 
-/-- [slhdsa::util::bytes_eq]: loop body 0:
-    Source: 'src/util.rs', lines 54:4-57:5
-    Visibility: public -/
-@[rust_loop_body]
-def util.bytes_eq_loop.body
-  (x : Slice Std.U8) (y : Slice Std.U8) (diff : Std.U8) (i : Std.Usize) :
-  Result (ControlFlow (Std.U8 × Std.Usize) Std.U8)
-  := do
-  let i1 := Slice.len x
-  if i < i1
-  then
-    let i2 ← Slice.index_usize x i
-    let i3 ← Slice.index_usize y i
-    let i4 ← lift (i2 ^^^ i3)
-    let diff1 ← lift (diff ||| i4)
-    let i5 ← i + 1#usize
-    ok (cont (diff1, i5))
-  else ok (done diff)
-
-/-- [slhdsa::util::bytes_eq]: loop 0:
-    Source: 'src/util.rs', lines 54:4-57:5
-    Visibility: public -/
-@[rust_loop]
-def util.bytes_eq_loop
-  (x : Slice Std.U8) (y : Slice Std.U8) (diff : Std.U8) (i : Std.Usize) :
-  Result Std.U8
-  := do
-  loop
-    (fun (diff1, i1) => util.bytes_eq_loop.body x y diff1 i1)
-    (diff, i)
-
 /-- [slhdsa::util::bytes_eq]:
-    Source: 'src/util.rs', lines 48:0-59:1
+    Source: 'src/util.rs', lines 82:0-84:1
     Visibility: public -/
-def util.bytes_eq (x : Slice Std.U8) (y : Slice Std.U8) : Result Bool := do
-  let i := Slice.len x
-  let i1 := Slice.len y
-  if i != i1
-  then ok false
-  else let diff ← util.bytes_eq_loop x y 0#u8 0#usize
-       ok (diff = 0#u8)
+def util.bytes_eq (a : Slice Std.U8) (b : Slice Std.U8) : Result Bool := do
+  let c ←
+    Slice.Insts.CtutilsTraitsCt_eqCtEqSlice.ct_eq
+      U8.Insts.CtutilsTraitsCt_eqCtEqSlice a b
+  ctutils.choice.Choice.to_bool c
+
+/-- [slhdsa::xmss::hash2]:
+    Source: 'src/xmss.rs', lines 117:0-119:1
+    Visibility: public -/
+def xmss.hash2
+  {N : Std.Usize} (seed : hash.Seed N) (adrs : address.Adrs)
+  (left : Array Std.U8 N) (right : Array Std.U8 N) :
+  Result (Array Std.U8 N)
+  := do
+  hash.thash_pair seed adrs left right
+
+/-- [slhdsa::xmss::climb]:
+    Source: 'src/xmss.rs', lines 148:0-158:1
+    Visibility: public -/
+def xmss.climb
+  {N : Std.Usize} (node : Array Std.U8 N) (idx : Std.U32) (auth : Slice Std.U8)
+  (first : Std.Usize) (height : Std.U32) (seed : hash.Seed N)
+  (adrs : address.Adrs) :
+  Result (Array Std.U8 N)
+  := do
+  xmss.climb_with (family.Sha2.Insts.SlhdsaFamilyFamilySeedN N) node idx auth
+    first height seed adrs
 
 end slhdsa

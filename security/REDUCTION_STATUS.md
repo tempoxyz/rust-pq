@@ -66,8 +66,8 @@ headlines; per-address-type TCR split.
 References: HK22 = Hülsing–Kudinov, ePrint 2022/346. BDHMS = Barbosa, Dupressoir, Hülsing,
 Meijers, Strub, ePrint 2024/910; EC = its EasyCrypt artefact, clone at `../.tools/formosa-slhdsa`,
 commit `d2d4d032f4660525bc41e45e06f1aef44cd3a827`, read-only blueprint (final lemma
-`EUFCMA_SPHINCS_PLUS`, `proofs/SPHINCS_PLUS.ec:4339`). VCVio = `../.tools/VCVio-upstream`, commit
-`a10530a`. Audits of phase 1: `status/AUDIT.md`, `status/AUDIT2.md`. Package reports:
+`EUFCMA_SPHINCS_PLUS`, `proofs/SPHINCS_PLUS.ec:4339`). VCVio = `../.tools/VCVio-upstream`, the commit
+in `../vcvio.rev`. Audits of phase 1: `status/AUDIT.md`, `status/AUDIT2.md`. Package reports:
 `status/P0.md`–`P9.md` (phase 1), `status/A*.md`, `B.md`, `C1.md`, `C2.md`, `ARITY.md` (phase 2); `W1.md`–`W7.md` (phase 3).
 
 ## 1. History

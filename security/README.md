@@ -47,9 +47,9 @@ when the single-set tree was removed on 2026-11-22). `REDUCTION_STATUS.md`, `IDE
 
 ## Dependencies
 
-- VCVio: upstream `https://github.com/Verified-zkEVM/VCVio`, commit
-  `a10530a59390442437f3c69db11015c4dd437839`, checked out at `../.tools/VCVio-upstream` (path
-  dependency). `packagesDir` in `lakefile.toml` points at that clone's `.lake/packages`, so its Mathlib
+- VCVio: upstream `https://github.com/Verified-zkEVM/VCVio`, at the commit in
+  [`../vcvio.rev`](../vcvio.rev), checked out at `../.tools/VCVio-upstream` (path dependency;
+  `../scripts/setup-vcvio.sh` fetches it, `../scripts/check-vcvio-pin.sh` checks it). `packagesDir` in `lakefile.toml` points at that clone's `.lake/packages`, so its Mathlib
   checkout and cache are shared.
 - Aeneas Lean backend: `../.tools/aeneas/backends/lean`, already built by the `../lean` project.
 - Both pin Mathlib `v4.36.0` (`fc4f59e577feb1a4956671bc04ac18aaaf8cd842`). `lake-manifest.json` is checked
@@ -61,7 +61,7 @@ when the single-set tree was removed on 2026-11-22). `REDUCTION_STATUS.md`, `IDE
 export PATH=$HOME/.elan/bin:$PATH
 cd <repo>/.tools
 git clone https://github.com/Verified-zkEVM/VCVio VCVio-upstream
-git -C VCVio-upstream checkout a10530a59390442437f3c69db11015c4dd437839
+git -C VCVio-upstream checkout "$(cat ../vcvio.rev)"
 (cd VCVio-upstream && lake exe cache get)      # Mathlib cache
 cd ../security
 lake build                                     # everything

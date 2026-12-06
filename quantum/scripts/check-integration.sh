@@ -44,6 +44,9 @@ fail() { echo; echo "FAIL: $*"; exit 1; }
 [ -d "$AENLIB" ] || fail "no compiled aeneas library at $AENLIB"
 ls Integration/*.lean >/dev/null 2>&1 || fail "no Integration/*.lean files"
 
+echo "== 0. VCVio is the pinned commit =="
+../scripts/check-vcvio-pin.sh || fail "VCVio checkout"
+
 echo "== 1. build quantum/ =="
 if [ "${SKIP_DEFAULT_BUILD:-0}" != "1" ]; then
   lake build 2>&1 | tail -3

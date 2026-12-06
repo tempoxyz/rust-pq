@@ -322,7 +322,7 @@ For ITSR on the four wider sets, [a winning transcript](Integration/SlhDsaCompre
 
 
 Lake project `quantum/` (library `PQ`, ~33k lines; `Integration/`, ~5.5k lines), Lean 4.36.0,
-depends on VCVio (`../.tools/VCVio-upstream`, commit a10530a) by path.
+depends on VCVio (`../.tools/VCVio-upstream`, the commit in `../vcvio.rev`) by path.
 
 ```
 cd quantum && PATH=$HOME/.elan/bin:$PATH lake build     # default target PQ: 7208 jobs, green

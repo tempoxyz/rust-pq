@@ -10,6 +10,9 @@ fail=0
 out=$(mktemp -d)
 [ "${1:-}" = clean ] && rm -rf .lake/build
 
+echo "== 00. VCVio is the pinned commit =="
+../scripts/check-vcvio-pin.sh || fail=1
+
 echo "== 0. generators reproduce the checked-in per-set files (and their 128s textual checks pass) =="
 # The templates of the ME2E generators are the single-set tree's statements (git commit 26aa3d8),
 # read with `git show` from this repository.

@@ -11,6 +11,9 @@ fail=0
 out=$(mktemp -d)
 [ "${1:-}" = clean ] && rm -rf .lake/build
 
+echo "== 00. VCVio is the pinned commit =="
+../scripts/check-vcvio-pin.sh || fail=1
+
 echo "== 0. lakefile: same libraries as ../security, Slhdsa from ../lean-hw =="
 # Every [[lean_lib]] of ../security has the same roots here; srcDir differs only by the move
 # one directory over, except Slhdsa (../lean -> ../lean-hw) and the extra Arm library.

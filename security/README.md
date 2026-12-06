@@ -57,6 +57,12 @@ when the single-set tree was removed on 2026-11-22). `REDUCTION_STATUS.md`, `IDE
   message and possibly an `opt_rand` (`SignQuery`), with freshness read on the message. Every new
   argument defaults to `Q = List Byte`, so VCVio's existing statements are unchanged; the new
   `shakeQuery*` theorems are what `MReduction/ShakeChosenRandBound.lean` uses.
+- `vcvio-patches/e99dc3d/` holds the same patch rebased onto VCVio `e99dc3d`, the commit the
+  `w3/vcvio-bump` branch pins; it is not applied at this pin. At `e99dc3d`, `lake build HashSig`
+  succeeds with it, and three `HashSigTest` tests fail by design: `SLHDSA.Refactor.Strength.General`,
+  `Strength.ParameterWire` and `Recovery.Contracts` compare kernel types against
+  `docs/design/slh-dsa-reuse-evidence/r0/kernel-types.json`, and the defaulted `Q` argument changes
+  the kernel types of `romScheme` and `shakeRomScheme`.
 - Aeneas Lean backend: `../.tools/aeneas/backends/lean`, already built by the `../lean` project.
 - Both pin Mathlib `v4.36.0` (`fc4f59e577feb1a4956671bc04ac18aaaf8cd842`). `lake-manifest.json` is checked
   in; if it is regenerated with `lake update`, make sure the Mathlib revision stays at `v4.36.0`.

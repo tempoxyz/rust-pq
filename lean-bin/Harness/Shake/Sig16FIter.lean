@@ -11,12 +11,6 @@ namespace Harness.Shake.Sig16
 
 arm64_proof_prelude
 
-/-- The FORS secret key of leaf `d` of tree `i` (`PRF`, address type `FORS_PRF`). -/
-def skB (seed sk : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (kp : BitVec 32)
-    (i d a : Nat) : List (BitVec 8) :=
-  Spec.shake256 (seed ++ (toSpec layer tree 6#32 kp 0#32
-    (BitVec.ofNat 32 (i * 2 ^ a + d))).bytes ++ sk) 16
-
 /-- What one tree keeps. -/
 abbrev KI : List (BitVec 5) := [20#5, 21#5, 23#5, 27#5]
 
@@ -120,7 +114,7 @@ theorem fiter (hmc : MemcpyOk) (h16 : subroutine_ok Harness.Text.textProg 0x2254
   rw [show Spec.shake256 (seed ++ (toSpec layer tree 6#32 kp 0#32
       (BitVec.ofNat 32 (i * 2 ^ a + d))).bytes ++ sk) 16 = skB seed sk layer tree kp i d a from rfl]
   have hl2 : (data ++ skB seed sk layer tree kp i d a).length = data.length + 16 := by
-    simp [skB, Spec.shake256_length]
+    simp [skB_length]
   rw [← hl2] at hv2 h24
   rw [← hsp]
   -- the lanes at 688/696 become the node buffer for the auth loop

@@ -3,22 +3,13 @@
 `0x227cdc`): the siblings at heights `j, …, a - 1` appended to the signature `Vec<u8>`.
 -/
 import Harness.Shake.Sig16FAPush
+import Harness.Shake.Sig16FMath
 open Arm64 ProofLib KeccakBin KeccakBin.Round Harness.Sponge.Finish Harness.Adrs Harness.MemOps
   Harness.Alloc
 
 namespace Harness.Shake.Sig16
 
 arm64_proof_prelude
-
-/-- The sibling of the path from leaf `d` of tree `i` at height `j`. -/
-def authB (seed sk : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64) (kp : BitVec 32)
-    (i d a j : Nat) : List (BitVec 8) :=
-  Fors16.forsH seed sk layer tree 3#32 kp j (BitVec.ofNat 32 (i * 2 ^ (a - j) + (d / 2 ^ j ^^^ 1)))
-
-theorem forsH_length (seed sk : List (BitVec 8)) (layer : BitVec 32) (tree : BitVec 64)
-    (ty kp : BitVec 32) (z : Nat) (i : BitVec 32) :
-    (Fors16.forsH seed sk layer tree ty kp z i).length = 16 := by
-  cases z <;> simp [Fors16.forsH, Spec.shake256_length]
 
 /-- What the loop keeps. -/
 abbrev KA2 : List (BitVec 5) := [20#5, 21#5, 22#5, 23#5, 26#5, 27#5]

@@ -77,3 +77,5 @@ import Harness.Shake.Ht32Head
 import Harness.Shake.Xpk24Ok
 import Harness.Shake.Xpk24Spec
 import Harness.Shake.Ht24Spec
+import Harness.Shake.WDig32Ok
+import Harness.Shake.WDig32Spec

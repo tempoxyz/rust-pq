@@ -69,6 +69,8 @@ import Harness.Shake.Ht32Head
 import Harness.Shake.Xpk24Ok
 import Harness.Shake.Xpk24Spec
 import Harness.Shake.Ht24Spec
+import Harness.Shake.WDig32Ok
+import Harness.Shake.WDig32Spec
 #print axioms KeccakBin.Code.permuteCode_eq_elf
 #print axioms KeccakBin.Code.permute_fetch_0x22e624
 #print axioms KeccakBin.Rot.rotl_rotl
@@ -623,3 +625,36 @@ import Harness.Shake.Ht24Spec
 #print axioms Harness.Shake.Ht24.vloop
 #print axioms Harness.Shake.Ht24.htStep_fold
 #print axioms Harness.Shake.Ht24.ht24_eq_spec
+#print axioms Harness.Shake.WDig32.wdig32_hasCode
+#print axioms Harness.Shake.WDig32.block
+#print axioms Harness.Shake.WDig32.frame368
+#print axioms Harness.Shake.WDig32.region256
+#print axioms Harness.Shake.WDig32.enc64
+#print axioms Harness.Shake.WDig32.sum64
+#print axioms Harness.Shake.WDig32.cs64
+#print axioms Harness.Shake.WDig32.cs21
+#print axioms Harness.Shake.WDig32.sh4
+#print axioms Harness.Shake.WDig32.frame_close
+#print axioms Harness.Shake.WDig32.vec_tail
+#print axioms Harness.Shake.WDig32.list64
+#print axioms Harness.Shake.WDig32.sum_list64
+#print axioms Harness.Shake.WDig32.rnc_bounds
+#print axioms Harness.Shake.WDig32.beq64
+#print axioms Harness.Shake.WDig32.store
+#print axioms Harness.Shake.WDig32.push_room
+#print axioms Harness.Shake.WDig32.emit
+#print axioms Harness.Shake.WDig32.pro
+#print axioms Harness.Shake.WDig32.fill
+#print axioms Harness.Shake.WDig32.byte
+#print axioms Harness.Shake.WDig32.loop
+#print axioms Harness.Shake.WDig32.wdig32_ok
+#print axioms Harness.Shake.WDig32.base2b_digs
+#print axioms Harness.Shake.WDig32.wotsDigits_eq
+#print axioms Harness.Shake.WDig32.wdig_length
+#print axioms Harness.Shake.WDig32.wdig_lt
+#print axioms Harness.Shake.WDig32.lo4
+#print axioms Harness.Shake.WDig32.ule_cap
+#print axioms Harness.Shake.WDig32.tail1
+#print axioms Harness.Shake.WDig32.tail3
+#print axioms Harness.Shake.WDig32.moved
+#print axioms Harness.Shake.WDig32.tail2

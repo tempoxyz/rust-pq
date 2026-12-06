@@ -6,7 +6,6 @@ sets with a shared two-way ideal permutation and one classical signing query. -/
 namespace Reduction.ShakePermutation.Long
 open Classical MLink SLHDSA SLHDSA.Security OracleComp OracleSpec PQ.Interactive Quantum ENNReal SetOracle SparsePort
 set_option maxRecDepth 12000
-set_option maxHeartbeats 1800000
 set_option allowUnsafeReducibility true in
 attribute [local reducible] ShakeSecurity.primitives
 attribute [local irreducible] arityTargets tcrTargets Select.choice Phase.erase Select.prog

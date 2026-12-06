@@ -16,7 +16,6 @@ local notation "n" => (8*S.vp.params.n)
 local notation "prf" => ENNReal.ofReal (8*(Q:ℝ)^2 / 2^n)
 local notation "tcr" => ((2*(Q:ℝ≥0∞)+1)^2 / 2^n)
 
-set_option maxHeartbeats 1800000
 set_option allowUnsafeReducibility true in
 attribute [local reducible] ShakeSecurity.primitives ShakeApi.primitives ShakeApi.scheme
 attribute [local irreducible] arityTargets tcrTargets

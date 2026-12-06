@@ -159,7 +159,6 @@ theorem candidates_success (g : CompressionTables) (B : QSM_DT_TCR_Adversary (WS
   rw [eq, qWeight_map]
   simp [win]
 
-set_option maxHeartbeats 1400000 in
 /-- Reduction of the uniform shared-compression class game to SHA-512 prefix
 collision finding. The query premise accounts for candidate generation, including
 the game oracles in phase one; the displayed additive term covers extraction. -/

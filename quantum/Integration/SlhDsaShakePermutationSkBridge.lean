@@ -52,7 +52,6 @@ theorem answer_body (port : Port → Words) (a : S.Node × Adrs → S.Node) (pk 
     rw [hh,simulateQ_liftTarget,sufCheckOpen_eq]
     rfl
 
-set_option maxHeartbeats 2500000 in
 /-- With explicit interfaces for every honest hash, the closed branch has the same
 output for either choice of the secret functions stored in the core's type. -/
 theorem answered_eq (base : Xof S) (port : Port → Words) (a : S.Node × Adrs → S.Node) (pk : S.Node) :

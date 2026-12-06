@@ -31,7 +31,6 @@ open Reduction Reduction.Open Reduction.Lazy Reduction.Resources2 Ideal.Realize 
 
 set_option linter.unusedSectionVars false
 set_option linter.unusedVariables false
-set_option synthInstance.maxHeartbeats 400000
 
 /-- The wire codec over `core₀` (that of `codecC`). -/
 def codec₀ : CoreWireCodec Link.vp.params core₀ where

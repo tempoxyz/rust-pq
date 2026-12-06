@@ -7,7 +7,6 @@ open ShakePermutation.Honest (RawSpec hashWeight)
 open Compression.SkGame (answerImpl ans_bind ans_classical answer_uniform)
 set_option allowUnsafeReducibility true in
 attribute [local reducible] ShakeSecurity.primitives
-set_option maxHeartbeats 1600000
 variable (S : Sha2Set) (N : ℕ) (base : Xof S)
 local notation "P₀" => primitives S base
 local notation "Raw" => RawSpec S N

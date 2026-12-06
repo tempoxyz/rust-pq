@@ -1,4 +1,5 @@
 import Reduction.Open.Bundle
+import Reduction.Tactic
 import Reduction.LinearBytes
 
 /-!
@@ -10,22 +11,13 @@ by the core bundle (`PublicKeyCore`, `SignatureCore`, `XmssSigCore`, `ForsTreeSi
 bundles are different types (the core contains `PRF`, `PRF_msg`), but their fields have the same
 types; `trPk`, `trFors`, `trXmss`, `trSig` are the field-wise identity maps.
 
-`krfl` closes `a = b` by `Eq.refl a`, the definitional equality being checked by the kernel only
-(the elaborator does not unfold stuck `match` auxiliaries whose parameters differ).  No axiom.
+The proofs close such equalities with `krfl` (`Reduction/Tactic.lean`).
 -/
 
 open OracleComp OracleSpec SLHDSA SLHDSA.Security
 
 namespace Ideal.Transport
 
-/-- Close a goal `a = b` by `Eq.refl a`, checked by the kernel only. -/
-elab "krfl" : tactic => Lean.Elab.Tactic.withMainContext do
-  let g ← Lean.Elab.Tactic.getMainGoal
-  let t ← Lean.instantiateMVars (← g.getType)
-  let some (_, a, _) := t.eq? | throwError "krfl: not an equality"
-  let pf ← Lean.Meta.mkEqRefl a
-  g.assign pf
-  Lean.Elab.Tactic.replaceMainGoal []
 
 variable {p : Params}
 

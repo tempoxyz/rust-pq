@@ -6,7 +6,6 @@ namespace Reduction.ShakePermutation.SparsePort.Trace
 open Classical Classic OracleComp OracleSpec PQ.Interactive SetOracle ENNReal
 noncomputable section
 set_option maxRecDepth 12000
-set_option maxHeartbeats 1500000
 variable {J : Type} [Fintype J] [DecidableEq J]
 
 def fake {A : Type} (u : J → A) (w : A) := ∃ j, u j = w

@@ -64,7 +64,6 @@ private noncomputable abbrev dsprCanon (f : Bytes 16 → Bytes 16 → Adrs → B
 
 private noncomputable def selected {α : Type} (x : α) : {y : α // y = x} := Classical.choice ⟨⟨x,rfl⟩⟩
 
-set_option maxHeartbeats 450000 in
 theorem dspr_fixed (st : State) (pk : Bytes 16) :
     (toDspr (Lazy.bOpenPreS (Wots128f.reduced rand A seeds g))).guess st pk =
       simulateQ (instImpl₀ g.1) ((dsprAdv rand A seeds (ref,g.2)).guess st pk) := by
@@ -104,7 +103,6 @@ private noncomputable abbrev tcrCanon (f : Bytes 16 → Bytes 16 → Adrs → By
     (with_read (P m) (th g) (hm g) _ g.1 (read_at m g))
 
 
-set_option maxHeartbeats 450000 in
 theorem tcr_fixed (st : State) (pk : Bytes 16) :
     (toTcr (Lazy.bOpenPreS (Wots128f.reduced rand A seeds g))).forge st pk =
       simulateQ (instImpl₀ g.1) ((tcrAdv rand A seeds (ref,g.2)).forge st pk) := by

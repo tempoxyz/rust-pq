@@ -5,7 +5,6 @@ namespace Reduction.ShakePermutation.MsgCost
 open Classical MLink SLHDSA SLHDSA.Security OracleSpec OracleComp PQ.Interactive Quantum ENNReal SetOracle QMsg ShakeApi MsgSplit MsgTrajectory
 set_option allowUnsafeReducibility true in
 attribute [local reducible] ShakeSecurity.primitives
-set_option maxHeartbeats 1800000
 
 /-- A pointwise replacement of an independent classical experiment holds
 under an arbitrary common quantum prefix, including adaptive instruments. -/

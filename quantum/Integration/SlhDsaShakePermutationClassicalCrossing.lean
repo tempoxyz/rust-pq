@@ -10,7 +10,6 @@ open SetOracle (uniformMean)
 open scoped ENNReal
 noncomputable section
 set_option maxRecDepth 8192
-set_option maxHeartbeats 1600000
 
 abbrev charge (S : Sha2Set) (N : ℕ) : (Outer S N).Domain → ℕ :=
   Sum.elim (fun _ => 0) (cost (S := S) (N := N))

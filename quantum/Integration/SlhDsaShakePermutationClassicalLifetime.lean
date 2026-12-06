@@ -7,7 +7,6 @@ open SetOracle (uniformMean signingCheckpoint)
 open scoped ENNReal Classical
 noncomputable section
 set_option maxRecDepth 8192
-set_option maxHeartbeats 2000000
 set_option exponentiation.threshold 2048
 
 /-- Public permutation calls plus a worst-case padded-block charge for all

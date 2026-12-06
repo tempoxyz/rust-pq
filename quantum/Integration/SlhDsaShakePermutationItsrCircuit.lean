@@ -8,7 +8,6 @@ namespace Reduction.ShakePermutation.ItsrCircuit
 open Classical Quantum Fix Fix.Circuit ItsrLabel
 noncomputable section
 set_option maxRecDepth 10000
-set_option maxHeartbeats 1000000
 variable {U : Type} (sel : U → Port)
 abbrev Mem (U : Type) := SparsePort.Aux Words U
 abbrev C (U : Type) := Circuit Addr Words (Mem U)

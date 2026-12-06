@@ -6,7 +6,6 @@ The central unitary may include the caller's response and ancillary registers. -
 namespace Reduction.ShakePermutation.Relabel
 open Quantum Classical Tails Matrix
 set_option maxRecDepth 8192
-set_option maxHeartbeats 800000
 variable (π : Permutation) (k k' : Db) (L : ℕ)
 variable {U : Type} [Fintype U] [DecidableEq U]
 noncomputable local instance (L : ℕ) : Fintype (Cells L) := by

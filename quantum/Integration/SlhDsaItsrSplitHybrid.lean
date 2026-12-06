@@ -7,7 +7,6 @@ open Quantum ENNReal
 open scoped ComplexOrder
 universe u v w
 set_option maxRecDepth 12000
-set_option maxHeartbeats 1500000
 
 variable {K Xm D X Y Req : Type} [Fintype K] [DecidableEq K] [Nonempty K] [Fintype Xm] [DecidableEq Xm]
   [Fintype D] [DecidableEq D] [Nonempty D] [Fintype X] [DecidableEq X] [Fintype Y] [DecidableEq Y] [AddCommGroup Y]

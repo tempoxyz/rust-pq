@@ -1,8 +1,8 @@
 #!/bin/sh
-# Fetch the pinned VCVio checkout under .tools/VCVio-upstream (security/README.md).
+# Fetch the VCVio commit named in vcvio.rev into .tools/VCVio-upstream (security/README.md).
 set -eu
 cd "$(dirname "$0")/.."
-rev=a10530a59390442437f3c69db11015c4dd437839
+rev=$(tr -d '[:space:]' < vcvio.rev)
 if [ ! -d .tools/VCVio-upstream/.git ]; then
   git clone --quiet https://github.com/Verified-zkEVM/VCVio.git .tools/VCVio-upstream
 fi

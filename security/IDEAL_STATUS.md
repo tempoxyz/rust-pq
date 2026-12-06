@@ -37,7 +37,7 @@
 > `qf ≤ 2^64`: `2^-44 + 2^-43 + 2^-31`. Rust level: `rust_ideal_security_closed`
 > (`Ideal/RustFinalClosed.lean:36`). `lake build` green (8035 jobs), standard axioms. The theorem
 > is about the internal interface (Algorithms 18–20). State, file map, caveats and the
-> statement-level audit: `../HANDOFF.md`, `status/AUDIT-closed.md`, `status/R-final.md`.
+> statement-level audit: `../README.md`, `status/AUDIT-closed.md`, `status/R-final.md`.
 
 
 > **Update after the audit (2026-11-20, later). Read this first; it answers audit items 1–4.**
@@ -132,9 +132,8 @@
 Library `Ideal` (`security/Ideal/`, root `Ideal.lean`, 67 modules, ≈18.4k lines), in the default
 `lake build` of `security/` (targets `Link`, `E2E`, `Reduction`, `Ideal`; 7887 jobs, success).
 No `sorry`, `axiom`, `native_decide`, `bv_decide`, no `maxHeartbeats` overrides. Every theorem
-named below prints `[propext, Classical.choice, Quot.sound]` or a subset
-(`lake env lean scratch/ideal/Axioms.lean`). Nothing outside `security/Ideal`, `Ideal.lean`,
-`lakefile.toml` (one `[[lean_lib]]` + default target) and `scratch/ideal/` was changed.
+named below prints `[propext, Classical.choice, Quot.sound]` or a subset (the axiom sweep, step 5
+of `scripts/check.sh`, covers every declaration of `Ideal`).
 
 ## 1. Model
 

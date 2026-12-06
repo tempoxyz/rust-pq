@@ -8,7 +8,7 @@ def old(path): return subprocess.run(['git', '-C', ROOT, 'show', '26aa3d8:' + pa
 M = old('lean/Slhdsa/ApiTheorems.lean')
 body = M[M.index('/-! ## (A) Exactness -/'):M.index('end slhdsa')]
 # The single-set file also has theorems about functions this crate no longer has (removed on
-# 2026-11-22; HANDOFF.md). Kept: the theorems named here, with their docstrings, in the
+# 2026-11-22). Kept: the theorems named here, with their docstrings, in the
 # template's order; the section headers are replaced by two new ones below.
 KEEP = ['api_public_key_correct', 'keygen_keyOk', 'api_keygen_correct', 'block48_length',
         'api_keygen_keyOk', 'api_verify_correct', 'api_sign_correct', 'api_sign_deterministic_correct',

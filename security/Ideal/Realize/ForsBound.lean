@@ -25,7 +25,6 @@ open Reduction Reduction.Open Reduction.Lazy Reduction.Resources2 Ideal.Realize
 set_option linter.unusedSectionVars false
 set_option linter.unusedVariables false
 set_option linter.unusedSimpArgs false
-set_option synthInstance.maxHeartbeats 400000
 
 /-- A compression (port) query of `unifSpec + GP P₀`. -/
 def isPortI : ℕ ⊕ (ℕ ⊕ (St × Blk)) → Bool

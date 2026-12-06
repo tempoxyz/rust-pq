@@ -85,7 +85,6 @@ abbrev WotsSt (ω₀ : RawTable S N) : Type :=
   (SecretTable S.vp (primitives S (extend ω₀)) × List (WotsGame.Entry (primitives S (extend ω₀))) × (primitives S (extend ω₀)).Y) ×
     List (WotsGame.Entry (primitives S (extend ω₀)))
 
-set_option maxHeartbeats 2500000 in
 private theorem wOracle {β : Type} (ω₀ T : RawTable S N) (st : Open.WState S.vp (primitives S (extend ω₀))) (pk : S.Node)
     (post : ℕ × S.Node × WotsSig S.vp.params (primitives S (extend ω₀)).core →
       OracleComp (Lazy.OSpec (primitives S (extend ω₀)) []ₒ) β)

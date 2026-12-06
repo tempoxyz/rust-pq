@@ -6,7 +6,7 @@ import PQ.QROM.HybridRows
 
 NOT part of the default target; compiled like `scripts/check-integration.sh` step 3.
 
-`forsDspr_hModel'`: the `dspr` hypothesis of `quantum/HANDOFF-qfors.md`, discharged with
+`forsDspr_hModel'`: the hypothesis `hModel` of `dspr_term` (`SlhDsaBridgeForsDspr.lean`), discharged with
 `q' = q + forsMHashes Link.vp qs`, with NO further hypothesis: the named hypothesis `hRows` of
 `forsDspr_hModel` (`Integration/SlhDsaBridgeMachFors.lean`) is `PQ.QROM.Rows.ofProgram_rowsBound`
 (`PQ/QROM/HybridRows.lean`).

@@ -6,7 +6,6 @@ import Integration.SlhDsaShakeApiSkBound
 queries to the same public permutation. Its secret-address oracle is free
 after fixing its answers, as required by PrfAnswerCost. -/
 namespace Reduction.ShakePermutation.SkCost
-set_option maxHeartbeats 2000000
 set_option maxRecDepth 8192
 open Classical MLink SLHDSA SLHDSA.Security OracleComp OracleSpec PQ.Interactive Quantum Open
 open ShakeApi (Input RawTable Xof)

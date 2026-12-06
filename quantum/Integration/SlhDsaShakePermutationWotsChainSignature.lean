@@ -6,7 +6,6 @@ open Classical MLink SLHDSA SLHDSA.Security OracleComp OracleSpec PQ.Interactive
 open scoped ComplexOrder
 noncomputable section
 set_option maxRecDepth 8192
-set_option maxHeartbeats 1800000
 set_option allowUnsafeReducibility true in
 attribute [local reducible] ShakeSecurity.primitives
 attribute [local irreducible] wotsChainTargets wotsStepTargetsT Open.wotsTcrPhase1

@@ -16,7 +16,7 @@ not a closed machine; the varied component is `hmsg`.
   (budget `q + itsrHashes Link.vp qs`), `itsr_mach_exists` (primitive form),
   `itsrHashes_openCounts128s`.
 * Not done: an `IAdv`/`QuantumComp` program over the `H_msg` component alone (what
-  `qprf`'s Part-C `hModel` needs); see `quantum/HANDOFF-qmach.md`.
+  the hypothesis `hModel` of `itsr_term` needs).
 -/
 
 open OracleComp OracleSpec SLHDSA SLHDSA.Security ENNReal PQ.Interactive PQ.QROM Quantum

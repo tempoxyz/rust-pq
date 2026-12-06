@@ -7,7 +7,6 @@ public-port operations cost zero message-PRF calls. -/
 namespace Reduction.ShakePermutation.MsgSplit
 open Classical MLink Ideal SLHDSA SLHDSA.Security Quantum OracleComp OracleSpec PQ.Interactive QMsg
 set_option maxRecDepth 8192
-set_option maxHeartbeats 1600000
 set_option allowUnsafeReducibility true in
 attribute [local reducible] ShakeSecurity.primitives
 

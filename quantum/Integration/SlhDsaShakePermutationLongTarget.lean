@@ -7,7 +7,6 @@ digest per path costs just one digest guess per fresh head. -/
 namespace Reduction.ShakePermutation.ItsrLabel.Target
 open Classical Tails MLink SLHDSA
 set_option maxRecDepth 10000
-set_option maxHeartbeats 1200000
 
 abbrev Goal (S : Sha2Set) := List Rate → Option S.Node
 def digest (S : Sha2Set) (pre y : Rate) : S.Node :=

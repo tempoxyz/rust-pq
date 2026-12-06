@@ -7,7 +7,6 @@ set_option allowUnsafeReducibility true in
 attribute [local reducible] ShakeSecurity.primitives
 set_option linter.unusedSectionVars false
 set_option maxRecDepth 10000
-set_option maxHeartbeats 2000000
 variable (S : Sha2Set)
 section mach
 

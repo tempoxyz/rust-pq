@@ -8,7 +8,6 @@ namespace Reduction.ShakePermutation.ItsrLabel.Target
 open Classical Tails MLink SLHDSA
 noncomputable section
 set_option maxRecDepth 11000
-set_option maxHeartbeats 1400000
 
 theorem good_of_clear {S π L goal k k' h} (graph : Graph.Good (layout π) k k')
     (no : ∀ (path : List Rate) pre z y, path.length ≤ L → Relabel.run π k k' path.reverse = some (pre,z) →

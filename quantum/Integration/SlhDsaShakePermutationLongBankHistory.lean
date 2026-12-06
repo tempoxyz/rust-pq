@@ -5,7 +5,6 @@ namespace Reduction.ShakePermutation.Long.BankRun
 open Classical Classic SparsePort Phase OracleSpec OracleComp MLink SLHDSA TweakableHash ItsrLabel
 noncomputable section
 set_option maxRecDepth 8192
-set_option maxHeartbeats 1200000
 variable (S : Sha2Set) (pk : S.Node) (ar : ℕ) (π : Permutation) (H : Table)
 
 structure Recorded (h : Select.History S ar) (t : Bank) (L : SelectTrace.Log S) : Prop where

@@ -27,7 +27,6 @@ open TweakableHash.SM_DT_OpenPRE_SourceFinalValidity (findOracles openOracle)
 set_option linter.unusedSectionVars false
 set_option linter.unusedVariables false
 set_option linter.unusedSimpArgs false
-set_option synthInstance.maxHeartbeats 400000
 
 /-- The reference bundle (no hash functions). -/
 abbrev P₀ : Primitives Link.vp.params := R₀ dT dH

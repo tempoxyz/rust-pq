@@ -37,6 +37,8 @@ def site(spec):
         ret=hex(full + 8), lo=lo, po=lo + 200, src=src, ctr=ctr, lanes=lanes, n=n,
         K='K_' + pfx, Inv='Inv_' + pfx, kstep='k_stepped_' + pfx,
         klist='[' + ', '.join(f'{r}#5' for r in keep) + ']',
+        keep=('KeepRegsV' if 29 in (src, ctr, lanes) else 'KeepRegs'),
+        fpline=('trivial' if 29 in (src, ctr, lanes) else 'simp [wp_norm] at k2 ⊢; exact k2'),
         kpat=' | '.join(['h'] * len(keep)), kpatrfl=' | '.join(['rfl'] * len(keep)), var=var)
 
 

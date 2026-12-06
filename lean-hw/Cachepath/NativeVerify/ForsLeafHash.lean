@@ -1,6 +1,6 @@
 import Cachepath.NativeVerify.ForsLeaf
 import Cachepath.NativeVerify.ForsPadding
-import Cachepath.WotsFusedChain
+import Cachepath.WotsFusedLayout
 
 open Aeneas Aeneas.Std Result ControlFlow
 namespace slhdsa.NativeVerify.Fors

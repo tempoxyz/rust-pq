@@ -1,0 +1,554 @@
+# What the theorems about `verify`, `hash_slh_verify` and `hash_slh_verify_prehashed` rest on: x86_64-unknown-linux-gnu, `slhdsa` with feature `platform-sha2`.
+# Written by scripts/check-verify-binding.py --write. scripts/check-verify.sh fails when the
+# list no longer matches the proofs, so a change here is a change to review.
+#
+# Bound theorems (all 12 FIPS 205 parameter sets plus HashSLH-DSA prehash verify):
+#   X86Verify.sets.sha2_128s.verify_fips : ∀ (m sig ctx : Slice U8) (pk : Std.Array U8 32#usize),
+#     Room (Slice.length m) 409 →
+#       X86Verify.sets.sha2_128s.verify m sig ctx pk ⦃ b =>
+#         b = Spec.slhVerify Spec.sha2_128s (bytes ↑m) (bytes ↑sig) (bytes ↑ctx) (bytes ↑pk) ⦄
+#   X86Verify.sets.sha2_128f.verify_fips : ∀ (m sig ctx : Slice U8) (pk : Std.Array U8 32#usize),
+#     Room (Slice.length m) 409 →
+#       X86Verify.sets.sha2_128f.verify m sig ctx pk ⦃ b =>
+#         b = Spec.slhVerify Spec.sha2_128f (bytes ↑m) (bytes ↑sig) (bytes ↑ctx) (bytes ↑pk) ⦄
+#   X86Verify.sets.sha2_192s.verify_fips : ∀ (m sig ctx : Slice U8) (pk : Std.Array U8 48#usize),
+#     Room (Slice.length m) 561 →
+#       X86Verify.sets.sha2_192s.verify m sig ctx pk ⦃ b =>
+#         b = Spec.slhVerify Spec.sha2_192s (bytes ↑m) (bytes ↑sig) (bytes ↑ctx) (bytes ↑pk) ⦄
+#   X86Verify.sets.sha2_192f.verify_fips : ∀ (m sig ctx : Slice U8) (pk : Std.Array U8 48#usize),
+#     Room (Slice.length m) 561 →
+#       X86Verify.sets.sha2_192f.verify m sig ctx pk ⦃ b =>
+#         b = Spec.slhVerify Spec.sha2_192f (bytes ↑m) (bytes ↑sig) (bytes ↑ctx) (bytes ↑pk) ⦄
+#   X86Verify.sets.sha2_256s.verify_fips : ∀ (m sig ctx : Slice U8) (pk : Std.Array U8 64#usize),
+#     Room (Slice.length m) 561 →
+#       X86Verify.sets.sha2_256s.verify m sig ctx pk ⦃ b =>
+#         b = Spec.slhVerify Spec.sha2_256s (bytes ↑m) (bytes ↑sig) (bytes ↑ctx) (bytes ↑pk) ⦄
+#   X86Verify.sets.sha2_256f.verify_fips : ∀ (m sig ctx : Slice U8) (pk : Std.Array U8 64#usize),
+#     Room (Slice.length m) 561 →
+#       X86Verify.sets.sha2_256f.verify m sig ctx pk ⦃ b =>
+#         b = Spec.slhVerify Spec.sha2_256f (bytes ↑m) (bytes ↑sig) (bytes ↑ctx) (bytes ↑pk) ⦄
+#   X86ShakeVerify.sets.shake_128s.verify_fips : ∀ (m sig ctx : Slice U8) (pk : Std.Array U8 32#usize),
+#     Shake.ContextFits m ctx →
+#       X86ShakeVerify.sets.shake_128s.verify m sig ctx pk ⦃ b =>
+#         b = Spec.slhVerify Spec.shake_128s (bytes ↑m) (bytes ↑sig) (bytes ↑ctx) (bytes ↑pk) ⦄
+#   X86ShakeVerify.sets.shake_128f.verify_fips : ∀ (m sig ctx : Slice U8) (pk : Std.Array U8 32#usize),
+#     Shake.ContextFits m ctx →
+#       X86ShakeVerify.sets.shake_128f.verify m sig ctx pk ⦃ b =>
+#         b = Spec.slhVerify Spec.shake_128f (bytes ↑m) (bytes ↑sig) (bytes ↑ctx) (bytes ↑pk) ⦄
+#   X86ShakeVerify.sets.shake_192s.verify_fips : ∀ (m sig ctx : Slice U8) (pk : Std.Array U8 48#usize),
+#     Shake.ContextFits m ctx →
+#       X86ShakeVerify.sets.shake_192s.verify m sig ctx pk ⦃ b =>
+#         b = Spec.slhVerify Spec.shake_192s (bytes ↑m) (bytes ↑sig) (bytes ↑ctx) (bytes ↑pk) ⦄
+#   X86ShakeVerify.sets.shake_192f.verify_fips : ∀ (m sig ctx : Slice U8) (pk : Std.Array U8 48#usize),
+#     Shake.ContextFits m ctx →
+#       X86ShakeVerify.sets.shake_192f.verify m sig ctx pk ⦃ b =>
+#         b = Spec.slhVerify Spec.shake_192f (bytes ↑m) (bytes ↑sig) (bytes ↑ctx) (bytes ↑pk) ⦄
+#   X86ShakeVerify.sets.shake_256s.verify_fips : ∀ (m sig ctx : Slice U8) (pk : Std.Array U8 64#usize),
+#     Shake.ContextFits m ctx →
+#       X86ShakeVerify.sets.shake_256s.verify m sig ctx pk ⦃ b =>
+#         b = Spec.slhVerify Spec.shake_256s (bytes ↑m) (bytes ↑sig) (bytes ↑ctx) (bytes ↑pk) ⦄
+#   X86ShakeVerify.sets.shake_256f.verify_fips : ∀ (m sig ctx : Slice U8) (pk : Std.Array U8 64#usize),
+#     Shake.ContextFits m ctx →
+#       X86ShakeVerify.sets.shake_256f.verify m sig ctx pk ⦃ b =>
+#         b = Spec.slhVerify Spec.shake_256f (bytes ↑m) (bytes ↑sig) (bytes ↑ctx) (bytes ↑pk) ⦄
+#   X86PrehashVerify.hash_slh_verify_fips : ∀ (N : Usize) (family : PrehashDigestRust.cache.HashFamily)
+#     (p : PrehashDigestRust.params.Params),
+#     PN (PrehashDigestRust.toSlhParams p) N →
+#       ∀ (m sig ctx : Slice U8) (ph : PrehashDigestRust.prehash.PreHash) (pk : Slice U8),
+#         Slice.length pk = 2 * ↑N →
+#           prehash.digest.HashRoom ph (Slice.length m) →
+#             X86PrehashBound.X86Prehash.PrehashDigestRust.prehash.hash_slh_verify N family p m sig ctx ph pk ⦃ b =>
+#               b =
+#                 Spec.PreHash.hashSlhVerify (prehash.digest.familyParams family p) (bytes ↑m) (bytes ↑sig) (bytes ↑ctx)
+#                   (prehash.digest.preHashS ph) (bytes ↑pk) ⦄
+#   X86PrehashVerify.hash_slh_verify_prehashed_fips : ∀ (N : Usize) (family : PrehashDigestRust.cache.HashFamily)
+#     (p : PrehashDigestRust.params.Params),
+#     PN (PrehashDigestRust.toSlhParams p) N →
+#       ∀ (digest sig ctx : Slice U8) (ph : PrehashDigestRust.prehash.PreHash) (pk : Slice U8),
+#         Slice.length pk = 2 * ↑N →
+#           X86PrehashBound.X86Prehash.PrehashDigestRust.prehash.hash_slh_verify_prehashed N family p digest sig ctx ph pk ⦃
+#             b =>
+#             b =
+#               Spec.PreHash.hashSlhVerifyPrehashed (prehash.digest.familyParams family p) (bytes ↑digest) (bytes ↑sig)
+#                 (bytes ↑ctx) (prehash.digest.preHashS ph) (bytes ↑pk) ⦄
+#   X86PrehashVerify.sets.sha2_128s.hash_slh_verify_fips : ∀ (m sig ctx : Slice U8) (ph : PrehashDigestRust.prehash.PreHash)
+#     (pk : Std.Array U8 32#usize),
+#     prehash.digest.HashRoom ph (Slice.length m) →
+#       X86PrehashSets.prehash.sha2_128s.hash_slh_verify m sig ctx ph pk ⦃ b =>
+#         b =
+#           Spec.PreHash.hashSlhVerify Spec.sha2_128s (bytes ↑m) (bytes ↑sig) (bytes ↑ctx) (prehash.digest.preHashS ph)
+#             (bytes ↑pk) ⦄
+#   X86PrehashVerify.sets.sha2_128s.hash_slh_verify_prehashed_fips : ∀ (digest sig ctx : Slice U8)
+#     (ph : PrehashDigestRust.prehash.PreHash) (pk : Std.Array U8 32#usize),
+#     X86PrehashSets.prehash.sha2_128s.hash_slh_verify_prehashed digest sig ctx ph pk ⦃ b =>
+#       b =
+#         Spec.PreHash.hashSlhVerifyPrehashed Spec.sha2_128s (bytes ↑digest) (bytes ↑sig) (bytes ↑ctx)
+#           (prehash.digest.preHashS ph) (bytes ↑pk) ⦄
+#   X86PrehashVerify.sets.sha2_128f.hash_slh_verify_fips : ∀ (m sig ctx : Slice U8) (ph : PrehashDigestRust.prehash.PreHash)
+#     (pk : Std.Array U8 32#usize),
+#     prehash.digest.HashRoom ph (Slice.length m) →
+#       X86PrehashSets.prehash.sha2_128f.hash_slh_verify m sig ctx ph pk ⦃ b =>
+#         b =
+#           Spec.PreHash.hashSlhVerify Spec.sha2_128f (bytes ↑m) (bytes ↑sig) (bytes ↑ctx) (prehash.digest.preHashS ph)
+#             (bytes ↑pk) ⦄
+#   X86PrehashVerify.sets.sha2_128f.hash_slh_verify_prehashed_fips : ∀ (digest sig ctx : Slice U8)
+#     (ph : PrehashDigestRust.prehash.PreHash) (pk : Std.Array U8 32#usize),
+#     X86PrehashSets.prehash.sha2_128f.hash_slh_verify_prehashed digest sig ctx ph pk ⦃ b =>
+#       b =
+#         Spec.PreHash.hashSlhVerifyPrehashed Spec.sha2_128f (bytes ↑digest) (bytes ↑sig) (bytes ↑ctx)
+#           (prehash.digest.preHashS ph) (bytes ↑pk) ⦄
+#   X86PrehashVerify.sets.sha2_192s.hash_slh_verify_fips : ∀ (m sig ctx : Slice U8) (ph : PrehashDigestRust.prehash.PreHash)
+#     (pk : Std.Array U8 48#usize),
+#     prehash.digest.HashRoom ph (Slice.length m) →
+#       X86PrehashSets.prehash.sha2_192s.hash_slh_verify m sig ctx ph pk ⦃ b =>
+#         b =
+#           Spec.PreHash.hashSlhVerify Spec.sha2_192s (bytes ↑m) (bytes ↑sig) (bytes ↑ctx) (prehash.digest.preHashS ph)
+#             (bytes ↑pk) ⦄
+#   X86PrehashVerify.sets.sha2_192s.hash_slh_verify_prehashed_fips : ∀ (digest sig ctx : Slice U8)
+#     (ph : PrehashDigestRust.prehash.PreHash) (pk : Std.Array U8 48#usize),
+#     X86PrehashSets.prehash.sha2_192s.hash_slh_verify_prehashed digest sig ctx ph pk ⦃ b =>
+#       b =
+#         Spec.PreHash.hashSlhVerifyPrehashed Spec.sha2_192s (bytes ↑digest) (bytes ↑sig) (bytes ↑ctx)
+#           (prehash.digest.preHashS ph) (bytes ↑pk) ⦄
+#   X86PrehashVerify.sets.sha2_192f.hash_slh_verify_fips : ∀ (m sig ctx : Slice U8) (ph : PrehashDigestRust.prehash.PreHash)
+#     (pk : Std.Array U8 48#usize),
+#     prehash.digest.HashRoom ph (Slice.length m) →
+#       X86PrehashSets.prehash.sha2_192f.hash_slh_verify m sig ctx ph pk ⦃ b =>
+#         b =
+#           Spec.PreHash.hashSlhVerify Spec.sha2_192f (bytes ↑m) (bytes ↑sig) (bytes ↑ctx) (prehash.digest.preHashS ph)
+#             (bytes ↑pk) ⦄
+#   X86PrehashVerify.sets.sha2_192f.hash_slh_verify_prehashed_fips : ∀ (digest sig ctx : Slice U8)
+#     (ph : PrehashDigestRust.prehash.PreHash) (pk : Std.Array U8 48#usize),
+#     X86PrehashSets.prehash.sha2_192f.hash_slh_verify_prehashed digest sig ctx ph pk ⦃ b =>
+#       b =
+#         Spec.PreHash.hashSlhVerifyPrehashed Spec.sha2_192f (bytes ↑digest) (bytes ↑sig) (bytes ↑ctx)
+#           (prehash.digest.preHashS ph) (bytes ↑pk) ⦄
+#   X86PrehashVerify.sets.sha2_256s.hash_slh_verify_fips : ∀ (m sig ctx : Slice U8) (ph : PrehashDigestRust.prehash.PreHash)
+#     (pk : Std.Array U8 64#usize),
+#     prehash.digest.HashRoom ph (Slice.length m) →
+#       X86PrehashSets.prehash.sha2_256s.hash_slh_verify m sig ctx ph pk ⦃ b =>
+#         b =
+#           Spec.PreHash.hashSlhVerify Spec.sha2_256s (bytes ↑m) (bytes ↑sig) (bytes ↑ctx) (prehash.digest.preHashS ph)
+#             (bytes ↑pk) ⦄
+#   X86PrehashVerify.sets.sha2_256s.hash_slh_verify_prehashed_fips : ∀ (digest sig ctx : Slice U8)
+#     (ph : PrehashDigestRust.prehash.PreHash) (pk : Std.Array U8 64#usize),
+#     X86PrehashSets.prehash.sha2_256s.hash_slh_verify_prehashed digest sig ctx ph pk ⦃ b =>
+#       b =
+#         Spec.PreHash.hashSlhVerifyPrehashed Spec.sha2_256s (bytes ↑digest) (bytes ↑sig) (bytes ↑ctx)
+#           (prehash.digest.preHashS ph) (bytes ↑pk) ⦄
+#   X86PrehashVerify.sets.sha2_256f.hash_slh_verify_fips : ∀ (m sig ctx : Slice U8) (ph : PrehashDigestRust.prehash.PreHash)
+#     (pk : Std.Array U8 64#usize),
+#     prehash.digest.HashRoom ph (Slice.length m) →
+#       X86PrehashSets.prehash.sha2_256f.hash_slh_verify m sig ctx ph pk ⦃ b =>
+#         b =
+#           Spec.PreHash.hashSlhVerify Spec.sha2_256f (bytes ↑m) (bytes ↑sig) (bytes ↑ctx) (prehash.digest.preHashS ph)
+#             (bytes ↑pk) ⦄
+#   X86PrehashVerify.sets.sha2_256f.hash_slh_verify_prehashed_fips : ∀ (digest sig ctx : Slice U8)
+#     (ph : PrehashDigestRust.prehash.PreHash) (pk : Std.Array U8 64#usize),
+#     X86PrehashSets.prehash.sha2_256f.hash_slh_verify_prehashed digest sig ctx ph pk ⦃ b =>
+#       b =
+#         Spec.PreHash.hashSlhVerifyPrehashed Spec.sha2_256f (bytes ↑digest) (bytes ↑sig) (bytes ↑ctx)
+#           (prehash.digest.preHashS ph) (bytes ↑pk) ⦄
+#   X86PrehashVerify.sets.shake_128s.hash_slh_verify_fips : ∀ (m sig ctx : Slice U8)
+#     (ph : PrehashDigestRust.prehash.PreHash) (pk : Std.Array U8 32#usize),
+#     prehash.digest.HashRoom ph (Slice.length m) →
+#       X86PrehashSets.prehash.shake_128s.hash_slh_verify m sig ctx ph pk ⦃ b =>
+#         b =
+#           Spec.PreHash.hashSlhVerify Spec.shake_128s (bytes ↑m) (bytes ↑sig) (bytes ↑ctx) (prehash.digest.preHashS ph)
+#             (bytes ↑pk) ⦄
+#   X86PrehashVerify.sets.shake_128s.hash_slh_verify_prehashed_fips : ∀ (digest sig ctx : Slice U8)
+#     (ph : PrehashDigestRust.prehash.PreHash) (pk : Std.Array U8 32#usize),
+#     X86PrehashSets.prehash.shake_128s.hash_slh_verify_prehashed digest sig ctx ph pk ⦃ b =>
+#       b =
+#         Spec.PreHash.hashSlhVerifyPrehashed Spec.shake_128s (bytes ↑digest) (bytes ↑sig) (bytes ↑ctx)
+#           (prehash.digest.preHashS ph) (bytes ↑pk) ⦄
+#   X86PrehashVerify.sets.shake_128f.hash_slh_verify_fips : ∀ (m sig ctx : Slice U8)
+#     (ph : PrehashDigestRust.prehash.PreHash) (pk : Std.Array U8 32#usize),
+#     prehash.digest.HashRoom ph (Slice.length m) →
+#       X86PrehashSets.prehash.shake_128f.hash_slh_verify m sig ctx ph pk ⦃ b =>
+#         b =
+#           Spec.PreHash.hashSlhVerify Spec.shake_128f (bytes ↑m) (bytes ↑sig) (bytes ↑ctx) (prehash.digest.preHashS ph)
+#             (bytes ↑pk) ⦄
+#   X86PrehashVerify.sets.shake_128f.hash_slh_verify_prehashed_fips : ∀ (digest sig ctx : Slice U8)
+#     (ph : PrehashDigestRust.prehash.PreHash) (pk : Std.Array U8 32#usize),
+#     X86PrehashSets.prehash.shake_128f.hash_slh_verify_prehashed digest sig ctx ph pk ⦃ b =>
+#       b =
+#         Spec.PreHash.hashSlhVerifyPrehashed Spec.shake_128f (bytes ↑digest) (bytes ↑sig) (bytes ↑ctx)
+#           (prehash.digest.preHashS ph) (bytes ↑pk) ⦄
+#   X86PrehashVerify.sets.shake_192s.hash_slh_verify_fips : ∀ (m sig ctx : Slice U8)
+#     (ph : PrehashDigestRust.prehash.PreHash) (pk : Std.Array U8 48#usize),
+#     prehash.digest.HashRoom ph (Slice.length m) →
+#       X86PrehashSets.prehash.shake_192s.hash_slh_verify m sig ctx ph pk ⦃ b =>
+#         b =
+#           Spec.PreHash.hashSlhVerify Spec.shake_192s (bytes ↑m) (bytes ↑sig) (bytes ↑ctx) (prehash.digest.preHashS ph)
+#             (bytes ↑pk) ⦄
+#   X86PrehashVerify.sets.shake_192s.hash_slh_verify_prehashed_fips : ∀ (digest sig ctx : Slice U8)
+#     (ph : PrehashDigestRust.prehash.PreHash) (pk : Std.Array U8 48#usize),
+#     X86PrehashSets.prehash.shake_192s.hash_slh_verify_prehashed digest sig ctx ph pk ⦃ b =>
+#       b =
+#         Spec.PreHash.hashSlhVerifyPrehashed Spec.shake_192s (bytes ↑digest) (bytes ↑sig) (bytes ↑ctx)
+#           (prehash.digest.preHashS ph) (bytes ↑pk) ⦄
+#   X86PrehashVerify.sets.shake_192f.hash_slh_verify_fips : ∀ (m sig ctx : Slice U8)
+#     (ph : PrehashDigestRust.prehash.PreHash) (pk : Std.Array U8 48#usize),
+#     prehash.digest.HashRoom ph (Slice.length m) →
+#       X86PrehashSets.prehash.shake_192f.hash_slh_verify m sig ctx ph pk ⦃ b =>
+#         b =
+#           Spec.PreHash.hashSlhVerify Spec.shake_192f (bytes ↑m) (bytes ↑sig) (bytes ↑ctx) (prehash.digest.preHashS ph)
+#             (bytes ↑pk) ⦄
+#   X86PrehashVerify.sets.shake_192f.hash_slh_verify_prehashed_fips : ∀ (digest sig ctx : Slice U8)
+#     (ph : PrehashDigestRust.prehash.PreHash) (pk : Std.Array U8 48#usize),
+#     X86PrehashSets.prehash.shake_192f.hash_slh_verify_prehashed digest sig ctx ph pk ⦃ b =>
+#       b =
+#         Spec.PreHash.hashSlhVerifyPrehashed Spec.shake_192f (bytes ↑digest) (bytes ↑sig) (bytes ↑ctx)
+#           (prehash.digest.preHashS ph) (bytes ↑pk) ⦄
+#   X86PrehashVerify.sets.shake_256s.hash_slh_verify_fips : ∀ (m sig ctx : Slice U8)
+#     (ph : PrehashDigestRust.prehash.PreHash) (pk : Std.Array U8 64#usize),
+#     prehash.digest.HashRoom ph (Slice.length m) →
+#       X86PrehashSets.prehash.shake_256s.hash_slh_verify m sig ctx ph pk ⦃ b =>
+#         b =
+#           Spec.PreHash.hashSlhVerify Spec.shake_256s (bytes ↑m) (bytes ↑sig) (bytes ↑ctx) (prehash.digest.preHashS ph)
+#             (bytes ↑pk) ⦄
+#   X86PrehashVerify.sets.shake_256s.hash_slh_verify_prehashed_fips : ∀ (digest sig ctx : Slice U8)
+#     (ph : PrehashDigestRust.prehash.PreHash) (pk : Std.Array U8 64#usize),
+#     X86PrehashSets.prehash.shake_256s.hash_slh_verify_prehashed digest sig ctx ph pk ⦃ b =>
+#       b =
+#         Spec.PreHash.hashSlhVerifyPrehashed Spec.shake_256s (bytes ↑digest) (bytes ↑sig) (bytes ↑ctx)
+#           (prehash.digest.preHashS ph) (bytes ↑pk) ⦄
+#   X86PrehashVerify.sets.shake_256f.hash_slh_verify_fips : ∀ (m sig ctx : Slice U8)
+#     (ph : PrehashDigestRust.prehash.PreHash) (pk : Std.Array U8 64#usize),
+#     prehash.digest.HashRoom ph (Slice.length m) →
+#       X86PrehashSets.prehash.shake_256f.hash_slh_verify m sig ctx ph pk ⦃ b =>
+#         b =
+#           Spec.PreHash.hashSlhVerify Spec.shake_256f (bytes ↑m) (bytes ↑sig) (bytes ↑ctx) (prehash.digest.preHashS ph)
+#             (bytes ↑pk) ⦄
+#   X86PrehashVerify.sets.shake_256f.hash_slh_verify_prehashed_fips : ∀ (digest sig ctx : Slice U8)
+#     (ph : PrehashDigestRust.prehash.PreHash) (pk : Std.Array U8 64#usize),
+#     X86PrehashSets.prehash.shake_256f.hash_slh_verify_prehashed digest sig ctx ph pk ⦃ b =>
+#       b =
+#         Spec.PreHash.hashSlhVerifyPrehashed Spec.shake_256f (bytes ↑digest) (bytes ↑sig) (bytes ↑ctx)
+#           (prehash.digest.preHashS ph) (bytes ↑pk) ⦄
+# Axioms of all 38 theorems: propext, Classical.choice, Quot.sound.
+#
+# extracted      a file Aeneas wrote from the Rust; the check compares it with a fresh translation
+# shared         a definition of the whole-crate translation made for another build, used here
+#                because its Rust is the same; the check compares it with a translation for this target
+# model          a hand-written definition of what a processor instruction or an untranslated
+#                function does; the theorem assumes it
+# support        a hand-written definition the models or the links between translations use
+# opaque         a constant with no definition: whether the processor has a feature
+# specification  a file of the FIPS 205 specification the function is proved equal to
+extracted Avx2.Funs
+extracted Cachepath.NativeVerify.Active
+extracted Cachepath.NativeVerify.ForsProgram
+extracted Cachepath.NativeVerify.ForsRecovery
+extracted Cachepath.NativeVerify.WordsProgram
+extracted Cachepath.NativeVerify.WotsDispatch
+extracted Cachepath.NativeVerify.WotsProgram
+extracted Chainavx2.Funs
+extracted Chainavx2.Types
+extracted Chainni.Funs
+extracted Chainportable.Funs
+extracted Chainvectors.Funs
+extracted Chainwide.Funs
+extracted Chainwide.Types
+extracted Chainwrite.Funs
+extracted Chainwrite.Types
+extracted Chainx86.Funs
+extracted Kavx.Funs
+extracted Kavxperm.Funs
+extracted Kdiag.Funs
+extracted Kdiag.Types
+extracted Keccakscalar.Funs
+extracted Kgridbulk.Funs
+extracted Kgridbulk.Types
+extracted Kxdispatch.Funs
+extracted Kxouter.Funs
+extracted Kxouter.Types
+extracted Parent512.Funs
+extracted Parent512.Types
+extracted Parentblock.Funs
+extracted Parentblock.Types
+extracted Parentx86.Funs
+extracted Platform.Funs
+extracted Prehashdigest.Funs
+extracted Prehashdigest.Types
+extracted Rcavx.Funs
+extracted Rcdispatch.Funs
+extracted Rcni.Funs
+extracted S512driver.Funs
+extracted S512driver.Types
+extracted S512schedule.Funs
+extracted S8driver.Funs
+extracted S8table.Funs
+extracted S8table.Types
+extracted S8word.Funs
+extracted Segmented.Funs
+extracted Segmented.Types
+extracted Segmentedapi.Funs
+extracted Segmentedapi.Types
+extracted Shakebatch.Available
+extracted Shakebatch.Program
+extracted Shakeopt.Sort.Funs
+extracted Shani.Funs
+extracted Shani.Types
+extracted Slhdsa.Funs
+extracted Slhdsa.Types
+extracted Store256.Funs
+extracted Store256.Types
+extracted Streamround.Funs
+extracted Streamscalar.Funs
+extracted Streamscalar.Types
+extracted Streamstep.Funs
+extracted Wots.Funs
+extracted Wots.Types
+extracted Wotsapi.Funs
+extracted Wotsapi.Types
+extracted Wotswide.Funs
+extracted Wotswide.Types
+extracted Wotsx86.Funs
+extracted Wotsx86.Types
+extracted X86remainder.Funs
+extracted X86stream.Funs
+shared Slhdsa.Funs slhdsa.address.Adrs.compress
+shared Slhdsa.Funs slhdsa.address.Adrs.full
+shared Slhdsa.Funs slhdsa.address.Adrs.new
+shared Slhdsa.Funs slhdsa.address.Adrs.with_keypair
+shared Slhdsa.Funs slhdsa.address.Adrs.with_layer
+shared Slhdsa.Funs slhdsa.address.Adrs.with_tree
+shared Slhdsa.Funs slhdsa.address.Adrs.with_type
+shared Slhdsa.Funs slhdsa.address.Adrs.with_word2
+shared Slhdsa.Funs slhdsa.address.Adrs.with_word3
+shared Slhdsa.Funs slhdsa.address.FORS_ROOTS
+shared Slhdsa.Funs slhdsa.address.FORS_TREE
+shared Slhdsa.Funs slhdsa.address.TREE
+shared Slhdsa.Funs slhdsa.address.WOTS_HASH
+shared Slhdsa.Funs slhdsa.address.WOTS_PK
+shared Slhdsa.Funs slhdsa.hash.mgf1_sha256
+shared Slhdsa.Funs slhdsa.hash.mgf1_sha256_loop
+shared Slhdsa.Funs slhdsa.hash.mgf1_sha256_loop.body
+shared Slhdsa.Funs slhdsa.hash.mgf1_sha512
+shared Slhdsa.Funs slhdsa.hash.mgf1_sha512_loop
+shared Slhdsa.Funs slhdsa.hash.mgf1_sha512_loop.body
+shared Slhdsa.Funs slhdsa.hash.short_block
+shared Slhdsa.Funs slhdsa.params.LEN2
+shared Slhdsa.Funs slhdsa.params.LG_W
+shared Slhdsa.Funs slhdsa.params.Params.fors_sig_bytes
+shared Slhdsa.Funs slhdsa.params.Params.leaf_bytes
+shared Slhdsa.Funs slhdsa.params.Params.len
+shared Slhdsa.Funs slhdsa.params.Params.md_bytes
+shared Slhdsa.Funs slhdsa.params.Params.sig_bytes
+shared Slhdsa.Funs slhdsa.params.Params.tree_bits
+shared Slhdsa.Funs slhdsa.params.Params.tree_bytes
+shared Slhdsa.Funs slhdsa.params.Params.xmss_sig_bytes
+shared Slhdsa.Funs slhdsa.params.W
+shared Slhdsa.Funs slhdsa.sha256.H0
+shared Slhdsa.Funs slhdsa.sha256.sha256
+shared Slhdsa.Funs slhdsa.sha512.H0
+shared Slhdsa.Funs slhdsa.sha512.sha512
+shared Slhdsa.Funs slhdsa.shake.fors.fors_pk_from_sig_loop
+shared Slhdsa.Funs slhdsa.shake.fors.fors_pk_from_sig_loop.body
+shared Slhdsa.Funs slhdsa.shake.hash.digest
+shared Slhdsa.Funs slhdsa.shake.hash.h_msg
+shared Slhdsa.Funs slhdsa.shake.hash.seed_ctx
+shared Slhdsa.Funs slhdsa.shake.hash.start
+shared Slhdsa.Funs slhdsa.shake.hash.thash
+shared Slhdsa.Funs slhdsa.shake.hash.thash_pair
+shared Slhdsa.Funs slhdsa.shake.ht.ht_verify
+shared Slhdsa.Funs slhdsa.shake.ht.ht_verify_loop
+shared Slhdsa.Funs slhdsa.shake.ht.ht_verify_loop.body
+shared Slhdsa.Funs slhdsa.shake.slh.digest_leaf
+shared Slhdsa.Funs slhdsa.shake.slh.digest_tree
+shared Slhdsa.Funs slhdsa.shake.slh.slh_verify_internal
+shared Slhdsa.Funs slhdsa.shake.wots.chain
+shared Slhdsa.Funs slhdsa.shake.wots.chain_loop
+shared Slhdsa.Funs slhdsa.shake.wots.chain_loop.body
+shared Slhdsa.Funs slhdsa.shake.wots.wots_pk_from_sig_loop
+shared Slhdsa.Funs slhdsa.shake.wots.wots_pk_from_sig_loop.body
+shared Slhdsa.Funs slhdsa.shake.xmss.climb
+shared Slhdsa.Funs slhdsa.shake.xmss.climb_loop
+shared Slhdsa.Funs slhdsa.shake.xmss.climb_loop.body
+shared Slhdsa.Funs slhdsa.shake.xmss.hash2
+shared Slhdsa.Funs slhdsa.shake256.shake256
+shared Slhdsa.Funs slhdsa.util.base_2b
+shared Slhdsa.Funs slhdsa.util.base_2b_loop0
+shared Slhdsa.Funs slhdsa.util.base_2b_loop0.body
+shared Slhdsa.Funs slhdsa.util.base_2b_loop0_loop0
+shared Slhdsa.Funs slhdsa.util.base_2b_loop0_loop0.body
+shared Slhdsa.Funs slhdsa.util.block
+shared Slhdsa.Funs slhdsa.util.to_int
+shared Slhdsa.Funs slhdsa.util.to_int_loop
+shared Slhdsa.Funs slhdsa.util.to_int_loop.body
+shared Slhdsa.Funs slhdsa.wots.wots_digits
+shared Slhdsa.Funs slhdsa.wots.wots_digits_loop
+shared Slhdsa.Funs slhdsa.wots.wots_digits_loop.body
+shared Slhdsa.Types slhdsa.address.Adrs
+shared Slhdsa.Types slhdsa.hash.Seed
+shared Slhdsa.Types slhdsa.params.Params
+model Armstream.FunsExternal ArmStreamRust.core.slice.Slice.as_chunks
+model Armstream.FunsExternal ArmStreamRust.core.slice.raw.from_ref
+model Chainavx2.FunsExternal ChainAvx2Rust.instLaneReprArray__m256iOfNatOfNatNatU32_chainavx2
+model Chainavx2.FunsExternal ChainAvx2Rust.nativeLanes
+model Chainwide.FunsExternal ChainWideRust.MemoryElement
+model Chainwide.FunsExternal ChainWideRust.core.core_arch.x86.avx512f.laneMask
+model Chainwide.FunsExternal ChainWideRust.core.ptr.const_ptr.RawPtrConstT.add
+model Chainwide.FunsExternal ChainWideRust.core.slice.Slice.as_ptr
+model Chainwide.FunsExternal ChainWideRust.instMemoryElementArrayU8
+model Chainwide.FunsExternal ChainWideRust.instMemoryElementU32
+model Chainwide.FunsExternal ChainWideRust.instMemoryElementU8
+model Chainwide.FunsExternal ChainWideRust.sha256.x86.sha_ni.get
+model Chainwrite.FunsExternal ChainWriteRust.core.num.U16.trailing_zeros
+model Chainx86.FunsExternal ChainX86Rust.sha256.x86.has_avx2.get
+model Chainx86.FunsExternal ChainX86Rust.sha256.x86.has_avx512.get
+model Digest256.FunsExternal DigestRust.core.core_arch.x86.address
+model Digest256.FunsExternal DigestRust.core.core_arch.x86.little
+model Gather512.FunsExternal GatherRust.ReadPtr
+model Gather512.FunsExternal GatherRust.core.core_arch.x86.address
+model Gather512.FunsExternal GatherRust.core.core_arch.x86.byteAt
+model Gather512.FunsExternal GatherRust.core.core_arch.x86.littleWord
+model Gather512.FunsExternal GatherRust.core.ptr.const_ptr.RawPtrConstT.add
+model Gather512.FunsExternal GatherRust.core.ptr.const_ptr.RawPtrConstT.cast
+model Gather512.FunsExternal GatherRust.core.slice.Slice.as_ptr
+model Gather512.FunsExternal GatherRust.sha256.x86.avx512_available
+model Kavxperm.FunsExternal KavxpermRust.instCastArray__m512iOfNatOfNatNatMatrix_kavxperm
+model Kavxperm.FunsExternal KavxpermRust.instCastMatrixOfNatOfNatNatArray__m512i_kavxperm
+model Kdiag.FunsExternal KdiagRust.core.intrinsics.transmute
+model Kgridbulk.FunsExternal KgridbulkRust.instMemoryElementU64_kgridbulk
+model Kgridbulk.FunsExternal KgridbulkRust.shake256.stream_x86.write_row
+model Parent512.FunsExternal Array.Insts.CoreIterTraitsCollectIntoIteratorTIntoIter.into_iter
+model Parent512.FunsExternal LaneRepr
+model Parent512.FunsExternal core.array.Array.map
+model Parent512.FunsExternal core.array.iter.IntoIter.Insts.CoreIterTraitsIteratorIterator.next
+model Parent512.FunsExternal core.intrinsics.transmute
+model Parent512.FunsExternal instLaneReprArrayU64OfNatOfNatNat__m512i
+model Parent512.FunsExternal instLaneRepr__m512iArrayU64OfNatOfNatNat
+model Parent512.TypesExternal core.array.iter.IntoIter
+model Platform.FunsExternal slhdsa.X86.ofWords64
+model Platform.FunsExternal slhdsa.X86.selectWord
+model Platform.FunsExternal slhdsa.X86.ternary
+model Platform.FunsExternal slhdsa.X86.word64
+model Prehashdigest.FunsExternal PrehashDigestRust.toSlhParams
+model Prehashdigest.FunsExternal X86Prehash.PrehashDigestRust.shake.slh.slh_verify_internal
+model Rcavx.FunsExternal RcAvxRust.align
+model Rcavx.FunsExternal RcAvxRust.cast
+model Rcavx.FunsExternal RcAvxRust.constantsAt
+model Rcavx.FunsExternal RcAvxRust.core.mem.size_of
+model Rcavx.FunsExternal RcAvxRust.core.ptr.const_ptr.RawPtrConstT.cast
+model Rcavx.FunsExternal RcAvxRust.core.slice.Slice.as_ptr
+model Rcavx.FunsExternal RcAvxRust.core.slice.Slice.as_rchunks
+model Rcavx.FunsExternal RcAvxRust.lanes
+model Rcavx.FunsExternal RcAvxRust.map
+model Rcavx.FunsExternal RcAvxRust.mask128
+model Rcavx.FunsExternal RcAvxRust.mask256half
+model Rcavx.FunsExternal RcAvxRust.roundConstants
+model Rcavx.FunsExternal RcAvxRust.sha512.x86_avx2.cast_ms
+model Rcavx.FunsExternal RcAvxRust.sha512.x86_avx2.cast_rs
+model Rcavx.FunsExternal RcAvxRust.sha512.x86_avx2.load_data_avx
+model Rcavx.FunsExternal RcAvxRust.sha512.x86_avx2.load_data_avx2
+model Rcavx.FunsExternal RcAvxRust.sha512.x86_avx2.rk
+model Rcavx.FunsExternal RcAvxRust.unpack
+model Rcavx.FunsExternal RcAvxRust.zip
+model Rcdispatch.FunsExternal RcDispatchRust.sha256.shani_cpuid.get
+model Rcdispatch.FunsExternal RcDispatchRust.sha256.soft.unroll.compress
+model Rcdispatch.FunsExternal RcDispatchRust.sha512.avx2_cpuid.get
+model Rcdispatch.FunsExternal RcDispatchRust.sha512.soft.unroll.compress
+model Rcni.FunsExternal RcNiRust.sha256.x86_sha.load_block
+model Rcni.FunsExternal RcNiRust.sha256.x86_sha.load_state
+model Rcni.FunsExternal RcNiRust.sha256.x86_sha.store_state
+model S8table.FunsExternal S8tableRust.core.core_arch.x86.address
+model S8table.FunsExternal S8tableRust.core.core_arch.x86.byteAt
+model S8word.FunsExternal S8wordRust.core.intrinsics.transmute
+model Shani.FunsExternal slhdsa.Intel.State
+model Shani.FunsExternal slhdsa.Intel.Word
+model Shani.FunsExternal slhdsa.Intel.abef
+model Shani.FunsExternal slhdsa.Intel.bsig0
+model Shani.FunsExternal slhdsa.Intel.bsig1
+model Shani.FunsExternal slhdsa.Intel.ch
+model Shani.FunsExternal slhdsa.Intel.decode
+model Shani.FunsExternal slhdsa.Intel.get
+model Shani.FunsExternal slhdsa.Intel.intelRound
+model Shani.FunsExternal slhdsa.Intel.maj
+model Shani.FunsExternal slhdsa.Intel.ssig0
+model Shani.FunsExternal slhdsa.Intel.ssig1
+model Shani.TypesExternal slhdsa.Intel.Xmm
+model Shani.TypesExternal slhdsa.Intel.instInhabitedXmm
+model Shani.TypesExternal slhdsa.Intel.instInhabitedXmm.default
+model Store256.FunsExternal StoreRust.Rows
+model Store256.FunsExternal StoreRust.arr16
+model Store256.FunsExternal StoreRust.arr4
+model Store256.FunsExternal StoreRust.core.core_arch.x86.unpack
+model Store256.FunsExternal StoreRust.instLaneReprArray__m512iOfNatOfNatNatRows
+model Wots.FunsExternal WotsRust.addressOf
+model Wots.FunsExternal WotsRust.hash.short_block
+model Wots.FunsExternal WotsRust.instMemoryElementI32_wots
+model Wotsapi.FunsExternal WotsApiRust.hash.thash_values
+model Wotsapi.FunsExternal WotsApiRust.wideAddress
+model Wotsapi.FunsExternal WotsApiRust.wideSeed
+model Wotsapi.FunsExternal WotsApiRust.wots.wide.recover
+model Wotswide.FunsExternal WotsWideRust.checkedAddress
+model Wotswide.FunsExternal WotsWideRust.sha256.x86.recover
+model Wotsx86.FunsExternal WotsX86Rust.asKernel
+model Wotsx86.FunsExternal WotsX86Rust.sha256.x86.avx512.recover
+model X86remainder.FunsExternal X86RemainderRust.sha256.stream.dedicated.get
+model X86remainder.FunsExternal X86RemainderRust.sha256.stream.hardware_backend.get
+model X86remainder.FunsExternal X86RemainderRust.sha256.stream.has_bmi2.get
+model X86remainder.FunsExternal X86RemainderRust.sha512.stream.dedicated.get
+model X86stream.FunsExternal X86StreamRust.sha256.stream.available.get
+model X86stream.FunsExternal X86StreamRust.sha512.stream.available.get
+model X86stream.FunsExternal X86StreamRust.vectorAvailable256
+model X86stream.FunsExternal X86StreamRust.vectorAvailable512
+support Cachepath.NativeVerify.Active slhdsa.NativeVerify.Active
+support Cachepath.NativeVerify.ForsProgram slhdsa.NativeVerify.Fors.ActiveKernel
+support Cachepath.NativeVerify.WordsProgram slhdsa.NativeVerify.swap64
+support Cachepath.NativeVerify.WotsProgram slhdsa.NativeVerify.Wots.Dispatch
+support Chainavx2.Chunks ChainAvx2Rust.core.slice.Slice.as_chunks_mut
+support Chainavx2.Chunks ChainAvx2Rust.fullChunks
+support Chainavx2.Chunks ChainAvx2Rust.joinChunks
+support Chainavx2.Chunks ChainAvx2Rust.remainder
+support Keccakasm.Registers slhdsa.KeccakRegisters.Cast
+support Keccakasm.Registers slhdsa.KeccakRegisters.Matrix
+support Keccakasm.Registers slhdsa.KeccakRegisters.Regs
+support Keccakasm.Registers slhdsa.KeccakRegisters.pack
+support Keccakasm.Registers slhdsa.KeccakRegisters.transmute
+support Keccakasm.Registers slhdsa.KeccakRegisters.unpack
+support Kxdispatch.Proof slhdsa.Kxdispatch.machine
+support Parentdriver.Model slhdsa.PlatformParent.Driver.blockAddress
+support Parentdriver.Model slhdsa.PlatformParent.Driver.makeBlock
+support Rcni.Memory RcNiRust.Memory.readState
+support Rcni.Memory RcNiRust.Memory.shuffled
+support Rcni.Memory RcNiRust.Memory.store
+support Shakebatch.Program slhdsa.ShakeBatch.Machine
+support Shakebatch.Program slhdsa.ShakeBatch.Matrix
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.Stream
+support Shakebatch.WotsChainProgram slhdsa.ShakeBatch.core.num.U32.swap_bytes
+support Shakebatch.X86Feature slhdsa.ShakeBatch.X86.available
+support Shakebatch.X86NativeVerify slhdsa.ShakeBatch.X86Native.forsKernel
+support Shakebatch.X86NativeVerify slhdsa.ShakeBatch.X86Native.wotsKernel
+support Shakebatch.X86NativeVerify slhdsa.ShakeBatch.X86Native.x86Active
+support Shakebatch.X86SegmentedVerify X86NativeVerify.slhdsa.ShakeBatch.X86Native.fors
+support Shakebatch.X86SegmentedVerify X86NativeVerify.slhdsa.ShakeBatch.X86Native.wots
+support Shakebatch.X86SegmentedVerify X86NativeVerify.slhdsa.ShakeBatch.X86Native.xmssPk
+support Shakebatch.X86SegmentedVerify X86NativeVerify.slhdsa.ShakeBatch.scalarStream
+support X86platform.Hypertree slhdsa.X86.Platform.recover
+opaque ChainWideRust.shaNiAvailable
+opaque ChainX86Rust.avx2Available
+opaque GatherRust.avx512Available
+opaque RcDispatchRust.avx2
+opaque RcDispatchRust.sha
+opaque RcDispatchRust.sse41
+opaque RcDispatchRust.ssse3
+opaque X86RemainderRust.bmi2Available
+opaque X86StreamRust.avx2
+opaque X86StreamRust.avx512bw
+opaque X86StreamRust.avx512f
+opaque X86StreamRust.avx512vl
+opaque X86StreamRust.bmi2
+specification Prehash.Digest
+specification Shakebatch.MessageLength
+specification Slhdsa.Proofs.Basic
+specification Slhdsa.Proofs.ShakeHash
+specification Slhdsa.Proofs.Wots
+specification Spec.PreHash
+specification Spec.Sha256
+specification Spec.Sha512
+specification Spec.Shake256
+specification Spec.SlhDsa

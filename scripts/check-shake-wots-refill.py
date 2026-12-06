@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Re-extract sort_descending across 3 targets, symbolically replay rust/src/shake/batch.rs WOTS+, and audit all Shakeopt Lean proofs."""
+import argparse
 from pathlib import Path
 import os
 import runpy
@@ -503,15 +504,41 @@ def run_symbolic_replay(width: int) -> None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--sort-only", action="store_true",
+                        help="only re-extract sort_descending and audit its theorems")
+    parser.add_argument("--target", action="append", choices=list(facade["TARGETS"]))
+    parser.add_argument("--no-build", action="store_true", help="skip lake build (when modules are already built)")
+    parser.add_argument("--bound", metavar="FILE", help="append verified `<Module> <target>` lines to FILE")
+    args = parser.parse_args()
     os.environ["PATH"] = os.pathsep.join(
         [str(Path.home() / ".elan/bin"), str(Path.home() / ".cargo/bin"), os.environ["PATH"]]
     )
-    for target in facade["TARGETS"]:
+    targets = args.target or list(facade["TARGETS"])
+    for target in targets:
         with tempfile.TemporaryDirectory() as tmp:
             check_sort_extraction(Path(tmp), target)
+        if args.bound:
+            with open(args.bound, "a") as out:
+                for mod in ("Shakeopt.Sort.Funs", "Shakeopt.Sort.Types"):
+                    out.write(f"{mod} {target}\n")
+    if args.sort_only:
+        if not args.no_build:
+            run(["lake", "build", "Shakeopt.WotsRefill"], LEAN)
+        sort_theorems = [
+            "Shakeopt.WotsRefill.sort_descending_spec",
+            "Shakeopt.WotsRefill.sort_descending_perm",
+        ]
+        facade["audit_theorems"]("Shakeopt.WotsRefill", sort_theorems)
+        print(
+            f"Shakeopt.WotsRefill: audited {len(sort_theorems)} sort theorems strictly within [propext, Classical.choice, Quot.sound]",
+            flush=True,
+        )
+        return
     for width in (8, 3):
         run_symbolic_replay(width)
-    run(["lake", "build", "Shakeopt.Segmented", "Shakeopt.ForsHoriz", "Shakeopt.WotsRefill"], LEAN)
+    if not args.no_build:
+        run(["lake", "build", "Shakeopt.Segmented", "Shakeopt.ForsHoriz", "Shakeopt.WotsRefill"], LEAN)
     for module, theorems in ALL_AUDIT.items():
         facade["audit_theorems"](module, theorems)
         print(

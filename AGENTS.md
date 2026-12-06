@@ -108,6 +108,11 @@ All four Lake workspaces (`lean/`, `lean-hw/`, `security/`, and `security-hw/`) 
     positions) and forces a rebuild of all of `lean/`; comment edits that keep line counts do not.
   - `lean-hw` and `security-hw` compile files of `lean/` and `security/` in place; editing a shared
     file rebuilds three packages.
+  - Tactics that bring `tbl ∈ support (sampleTable vp prims)` into the context (`rcases`/`cases`
+    after `simp [mem_support_bind_iff]`, or `isQueryBoundP_bind` at `sampleTable`) make Lean loop
+    at full CPU with no heartbeat error. Prove the step over an abstract `my : ProbComp β` and
+    instantiate it with `exact`, giving function arguments explicitly (`support_joint_aux`,
+    `run_aux`, `bound_aux` in `security/Reduction/ITSR.lean`; `bOpenPreWith` in `OpenPRE.lean`).
 - **Build every module, not just default targets.** CI runs `./scripts/build-all-lean.sh lean` and `./scripts/build-all-lean.sh lean-hw`, followed by `./scripts/check-lean-axioms.sh lean` and `./scripts/check-lean-axioms.sh lean-hw`.
 
 ## Local verification and CI gates

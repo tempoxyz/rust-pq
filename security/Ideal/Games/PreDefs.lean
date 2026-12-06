@@ -121,7 +121,7 @@ variable (F : THFam St Blk PkSeed Tweak M Y ι)
 adversary's compression queries forwarded; the challenge oracle draws its message by lifting
 `$ᵗ M'`.  State: VCVio's `SM_DT_PRE_State`. -/
 def preGameM [DecidableEq Tweak] [SampleableType M'] (emb : M' → M) :
-    QueryImpl F.padvS (StateT (SM_DT_PRE_State Tweak M') (OracleComp (gS St Blk))) := fun
+    QueryImpl F.padvS (StateT (SM_DT_PRE_State Tweak M') (OracleComp (gS St Blk))) := .mk fun
   | .inl n => liftM ((gS St Blk).query (.inl n))
   | .inr (.inl q) => liftM ((gS St Blk).query (.inr (.inl q)))
   | .inr (.inr (.inl t)) => do

@@ -98,7 +98,7 @@ theorem oblocksH_head_ne (R pk : Bytes 16) (s : St) (hpk : pk ≠ zero16) (pk₀
 /-! ## Raw programs inside the chain interface -/
 
 /-- A raw compression program, read in the chain interface. -/
-def rawE : QueryImpl CSpec (OracleComp (pcS St Blk))
+def rawE : QueryImpl CSpec (OracleComp (pcS St Blk)) := .mk fun
   | .inl n => (liftM ((pcS St Blk).query (.inl n)) : OracleComp (pcS St Blk) _)
   | .inr q => (liftM ((pcS St Blk).query (.inr (.inl q))) : OracleComp (pcS St Blk) _)
 
@@ -155,7 +155,7 @@ def hmsgCh (pk R pk' root : Bytes 16) (M : List UInt8) : OracleComp (pcS St Blk)
 
 /-- The handler of `chainImpl` with `H_msg` through `hmsgCh pk`. -/
 def chainImplH {D V : Type} (tbl : D → V) (pk : Bytes 16) :
-    QueryImpl (PSpecC D V) (OracleComp (pcS St Blk))
+    QueryImpl (PSpecC D V) (OracleComp (pcS St Blk)) := .mk fun
   | .inl n => simulateQ rawE (chainImpl tbl (.inl n))
   | .inr (.inl q) => simulateQ rawE (chainImpl tbl (.inr (.inl q)))
   | .inr (.inr (.inl d)) => simulateQ rawE (chainImpl tbl (.inr (.inr (.inl d))))
@@ -188,7 +188,7 @@ theorem expand_simulateQ_chainImplH {D V : Type} (tbl : D → V) (pk : Bytes 16)
       simulateQ (chainImpl tbl) oa := by
   rw [simulateQ_comp]
   congr 1
-  funext t
+  ext t : 1
   exact expand_chainImplH tbl pk t
 
 theorem chainOrRaw_free (pk : Bytes 16) (bs : List Blk) :

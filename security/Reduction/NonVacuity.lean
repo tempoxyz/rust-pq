@@ -102,7 +102,7 @@ theorem tcr_trivial_adv_zero (pkSeedDist : ProbComp prims.PkSeed) :
       ⟨Unit, pure (), fun _ _ => pure (0, [])⟩ = 0 := by
   apply prTrue_eq_zero_of_support
   intro x hx
-  simp [TweakableHash.SM_DT_TCR_Experiment] at hx
+  simp [TweakableHash.SM_DT_TCR_Experiment, TweakableHash.SM_DT_TCR_IsCollision] at hx
   exact hx.2
 
 /-- The WOTS+ SM-TCR game (last term of the bound) can be lost in the same way. -/
@@ -111,7 +111,7 @@ theorem wotsTcr_trivial_adv_zero (pkSeedDist : ProbComp prims.PkSeed) :
       ⟨Unit, pure (), fun _ _ => pure (0, default)⟩ = 0 := by
   apply prTrue_eq_zero_of_support
   intro x hx
-  simp [TweakableHash.SM_DT_TCR_Experiment] at hx
+  simp [TweakableHash.SM_DT_TCR_Experiment, TweakableHash.SM_DT_TCR_IsCollision] at hx
   exact hx.2
 
 theorem wotsStepTargets_pos (vp : ValidatedParams) : 0 < wotsStepTargets vp :=
@@ -141,8 +141,8 @@ theorem wotsTcrCollider_adv_one (pkSeedDist : ProbComp prims.PkSeed) (h0 : 0 < w
       (t, x)).run (([], []) : TweakableHash.SM_DT_TCR_State prims.AdrsKey prims.Y) = _ :=
     fun pk => TweakableHash.SM_DT_TCR_challengeOracle_run_of_fresh (by exact h0)
       (by simp [TweakableHash.TweakFresh, TweakableHash.TweakReserved])
-  simp [TweakableHash.SM_DT_TCR_Experiment, wotsTcrCollider, TweakableHash.SM_DT_TCR_oracles,
-    hrun] at hb
+  simp [TweakableHash.SM_DT_TCR_Experiment, TweakableHash.SM_DT_TCR_IsCollision, wotsTcrCollider,
+    TweakableHash.SM_DT_TCR_oracles, -TweakableHash.SM_DT_TCR_challengeOracle_apply, hrun] at hb
   obtain ⟨pk, -, rfl⟩ := hb
   have h : (wotsTcrProblem vp prims pkSeedDist).th.eval pk t y =
       (wotsTcrProblem vp prims pkSeedDist).th.eval pk t x := hcol pk
@@ -171,7 +171,8 @@ theorem tcrCollider_adv_one (pkSeedDist : ProbComp prims.PkSeed) (h0 : 0 < tcrTa
       (t, xs)).run (([], []) : TweakableHash.SM_DT_TCR_State prims.AdrsKey (List prims.Y)) = _ :=
     fun pk => TweakableHash.SM_DT_TCR_challengeOracle_run_of_fresh (by exact h0)
       (by simp [TweakableHash.TweakFresh, TweakableHash.TweakReserved])
-  simp [TweakableHash.SM_DT_TCR_Experiment, tcrCollider, TweakableHash.SM_DT_TCR_oracles, hrun] at hx
+  simp [TweakableHash.SM_DT_TCR_Experiment, TweakableHash.SM_DT_TCR_IsCollision, tcrCollider,
+    TweakableHash.SM_DT_TCR_oracles, -TweakableHash.SM_DT_TCR_challengeOracle_apply, hrun] at hx
   obtain ⟨pk, -, rfl⟩ := hx
   have h : (tcrProblem vp prims pkSeedDist).th.eval pk t ys =
       (tcrProblem vp prims pkSeedDist).th.eval pk t xs := hcol pk
@@ -220,7 +221,8 @@ theorem preInverter_adv_one (pkSeedDist : ProbComp prims.PkSeed) (h0 : 0 < wotsC
       t).run (([], []) : TweakableHash.SM_DT_PRE_State prims.AdrsKey prims.Y) = _ :=
     fun pk => TweakableHash.SM_DT_PRE_challengeOracle_run_of_fresh (by exact h0)
       (by simp [TweakableHash.TweakFresh, TweakableHash.TweakReserved])
-  simp [TweakableHash.SM_DT_PRE_Experiment, preInverter, TweakableHash.SM_DT_PRE_oracles, hrun] at hx
+  simp [TweakableHash.SM_DT_PRE_Experiment, preInverter, TweakableHash.SM_DT_PRE_oracles,
+    -TweakableHash.SM_DT_PRE_challengeOracle_apply, hrun] at hx
   obtain ⟨pk, -, y, rfl⟩ := hx
   exact decide_eq_true (hconst pk y)
 
@@ -439,7 +441,8 @@ theorem udTester_adv [Fintype prims.Y] (pkSeedDist : ProbComp prims.PkSeed)
           (([], []) : TweakableHash.SM_DT_UD_State prims.AdrsKey) = _ :=
       fun pk => TweakableHash.SM_DT_UD_challengeOracle_run_of_fresh_real (by exact h0)
         (by simp [TweakableHash.TweakFresh, TweakableHash.TweakReserved])
-    simp [TweakableHash.SM_DT_UD_Experiment, udTester, TweakableHash.SM_DT_UD_oracles, hrun] at hx
+    simp [TweakableHash.SM_DT_UD_Experiment, udTester, TweakableHash.SM_DT_UD_oracles,
+      -TweakableHash.SM_DT_UD_challengeOracle_apply, hrun] at hx
     obtain ⟨pk, -, y, -, rfl⟩ := hx
     exact decide_eq_true (hconst pk y)
   have h2 : 𝒟[TweakableHash.SM_DT_UD_Experiment .ideal (udTester (vp := vp) pkSeedDist t c)]
@@ -449,7 +452,8 @@ theorem udTester_adv [Fintype prims.Y] (pkSeedDist : ProbComp prims.PkSeed)
           (([], []) : TweakableHash.SM_DT_UD_State prims.AdrsKey) = _ :=
       fun pk => TweakableHash.SM_DT_UD_challengeOracle_run_of_fresh_ideal (by exact h0)
         (by simp [TweakableHash.TweakFresh, TweakableHash.TweakReserved])
-    simp [TweakableHash.SM_DT_UD_Experiment, udTester, TweakableHash.SM_DT_UD_oracles, hrun]
+    simp [TweakableHash.SM_DT_UD_Experiment, udTester, TweakableHash.SM_DT_UD_oracles,
+      -TweakableHash.SM_DT_UD_challengeOracle_apply, hrun]
     exact prTrue_map_decide_uniform c
   rw [TweakableHash.SM_DT_UD_Advantage, Measure.boolDist, h1, h2, absDiff_one_inv_card]
 

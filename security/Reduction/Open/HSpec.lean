@@ -32,7 +32,7 @@ abbrev HSpec {p : Params} (prims : Primitives p) :=
   publicHashSpec prims.core + ((prims.SkPrf × prims.Y × List Byte) →ₒ prims.Y)
 
 /-- Evaluation of the hash interface by the functions of `prims`. -/
-def HSpec.impl {p : Params} (prims : Primitives p) : QueryImpl (HSpec prims) Id
+def HSpec.impl {p : Params} (prims : Primitives p) : QueryImpl (HSpec prims) Id := .mk fun
   | .inl q => PublicHash.impl prims q
   | .inr t => prims.PRFmsg t.1 t.2.1 t.2.2
 
@@ -78,12 +78,12 @@ def prfMsgQ (prims : Primitives p) (D : Type) (skPrf : prims.SkPrf) (addrnd : pr
 hash query. -/
 def hashEmb (prims : Primitives p) (D : Type) :
     QueryImpl (publicHashSpec prims.core) (OracleComp (PSpec prims D)) :=
-  fun q => (liftM ((PSpec prims D).query (.inr (.inr (.inl q)))) : OracleComp (PSpec prims D) _)
+  .mk fun q => (liftM ((PSpec prims D).query (.inr (.inr (.inl q)))) : OracleComp (PSpec prims D) _)
 
 /-- Forward uniform bits and the function oracle; answer the hash interface by
 `HSpec.impl prims`. -/
 def closeImpl (prims : Primitives p) (D : Type) :
-    QueryImpl (PSpec prims D) (OracleComp (unifSpec + (D →ₒ prims.Y)))
+    QueryImpl (PSpec prims D) (OracleComp (unifSpec + (D →ₒ prims.Y))) := .mk fun
   | .inl n => (liftM (liftM (unifSpec.query n) : ProbComp _) :
       OracleComp (unifSpec + (D →ₒ prims.Y)) _)
   | .inr (.inl d) => (PRFScheme.functionQuery d : OracleComp (PRFScheme.PRFOracleSpec D prims.Y) _)
@@ -93,7 +93,7 @@ def closeImpl (prims : Primitives p) (D : Type) :
 forwarded, a function query at `d` is forwarded to `d'` when `r d = some d'` and answered
 `default` without a query otherwise. -/
 def restrictO [Inhabited prims.Y] (r : D → Option D') :
-    QueryImpl (PSpec prims D) (OracleComp (PSpec prims D'))
+    QueryImpl (PSpec prims D) (OracleComp (PSpec prims D')) := .mk fun
   | .inl n => (liftM (liftM (unifSpec.query n) : ProbComp _) : OracleComp (PSpec prims D') _)
   | .inr (.inl d) =>
     match r d with
@@ -157,7 +157,10 @@ noncomputable def closeHom (prims : Primitives p) (D : Type) :
       (OracleComp (unifSpec + (D →ₒ prims.Y))) :=
   { toMonadHom := simulateQ' (closeImpl prims D)
     map_query' := fun q => by
-      simp [closeImpl, HSpec.impl] }
+      change simulateQ (closeImpl prims D) (liftM ((PSpec prims D).query (.inr (.inr (.inl q))))) =
+        pure (PublicHash.impl prims q)
+      rw [simulateQ_spec_query]
+      rfl }
 
 theorem closeHom_apply {α : Type} (oa : OracleComp (PSpec prims D) α) :
     (closeHom prims D).toMonadHom oa = simulateQ (closeImpl prims D) oa := rfl

@@ -214,7 +214,7 @@ noncomputable def wStd (hist : List (WotsGame.Entry prims)) (pk : prims.PkSeed) 
 compression query becomes a game query. -/
 noncomputable def wPort (hist : List (WotsGame.Entry prims)) (pk : prims.PkSeed) (root : prims.Y) :
     QueryImpl (FSpecP (GeneralScheme.SignatureCore vp prims.core))
-      (StateT (G2Log prims) (OracleComp (Lazy.OSpec prims (hS St Blk))))
+      (StateT (G2Log prims) (OracleComp (Lazy.OSpec prims (hS St Blk)))) := .mk fun
   | .inl n => wStd optRand hist pk root (.inl n)
   | .inr (.inl q) => (liftM (Lazy.gameQ prims (hS St Blk) q) :
       StateT (G2Log prims) (OracleComp (Lazy.OSpec prims (hS St Blk))) St)

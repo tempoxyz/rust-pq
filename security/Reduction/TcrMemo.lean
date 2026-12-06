@@ -359,7 +359,7 @@ noncomputable def verifyFree (pkSeed : prims.PkSeed) (parts : DigestParts vp.par
     GeneralHypertree.pkFromSigWith vp prims.core (fun a x => thQ prims (prims.adrsToKey a) [x])
       (fun a xs => thQ prims (prims.adrsToKey a) xs)
       (fun a l r => thQ prims (prims.adrsToKey a) [l, r])
-      forsPk sig.hypertree pkSeed parts
+      forsPk sig.hypertree parts
 
 omit [SampleableType prims.SkSeed] [SampleableType prims.SkPrf] [SampleableType prims.Y]
   [DecidableEq prims.Y] [DecidableEq prims.PkSeed] [DecidableEq prims.AdrsKey]
@@ -391,7 +391,7 @@ theorem verifyCalls_eq_free (pk : PublicKeyCore prims.core) (msg : List Byte)
           (fun a x => logTh pk.pkSeed (prims.adrsToKey a) [x])
           (fun a xs => logTh pk.pkSeed (prims.adrsToKey a) xs)
           (fun a l r => logTh pk.pkSeed (prims.adrsToKey a) [l, r])
-          forsPk sig.hypertree pk.pkSeed (digestParts pk sig.randomness msg)) := by
+          forsPk sig.hypertree (digestParts pk sig.randomness msg)) := by
     unfold verifyFree
     rw [MonadHom.mmap_bind, forsPkFromSigWith_natural (simulateQ' (logImpl pk.pkSeed)) prims.core
       _ _ _ _ _ _
@@ -400,7 +400,7 @@ theorem verifyCalls_eq_free (pk : PublicKeyCore prims.core) (msg : List Byte)
     exact bind_congr fun forsPk => sub_recoverFromPositionWith_natural prims.core
       (simulateQ' (logImpl pk.pkSeed)) _ _ _ _
       _ _ (fun a y => logImpl_thQ pk.pkSeed _ _) (fun a ys => logImpl_thQ pk.pkSeed _ _)
-      (fun a l r => logImpl_thQ pk.pkSeed _ _) _ _ _ _ _ _
+      (fun a l r => logImpl_thQ pk.pkSeed _ _) _ _ _ _ _
   rw [← simulateQ'_apply, h]
   rfl
 
@@ -420,16 +420,16 @@ theorem qb_recover {κ' : Type} {spec : OracleSpec κ'} (p : κ' → Prop) [Deci
     (hnode : ∀ a l r, IsQueryBoundP (nodeHash a l r) p cH) (pk : core.PkSeed) :
     ∀ (layers : ℕ) (pos : LayerPosition vp) (h : pos.layer.val + layers = vp.params.d)
       (msg : core.Y) (sigs : Vector (XmssSig vp.params core) layers),
-      IsQueryBoundP (GeneralHypertree.recoverFromPositionWith vp core hash compress nodeHash pk
+      IsQueryBoundP (GeneralHypertree.recoverFromPositionWith vp core hash compress nodeHash
         pos layers h msg sigs) p (layers * Lazy.xmssPkB vp cF cT cH)
   | 0, pos, h, msg, sigs => by
-      rw [GeneralHypertree.recoverFromPositionWith]
+      rw [GeneralHypertree.recoverFromPositionWith_zero]
       exact isQueryBoundP_pure _ _ _
   | 1, pos, h, msg, sigs => by
-      rw [GeneralHypertree.recoverFromPositionWith, Nat.one_mul]
+      rw [GeneralHypertree.recoverFromPositionWith_one, Nat.one_mul]
       exact Lazy.qb_xmssPk p core cF cT cH hhash hcompress hnode _ _ _ _
   | layers + 2, pos, h, msg, sigs => by
-      rw [GeneralHypertree.recoverFromPositionWith]
+      rw [GeneralHypertree.recoverFromPositionWith_add_two]
       refine (Lazy.qb_bind p (Lazy.qb_xmssPk p core cF cT cH hhash hcompress hnode _ _ _ _)
         fun root => qb_recover p core cF cT cH hhash hcompress hnode pk (layers + 1) _ _ _ _).mono
         ?_
@@ -469,7 +469,7 @@ that entry (second hash query) and compare.  The state is the first collision fo
 def collO (pk : prims.PkSeed) (L : List (prims.AdrsKey × List prims.Y)) :
     QueryImpl (thSpec prims)
       (StateT (Option (ℕ × List prims.Y)) (OracleComp (Lazy.OSpec prims gspec))) :=
-  fun t => StateT.mk fun r => do
+  .mk fun t => StateT.mk fun r => do
     let y ← hashQ (gspec := gspec) pk t.1 t.2
     match L[L.findIdx fun q => decide (q.1 = t.1)]? with
     | none => pure (y, r)
@@ -591,7 +591,7 @@ theorem memoForgeOpen_tbl (A : Forger vp prims optRand pkSeedDist) (tbl : Secret
           OracleComp (Lazy.OSpec prims gspec) (Bytes vp.params.m)) =
       pure (prims.Hmsg R pkSeed root m) := by
     intro R root m
-    simp [PublicHash.hmsg, Lazy.tblImpl, PublicHash.impl]
+    exact simulateQ_spec_query _ _
   unfold memoForgeOpen
   simp only [simulateQ_bind, simulateQ_pure]
   rw [Lazy.openKeygen_tbl, pure_bind, hrun, liftM_bind]

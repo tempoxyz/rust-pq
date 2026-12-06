@@ -12,13 +12,15 @@ open Class128f (vp P)
 open Ideal.Realize.Prf
 section Handler
 variable {p : Params} (base : Primitives p) (D : Type)
-def closing (ans : QueryImpl (HSpec base) Id) : QueryImpl (PSpec base D) (OracleComp (unifSpec + (D →ₒ base.Y)))
+def closing (ans : QueryImpl (HSpec base) Id) :
+    QueryImpl (PSpec base D) (OracleComp (unifSpec + (D →ₒ base.Y))) := .mk fun
   | .inl n => liftM (liftM (unifSpec.query n) : ProbComp _)
   | .inr (.inl d) => PRFScheme.functionQuery d
   | .inr (.inr x) => pure (ans x)
 
 def handler (hash : QueryImpl (HSpec base) (OracleComp CSpec)) :
-    QueryImpl (Ideal.Realize.Prf.QSpec base D) (OracleComp (unifSpec + (hS St Blk + (D →ₒ base.Y))))
+    QueryImpl (Ideal.Realize.Prf.QSpec base D)
+      (OracleComp (unifSpec + (hS St Blk + (D →ₒ base.Y)))) := .mk fun
   | .inl n => (unifSpec + (hS St Blk + (D →ₒ base.Y))).query (.inl n)
   | .inr (.inl (.inl q)) => (unifSpec + (hS St Blk + (D →ₒ base.Y))).query (.inr (.inl q))
   | .inr (.inl (.inr d)) => (unifSpec + (hS St Blk + (D →ₒ base.Y))).query (.inr (.inr d))
@@ -52,7 +54,7 @@ variable {v : ValidatedParams} (base : Primitives v.params)
   (pm : base.SkPrf → base.Y → List Byte → base.Y)
   (hash : QueryImpl (HSpec base) (OracleComp CSpec))
 
-private def answers : QueryImpl (publicHashSpec base.core) Id
+private def answers : QueryImpl (publicHashSpec base.core) Id := .mk fun
   | .thash pk a xs => T pk a xs
   | .hmsg a b c m => H a b c m
 
@@ -61,7 +63,7 @@ local notation "B" => bytesToTyped (vp := v) (prims := setPrf (withTH base T H) 
     (codec := trCodec _ prf pm codec) (optRand := fun k => r k.pkSeed k.pkRoot)
     (pkSeedDist := seeds) ⟨fun pk => simulateQ (instImpl g) (mb pk)⟩
 
-private def answersH : QueryImpl (HSpec base) Id
+private def answersH : QueryImpl (HSpec base) Id := .mk fun
   | .inl q => answers base T H q
   | .inr a => pm a.1 a.2.1 a.2.2
 
@@ -135,7 +137,8 @@ private def hm (g : CompressionTables) : Bytes 16 → Bytes 16 → Bytes 16 → 
 private def prf (g : CompressionTables) : Bytes 16 → Bytes 16 → Adrs → Bytes 16 := (P g).PRF
 private def pm (g : CompressionTables) : Bytes 16 → Bytes 16 → List Byte → Bytes 16 := (P g).PRFmsg
 variable (seeds : ProbComp (Bytes 16))
-private def hashProgram (m : CompressionTables) : QueryImpl (HSpec (P m)) (OracleComp CSpec)
+private def hashProgram (m : CompressionTables) :
+    QueryImpl (HSpec (P m)) (OracleComp CSpec) := .mk fun
   | .inl q => Class128f.hashImpl m q
   | .inr t => prfMsgC t.1 t.2.1 t.2.2
 

@@ -38,7 +38,8 @@ def walkV (g : CF St Blk) (a : Fin T.m) : ℕ → ℕ → Y → Y
   | j, n + 1, x => walkV g a (j + 1) n (T.out (g (T.cv, T.F a j x)))
 
 /-- The real game's handler at a fixed table. -/
-def realE (g : CF St Blk) (k : K) : QueryImpl T.advSpec (StateT (Fin T.m → ℕ) ProbComp) := fun
+def realE (g : CF St Blk) (k : K) :
+    QueryImpl T.advSpec (StateT (Fin T.m → ℕ) ProbComp) := .mk fun
   | .inl n => StateT.mk fun r => (fun u => (u, r)) <$> (unifSpec.query n : ProbComp (Fin (n + 1)))
   | .inr (.inl q) => StateT.mk fun r => pure (g q, r)
   | .inr (.inr ab) => StateT.mk fun r =>

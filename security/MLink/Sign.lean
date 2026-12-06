@@ -74,15 +74,18 @@ theorem signFrom_eq (sk pk : S.Node) :
   | _ layers ih =>
     intro b pos h msg
     match layers, h with
-    | 0, h => simp [GeneralHypertree.signFromPosition, htSignGo]
+    | 0, h =>
+      rw [GeneralHypertree.signFromPosition_zero S.vp S.prims sk pk b pos h msg]
+      simp [htSignGo]
     | 1, h =>
-      simp only [GeneralHypertree.signFromPosition, htSignGo]
+      rw [GeneralHypertree.signFromPosition_one S.vp S.prims sk pk b pos h msg]
+      simp only [htSignGo]
       cases b <;>
       · simp only [Bool.false_eq_true, ite_false, ite_true, Vector.toList_mk, List.flatMap_cons,
           List.flatMap_nil, List.append_nil]
         exact hs pos msg
     | layers + 2, h =>
-      simp only [GeneralHypertree.signFromPosition]
+      rw [GeneralHypertree.signFromPosition_add_two S.vp S.prims sk pk b pos layers h msg]
       rw [htSignGo]
       have hins : ∀ (v : Vector (XmssSig S.vp.params S.prims.core) (layers + 1))
           (s : XmssSig S.vp.params S.prims.core),
@@ -116,7 +119,7 @@ theorem signWithRandomizer_eq (msg : List Byte) (skSeed pkSeed pkRoot R : S.Node
           (forsPkFromSig S.prims forsSig parts.md.toList pkSeed parts.forsAdrs)
           skSeed pkSeed parts⟩) := by
   unfold GeneralScheme.signInternalWithRandomizer GeneralScheme.signInternalWithRandomizerM
-    GeneralHypertree.sign forsSign forsPkFromSig
+    Scheme.Program.sign GeneralHypertree.sign forsSign forsPkFromSig
   simp only [simulateQ_bind]
   rfl
 

@@ -44,13 +44,13 @@ theorem isQueryBoundP_chainToT {α : Type}
     rw [simulateQ_bind, simulateQ_spec_query]
     rcases t with n | q | q
     · simp only [isPub, isChain, Bool.false_eq_true, ite_false] at ha hc
-      simp only [chainToT]
+      simp only [chainToT_apply]
       rw [isQueryBoundP_query_bind_iff]
       refine ⟨Or.inl (by simp), fun u => ?_⟩
       simpa using ih u a c (ha.2 u) (hc.2 u) (hL.2 u)
     · simp only [isPub, isChain, Bool.false_eq_true, ite_false, ite_true, not_true, false_or]
         at ha hc
-      simp only [chainToT]
+      simp only [chainToT_apply]
       rw [isQueryBoundP_query_bind_iff]
       refine ⟨Or.inr (by omega), fun u => ?_⟩
       simp only [Sum.isRight_inr, ite_true]
@@ -62,7 +62,7 @@ theorem isQueryBoundP_chainToT {α : Type}
       have hlen : q.2.length ≤ L := hL.1
       have hstep : IsQueryBoundP (chainToT (St := St) (Blk := Blk) (.inr (.inr q)))
           (fun i => Sum.isRight i = true) (1 + q.2.length) := by
-        simp only [chainToT]
+        simp only [chainToT_apply]
         rw [isQueryBoundP_query_bind_iff]
         refine ⟨Or.inr (by omega), fun u => ?_⟩
         simpa using isQueryBoundP_foldlM q.2 u
@@ -83,7 +83,7 @@ def isIV [DecidableEq St] (IV : St) :
 /-- Forward every query, raising the flag when a table answer equals `IV`. -/
 def flagFwd [DecidableEq St] (IV : St) :
     QueryImpl (unifSpec + (hS St Blk + tS St Blk))
-      (StateT Bool (OracleComp (unifSpec + (hS St Blk + tS St Blk)))) := fun
+      (StateT Bool (OracleComp (unifSpec + (hS St Blk + tS St Blk)))) := .mk fun
   | .inl n => StateT.mk fun b => do
       let x ← (unifSpec + (hS St Blk + tS St Blk)).query (.inl n)
       pure (x, b)
@@ -172,7 +172,7 @@ theorem run_stImpl_chainToT [DecidableEq St] {α : Type} (IV : St) (g : CF St Bl
     · exact simulateQ_spec_query _ _
     · exact simulateQ_spec_query _ _
     · refine StateT.ext fun s => ?_
-      simp only [chainToT]
+      simp only [chainToT_apply]
       rw [run_stImpl_inr_bind]
       exact (run_stImpl_foldlM IV g T q.2 (T q.1) _).trans
         (by simp [stImpl, pairAns, chainI, hasIV, isIV, tbl, Bool.or_assoc]; rfl)

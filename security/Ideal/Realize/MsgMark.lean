@@ -256,7 +256,7 @@ theorem openSign_w (msg : List Byte) (pkSeed : prims.PkSeed) (pkRoot R : prims.Y
   have hm' : IsQueryBoundP (PublicHash.hmsg prims.core R pkSeed pkRoot msg :
       OracleComp (OSpec prims (GP prims)) _) p 0 :=
     (isQueryBoundP_query_iff _ _ _).2 fun h => absurd h (hm _ _ _ _)
-  unfold Lazy.openSign GeneralScheme.signInternalWithSecretRandomizerM
+  unfold Lazy.openSign GeneralScheme.signInternalWithSecretRandomizerM Scheme.Program.sign
   exact (Lazy.qb_bind p hm' fun digest =>
     Lazy.qb_bind p (Lazy.qb_forsSign p prims.core 0 0 0 hf hh hs _ _) fun forsSig =>
       Lazy.qb_bind p (Lazy.qb_forsPk p prims.core 0 1 0 hf htl hh forsSig _ _) fun forsPk =>

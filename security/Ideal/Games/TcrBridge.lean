@@ -102,6 +102,7 @@ theorem tcrAdvantage_eq_realGame [DecidableEq Tweak] [DecidableEq M] [DecidableE
   simp only [tcrP₂, simulateQ_bind]
   refine bind_congr fun jm => ?_
   obtain ⟨j, m⟩ := jm
+  simp only [SM_DT_TCR_IsCollision]
   cases qs[j]? with
   | none => simp
   | some tm =>

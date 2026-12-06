@@ -34,8 +34,9 @@ variable {E M PK SK S ε PK0 SK0 : Type}
 /-- How the reduction answers the forger's queries: sampling forwarded; a signing query `e` is
 answered by `none` if `enc e` fails (no query), otherwise by `some` of the answer to one signing
 query `enc e`. -/
+@[simps -isSimp]
 def signImpl (enc : E → Except ε M) :
-    QueryImpl (unifSpec + (E →ₒ Option S)) (OracleComp (unifSpec + (M →ₒ S)))
+    QueryImpl (unifSpec + (E →ₒ Option S)) (OracleComp (unifSpec + (M →ₒ S))) := .mk fun
   | .inl t => (query (spec := unifSpec + (M →ₒ S)) (.inl t) : OracleComp _ (unifSpec.Range t))
   | .inr e => match enc e with
     | .error _ => pure none
@@ -102,15 +103,15 @@ theorem run_signImpl {pk : PK} {sk : SK} (h : SignAgree alg alg' enc pk sk) {α 
       QueryImpl.passthrough_add, decodeLog] at ih
     cases t with
     | inl t =>
-      simp [SignatureAlg.runWithSigningOracle, signImpl, SignatureAlg.signingOracle,
+      simp [SignatureAlg.runWithSigningOracle, signImpl_apply, SignatureAlg.signingOracle,
         QueryImpl.passthrough_add, ih, decodeLog]
     | inr e =>
       cases he : enc e with
       | error x =>
-        simp [SignatureAlg.runWithSigningOracle, signImpl, SignatureAlg.signingOracle,
+        simp [SignatureAlg.runWithSigningOracle, signImpl_apply, SignatureAlg.signingOracle,
           QueryImpl.passthrough_add, ih, decodeLog, he, h e]
       | ok m =>
-        simp [SignatureAlg.runWithSigningOracle, signImpl, SignatureAlg.signingOracle,
+        simp [SignatureAlg.runWithSigningOracle, signImpl_apply, SignatureAlg.signingOracle,
           QueryImpl.passthrough_add, ih, decodeLog, he, h e]
 
 open scoped Classical in

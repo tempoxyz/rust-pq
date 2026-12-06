@@ -49,7 +49,8 @@ abbrev SelSpec (PkSeed Tweak M Y : Type) :=
     SourceFinalValidity.collectionSpec (TweakableHashCollection.empty PkSeed Tweak Y))
 
 /-- `liftPick` of VCVio for a stand-alone problem, written without the problem (no hash). -/
-def liftPickHF : QueryImpl (PickSpec PkSeed Tweak Y) (OracleComp (SelSpec PkSeed Tweak M Y))
+def liftPickHF :
+    QueryImpl (PickSpec PkSeed Tweak Y) (OracleComp (SelSpec PkSeed Tweak M Y)) := .mk fun
   | .inl q => liftM ((SelSpec PkSeed Tweak M Y).query (.inl q))
   | .inr q => liftM ((SelSpec PkSeed Tweak M Y).query (.inr (.inr q)))
 
@@ -68,7 +69,7 @@ theorem liftPick_standalone (th : TweakableHash PkSeed Tweak M Y) (gen : ProbCom
     SM_DT_OpenPRE_SourceFinalValidity.liftPick
       (SM_DT_OpenPRE_SourceFinalValidity.Problem.standalone th gen n) =
       (liftPickHF : QueryImpl (PickSpec PkSeed Tweak Y) (OracleComp (SelSpec PkSeed Tweak M Y))) := by
-  funext q
+  ext q : 1
   cases q <;> rfl
 
 theorem reductionInitialize_standalone (th : TweakableHash PkSeed Tweak M Y) (gen : ProbComp M)

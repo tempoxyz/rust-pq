@@ -26,7 +26,7 @@ other queries by the classical handler, lifted by `up`. -/
 def gImplT (up : {γ : Type} → OracleComp T₀ γ → OracleComp T₁ γ)
     (fwd : (d : ds.Domain) → OracleComp T₁ (ds.Range d))
     (impl : QueryImpl (unifSpec + X) (StateT σ (OracleComp T₀))) :
-    QueryImpl ((ds + unifSpec) + X) (StateT σ (OracleComp T₁))
+    QueryImpl ((ds + unifSpec) + X) (StateT σ (OracleComp T₁)) := .mk fun
   | .inl (.inl d) => fun s ↦ (fun u ↦ (u, s)) <$> fwd d
   | .inl (.inr n) => fun s ↦ up ((impl (.inl n)).run s)
   | .inr x => fun s ↦ up ((impl (.inr x)).run s)
@@ -43,7 +43,7 @@ def gImplO (impl : QueryImpl (unifSpec + X) (StateT σ (OracleComp (unifSpec + G
 
 /-- Stateless open instance. -/
 def gImplS (w : QueryImpl (unifSpec + X) (OracleComp (unifSpec + G))) :
-    QueryImpl ((ds + unifSpec) + X) (OracleComp ((ds + unifSpec) + G))
+    QueryImpl ((ds + unifSpec) + X) (OracleComp ((ds + unifSpec) + G)) := .mk fun
   | .inl (.inl d) => liftM (((ds + unifSpec) + G).query (Sum.inl (Sum.inl d)))
   | .inl (.inr n) => embed ds (w (.inl n))
   | .inr x => embed ds (w (.inr x))
@@ -95,13 +95,13 @@ end generic
 def compS (H : QueryImpl (unifSpec + G) (StateT τ (OracleComp T₀)))
     (w : QueryImpl (unifSpec + X) (OracleComp (unifSpec + G))) :
     QueryImpl (unifSpec + X) (StateT τ (OracleComp T₀)) :=
-  fun t ↦ simulateQ H (w t)
+  .mk fun t ↦ simulateQ H (w t)
 
 /-- Composition of two stateful handlers (state: the pair). -/
 def compST (H : QueryImpl (unifSpec + G) (StateT τ (OracleComp T₀)))
     (impl : QueryImpl (unifSpec + X) (StateT σ (OracleComp (unifSpec + G)))) :
     QueryImpl (unifSpec + X) (StateT (σ × τ) (OracleComp T₀)) :=
-  fun t st ↦ (fun r ↦ (r.1.1, (r.1.2, r.2))) <$> (simulateQ H ((impl t).run st.1)).run st.2
+  .mk fun t st ↦ (fun r ↦ (r.1.1, (r.1.2, r.2))) <$> (simulateQ H ((impl t).run st.1)).run st.2
 
 section fusion
 
@@ -301,7 +301,7 @@ variable {ιx' ιx'' : Type} {X' : OracleSpec ιx'} {X'' : OracleSpec ιx''} {PK
 
 /-- The identity wrapper handler. -/
 def idW (X : OracleSpec ιx) : QueryImpl (unifSpec + X) (OracleComp (unifSpec + X)) :=
-  fun t ↦ liftM ((unifSpec + X).query t)
+  .mk fun t ↦ liftM ((unifSpec + X).query t)
 
 lemma wrapS_idW (oa : OracleComp ((ds + unifSpec) + X) α) : wrapS ds (idW X) oa = oa := by
   unfold wrapS
@@ -321,7 +321,7 @@ lemma wrapS_idW (oa : OracleComp ((ds + unifSpec) + X) α) : wrapS ds (idW X) oa
 def compSS (w₂ : QueryImpl (unifSpec + X') (OracleComp (unifSpec + X)))
     (w₁ : QueryImpl (unifSpec + X'') (OracleComp (unifSpec + X'))) :
     QueryImpl (unifSpec + X'') (OracleComp (unifSpec + X)) :=
-  fun t ↦ simulateQ w₂ (w₁ t)
+  .mk fun t ↦ simulateQ w₂ (w₁ t)
 
 /-- **Fusion** of two stateless wrappers. -/
 theorem wrapS_wrapS (w₂ : QueryImpl (unifSpec + X') (OracleComp (unifSpec + X)))

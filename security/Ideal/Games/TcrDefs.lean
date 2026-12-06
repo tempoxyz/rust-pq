@@ -144,7 +144,7 @@ abbrev gS (St Blk : Type) := unifSpec + (hS St Blk + chainS St Blk)
 /-- The oracles of the SM-TCR game with the hash evaluations issued as chain queries and the
 adversary's compression queries forwarded.  State: VCVio's `SM_DT_TCR_State`. -/
 def tcrGameM [DecidableEq Tweak] :
-    QueryImpl F.advS (StateT (SM_DT_TCR_State Tweak M) (OracleComp (gS St Blk))) := fun
+    QueryImpl F.advS (StateT (SM_DT_TCR_State Tweak M) (OracleComp (gS St Blk))) := .mk fun
   | .inl n => liftM ((gS St Blk).query (.inl n))
   | .inr (.inl q) => liftM ((gS St Blk).query (.inr (.inl q)))
   | .inr (.inr (.inl tm)) => do

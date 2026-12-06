@@ -62,6 +62,8 @@ theorem forgeP3_bound (n : ℕ)
     (tcrMOpenPS_hmsg (vp := Link.vp) (prims := P₀) (optRand₀ oR) (typedP codec₀ S.main) L Sto pk
       qs (typedP_sign S hqs))
   unfold forgeP3G
+  generalize tcrMOpenPS (vp := Link.vp) (prims := P₀) (optRand₀ oR) (typedP codec₀ S.main) L Sto
+    pk = prog at hX ⊢
   exact (isQueryBoundP_bind (m := 0) hX fun _ _ => isQueryBoundP_pure _ _ _).mono (by
     unfold q₂T3; omega)
 

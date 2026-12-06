@@ -16,13 +16,13 @@ variable (ans : QueryImpl (publicHashSpec base.core) Id)
 variable [SampleableType base.SkSeed] [SampleableType base.SkPrf] [SampleableType base.Y]
   [DecidableEq base.Y] [DecidableEq base.PkSeed] [DecidableEq base.AdrsKey] [Inhabited base.Y]
 /-- A compression program read over `unifSpec + GP base`. -/
-def liftCS : QueryImpl CSpec (OracleComp (unifSpec + GP base))
+def liftCS : QueryImpl CSpec (OracleComp (unifSpec + GP base)) := .mk fun
   | .inl n => (liftM ((unifSpec + GP base).query (.inl n)) : OracleComp (unifSpec + GP base) _)
   | .inr q => (liftM ((unifSpec + GP base).query (.inr (.inr q))) : OracleComp (unifSpec + GP base) _)
 
 /-- Table interpretation with hash queries issued as compression chains. -/
 def chainImplP (tbl : SecIdx → base.Y) :
-    QueryImpl (OSpec base (GP base)) (OracleComp (unifSpec + GP base))
+    QueryImpl (OSpec base (GP base)) (OracleComp (unifSpec + GP base)) := .mk fun
   | .inl n => (liftM ((unifSpec + GP base).query (.inl n)) : OracleComp (unifSpec + GP base) _)
   | .inr (.inl t) => (liftM ((unifSpec + GP base).query (.inr t)) : OracleComp (unifSpec + GP base) _)
   | .inr (.inr (.inl d)) => pure (tbl d)
@@ -30,7 +30,7 @@ def chainImplP (tbl : SecIdx → base.Y) :
 
 /-- The opening oracle inside the adversary; port queries become compression queries. -/
 noncomputable def outerC (tg : List (base.AdrsKey × base.Y)) :
-    QueryImpl (unifSpec + GP base) (StateT (List ℕ) (OracleComp CSpec))
+    QueryImpl (unifSpec + GP base) (StateT (List ℕ) (OracleComp CSpec)) := .mk fun
   | .inl n => (liftM (liftM (CSpec.query (.inl n)) : OracleComp CSpec _) :
       StateT (List ℕ) (OracleComp CSpec) _)
   | .inr (.inl i) => StateT.mk fun s =>
@@ -69,7 +69,7 @@ theorem chainImplP_inst (he : ∀ t, simulateQ (instImpl₀ g) (hash t) = pure (
       simulateQ (portAns (prims := base) g) (simulateQ (Lazy.tblImpl ans tbl) P) := by
   rw [← QueryImpl.simulateQ_compose, ← QueryImpl.simulateQ_compose]
   congr 1
-  funext t
+  ext t : 1
   rcases t with n | t | d | q
   · rfl
   · rfl
@@ -267,12 +267,13 @@ theorem phase_count (m : CompressionTables) {β : Type} (post : List ((P m).Adrs
     IsQueryBoundP (phase2C (P m) (Class128f.hashImpl m) post optRand mainP tbl tg ys pk) (fun i => i.isRight = true)
       (phaseBudget qf qs ℓ) := by
   unfold phase2C
-  refine (isQueryBoundP_bind (m := 0) (outerC_bound (P m) tg _ _ (chain_count m tbl
-    vp.params.len ℓ _
+  have h := chain_count m tbl vp.params.len ℓ _
     (forsFindOpenP_bad optRand mainP pk ys _ ℓ (len_bound m) hlong hout)
     (forsFindOpenP_port optRand mainP pk ys qf hqf)
     (forsFindOpenP_hashes optRand mainP pk ys qs hqs)
-    (forsFindOpenP_hmsg optRand mainP pk ys qs hqs)) []) fun z _ =>
+    (forsFindOpenP_hmsg optRand mainP pk ys qs hqs)
+  generalize forsFindOpenP optRand mainP pk ys = prog at h ⊢
+  refine (isQueryBoundP_bind (m := 0) (outerC_bound (P m) tg _ _ h []) fun z _ =>
       isQueryBoundP_pure _ _ _).mono ?_
   unfold phaseBudget hashCount
   omega

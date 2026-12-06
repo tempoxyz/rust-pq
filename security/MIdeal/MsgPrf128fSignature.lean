@@ -23,7 +23,7 @@ variable {v : ValidatedParams} (base : Primitives v.params)
   (pm : base.SkPrf → base.Y → List Byte → base.Y)
   (hash : QueryImpl (publicHashSpec base.core) (OracleComp CSpec))
 
-private def answers : QueryImpl (publicHashSpec base.core) Id
+private def answers : QueryImpl (publicHashSpec base.core) Id := .mk fun
   | .thash pk a xs => T pk a xs
   | .hmsg a b c m => H a b c m
 

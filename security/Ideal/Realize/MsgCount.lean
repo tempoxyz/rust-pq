@@ -132,7 +132,8 @@ theorem verifyM_bound (msg : List Byte) (sig : GeneralScheme.SignatureCore vp co
       OracleComp (publicHashSpec core) core.Y) ph 0 :=
     fun _ _ _ => (isQueryBoundP_query_iff _ _ _).2 fun h =>
       absurd h (hth _ _ (Or.inr (Or.inl rfl)))
-  unfold GeneralScheme.verifyInternalM GeneralHypertree.verifyM GeneralHypertree.pkFromSigM
+  rw [GeneralScheme.verifyInternalM_components]
+  unfold GeneralHypertree.verifyM GeneralHypertree.pkFromSigM
     GeneralHypertree.recoverFromPositionM forsPkFromSigM
   refine (isQueryBoundP_bind (m := 0) hm fun digest _ =>
     isQueryBoundP_bind_zero _ _ (np_forsPk ph core hf htl hh _ _ _) fun forsPk =>

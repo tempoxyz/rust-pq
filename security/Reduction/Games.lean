@@ -239,12 +239,13 @@ noncomputable def lazyRandomizer (log : G2Log prims) (msg : List Byte) (addrnd :
 
 /-- The signing oracle of `G2`, for an arbitrary deterministic signer `signR` taking the message
 and the randomizer (in `G2` itself: `idealSign` at the table). -/
+@[simps -isSimp]
 noncomputable def g2SignOracle (optRand : PublicKeyCore prims.core → ProbComp prims.Y)
     (pk : PublicKeyCore prims.core)
     (signR : List Byte → prims.Y → GeneralScheme.SignatureCore vp prims.core) :
     QueryImpl (List Byte →ₒ GeneralScheme.SignatureCore vp prims.core)
       (StateT (G2Log prims) ProbComp) :=
-  fun msg => do
+  .mk fun msg => do
     let addrnd ← (monadLift (optRand pk) : StateT (G2Log prims) ProbComp prims.Y)
     let log ← get
     let R ← (monadLift (lazyRandomizer log msg addrnd) : StateT (G2Log prims) ProbComp prims.Y)

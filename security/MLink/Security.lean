@@ -102,14 +102,15 @@ theorem romScheme_verify_eq (e : S.prims.SkSeed ≃ S.prims.Y)
       (OracleComp (unifSpec + hashSpec S.prims.core)) ProbComp :=
     { toMonadHom := simulateQ' (unifFwdAnswerImpl (romAnswer S.prims))
       map_query' := fun q => by
-        simp [unifFwdAnswerImpl, romAnswer] }
+        change _ = (liftM (PublicHash.impl S.prims q) : ProbComp _)
+        simp [unifFwdAnswerImpl, romAnswer_apply] }
   have hFree : ∀ {α : Type} (oa : OracleComp (publicHashSpec S.prims.core) α),
       (HasQuery.QueryHom.ofSimulateQ (spec := publicHashSpec S.prims.core)
         (m := ProbComp)).toMonadHom oa = pure (simulateQ (PublicHash.impl S.prims) oa) := by
     intro α oa
     have hImpl : HasQuery.toQueryImpl (spec := publicHashSpec S.prims.core) (m := ProbComp) =
         (PublicHash.impl S.prims).liftTarget ProbComp := by
-      funext q
+      ext q : 1
       rfl
     rw [HasQuery.QueryHom.ofSimulateQ_apply, hImpl, simulateQ_liftTarget]
     rfl
@@ -180,7 +181,7 @@ abbrev SecSpec := publicHashSpec S.prims.core + (SLHDSA.Adrs →ₒ S.prims.Y)
   ⟨fun q => liftM (PublicHash.impl S.prims q)⟩
 
 /-- Answer public-hash queries by `S.prims` and the secret oracle by `f`. -/
-def secImpl (f : SLHDSA.Adrs → S.prims.core.Y) : QueryImpl (SecSpec S) ProbComp
+def secImpl (f : SLHDSA.Adrs → S.prims.core.Y) : QueryImpl (SecSpec S) ProbComp := .mk fun
   | .inl q => pure (PublicHash.impl S.prims q)
   | .inr a => pure (f a)
 
@@ -277,7 +278,8 @@ theorem romScheme_map_romAnswer_sha2
       (OracleComp (unifSpec + hashSpec S.prims.core)) ProbComp :=
     { toMonadHom := simulateQ' (unifFwdAnswerImpl (romAnswer S.prims))
       map_query' := fun q => by
-        simp [unifFwdAnswerImpl, romAnswer] }
+        change _ = (liftM (PublicHash.impl S.prims q) : ProbComp _)
+        simp [unifFwdAnswerImpl, romAnswer_apply] }
   have hLift : ∀ {α : Type} (oa : ProbComp α),
       F.toMonadHom (liftM oa : OracleComp (unifSpec + hashSpec S.prims.core) α) = oa := by
     intro α oa
@@ -290,7 +292,7 @@ theorem romScheme_map_romAnswer_sha2
     intro α oa
     have hImpl : HasQuery.toQueryImpl (spec := publicHashSpec S.prims.core) (m := ProbComp) =
         (PublicHash.impl S.prims).liftTarget ProbComp := by
-      funext q
+      ext q : 1
       rfl
     rw [HasQuery.QueryHom.ofSimulateQ_apply, hImpl, simulateQ_liftTarget]
     rfl

@@ -39,7 +39,7 @@ def embIdx : ℕ ⊕ κ → ℕ ⊕ ((St × Blk) ⊕ κ)
   | .inr t => .inr (.inr t)
 
 /-- Forward every query of `unifSpec + X` into `unifSpec + (hS St Blk + X)`. -/
-def embImpl : QueryImpl (unifSpec + X) (OracleComp (unifSpec + (hS St Blk + X)))
+def embImpl : QueryImpl (unifSpec + X) (OracleComp (unifSpec + (hS St Blk + X))) := .mk fun
   | .inl n => (liftM ((unifSpec + (hS St Blk + X)).query (.inl n)) :
       OracleComp (unifSpec + (hS St Blk + X)) _)
   | .inr t => (liftM ((unifSpec + (hS St Blk + X)).query (.inr (.inr t))) :

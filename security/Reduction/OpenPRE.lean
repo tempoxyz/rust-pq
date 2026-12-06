@@ -133,7 +133,7 @@ theorem op_wotsTops_congr {p : Params} (core : CorePrimitives p) {m : Type → T
     (h : ∀ a : Adrs, a.layer = adrs.layer → a.tree = adrs.tree →
       a.type = AddrType.wotsPrf.toCode → s1 a = s2 a) :
     wotsPkGenTopsWithSecret core hash s1 adrs = wotsPkGenTopsWithSecret core hash s2 adrs := by
-  unfold wotsPkGenTopsWithSecret
+  rw [wotsPkGenTopsWithSecret_eq, wotsPkGenTopsWithSecret_eq]
   exact congrArg Vector.ofFnM (funext fun i => by rw [h (wotsSkAdrs adrs i.val) rfl rfl rfl])
 
 theorem op_wotsSign_congr {p : Params} (core : CorePrimitives p) {m : Type → Type} [Monad m]
@@ -141,7 +141,7 @@ theorem op_wotsSign_congr {p : Params} (core : CorePrimitives p) {m : Type → T
     (h : ∀ a : Adrs, a.layer = adrs.layer → a.tree = adrs.tree →
       a.type = AddrType.wotsPrf.toCode → s1 a = s2 a) (msg : core.Y) :
     wotsSignWithSecret core hash s1 msg adrs = wotsSignWithSecret core hash s2 msg adrs := by
-  unfold wotsSignWithSecret
+  rw [wotsSignWithSecret_eq, wotsSignWithSecret_eq]
   exact congrArg Vector.ofFnM (funext fun i => by rw [h (wotsSkAdrs adrs i.val) rfl rfl rfl])
 
 theorem op_xmssLeaf_congr {p : Params} (core : CorePrimitives p) {m : Type → Type} [Monad m]
@@ -151,8 +151,9 @@ theorem op_xmssLeaf_congr {p : Params} (core : CorePrimitives p) {m : Type → T
       a.type = AddrType.wotsPrf.toCode → s1 a = s2 a) :
     xmssLeafWithSecret core hash compress s1 adrs = xmssLeafWithSecret core hash compress s2 adrs := by
   funext t
-  unfold xmssLeafWithSecret wotsPkGenWithSecret
-  rw [op_wotsTops_congr core hash s1 s2 (wotsLeafAdrs adrs t) (fun a hl ht hty => h a hl ht hty)]
+  unfold xmssLeafWithSecret
+  rw [wotsPkGenWithSecret_eq, wotsPkGenWithSecret_eq,
+    op_wotsTops_congr core hash s1 s2 (wotsLeafAdrs adrs t) (fun a hl ht hty => h a hl ht hty)]
 
 theorem op_xmssSign_congr {p : Params} (core : CorePrimitives p) {m : Type → Type} [Monad m]
     (hash : Adrs → core.Y → m core.Y) (compress : Adrs → List core.Y → m core.Y)
@@ -189,12 +190,15 @@ theorem op_signFromPosition_congr (hb : CanonicalAddressBounds vp.params)
         GeneralHypertree.signFromPositionWithSecret core hash compress nodeHash s2 recoverFinal pos
           layers hl msg
   | 0, _, _ => by
-      rw [GeneralHypertree.signFromPositionWithSecret, GeneralHypertree.signFromPositionWithSecret]
+      rw [GeneralHypertree.signFromPositionWithSecret_zero,
+        GeneralHypertree.signFromPositionWithSecret_zero]
   | 1, _, msg => by
-      rw [GeneralHypertree.signFromPositionWithSecret, GeneralHypertree.signFromPositionWithSecret,
+      rw [GeneralHypertree.signFromPositionWithSecret_one,
+        GeneralHypertree.signFromPositionWithSecret_one,
         op_xmssSign_congr core hash compress nodeHash s1 s2 _ (op_pos_agree hb h pos)]
   | layers + 2, hremaining, msg => by
-      rw [GeneralHypertree.signFromPositionWithSecret, GeneralHypertree.signFromPositionWithSecret,
+      rw [GeneralHypertree.signFromPositionWithSecret_add_two,
+        GeneralHypertree.signFromPositionWithSecret_add_two,
         op_xmssSign_congr core hash compress nodeHash s1 s2 _ (op_pos_agree hb h pos)]
       refine bind_congr fun sig => bind_congr fun root => ?_
       dsimp only
@@ -318,7 +322,7 @@ theorem op_idealSign_eq (T : SecretTable vp prims) (msg : List Byte)
       (fun a l r => PublicHash.simulateQ_h prims pk.pkSeed a l r)
       (fun a _ => simulateQ_pure (PublicHash.impl prims) _) m0 parts
   rw [← k1, ← k3]
-  unfold idealSign GeneralScheme.signInternalWithSecretRandomizerM
+  unfold idealSign GeneralScheme.signInternalWithSecretRandomizerM Scheme.Program.sign
   simp only [simulateQ_bind, simulateQ_pure, PublicHash.simulateQ_hmsg]
   rfl
 

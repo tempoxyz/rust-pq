@@ -58,13 +58,15 @@ def sampQ : OracleComp (unifSpec + (sampSpec prims + spec)) prims.Y :=
   liftM ((unifSpec + (sampSpec prims + spec)).query (Sum.inr (Sum.inl ())))
 
 /-- Embedding of the original interface into the extended one. -/
-def embS : QueryImpl (unifSpec + spec) (OracleComp (unifSpec + (sampSpec prims + spec)))
+@[simps -isSimp]
+def embS : QueryImpl (unifSpec + spec) (OracleComp (unifSpec + (sampSpec prims + spec))) :=
+  .mk fun
   | Sum.inl k => liftM ((unifSpec + (sampSpec prims + spec)).query (Sum.inl k))
   | Sum.inr t => liftM ((unifSpec + (sampSpec prims + spec)).query (Sum.inr (Sum.inr t)))
 
 /-- Interpretation of the extended interface: a sampling query is `$ᵗ prims.Y`. -/
 noncomputable def dropS :
-    QueryImpl (unifSpec + (sampSpec prims + spec)) (OracleComp (unifSpec + spec))
+    QueryImpl (unifSpec + (sampSpec prims + spec)) (OracleComp (unifSpec + spec)) := .mk fun
   | Sum.inl k => liftM ((unifSpec + spec).query (Sum.inl k))
   | Sum.inr (Sum.inl _) =>
     (monadLift ($ᵗ prims.Y : ProbComp prims.Y) : OracleComp (unifSpec + spec) prims.Y)
@@ -96,10 +98,10 @@ theorem emb_qb {α : Type} (p : OracleComp (unifSpec + spec) α) :
     simp only [simulateQ_bind, simulateQ_query, OracleQuery.input_query,
       OracleQuery.cont_query, id_map]
     rcases t with n | t
-    · simp only [embS]
+    · simp only [embS_apply]
       rw [isQueryBoundP_query_bind_iff]
       exact ⟨Or.inl id, fun u => by simpa [isSamp] using ih u⟩
-    · simp only [embS]
+    · simp only [embS_apply]
       rw [isQueryBoundP_query_bind_iff]
       exact ⟨Or.inl id, fun u => by simpa [isSamp] using ih u⟩
 

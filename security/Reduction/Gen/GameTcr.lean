@@ -74,7 +74,7 @@ theorem SM_DT_TCR_Experiment_eq {prob : SM_DT_TCR_Problem ι PkSeed Tweak M Y}
   rcases r with ⟨st, qs, tw⟩
   rcases jm with ⟨j, m⟩
   dsimp only
-  split <;> rename_i h <;> simp [h]
+  split <;> rename_i h <;> simp [h, SM_DT_TCR_IsCollision]
 
 /-- **Coincidence (program level).** On a classical adversary, the wrapper experiment is VCVio's
 experiment run over the general interface. -/

@@ -65,7 +65,7 @@ variable (codec : CoreWireCodec vp.params core)
 typed signing query `M`, the answer encoded. -/
 def bytesImpl :
     QueryImpl (unifSpec + (List Byte →ₒ List Byte))
-      (OracleComp (unifSpec + (List Byte →ₒ GeneralScheme.SignatureCore vp core)))
+      (OracleComp (unifSpec + (List Byte →ₒ GeneralScheme.SignatureCore vp core))) := .mk fun
   | .inl t => (query (spec := unifSpec + (List Byte →ₒ GeneralScheme.SignatureCore vp core))
       (.inl t) : OracleComp _ (unifSpec.Range t))
   | .inr m => encodeSignature vp codec <$>
@@ -98,7 +98,7 @@ def decPureSigC : Option (List Byte) →
 def pureBytesImpl :
     QueryImpl (unifSpec + ((List Byte × List Byte) →ₒ Option (List Byte)))
       (OracleComp (unifSpec + ((List Byte × List Byte) →ₒ
-        Except External.Error (GeneralScheme.SignatureCore vp core))))
+        Except External.Error (GeneralScheme.SignatureCore vp core)))) := .mk fun
   | .inl t => (query (spec := unifSpec + ((List Byte × List Byte) →ₒ
         Except External.Error (GeneralScheme.SignatureCore vp core)))
       (.inl t) : OracleComp _ (unifSpec.Range t))
@@ -213,7 +213,7 @@ theorem bytesToTyped_main (A : BytesForger vp prims codec optRand pkSeedDist) :
   funext pk
   show _ <$> simulateQ _ _ = _ <$> simulateQ _ _
   congr 2
-  funext q; cases q <;> rfl
+  ext q : 1; cases q <;> rfl
 
 theorem bytesToTypedS_main (A : BytesStrongForger vp prims codec optRand pkSeedDist) :
     (bytesToTypedS A).main = bytesProg (core := prims.core) codec default A.main :=
@@ -224,7 +224,7 @@ theorem pureBytesToTyped_main (A : PureBytesForger vp prims codec optRand pkSeed
   funext pk
   show _ <$> simulateQ _ _ = _ <$> simulateQ _ _
   congr 2
-  funext q; cases q <;> rfl
+  ext q : 1; cases q <;> rfl
 
 theorem pureBytesToTypedS_main (A : PureBytesStrongForger vp prims codec optRand pkSeedDist) :
     (pureBytesToTypedS A).main = pureBytesProg (core := prims.core) codec A.main :=

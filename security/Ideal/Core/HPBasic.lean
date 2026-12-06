@@ -110,7 +110,7 @@ theorem simulateQ_ansImpl_inr_bind (a : (t : ι) → spec.Range t) (t : ι)
 
 /-- Answer oracle queries from `a` and update the state by `u`; forward uniform sampling. -/
 def stImpl (a : (t : ι) → spec.Range t) (u : ι → τ → τ) :
-    QueryImpl (unifSpec + spec) (StateT τ ProbComp) := fun
+    QueryImpl (unifSpec + spec) (StateT τ ProbComp) := .mk fun
   | .inl n => StateT.mk fun s => (fun x => (x, s)) <$> (unifSpec.query n : ProbComp _)
   | .inr t => StateT.mk fun s => pure (a t, u t s)
 

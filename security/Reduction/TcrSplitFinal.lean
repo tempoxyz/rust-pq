@@ -312,7 +312,7 @@ theorem thashArity_trivial_adv_zero (pkSeedDist : ProbComp prims.PkSeed) (n : �
       ⟨Unit, pure (), fun _ _ => pure (0, arityDefault prims n)⟩ = 0 := by
   apply prTrue_eq_zero_of_support
   intro x hx
-  simp [SM_DT_TCR_Experiment] at hx
+  simp [SM_DT_TCR_Experiment, SM_DT_TCR_IsCollision] at hx
   exact hx.2
 
 /-- The arity-`n` adversary that commits to the target `(t, x)` and answers `y`. -/
@@ -341,7 +341,8 @@ theorem thashArityCollider_adv_one (pkSeedDist : ProbComp prims.PkSeed) (n : ℕ
         {xs : List prims.Y // xs.length = n}) = _ :=
     fun pk => SM_DT_TCR_challengeOracle_run_of_fresh (by exact h0)
       (by simp [TweakFresh, TweakReserved])
-  simp [SM_DT_TCR_Experiment, thashArityCollider, SM_DT_TCR_oracles, hrun] at hb
+  simp [SM_DT_TCR_Experiment, SM_DT_TCR_IsCollision, thashArityCollider, SM_DT_TCR_oracles,
+    -SM_DT_TCR_challengeOracle_apply, hrun] at hb
   obtain ⟨pk, -, rfl⟩ := hb
   have h : (thashArityProblem vp prims pkSeedDist n).th.eval pk t y =
       (thashArityProblem vp prims pkSeedDist n).th.eval pk t x := hcol pk

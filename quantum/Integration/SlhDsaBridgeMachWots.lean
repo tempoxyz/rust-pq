@@ -47,11 +47,12 @@ noncomputable def qmSignG (optRand : PublicKeyCore prims.core → ProbComp prims
     QueryImpl (unifSpec + (List Byte →ₒ GeneralScheme.SignatureCore vp prims.core))
       (StateT (G2Log prims) ProbComp) :=
   (QueryImpl.ofLift unifSpec ProbComp).liftTarget (StateT (G2Log prims) ProbComp) +
-    fun msg => StateT.mk fun log => do
-      let addrnd ← optRand pk
-      let R ← lazyRandomizer log msg addrnd
-      let sig ← simulateQ (qmImpl ans tbl) (signO msg R)
-      pure (sig, log ++ [(msg, addrnd, R)])
+    QueryImpl.mk (spec := List Byte →ₒ GeneralScheme.SignatureCore vp prims.core) fun msg =>
+      StateT.mk fun log => do
+        let addrnd ← optRand pk
+        let R ← lazyRandomizer log msg addrnd
+        let sig ← simulateQ (qmImpl ans tbl) (signO msg R)
+        pure (sig, log ++ [(msg, addrnd, R)])
 
 theorem qmSignG_ideal (optRand : PublicKeyCore prims.core → ProbComp prims.Y)
     (tbl : SecretTable vp prims) (pk : PublicKeyCore prims.core)
@@ -65,7 +66,7 @@ theorem qmSignG_ideal (optRand : PublicKeyCore prims.core → ProbComp prims.Y)
         g2SignOracle optRand pk signR := by
   unfold qmSignG
   congr 1
-  funext msg
+  ext msg : 1
   refine StateT.ext fun log => ?_
   have h' : ∀ R, simulateQ (qmImpl (PublicHash.impl prims) tbl) (signO msg R) =
       pure (signR msg R) := fun R ↦ by rw [qmImpl_bridge, h, simulateQ_qmToProb_pure]

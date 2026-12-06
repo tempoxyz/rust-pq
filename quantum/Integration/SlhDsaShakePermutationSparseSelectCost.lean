@@ -18,7 +18,7 @@ private theorem wcount_absorb (d : Bytes 32) (rs : List Rate) (w : Words) :
   induction rs generalizing w with
   | nil => simp only [Phase.absorb,simulateQ_pure]; trivial
   | cons r rs ih =>
-    simp only [Phase.absorb,simulateQ_bind,simulateQ_spec_query,erase,wCount_query_bind]
+    simp only [Phase.absorb,simulateQ_bind,simulateQ_spec_query,erase_apply,wCount_query_bind]
     exact ⟨by simp,fun y => by simpa using ih y⟩
 
 variable (S : Sha2Set) (ar : ℕ)
@@ -43,7 +43,7 @@ private theorem step_cost (pk : S.Node) (i : (Spec S ar).Domain) (s : History S 
     WCount wt (simulateQ erase ((handler S ar pk i).run s)) (if i.isRight then 17 else 0) := by
   obtain ⟨l,c⟩ := s
   rcases i with n|tm|t
-  · simp only [handler,StateT.run_mk,simulateQ_bind,simulateQ_spec_query,erase,simulateQ_pure,wCount_query_bind]
+  · simp only [handler,StateT.run_mk,simulateQ_bind,simulateQ_spec_query,erase_apply,simulateQ_pure,wCount_query_bind]
     exact ⟨by exact Nat.zero_le 0,fun _ => trivial⟩
   · have len : tm.2.val.length ≤ 67 := by by_contra! hh; exact good (by simpa [tooLong,bad1] using hh)
     change WCount wt (simulateQ erase (if _ then _ else _)) 17

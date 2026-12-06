@@ -254,7 +254,7 @@ abbrev FidPrfAdv (Ω K Dm Y : Type) := Ω → OracleComp ((K × Dm →ₒ Y) + (
 /-- Answer the queries to `F`; pass the function-oracle queries on. -/
 def fidPrfInst (F : K × Dm → Y) :
     QueryImpl ((K × Dm →ₒ Y) + (Dm →ₒ Y)) (OracleComp (PRFOracleSpec Dm Y)) :=
-  fun t ↦ match t with
+  .mk fun t ↦ match t with
     | .inl q => pure (F q)
     | .inr d => liftM (OracleSpec.query (spec := PRFOracleSpec Dm Y) (.inr d))
 
@@ -314,9 +314,9 @@ theorem fid_prf_real_experiment (A : FidPrfAdv Ω K Dm Y) (F : K × Dm → Y) :
 alone. -/
 def fidPrfStrip (F : K × Dm → Y) (oa : OracleComp ((K × Dm →ₒ Y) + (Dm →ₒ Y)) Bool) :
     OracleComp (Dm →ₒ Y) Bool :=
-  simulateQ (fun t ↦ match t with
+  simulateQ ⟨fun t ↦ match t with
     | .inl q => (pure (F q) : OracleComp (Dm →ₒ Y) Y)
-    | .inr d => liftM (OracleSpec.query (spec := Dm →ₒ Y) d)) oa
+    | .inr d => liftM (OracleSpec.query (spec := Dm →ₒ Y) d)⟩ oa
 
 theorem fid_prf_ideal_compose (F : K × Dm → Y)
     (oa : OracleComp ((K × Dm →ₒ Y) + (Dm →ₒ Y)) Bool) :

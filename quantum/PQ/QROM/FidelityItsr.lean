@@ -167,7 +167,7 @@ abbrev FidItsrAdv (Ω K Xm D : Type) := Ω → OracleComp ((K × Xm →ₒ D) + 
 /-- Answer the queries to `H`; pass the target queries on. -/
 def fidItsrInst (H : K × Xm → D) :
     QueryImpl ((K × Xm →ₒ D) + (Xm →ₒ K)) (OracleComp (unifSpec + ITSRTargetSpec Xm K)) :=
-  fun t ↦ match t with
+  .mk fun t ↦ match t with
     | .inl q => pure (H q)
     | .inr x => liftM (OracleSpec.query (spec := unifSpec + ITSRTargetSpec Xm K) (.inr x))
 
@@ -207,7 +207,7 @@ theorem fid_itsr_exact (Cov : Finset D → D → Prop) [∀ S, DecidablePred (Co
 /-- VCVio's target oracle with queries to `H` answered, as one implementation. -/
 noncomputable def fidItsrImpl (indices : D → List Index) (H : K × Xm → D) :
     QueryImpl ((K × Xm →ₒ D) + (Xm →ₒ K)) (StateT (ITSRTranscript K Xm) ProbComp) :=
-  fun t ↦ match t with
+  .mk fun t ↦ match t with
     | .inl q => pure (H q)
     | .inr x => ITSRTargetOracle (fidItsrProblem indices H) x
 
@@ -232,7 +232,7 @@ theorem fid_itsr_compose (indices : D → List Index) (H : K × Xm → D) {α : 
 /-- The target oracle capped at `s` draws: after `s` targets it answers a fixed key. -/
 noncomputable def fidItsrCapped (s : ℕ) (H : K × Xm → D) :
     QueryImpl ((K × Xm →ₒ D) + (Xm →ₒ K)) (StateT (ITSRTranscript K Xm) ProbComp) :=
-  fun t ↦ match t with
+  .mk fun t ↦ match t with
     | .inl q => pure (H q)
     | .inr x => StateT.mk fun targets ↦
         if targets.length < s then

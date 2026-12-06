@@ -10,7 +10,7 @@ abbrev Tagged := Reads Input Output Sig
 abbrev W := Reg Input Output
 abbrev Return := (List Byte × List Byte) × Option (List Byte)
 
-def route : QueryImpl Ports (OracleComp Tagged)
+def route : QueryImpl Ports (OracleComp Tagged) := .mk fun
   | .inl n => Tagged.query (.inr (.inl n))
   | .inr (.inl u) => (fun y : Output => (arrayVectorEquivFin UInt64 8).symm y.2) <$> Tagged.query (.inl (.inr u))
   | .inr (.inr (.inl u)) => Prod.fst <$> Tagged.query (.inl (.inl u))
@@ -22,9 +22,9 @@ theorem fixed_route {α : Type} (P : OracleComp Ports α) (g : CompressionTables
   induction P using OracleComp.inductionOn with
   | pure x => simp
   | query_bind i f ih =>
-    rcases i with n|u|u|m <;>
-      simp only [simulateQ_bind,simulateQ_spec_query,route,answers,instImpl,simulateQ_map,
-        simulateQ_pure,map_pure,pure_bind,oracle,Equiv.symm_apply_apply,ih]
+    rcases i with n|u|u|m <;> simp only [simulateQ_bind,simulateQ_spec_query,ih] <;>
+      simp only [route,answers,instImpl,QueryImpl.mk_apply,simulateQ_bind,simulateQ_spec_query,simulateQ_map,
+        simulateQ_pure,map_pure,pure_bind,oracle,Equiv.symm_apply_apply]
 
 def initial : W := ((default,0),())
 

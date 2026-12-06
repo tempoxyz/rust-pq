@@ -10,7 +10,7 @@ abbrev Spec := Open.tcrSpecC (Bytes 32) S.Node
 abbrev History := SM_DT_TCR_State (Bytes 32) S.Node
 attribute [local irreducible] wotsStepTargetsT
 
-def handler (pk : S.Node) : QueryImpl (Spec S) (StateT (History S) Select.Prog)
+def handler (pk : S.Node) : QueryImpl (Spec S) (StateT (History S) Select.Prog) := .mk fun
   | .inl n => StateT.mk fun s => do
     let v ← (Tagged (Bytes 32)).query (.inl n)
     pure (v,s)
@@ -79,7 +79,7 @@ private theorem charge (pk : S.Node) (i : (Spec S).Domain) (s : History S) :
     WCount Select.wt (simulateQ erase ((handler S pk i).run s)) (if i.isRight then 483 else 0) := by
   obtain ⟨l,c⟩ := s
   rcases i with n|d|t
-  · simp only [handler,StateT.run_mk,simulateQ_bind,simulateQ_spec_query,erase,simulateQ_pure,wCount_query_bind]
+  · simp only [handler,StateT.run_mk,simulateQ_bind,simulateQ_spec_query,erase_apply,simulateQ_pure,wCount_query_bind]
     exact ⟨Nat.zero_le _,fun _ => trivial⟩
   · change WCount _ (simulateQ erase (if _ then _ else _)) 483
     split

@@ -243,7 +243,7 @@ theorem tendsto_SM_DT_TCR_Advantage [DecidableEq Tweak] [DecidableEq M] [Decidab
   refine step.congr fun n ↦ ?_
   rw [one_mul, SM_DT_TCR_Advantage, ← prob_eq_evalDist_true]
   congr 1
-  unfold SM_DT_TCR_Experiment
+  unfold SM_DT_TCR_Experiment SM_DT_TCR_IsCollision
   refine bind_congr fun pk ↦ bind_congr fun r ↦ ?_
   obtain ⟨st, qs, tw⟩ := r
   refine bind_congr fun jm ↦ ?_

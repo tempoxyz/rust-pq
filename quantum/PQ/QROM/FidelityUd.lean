@@ -58,7 +58,7 @@ structure FidUdAdv (Ω Sd Tw Msg Y : Type) where
 def fidUdInst (cap : ℕ) (Th : Dom Sd Tw Msg → Y) :
     QueryImpl ((Dom Sd Tw Msg →ₒ Y) + fidPreReqSpec Tw Msg Y) (OracleComp (unifSpec +
       (SM_DT_UD_challengeSpec Tw Y + collectionSpec (fidUdProblem cap Th).thColl))) :=
-  fun t ↦ match t with
+  .mk fun t ↦ match t with
     | .inl q => pure (Th q)
     | .inr r => liftM (OracleSpec.query (spec := unifSpec +
       (SM_DT_UD_challengeSpec Tw Y + collectionSpec (fidUdProblem cap Th).thColl)) (.inr r))
@@ -71,13 +71,13 @@ noncomputable def FidUdAdv.honest (cap : ℕ) (A : FidUdAdv Ω Sd Tw Msg Y)
     let ω ← (liftM ($ᵗ Ω : ProbComp Ω) : OracleComp (unifSpec +
       (SM_DT_UD_challengeSpec Tw Y + collectionSpec (fidUdProblem cap Th).thColl)) Ω)
     simulateQ (fidUdInst cap Th) (A.pick ω)
-  distinguish st P := simulateQ (fun q ↦ (pure (Th q) : ProbComp Y)) (A.distinguish st P)
+  distinguish st P := simulateQ ⟨fun q ↦ (pure (Th q) : ProbComp Y)⟩ (A.distinguish st P)
 
 /-- VCVio's oracles with hash queries answered by `Th`, as one implementation. -/
 noncomputable def fidUdImpl (w : SM_DT_UD_World) (cap : ℕ) (Th : Dom Sd Tw Msg → Y) (P : Sd) :
     QueryImpl ((Dom Sd Tw Msg →ₒ Y) + fidPreReqSpec Tw Msg Y)
       (StateT (SM_DT_UD_State Tw) ProbComp) :=
-  fun t ↦ match t with
+  .mk fun t ↦ match t with
     | .inl q => pure (Th q)
     | .inr r => SM_DT_UD_oracles w (fidUdProblem cap Th) P (.inr r)
 
@@ -257,7 +257,7 @@ theorem fid_ud_experiment (w : SM_DT_UD_World) (cap : ℕ) (Th : Dom Sd Tw Msg �
         let ω ← $ᵗ Ω
         (simulateQ (SM_DT_UD_oracles w (fidUdProblem cap Th) P)
           (simulateQ (fidUdInst cap Th) (A.pick ω))).run ([], []) >>= fun z ↦
-            simulateQ (fun q ↦ (pure (Th q) : ProbComp Y)) (A.distinguish z.1 P) :
+            simulateQ ⟨fun q ↦ (pure (Th q) : ProbComp Y)⟩ (A.distinguish z.1 P) :
               ProbComp Bool) := by
   unfold SM_DT_UD_Experiment
   refine bind_congr (m := ProbComp) fun P ↦ ?_

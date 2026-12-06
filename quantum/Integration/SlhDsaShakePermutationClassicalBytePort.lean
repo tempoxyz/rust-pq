@@ -5,7 +5,7 @@ import Integration.SlhDsaCompressionClassicalGame
 namespace Reduction.ShakePermutation.Classic
 open OracleSpec OracleComp MLink SLHDSA Classical PQ.Interactive PQ.QROM Quantum ENNReal
 open SetOracle (uniformMean)
-open Compression.ClassicalPort (Reads answers translate program_weight)
+open Compression.ClassicalPort (Reads answers answers_apply translate program_weight)
 open Honest (ByteMessage ByteSig)
 noncomputable section
 
@@ -74,13 +74,13 @@ theorem player_closed (H : X → Y) (A : Scheme ProbComp) (pk sk : List SLHDSA.B
     rfl
   | query_bind i k ih =>
     rcases i with x|n|msg
-    · simp only [simulateQ_bind,simulateQ_spec_query,answers,pure_bind]; exact ih _ _
-    · simp only [simulateQ_bind,simulateQ_spec_query,answers,StateT.run_bind,signImpl,StateT.run]
+    · simp only [simulateQ_bind,simulateQ_spec_query,answers_apply,pure_bind]; exact ih _ _
+    · simp only [simulateQ_bind,simulateQ_spec_query,answers_apply,StateT.run_bind]
       change coinValue _ (((fun v => (v,log)) <$> (liftM (unifSpec.query n) : ProbComp _)) >>= _) = _
       simp only [map_eq_bind_pure_comp,bind_assoc,pure_bind,Function.comp_apply]
       rw [coin_bind]
       exact congrArg (@uniformMean (Fin (n+1)) _) (funext fun v => ih v log)
-    · simp only [simulateQ_bind,simulateQ_spec_query,answers,StateT.run_bind,signImpl,StateT.run]
+    · simp only [simulateQ_bind,simulateQ_spec_query,answers_apply,StateT.run_bind]
       change coinValue _ (((fun sig => (sig,log++[⟨msg,sig⟩])) <$> A.sign pk sk msg) >>= _) = _
       simp only [map_eq_bind_pure_comp,bind_assoc,pure_bind,Function.comp_apply]
       rw [coin_bind]

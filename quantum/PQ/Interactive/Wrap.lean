@@ -33,7 +33,7 @@ variable {ι : Type} {spec : OracleSpec ι} {ι' : Type} {spec' : OracleSpec ι'
 
 /-- Embed classical oracle code into quantum machines over the same interface. -/
 def liftQ (ob : OracleComp spec α) : QOC W spec α :=
-  simulateQ (fun t ↦ liftM ((instrSpec W + spec).query (Sum.inr t))) ob
+  simulateQ ⟨fun t ↦ liftM ((instrSpec W + spec).query (Sum.inr t))⟩ ob
 
 @[simp] lemma liftQ_pure (a : α) : (liftQ (pure a : OracleComp spec α) : QOC W spec α) = pure a := by
   simp [liftQ]
@@ -108,7 +108,7 @@ machine are answered by the classical code `implB`, which runs over the interfac
 `unifSpec + spec'`. -/
 def wrapImpl (W : Type) [Fintype W]
     (implB : QueryImpl spec (StateT τ (OracleComp (unifSpec + spec')))) :
-    QueryImpl (instrSpec W + spec) (StateT τ (QOC W (unifSpec + spec')))
+    QueryImpl (instrSpec W + spec) (StateT τ (QOC W (unifSpec + spec'))) := .mk fun
   | .inl j => fun t ↦ (fun i ↦ (i, t)) <$>
       (liftM ((instrSpec W + (unifSpec + spec')).query (Sum.inl j)) : QOC W (unifSpec + spec') _)
   | .inr q => fun t ↦ liftQ ((implB q).run t)
@@ -287,7 +287,7 @@ lemma forwardsUnifB_ofLift_add (impl' : QueryImpl spec (StateT τ (OracleComp (u
 /-- The handler of a stateless wrapper `h` (a translation of the adversary's oracle interface
 into another one): instrument nodes are kept. -/
 def wrap0Impl (W : Type) [Fintype W] (h : QueryImpl spec (OracleComp (unifSpec + spec'))) :
-    QueryImpl (instrSpec W + spec) (QOC W (unifSpec + spec'))
+    QueryImpl (instrSpec W + spec) (QOC W (unifSpec + spec')) := .mk fun
   | .inl j => liftM ((instrSpec W + (unifSpec + spec')).query (Sum.inl j))
   | .inr q => liftQ (h q)
 
@@ -391,7 +391,7 @@ variable {Msg Sig : Type}
 /-- The signing oracle of a reduction: answer by `sign`, record the message. -/
 def harnessSignOracle {κ : Type} {specR : OracleSpec κ} (sign : Msg → OracleComp specR Sig) :
     QueryImpl (Msg →ₒ Sig) (StateT (List Msg) (OracleComp specR)) :=
-  fun msg ↦ do
+  .mk fun msg ↦ do
     let sig ← (monadLift (sign msg) : StateT (List Msg) (OracleComp specR) Sig)
     modify (· ++ [msg])
     return sig

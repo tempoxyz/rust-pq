@@ -186,7 +186,7 @@ lemma lossless_portInstr (H : X → Y) : (portInstr (E := E) H).Lossless :=
 
 /-- The handler compiling a QROM program for the function `H`. -/
 noncomputable def compileImpl (H : X → Y) :
-    QueryImpl (instrSpec ((X × Y) × E) + portSpec) (Closed (WS X Y E))
+    QueryImpl (instrSpec ((X × Y) × E) + portSpec) (Closed (WS X Y E)) := .mk fun
   | .inl j => liftM ((instrSpec (WS X Y E) + unifSpec).query (Sum.inl (framedIdx j)))
   | .inr () => (fun _ ↦ ()) <$>
       (liftM ((instrSpec (WS X Y E) + unifSpec).query (Sum.inl (portIdx H))) :

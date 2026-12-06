@@ -15,7 +15,7 @@ variable {I A Z : Type} [Fintype I] [DecidableEq I] [Fintype A] [DecidableEq A] 
 abbrev Tagged (I A : Type) := unifSpec + ((I × Bool × A) →ₒ A)
 abbrev Bank (I A : Type) := I → Option A
 
-def forgetTag : QueryImpl (Tagged I A) (OracleComp (TwoWay A))
+def forgetTag : QueryImpl (Tagged I A) (OracleComp (TwoWay A)) := .mk fun
   | .inl n => (TwoWay A).query (.inl n)
   | .inr (_,d,x) => (TwoWay A).query (.inr (d,x))
 

@@ -31,7 +31,7 @@ theorem atOracle (g : CompressionTables) (n : ℕ) (st : State S f₀) (pk : S.N
   have interp : hashPort S (ref S g) (oracle g) = PublicHash.impl (randPrims (ref S g)) := by
     unfold hashPort
     rw [tablesOf_oracle]
-    funext t
+    ext t : 1
     cases t <;> rfl
   rw [interp, mainAt_eq S (ref S g) F rand seeds]
 

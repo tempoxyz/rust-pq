@@ -84,7 +84,7 @@ theorem head_action (f : List Rate → Rate) (s : State E) :
 
 variable {ι α : Type} {sp : OracleSpec ι}
 
-noncomputable def lower : QueryImpl (instrSpec (Big E) + Banks sp) (Source (State E) T sp)
+noncomputable def lower : QueryImpl (instrSpec (Big E) + Banks sp) (Source (State E) T sp) := .mk fun
   | .inl j => liftM ((instrSpec (State E) + (reads (State E) T + sp)).query
       (.inl ⟨j.1,j.2.1.frame Db,j.2.2.frame Db⟩))
   | .inr (.inl ()) => do

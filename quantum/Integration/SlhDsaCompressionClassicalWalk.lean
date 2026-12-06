@@ -12,9 +12,9 @@ local notation "P₀" => randPrims (carrier S)
 /-- Run the honest construction with classical SHA-512 reads and record its tweakable-hash calls. -/
 def readWalk {α : Type} (a : CF St Blk) (pk : S.Node) (P : OracleComp (thSpec P₀) α)
     (log : CallLog S) : SHAReader (CallLog S) :=
-  let impl : QueryImpl (thSpec P₀) (StateT (CallLog S) SHAReader) := fun t => StateT.mk fun l => do
+  let impl : QueryImpl (thSpec P₀) (StateT (CallLog S) SHAReader) := ⟨fun t => StateT.mk fun l => do
     let y ← readThash S a pk t.1 t.2
-    pure (y,l ++ [t])
+    pure (y,l ++ [t])⟩
   Prod.snd <$> ((simulateQ impl P).run log)
 
 theorem readWalk_eval {α : Type} (g : CompressionTables) (hw : S.vp.params.n ≠ 16)
@@ -25,8 +25,8 @@ theorem readWalk_eval {α : Type} (g : CompressionTables) (hw : S.vp.params.n �
   | pure x => rfl
   | query_bind t k ih =>
     unfold readWalk at *
-    simp only [simulateQ_bind, simulateQ_spec_query, StateT.run_bind, StateT.run_mk, bind_assoc, pure_bind, map_bind,
-      readThash_eval S g hw] at *
+    simp only [simulateQ_bind, simulateQ_spec_query, QueryImpl.mk_apply, StateT.run_bind, StateT.run_mk, bind_assoc,
+      pure_bind, map_bind, readThash_eval S g hw] at *
     specialize ih ((tablePrimitives g S.vp.params).Thash pk t.1 t.2) (log ++ [t])
     change _ = pure (((simulateQ (record S pk (oracle g)) (k
       ((tablePrimitives (tablesOf (oracle g)) S.vp.params).Thash pk t.1 t.2))).run (log ++ [t])).2)
@@ -42,7 +42,8 @@ theorem readWalk_bound {α : Type} (a : CF St Blk) (hw : S.vp.params.n ≠ 16) (
   | query_bind t k ih =>
     rw [wCount_query_bind] at hq
     unfold readWalk at *
-    simp only [simulateQ_bind, simulateQ_spec_query, StateT.run_bind, StateT.run_mk, bind_assoc, pure_bind, map_bind]
+    simp only [simulateQ_bind, simulateQ_spec_query, QueryImpl.mk_apply, StateT.run_bind, StateT.run_mk, bind_assoc,
+      pure_bind, map_bind]
     have ht : thashCost S t.2.length ≤ thashCalls S t.2.length := by
       by_cases one : t.2.length = 1 <;> simp [thashCost, thashCalls, one, hw]
     exact (isQueryBoundP_bind ((readThash_bound S a pk t.1 t.2).mono ht)

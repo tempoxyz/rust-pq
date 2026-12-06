@@ -52,7 +52,8 @@ variable {W : Type} [Fintype W] {K X Y Index : Type} [Fintype K] [DecidableEq K]
 noncomputable def rndImpl (Rs : Fin s → K) :
     QueryImpl (unifSpec + ITSRTargetSpec X K) (StateT (List X) ProbComp) :=
   (QueryImpl.ofLift unifSpec ProbComp).liftTarget (StateT (List X) ProbComp) +
-    fun x ↦ (StateT.mk fun t ↦ pure (rndAt Rs t.length, t ++ [x]) : StateT (List X) ProbComp _)
+    QueryImpl.mk (spec := ITSRTargetSpec X K)
+      fun x ↦ (StateT.mk fun t ↦ pure (rndAt Rs t.length, t ++ [x]) : StateT (List X) ProbComp _)
 
 theorem forwardsUnif_rndImpl (Rs : Fin s → K) : ForwardsUnif (rndImpl (X := X) Rs) :=
   forwardsUnif_ofLift_add _

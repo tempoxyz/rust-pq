@@ -18,7 +18,7 @@ def read (π : Permutation) (w : Words) : OracleComp Spec Words := do
   let head ← ask (tailHead z)
   pure (join (rateXor mid.1 (rateOf head)) z)
 
-def impl (π : Permutation) : QueryImpl (Phase.Tagged T) (OracleComp Spec)
+def impl (π : Permutation) : QueryImpl (Phase.Tagged T) (OracleComp Spec) := .mk fun
   | .inl n => liftM (Spec.query (.inl n))
   | .inr (_,w) => read π w
 

@@ -39,7 +39,7 @@ theorem machine_oracle (g : CompressionTables) :
   have hp : hashPort S base (oracle g) = PublicHash.impl (randPrims base) := by
     unfold hashPort
     rw [tablesOf_oracle]
-    funext t
+    ext t : 1
     cases t <;> rfl
   rw [hm, machine_self S rand seeds F base (oracle g) hp]
   have tr := QMsg.qbPrfMsgWL_setPrf (prims := randPrims base) real.prf real.prfMsg

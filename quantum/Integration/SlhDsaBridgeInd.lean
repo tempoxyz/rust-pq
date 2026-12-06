@@ -62,7 +62,7 @@ theorem wrap_liftQ_bind (implB : QueryImpl spec₁ (StateT τ (OracleComp (unifS
 
 theorem wrap0_wrap0 (h' : QueryImpl spec₁ (OracleComp (unifSpec + spec₂)))
     (h : QueryImpl (unifSpec + spec₂) (OracleComp (unifSpec + spec₃))) (P : QOC W spec₁ α) :
-    wrap0 h (wrap0 h' P) = wrap0 (fun q => simulateQ h (h' q)) P := by
+    wrap0 h (wrap0 h' P) = wrap0 ⟨fun q => simulateQ h (h' q)⟩ P := by
   induction P using OracleComp.inductionOn with
   | pure a => simp
   | query_bind t k ih =>
@@ -75,7 +75,7 @@ theorem wrap0_wrap0 (h' : QueryImpl spec₁ (OracleComp (unifSpec + spec₂)))
 theorem wrap_wrap0 (h : QueryImpl spec₁ (OracleComp (unifSpec + spec₂)))
     (implB : QueryImpl (unifSpec + spec₂) (StateT τ (OracleComp (unifSpec + spec₃))))
     (P : QOC W spec₁ α) (t : τ) :
-    wrap implB (wrap0 h P) t = wrap (fun q => simulateQ implB (h q)) P t := by
+    wrap implB (wrap0 h P) t = wrap ⟨fun q => simulateQ implB (h q)⟩ P t := by
   induction P using OracleComp.inductionOn generalizing t with
   | pure a => simp
   | query_bind q k ih =>

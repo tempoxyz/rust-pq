@@ -83,7 +83,7 @@ lemma prob_priv_unif_query_bind (n : ℕ) (k : Fin (n + 1) → OracleComp privSp
 
 /-- Embed classical probabilistic code into the sampling interface. -/
 def liftR (oa : ProbComp α) : OracleComp privSpec α :=
-  simulateQ (fun n ↦ liftM (privSpec.query (Sum.inr n))) oa
+  simulateQ ⟨fun n ↦ liftM (privSpec.query (Sum.inr n))⟩ oa
 
 lemma liftR_query_bind (n : ℕ) (k : Fin (n + 1) → ProbComp α) :
     liftR (liftM (unifSpec.query n) >>= k) =
@@ -162,7 +162,7 @@ lemma toStrategy_query_bind (t : spec'.Domain) (k : spec'.Range t → QOC W (uni
 /-- Run a classical implementation against a strategy: the private sampling queries are passed
 through, the oracle queries are answered by `impl`. -/
 def strategyImpl (impl : QueryImpl (unifSpec + spec') (StateT σ ProbComp)) :
-    QueryImpl (privSpec + spec') (StateT σ (OracleComp privSpec))
+    QueryImpl (privSpec + spec') (StateT σ (OracleComp privSpec)) := .mk fun
   | .inl c => fun s ↦ (fun u ↦ (u, s)) <$> (liftM (privSpec.query c) : OracleComp privSpec _)
   | .inr t => fun s ↦ liftR ((impl (Sum.inr t)).run s)
 

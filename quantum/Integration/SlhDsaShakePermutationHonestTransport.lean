@@ -17,7 +17,7 @@ local instance : HasQuery (publicHashSpec (Pb).core) Raw := bridgeInst S N b
 
 private def bridgeHom : HasQuery.QueryHom (publicHashSpec (Pb).core) (OracleComp ROM) Raw where
   toMonadHom := simulateQ' (rawImpl S N b)
-  map_query' q := by simp [rawImpl]
+  map_query' q := by simp [rawImpl]; rfl
 
 private def secret (pk sk : S.Node) (a : Adrs) : Raw S.Node :=
   prefixBytes _ <$> readRaw S N (pk.toList ++ a.toVector.toList ++ sk.toList)

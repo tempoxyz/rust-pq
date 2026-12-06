@@ -6,7 +6,7 @@ variable {C V α : Type} [DecidableEq C] [Finite C] [SampleableType V] [Sampleab
 abbrev Cache (C V : Type) := List C × (C → V)
 
 /-- Remember every first read and sample only the unseen cells. -/
-def lazyRead : QueryImpl (unifSpec + (C →ₒ V)) (StateT (Cache C V) ProbComp) := fun
+def lazyRead : QueryImpl (unifSpec + (C →ₒ V)) (StateT (Cache C V) ProbComp) := .mk fun
   | .inl n => StateT.mk fun s => (fun v => (v,s)) <$> (unifSpec.query n : ProbComp _)
   | .inr c => StateT.mk fun (s,t) =>
       if c ∈ s then pure (t c,(s,t))

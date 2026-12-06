@@ -39,7 +39,7 @@ def truncate (x : Chain512) : S.Node :=
 
 private def handler (g : CompressionTables) (start : Chain512) :
     QueryImpl (PRFScheme.PRFOracleSpec (S.Node × List Byte) S.Node)
-      (OracleComp (PRFScheme.PRFOracleSpec Chain512 Chain512))
+      (OracleComp (PRFScheme.PRFOracleSpec Chain512 Chain512)) := .mk fun
   | .inl n => liftM ((PRFScheme.PRFOracleSpec Chain512 Chain512).query (.inl n))
   | .inr d => truncate S <$> liftM ((PRFScheme.PRFOracleSpec Chain512 Chain512).query (.inr (innerDigest S g start d)))
 

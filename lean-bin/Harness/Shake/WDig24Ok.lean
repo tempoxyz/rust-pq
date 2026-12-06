@@ -20,7 +20,7 @@ def wdig24Spec : Spec (BitVec 64 × BitVec 64 × List (BitVec 8) × Nat) where
     memRegion out 24 ∗ (msgp ↦ₛ msg) ∗ HeapAt off0 ∗ stackFrameAt s0.sp 416
   post := fun (out, msgp, msg, off0) s0 _ =>
     ∃∗ capF : Nat, ∃∗ pOff : Nat, ∃∗ off : Nat,
-      ⌜off0 ≤ pOff ∧ pOff + 204 ≤ off ∧ off ≤ 0x1000000⌝ ∗
+      ⌜off0 ≤ pOff ∧ pOff + 204 ≤ off ∧ off ≤ 0x1000000 ∧ off ≤ off0 + 2000⌝ ∗
       ((out ↦₆₄ BitVec.ofNat 64 capF) ∗ ((out + 8#64) ↦₆₄ (0x230000#64 + BitVec.ofNat 64 pOff)) ∗
       ((out + 16#64) ↦₆₄ 51#64) ∗
       memRegion (0x230000#64 + BitVec.ofNat 64 off0) (pOff - off0) ∗
@@ -129,7 +129,7 @@ theorem wdig24_ok (hgo : subroutine_ok Harness.Text.textProg 0x218c24#64 growOne
       refine ⟨rnc 48 3 cap, r4 (r4 (off0 + g + 4 * cap) + 16), r4 (r4 (off0 + g + 4 * cap) + 16) + 4 * rnc 48 3 cap, ?_⟩
       rw [sepConj_assoc, satisfies_pure_sepConj]
       subst hp ho
-      refine ⟨⟨(by omega), (by omega), (by omega)⟩, ?_⟩
+      refine ⟨⟨(by omega), (by omega), (by omega), (by omega)⟩, ?_⟩
       refine Satisfies.mono (sepConj_mono_left ?_) hmf
       simp only [newPtr]
       sep_frame_apply entails_frame_left (frame_close s0.sp (BitVec.ofNat 64 (rnc 48 3 cap)) (0x230000#64 + BitVec.ofNat 64 (r4 (r4 (off0 + g + 4 * cap) + 16))) 48#64 4#64 (0x230000#64 + BitVec.ofNat 64 (r4 (off0 + g + 4 * cap))) 2#64 (s0.readReg64 (.gpr 29#5)) (s0.readReg64 (.gpr 30#5)) (s0.readReg64 (.gpr 24#5)) (s0.readReg64 (.gpr 23#5)) (s0.readReg64 (.gpr 22#5)) (s0.readReg64 (.gpr 21#5)) (s0.readReg64 (.gpr 20#5)) (s0.readReg64 (.gpr 19#5)))
@@ -179,7 +179,7 @@ theorem wdig24_ok (hgo : subroutine_ok Harness.Text.textProg 0x218c24#64 growOne
       refine ⟨cap, off0 + g, r4 (off0 + g + 4 * cap) + 16, ?_⟩
       rw [sepConj_assoc, satisfies_pure_sepConj]
       subst hp ho
-      refine ⟨⟨(by omega), (by omega), (by omega)⟩, ?_⟩
+      refine ⟨⟨(by omega), (by omega), (by omega), (by omega)⟩, ?_⟩
       refine Satisfies.mono (sepConj_mono_left ?_) hmf
       simp only [newPtr]
       sep_frame_apply entails_frame_left (frame_close s0.sp (BitVec.ofNat 64 cap) (0x230000#64 + BitVec.ofNat 64 (off0 + g)) 48#64 4#64 (0x230000#64 + BitVec.ofNat 64 (r4 (off0 + g + 4 * cap))) 2#64 (s0.readReg64 (.gpr 29#5)) (s0.readReg64 (.gpr 30#5)) (s0.readReg64 (.gpr 24#5)) (s0.readReg64 (.gpr 23#5)) (s0.readReg64 (.gpr 22#5)) (s0.readReg64 (.gpr 21#5)) (s0.readReg64 (.gpr 20#5)) (s0.readReg64 (.gpr 19#5)))

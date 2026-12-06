@@ -96,6 +96,9 @@ open MLink MReduction
 #print axioms SignatureAlg.Guarded.romQueryBound_reduceS
 #print axioms SignatureAlg.Coded.strongUnforgeableAdvantage_le
 #print axioms SignatureAlg.Coded.romQueryBound_reduceS
+#print axioms SignatureAlg.Guarded.messageBindingAdvantage_le
+#print axioms SignatureAlg.Guarded.conservativeExclusiveOwnershipAdvantage_le
+#print axioms SignatureAlg.Guarded.destructiveExclusiveOwnershipAdvantage_le
 #print axioms MIdeal.sha2_128s.rust_ideal_security_closed_tight8
 #print axioms MIdeal.sha2_128s.rust_ideal_security_closed_pure_tight8
 #print axioms MIdeal.sha2_128s.api_ideal_security_closed_pure_tight8

@@ -127,7 +127,7 @@ theorem sneon (s : State) (l0 l1 z0 z1 t0 t1 t2 t3 t4 t5 t6 t7 p m : BitVec 64)
       s'.readReg64 (.gpr 5#5) = s.readReg64 (.gpr 21#5) →
       s'.readReg64 (.gpr 6#5) = s.readReg64 (.gpr 20#5) →
       s'.readReg64 (.gpr 23#5) = 0x123002a#64 →
-      KeepRegsV [19#5, 20#5, 21#5, 22#5, 24#5, 25#5, 26#5, 27#5, 28#5] s s' →
+      KeepRegs [19#5, 20#5, 21#5, 22#5, 24#5, 25#5, 26#5, 27#5, 28#5] s s' →
       SepWP Harness.Text.textProg target s'
         (((s.sp + 688#64) ↦₆₄ l0) ∗ ((s.sp + 696#64) ↦₆₄ l1) ∗ Tables2 ∗ TabG s.sp ∗
          ((p + 8#64) ↦₆₄ m) ∗ ((s.sp + 224#64) ↦₆₄ c0) ∗ ((s.sp + 232#64) ↦₆₄ c1) ∗ F) post) :

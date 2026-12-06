@@ -27,6 +27,9 @@ import Harness.Shake.Fpk16Out
 import Harness.Shake.Fpk16B2b
 import Harness.Shake.Fpk16Trees
 import Harness.Shake.Fpk16Ok
+import Harness.Alloc.DoReserve
+import Harness.Shake.WDig16Ok
+import Harness.Shake.Xpk16Code
 #print axioms KeccakBin.Code.permuteCode_eq_elf
 #print axioms KeccakBin.Code.permute_fetch_0x22e624
 #print axioms KeccakBin.Rot.rotl_rotl
@@ -278,3 +281,70 @@ import Harness.Shake.Fpk16Ok
 #print axioms Harness.Shake.Fpk16.frame656post
 #print axioms Harness.Shake.Fpk16.vec_free
 #print axioms Harness.Shake.Fpk16.fpk16_ok
+#print axioms Harness.Alloc.rnc_eq
+#print axioms Harness.Alloc.dr_ok
+#print axioms Harness.Alloc.call_dr
+#print axioms Harness.Shake.WDig16.dig
+#print axioms Harness.Shake.WDig16.tr32
+#print axioms Harness.Shake.WDig16.sub4
+#print axioms Harness.Shake.WDig16.beq32
+#print axioms Harness.Shake.WDig16.store
+#print axioms Harness.Shake.WDig16.push_room
+#print axioms Harness.Shake.WDig16.emit
+#print axioms Harness.Shake.WDig16.fill
+#print axioms Harness.Shake.WDig16.hi_nib
+#print axioms Harness.Shake.WDig16.lo_nib
+#print axioms Harness.Shake.WDig16.byte
+#print axioms Harness.Shake.WDig16.digs_length
+#print axioms Harness.Shake.WDig16.digs_take_succ
+#print axioms Harness.Shake.WDig16.loop
+#print axioms Harness.Shake.WDig16.getLsbD_M
+#print axioms Harness.Shake.WDig16.lane0
+#print axioms Harness.Shake.WDig16.lane1
+#print axioms Harness.Shake.WDig16.lane2
+#print axioms Harness.Shake.WDig16.lane3
+#print axioms Harness.Shake.WDig16.addlane
+#print axioms Harness.Shake.WDig16.join4
+#print axioms Harness.Shake.WDig16.fold_add
+#print axioms Harness.Shake.WDig16.add4_L4
+#print axioms Harness.Shake.WDig16.addv_L4
+#print axioms Harness.Shake.WDig16.pair128
+#print axioms Harness.Shake.WDig16.pack64
+#print axioms Harness.Shake.WDig16.block
+#print axioms Harness.Shake.WDig16.region16
+#print axioms Harness.Shake.WDig16.nib
+#print axioms Harness.Shake.WDig16.ule_cap
+#print axioms Harness.Shake.WDig16.tail1
+#print axioms Harness.Shake.WDig16.region12
+#print axioms Harness.Shake.WDig16.enc3
+#print axioms Harness.Shake.WDig16.tail3
+#print axioms Harness.Shake.WDig16.moved
+#print axioms Harness.Shake.WDig16.tail2
+#print axioms Harness.Shake.WDig16.go_digs
+#print axioms Harness.Shake.WDig16.base2b_digs
+#print axioms Harness.Shake.WDig16.sum_le
+#print axioms Harness.Shake.WDig16.foldl_csum
+#print axioms Harness.Shake.WDig16.csum_digits
+#print axioms Harness.Shake.WDig16.digs_le
+#print axioms Harness.Shake.WDig16.wotsDigits_eq
+#print axioms Harness.Shake.WDig16.pro
+#print axioms Harness.Shake.WDig16.frame240
+#print axioms Harness.Shake.WDig16.region128
+#print axioms Harness.Shake.WDig16.enc_cons
+#print axioms Harness.Shake.WDig16.enc32
+#print axioms Harness.Shake.WDig16.sum32
+#print axioms Harness.Shake.WDig16.cs64
+#print axioms Harness.Shake.WDig16.cs21
+#print axioms Harness.Shake.WDig16.heap_merge
+#print axioms Harness.Shake.WDig16.heap_at
+#print axioms Harness.Shake.WDig16.cells16
+#print axioms Harness.Shake.WDig16.vec24
+#print axioms Harness.Shake.WDig16.frame_close
+#print axioms Harness.Shake.WDig16.vec_tail
+#print axioms Harness.Shake.WDig16.cells16'
+#print axioms Harness.Shake.WDig16.junk_at
+#print axioms Harness.Shake.WDig16.list32
+#print axioms Harness.Shake.WDig16.sum_list32
+#print axioms Harness.Shake.WDig16.r4_bounds
+#print axioms Harness.Shake.WDig16.rnc_bounds
+#print axioms Harness.Shake.WDig16.wdig16_ok

@@ -35,3 +35,6 @@ import Harness.Shake.Fpk16Out
 import Harness.Shake.Fpk16B2b
 import Harness.Shake.Fpk16Trees
 import Harness.Shake.Fpk16Ok
+import Harness.Alloc.DoReserve
+import Harness.Shake.WDig16Ok
+import Harness.Shake.Xpk16Code

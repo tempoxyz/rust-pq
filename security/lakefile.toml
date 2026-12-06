@@ -1,6 +1,6 @@
 name = "security"
 # Everything is a default target: `lake build` builds all of it (about 4 minutes from scratch).
-defaultTargets = ["Link", "Reduction", "E2E", "Ideal", "MLink", "MReduction", "ME2E", "MIdeal"]
+defaultTargets = ["Upstream", "Link", "Reduction", "E2E", "Ideal", "MLink", "MReduction", "ME2E", "MIdeal"]
 # Reuse the dependency checkouts (Mathlib cache included) of the VCVio clone.
 packagesDir = "../.tools/VCVio-upstream/.lake/packages"
 
@@ -22,6 +22,11 @@ srcDir = "../lean"
 [[lean_lib]]
 name = "Slhdsa"
 srcDir = "../lean"
+
+# `Upstream.lean`: code staged for VCVio (imports only Mathlib, VCVio and Upstream; see
+# Upstream/README.md): the generic multi-user SUF-CMA layer.
+[[lean_lib]]
+name = "Upstream"
 
 # `Link.lean`: the Spec-free vocabulary the generic reduction is stated in (`Link.Basic`,
 # `Link.Hash`, `Link.Verify`, `Link.Sha256`; SHA2-128s parameters `Link.vp`, `Link.prims`, word

@@ -87,11 +87,14 @@ grep -q "^$root/lean/Slhdsa/Funs.lean$" "$out/srcs" && { echo "FAIL: the portabl
 
 echo "== 3. #print axioms (the headlines of ../security, here over the hw-sha2 translation) =="
 cat > "$out/Ax.lean" <<'EOL'
+import Upstream
 import MLink
 import MReduction
 import ME2E
 import MIdeal
 open MLink MReduction
+#print axioms SignatureAlg.MultiUser.mu_suf_le_sum
+#print axioms SignatureAlg.MultiUser.mu_corr_suf_le_sum
 #print axioms MIdeal.sha2_128s.rust_ideal_security_closed_tight8
 #print axioms MIdeal.sha2_128s.rust_ideal_security_closed_pure_tight8
 #print axioms MIdeal.sha2_128s.api_ideal_security_closed_pure_tight8
@@ -236,7 +239,7 @@ echo "-- ideal-compression bound (SLH-DSA-SHA2-128s and SHA2-128f): $(grep -c "'
 grep -o "'MIdeal\.[A-Za-z0-9_.]*'" "$out/axioms.only" | tr '\n' ' '; echo
 
 echo "== 5. axiom sweep: every declaration of the ../security libraries, over the hw-sha2 translation =="
-../scripts/axiom-sweep.sh security-hw ../security:Link ../security:Reduction ../security:E2E ../security:Ideal \
+../scripts/axiom-sweep.sh security-hw ../security:Upstream ../security:Link ../security:Reduction ../security:E2E ../security:Ideal \
   ../security:MLink ../security:MReduction ../security:ME2E ../security:MIdeal || { echo "FAIL: axiom sweep"; fail=1; }
 
 echo "== 6. no kernel bypass or trusted-compiler escape in any source =="

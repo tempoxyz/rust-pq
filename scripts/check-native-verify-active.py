@@ -89,6 +89,8 @@ HOST_THEOREM = {
     "aarch64-apple-darwin": "apple",
     "aarch64-unknown-linux-gnu": "linux",
     "x86_64-unknown-linux-gnu": "x86",
+    "x86_64-apple-darwin": "x86",
+    "x86_64-pc-windows-msvc": "x86",
 }
 
 
@@ -111,7 +113,7 @@ if __name__ == "__main__":
                 for mod in ("Cachepath.NativeVerify.Active", "Cachepath.NativeVerify.WordsProgram",
                             "Shakebatch.Program", "Shakebatch.Available"):
                     out.write(f"{mod} {target}\n")
-    host_theorems = ["slhdsa.NativeVerify." + HOST_THEOREM[t] for t in targets]
+    host_theorems = list(dict.fromkeys("slhdsa.NativeVerify." + HOST_THEOREM[t] for t in targets))
     facade["audit_theorems"](module, host_theorems)
     facade["audit_theorems"]("Cachepath.NativeVerify.Words", ["slhdsa.NativeVerify.seed_spec", "slhdsa.NativeVerify.address_spec"])
     facade["audit_theorems"]("Shakebatch.Available", ["slhdsa.ShakeBatch.available_for_fips"])

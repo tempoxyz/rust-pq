@@ -199,7 +199,7 @@ def coinG (n : ℕ) : OracleComp WG (Fin (n + 1)) :=
   (liftM (WG.query (.inl (.inl (.inl n)))) : OracleComp WG _)
 
 /-- A fresh 256-bit value by the coins. -/
-noncomputable def freshG : OracleComp WG St := simulateQ coinG ($ᵗ St : ProbComp St)
+noncomputable def freshG : OracleComp WG St := simulateQ ⟨coinG⟩ ($ᵗ St : ProbComp St)
 
 /-- An oracle query. -/
 def oG (t : (hashSpec Cr).Domain) : OracleComp WG ((hashSpec Cr).Range t) :=
@@ -243,7 +243,7 @@ def liftT {α : Type} (oa : OracleComp WG α) : StateT Tc (OracleComp WG) α :=
   StateT.mk fun T => (fun a => (a, T)) <$> oa
 
 /-- **The ghost program of the tagged interface at the secret seed `k`.** -/
-noncomputable def romGP (k : Bytes 16) : QueryImpl (QT Dsk) (StateT Tc (OracleComp WG))
+noncomputable def romGP (k : Bytes 16) : QueryImpl (QT Dsk) (StateT Tc (OracleComp WG)) := .mk fun
   | .inl n => liftT (coinG n)
   | .inr (.inl (.inl pq)) => simStepG pq.1 pq.2
   | .inr (.inl (.inr d)) => liftT (honG (.inl
@@ -285,7 +285,7 @@ theorem dG_fresh (s : GDS) :
     (simulateQ gG.deferredImpl freshG).run s = (fun u => (u, s)) <$> ($ᵗ St : ProbComp St) := by
   unfold freshG
   rw [← QueryImpl.simulateQ_compose]
-  refine (run_simulateQ_statelessP _ (fun n => (liftM (unifSpec.query n) : ProbComp _))
+  refine (run_simulateQ_statelessP _ ⟨fun n => (liftM (unifSpec.query n) : ProbComp _)⟩
     (fun n s' => ?_) _ s).trans ?_
   · simp only [QueryImpl.apply_compose]
     exact dG_coin n s'

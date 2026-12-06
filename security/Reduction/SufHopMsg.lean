@@ -83,8 +83,8 @@ private theorem realRun_eq (A : Forger vp prims optRand pkSeedDist)
         sigSignOracle (bSign (optRand := optRand) pk tbl)) =
       (QueryImpl.liftTarget (StateT (SigLog vp prims) ProbComp)
           (HasQuery.toQueryImpl (spec := unifSpec) (m := ProbComp)) +
-        appendLog ((tableAlg vp prims optRand pkSeedDist).sign pk (tbl, k))) := by
-    funext t
+        appendLog ⟨(tableAlg vp prims optRand pkSeedDist).sign pk (tbl, k)⟩) := by
+    ext t : 1
     cases t with
     | inl n =>
       refine StateT.ext fun s => ?_

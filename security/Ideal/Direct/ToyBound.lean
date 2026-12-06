@@ -286,7 +286,8 @@ def IA (p : GS T.m St Blk × T.C2) : Prop :=
   (∀ a, p.1.r a ≤ T.w + 1) ∧ T.Inv1 p.1.r p.2 ∧ ∀ e ∈ p.1.hl, p.2 (.inl e.1) = some e.2
 
 /-- The deferred handler fused with the lazy tables. -/
-noncomputable def comb : QueryImpl T.advSpec (StateT (GS T.m St Blk × T.C2) ProbComp) := fun t =>
+noncomputable def comb :
+    QueryImpl T.advSpec (StateT (GS T.m St Blk × T.C2) ProbComp) := .mk fun t =>
   StateT.mk fun p => (fun z => (z.1.1, (z.1.2, z.2))) <$>
     (simulateQ (T.spec2).romImpl ((T.H2 t).run p.1)).run p.2
 

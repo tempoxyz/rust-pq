@@ -618,7 +618,8 @@ theorem signProg_qb (p : ℕ ⊕ ι → Prop) [DecidablePred p]
     (hsum : ∀ b, b ≤ vp.params.w - 1 → cS b + (vp.params.w - 1 - b) * cH ≤ K0)
     (a : Adrs) (m : prims.Y) :
     IsQueryBoundP (signProg (vp := vp) startVal chainHash a m) p (vp.params.len * K0) := by
-  unfold signProg wotsPkFromSigTopsWith
+  unfold signProg
+  simp only [wotsPkFromSigTopsWith_eq]
   refine (Lazy.qb_bind p (qb_ofFnM_sum p _ (fun i : Fin vp.params.len =>
       cS (chainStepsCore prims.core m i.val)) fun i => hstart _ _) fun sig =>
     Lazy.qb_bind p (m := 0) (qb_ofFnM_sum p _ (fun i : Fin vp.params.len =>

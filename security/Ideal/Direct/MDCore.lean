@@ -126,18 +126,18 @@ def walkL : List Blk → List Blk → OracleComp (WL St Blk) St
   | rev, b :: b' :: bs => tL (b, rev) >>= fun _ => walkL (b :: rev) (b' :: bs)
 
 /-- **Real interpretation**: walks by compression chains. -/
-def cellsR : QueryImpl (OSp St Blk) (OracleComp (unifSpec + Cell St Blk))
+def cellsR : QueryImpl (OSp St Blk) (OracleComp (unifSpec + Cell St Blk)) := .mk fun
   | .inl t => (liftM ((unifSpec + Cell St Blk).query t) : OracleComp (unifSpec + Cell St Blk) _)
   | .inr bs => walkR IV bs
 
 /-- The real interpretation over the label interface (no label operation). -/
-def cellsL : QueryImpl (OSp St Blk) (OracleComp (WL St Blk))
+def cellsL : QueryImpl (OSp St Blk) (OracleComp (WL St Blk)) := .mk fun
   | .inl (.inl n) => (liftM ((WL St Blk).query (.inl (.inl (.inl n)))) : OracleComp (WL St Blk) _)
   | .inl (.inr q) => cL (q)
   | .inr bs => walkC IV bs
 
 /-- **Label interpretation**: walks by label operations. -/
-def labI : QueryImpl (OSp St Blk) (OracleComp (WL St Blk))
+def labI : QueryImpl (OSp St Blk) (OracleComp (WL St Blk)) := .mk fun
   | .inl (.inl n) => (liftM ((WL St Blk).query (.inl (.inl (.inl n)))) : OracleComp (WL St Blk) _)
   | .inl (.inr q) => cL (q)
   | .inr bs => walkL IV [] bs
@@ -280,10 +280,10 @@ theorem real_eq_ideal {α : Type} (Y : OracleComp (unifSpec + Cell St Blk) α)
   | query_bind t k ih =>
     simp only [simulateQ_bind, simulateQ_spec_query, StateT.run_bind, map_bind]
     rcases t with n | q
-    · simp only [OracleSpec.withDerivationsLift, simulateQ_spec_query]
-      simp [SecretEncoding.idealImpl, ih, unifFwdImpl, bind_pure_comp]
-    · simp only [OracleSpec.withDerivationsLift, simulateQ_spec_query]
-      simp [SecretEncoding.idealImpl, ih]
+    · simp only [OracleSpec.withDerivationsLift_apply, simulateQ_spec_query]
+      simp [SecretEncoding.idealImpl_apply, ih, unifFwdImpl, bind_pure_comp]
+    · simp only [OracleSpec.withDerivationsLift_apply, simulateQ_spec_query]
+      simp [SecretEncoding.idealImpl_apply, ih]
 
 end Real
 
@@ -300,7 +300,7 @@ theorem walk_lift : ∀ (c : St) (bs : List Blk),
   | c, [] => by simp [walkR, walkC]
   | c, b :: bs => by
     simp only [walkR, walkC, simulateQ_bind, cR, cL, simulateQ_spec_query,
-      OracleSpec.withDerivationsLift, LGraph.eagerImpl_apply_inl]
+      OracleSpec.withDerivationsLift_apply, LGraph.eagerImpl_apply_inl]
     exact bind_congr fun v ↦ walk_lift v bs
 
 theorem lift_eq {α : Type} (X : OracleComp (OSp St Blk) α) :
@@ -309,10 +309,10 @@ theorem lift_eq {α : Type} (X : OracleComp (OSp St Blk) α) :
       simulateQ (implA IV) X := by
   rw [← QueryImpl.simulateQ_compose, ← QueryImpl.simulateQ_compose]
   congr 1
-  funext t
+  ext t : 1
   rcases t with (n | q) | bs
-  · simp [cellsR, cellsL, OracleSpec.withDerivationsLift, LGraph.eagerImpl_apply_inl]
-  · simp [cellsR, cellsL, cL, OracleSpec.withDerivationsLift, LGraph.eagerImpl_apply_inl]
+  · simp [cellsR, cellsL, OracleSpec.withDerivationsLift_apply, LGraph.eagerImpl_apply_inl]
+  · simp [cellsR, cellsL, cL, OracleSpec.withDerivationsLift_apply, LGraph.eagerImpl_apply_inl]
   · simp only [QueryImpl.apply_compose, cellsR, cellsL]
     rw [QueryImpl.simulateQ_compose]
     exact walk_lift IV IV bs

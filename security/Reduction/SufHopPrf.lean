@@ -76,14 +76,16 @@ private noncomputable def fnHom (h : prims.PkSeed × Adrs → prims.Y) :
       (OracleComp (PRFScheme.PRFOracleSpec (prims.PkSeed × Adrs) prims.Y)) ProbComp :=
   { toMonadHom := simulateQ' (Tables.fnImpl h)
     map_query' := fun q => by
-      simp }
+      change simulateQ (Tables.fnImpl h) (pure (PublicHash.impl prims q)) =
+        pure (PublicHash.impl prims q)
+      exact simulateQ_pure _ _ }
 
 private theorem free_apply {α : Type} (oa : OracleComp (publicHashSpec prims.core) α) :
     (HasQuery.QueryHom.ofSimulateQ (spec := publicHashSpec prims.core)
       (m := ProbComp)).toMonadHom oa = pure (simulateQ (PublicHash.impl prims) oa) := by
   have hImpl : HasQuery.toQueryImpl (spec := publicHashSpec prims.core) (m := ProbComp) =
       (PublicHash.impl prims).liftTarget ProbComp := by
-    funext q
+    ext q : 1
     rfl
   rw [HasQuery.QueryHom.ofSimulateQ_apply, hImpl, simulateQ_liftTarget]
   rfl
@@ -183,8 +185,8 @@ private theorem run_eq {SK : Type} (A : Forger vp prims optRand pkSeedDist)
         sigSignOracle sign) =
       (QueryImpl.liftTarget (StateT (SigLog vp prims) ProbComp)
           (HasQuery.toQueryImpl (spec := unifSpec) (m := ProbComp)) +
-        appendLog (alg.sign pk sk)) := by
-    funext t
+        appendLog ⟨alg.sign pk sk⟩) := by
+    ext t : 1
     cases t with
     | inl n =>
       refine StateT.ext fun s => ?_
@@ -248,7 +250,7 @@ private theorem keygenInternal_eq (k : prims.SkSeed) (skPrf : prims.SkPrf) (pkSe
           OracleComp (publicHashSpec prims.core) prims.Y)⟩) := by
   unfold GeneralScheme.keygenInternalWithSecretM
   rw [GeneralHypertree.rootWithSecretM_eq_rootM]
-  unfold GeneralScheme.keygenInternal GeneralScheme.keygenInternalM
+  unfold GeneralScheme.keygenInternal GeneralScheme.keygenInternalM Scheme.Program.keygen
   simp only [simulateQ_bind, simulateQ_pure]
   rfl
 
@@ -493,10 +495,10 @@ private theorem signFromPos_tqb (recoverFinal : Bool) (pos : LayerPosition vp) :
       IsTotalQueryBound (GeneralHypertree.signFromPositionWithSecret core hash compress nodeHash
         secret recoverFinal pos layers h msg) (layers * (2 ^ vp.params.hp * vp.params.len))
   | 0, _, _ => by
-      rw [GeneralHypertree.signFromPositionWithSecret]
+      rw [GeneralHypertree.signFromPositionWithSecret_zero]
       trivial
   | 1, _, msg => by
-      rw [GeneralHypertree.signFromPositionWithSecret]
+      rw [GeneralHypertree.signFromPositionWithSecret_one]
       refine (isTotalQueryBound_bind (n₂ := 0)
         (xmssSign_tqb core hhash hcompress hnode hsecret msg _ _) fun sig => ?_).mono (by omega)
       cases recoverFinal
@@ -504,7 +506,7 @@ private theorem signFromPos_tqb (recoverFinal : Bool) (pos : LayerPosition vp) :
       · exact tqb0_bind _ _ (xmssPk_tqb core hhash hcompress hnode _ sig msg _) fun _ =>
           tqb0_pure _
   | layers + 2, _, msg => by
-      rw [GeneralHypertree.signFromPositionWithSecret]
+      rw [GeneralHypertree.signFromPositionWithSecret_add_two]
       refine (isTotalQueryBound_bind (xmssSign_tqb core hhash hcompress hnode hsecret msg _ _)
         fun sig => isTotalQueryBound_bind (xmssPk_tqb core hhash hcompress hnode _ sig msg _)
           fun root => isTotalQueryBound_bind

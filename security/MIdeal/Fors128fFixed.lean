@@ -21,7 +21,7 @@ private def pm (g : CompressionTables) : Bytes 16 → Bytes 16 → List Byte →
 private def publicAnswers {p : Params} (base : Primitives p)
     (T : base.PkSeed → base.AdrsKey → List base.Y → base.Y)
     (H : base.Y → base.PkSeed → base.Y → List Byte → Bytes p.m) :
-    QueryImpl (publicHashSpec base.core) Id
+    QueryImpl (publicHashSpec base.core) Id := .mk fun
   | .thash pk a xs => T pk a xs
   | .hmsg r pk root msg => H r pk root msg
 

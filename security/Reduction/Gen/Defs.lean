@@ -26,11 +26,11 @@ abbrev gSpec (ds : OracleSpec κ) : OracleSpec (κ ⊕ ℕ) := ds + unifSpec
 
 /-- Run classical probabilistic code over the general sampling interface. -/
 def liftR (ds : OracleSpec κ) {α : Type} (oa : ProbComp α) : OracleComp (gSpec ds) α :=
-  simulateQ (fun n ↦ liftM ((gSpec ds).query (Sum.inr n))) oa
+  simulateQ ⟨fun n ↦ liftM ((gSpec ds).query (Sum.inr n))⟩ oa
 
 /-- The query relabelling behind `embed`. -/
 def embedImpl (ds : OracleSpec κ) (us : OracleSpec ιu) (X : OracleSpec ιx) :
-    QueryImpl (us + X) (OracleComp ((ds + us) + X))
+    QueryImpl (us + X) (OracleComp ((ds + us) + X)) := .mk fun
   | .inl n => liftM (((ds + us) + X).query (Sum.inl (Sum.inr n)))
   | .inr x => liftM (((ds + us) + X).query (Sum.inr x))
 

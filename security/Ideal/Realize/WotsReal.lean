@@ -102,7 +102,7 @@ end Step
 theorem simulateQ_comp {ι₁ ι₂ ι₃ : Type} {spec₁ : OracleSpec ι₁} {spec₂ : OracleSpec ι₂}
     {spec₃ : OracleSpec ι₃} (a : QueryImpl spec₂ (OracleComp spec₃))
     (b : QueryImpl spec₁ (OracleComp spec₂)) {α : Type} (x : OracleComp spec₁ α) :
-    simulateQ a (simulateQ b x) = simulateQ (fun t => simulateQ a (b t)) x := by
+    simulateQ a (simulateQ b x) = simulateQ ⟨fun t => simulateQ a (b t)⟩ x := by
   induction x using OracleComp.inductionOn with
   | pure x => simp
   | query_bind t k ih => simp only [simulateQ_bind, simulateQ_spec_query, ih]
@@ -110,7 +110,7 @@ theorem simulateQ_comp {ι₁ ι₂ ι₃ : Type} {spec₁ : OracleSpec ι₁} {
 /-- The table interpretation followed by answering compression queries with `g`. -/
 noncomputable def φg (g : CF St Blk) (hI : QueryImpl (publicHashSpec core₀) Id)
     (tbl : SecIdx → Bytes 16) : QueryImpl (Lazy.OSpec P0 (hS St Blk)) ProbComp :=
-  fun t => simulateQ (instImpl₀ g) (Lazy.tblImpl (gspec := hS St Blk) hI tbl t)
+  .mk fun t => simulateQ (instImpl₀ g) (Lazy.tblImpl (gspec := hS St Blk) hI tbl t)
 
 theorem φg_port (g : CF St Blk) (hI : QueryImpl (publicHashSpec core₀) Id)
     (tbl : SecIdx → Bytes 16) (q : St × Blk) : φg g hI tbl (.inr (.inl q)) = pure (g q) := by

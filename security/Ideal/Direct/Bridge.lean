@@ -79,14 +79,16 @@ private noncomputable def fnHomB (h : prims.PkSeed × Adrs → prims.Y) :
       (OracleComp (PRFScheme.PRFOracleSpec (prims.PkSeed × Adrs) prims.Y)) ProbComp :=
   { toMonadHom := simulateQ' (Tables.fnImpl h)
     map_query' := fun q => by
-      simp }
+      change simulateQ (Tables.fnImpl h) (pure (PublicHash.impl prims q)) =
+        pure (PublicHash.impl prims q)
+      exact simulateQ_pure _ _ }
 
 private theorem free_applyB {α : Type} (oa : OracleComp (publicHashSpec prims.core) α) :
     (HasQuery.QueryHom.ofSimulateQ (spec := publicHashSpec prims.core)
       (m := ProbComp)).toMonadHom oa = pure (simulateQ (PublicHash.impl prims) oa) := by
   have hImpl : HasQuery.toQueryImpl (spec := publicHashSpec prims.core) (m := ProbComp) =
       (PublicHash.impl prims).liftTarget ProbComp := by
-    funext q
+    ext q : 1
     rfl
   rw [HasQuery.QueryHom.ofSimulateQ_apply, hImpl, simulateQ_liftTarget]
   rfl
@@ -180,8 +182,8 @@ private theorem run_eqB {SK : Type} (A : Forger vp prims optRand pkSeedDist)
         sigSignOracle sign) =
       (QueryImpl.liftTarget (StateT (SigLog vp prims) ProbComp)
           (HasQuery.toQueryImpl (spec := unifSpec) (m := ProbComp)) +
-        appendLog (alg.sign pk sk)) := by
-    funext t
+        appendLog ⟨alg.sign pk sk⟩) := by
+    ext t : 1
     cases t with
     | inl n =>
       refine StateT.ext fun s => ?_
@@ -327,7 +329,7 @@ noncomputable def g1SignOracle (optRand : PublicKeyCore prims.core → ProbComp 
     (pk : PublicKeyCore prims.core) (tbl : SecretTable vp prims) (skPrf : prims.SkPrf) :
     QueryImpl (List Byte →ₒ GeneralScheme.SignatureCore vp prims.core)
       (StateT (G2Log prims) ProbComp) :=
-  fun msg => StateT.mk fun log =>
+  .mk fun msg => StateT.mk fun log =>
     (fun addrnd => (idealSign vp prims tbl msg pk (prims.PRFmsg skPrf addrnd msg),
       log ++ [(msg, addrnd, prims.PRFmsg skPrf addrnd msg)])) <$> optRand pk
 
@@ -354,7 +356,7 @@ theorem g1Run_proj (A : Forger vp prims optRand pkSeedDist) (tbl : SecretTable v
   have h := Ideal.Direct.run_proj
     ((HasQuery.toQueryImpl (spec := unifSpec) (m := ProbComp)).liftTarget
         (StateT (SigLog vp prims) ProbComp) +
-      appendLog ((tableAlg vp prims optRand pkSeedDist).sign pk (tbl, skPrf)))
+      appendLog ⟨(tableAlg vp prims optRand pkSeedDist).sign pk (tbl, skPrf)⟩)
     ((QueryImpl.ofLift unifSpec ProbComp).liftTarget (StateT (G2Log prims) ProbComp) +
       g1SignOracle optRand pk tbl skPrf) (toSigLog tbl pk) ?_ (A.main pk) []
   · exact h

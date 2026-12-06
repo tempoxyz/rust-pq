@@ -54,7 +54,7 @@ theorem instImpl_liftM (g : CF St Blk) (ob : ProbComp α) :
     rw [this]
 
 /-- A program over uniform bits and compression queries, read inside `unifSpec + (hS + X)`. -/
-def cEmb : QueryImpl CSpec (OracleComp (unifSpec + (hS St Blk + X)))
+def cEmb : QueryImpl CSpec (OracleComp (unifSpec + (hS St Blk + X))) := .mk fun
   | .inl n => (liftM ((unifSpec + (hS St Blk + X)).query (.inl n)) :
       OracleComp (unifSpec + (hS St Blk + X)) _)
   | .inr q => (liftM ((unifSpec + (hS St Blk + X)).query (.inr (.inl q))) :
@@ -110,7 +110,7 @@ variable {ι ι' : Type} {X : OracleSpec ι} {Y : OracleSpec ι'} {σ Sig β : T
 sampling forwarded, a compression query `q` becomes the program `port q`, signing by `so`. -/
 def harnP (port : St × Blk → OracleComp (unifSpec + X) St)
     (so : QueryImpl (List Byte →ₒ Sig) (StateT σ (OracleComp (unifSpec + X)))) :
-    QueryImpl (FSpecP Sig) (StateT σ (OracleComp (unifSpec + X)))
+    QueryImpl (FSpecP Sig) (StateT σ (OracleComp (unifSpec + X))) := .mk fun
   | .inl n => (monadLift (liftM ((unifSpec + X).query (.inl n)) : OracleComp (unifSpec + X) _) :
       StateT σ (OracleComp (unifSpec + X)) _)
   | .inr (.inl q) => (monadLift (port q) : StateT σ (OracleComp (unifSpec + X)) St)
@@ -171,7 +171,8 @@ section PortR
 variable {ι κ : Type} {G : OracleSpec ι} {H : OracleSpec κ} {D V α : Type}
 
 /-- Answer the port (`hS` part of the game slot) of an open program by `g`; forward the rest. -/
-def portR (g : CF St Blk) : QueryImpl (RSpec (hS St Blk + G) D V H) (OracleComp (RSpec G D V H))
+def portR (g : CF St Blk) :
+    QueryImpl (RSpec (hS St Blk + G) D V H) (OracleComp (RSpec G D V H)) := .mk fun
   | .inl n => (liftM ((RSpec G D V H).query (.inl n)) : OracleComp (RSpec G D V H) _)
   | .inr (.inl (.inl q)) => pure (g q)
   | .inr (.inl (.inr t)) => (liftM ((RSpec G D V H).query (.inr (.inl t))) :
@@ -207,11 +208,11 @@ theorem lazyImplR_portR [DecidableEq D] (g : CF St Blk)
   rcases t with n | (q | t) | (d | t)
   · simp only [portR, lazyImplR]
     rw [simulateQ_spec_query]
-    simp [portR]; rfl
+    simp [portR]
   · simp [portR, lazyImplR]
   · simp only [portR, lazyImplR]
     rw [simulateQ_spec_query]
-    simp [portR]; rfl
+    simp [portR]
   · simp only [portR]
     rw [simulateQ_spec_query]
     rcases hc : s.lookup d with _ | v
@@ -221,7 +222,7 @@ theorem lazyImplR_portR [DecidableEq D] (g : CF St Blk)
       simp
   · simp only [portR, lazyImplR]
     rw [simulateQ_spec_query]
-    simp [portR]; rfl
+    simp [portR]
 
 theorem lazyRes_portR [DecidableEq D] (g : CF St Blk)
     (P : OracleComp (RSpec (hS St Blk + G) D V H) α) :
@@ -232,7 +233,7 @@ theorem lazyRes_portR [DecidableEq D] (g : CF St Blk)
 /-- Interpretation of a resource-explicit program with a port: uniform bits, port and game
 queries forwarded, a draw is a uniform sample, a hash query is the compression program `hC q`. -/
 noncomputable def interpC [SampleableType V] (hC : QueryImpl H (OracleComp CSpec)) :
-    QueryImpl (RSpec (hS St Blk + G) Unit V H) (OracleComp (unifSpec + (hS St Blk + G)))
+    QueryImpl (RSpec (hS St Blk + G) Unit V H) (OracleComp (unifSpec + (hS St Blk + G))) := .mk fun
   | .inl n => (liftM ((unifSpec + (hS St Blk + G)).query (.inl n)) :
       OracleComp (unifSpec + (hS St Blk + G)) _)
   | .inr (.inl t) => (liftM ((unifSpec + (hS St Blk + G)).query (.inr t)) :

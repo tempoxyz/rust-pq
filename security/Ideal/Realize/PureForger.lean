@@ -96,7 +96,7 @@ end Forger
 /-! ## The reduction to an internal forger -/
 
 /-- How `toI` answers the external forger's queries. -/
-def portImplP : QueryImpl PSpec (OracleComp (FSpecP (List Byte)))
+def portImplP : QueryImpl PSpec (OracleComp (FSpecP (List Byte))) := .mk fun
   | .inl n => (FSpecP (List Byte)).query (.inl n)
   | .inr (.inl q) => (FSpecP (List Byte)).query (.inr (.inl q))
   | .inr (.inr e) => match Reduction.pureEncode e with

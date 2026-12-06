@@ -13,12 +13,12 @@ variable {v : ValidatedParams} (base : Primitives v.params)
   (codec : CoreWireCodec v.params base.core)
   (mb : List Byte → OracleComp (FSpecP (List Byte)) (List Byte × List Byte))
 
-private def answers : QueryImpl (publicHashSpec base.core) Id
+private def answers : QueryImpl (publicHashSpec base.core) Id := .mk fun
   | .thash pk a xs => T pk a xs
   | .hmsg r pk root m => H r pk root m
 
 private def runHandler (c : QueryImpl (publicHashSpec base.core) (OracleComp CSpec)) (tbl : SecretTable v base) :
-    QueryImpl (Lazy.OSpec base (hS St Blk)) (OracleComp CSpec)
+    QueryImpl (Lazy.OSpec base (hS St Blk)) (OracleComp CSpec) := .mk fun
   | .inl n => CSpec.query (.inl n)
   | .inr (.inl q) => Realize.cq q
   | .inr (.inr (.inl d)) => pure (tbl d)

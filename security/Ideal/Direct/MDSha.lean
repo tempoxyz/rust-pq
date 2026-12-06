@@ -38,7 +38,7 @@ abbrev OS := MD.OSp St Blk
 def wQ (bs : List Blk) : OracleComp OS St := (liftM (OS.query (.inr bs)) : OracleComp OS St)
 
 /-- `Thash` and `H_msg` as walks. -/
-def hashW : QueryImpl (publicHashSpec core₀) (OracleComp OS)
+def hashW : QueryImpl (publicHashSpec core₀) (OracleComp OS) := .mk fun
   | .thash pk a xs => out16 <$> wQ (sb128 pk :: (tblocks a xs).1 :: (tblocks a xs).2)
   | .hmsg R pk root M => do
       let s ← wQ (iblocksH R pk root M)
@@ -52,12 +52,12 @@ def prfW (k r : Bytes 16) (M : List UInt8) : OracleComp OS (Bytes 16) := do
   pure (out16 s')
 
 /-- The hash interface with `PRF_msg`, as walks. -/
-def hashPW : QueryImpl (Reduction.Open.HSpec Rd) (OracleComp OS)
+def hashPW : QueryImpl (Reduction.Open.HSpec Rd) (OracleComp OS) := .mk fun
   | .inl q => hashW q
   | .inr t => prfW t.1 t.2.1 t.2.2
 
 /-- **The walk interpretation of a port program at the PRF key `k`.** -/
-def chainW (k : Bytes 16) : QueryImpl (QSpec Rd Dsk) (OracleComp OS)
+def chainW (k : Bytes 16) : QueryImpl (QSpec Rd Dsk) (OracleComp OS) := .mk fun
   | .inl n => (liftM (OS.query (.inl (.inl n))) : OracleComp OS _)
   | .inr (.inl (.inl q)) => (liftM (OS.query (.inl (.inr q))) : OracleComp OS _)
   | .inr (.inl (.inr d)) => (out16 <$> wQ [sb128 d.1, blk128 d.2 k] : OracleComp OS (Bytes 16))
@@ -130,7 +130,7 @@ theorem prfOI_cEmb (k : Bytes 16) {α : Type} (Y : OracleComp CSpec α) :
   rw [← QueryImpl.simulateQ_compose]
   conv_rhs => rw [← simulateQ_id' Y]
   congr 1
-  funext t
+  ext t : 1
   rcases t with n | q
   · simp [cEmb, prfOI]
   · simp [cEmb, prfOI]
@@ -144,7 +144,7 @@ theorem progOf_chainA_eq (P : OracleComp (QSpec Rd Dsk) Bool) :
   refine bind_congr fun k ↦ ?_
   rw [← QueryImpl.simulateQ_compose, ← QueryImpl.simulateQ_compose]
   congr 1
-  funext t
+  ext t : 1
   rcases t with n | (q | d) | (q | t)
   · simp [chainP, chainW, prfOI]
     rfl

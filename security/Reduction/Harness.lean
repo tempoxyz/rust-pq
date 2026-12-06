@@ -23,7 +23,7 @@ def harnessSignOracle {ι : Type} {spec : OracleSpec ι}
     (sign : List Byte → OracleComp spec (GeneralScheme.SignatureCore vp prims.core)) :
     QueryImpl (List Byte →ₒ GeneralScheme.SignatureCore vp prims.core)
       (StateT (List (List Byte)) (OracleComp spec)) :=
-  fun msg => do
+  .mk fun msg => do
     let sig ← (monadLift (sign msg) :
       StateT (List (List Byte)) (OracleComp spec) (GeneralScheme.SignatureCore vp prims.core))
     modify (· ++ [msg])
@@ -50,6 +50,7 @@ def harnessValid (pk : PublicKeyCore prims.core) (msgs : List (List Byte)) (msg 
 /-- The signing oracle of a reduction that simulates `G2`: `opt_rand` is drawn as in the scheme,
 the randomizer comes from `randomizer` (given the transcript so far), the signature from `signR`,
 and the transcript entry `(M, opt_rand, R)` is recorded. -/
+@[simps -isSimp]
 def logSignOracle {ι : Type} {spec : OracleSpec ι}
     (optRand : PublicKeyCore prims.core → ProbComp prims.Y) (pk : PublicKeyCore prims.core)
     (randomizer : G2Log prims → List Byte → prims.Y → OracleComp (unifSpec + spec) prims.Y)
@@ -57,7 +58,7 @@ def logSignOracle {ι : Type} {spec : OracleSpec ι}
       OracleComp (unifSpec + spec) (GeneralScheme.SignatureCore vp prims.core)) :
     QueryImpl (List Byte →ₒ GeneralScheme.SignatureCore vp prims.core)
       (StateT (G2Log prims) (OracleComp (unifSpec + spec))) :=
-  fun msg => do
+  .mk fun msg => do
     let addrnd ← (monadLift ((monadLift (optRand pk) : OracleComp (unifSpec + spec) prims.Y)) :
       StateT (G2Log prims) (OracleComp (unifSpec + spec)) prims.Y)
     let log ← get

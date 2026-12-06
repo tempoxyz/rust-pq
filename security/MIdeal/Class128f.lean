@@ -33,7 +33,8 @@ theorem hmsg_count (r pk root : Bytes 16) (m : List Byte) :
     isQueryBoundP_bind (cq_bound _) fun a _ => isQueryBoundP_bind (m := 0) (cq_bound _) fun b _ => isQueryBoundP_pure _ _ _).mono
   rw [iblocksH_length]
 
-def hashImpl (model : CompressionTables) : QueryImpl (publicHashSpec (P model).core) (OracleComp CSpec)
+def hashImpl (model : CompressionTables) :
+    QueryImpl (publicHashSpec (P model).core) (OracleComp CSpec) := .mk fun
   | .thash pk a xs => thashC pk a xs
   | .hmsg r pk root m => hmsg r pk root m
 
@@ -69,7 +70,7 @@ local instance (g : CompressionTables) : DecidableEq (P g).AdrsKey := inferInsta
 local instance (g : CompressionTables) : Fintype (P g).Y := inferInstanceAs (Fintype (Bytes 16))
 
 def handler (g : CompressionTables) (tbl : SecretTable vp (P g)) :
-    QueryImpl (Lazy.OSpec (P g) (hS St Blk)) (OracleComp CSpec)
+    QueryImpl (Lazy.OSpec (P g) (hS St Blk)) (OracleComp CSpec) := .mk fun
   | .inl n => CSpec.query (.inl n)
   | .inr (.inl q) => Realize.cq q
   | .inr (.inr (.inl d)) => pure (tbl d)

@@ -100,8 +100,8 @@ theorem calls_wotsSign (msg : core.Y) (adrs : Adrs) :
     ∀ c ∈ calls (wotsSignWithSecret core hash (fun a => pure (s a)) msg adrs),
       c ∈ calls (wotsPkGenWithSecret core hash compress (fun a => pure (s a)) adrs) := by
   intro c hc
-  unfold wotsSignWithSecret at hc
-  unfold wotsPkGenWithSecret wotsPkGenTopsWithSecret
+  rw [wotsSignWithSecret_eq] at hc
+  rw [wotsPkGenWithSecret_eq, wotsPkGenTopsWithSecret_eq]
   simp only [calls_bind, List.mem_append]
   left
   rw [mem_calls_ofFnM] at hc ⊢
@@ -170,7 +170,7 @@ theorem calls_signFromPos :
   | 0, rf, pos, h, msg => fun c hc => absurd hc List.not_mem_nil
   | 1, rf, pos, h, msg => by
     intro c hc
-    rw [signFromPositionWithSecret] at hc
+    rw [signFromPositionWithSecret_one] at hc
     cases rf
     · simp only [Bool.false_eq_true, ↓reduceIte, calls_bind, calls_pure, List.append_nil] at hc
       exact ⟨LayerTreeCoord.ofPosition pos,
@@ -185,7 +185,7 @@ theorem calls_signFromPos :
             pos.leaf.isLt).2 c hc⟩
   | layers + 2, rf, pos, h, msg => by
     intro c hc
-    rw [signFromPositionWithSecret] at hc
+    rw [signFromPositionWithSecret_add_two] at hc
     simp only [calls_bind, calls_pure, List.append_nil, List.mem_append] at hc
     rcases hc with hc | hc | hc
     · exact ⟨LayerTreeCoord.ofPosition pos,
@@ -404,7 +404,7 @@ theorem pin_openSign_eq (tbl : SecretTable vp prims) (m : List Byte) (pk : prims
       (fun a y => rfl) (fun a xs => rfl) (fun a l r => rfl)
       (fun a _ => MonadHom.mmap_pure _ _) m0 parts
     exact h1.trans h2.symm
-  unfold Lazy.openSign GeneralScheme.signInternalWithSecretRandomizerM wSign
+  unfold Lazy.openSign GeneralScheme.signInternalWithSecretRandomizerM Scheme.Program.sign wSign
   simp only [simulateQ_bind, simulateQ_pure, MonadHom.mmap_bind, MonadHom.mmap_pure, k1, k2, k3]
 
 /-! ## Coverage -/

@@ -68,8 +68,9 @@ def scheme (alg : SignatureAlg ProbComp M PK SK S) (enc : E → Except ε M) :
 /-- How the reduction answers the forger's queries: uniform-sampling queries are forwarded; a
 signing query `e` is answered locally with the error if `enc e` is an error, and otherwise by
 exactly one query `enc e` to the reduction's own signing oracle. -/
+@[simps -isSimp]
 def signingImpl (enc : E → Except ε M) :
-    QueryImpl (unifSpec + (E →ₒ Except ε S)) (OracleComp (unifSpec + (M →ₒ S)))
+    QueryImpl (unifSpec + (E →ₒ Except ε S)) (OracleComp (unifSpec + (M →ₒ S))) := .mk fun
   | .inl t => (query (spec := unifSpec + (M →ₒ S)) (.inl t) : OracleComp _ (unifSpec.Range t))
   | .inr e => match enc e with
     | .error x => pure (.error x)
@@ -113,15 +114,18 @@ theorem runWithSigningOracle_signingImpl (alg : SignatureAlg ProbComp M PK SK S)
       QueryImpl.passthrough_add, decodeLog] at ih
     cases t with
     | inl t =>
-      simp [SignatureAlg.runWithSigningOracle, signingImpl, SignatureAlg.signingOracle,
+      simp [SignatureAlg.runWithSigningOracle, signingImpl_apply, SignatureAlg.signingOracle,
         QueryImpl.passthrough_add, ih, decodeLog]
     | inr e =>
       cases he : enc e with
       | error x =>
-        simp [SignatureAlg.runWithSigningOracle, signingImpl, SignatureAlg.signingOracle, scheme,
+        have hs : (scheme alg enc).sign pk sk e = pure (.error x) := by simp [scheme, he]
+        simp [SignatureAlg.runWithSigningOracle, signingImpl_apply, SignatureAlg.signingOracle, hs,
           QueryImpl.passthrough_add, ih, decodeLog, he]
       | ok m =>
-        simp [SignatureAlg.runWithSigningOracle, signingImpl, SignatureAlg.signingOracle, scheme,
+        have hs : (scheme alg enc).sign pk sk e = Except.ok <$> alg.sign pk sk m := by
+          simp [scheme, he]
+        simp [SignatureAlg.runWithSigningOracle, signingImpl_apply, SignatureAlg.signingOracle, hs,
           QueryImpl.passthrough_add, ih, decodeLog, he]
 
 /-- Freshness transfers: if `enc` is injective on its domain and `e` (with `enc e = .ok m`) was

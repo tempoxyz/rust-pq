@@ -218,7 +218,7 @@ variable [DecidableEq Tweak] [Inhabited M]
 def redChallenge (prob : Problem ι PkSeed Tweak M Y) (pk : PkSeed) :
     QueryImpl (SM_DT_TCR_SourceFinalValidity.challengeSpec Tweak M Y)
       (StateT (State Tweak M) ProbComp) :=
-  fun tm => do
+  .mk fun tm => do
     let st ← get
     set (st.recordTarget prob.numTargets Prod.fst tm)
     return prob.th.eval pk tm.1 tm.2

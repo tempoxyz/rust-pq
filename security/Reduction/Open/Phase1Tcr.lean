@@ -64,14 +64,14 @@ def routeStepHF (P : List Y → Prop) [DecidablePred P] (N : ℕ) :
 def routeHF (P : List Y → Prop) [DecidablePred P] (N : ℕ) :
     QueryImpl (Spec0 PkSeed Tweak Y)
       (StateT (List (Tweak × List Y)) (OracleComp (Spec1 Tweak Y P))) :=
-  fun q => StateT.mk (routeStepHF P N q)
+  .mk fun q => StateT.mk (routeStepHF P N q)
 
 theorem route_eq_routeHF (th : TweakableHash PkSeed Tweak (List Y) Y) (P : List Y → Prop)
     [DecidablePred P] (N : ℕ) :
     TcrSplit.route th P N =
       (routeHF P N : QueryImpl (Spec0 PkSeed Tweak Y)
         (StateT (List (Tweak × List Y)) (OracleComp (Spec1 Tweak Y P)))) := by
-  funext q
+  ext q : 1
   rcases q with q | ⟨t, xs⟩ | q
   · rfl
   · rfl

@@ -47,7 +47,7 @@ section Tagged
 variable {D D' α : Type}
 
 /-- Forward a `PSpec` program into `QT`. -/
-def embQT : QueryImpl (Reduction.Open.PSpec Rd D) (OracleComp (QT D))
+def embQT : QueryImpl (Reduction.Open.PSpec Rd D) (OracleComp (QT D)) := .mk fun
   | .inl n => (liftM ((QT D).query (.inl n)) : OracleComp (QT D) _)
   | .inr (.inl d) => (liftM ((QT D).query (.inr (.inl (.inr d)))) : OracleComp (QT D) _)
   | .inr (.inr q) => (liftM ((QT D).query (.inr (.inr q))) : OracleComp (QT D) _)
@@ -57,7 +57,7 @@ def portQT (pk : PublicKeyCore Cr) (q : St × Blk) : OracleComp (QT D) St :=
   (liftM ((QT D).query (.inr (.inl (.inl (pk, q))))) : OracleComp (QT D) St)
 
 /-- Domain restriction of the PRF game oracle, tagged port forwarded. -/
-def restrictPT (r : D → Option D') : QueryImpl (QT D) (OracleComp (QT D'))
+def restrictPT (r : D → Option D') : QueryImpl (QT D) (OracleComp (QT D')) := .mk fun
   | .inl n => (liftM ((QT D').query (.inl n)) : OracleComp (QT D') _)
   | .inr (.inl (.inl q)) => (liftM ((QT D').query (.inr (.inl (.inl q)))) : OracleComp (QT D') _)
   | .inr (.inl (.inr d)) =>
@@ -67,7 +67,7 @@ def restrictPT (r : D → Option D') : QueryImpl (QT D) (OracleComp (QT D'))
   | .inr (.inr q) => (liftM ((QT D').query (.inr (.inr q))) : OracleComp (QT D') _)
 
 /-- Forget the tag. -/
-def untagT : QueryImpl (QT D) (OracleComp (QSpec Rd D))
+def untagT : QueryImpl (QT D) (OracleComp (QSpec Rd D)) := .mk fun
   | .inl n => (liftM ((QSpec Rd D).query (.inl n)) : OracleComp (QSpec Rd D) _)
   | .inr (.inl (.inl pq)) => portQ (prims := Rd) (D := D) pq.2
   | .inr (.inl (.inr d)) => (liftM ((QSpec Rd D).query (.inr (.inl (.inr d)))) :
@@ -78,7 +78,7 @@ theorem untag_embQT (X : OracleComp (Reduction.Open.PSpec Rd D) α) :
     simulateQ untagT (simulateQ embQT X) = simulateQ embQ X := by
   rw [← QueryImpl.simulateQ_compose]
   congr 1
-  funext t
+  ext t : 1
   rcases t with n | d | q
   · simp only [QueryImpl.apply_compose, embQT, embQ]; erw [simulateQ_spec_query]; rfl
   · simp only [QueryImpl.apply_compose, embQT, embQ]; erw [simulateQ_spec_query]; rfl
@@ -282,7 +282,7 @@ noncomputable def simStepR (pk : PublicKeyCore Cr) (q : St × Blk) :
 
 /-- **The ROM-side handler of the tagged program at the secret seed `k`.** -/
 noncomputable def romH (k : Bytes 16) :
-    QueryImpl (QT Dsk) (StateT (hS St Blk).QueryCache (OracleComp RS))
+    QueryImpl (QT Dsk) (StateT (hS St Blk).QueryCache (OracleComp RS)) := .mk fun
   | .inl n => (monadLift (rq (.inl n)) : StateT (hS St Blk).QueryCache (OracleComp RS) _)
   | .inr (.inl (.inl pq)) => simStepR pq.1 pq.2
   | .inr (.inl (.inr d)) => (monadLift (rq (.inr (.inl

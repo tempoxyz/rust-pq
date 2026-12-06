@@ -185,16 +185,16 @@ include hhash hcompress hnode in
 theorem qb_recover (pk : core.PkSeed) :
     ∀ (layers : ℕ) (pos : LayerPosition vp) (h : pos.layer.val + layers = vp.params.d)
       (msg : core.Y) (sigs : Vector (XmssSig vp.params core) layers),
-      IsQueryBoundP (GeneralHypertree.recoverFromPositionWith vp core hash compress nodeHash pk
+      IsQueryBoundP (GeneralHypertree.recoverFromPositionWith vp core hash compress nodeHash
         pos layers h msg sigs) p (layers * Lazy.xmssPkB vp cF cT cH)
   | 0, pos, h, msg, sigs => by
-      rw [GeneralHypertree.recoverFromPositionWith]
+      rw [GeneralHypertree.recoverFromPositionWith_zero]
       exact isQueryBoundP_pure _ _ _
   | 1, pos, h, msg, sigs => by
-      rw [GeneralHypertree.recoverFromPositionWith]
+      rw [GeneralHypertree.recoverFromPositionWith_one]
       exact (Lazy.qb_xmssPk p core cF cT cH hhash hcompress hnode _ _ _ _).mono (by omega)
   | layers + 2, pos, h, msg, sigs => by
-      rw [GeneralHypertree.recoverFromPositionWith]
+      rw [GeneralHypertree.recoverFromPositionWith_add_two]
       exact (Lazy.qb_bind p (Lazy.qb_xmssPk p core cF cT cH hhash hcompress hnode _ _ _ _)
         fun root => qb_recover pk (layers + 1) _ _ _ _).mono (le_of_eq (by ring))
 
@@ -228,7 +228,8 @@ theorem verifyM_long (msg : List Byte) (sig : GeneralScheme.SignatureCore vp cor
   have hm' : IsQueryBoundP (PublicHash.hmsg core sig.randomness pk.pkSeed pk.pkRoot msg :
       OracleComp (publicHashSpec core) _) ph 0 :=
     (isQueryBoundP_query_iff _ _ _).2 fun h => absurd h (hm _ _ _ _)
-  unfold GeneralScheme.verifyInternalM GeneralHypertree.verifyM GeneralHypertree.pkFromSigM
+  rw [GeneralScheme.verifyInternalM_components]
+  unfold GeneralHypertree.verifyM GeneralHypertree.pkFromSigM
     GeneralHypertree.recoverFromPositionM forsPkFromSigM
   refine (Lazy.qb_bind ph hm' fun digest =>
     Lazy.qb_bind ph (Lazy.qb_forsPk ph core 0 1 0 hf htl hh _ _ _) fun forsPk =>
@@ -289,7 +290,7 @@ theorem openSignCoreP_w (msg : List Byte) (pkSeed : prims.PkSeed) (pkRoot R : pr
   have hm' : IsQueryBoundP (PublicHash.hmsg prims.core R pkSeed pkRoot msg :
       OracleComp (PSpec prims (prims.PkSeed × Adrs)) _) p 0 :=
     (isQueryBoundP_query_iff _ _ _).2 fun h => absurd h (hm _ _ _ _)
-  unfold openSignCoreP GeneralScheme.signInternalWithSecretRandomizerM
+  unfold openSignCoreP GeneralScheme.signInternalWithSecretRandomizerM Scheme.Program.sign
   exact (Lazy.qb_bind p hm' fun digest =>
     Lazy.qb_bind p (Lazy.qb_forsSign p prims.core 0 0 0 hf hh hs _ _) fun forsSig =>
       Lazy.qb_bind p (Lazy.qb_forsPk p prims.core 0 1 0 hf htl hh forsSig _ _) fun forsPk =>

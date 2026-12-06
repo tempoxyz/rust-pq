@@ -107,7 +107,7 @@ def hashAllM (IV : St) (ib : K × X → List Blk) (ob : K × X → St → List B
 are marked; a target query draws a uniform key and records the pair. -/
 def tgtImpl [SampleableType K] :
     QueryImpl (unifSpec + (hS St Blk + ITSRTargetSpec X K))
-      (StateT (List (K × X)) (OracleComp (unifSpec + mS St Blk))) := fun
+      (StateT (List (K × X)) (OracleComp (unifSpec + mS St Blk))) := .mk fun
   | .inl n => StateT.mk fun s =>
       (fun u => (u, s)) <$> (liftM ((unifSpec + mS St Blk).query (.inl n)) :
         OracleComp (unifSpec + mS St Blk) _)

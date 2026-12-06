@@ -132,7 +132,7 @@ chain queries and the adversary's compression queries forwarded.  State: VCVio's
 (all recorded targets, collection tweaks (always empty here), sticky validity bit). -/
 def fvGameM [DecidableEq Tweak] :
     QueryImpl F.fvAdvS
-      (StateT (SM_DT_TCR_SourceFinalValidity.State Tweak M) (OracleComp (gS St Blk))) := fun
+      (StateT (SM_DT_TCR_SourceFinalValidity.State Tweak M) (OracleComp (gS St Blk))) := .mk fun
   | .inl n => liftM ((gS St Blk).query (.inl n))
   | .inr (.inl q) => liftM ((gS St Blk).query (.inr (.inl q)))
   | .inr (.inr (.inl tm)) => do

@@ -62,9 +62,9 @@ theorem prfmsg_layout (S : Sha2Set) (sk rand : S.Node) (msg : List Byte) :
   rfl
 
 theorem answer_layout (S : Sha2Set) :
-    unifFwdAnswerImpl (answer S) ∘ₛ ShakeIdeal.SLHDSA.Security.encImpl S.vp =
+    unifFwdAnswerImpl ⟨answer S⟩ ∘ₛ ShakeIdeal.SLHDSA.Security.encImpl S.vp =
       unifFwdAnswerImpl (romAnswer (prims S)) := by
-  funext t
+  ext t : 1
   rcases t with n | (q | q)
   · simp [ShakeIdeal.SLHDSA.Security.encImpl, unifFwdAnswerImpl, QueryImpl.simulateQ_add_liftM_query_left]
     rfl
@@ -89,7 +89,8 @@ theorem answer_layout (S : Sha2Set) :
 theorem oracle_conformance (S : Sha2Set)
     (optRand : PublicKeyCore (prims S).core → ProbComp (prims S).core.Y)
     (pkSeedDist : ProbComp (prims S).core.PkSeed) :
-    (ShakeIdeal.SLHDSA.Security.shakeRomScheme S.vp optRand pkSeedDist).map (simulateQ' (unifFwdAnswerImpl (answer S))) =
+    (ShakeIdeal.SLHDSA.Security.shakeRomScheme S.vp optRand pkSeedDist).map
+        (simulateQ' (unifFwdAnswerImpl ⟨answer S⟩)) =
       internalAlg S.vp (prims S) optRand pkSeedDist := by
   have h := romScheme_map_romAnswer (vp := S.vp) (prims S) (Equiv.refl _)
     (fun pk sk a _ => by

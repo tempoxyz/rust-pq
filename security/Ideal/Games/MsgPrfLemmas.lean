@@ -28,7 +28,7 @@ variable {ι ι' : Type} {spec : OracleSpec ι} {spec' : OracleSpec ι'} {α τ 
 
 /-- Answer the oracle query `t` by the query `ρ t` to `spec'`, post-processed by `f t`. -/
 def relabelImpl (ρ : ι → ι') (f : (t : ι) → spec'.Range (ρ t) → spec.Range t) :
-    QueryImpl (unifSpec + spec) (OracleComp (unifSpec + spec')) := fun
+    QueryImpl (unifSpec + spec) (OracleComp (unifSpec + spec')) := .mk fun
   | .inl n => (unifSpec + spec').query (.inl n)
   | .inr t => f t <$> (liftM ((unifSpec + spec').query (.inr (ρ t))) :
       OracleComp (unifSpec + spec') (spec'.Range (ρ t)))

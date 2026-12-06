@@ -115,7 +115,7 @@ def walkQ (a : Fin T.m) : ℕ → ℕ → Y → OracleComp (unifSpec + hS St Blk
 /-- The real game's handler: compression queries go to the table, a reveal computes the honest
 chain by compression queries; the state is the lowest revealed position of every chain. -/
 def realImpl (k : K) :
-    QueryImpl T.advSpec (StateT (Fin T.m → ℕ) (OracleComp (unifSpec + hS St Blk))) := fun
+    QueryImpl T.advSpec (StateT (Fin T.m → ℕ) (OracleComp (unifSpec + hS St Blk))) := .mk fun
   | .inl n => StateT.mk fun r =>
       (fun u => (u, r)) <$> (liftM ((unifSpec + hS St Blk).query (.inl n)) :
         OracleComp (unifSpec + hS St Blk) (Fin (n + 1)))

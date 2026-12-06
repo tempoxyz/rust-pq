@@ -43,7 +43,7 @@ def atTables (g : CompressionTables) (seeds : ProbComp S.Node) (A : Adversary S 
   forge := fun st pk => simulateQ (ansImpl (spec := hS St Blk) g.1) (A.forge st pk)
 
 def chooseImpl (g512 : CF Chain512 Block512) (pk : S.Node) :
-    QueryImpl (Port S M) (StateT (History M) Reader) := fun
+    QueryImpl (Port S M) (StateT (History M) Reader) := .mk fun
   | .inl n => liftM ((unifSpec + hS St Blk).query (.inl n))
   | .inr (.inl t) => liftM ((unifSpec + hS St Blk).query (.inr t))
   | .inr (.inr (.inl tm)) => StateT.mk fun (qs,tw) =>
@@ -74,7 +74,8 @@ theorem chooseStep (g : CompressionTables) (seeds : ProbComp S.Node) (pk : S.Nod
     obtain ⟨qs,tw⟩ := s
     change (SM_DT_TCR_challengeOracle (problem S F g seeds) pk tm).run (qs,tw) = _
     by_cases h : F.cap ≤ qs.length ∨ ¬ TweakFresh Prod.fst qs tw tm.1 <;>
-      simp [SM_DT_TCR_challengeOracle, problem, chooseImpl, h, readF_eval S g, collection_eval S g hw, F.inputs_eq, value] <;> rfl
+      simp [SM_DT_TCR_challengeOracle_apply, problem, chooseImpl, h, readF_eval S g,
+        collection_eval S g hw, F.inputs_eq, value] <;> rfl
   · refine (congrArg (fun z => StateT.run z s)
       (simulateQ_spec_query (SM_DT_TCR_oracles (problem S F g seeds) pk) (.inr (.inr t)))).trans ?_
     obtain ⟨qs,tw⟩ := s
@@ -111,6 +112,7 @@ theorem experiment_eq (g : CompressionTables) (seeds : ProbComp S.Node) (A : Adv
   rintro ⟨st,qs,tw⟩
   apply bind_congr
   rintro ⟨j,m⟩
+  simp only [SM_DT_TCR_IsCollision]
   cases h : qs[j]? with
   | none => simp
   | some tm =>

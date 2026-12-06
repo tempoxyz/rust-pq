@@ -170,7 +170,7 @@ theorem ar_Tr_wots (tbl : SecretTable vp prims) (pk : prims.PkSeed) (adrs : Adrs
         (fun a xs => logTh pk (prims.adrsToKey a) xs)
         (fun a => pure (secretOf vp prims tbl a)) adrs)
       (mf_wotsL vp adrs) := by
-  rw [wotsPkGenWithSecret, wotsPkGenTopsWithSecret, mf_wotsL]
+  rw [wotsPkGenWithSecret_eq, wotsPkGenTopsWithSecret_eq, mf_wotsL]
   refine ar_Tr_bind (ar_Tr_ofFnM _ _ fun i => ?_) fun tops =>
     ar_Tr_logTh pk _ _ (Vector.length_toList.trans (arityOf_wotsPk adrs).symm)
   exact ar_Tr_cast (ar_Tr_bind (ar_Tr_pure _) fun x => ar_Tr_chain pk _ _ x _) (by simp)
@@ -286,11 +286,9 @@ theorem ar_wots (pk : prims.PkSeed) (sig : WotsSig vp.params prims.core) (msg : 
         (fun a xs => sub_wTh pk (prims.adrsToKey a) xs) sig msg adrs),
       ArGood vp prims (mf_wotsL vp adrs) c := by
   intro c hc
-  unfold wotsPkFromSigWith at hc
-  rw [calls_bind, List.mem_append] at hc
+  rw [wotsPkFromSigWith_eq, calls_bind, List.mem_append] at hc
   rcases hc with hc | hc
-  · unfold wotsPkFromSigTopsWith at hc
-    rw [mem_calls_ofFnM] at hc
+  · rw [wotsPkFromSigTopsWith_eq, mem_calls_ofFnM] at hc
     obtain ⟨i, hi⟩ := hc
     obtain ⟨j, hj, y, rfl⟩ := ar_mem_chain pk _ _ _ _ c hi
     have hle := chainStepsCore_le prims.core msg i.val
@@ -334,7 +332,7 @@ theorem ar_ht (pk : prims.PkSeed) :
       ∀ c ∈ calls (recoverFromPositionWith vp prims.core
           (fun a x => sub_wTh pk (prims.adrsToKey a) [x])
           (fun a xs => sub_wTh pk (prims.adrsToKey a) xs)
-          (fun a l r => sub_wTh pk (prims.adrsToKey a) [l, r]) pk pos layers h msg sigs),
+          (fun a l r => sub_wTh pk (prims.adrsToKey a) [l, r]) pos layers h msg sigs),
         ∃ coord : LayerTreeCoord vp, ArGood vp prims (mf_xmssL vp coord.toAdrs) c
   | 0, pos, h, msg, sigs => by
     intro c hc
@@ -344,7 +342,7 @@ theorem ar_ht (pk : prims.PkSeed) :
     exact ⟨LayerTreeCoord.ofPosition pos, ar_xmss pk pos.leaf.val pos.leaf.isLt _ _ _ c hc⟩
   | layers + 2, pos, h, msg, sigs => by
     intro c hc
-    rw [recoverFromPositionWith, calls_bind, List.mem_append] at hc
+    rw [recoverFromPositionWith_add_two, calls_bind, List.mem_append] at hc
     rcases hc with hc | hc
     · exact ⟨LayerTreeCoord.ofPosition pos, ar_xmss pk pos.leaf.val pos.leaf.isLt _ _ _ c hc⟩
     · exact ar_ht pk (layers + 1) _ _ _ _ c hc

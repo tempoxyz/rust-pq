@@ -56,7 +56,7 @@ variable {alg : SignatureAlg (OracleComp spec) M PK SK S}
 /-- Ambient queries are forwarded; a signing query `m` becomes one typed signing query `m`, whose
 answer is encoded. -/
 def signingImpl (v : View alg balg) :
-    QueryImpl (spec + (M →ₒ Sb)) (OracleComp (spec + (M →ₒ S)))
+    QueryImpl (spec + (M →ₒ Sb)) (OracleComp (spec + (M →ₒ S))) := .mk fun
   | .inl t => (query (spec := spec + (M →ₒ S)) (.inl t) : OracleComp _ (spec.Range t))
   | .inr m => v.encS <$> (query (spec := spec + (M →ₒ S)) (.inr m) : OracleComp _ S)
 

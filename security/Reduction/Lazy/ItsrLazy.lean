@@ -73,7 +73,7 @@ theorem runForgerLog_tbl (A : Forger vp prims optRand pkSeedDist) (g : SecretTab
   unfold runForgerLog
   rw [QueryImpl.simulateQ_mapStateTBase_run]
   congr 2
-  funext t
+  ext t : 1
   cases t with
   | inl n =>
     refine StateT.ext fun s => ?_

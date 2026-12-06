@@ -39,7 +39,7 @@ theorem run_simulateQ_statelessP {ι : Type} {spec : OracleSpec ι} {σ α : Typ
 
 theorem liftM_eq_simulateQ_OS {α : Type} (ob : ProbComp α) :
     (liftM ob : OracleComp OS α) =
-      simulateQ (fun n => (liftM (OS.query (.inl (.inl n))) : OracleComp OS _)) ob := by
+      simulateQ ⟨fun n => (liftM (OS.query (.inl (.inl n))) : OracleComp OS _)⟩ ob := by
   induction ob using OracleComp.inductionOn with
   | pure x => simp
   | query_bind n f ih =>
@@ -48,7 +48,7 @@ theorem liftM_eq_simulateQ_OS {α : Type} (ob : ProbComp α) :
     rfl
 
 theorem simulateQ_unif_id {α : Type} (ob : ProbComp α) :
-    simulateQ (fun n => (liftM (unifSpec.query n) : ProbComp _)) ob = ob := by
+    simulateQ ⟨fun n => (liftM (unifSpec.query n) : ProbComp _)⟩ ob = ob := by
   induction ob using OracleComp.inductionOn with
   | pure x => simp
   | query_bind n f ih =>
@@ -60,7 +60,7 @@ theorem deferred_liftM {α : Type} (ob : ProbComp α) (s : DS) :
     (simulateQ Gs.deferredImpl (simulateQ (MD.labI IV128) (liftM ob : OracleComp OS α))).run s =
       (fun a => (a, s)) <$> ob := by
   rw [liftM_eq_simulateQ_OS, ← QueryImpl.simulateQ_compose, ← QueryImpl.simulateQ_compose]
-  refine (run_simulateQ_statelessP _ (fun n => (liftM (unifSpec.query n) : ProbComp _))
+  refine (run_simulateQ_statelessP _ ⟨fun n => (liftM (unifSpec.query n) : ProbComp _)⟩
     (fun n s' => ?_) ob s).trans ?_
   · simp only [QueryImpl.apply_compose, simulateQ_spec_query, MD.labI]
     rw [LGraph.deferredImpl_run_inl, LGraph.relabelImpl_run_unif, Functor.map_map]

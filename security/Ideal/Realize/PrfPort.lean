@@ -34,7 +34,7 @@ abbrev QSpec (prims : Primitives p) (D : Type) :=
   unifSpec + ((hS St Blk + (D →ₒ prims.Y)) + HSpec prims)
 
 /-- Forward a `PSpec` program into `QSpec`. -/
-def embQ : QueryImpl (PSpec prims D) (OracleComp (QSpec prims D))
+def embQ : QueryImpl (PSpec prims D) (OracleComp (QSpec prims D)) := .mk fun
   | .inl n => (liftM ((QSpec prims D).query (.inl n)) : OracleComp (QSpec prims D) _)
   | .inr (.inl d) => (liftM ((QSpec prims D).query (.inr (.inl (.inr d)))) :
       OracleComp (QSpec prims D) _)
@@ -42,7 +42,7 @@ def embQ : QueryImpl (PSpec prims D) (OracleComp (QSpec prims D))
       OracleComp (QSpec prims D) _)
 
 /-- Answer the port by `g`; forward everything else. -/
-def portP (g : CF St Blk) : QueryImpl (QSpec prims D) (OracleComp (PSpec prims D))
+def portP (g : CF St Blk) : QueryImpl (QSpec prims D) (OracleComp (PSpec prims D)) := .mk fun
   | .inl n => (liftM ((PSpec prims D).query (.inl n)) : OracleComp (PSpec prims D) _)
   | .inr (.inl (.inl q)) => pure (g q)
   | .inr (.inl (.inr d)) => (liftM ((PSpec prims D).query (.inr (.inl d))) :
@@ -56,7 +56,7 @@ def portQ (q : St × Blk) : OracleComp (QSpec prims D) St :=
 
 /-- Domain restriction of the PRF game oracle, port forwarded. -/
 def restrictP [Inhabited prims.Y] (r : D → Option D') :
-    QueryImpl (QSpec prims D) (OracleComp (QSpec prims D'))
+    QueryImpl (QSpec prims D) (OracleComp (QSpec prims D')) := .mk fun
   | .inl n => (liftM ((QSpec prims D').query (.inl n)) : OracleComp (QSpec prims D') _)
   | .inr (.inl (.inl q)) => (liftM ((QSpec prims D').query (.inr (.inl (.inl q)))) :
       OracleComp (QSpec prims D') _)
@@ -112,7 +112,6 @@ theorem portP_restrictP [Inhabited prims.Y] (g : CF St Blk) (r : D → Option D'
     rfl
   · simp only [restrictP, portP, simulateQ_pure]
     rw [simulateQ_spec_query]
-    rfl
   · simp only [restrictP, portP]
     rw [simulateQ_spec_query]
     cases hd : r d with

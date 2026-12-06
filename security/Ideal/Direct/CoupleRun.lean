@@ -193,7 +193,7 @@ theorem eG_fresh (G : GS) :
     (simulateQ gG.eagerImpl freshG).run G = (fun u => (u, G)) <$> ($ᵗ St : ProbComp St) := by
   unfold freshG
   rw [← QueryImpl.simulateQ_compose]
-  refine (run_simulateQ_statelessP _ (fun n => (liftM (unifSpec.query n) : ProbComp _))
+  refine (run_simulateQ_statelessP _ ⟨fun n => (liftM (unifSpec.query n) : ProbComp _)⟩
     (fun n s' => ?_) _ G).trans ?_
   · simp only [QueryImpl.apply_compose]
     exact eG_coin n s'

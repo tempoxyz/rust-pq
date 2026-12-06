@@ -611,7 +611,7 @@ theorem preChal_run (pk : prims.PkSeed) (key : prims.AdrsKey)
   have h1 := SM_DT_PRE_challengeOracle_run_of_fresh
     (prob := wotsPreProblem vp prims pkSeedDist) (pk := pk) (t := key) (qsChal := qs)
     (twsColl := tws) hlen hfresh
-  simp [preChal, outer, preO₂, h1]
+  simp [preChal, outer, preO₂, -SM_DT_PRE_challengeOracle_apply, h1]
   rfl
 
 theorem pre_chain_run (pk : prims.PkSeed) (ad : Adrs) (x : prims.Y) (i s : ℕ)
@@ -982,7 +982,7 @@ theorem wtcrChal_run (pk : prims.PkSeed) (key : prims.AdrsKey) (x : prims.Y)
   have h1 := SM_DT_TCR_challengeOracle_run_of_fresh
     (prob := wotsTcrProblem vp prims pkSeedDist) (pk := pk) (t := key) (m := x) (qsChal := qs)
     (twsColl := tws) hlen hfresh
-  simp [wtcrChal, outer, tcrO₂, h1]
+  simp [wtcrChal, outer, tcrO₂, -SM_DT_TCR_challengeOracle_apply, h1]
   rfl
 
 theorem tcr_chain_run (pk : prims.PkSeed) (ad : Adrs) (x : prims.Y) (i s : ℕ)
@@ -1480,7 +1480,7 @@ theorem tcr_bound (hS : Structural vp prims) (W : WotsGame.Adversary prims) :
         prims.Thash x.1 t [(tcrAnswer x.1 x.2.1.1.2 x.2.2.1 x.2.2.2.1 x.2.2.2.2).2] =
           prims.Thash x.1 t [u])
   have hexp : SM_DT_TCR_Experiment (rTcr pkSeedDist W) = Xt >>= K := by
-    simp only [SM_DT_TCR_Experiment, rTcr, Xt, K, bind_assoc, pure_bind]
+    simp only [SM_DT_TCR_Experiment, SM_DT_TCR_IsCollision, rTcr, Xt, K, bind_assoc, pure_bind]
     refine bind_congr fun pk => bind_congr fun z => bind_congr fun f => ?_
     generalize z.2.1[(tcrAnswer pk z.1.2 f.1 f.2.1 f.2.2).1]? = o
     rcases o with _ | ⟨t, u⟩ <;> rfl

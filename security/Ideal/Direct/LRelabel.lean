@@ -249,7 +249,7 @@ variable [DecidableEq ι] [DecidableEq X] [DecidableEq K] [SampleableType R]
 open Classical in
 /-- **The relabelled game** (VCVio's `relabelImpl`, verbatim). -/
 noncomputable def relabelImpl :
-    QueryImpl (pub.withDerivations X R) (StateT (RelabelState pub X K R) ProbComp) := fun
+    QueryImpl (pub.withDerivations X R) (StateT (RelabelState pub X K R) ProbComp) := .mk fun
   | .inl (.inl n) => StateT.mk fun st ↦ (fun u ↦ (u, st)) <$> (unifSpec.query n : ProbComp _)
   | .inl (.inr t) => StateT.mk fun st ↦
       if h : ∃ k vs, G.childVals st k = some vs ∧ G.pt k vs = t then

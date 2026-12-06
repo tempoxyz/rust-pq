@@ -34,7 +34,7 @@ variable {ι κ : Type} {G : OracleSpec ι} {D V : Type} {hspec : OracleSpec κ}
 
 /-- Answer the port queries (`hS St Blk` in the game slot) by `g`; forward every other query. -/
 def portAns (g : CF St Blk) :
-    QueryImpl (RSpec (G + hS St Blk) D V hspec) (OracleComp (RSpec G D V hspec))
+    QueryImpl (RSpec (G + hS St Blk) D V hspec) (OracleComp (RSpec G D V hspec)) := .mk fun
   | .inl n => (liftM ((RSpec G D V hspec).query (.inl n)) : OracleComp (RSpec G D V hspec) _)
   | .inr (.inl (.inl x)) =>
       (liftM ((RSpec G D V hspec).query (.inr (.inl x))) : OracleComp (RSpec G D V hspec) _)
@@ -80,7 +80,7 @@ query becomes a port query, a signing query is answered as in `Lazy.itsrOpen`. -
 noncomputable def portImplI (optRand : PublicKeyCore prims.core → ProbComp prims.Y)
     (pkSeed : prims.PkSeed) (root : prims.Y) :
     QueryImpl (FSpecP (GeneralScheme.SignatureCore vp prims.core))
-      (StateT (G2Log prims) (OracleComp (OSpec prims (gI prims))))
+      (StateT (G2Log prims) (OracleComp (OSpec prims (gI prims)))) := .mk fun
   | .inl n => ((QueryImpl.ofLift unifSpec (OracleComp (OSpec prims (gI prims)))).liftTarget
       (StateT (G2Log prims) (OracleComp (OSpec prims (gI prims))))) n
   | .inr (.inl q) => (liftM (gameQ prims (gI prims) (.inr q)) :
@@ -102,7 +102,7 @@ noncomputable def portHom (g : CF St Blk) :
     HasQuery.QueryHom (publicHashSpec prims.core) (OracleComp (OSpec prims (gI prims)))
       (OracleComp (OSpec prims (Lazy.itsrG prims))) :=
   { toMonadHom := simulateQ' (portAns g)
-    map_query' := fun q => by simp [portAns] }
+    map_query' := fun q => simulateQ_spec_query _ _ }
 
 theorem portAns_secQ (g : CF St Blk) (a : Adrs) :
     simulateQ (portAns g) (secQ prims (gI prims) a) = secQ prims (Lazy.itsrG prims) a := by

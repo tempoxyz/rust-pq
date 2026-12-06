@@ -193,13 +193,13 @@ theorem udChal_run (world : SM_DT_UD_World) (pk : prims.PkSeed) (key : prims.Adr
     have h1 := SM_DT_UD_challengeOracle_run_of_fresh_real
       (prob := wotsUdProblem vp prims pkSeedDist) (pk := pk) (t := key) (qsChal := qs)
       (twsColl := tws) hlen hfresh
-    simp [udChal, outer, udO₂, h1]
+    simp [udChal, outer, udO₂, -SM_DT_UD_challengeOracle_apply, h1]
     rfl
   | ideal =>
     have h1 := SM_DT_UD_challengeOracle_run_of_fresh_ideal
       (prob := wotsUdProblem vp prims pkSeedDist) (pk := pk) (t := key) (qsChal := qs)
       (twsColl := tws) hlen hfresh
-    simp [udChal, outer, udO₂, h1]
+    simp [udChal, outer, udO₂, -SM_DT_UD_challengeOracle_apply, h1]
     rfl
 
 theorem ud_chain_run (world : SM_DT_UD_World) (pk : prims.PkSeed) (ad : Adrs) (x : prims.Y)

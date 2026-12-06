@@ -56,7 +56,7 @@ abbrev ItsrAdvF (St Blk K X : Type) :=
 of `g` from `IV`; forward uniform sampling and target queries. -/
 def instImplF (IV : St) (g : CF St Blk) :
     QueryImpl (unifSpec + (aS St Blk + ITSRTargetSpec X K))
-      (OracleComp (unifSpec + ITSRTargetSpec X K)) := fun
+      (OracleComp (unifSpec + ITSRTargetSpec X K)) := .mk fun
   | .inl n => (unifSpec + ITSRTargetSpec X K).query (.inl n)
   | .inr (.inl (.inl q)) => pure (g q)
   | .inr (.inl (.inr bs)) => pure (mdFold g IV bs)
@@ -83,7 +83,7 @@ def secondP (P : Blk → Bool) : List Blk → Bool
 marked iff its block satisfies `P`; a chain query is issued through `mdP`. -/
 def tgtImplF [SampleableType K] (P : Blk → Bool) (IV : St) :
     QueryImpl (unifSpec + (aS St Blk + ITSRTargetSpec X K))
-      (StateT (List (K × X)) (OracleComp (unifSpec + mS St Blk))) := fun
+      (StateT (List (K × X)) (OracleComp (unifSpec + mS St Blk))) := .mk fun
   | .inl n => StateT.mk fun s =>
       (fun u => (u, s)) <$> (liftM ((unifSpec + mS St Blk).query (.inl n)) :
         OracleComp (unifSpec + mS St Blk) _)

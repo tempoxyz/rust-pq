@@ -69,8 +69,9 @@ theorem map_scheme {ι' : Type} {spec' : OracleSpec ι'}
 /-- How the wrapper answers the forger's queries: every ambient query is forwarded; a signing
 query `e` is answered with the error if `enc e` fails, and otherwise by exactly one query
 `enc e` to the wrapper's own signing oracle. -/
+@[simps -isSimp]
 def signingImpl (enc : E → Except ε M) :
-    QueryImpl (spec + (E →ₒ Except ε S)) (OracleComp (spec + (M →ₒ S)))
+    QueryImpl (spec + (E →ₒ Except ε S)) (OracleComp (spec + (M →ₒ S))) := .mk fun
   | .inl t => (query (spec := spec + (M →ₒ S)) (.inl t) : OracleComp _ (spec.Range t))
   | .inr e => match enc e with
     | .error x => pure (.error x)
@@ -107,15 +108,18 @@ theorem runWithSigningOracle_signingImpl (alg : SignatureAlg (OracleComp spec) M
       QueryImpl.passthrough_add, Reduction.Guarded.decodeLog] at ih
     cases t with
     | inl t =>
-      simp [SignatureAlg.runWithSigningOracle, signingImpl, SignatureAlg.signingOracle,
+      simp [SignatureAlg.runWithSigningOracle, signingImpl_apply, SignatureAlg.signingOracle,
         QueryImpl.passthrough_add, ih, Reduction.Guarded.decodeLog]
     | inr e =>
       cases he : enc e with
       | error x =>
-        simp [SignatureAlg.runWithSigningOracle, signingImpl, SignatureAlg.signingOracle, scheme,
+        have hs : (scheme alg enc).sign pk sk e = pure (.error x) := by simp [scheme, he]
+        simp [SignatureAlg.runWithSigningOracle, signingImpl_apply, SignatureAlg.signingOracle, hs,
           QueryImpl.passthrough_add, ih, Reduction.Guarded.decodeLog, he]
       | ok m =>
-        simp [SignatureAlg.runWithSigningOracle, signingImpl, SignatureAlg.signingOracle, scheme,
+        have hs : (scheme alg enc).sign pk sk e = Except.ok <$> alg.sign pk sk m := by
+          simp [scheme, he]
+        simp [SignatureAlg.runWithSigningOracle, signingImpl_apply, SignatureAlg.signingOracle, hs,
           QueryImpl.passthrough_add, ih, Reduction.Guarded.decodeLog, he]
 
 open scoped Classical in

@@ -152,7 +152,7 @@ variable {D V T α : Type}
 /-- The handler answering uniform-sampling queries by sampling and function queries by the fixed
 function `h`.  Definitionally `PRFScheme.prfRealQueryImpl ⟨_, fun _ => h⟩ ()`. -/
 def fnImpl (h : D → V) : QueryImpl (unifSpec + (D →ₒ V)) ProbComp :=
-  unifSpec.passthrough + (fun d => pure (h d) : QueryImpl (D →ₒ V) ProbComp)
+  unifSpec.passthrough + (⟨fun d => pure (h d)⟩ : QueryImpl (D →ₒ V) ProbComp)
 
 /-- Every function query of `oa` is at a point of `S` (uniform-sampling queries are free). -/
 abbrev QueriesIn (S : Set D) (oa : OracleComp (unifSpec + (D →ₒ V)) α) : Prop :=
@@ -636,7 +636,7 @@ theorem evalDist_uniformTable_bind_romImpl_block {n : ℕ} (e : D → Fin n → 
 /-- The handler answering every function query by a *fresh* uniform sample (no cache). -/
 noncomputable def freshImpl (D V : Type) [SampleableType V] :
     QueryImpl (unifSpec + (D →ₒ V)) ProbComp :=
-  unifSpec.passthrough + (fun _ => $ᵗ V : QueryImpl (D →ₒ V) ProbComp)
+  unifSpec.passthrough + (⟨fun _ => $ᵗ V⟩ : QueryImpl (D →ₒ V) ProbComp)
 
 /-- No function query of `oa` is at a point of `seen` or at a point queried earlier on the same
 execution path (uniform-sampling queries are free).  This is a VCVio `IsQueryBound` whose budget

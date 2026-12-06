@@ -110,7 +110,7 @@ abbrev PreSimState (Tweak St Blk : Type) := (List (Tweak × St) × List Tweak) �
 directly, records `(t, Y)` and touches no private-row cell; the other oracles are those of the
 game run through the lazy oracle. -/
 noncomputable def preSim [DecidableEq Tweak] (F : THFam St Blk PkSeed Tweak M Y ι) :
-    QueryImpl F.padvS (StateT (PreSimState Tweak St Blk) ProbComp) := fun
+    QueryImpl F.padvS (StateT (PreSimState Tweak St Blk) ProbComp) := .mk fun
   | .inl n => StateT.mk fun s => (fun u => (u, s)) <$> (unifSpec.query n : ProbComp (Fin (n + 1)))
   | .inr (.inl q) => StateT.mk fun s => (fun z => (z.1, (s.1, z.2))) <$>
       ((chainRO (St := St) (Blk := Blk)) (.inr (.inl q))).run s.2

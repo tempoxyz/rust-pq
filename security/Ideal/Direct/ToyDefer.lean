@@ -89,7 +89,7 @@ def core (r : Fin T.m → ℕ) (q : St × Blk) : OracleComp (unifSpec + T.spec2)
   | none => (fun v => (v, true)) <$> T.qG q
 
 /-- The deferred game's handler. -/
-def H2 : QueryImpl T.advSpec (StateT (GS T.m St Blk) (OracleComp (unifSpec + T.spec2))) := fun
+def H2 : QueryImpl T.advSpec (StateT (GS T.m St Blk) (OracleComp (unifSpec + T.spec2))) := .mk fun
   | .inl n => StateT.mk fun gs =>
       (fun u => (u, gs)) <$> (liftM ((unifSpec + T.spec2).query (.inl n)) :
         OracleComp (unifSpec + T.spec2) (Fin (n + 1)))
@@ -169,7 +169,7 @@ def walkO2 (g0 : CF St Blk) (s : T.HIdx → St) (r : Fin T.m → ℕ) (a : Fin T
 
 /-- The deferred handler at fixed tables. -/
 def O2H (g0 : CF St Blk) (s : T.HIdx → St) :
-    QueryImpl T.advSpec (StateT (GS T.m St Blk) ProbComp) := fun
+    QueryImpl T.advSpec (StateT (GS T.m St Blk) ProbComp) := .mk fun
   | .inl n => StateT.mk fun gs => (fun u => (u, gs)) <$> (unifSpec.query n : ProbComp (Fin (n + 1)))
   | .inr (.inl q) => StateT.mk fun gs =>
       pure ((T.coreV g0 s gs.r q).1, T.logH gs q (T.coreV g0 s gs.r q))

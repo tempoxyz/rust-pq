@@ -46,7 +46,7 @@ line_re = re.compile(r"^(\S+) v(\S+)(?: \(([^)]+)\))? \[([^\]]*)\](?: \(\*\))?$"
 for target, wanted in (("x86_64-unknown-linux-gnu", "hw-sha2,platform-sha2"), ("aarch64-unknown-linux-gnu", "hw-sha2")):
     subprocess.run(["cargo", "check", "--quiet", "--release", "--locked", "--target", target,
                     "--manifest-path", "verify/Cargo.toml"], check=True)
-    tree = subprocess.run(["cargo", "tree", "--locked", "--target", target, "--edges", "normal", "--prefix", "none",
+    tree = subprocess.run(["cargo", "tree", "--color", "never", "--locked", "--target", target, "--edges", "normal", "--prefix", "none",
                            "--format", "{p} [{f}]", "--manifest-path", "verify/Cargo.toml"],
                           check=True, capture_output=True, text=True).stdout
     seen = set()
@@ -62,12 +62,12 @@ for target, wanted in (("x86_64-unknown-linux-gnu", "hw-sha2,platform-sha2"), ("
         raise SystemExit(f"{target}: slhdsa missing from cargo tree")
     for name, version, origin, features in seen:
         if name == "slhdsa":
-            if origin != rust_dir:
+            if origin is None or str(Path(origin).resolve()) != rust_dir:
                 raise SystemExit(f"{target}: slhdsa origin {origin!r} != {rust_dir!r}")
             if features != wanted:
                 raise SystemExit(f"{target}: slhdsa is built with [{features}], the proofs are of [{wanted}]")
         elif name == "slhdsa-verify":
-            if origin != verify_dir:
+            if origin is None or str(Path(origin).resolve()) != verify_dir:
                 raise SystemExit(f"{target}: slhdsa-verify origin {origin!r} != {verify_dir!r}")
         else:
             if origin is not None:

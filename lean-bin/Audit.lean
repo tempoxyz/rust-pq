@@ -42,6 +42,21 @@ import Harness.Shake.Fpk24Spec
 import Harness.Shake.Fpk24Sq
 import Harness.Shake.Fpk24Tree
 import Harness.Shake.Fpk24Trees
+import Harness.Shake.Fpk32B2b
+import Harness.Shake.Fpk32Base
+import Harness.Shake.Fpk32Body
+import Harness.Shake.Fpk32Climb
+import Harness.Shake.Fpk32Code
+import Harness.Shake.Fpk32Fin
+import Harness.Shake.Fpk32Frame
+import Harness.Shake.Fpk32Loops
+import Harness.Shake.Fpk32Mid
+import Harness.Shake.Fpk32Ok
+import Harness.Shake.Fpk32Push
+import Harness.Shake.Fpk32Spec
+import Harness.Shake.Fpk32Sq
+import Harness.Shake.Fpk32Tree
+import Harness.Shake.Fpk32Trees
 import Harness.Alloc.DoReserve
 import Harness.Shake.WDig16Ok
 import Harness.Shake.Xpk16Code
@@ -299,6 +314,8 @@ import Harness.Shake.Xpk16Spec
 #print axioms Harness.Shake.Fpk16.fpk16_ok
 #print axioms Harness.Shake.Fpk24.fpk24_ok
 #print axioms Harness.Shake.Fpk24.fpk24_eq_spec
+#print axioms Harness.Shake.Fpk32.fpk32_ok
+#print axioms Harness.Shake.Fpk32.fpk32_eq_spec
 #print axioms Harness.Alloc.rnc_eq
 #print axioms Harness.Alloc.dr_ok
 #print axioms Harness.Alloc.call_dr

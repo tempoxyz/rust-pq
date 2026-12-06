@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Check the active-lane, zero-copy FORS recovery program against the Rust on each hosted target."""
+import argparse
 import os
 import re
 import subprocess
@@ -25,7 +26,7 @@ def link(item, width):
                      ("shake.hash.start", "stream.start"), ("shake.hash.digest", "stream.digest"),
                      ("shake256.parallel.permute_active", "accelerator.run"), ("shake256.parallel.WIDTH", "machine.width"),
                      ("core.num.U32.swap_bytes", "ShakeBatch.core.num.U32.swap_bytes"),
-                     ("MutASlice.Insts.CoreIterTraitsCollectIntoIteratorMutATIterMut.into_iter", "core.slice.Slice.iter_mut")):
+                     ("core.slice.MutSlice.Insts.CoreIterTraitsCollectIntoIteratorMutIterMut.into_iter", "core.slice.Slice.iter_mut")):
         item = item.replace(old, new)
     return item
 
@@ -42,7 +43,7 @@ def validate(package, target):
     expected = [item for item in decls(program, "slhdsa.NativeVerify.Fors") if "def recover" in item]
     if [x.split() for x in actual] != [x.split() for x in expected]:
         raise ValueError(f"{target}: active-lane FORS recovery differs from its Lean translation")
-    expected_calls = {"core.num.U32.swap_bytes", "MutASlice.Insts.CoreIterTraitsCollectIntoIteratorMutATIterMut.into_iter",
+    expected_calls = {"core.num.U32.swap_bytes",
                       "shake.batch.seed_words", "shake.batch.adrs_words", "shake.fors_batch.word",
                       "shake256.Sponge.absorb", "shake256.parallel.permute_active", "shake.hash.digest", "shake.hash.start"}
     calls = set(re.findall(r"^axiom ([\w.]+)", (package / "FunsExternal_Template.lean").read_text(), re.M))
@@ -119,12 +120,23 @@ def reject_reversed_parity(scratch):
 
 
 if __name__ == "__main__":
-    facade["run"](["lake", "build", "Cachepath.NativeVerify.ForsRecovery"], lean)
-    for target in facade["NATIVE_VERIFY_TARGETS"]:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--target", action="append", choices=list(facade["NATIVE_VERIFY_TARGETS"]))
+    parser.add_argument("--no-build", action="store_true", help="skip lake build (when modules are already built)")
+    parser.add_argument("--bound", metavar="FILE", help="append verified `<Module> <target>` lines to FILE")
+    args = parser.parse_args()
+    targets = args.target or list(facade["NATIVE_VERIFY_TARGETS"])
+    if not args.no_build:
+        facade["run"](["lake", "build", "Cachepath.NativeVerify.ForsRecovery"], lean)
+    for target in targets:
         with tempfile.TemporaryDirectory() as tmp:
             package = facade["extract"]("rust", target, "ForsVerify", Path(tmp), [entry], cuts, includes)
             validate(package, target)
             check_dispatch(target, Path(tmp))
+        if args.bound:
+            with open(args.bound, "a") as out:
+                for mod in ("Cachepath.NativeVerify.ForsProgram", "Cachepath.NativeVerify.ForsRecovery"):
+                    out.write(f"{mod} {target}\n")
     roots = {
         "Indices": ["indices_spec"],
         "Payload": ["pair_payloads"],
@@ -138,7 +150,9 @@ if __name__ == "__main__":
     }
     for name, theorems in roots.items():
         module = f"Cachepath.NativeVerify.Fors{name}"
-        facade["run"](["lake", "build", module], lean)
+        if not args.no_build:
+            facade["run"](["lake", "build", module], lean)
         facade["audit_theorems"](module, ["slhdsa.NativeVerify.Fors." + thm for thm in theorems])
-    with tempfile.TemporaryDirectory() as tmp:
-        reject_reversed_parity(Path(tmp))
+    if not args.target:
+        with tempfile.TemporaryDirectory() as tmp:
+            reject_reversed_parity(Path(tmp))

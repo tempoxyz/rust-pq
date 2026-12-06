@@ -54,12 +54,24 @@ jobs:
       - name: Ensure Charon Rust targets
         run: |
           set -euo pipefail
+          tc_file=""
           if [ -f .tools/aeneas/charon/rust-toolchain.toml ]; then
-            charon_tc=$(sed -n 's/^channel = "\(.*\)"/\1/p' .tools/aeneas/charon/rust-toolchain.toml)
-            if [ -n "$charon_tc" ]; then
-              rustup target add --toolchain "$charon_tc" x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu
-            fi
+            tc_file=.tools/aeneas/charon/rust-toolchain.toml
+          elif [ -f .tools/aeneas/charon/rust-toolchain ]; then
+            tc_file=.tools/aeneas/charon/rust-toolchain
+          else
+            echo "ERROR: Charon rust-toolchain(.toml) not found under .tools/aeneas/charon" >&2
+            exit 1
           fi
+          charon_tc=$(sed -nE "s/^[[:space:]]*channel[[:space:]]*=[[:space:]]*['\"]([^'\"]+)['\"].*/\1/p" "$tc_file" | head -n 1)
+          if [ -z "$charon_tc" ] && ! grep -q '^[[:space:]]*\[toolchain\]' "$tc_file"; then
+            charon_tc=$(head -n 1 "$tc_file" | tr -d '[:space:]')
+          fi
+          if [ -z "$charon_tc" ]; then
+            echo "ERROR: failed to parse Rust toolchain channel from $tc_file" >&2
+            exit 1
+          fi
+          rustup target add --toolchain "$charon_tc" x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu
 
       - name: Install elan
         env:

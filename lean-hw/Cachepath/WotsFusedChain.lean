@@ -1,4 +1,4 @@
-import Cachepath.WotsFusedLayout
+import Cachepath.WotsFusedRound
 open Aeneas Aeneas.Std Result
 namespace slhdsa.cache.builder.nativeShake.Vector.Fused
 open ShakeBatch
@@ -12,21 +12,6 @@ def Stable {N : Usize} (seed : Array U8 N) (addresses : Array address.Adrs machi
 
 def DigestIs {N : Usize} (s : Matrix machine.width) (want : Nat → Spec.Bytes) :=
   ∀ j<machine.width.val, Spec.Keccak.squeeze (ShakeBatch.lane s j) 0 N.val = want j
-
-theorem hashed_short {N : Usize} (seed value : Array U8 N) (a : address.Adrs) (chain index : U32)
-    (packed hashed : Matrix machine.width) (j : Nat) (small : N.val≤32) (align : N.val%8=0)
-    (permuted : ShakeBatch.lane hashed j=Spec.Keccak.permute (ShakeBatch.lane packed j))
-    (cells : ∀ k<25, cell packed k j =
-      if N.val/8+4 ≤ k ∧ k<N.val/8+4+N.val/8 then inputWord value.val (k-(N.val/8+4))
-      else if k=N.val/8+4-1 then addressLow chain ||| wordTag index else baseWord seed a k) :
-    Spec.Keccak.squeeze (ShakeBatch.lane hashed j) 0 N.val =
-      Spec.shake256 (bytes seed.val ++ ((adrsS {a with word2:=chain,word3:=index}).bytes ++ bytes value.val)) N.val := by
-  rw [permuted,Spec.shake256,Spec.Keccak.padded_fips _ (by simp [address_length];omega) (by simp [address_length];omega)]
-  apply congrArg (fun s => Spec.Keccak.squeeze (Spec.Keccak.permute s) 0 N.val)
-  apply Spec.Keccak.ext25 _ _ (by simp [ShakeBatch.lane]) (by simp [Spec.Keccak.padded])
-  intro k hk
-  simp only [ShakeBatch.lane,Spec.Keccak.padded,Spec.Keccak.ofFnAt _ _ hk,cells k hk]
-  exact packed_layout seed value a chain index small align k
 
 theorem chain_spec {N : Usize} (p : params.Params) (hp : PN p N)
     (count offset : Usize) (countEq : count.val=N.val/8) (offsetEq : offset.val=N.val/8+4)

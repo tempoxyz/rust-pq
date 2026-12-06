@@ -1,5 +1,27 @@
-import Shakebatch.X86Wots
+import Shakebatch.X86NativeVerify
 import Shakebatch.PortablePublic
+
+open Lean Elab Command in
+set_option maxHeartbeats 0 in
+run_cmd liftCoreM do
+  PlatformProof.replay `X86NativeVerify
+    slhdsa.ShakeBatch.X86Native.spongeBindings
+    #[`slhdsa.ShakeBatch.X86Native.wots_spec,
+      `slhdsa.ShakeBatch.X86Native.fors_spec,
+      `slhdsa.ShakeBatch.X86Native.xmssSpec]
+    [`Cachepath, `Shakeopt]
+
+namespace slhdsa.ShakeBatch.X86Native
+
+def verifyBindings : List (Lean.Name × Lean.Name) :=
+  spongeBindings ++ [
+    (`slhdsa.shake.fors.fors_pk_from_sig, `X86NativeVerify.slhdsa.ShakeBatch.X86Native.fors),
+    (`slhdsa.Shake.fors_verify_spec, `X86NativeVerify.slhdsa.ShakeBatch.X86Native.fors_spec),
+    (`slhdsa.shake.xmss.xmss_pk_from_sig, `X86NativeVerify.slhdsa.ShakeBatch.X86Native.xmssPk),
+    (`slhdsa.Shake.xmss_pk_from_sig_spec, `X86NativeVerify.slhdsa.ShakeBatch.X86Native.xmssSpec)
+  ]
+
+end slhdsa.ShakeBatch.X86Native
 
 open Lean Elab Command in
 set_option maxHeartbeats 0 in
@@ -13,6 +35,5 @@ run_cmd liftCoreM do
     `SegmentedPublic.slhdsa.shake_256f.verify_spec
   ]
   PlatformProof.replay `NativeShakeX86Verify
-    (PlatformProof.shakeBindings `slhdsa.ShakeBatch.X86 `KxouterRust ++
-      [(`shake256.Sponge, `KxouterRust.shake256.Sponge)])
-    roots [`Shakeopt]
+    slhdsa.ShakeBatch.X86Native.verifyBindings
+    roots [`Cachepath, `Shakeopt]

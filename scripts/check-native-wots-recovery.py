@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Source-check the dynamic SHAKE verifier WOTS scheduling and lane extraction on every host."""
+import argparse
 from pathlib import Path
 import re
 import runpy
@@ -25,7 +26,7 @@ def models(width):
         ("stream.digest", "shake.hash.digest"), ("stream.absorb", "shake256.Sponge.absorb"),
         ("NativeVerify.", "shake.batch."), ("ShakeBatch.shake.batch.word", "shake.batch.word"),
         ("ShakeoptSort.shake.batch.", "shake.batch."), ("Dispatch.permute", "shake256.parallel.permute_active"),
-        ("core.slice.Slice.iter_mut", "MutASlice.Insts.CoreIterTraitsCollectIntoIteratorMutATIterMut.into_iter"),
+        ("core.slice.Slice.iter_mut", "core.slice.MutSlice.Insts.CoreIterTraitsCollectIntoIteratorMutIterMut.into_iter"),
     ):
         text = text.replace(proof, source)
     text = re.sub(r"(?<![\w.])((?:recover|extract_lane)[\w.]*)", r"shake.batch.\1", text)
@@ -46,7 +47,7 @@ def validate(package, target):
         raise ValueError(f"{target}: missing native WOTS declarations: {sorted(expected)}")
     template = (package / "FunsExternal_Template.lean").read_text()
     externals = set(re.findall(r"^axiom ([\w.]+)", template, re.M))
-    cutpoints = {"core.num.U32.swap_bytes", "MutASlice.Insts.CoreIterTraitsCollectIntoIteratorMutATIterMut.into_iter",
+    cutpoints = {"core.num.U32.swap_bytes",
                  "shake.batch.word", "shake.batch.seed_words", "shake.batch.adrs_words", "shake.batch.sort_descending",
                  "util.block", "shake256.Sponge.absorb", "shake256.parallel.permute_active", "shake256.parallel.WIDTH",
                  "shake.hash.digest", "shake.hash.start"}
@@ -82,11 +83,22 @@ end Replay"""
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--target", action="append", choices=list(facade["NATIVE_VERIFY_TARGETS"]))
+    parser.add_argument("--no-build", action="store_true", help="skip lake build (when modules are already built)")
+    parser.add_argument("--bound", metavar="FILE", help="append verified `<Module> <target>` lines to FILE")
+    args = parser.parse_args()
+    targets = args.target or list(facade["NATIVE_VERIFY_TARGETS"])
     module = "Cachepath.NativeVerify.WotsDispatch"
-    facade["run"](["lake", "build", module], lean)
-    for target in facade["NATIVE_VERIFY_TARGETS"]:
+    if not args.no_build:
+        facade["run"](["lake", "build", module], lean)
+    for target in targets:
         with tempfile.TemporaryDirectory() as tmp:
             validate(facade["extract"]("rust", target, "Wots", Path(tmp), roots, cuts), target)
             check_dispatch(target, Path(tmp))
+        if args.bound:
+            with open(args.bound, "a") as out:
+                for mod in ("Cachepath.NativeVerify.WotsProgram", "Cachepath.NativeVerify.WotsDispatch"):
+                    out.write(f"{mod} {target}\n")
     facade["audit_theorems"](module, ["slhdsa.NativeVerify.Wots." + thm for thm in
                                      ("round_fips", "scan", "engine", "recover_spec", "dispatch_spec")])

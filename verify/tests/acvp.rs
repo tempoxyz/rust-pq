@@ -72,23 +72,25 @@ macro_rules! set {
             #[test]
             fn prehash_sigver() {
                 let v = vectors($family, $set);
-                let g = v["sigVer"]
+                let t = v["sigVer"]
                     .as_array()
                     .unwrap()
                     .iter()
-                    .find(|g| g["signatureInterface"] != "internal")
-                    .unwrap();
-                let t = &g["tests"].as_array().unwrap()[0];
+                    .filter(|g| g["signatureInterface"] != "internal")
+                    .flat_map(|g| g["tests"].as_array().unwrap().iter())
+                    .find(|t| t["testPassed"].as_bool() == Some(true))
+                    .expect("at least one passing pure sigVer vector");
                 let pk: [u8; PK_BYTES] = h(&t["pk"]).try_into().unwrap();
-                let sig = h(&t["signature"]);
+                let (vmsg, sig, vctx) = (h(&t["message"]), h(&t["signature"]), h(&t["context"]));
+                assert!(verify(&vmsg, &sig, &vctx, &pk));
                 // Valid pure signature must not verify under HashSLH-DSA (domain separation).
                 for ph in [PreHash::Sha256, PreHash::Sha512, PreHash::Shake128, PreHash::Shake256] {
-                    assert!(!hash_slh_verify(b"msg", &sig, b"", ph, &pk));
-                    assert!(!hash_slh_verify(b"msg", &sig, &[0u8; 256], ph, &pk));
-                    assert!(!hash_slh_verify(b"msg", &sig[..SIG_BYTES - 1], b"", ph, &pk));
-                    let digest = ph.hash(b"msg");
-                    assert!(!hash_slh_verify_prehashed(&digest, &sig, b"", ph, &pk));
-                    assert!(!hash_slh_verify_prehashed(&digest[..digest.len() - 1], &sig, b"", ph, &pk));
+                    assert!(!hash_slh_verify(&vmsg, &sig, &vctx, ph, &pk));
+                    assert!(!hash_slh_verify(&vmsg, &sig, &[0u8; 256], ph, &pk));
+                    assert!(!hash_slh_verify(&vmsg, &sig[..SIG_BYTES - 1], &vctx, ph, &pk));
+                    let digest = ph.hash(&vmsg);
+                    assert!(!hash_slh_verify_prehashed(&digest, &sig, &vctx, ph, &pk));
+                    assert!(!hash_slh_verify_prehashed(&digest[..digest.len() - 1], &sig, &vctx, ph, &pk));
                     assert!(!hash_slh_verify_prehashed(&digest, &sig, &[0u8; 256], ph, &pk));
                 }
                 // Generate one HashSLH-DSA signature via slhdsa::prehash and verify through slhdsa_verify.

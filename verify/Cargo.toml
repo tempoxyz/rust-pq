@@ -12,10 +12,14 @@ description = "SLH-DSA (FIPS 205) signature verification (pure and HashSLH-DSA p
 [lib]
 name = "slhdsa_verify"
 
-# The build of `slhdsa` each architecture gets is the one the check covers:
+# In a standalone build of verify/ (checked by scripts/check-verify.sh), each
+# architecture selects the feature set covered by verify/proof/<target>.txt:
 #   x86-64   `platform-sha2`: SHA-NI, AVX2 and AVX-512 kernels chosen at run time
 #   AArch64  `hw-sha2`: the Armv8 SHA-256 and Armv8.2 SHA-512 instructions
 #   others   the portable build
+# Note: Cargo unifies features across a dependency graph. In downstream builds,
+# check `cargo tree -e features -i slhdsa` to ensure no sibling crate enables
+# `slhdsa/platform-sha2` on AArch64.
 [target.'cfg(target_arch = "x86_64")'.dependencies]
 slhdsa = { path = "../rust", features = ["platform-sha2"] }
 # `platform-sha2` on x86-64 falls back to RustCrypto's SHA-2 compression

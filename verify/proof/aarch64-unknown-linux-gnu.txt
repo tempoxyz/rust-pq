@@ -1,30 +1,69 @@
-# What the theorems about `verify`, `hash_slh_verify` and `hash_slh_verify_prehashed` rest on: aarch64-unknown-linux-gnu, `slhdsa` with feature `hw-sha2`.
+# What the theorems about `verify` rest on: aarch64-unknown-linux-gnu, `slhdsa` with feature `hw-sha2`.
 # Written by scripts/check-verify-binding.py --write. scripts/check-verify.sh fails when the
 # list no longer matches the proofs, so a change here is a change to review.
 #
-# Representative theorems (all 12 FIPS 205 parameter sets plus HashSLH-DSA prehash verify):
+# Bound theorems (all 12 FIPS 205 parameter sets):
 #   slhdsa.sha2_128s.verify_spec : ∀ (m sig ctx : Aeneas.Std.Slice Aeneas.Std.U8)
 #     (pk : Aeneas.Std.Array Aeneas.Std.U8 32#usize),
 #     slhdsa.Room (Aeneas.Std.Slice.length m) 409 →
 #       Aeneas.Std.WP.spec (slhdsa.sets.sha2_128s.verify m sig ctx pk) fun b =>
 #         b = Spec.slhVerify Spec.sha2_128s (slhdsa.bytes ↑m) (slhdsa.bytes ↑sig) (slhdsa.bytes ↑ctx) (slhdsa.bytes ↑pk)
+#   slhdsa.sha2_128f.verify_spec : ∀ (m sig ctx : Aeneas.Std.Slice Aeneas.Std.U8)
+#     (pk : Aeneas.Std.Array Aeneas.Std.U8 32#usize),
+#     slhdsa.Room (Aeneas.Std.Slice.length m) 409 →
+#       Aeneas.Std.WP.spec (slhdsa.sets.sha2_128f.verify m sig ctx pk) fun b =>
+#         b = Spec.slhVerify Spec.sha2_128f (slhdsa.bytes ↑m) (slhdsa.bytes ↑sig) (slhdsa.bytes ↑ctx) (slhdsa.bytes ↑pk)
+#   slhdsa.sha2_192s.verify_spec : ∀ (m sig ctx : Aeneas.Std.Slice Aeneas.Std.U8)
+#     (pk : Aeneas.Std.Array Aeneas.Std.U8 48#usize),
+#     slhdsa.Room (Aeneas.Std.Slice.length m) 561 →
+#       Aeneas.Std.WP.spec (slhdsa.sets.sha2_192s.verify m sig ctx pk) fun b =>
+#         b = Spec.slhVerify Spec.sha2_192s (slhdsa.bytes ↑m) (slhdsa.bytes ↑sig) (slhdsa.bytes ↑ctx) (slhdsa.bytes ↑pk)
+#   slhdsa.sha2_192f.verify_spec : ∀ (m sig ctx : Aeneas.Std.Slice Aeneas.Std.U8)
+#     (pk : Aeneas.Std.Array Aeneas.Std.U8 48#usize),
+#     slhdsa.Room (Aeneas.Std.Slice.length m) 561 →
+#       Aeneas.Std.WP.spec (slhdsa.sets.sha2_192f.verify m sig ctx pk) fun b =>
+#         b = Spec.slhVerify Spec.sha2_192f (slhdsa.bytes ↑m) (slhdsa.bytes ↑sig) (slhdsa.bytes ↑ctx) (slhdsa.bytes ↑pk)
+#   slhdsa.sha2_256s.verify_spec : ∀ (m sig ctx : Aeneas.Std.Slice Aeneas.Std.U8)
+#     (pk : Aeneas.Std.Array Aeneas.Std.U8 64#usize),
+#     slhdsa.Room (Aeneas.Std.Slice.length m) 561 →
+#       Aeneas.Std.WP.spec (slhdsa.sets.sha2_256s.verify m sig ctx pk) fun b =>
+#         b = Spec.slhVerify Spec.sha2_256s (slhdsa.bytes ↑m) (slhdsa.bytes ↑sig) (slhdsa.bytes ↑ctx) (slhdsa.bytes ↑pk)
+#   slhdsa.sha2_256f.verify_spec : ∀ (m sig ctx : Aeneas.Std.Slice Aeneas.Std.U8)
+#     (pk : Aeneas.Std.Array Aeneas.Std.U8 64#usize),
+#     slhdsa.Room (Aeneas.Std.Slice.length m) 561 →
+#       Aeneas.Std.WP.spec (slhdsa.sets.sha2_256f.verify m sig ctx pk) fun b =>
+#         b = Spec.slhVerify Spec.sha2_256f (slhdsa.bytes ↑m) (slhdsa.bytes ↑sig) (slhdsa.bytes ↑ctx) (slhdsa.bytes ↑pk)
 #   slhdsa.shake_128s.verify_spec : ∀ (m sig ctx : Aeneas.Std.Slice Aeneas.Std.U8)
 #     (pk : Aeneas.Std.Array Aeneas.Std.U8 32#usize),
 #     slhdsa.Shake.ContextFits m ctx →
 #       Aeneas.Std.WP.spec (slhdsa.sets.shake_128s.verify m sig ctx pk) fun b =>
 #         b = Spec.slhVerify Spec.shake_128s (slhdsa.bytes ↑m) (slhdsa.bytes ↑sig) (slhdsa.bytes ↑ctx) (slhdsa.bytes ↑pk)
-#   slhdsa.prehash.digest.hash_slh_verify_spec : ∀ (N : Aeneas.Std.Usize) (family : PrehashDigestRust.cache.HashFamily)
-#     (p : PrehashDigestRust.params.Params),
-#     slhdsa.PN (PrehashDigestRust.toSlhParams p) N →
-#       ∀ (m sig ctx : Aeneas.Std.Slice Aeneas.Std.U8) (ph : PrehashDigestRust.prehash.PreHash)
-#         (pk : Aeneas.Std.Slice Aeneas.Std.U8),
-#         Aeneas.Std.Slice.length pk = 2 * ↑N →
-#           slhdsa.prehash.digest.HashRoom ph (Aeneas.Std.Slice.length m) →
-#             Aeneas.Std.WP.spec (PrehashDigestRust.prehash.hash_slh_verify N family p m sig ctx ph pk) fun b =>
-#               b =
-#                 Spec.PreHash.hashSlhVerify (slhdsa.prehash.digest.familyParams family p) (slhdsa.bytes ↑m)
-#                   (slhdsa.bytes ↑sig) (slhdsa.bytes ↑ctx) (slhdsa.prehash.digest.preHashS ph) (slhdsa.bytes ↑pk)
-# Axioms of all 14 theorems: propext, Classical.choice, Quot.sound.
+#   slhdsa.shake_128f.verify_spec : ∀ (m sig ctx : Aeneas.Std.Slice Aeneas.Std.U8)
+#     (pk : Aeneas.Std.Array Aeneas.Std.U8 32#usize),
+#     slhdsa.Shake.ContextFits m ctx →
+#       Aeneas.Std.WP.spec (slhdsa.sets.shake_128f.verify m sig ctx pk) fun b =>
+#         b = Spec.slhVerify Spec.shake_128f (slhdsa.bytes ↑m) (slhdsa.bytes ↑sig) (slhdsa.bytes ↑ctx) (slhdsa.bytes ↑pk)
+#   slhdsa.shake_192s.verify_spec : ∀ (m sig ctx : Aeneas.Std.Slice Aeneas.Std.U8)
+#     (pk : Aeneas.Std.Array Aeneas.Std.U8 48#usize),
+#     slhdsa.Shake.ContextFits m ctx →
+#       Aeneas.Std.WP.spec (slhdsa.sets.shake_192s.verify m sig ctx pk) fun b =>
+#         b = Spec.slhVerify Spec.shake_192s (slhdsa.bytes ↑m) (slhdsa.bytes ↑sig) (slhdsa.bytes ↑ctx) (slhdsa.bytes ↑pk)
+#   slhdsa.shake_192f.verify_spec : ∀ (m sig ctx : Aeneas.Std.Slice Aeneas.Std.U8)
+#     (pk : Aeneas.Std.Array Aeneas.Std.U8 48#usize),
+#     slhdsa.Shake.ContextFits m ctx →
+#       Aeneas.Std.WP.spec (slhdsa.sets.shake_192f.verify m sig ctx pk) fun b =>
+#         b = Spec.slhVerify Spec.shake_192f (slhdsa.bytes ↑m) (slhdsa.bytes ↑sig) (slhdsa.bytes ↑ctx) (slhdsa.bytes ↑pk)
+#   slhdsa.shake_256s.verify_spec : ∀ (m sig ctx : Aeneas.Std.Slice Aeneas.Std.U8)
+#     (pk : Aeneas.Std.Array Aeneas.Std.U8 64#usize),
+#     slhdsa.Shake.ContextFits m ctx →
+#       Aeneas.Std.WP.spec (slhdsa.sets.shake_256s.verify m sig ctx pk) fun b =>
+#         b = Spec.slhVerify Spec.shake_256s (slhdsa.bytes ↑m) (slhdsa.bytes ↑sig) (slhdsa.bytes ↑ctx) (slhdsa.bytes ↑pk)
+#   slhdsa.shake_256f.verify_spec : ∀ (m sig ctx : Aeneas.Std.Slice Aeneas.Std.U8)
+#     (pk : Aeneas.Std.Array Aeneas.Std.U8 64#usize),
+#     slhdsa.Shake.ContextFits m ctx →
+#       Aeneas.Std.WP.spec (slhdsa.sets.shake_256f.verify m sig ctx pk) fun b =>
+#         b = Spec.slhVerify Spec.shake_256f (slhdsa.bytes ↑m) (slhdsa.bytes ↑sig) (slhdsa.bytes ↑ctx) (slhdsa.bytes ↑pk)
+# Axioms of all 12 theorems: propext, Classical.choice, Quot.sound.
 #
 # extracted      a file Aeneas wrote from the Rust; the check compares it with a fresh translation
 # shared         a definition of the whole-crate translation made for another build, used here
@@ -34,13 +73,8 @@
 # support        a hand-written definition the models or the links between translations use
 # opaque         a constant with no definition: whether the processor has a feature
 # specification  a file of the FIPS 205 specification the function is proved equal to
-extracted Prehashdigest.Funs
-extracted Prehashdigest.Types
 extracted Slhdsa.Funs
 extracted Slhdsa.Types
-model Prehashdigest.FunsExternal PrehashDigestRust.shake.slh.slh_verify_internal
-model Prehashdigest.FunsExternal PrehashDigestRust.slh.slh_verify_internal
-model Prehashdigest.FunsExternal PrehashDigestRust.toSlhParams
 model Slhdsa.FunsExternal slhdsa.sha256.hw.arm.add
 model Slhdsa.FunsExternal slhdsa.sha256.hw.arm.and
 model Slhdsa.FunsExternal slhdsa.sha256.hw.arm.available
@@ -104,12 +138,8 @@ support Arm Arm.beWord
 support Arm Arm.beWord64
 opaque Arm.haveSha2
 opaque Arm.haveSha512
-specification Prehash.Digest
 specification Shakebatch.MessageLength
 specification Slhdsa.Proofs.Basic
-specification Slhdsa.Proofs.ShakeHash
-specification Slhdsa.Proofs.Wots
-specification Spec.PreHash
 specification Spec.Sha256
 specification Spec.Sha512
 specification Spec.Shake256

@@ -172,13 +172,6 @@ end Hypertree
 
 /-! ## Closed signing naturality (S1) -/
 
-/-- Close the goal with the term `t`, the type being checked by the kernel only. -/
-elab "kexact " t:term : tactic => Lean.Elab.Tactic.withMainContext do
-  let g ← Lean.Elab.Tactic.getMainGoal
-  let e ← Lean.Elab.Tactic.elabTerm t none
-  g.assign e
-  Lean.Elab.Tactic.replaceMainGoal []
-
 section Closed
 
 open Reduction

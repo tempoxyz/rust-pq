@@ -24,7 +24,7 @@ abbrev leafB (p : Spec.Params) (d : List (BitVec 8)) : Nat :=
   Spec.toInt ((d.drop (p.mdBytes + p.treeBytes)).take p.leafBytes) % 2 ^ 64 % 2 ^ p.hp
 
 /-- `fors_pk_from_sig`'s output. -/
-abbrev forsB (p : Spec.Params) (msg sig pk : List (BitVec 8)) : List (BitVec 8) :=
+abbrev forsOut (p : Spec.Params) (msg sig pk : List (BitVec 8)) : List (BitVec 8) :=
   Sponge.finishRef
     (Fpk16.rootsSt (pk.take 16) 0#32 (BitVec.ofNat 64 (treeB p (dig p msg sig pk))) 3#32
       (BitVec.ofNat 32 (leafB p (dig p msg sig pk))) ((sig.drop 16).take p.forsSigBytes)
@@ -37,7 +37,7 @@ abbrev forsB (p : Spec.Params) (msg sig pk : List (BitVec 8)) : List (BitVec 8) 
 abbrev nodeB (p : Spec.Params) (msg sig pk : List (BitVec 8)) : List (BitVec 8) :=
   ((List.range' 0 p.d).foldl
     (Ht16.htStep (pk.take 16) (sig.drop (16 + p.forsSigBytes)) p.hp (560 + 16 * p.hp))
-    (forsB p msg sig pk, treeB p (dig p msg sig pk), leafB p (dig p msg sig pk))).1
+    (forsOut p msg sig pk, treeB p (dig p msg sig pk), leafB p (dig p msg sig pk))).1
 
 theorem len_eq (p : Spec.Params) (hn : p.n = 16) (hl : p.lgw = 4) : p.len = 35 := by
   simp only [Spec.Params.len, Spec.Params.len1, Spec.Params.len2, Spec.Params.w, hn, hl]
@@ -93,7 +93,7 @@ theorem vfy16_eq_spec (p : Spec.Params) (hf : p.family = .shake) (hn : p.n = 16)
       calc p.k * 2 ^ p.a ≤ 35 * 2 ^ 14 := Nat.mul_le_mul h1 h2
         _ ≤ 2 ^ 32 := by decide)
   have hH := Ht16.ht16_eq_spec p hf hn hl p.hp rfl (by omega) (by have := hv.d_le; omega)
-    (pk.take 16) (sig.drop (16 + p.forsSigBytes)) (forsB p msg sig pk)
+    (pk.take 16) (sig.drop (16 + p.forsSigBytes)) (forsOut p msg sig pk)
     (Xpk16.finishRef_length _ _ _) (treeB p (dig p msg sig pk)) (leafB p (dig p msg sig pk)) hTlt hLlt
     ((pk.drop 16).take 16)
   simp only [Spec.slhVerifyInternal, hsig, ne_eq, not_true_eq_false, ↓reduceIte, hb0, hb1, hn, hdg,

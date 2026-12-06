@@ -64,12 +64,15 @@ partial def reach (env : Environment) (roots : Array Name) : NameSet := Id.run d
 
 /-- `f` or `fun x y => f x y` for a constant `f` of this project. -/
 def link (env : Environment) (value : Expr) : Bool :=
-  let rec body : Expr → Expr
-    | .lam _ _ b _ => body b
-    | e => e
-  let b := body value
+  let rec peel (depth : Nat) : Expr → Nat × Expr
+    | .lam _ _ b _ => peel (depth + 1) b
+    | e => (depth, e)
+  let (depth, b) := peel 0 value
+  let args := b.getAppArgs
   match b.getAppFn with
-  | .const f _ => project env f && b.getAppArgs.all (·.isBVar)
+  | .const f _ =>
+    project env f && args.size == depth &&
+      (List.range depth).all fun i => args[i]! == .bvar (depth - 1 - i)
   | _ => false
 
 inductive Kind | fresh | extracted | model | support

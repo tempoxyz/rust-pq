@@ -21,7 +21,7 @@
 #               b =
 #                 Spec.PreHash.hashSlhVerify (prehash.digest.familyParams family p) (bytes ↑m) (bytes ↑sig) (bytes ↑ctx)
 #                   (prehash.digest.preHashS ph) (bytes ↑pk) ⦄
-# Axioms of all 14 theorems: propext, Classical.choice, Quot.sound.
+# Axioms of all 38 theorems: propext, Classical.choice, Quot.sound.
 #
 # extracted      a file Aeneas wrote from the Rust; the check compares it with a fresh translation
 # shared         a definition of the whole-crate translation made for another build, used here

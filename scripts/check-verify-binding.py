@@ -64,6 +64,20 @@ PREHASH_THEOREMS = (
     "slhdsa.prehash.digest.hash_slh_verify_spec",
     "slhdsa.prehash.digest.hash_slh_verify_prehashed_spec",
 )
+SET_META = {
+    "sha2_128s": (16, 32, "Sha2", "sha2_128s"),
+    "sha2_128f": (16, 32, "Sha2", "sha2_128f"),
+    "sha2_192s": (24, 48, "Sha2", "sha2_192s"),
+    "sha2_192f": (24, 48, "Sha2", "sha2_192f"),
+    "sha2_256s": (32, 64, "Sha2", "sha2_256s"),
+    "sha2_256f": (32, 64, "Sha2", "sha2_256f"),
+    "shake_128s": (16, 32, "Shake", "sha2_128s"),
+    "shake_128f": (16, 32, "Shake", "sha2_128f"),
+    "shake_192s": (24, 48, "Shake", "sha2_192s"),
+    "shake_192f": (24, 48, "Shake", "sha2_192f"),
+    "shake_256s": (32, 64, "Shake", "sha2_256s"),
+    "shake_256f": (32, 64, "Shake", "sha2_256f"),
+}
 
 
 def translate(scratch, target, feature, roots, opaque, includes=()):
@@ -200,7 +214,10 @@ def x86_shake(target, feature, scratch):
 def x86_prehash(target, feature, scratch):
     sha2_bindings = {k: v for k, v in core["VERIFY_BINDINGS"].items() if k != "slh.message.digest"}
     opaque = ["crate::" + name.replace(".", "::") for name in sha2_bindings]
-    fresh = translate(scratch, target, feature, ["crate::slh::slh_verify_internal"], opaque)
+    internal_dir, sets_dir = scratch / "internal", scratch / "sets"
+    internal_dir.mkdir()
+    sets_dir.mkdir()
+    fresh = translate(internal_dir, target, feature, ["crate::slh::slh_verify_internal"], opaque)
     types = set(common["declarations"](body(LEAN / "Slhdsa/Types.lean")))
     fresh_types = set(common["declarations"](body(fresh / "Types.lean")))
     if fresh_types - types:
@@ -219,6 +236,7 @@ def x86_prehash(target, feature, scratch):
             aliases.append(f"abbrev {name} {signature} := @{sha2_bindings[name]}{args}")
     ns = "X86PrehashSha2Internal"
     bound_ns = "X86PrehashBound"
+    sets_ns = "X86PrehashSets"
     verify_ns = "X86PrehashVerify"
     orig_entries = [
         "X86Prehash.PrehashDigestRust.prehash.hash_slh_verify",
@@ -230,14 +248,39 @@ def x86_prehash(target, feature, scratch):
         f"{verify_ns}.hash_slh_verify_fips",
         f"{verify_ns}.hash_slh_verify_prehashed_fips",
     ]
+    set_roots = [f"crate::prehash::{s}::{fn}" for s in ALL_SETS for fn in ("hash_slh_verify", "hash_slh_verify_prehashed")]
+    set_opaque = ["crate::prehash::hash_slh_verify", "crate::prehash::hash_slh_verify_prehashed"]
+    sets_fresh = translate(sets_dir, target, feature, set_roots, set_opaque)
+    prehash_types = set(common["declarations"](body(LEAN / "Prehashdigest/Types.lean")))
+    sets_types = set(common["declarations"](body(sets_fresh / "Types.lean")))
+    if sets_types - prehash_types:
+        raise ValueError(f"unmatched prehash set wrapper types: {sets_types - prehash_types}")
+    set_bindings = {
+        "prehash.hash_slh_verify": bound_entries[0],
+        "prehash.hash_slh_verify_prehashed": bound_entries[1],
+    }
+    set_aliases = []
+    for path in sets_fresh.glob("*External_Template.lean"):
+        txt = path.read_text()
+        if "/-- " not in txt:
+            continue
+        for decl in common["declarations"](txt[txt.index("/-- "):]):
+            match = re.fullmatch(r"axiom\s+([^\s:]+)\s*(.*)", decl, re.DOTALL)
+            if not match or match[1] not in set_bindings:
+                raise ValueError(f"unexpected prehash set binding in {path}: {decl}")
+            name, signature = match.groups()
+            binders = signature.rpartition(":")[0]
+            args = [a for g in re.findall(r"[{(]([^:{}()]+):", binders) for a in g.split()]
+            set_aliases.append(f"abbrev {name} {signature} := @{set_bindings[name]} {' '.join(args)}")
     bt = chr(96)
     names = lambda items: ", ".join(bt + item for item in items)
     code = [
         "import Lean", "import Prehash.X86Digest", "import X86platform.Public",
         "open Aeneas Aeneas.Std Result ControlFlow Error",
         "set_option maxRecDepth 65536", "set_option maxHeartbeats 0",
-        "noncomputable section", "open slhdsa", f"namespace {ns}",
-        *aliases, body(fresh / "Funs.lean"), f"end {ns}",
+        "noncomputable section",
+        "section", "open slhdsa", f"namespace {ns}",
+        *aliases, body(fresh / "Funs.lean"), f"end {ns}", "end",
         "run_cmd Lean.Elab.Command.liftCoreM <| PlatformProof.replay "
         f"{bt}{bound_ns} [({bt}X86Prehash.slhdsa.slh.slh_verify_internal, {bt}{ns}.slh.slh_verify_internal)] "
         f"#[{names(orig_entries)}] (extraModules := [{bt}Prehash, {bt}Prehashdigest])",
@@ -249,14 +292,75 @@ def x86_prehash(target, feature, scratch):
         )
         code.append(f"#print axioms {bound_thm}")
     code.extend([
+        "section", "open PrehashDigestRust", f"namespace {sets_ns}",
+        *set_aliases, body(sets_fresh / "Funs.lean"), f"end {sets_ns}",
+    ])
+    set_entries = []
+    set_theorems = []
+    for s in ALL_SETS:
+        n, pk_bytes, fam, sha2_spec = SET_META[s]
+        params_ref = f"{sets_ns}.sets.{s}.params.PARAMS"
+        fam_ref = f"PrehashDigestRust.cache.HashFamily.{fam}"
+        hf_proof = (
+            f"simp [slhdsa.prehash.digest.familyParams, hP]"
+            if fam == "Sha2"
+            else f"simp [slhdsa.prehash.digest.familyParams, slhdsa.Shake.params, hP, Spec.{s}]"
+        )
+        v_ent = f"{sets_ns}.prehash.{s}.hash_slh_verify"
+        vp_ent = f"{sets_ns}.prehash.{s}.hash_slh_verify_prehashed"
+        v_thm = f"{verify_ns}.sets.{s}.hash_slh_verify_fips"
+        vp_thm = f"{verify_ns}.sets.{s}.hash_slh_verify_prehashed_fips"
+        set_entries.extend([v_ent, vp_ent])
+        set_theorems.extend([v_thm, vp_thm])
+        code.extend([
+            f"theorem {v_thm} (m sig ctx : Slice Std.U8) (ph : PrehashDigestRust.prehash.PreHash) "
+            f"(pk : Std.Array Std.U8 {pk_bytes}#usize) (hm : slhdsa.prehash.digest.HashRoom ph m.length) :",
+            f"    {v_ent} m sig ctx ph pk ⦃ b =>",
+            f"      b = Spec.PreHash.hashSlhVerify Spec.{s} (slhdsa.bytes m.val) (slhdsa.bytes sig.val) "
+            f"(slhdsa.bytes ctx.val) (slhdsa.prehash.digest.preHashS ph) (slhdsa.bytes pk.val) ⦄ := by",
+            f"  have hP : slhdsa.paramsS (PrehashDigestRust.toSlhParams {params_ref}) = Spec.{sha2_spec} := by",
+            f"    simp [slhdsa.paramsS, PrehashDigestRust.toSlhParams, global_simps, Spec.{sha2_spec}]",
+            f"  have hpn : slhdsa.PN (PrehashDigestRust.toSlhParams {params_ref}) {n}#usize :=",
+            f"    ⟨by rw [hP]; exact Spec.{sha2_spec}_valid, by simp [PrehashDigestRust.toSlhParams, global_simps]⟩",
+            f"  have hF : slhdsa.prehash.digest.familyParams {fam_ref} {params_ref} = Spec.{s} := by",
+            f"    {hf_proof}",
+            f"  unfold {v_ent}",
+            f"  let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec",
+            f"  apply WP.spec_mono ({bound_theorems[0]} {n}#usize {fam_ref} {params_ref} hpn m sig ctx ph s (by simp [s_post]) hm)",
+            f"  intro b hb",
+            f"  rw [hb, s_post, Array.val_to_slice, hF]",
+            f"#print axioms {v_thm}",
+            f"theorem {vp_thm} (digest sig ctx : Slice Std.U8) (ph : PrehashDigestRust.prehash.PreHash) "
+            f"(pk : Std.Array Std.U8 {pk_bytes}#usize) :",
+            f"    {vp_ent} digest sig ctx ph pk ⦃ b =>",
+            f"      b = Spec.PreHash.hashSlhVerifyPrehashed Spec.{s} (slhdsa.bytes digest.val) (slhdsa.bytes sig.val) "
+            f"(slhdsa.bytes ctx.val) (slhdsa.prehash.digest.preHashS ph) (slhdsa.bytes pk.val) ⦄ := by",
+            f"  have hP : slhdsa.paramsS (PrehashDigestRust.toSlhParams {params_ref}) = Spec.{sha2_spec} := by",
+            f"    simp [slhdsa.paramsS, PrehashDigestRust.toSlhParams, global_simps, Spec.{sha2_spec}]",
+            f"  have hpn : slhdsa.PN (PrehashDigestRust.toSlhParams {params_ref}) {n}#usize :=",
+            f"    ⟨by rw [hP]; exact Spec.{sha2_spec}_valid, by simp [PrehashDigestRust.toSlhParams, global_simps]⟩",
+            f"  have hF : slhdsa.prehash.digest.familyParams {fam_ref} {params_ref} = Spec.{s} := by",
+            f"    {hf_proof}",
+            f"  unfold {vp_ent}",
+            f"  let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec",
+            f"  apply WP.spec_mono ({bound_theorems[1]} {n}#usize {fam_ref} {params_ref} hpn digest sig ctx ph s (by simp [s_post]))",
+            f"  intro b hb",
+            f"  rw [hb, s_post, Array.val_to_slice, hF]",
+            f"#print axioms {vp_thm}",
+        ])
+    all_entries = bound_entries + set_entries
+    all_theorems = bound_theorems + set_theorems
+    code.extend([
+        "end",
+        "open slhdsa",
         core["AUDIT"].read_text(),
         "set_option pp.fieldNotation false",
         f"#check @{bound_theorems[0]}",
-        f"run_cmd Lean.Elab.Command.liftCoreM <| VerifyAudit.report #[{names(bound_entries)}] #[{names(bound_theorems)}]",
+        f"run_cmd Lean.Elab.Command.liftCoreM <| VerifyAudit.report #[{names(all_entries)}] #[{names(all_theorems)}]",
     ])
     out = lean("\n".join(code), scratch, "PrehashVerifyBinding.lean")
-    kept = check_axioms(out, bound_theorems)
-    return kept, tables(fresh)
+    kept = check_axioms(out, all_theorems)
+    return kept, tables(fresh), len(all_theorems)
 
 
 def x86(target, feature, scratch, no_build=False):
@@ -272,11 +376,11 @@ def x86(target, feature, scratch, no_build=False):
     stmt_sha2, facts_sha2 = parse_audit(audit_sha2.read_text())
     audit_shake, fresh_shake = x86_shake(target, feature, shake_dir)
     stmt_shake, facts_shake = parse_audit(audit_shake)
-    audit_prehash, fresh_prehash = x86_prehash(target, feature, prehash_dir)
+    audit_prehash, fresh_prehash, prehash_count = x86_prehash(target, feature, prehash_dir)
     stmt_prehash, facts_prehash = parse_audit(audit_prehash)
     facts = sorted(set(facts_sha2) | set(facts_shake) | set(facts_prehash))
     fresh = {**tables(sha2_dir / "Slhdsa"), **fresh_shake, **fresh_prehash}
-    return (stmt_sha2, stmt_shake, stmt_prehash), facts, fresh
+    return (stmt_sha2, stmt_shake, stmt_prehash), facts, fresh, len(ALL_SETS) + prehash_count
 
 
 def arm(target, feature, scratch, no_build=False):
@@ -310,7 +414,7 @@ def arm(target, feature, scratch, no_build=False):
     ]), scratch)
     kept = check_axioms(out, theorems)
     stmt_all, facts = parse_audit(kept)
-    return (stmt_all,), facts, tables(fresh)
+    return (stmt_all,), facts, tables(fresh), len(theorems)
 
 
 def covered(target, others, bound):
@@ -326,7 +430,7 @@ def check(target, bound, write, needs=None, no_build=False):
     stored = tables(LEAN / "Slhdsa")
     with tempfile.TemporaryDirectory() as temp:
         scratch = Path(temp)
-        statements, facts, fresh = (x86 if target.startswith("x86_64") else arm)(target, feature, scratch, no_build)
+        statements, facts, fresh, theorem_count = (x86 if target.startswith("x86_64") else arm)(target, feature, scratch, no_build)
         translated = {}
         for fact in facts:
             if fact[0] == "translated":
@@ -360,7 +464,7 @@ def check(target, bound, write, needs=None, no_build=False):
         "#",
         "# Representative theorems (all 12 FIPS 205 parameter sets plus HashSLH-DSA prehash verify):",
         *(("#   " + line) for stmt in statements for line in stmt),
-        f"# Axioms of all 14 theorems: {AXIOMS[1:-1]}.",
+        f"# Axioms of all {theorem_count} theorems: {AXIOMS[1:-1]}.",
         "#",
         "# extracted      a file Aeneas wrote from the Rust; the check compares it with a fresh translation",
         "# shared         a definition of the whole-crate translation made for another build, used here",

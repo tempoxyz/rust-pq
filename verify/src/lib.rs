@@ -4,7 +4,8 @@
 //!
 //! Each `verify`, `hash_slh_verify`, and `hash_slh_verify_prehashed` below is
 //! the function of the same name in the `slhdsa` crate, re-exported, not
-//! wrapped. For every input it returns the verdict FIPS 205 defines and it
+//! wrapped (`hash_slh_verify` and `hash_slh_verify_prehashed` are exported on
+//! x86-64). For every input it returns the verdict FIPS 205 defines and it
 //! does not panic. That is a Lean theorem about the Rust source.
 //! `scripts/check-verify.sh` checks the theorems against the source as
 //! compiled for Linux on x86-64 and on AArch64, and `proof/` lists what they

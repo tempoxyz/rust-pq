@@ -45,6 +45,16 @@ jobs:
       - name: Build Aeneas and Charon
         run: ./scripts/setup-aeneas.sh
 
+      - name: Ensure Charon Rust targets
+        run: |
+          set -euo pipefail
+          if [ -f .tools/aeneas/charon/rust-toolchain.toml ]; then
+            charon_tc=$(sed -n 's/^channel = "\(.*\)"/\1/p' .tools/aeneas/charon/rust-toolchain.toml)
+            if [ -n "$charon_tc" ]; then
+              rustup target add --toolchain "$charon_tc" x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu aarch64-apple-darwin
+            fi
+          fi
+
       - name: Check translations
         run: ./scripts/check-translations.sh
 

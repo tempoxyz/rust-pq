@@ -28,7 +28,7 @@ def xpk16Spec : Spec (BitVec 64 × BitVec 64 × BitVec 64 × BitVec 64 × List (
     (out ↦ₛ rootP seed layer tree kp sig (WDig16.wdig msg) hp) ∗ (msgp ↦ₛ msg) ∗
     (seedp ↦ₛ seed) ∗ (sigp ↦ₛ sig) ∗ (s0.sp ↦₃₂ layer) ∗
     Tables ∗ Thash16.Tables2 ∗ TreeTyp ∗ rc ∗
-    (∃∗ off : Nat, ⌜off0 ≤ off ∧ off ≤ 0x1000000⌝ ∗
+    (∃∗ off : Nat, ⌜off0 ≤ off ∧ off ≤ 0x1000000 ∧ off ≤ off0 + 1200⌝ ∗
       memRegion (0x230000#64 + BitVec.ofNat 64 off0) (off - off0) ∗ HeapAt off) ∗
     stackFrameAt s0.sp 1952
 
@@ -181,15 +181,15 @@ theorem heap_merge (ds : List Nat) (hl : ds.length = 35) (off0 pOff off : Nat)
 
 /-- The arena after the call, as the contract states it. -/
 theorem heap_post (ds : List Nat) (hl : ds.length = 35) (off0 pOff off : Nat)
-    (h1 : off0 ≤ pOff) (h2 : pOff + 140 ≤ off) (h3 : off ≤ 0x1000000) :
+    (h1 : off0 ≤ pOff) (h2 : pOff + 140 ≤ off) (h3 : off ≤ 0x1000000) (h4 : off ≤ off0 + 1200) :
     memRegion (0x230000#64 + BitVec.ofNat 64 off0) (pOff - off0) ∗
       ((0x230000#64 + BitVec.ofNat 64 pOff) ↦ₛ Fpk16.enc ds) ∗
       memRegion (0x230000#64 + BitVec.ofNat 64 (pOff + 140)) (off - (pOff + 140)) ∗ HeapAt off ⊢
-    ∃∗ off' : Nat, ⌜off0 ≤ off' ∧ off' ≤ 0x1000000⌝ ∗
+    ∃∗ off' : Nat, ⌜off0 ≤ off' ∧ off' ≤ 0x1000000 ∧ off' ≤ off0 + 1200⌝ ∗
       memRegion (0x230000#64 + BitVec.ofNat 64 off0) (off' - off0) ∗ HeapAt off' := by
-  refine Entails.trans ?_ (Entails.sepExists_intro (P := fun o : Nat => ⌜off0 ≤ o ∧ o ≤ 0x1000000⌝ ∗
+  refine Entails.trans ?_ (Entails.sepExists_intro (P := fun o : Nat => ⌜off0 ≤ o ∧ o ≤ 0x1000000 ∧ o ≤ off0 + 1200⌝ ∗
     memRegion (0x230000#64 + BitVec.ofNat 64 off0) (o - off0) ∗ HeapAt o) off)
-  refine Entails.trans ?_ (Entails.pure_right ⟨by omega, h3⟩ (Entails.refl _))
+  refine Entails.trans ?_ (Entails.pure_right ⟨by omega, h3, h4⟩ (Entails.refl _))
   rw [← sepConj_assoc _ _ (HeapAt off), ← sepConj_assoc _ _ (HeapAt off)]
   exact sepConj_mono_left (heap_merge ds hl off0 pOff off h1 h2 h3)
 
@@ -276,7 +276,7 @@ theorem xpk16_ok (hgo : subroutine_ok Harness.Text.textProg 0x218c24#64 Harness.
   rw [heap_fold]
   refine call_wdig16 hwd s1 (s1.sp + 136#64) msgp msg off0 hmsg hoff _ _ _ _ hpc1 hrun1 hal1 hlr1
     (by rw [e0, hsp1]; bv_omega) (by rw [e1, hx5]) ?_
-  intro s2 hpc2 hrun2 hal2 hsp2 hcs2 capF pOff off hq1 hq2 hq3
+  intro s2 hpc2 hrun2 hal2 hsp2 hcs2 capF pOff off hq1 hq2 hq3 hq4
   obtain ⟨c19, c20, c21, c22, c23, c24, c25, c26, c27, c28, cfp, cv⟩ := hcs2
   simp only [BitVec.add_assoc, BitVec.reduceAdd]
   rw [← hsp2]
@@ -323,7 +323,7 @@ theorem xpk16_ok (hgo : subroutine_ok Harness.Text.textProg 0x218c24#64 Harness.
   wp_reframe [memRegion (0x230000#64 + BitVec.ofNat 64 off0) (pOff - off0),
     (0x230000#64 + BitVec.ofNat 64 pOff) ↦ₛ Fpk16.enc (WDig16.wdig msg),
     memRegion (0x230000#64 + BitVec.ofNat 64 (pOff + 140)) (off - (pOff + 140)), HeapAt off]
-  refine atom_weaken (heap_post _ (wdig_length msg hmsg) off0 pOff off hq1 hq2 hq3) ?_
+  refine atom_weaken (heap_post _ (wdig_length msg hmsg) off0 pOff off hq1 hq2 hq3 hq4) ?_
   wp_reframe [(s3.sp + 160#64) ↦ₛ unpackL ((pkP seed layer tree kp sig (WDig16.wdig msg) 35).1 ++
     [BitVec.ofNat 64 (pkP seed layer tree kp sig (WDig16.wdig msg) 35).2])]
   refine atom_weaken (pointsToBytes_entails_memRegion_of_length (n := 208) ?_) ?_

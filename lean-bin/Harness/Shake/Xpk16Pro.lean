@@ -22,7 +22,7 @@ theorem call_wdig16 (h : subroutine_ok Harness.Text.textProg 0x219618#64 WDig16.
     (hx1 : s.readReg64 (.gpr 1#5) = msgp)
     (hnext : ∀ sf : State, sf.pc = ret → sf.status = .Running → sf.spAligned = true →
       sf.sp = s.sp → CalleeSavedPreserved s sf → ∀ capF pOff off : Nat,
-      off0 ≤ pOff → pOff + 140 ≤ off → off ≤ 0x1000000 →
+      off0 ≤ pOff → pOff + 140 ≤ off → off ≤ 0x1000000 → off ≤ off0 + 1200 →
       SepWP Harness.Text.textProg target sf
         ((out ↦₆₄ BitVec.ofNat 64 capF) ∗ ((out + 8#64) ↦₆₄ (0x230000#64 + BitVec.ofNat 64 pOff)) ∗
          ((out + 16#64) ↦₆₄ 35#64) ∗
@@ -49,8 +49,8 @@ theorem call_wdig16 (h : subroutine_ok Harness.Text.textProg 0x219618#64 WDig16.
     simp only [WDig16.wdig16Spec, sepExists_sepConj_left]
     refine SepWP.exists_elim fun capF => SepWP.exists_elim fun pOff => SepWP.exists_elim fun off => ?_
     rw [sepConj_assoc]
-    refine SepWP.pure_elim fun ⟨h1, h2, h3⟩ => ?_
-    refine sepWP_of_pre_eq ?_ (hnext sf hpc' hrun' hal' hsp' hcs capF pOff off h1 h2 h3)
+    refine SepWP.pure_elim fun ⟨h1, h2, h3, h4⟩ => ?_
+    refine sepWP_of_pre_eq ?_ (hnext sf hpc' hrun' hal' hsp' hcs capF pOff off h1 h2 h3 h4)
     simp only [sepConj_assoc]
 
 set_option maxHeartbeats 8000000 in

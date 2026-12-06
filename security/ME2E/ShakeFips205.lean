@@ -57,9 +57,9 @@ theorem sign_realize (sk : SecretKeyCore FIPS205.core) (req : SLHDSA.SHAKE128s.M
   simp only [byteSignPure, decodeSecretKey_encode]
   have hs := congrArg (fun A => A.sign (FIPS205.SecretKeyCore.publicKey sk) sk) internal_realize
   simp only [SignatureAlg.map] at hs
-  simp only [FIPS205.scheme, External.signPureWithRandomizer]
+  simp only [FIPS205.scheme, FIPS205.signingView_sign, External.signPureWithRandomizer]
   cases h : External.encodePureMessage req.context req.message with
-  | error e => simp [realize]; rfl
+  | error e => simp [realize, h, Except.toOption]
   | ok msg =>
     simp only [realize, simulateQ_map]
     rw [congrFun hs msg]
@@ -74,7 +74,7 @@ theorem verify_realize (pk : PublicKeyCore FIPS205.core) (req : SLHDSA.SHAKE128s
   rw [byteVerifyPure_encode]
   have hv := congrArg (fun A => A.verify pk) internal_realize
   simp only [SignatureAlg.map] at hv
-  simp only [FIPS205.scheme, External.verifyPure]
+  simp only [FIPS205.scheme, FIPS205.signingView_verify, External.verifyPure]
   cases h : External.encodePureMessage req.context req.message with
   | error e => cases decodeSignature FIPS205.params (shakeWireCodec _) sig <;> simp [realize]
   | ok msg =>
@@ -93,9 +93,11 @@ theorem keygen_realize : realize FIPS205.scheme.keygen = (do
     pure (keys.2, keys.1)) := by
   have hk := congrArg (fun A => A.keygen) internal_realize
   simp only [SignatureAlg.map] at hk
-  simp only [FIPS205.scheme, realize, simulateQ_map]
+  simp only [FIPS205.scheme, FIPS205.signingView, SLHDSA.SigningView.fromInternalPure,
+    SignatureAlg.SigningView.rejectingEncoding, realize, simulateQ_map]
   rw [hk]
   simp only [internalAlg, map_bind, map_pure]
+  rfl
 
 /-! ### The fixed-context wire scheme -/
 

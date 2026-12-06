@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
-"""Bind the theorems about the six SHA-2 `verify` functions to the Rust compiled for a
-target, and record what the theorems rest on (verify/proof/<target>.txt).
+"""Bind the theorems about all 12 pure `verify` functions (6 SHA-2, 6 SHAKE) and
+HashSLH-DSA prehash verification (`hash_slh_verify`, `hash_slh_verify_prehashed`)
+to the Rust compiled for a target, and record what the theorems rest on
+(verify/proof/<target>.txt).
 
 For a target this script
-  1. translates the six `sets::sha2_*::verify` functions afresh from rust/, for that
+  1. translates the 12 `sets::*::verify` functions afresh from rust/, for that
      target and its feature, and has Lean check the stored theorems against the fresh
-     translation (x86-64) or compares the fresh translation with the stored one the
-     theorems are about (AArch64);
-  2. walks the fresh functions (scripts/verify-audit.lean) and lists every translated
-     file, hand-written model, opaque constant and specification file they reach;
+     translations (x86-64) or compares the fresh translation with the stored one the
+     theorems are about (AArch64), alongside the HashSLH-DSA prehash verify theorems;
+  2. walks the fresh/replayed functions (scripts/verify-audit.lean) and lists every
+     translated file, hand-written model, opaque constant and specification file they reach;
   3. compares, declaration by declaration, each definition taken from the whole-crate
      translation lean-hw/Slhdsa with a fresh translation for this target;
-  4. with --bound FILE, requires every other translated file to be one that FILE says
-     was compared with a fresh translation for this target (scripts/check-verify.sh
-     collects FILE from the checks it runs). Those checks run at the same time as
-     this one, so check-verify.sh passes --needs FILE2 instead, which records the
-     requirement, and settles it at the end with --covered FILE2 --bound FILE;
+  4. with --bound FILE, requires every other translated file (including Prehashdigest
+     and x86-64 kernels) to be one that FILE says was compared with a fresh translation
+     for this target (scripts/check-verify.sh collects FILE from the checks it runs);
   5. compares the list with verify/proof/<target>.txt, or rewrites it with --write.
 """
 import argparse
@@ -27,9 +27,12 @@ import sys
 import tempfile
 
 core = runpy.run_path(str(Path(__file__).with_name("check-x86-core-proof.py")))
+shake_api = runpy.run_path(str(Path(__file__).with_name("check-shake-platform-api.py")))
 common = core["common"]
 ROOT, LEAN, run, body = common["ROOT"], common["LEAN"], common["run"], common["body"]
-SETS = common["SETS"]
+SHA2_SETS = common["SETS"]
+SHAKE_SETS = shake_api["SETS"]
+ALL_SETS = SHA2_SETS + SHAKE_SETS
 RECORDS = ROOT / "verify/proof"
 AXIOMS = "[propext, Classical.choice, Quot.sound]"
 SPAN = re.compile(r"lines \d+:\d+-\d+:\d+")
@@ -45,16 +48,30 @@ TARGETS = {
     "aarch64-unknown-linux-gnu": ("hw-sha2", "own"),
 }
 # What the x86-64 proofs put in place of the whole-crate definitions of the same
-# name (lean-hw/X86platform/Hypertree.lean, `X86Platform.primitives`).
-X86_SUBSTITUTED = ("sha256::compress", "sha512::compress", "sha256::sha256_from", "sha512::sha512_from")
+# name (lean-hw/X86platform/{Hypertree,Fors}.lean and lean-hw/Shakebatch/NativeApi.lean).
+X86_SUBSTITUTED = (
+    "sha256::compress", "sha512::compress",
+    "sha256::sha256_from", "sha512::sha512_from",
+    "sha256::x86::avx512_available",
+    "hash::chain_blocks", "wots::wots_pk_from_sig",
+    "sha512::parents::path_parents",
+    "shake::fors::fors_pk_from_sig", "shake::wots::wots_pk_from_sig",
+    "shake::batch", "shake::fors_batch",
+    "shake256::stream_x86", "shake256::parallel",
+)
 ARM_WRAPPERS = ("slhdsa::sha256::hw::arm", "slhdsa::sha512::hw::arm")
+PREHASH_THEOREMS = (
+    "slhdsa.prehash.digest.hash_slh_verify_spec",
+    "slhdsa.prehash.digest.hash_slh_verify_prehashed_spec",
+)
 
 
-def translate(scratch, target, feature, roots, opaque):
+def translate(scratch, target, feature, roots, opaque, includes=()):
     out, llbc = scratch / "Slhdsa", scratch / "slhdsa.llbc"
     run([ROOT / ".tools/aeneas/charon/bin/charon", "cargo", "--preset=aeneas",
          *(arg for root in roots for arg in ("--start-from", root)),
          *(arg for name in opaque for arg in ("--opaque", name)),
+         *(arg for name in includes for arg in ("--include", name)),
          "--dest-file", llbc, "--", "--locked", "--features", feature, "--target", target],
         ROOT / "rust", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     run([ROOT / ".tools/aeneas/bin/aeneas", "-backend", "lean", "-sequential", "-abort-on-error", "-no-progress-bar",
@@ -95,8 +112,8 @@ def same_text(target, names, fresh, stored):
             raise ValueError(f"{name}: lean-hw/Slhdsa is not its translation for {target}")
 
 
-def lean(source, scratch):
-    file = scratch / "Binding.lean"
+def lean(source, scratch, filename="Binding.lean"):
+    file = scratch / filename
     file.write_text(source)
     result = subprocess.run(["lake", "env", "lean", file], cwd=LEAN, stdout=subprocess.PIPE, text=True)
     if result.returncode:
@@ -104,36 +121,196 @@ def lean(source, scratch):
     return result.stdout
 
 
-def x86(target, feature, scratch):
-    audit = scratch / "audit"
-    run(["lake", "build", "X86platform.Public"], LEAN, stdout=subprocess.DEVNULL)
-    core["check"](scratch, core["VERIFY_ENTRIES"], core["VERIFY_BINDINGS"], "X86platform.Public", "X86Verify",
-                  target, audit)
-    return audit.read_text(), tables(scratch / "Slhdsa")
+AXIOMS_RE = r"\[propext,\s*Classical\.choice,\s*Quot\.sound\]"
 
 
-def arm(target, feature, scratch):
-    fresh = translate(scratch, target, feature, [f"crate::sets::{s}::verify" for s in SETS], ARM_WRAPPERS)
+def check_axioms(out, theorems):
+    for t in theorems:
+        if not re.search(rf"'{re.escape(t)}' depends on axioms:\s*{AXIOMS_RE}", out):
+            raise ValueError(f"unexpected axioms for {t}\n{out}")
+        print(f"'{t}' depends on axioms: {AXIOMS}")
+    return re.sub(r"'[^']+' depends on axioms:\s*\[[^\]]*\]\n?", "", out)
+
+
+def parse_audit(text):
+    lines = text.splitlines()
+    start = next(i for i, line in enumerate(lines) if line.startswith("fresh "))
+    pre = lines[:start]
+    stmt_start = next(
+        (i for i, line in enumerate(pre)
+         if re.match(r"\S*(?:verify_(?:fips|spec)|hash_slh_verify(?:_prehashed)?_(?:fips|spec)) : ", line)),
+        len(pre),
+    )
+    statement = pre[stmt_start:]
+    facts = [tuple(line.split()) for line in lines[start + 1:] if line.strip()]
+    return statement, facts
+
+
+def x86_shake(target, feature, scratch):
+    roots = [f"crate::sets::{s}::verify" for s in SHAKE_SETS]
+    fresh = translate(scratch, target, feature, roots, shake_api["CUTS"], shake_api["LANES"])
+    types = set(common["declarations"](body(LEAN / "Slhdsa/Types.lean")))
+    fresh_types = set(common["declarations"](body(fresh / "Types.lean")))
+    if fresh_types - types:
+        raise ValueError(f"unmatched SHAKE data types: {fresh_types - types}")
+    ext_types = (fresh / "TypesExternal_Template.lean").read_text()
+    if list(common["declarations"](ext_types[ext_types.index("/-- "):])) != ["axiom shake256.Sponge : Type"]:
+        raise ValueError("unexpected SHAKE public sponge state type")
+    models = shake_api["native_models"]("X86", "KxouterRust", "Kxdispatch")
+    provided = (fresh / "FunsExternal_Template.lean").read_text().split("open slhdsa", 1)[1]
+    aliases = []
+    for decl in common["declarations"](provided):
+        match = re.fullmatch(r"axiom ([^\s]+)\s*(.*)", decl, re.DOTALL)
+        if not match or match[1] not in models:
+            raise ValueError(f"unexpected SHAKE verify binding: {decl}")
+        name, signature = match.groups()
+        binders = signature.rpartition(":")[0]
+        args = re.findall(r"[{(]([^ :{}()]+)\s*:", binders)
+        aliases.append(f"abbrev {name} {signature} := @{models[name]} {' '.join(args)}")
+    ns = "X86ShakeVerify"
+    code = [
+        "import Lean", "import Shakebatch.X86SegmentedVerify",
+        "open Aeneas Aeneas.Std Result ControlFlow Error",
+        "set_option maxRecDepth 65536", "set_option maxHeartbeats 0",
+        "noncomputable section", "open slhdsa", f"namespace {ns}",
+        "abbrev shake256.Sponge := KxouterRust.shake256.Sponge",
+        *aliases, body(fresh / "Funs.lean"), f"end {ns}",
+    ]
+    for s in SHAKE_SETS:
+        old = f"SegmentedPublic.slhdsa.sets.{s}.verify"
+        claim = f"SegmentedPublic.slhdsa.{s}.verify_spec"
+        actual = f"{ns}.sets.{s}.verify"
+        code.extend([
+            "open Lean Elab Command in", "run_cmd liftCoreM do",
+            f"  let old := if (← getEnv).contains `NativeShakeX86Verify.{old} then `NativeShakeX86Verify.{old} else `{old}",
+            f"  PlatformProof.bindEntry `NativeShakeX86Verify.{claim} old `{actual} `{actual}_fips",
+            f"#print axioms {actual}_fips",
+        ])
+    names = lambda suffix: ", ".join(f"`{ns}.sets.{s}.verify{suffix}" for s in SHAKE_SETS)
+    code.extend([
+        core["AUDIT"].read_text(), "set_option pp.fieldNotation false",
+        f"#check @{ns}.sets.{SHAKE_SETS[0]}.verify_fips",
+        f"run_cmd Lean.Elab.Command.liftCoreM <| VerifyAudit.report #[{names('')}] #[{names('_fips')}]",
+    ])
+    out = lean("\n".join(code), scratch, "ShakeVerifyBinding.lean")
+    kept = check_axioms(out, [f"{ns}.sets.{s}.verify_fips" for s in SHAKE_SETS])
+    return kept, tables(fresh)
+
+
+def x86_prehash(target, feature, scratch):
+    sha2_bindings = {k: v for k, v in core["VERIFY_BINDINGS"].items() if k != "slh.message.digest"}
+    opaque = ["crate::" + name.replace(".", "::") for name in sha2_bindings]
+    fresh = translate(scratch, target, feature, ["crate::slh::slh_verify_internal"], opaque)
+    types = set(common["declarations"](body(LEAN / "Slhdsa/Types.lean")))
+    fresh_types = set(common["declarations"](body(fresh / "Types.lean")))
+    if fresh_types - types:
+        raise ValueError(f"unmatched prehash SHA-2 internal types: {fresh_types - types}")
+    aliases = []
+    for path in fresh.glob("*External_Template.lean"):
+        txt = path.read_text()
+        if "/-- " not in txt:
+            continue
+        for decl in common["declarations"](txt[txt.index("/-- "):]):
+            match = re.fullmatch(r"axiom\s+([^\s:]+)\s*(.*)", decl, re.DOTALL)
+            if not match or match[1] not in sha2_bindings:
+                raise ValueError(f"unexpected prehash SHA-2 binding in {path}: {decl}")
+            name, signature = match.groups()
+            args = " N" if signature.startswith(("{N :", "(N :")) else ""
+            aliases.append(f"abbrev {name} {signature} := @{sha2_bindings[name]}{args}")
+    ns = "X86PrehashSha2Internal"
+    bound_ns = "X86PrehashBound"
+    verify_ns = "X86PrehashVerify"
+    orig_entries = [
+        "X86Prehash.PrehashDigestRust.prehash.hash_slh_verify",
+        "X86Prehash.PrehashDigestRust.prehash.hash_slh_verify_prehashed",
+    ]
+    bound_entries = [f"{bound_ns}.{e}" for e in orig_entries]
+    orig_theorems = [f"X86Prehash.{t}" for t in PREHASH_THEOREMS]
+    bound_theorems = [
+        f"{verify_ns}.hash_slh_verify_fips",
+        f"{verify_ns}.hash_slh_verify_prehashed_fips",
+    ]
+    bt = chr(96)
+    names = lambda items: ", ".join(bt + item for item in items)
+    code = [
+        "import Lean", "import Prehash.X86Digest", "import X86platform.Public",
+        "open Aeneas Aeneas.Std Result ControlFlow Error",
+        "set_option maxRecDepth 65536", "set_option maxHeartbeats 0",
+        "noncomputable section", "open slhdsa", f"namespace {ns}",
+        *aliases, body(fresh / "Funs.lean"), f"end {ns}",
+        "run_cmd Lean.Elab.Command.liftCoreM <| PlatformProof.replay "
+        f"{bt}{bound_ns} [({bt}X86Prehash.slhdsa.slh.slh_verify_internal, {bt}{ns}.slh.slh_verify_internal)] "
+        f"#[{names(orig_entries)}] (extraModules := [{bt}Prehash, {bt}Prehashdigest])",
+    ]
+    for orig_thm, orig_ent, bound_ent, bound_thm in zip(orig_theorems, orig_entries, bound_entries, bound_theorems):
+        code.append(
+            f"run_cmd Lean.Elab.Command.liftCoreM <| PlatformProof.bindEntry "
+            f"{bt}{orig_thm} {bt}{orig_ent} {bt}{bound_ent} {bt}{bound_thm}"
+        )
+        code.append(f"#print axioms {bound_thm}")
+    code.extend([
+        core["AUDIT"].read_text(),
+        "set_option pp.fieldNotation false",
+        f"#check @{bound_theorems[0]}",
+        f"run_cmd Lean.Elab.Command.liftCoreM <| VerifyAudit.report #[{names(bound_entries)}] #[{names(bound_theorems)}]",
+    ])
+    out = lean("\n".join(code), scratch, "PrehashVerifyBinding.lean")
+    kept = check_axioms(out, bound_theorems)
+    return kept, tables(fresh)
+
+
+def x86(target, feature, scratch, no_build=False):
+    if not no_build:
+        run(["lake", "build", "X86platform.Public", "Shakebatch.X86SegmentedVerify", "Prehash.X86Digest"],
+            LEAN, stdout=subprocess.DEVNULL)
+    sha2_dir, shake_dir, prehash_dir = scratch / "sha2", scratch / "shake", scratch / "prehash"
+    for d in (sha2_dir, shake_dir, prehash_dir):
+        d.mkdir()
+    audit_sha2 = sha2_dir / "audit"
+    core["check"](sha2_dir, core["VERIFY_ENTRIES"], core["VERIFY_BINDINGS"], "X86platform.Public", "X86Verify",
+                  target, audit_sha2)
+    stmt_sha2, facts_sha2 = parse_audit(audit_sha2.read_text())
+    audit_shake, fresh_shake = x86_shake(target, feature, shake_dir)
+    stmt_shake, facts_shake = parse_audit(audit_shake)
+    audit_prehash, fresh_prehash = x86_prehash(target, feature, prehash_dir)
+    stmt_prehash, facts_prehash = parse_audit(audit_prehash)
+    facts = sorted(set(facts_sha2) | set(facts_shake) | set(facts_prehash))
+    fresh = {**tables(sha2_dir / "Slhdsa"), **fresh_shake, **fresh_prehash}
+    return (stmt_sha2, stmt_shake, stmt_prehash), facts, fresh
+
+
+def arm(target, feature, scratch, no_build=False):
+    if not no_build:
+        run(["lake", "build", "Slhdsa.Proofs.Sets", "Shakebatch.Sets", "Prehash.Digest"],
+            LEAN, stdout=subprocess.DEVNULL)
+    roots = [f"crate::sets::{s}::verify" for s in ALL_SETS] + [
+        "crate::sha256::sha256", "crate::sha512::sha512", "crate::shake256::shake256",
+    ]
+    fresh = translate(scratch, target, feature, roots, ARM_WRAPPERS)
     # Every function Aeneas left out is a wrapper with a hand-written definition.
     models = "".join((LEAN / "Slhdsa" / f).read_text() for f in ("TypesExternal.lean", "FunsExternal.lean"))
     for template in fresh.glob("*External_Template.lean"):
         for name in re.findall(r"^axiom ([^\s:]+)", template.read_text(), re.MULTILINE):
             if not re.search(r"^def " + re.escape(name) + r"\b", models, re.MULTILINE):
                 raise ValueError(f"no definition for {name} in lean-hw/Slhdsa/{{Types,Funs}}External.lean")
-    theorems = [f"slhdsa.{s}.verify_spec" for s in SETS]
+    entries = [f"slhdsa.sets.{s}.verify" for s in ALL_SETS] + [
+        "PrehashDigestRust.prehash.hash_slh_verify",
+        "PrehashDigestRust.prehash.hash_slh_verify_prehashed",
+    ]
+    theorems = [f"slhdsa.{s}.verify_spec" for s in ALL_SETS] + list(PREHASH_THEOREMS)
     names = lambda items: ", ".join("`" + item for item in items)
     out = lean("\n".join([
-        "import Lean", "import Slhdsa.Proofs.Sets", core["AUDIT"].read_text(),
-        "set_option pp.fieldNotation false", f"#check @{theorems[0]}",
+        "import Lean", "import Slhdsa.Proofs.Sets", "import Shakebatch.Sets", "import Prehash.Digest",
+        core["AUDIT"].read_text(), "set_option pp.fieldNotation false",
+        f"#check @slhdsa.{SHA2_SETS[0]}.verify_spec",
+        f"#check @slhdsa.{SHAKE_SETS[0]}.verify_spec",
+        f"#check @{PREHASH_THEOREMS[0]}",
         *(f"#print axioms {theorem}" for theorem in theorems),
-        "run_cmd Lean.Elab.Command.liftCoreM <| VerifyAudit.report "
-        f"#[{names(f'slhdsa.sets.{s}.verify' for s in SETS)}] #[{names(theorems)}]"]), scratch)
-    for theorem in theorems:
-        line = f"'{theorem}' depends on axioms: {AXIOMS}"
-        if line not in out.splitlines():
-            raise ValueError(f"unexpected axioms for {theorem}\n{out}")
-        print(line)
-    return "\n".join(l for l in out.splitlines() if "depends on axioms" not in l) + "\n", tables(fresh)
+        f"run_cmd Lean.Elab.Command.liftCoreM <| VerifyAudit.report #[{names(entries)}] #[{names(theorems)}]",
+    ]), scratch)
+    kept = check_axioms(out, theorems)
+    stmt_all, facts = parse_audit(kept)
+    return (stmt_all,), facts, tables(fresh)
 
 
 def covered(target, others, bound):
@@ -144,17 +321,12 @@ def covered(target, others, bound):
     print(f"{target}: all {len(others)} separately translated files were compared with fresh translations")
 
 
-def check(target, bound, write, needs=None):
+def check(target, bound, write, needs=None, no_build=False):
     feature, whole_crate = TARGETS[target]
     stored = tables(LEAN / "Slhdsa")
     with tempfile.TemporaryDirectory() as temp:
         scratch = Path(temp)
-        audit, fresh = (x86 if target.startswith("x86_64") else arm)(target, feature, scratch)
-        lines = audit.splitlines()
-        start = next(i for i, line in enumerate(lines) if line.startswith("fresh "))
-        statement, facts = lines[:start], [line.split() for line in lines[start + 1:]]
-        statement = statement[next(i for i, line in enumerate(statement)
-                                   if re.match(r"\S*verify_(?:fips|spec) : ", line)):]
+        statements, facts, fresh = (x86 if target.startswith("x86_64") else arm)(target, feature, scratch, no_build)
         translated = {}
         for fact in facts:
             if fact[0] == "translated":
@@ -173,8 +345,6 @@ def check(target, bound, write, needs=None):
     # Every other translated file must have been compared by a check that ran for this target.
     files = sorted({fact[1] for fact in facts if fact[0] == "extracted"})
     others = [f for f in files if f.split(".")[0] != "Slhdsa"]
-    if whole_crate == "own" and others:
-        raise ValueError(f"{target}: unexpected translations {others}")
     if needs is not None:
         with open(needs, "a") as out:
             out.writelines(f"{f} {target}\n" for f in others)
@@ -184,13 +354,13 @@ def check(target, bound, write, needs=None):
     else:
         covered(target, others, bound)
     record = [
-        f"# What the theorems about `verify` rest on: {target}, `slhdsa` with feature `{feature}`.",
+        f"# What the theorems about `verify`, `hash_slh_verify` and `hash_slh_verify_prehashed` rest on: {target}, `slhdsa` with feature `{feature}`.",
         "# Written by scripts/check-verify-binding.py --write. scripts/check-verify.sh fails when the",
         "# list no longer matches the proofs, so a change here is a change to review.",
         "#",
-        "# The theorem for SLH-DSA-SHA2-128s (the other five differ in the set and the lengths):",
-        *("#   " + line for line in statement),
-        f"# Axioms of all six: {AXIOMS[1:-1]}.",
+        "# Representative theorems (all 12 FIPS 205 parameter sets plus HashSLH-DSA prehash verify):",
+        *(("#   " + line) for stmt in statements for line in stmt),
+        f"# Axioms of all 14 theorems: {AXIOMS[1:-1]}.",
         "#",
         "# extracted      a file Aeneas wrote from the Rust; the check compares it with a fresh translation",
         "# shared         a definition of the whole-crate translation made for another build, used here",
@@ -218,7 +388,7 @@ def check(target, bound, write, needs=None):
         raise ValueError(f"{path.relative_to(ROOT)} is out of date: what the theorems rest on has changed "
                          "(the current list is above; --write records it)")
     counts = {kind: sum(fact[0] == kind for fact in facts) for kind in ("extracted", "model", "opaque")}
-    print(f"{target}: verify is bound to the source for all six SHA-2 sets "
+    print(f"{target}: verify is bound to the source for all 12 sets + HashSLH-DSA prehash "
           f"({counts['extracted']} translated files, {counts['model']} hand-written models, "
           f"{counts['opaque']} processor-feature constants; see {path.relative_to(ROOT)})", flush=True)
 
@@ -230,6 +400,7 @@ if __name__ == "__main__":
     parser.add_argument("--needs", metavar="FILE",
                         help="write the separately translated files to FILE instead of looking for them in --bound")
     parser.add_argument("--covered", metavar="FILE", help="only check that --bound covers what --needs wrote to FILE")
+    parser.add_argument("--no-build", action="store_true", help="skip lake build (when modules are already built)")
     parser.add_argument("--write", action="store_true", help="rewrite verify/proof/<target>.txt")
     args = parser.parse_args()
     if args.covered:
@@ -242,4 +413,4 @@ if __name__ == "__main__":
     if args.needs:
         Path(args.needs).write_text("")
     for target in args.target or TARGETS:
-        check(target, args.bound, args.write, args.needs)
+        check(target, args.bound, args.write, args.needs, args.no_build)

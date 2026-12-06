@@ -1,13 +1,27 @@
-# What the theorems about `verify` rest on: x86_64-unknown-linux-gnu, `slhdsa` with feature `platform-sha2`.
+# What the theorems about `verify`, `hash_slh_verify` and `hash_slh_verify_prehashed` rest on: x86_64-unknown-linux-gnu, `slhdsa` with feature `platform-sha2`.
 # Written by scripts/check-verify-binding.py --write. scripts/check-verify.sh fails when the
 # list no longer matches the proofs, so a change here is a change to review.
 #
-# The theorem for SLH-DSA-SHA2-128s (the other five differ in the set and the lengths):
+# Representative theorems (all 12 FIPS 205 parameter sets plus HashSLH-DSA prehash verify):
 #   X86Verify.sets.sha2_128s.verify_fips : ∀ (m sig ctx : Slice U8) (pk : Std.Array U8 32#usize),
 #     Room (Slice.length m) 409 →
 #       X86Verify.sets.sha2_128s.verify m sig ctx pk ⦃ b =>
 #         b = Spec.slhVerify Spec.sha2_128s (bytes ↑m) (bytes ↑sig) (bytes ↑ctx) (bytes ↑pk) ⦄
-# Axioms of all six: propext, Classical.choice, Quot.sound.
+#   X86ShakeVerify.sets.shake_128s.verify_fips : ∀ (m sig ctx : Slice U8) (pk : Std.Array U8 32#usize),
+#     Shake.ContextFits m ctx →
+#       X86ShakeVerify.sets.shake_128s.verify m sig ctx pk ⦃ b =>
+#         b = Spec.slhVerify Spec.shake_128s (bytes ↑m) (bytes ↑sig) (bytes ↑ctx) (bytes ↑pk) ⦄
+#   X86PrehashVerify.hash_slh_verify_fips : ∀ (N : Usize) (family : PrehashDigestRust.cache.HashFamily)
+#     (p : PrehashDigestRust.params.Params),
+#     PN (PrehashDigestRust.toSlhParams p) N →
+#       ∀ (m sig ctx : Slice U8) (ph : PrehashDigestRust.prehash.PreHash) (pk : Slice U8),
+#         Slice.length pk = 2 * ↑N →
+#           prehash.digest.HashRoom ph (Slice.length m) →
+#             X86PrehashBound.X86Prehash.PrehashDigestRust.prehash.hash_slh_verify N family p m sig ctx ph pk ⦃ b =>
+#               b =
+#                 Spec.PreHash.hashSlhVerify (prehash.digest.familyParams family p) (bytes ↑m) (bytes ↑sig) (bytes ↑ctx)
+#                   (prehash.digest.preHashS ph) (bytes ↑pk) ⦄
+# Axioms of all 14 theorems: propext, Classical.choice, Quot.sound.
 #
 # extracted      a file Aeneas wrote from the Rust; the check compares it with a fresh translation
 # shared         a definition of the whole-crate translation made for another build, used here
@@ -28,12 +42,24 @@ extracted Chainwide.Types
 extracted Chainwrite.Funs
 extracted Chainwrite.Types
 extracted Chainx86.Funs
+extracted Kavx.Funs
+extracted Kavxperm.Funs
+extracted Kdiag.Funs
+extracted Kdiag.Types
+extracted Keccakscalar.Funs
+extracted Kgridbulk.Funs
+extracted Kgridbulk.Types
+extracted Kxdispatch.Funs
+extracted Kxouter.Funs
+extracted Kxouter.Types
 extracted Parent512.Funs
 extracted Parent512.Types
 extracted Parentblock.Funs
 extracted Parentblock.Types
 extracted Parentx86.Funs
 extracted Platform.Funs
+extracted Prehashdigest.Funs
+extracted Prehashdigest.Types
 extracted Rcavx.Funs
 extracted Rcdispatch.Funs
 extracted Rcni.Funs
@@ -69,7 +95,19 @@ extracted Wotsx86.Types
 extracted X86remainder.Funs
 extracted X86stream.Funs
 shared Slhdsa.Funs slhdsa.address.Adrs.compress
+shared Slhdsa.Funs slhdsa.address.Adrs.full
+shared Slhdsa.Funs slhdsa.address.Adrs.new
+shared Slhdsa.Funs slhdsa.address.Adrs.with_keypair
+shared Slhdsa.Funs slhdsa.address.Adrs.with_layer
+shared Slhdsa.Funs slhdsa.address.Adrs.with_tree
+shared Slhdsa.Funs slhdsa.address.Adrs.with_type
+shared Slhdsa.Funs slhdsa.address.Adrs.with_word2
 shared Slhdsa.Funs slhdsa.address.Adrs.with_word3
+shared Slhdsa.Funs slhdsa.address.FORS_ROOTS
+shared Slhdsa.Funs slhdsa.address.FORS_TREE
+shared Slhdsa.Funs slhdsa.address.TREE
+shared Slhdsa.Funs slhdsa.address.WOTS_HASH
+shared Slhdsa.Funs slhdsa.address.WOTS_PK
 shared Slhdsa.Funs slhdsa.hash.mgf1_sha256
 shared Slhdsa.Funs slhdsa.hash.mgf1_sha256_loop
 shared Slhdsa.Funs slhdsa.hash.mgf1_sha256_loop.body
@@ -77,10 +115,58 @@ shared Slhdsa.Funs slhdsa.hash.mgf1_sha512
 shared Slhdsa.Funs slhdsa.hash.mgf1_sha512_loop
 shared Slhdsa.Funs slhdsa.hash.mgf1_sha512_loop.body
 shared Slhdsa.Funs slhdsa.hash.short_block
+shared Slhdsa.Funs slhdsa.params.LEN2
+shared Slhdsa.Funs slhdsa.params.LG_W
+shared Slhdsa.Funs slhdsa.params.Params.fors_sig_bytes
+shared Slhdsa.Funs slhdsa.params.Params.leaf_bytes
+shared Slhdsa.Funs slhdsa.params.Params.len
+shared Slhdsa.Funs slhdsa.params.Params.md_bytes
+shared Slhdsa.Funs slhdsa.params.Params.sig_bytes
+shared Slhdsa.Funs slhdsa.params.Params.tree_bits
+shared Slhdsa.Funs slhdsa.params.Params.tree_bytes
+shared Slhdsa.Funs slhdsa.params.Params.xmss_sig_bytes
+shared Slhdsa.Funs slhdsa.params.W
 shared Slhdsa.Funs slhdsa.sha256.H0
 shared Slhdsa.Funs slhdsa.sha256.sha256
 shared Slhdsa.Funs slhdsa.sha512.H0
 shared Slhdsa.Funs slhdsa.sha512.sha512
+shared Slhdsa.Funs slhdsa.shake.fors.fors_pk_from_sig_loop
+shared Slhdsa.Funs slhdsa.shake.fors.fors_pk_from_sig_loop.body
+shared Slhdsa.Funs slhdsa.shake.hash.digest
+shared Slhdsa.Funs slhdsa.shake.hash.h_msg
+shared Slhdsa.Funs slhdsa.shake.hash.seed_ctx
+shared Slhdsa.Funs slhdsa.shake.hash.start
+shared Slhdsa.Funs slhdsa.shake.hash.thash
+shared Slhdsa.Funs slhdsa.shake.hash.thash_pair
+shared Slhdsa.Funs slhdsa.shake.ht.ht_verify
+shared Slhdsa.Funs slhdsa.shake.ht.ht_verify_loop
+shared Slhdsa.Funs slhdsa.shake.ht.ht_verify_loop.body
+shared Slhdsa.Funs slhdsa.shake.slh.digest_leaf
+shared Slhdsa.Funs slhdsa.shake.slh.digest_tree
+shared Slhdsa.Funs slhdsa.shake.slh.slh_verify_internal
+shared Slhdsa.Funs slhdsa.shake.wots.chain
+shared Slhdsa.Funs slhdsa.shake.wots.chain_loop
+shared Slhdsa.Funs slhdsa.shake.wots.chain_loop.body
+shared Slhdsa.Funs slhdsa.shake.wots.wots_pk_from_sig_loop
+shared Slhdsa.Funs slhdsa.shake.wots.wots_pk_from_sig_loop.body
+shared Slhdsa.Funs slhdsa.shake.xmss.climb
+shared Slhdsa.Funs slhdsa.shake.xmss.climb_loop
+shared Slhdsa.Funs slhdsa.shake.xmss.climb_loop.body
+shared Slhdsa.Funs slhdsa.shake.xmss.hash2
+shared Slhdsa.Funs slhdsa.shake.xmss.xmss_pk_from_sig
+shared Slhdsa.Funs slhdsa.shake256.shake256
+shared Slhdsa.Funs slhdsa.util.base_2b
+shared Slhdsa.Funs slhdsa.util.base_2b_loop0
+shared Slhdsa.Funs slhdsa.util.base_2b_loop0.body
+shared Slhdsa.Funs slhdsa.util.base_2b_loop0_loop0
+shared Slhdsa.Funs slhdsa.util.base_2b_loop0_loop0.body
+shared Slhdsa.Funs slhdsa.util.block
+shared Slhdsa.Funs slhdsa.util.to_int
+shared Slhdsa.Funs slhdsa.util.to_int_loop
+shared Slhdsa.Funs slhdsa.util.to_int_loop.body
+shared Slhdsa.Funs slhdsa.wots.wots_digits
+shared Slhdsa.Funs slhdsa.wots.wots_digits_loop
+shared Slhdsa.Funs slhdsa.wots.wots_digits_loop.body
 shared Slhdsa.Types slhdsa.address.Adrs
 shared Slhdsa.Types slhdsa.hash.Seed
 shared Slhdsa.Types slhdsa.params.Params
@@ -109,6 +195,11 @@ model Gather512.FunsExternal GatherRust.core.ptr.const_ptr.RawPtrConstT.add
 model Gather512.FunsExternal GatherRust.core.ptr.const_ptr.RawPtrConstT.cast
 model Gather512.FunsExternal GatherRust.core.slice.Slice.as_ptr
 model Gather512.FunsExternal GatherRust.sha256.x86.avx512_available
+model Kavxperm.FunsExternal KavxpermRust.instCastArray__m512iOfNatOfNatNatMatrix_kavxperm
+model Kavxperm.FunsExternal KavxpermRust.instCastMatrixOfNatOfNatNatArray__m512i_kavxperm
+model Kdiag.FunsExternal KdiagRust.core.intrinsics.transmute
+model Kgridbulk.FunsExternal KgridbulkRust.instMemoryElementU64_kgridbulk
+model Kgridbulk.FunsExternal KgridbulkRust.shake256.stream_x86.write_row
 model Parent512.FunsExternal Array.Insts.CoreIterTraitsCollectIntoIteratorTIntoIter.into_iter
 model Parent512.FunsExternal LaneRepr
 model Parent512.FunsExternal core.array.Array.map
@@ -121,6 +212,8 @@ model Platform.FunsExternal slhdsa.X86.ofWords64
 model Platform.FunsExternal slhdsa.X86.selectWord
 model Platform.FunsExternal slhdsa.X86.ternary
 model Platform.FunsExternal slhdsa.X86.word64
+model Prehashdigest.FunsExternal PrehashDigestRust.toSlhParams
+model Prehashdigest.FunsExternal X86Prehash.PrehashDigestRust.shake.slh.slh_verify_internal
 model Rcavx.FunsExternal RcAvxRust.align
 model Rcavx.FunsExternal RcAvxRust.cast
 model Rcavx.FunsExternal RcAvxRust.constantsAt
@@ -193,11 +286,153 @@ support Chainavx2.Chunks ChainAvx2Rust.core.slice.Slice.as_chunks_mut
 support Chainavx2.Chunks ChainAvx2Rust.fullChunks
 support Chainavx2.Chunks ChainAvx2Rust.joinChunks
 support Chainavx2.Chunks ChainAvx2Rust.remainder
+support Keccakasm.Registers slhdsa.KeccakRegisters.Cast
+support Keccakasm.Registers slhdsa.KeccakRegisters.Matrix
+support Keccakasm.Registers slhdsa.KeccakRegisters.Regs
+support Keccakasm.Registers slhdsa.KeccakRegisters.pack
+support Keccakasm.Registers slhdsa.KeccakRegisters.transmute
+support Keccakasm.Registers slhdsa.KeccakRegisters.unpack
+support Kxdispatch.Proof slhdsa.Kxdispatch.machine
 support Parentdriver.Model slhdsa.PlatformParent.Driver.blockAddress
 support Parentdriver.Model slhdsa.PlatformParent.Driver.makeBlock
 support Rcni.Memory RcNiRust.Memory.readState
 support Rcni.Memory RcNiRust.Memory.shuffled
 support Rcni.Memory RcNiRust.Memory.store
+support Shakebatch.Available slhdsa.ShakeBatch.shake.batch.available
+support Shakebatch.Program slhdsa.ShakeBatch.Machine
+support Shakebatch.Program slhdsa.ShakeBatch.Matrix
+support Shakebatch.Program slhdsa.ShakeBatch.shake.batch.header
+support Shakebatch.Program slhdsa.ShakeBatch.shake.batch.header_loop0
+support Shakebatch.Program slhdsa.ShakeBatch.shake.batch.header_loop0.body
+support Shakebatch.Program slhdsa.ShakeBatch.shake.batch.header_loop1
+support Shakebatch.Program slhdsa.ShakeBatch.shake.batch.header_loop1.body
+support Shakebatch.Program slhdsa.ShakeBatch.shake.batch.header_loop1_loop0
+support Shakebatch.Program slhdsa.ShakeBatch.shake.batch.header_loop1_loop0.body
+support Shakebatch.Program slhdsa.ShakeBatch.shake.batch.header_loop2
+support Shakebatch.Program slhdsa.ShakeBatch.shake.batch.header_loop2.body
+support Shakebatch.Program slhdsa.ShakeBatch.shake.batch.pair
+support Shakebatch.Program slhdsa.ShakeBatch.shake.batch.put
+support Shakebatch.Program slhdsa.ShakeBatch.shake.batch.put_loop0
+support Shakebatch.Program slhdsa.ShakeBatch.shake.batch.put_loop0.body
+support Shakebatch.Program slhdsa.ShakeBatch.shake.batch.put_loop0_loop0
+support Shakebatch.Program slhdsa.ShakeBatch.shake.batch.put_loop0_loop0.body
+support Shakebatch.Program slhdsa.ShakeBatch.shake.batch.read
+support Shakebatch.Program slhdsa.ShakeBatch.shake.batch.read_loop0
+support Shakebatch.Program slhdsa.ShakeBatch.shake.batch.read_loop0.body
+support Shakebatch.Program slhdsa.ShakeBatch.shake.batch.read_loop0_loop0
+support Shakebatch.Program slhdsa.ShakeBatch.shake.batch.read_loop0_loop0.body
+support Shakebatch.Program slhdsa.ShakeBatch.shake.batch.short
+support Shakebatch.Program slhdsa.ShakeBatch.shake.batch.word
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.Stream
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure.Insts.CoreOpsFunctionFnMutTupleUsizeUsize
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure.Insts.CoreOpsFunctionFnMutTupleUsizeUsize.call_mut
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeUsize
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeUsize.call_once
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_1
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_1.Insts.CoreOpsFunctionFnMutTupleUsizeU32
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_1.Insts.CoreOpsFunctionFnMutTupleUsizeU32.call_mut
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_1.Insts.CoreOpsFunctionFnOnceTupleUsizeU32
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_1.Insts.CoreOpsFunctionFnOnceTupleUsizeU32.call_once
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_2
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_2.Insts.CoreOpsFunctionFnMutTupleUsizeArrayU8N
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_2.Insts.CoreOpsFunctionFnMutTupleUsizeArrayU8N.call_mut
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_2.Insts.CoreOpsFunctionFnOnceTupleUsizeArrayU8N
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_2.Insts.CoreOpsFunctionFnOnceTupleUsizeArrayU8N.call_once
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_3
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_3.Insts.CoreOpsFunctionFnMutTupleU32Adrs
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_3.Insts.CoreOpsFunctionFnMutTupleU32Adrs.call_mut
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_3.Insts.CoreOpsFunctionFnOnceTupleU32Adrs
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_3.Insts.CoreOpsFunctionFnOnceTupleU32Adrs.call_once
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_4
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_4.Insts.CoreOpsFunctionFnMutTupleUsizeArrayU8N
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_4.Insts.CoreOpsFunctionFnMutTupleUsizeArrayU8N.call_mut
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_4.Insts.CoreOpsFunctionFnOnceTupleUsizeArrayU8N
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_4.Insts.CoreOpsFunctionFnOnceTupleUsizeArrayU8N.call_once
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_5
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_5.Insts.CoreOpsFunctionFnMutTupleUsizeArrayU8N
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_5.Insts.CoreOpsFunctionFnMutTupleUsizeArrayU8N.call_mut
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_5.Insts.CoreOpsFunctionFnOnceTupleUsizeArrayU8N
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_5.Insts.CoreOpsFunctionFnOnceTupleUsizeArrayU8N.call_once
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_6
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_6.Insts.CoreOpsFunctionFnMutTupleUsizeArrayU8N
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_6.Insts.CoreOpsFunctionFnMutTupleUsizeArrayU8N.call_mut
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_6.Insts.CoreOpsFunctionFnOnceTupleUsizeArrayU8N
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_6.Insts.CoreOpsFunctionFnOnceTupleUsizeArrayU8N.call_once
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_7
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_7.Insts.CoreOpsFunctionFnMutTupleU32U32
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_7.Insts.CoreOpsFunctionFnMutTupleU32U32.call_mut
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_7.Insts.CoreOpsFunctionFnOnceTupleU32U32
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_7.Insts.CoreOpsFunctionFnOnceTupleU32U32.call_once
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_8
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_8.Insts.CoreOpsFunctionFnMutTupleU32Adrs
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_8.Insts.CoreOpsFunctionFnMutTupleU32Adrs.call_mut
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_8.Insts.CoreOpsFunctionFnOnceTupleU32Adrs
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover.closure_8.Insts.CoreOpsFunctionFnOnceTupleU32Adrs.call_once
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover_loop0
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover_loop0.body
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover_loop0_loop0
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover_loop0_loop0.body
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover_loop0_loop1
+support Shakebatch.RecoverProgram slhdsa.ShakeBatch.shake.fors_batch.recover_loop0_loop1.body
+support Shakebatch.WotsChainProgram slhdsa.ShakeBatch.core.num.U32.swap_bytes
+support Shakebatch.WotsChainProgram slhdsa.ShakeBatch.shake.batch.chains
+support Shakebatch.WotsChainProgram slhdsa.ShakeBatch.shake.batch.chains.closure
+support Shakebatch.WotsChainProgram slhdsa.ShakeBatch.shake.batch.chains.closure.Insts.CoreOpsFunctionFnMutTupleUsizeAdrs
+support Shakebatch.WotsChainProgram slhdsa.ShakeBatch.shake.batch.chains.closure.Insts.CoreOpsFunctionFnMutTupleUsizeAdrs.call_mut
+support Shakebatch.WotsChainProgram slhdsa.ShakeBatch.shake.batch.chains.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeAdrs
+support Shakebatch.WotsChainProgram slhdsa.ShakeBatch.shake.batch.chains.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeAdrs.call_once
+support Shakebatch.WotsChainProgram slhdsa.ShakeBatch.shake.batch.chains_loop0
+support Shakebatch.WotsChainProgram slhdsa.ShakeBatch.shake.batch.chains_loop0.body
+support Shakebatch.WotsChainProgram slhdsa.ShakeBatch.shake.batch.chains_loop0_loop0
+support Shakebatch.WotsChainProgram slhdsa.ShakeBatch.shake.batch.chains_loop0_loop0.body
+support Shakebatch.WotsChainProgram slhdsa.ShakeBatch.shake.batch.chains_loop0_loop1
+support Shakebatch.WotsChainProgram slhdsa.ShakeBatch.shake.batch.chains_loop0_loop1.body
+support Shakebatch.WotsChainProgram slhdsa.ShakeBatch.shake.batch.chains_loop0_loop1_loop0
+support Shakebatch.WotsChainProgram slhdsa.ShakeBatch.shake.batch.chains_loop0_loop1_loop0.body
+support Shakebatch.WotsChainProgram slhdsa.ShakeBatch.shake.batch.chains_loop1
+support Shakebatch.WotsChainProgram slhdsa.ShakeBatch.shake.batch.chains_loop1.body
+support Shakebatch.WotsChainProgram slhdsa.ShakeBatch.shake.batch.chains_loop1_loop0
+support Shakebatch.WotsChainProgram slhdsa.ShakeBatch.shake.batch.chains_loop1_loop0.body
+support Shakebatch.WotsChunks slhdsa.ShakeBatch.core.slice.Slice.chunks
+support Shakebatch.WotsChunks slhdsa.ShakeBatch.core.slice.iter.Chunks
+support Shakebatch.WotsChunks slhdsa.ShakeBatch.core.slice.iter.Chunks.Insts.CoreIterTraitsIteratorIteratorSharedASlice.next
+support Shakebatch.WotsOrderProgram slhdsa.ShakeBatch.shake.batch.chain_order
+support Shakebatch.WotsOrderProgram slhdsa.ShakeBatch.shake.batch.chain_order_loop0
+support Shakebatch.WotsOrderProgram slhdsa.ShakeBatch.shake.batch.chain_order_loop0.body
+support Shakebatch.WotsOrderProgram slhdsa.ShakeBatch.shake.batch.chain_order_loop1
+support Shakebatch.WotsOrderProgram slhdsa.ShakeBatch.shake.batch.chain_order_loop1.body
+support Shakebatch.WotsOrderProgram slhdsa.ShakeBatch.shake.batch.chain_order_loop2
+support Shakebatch.WotsOrderProgram slhdsa.ShakeBatch.shake.batch.chain_order_loop2.body
+support Shakebatch.WotsSignProgram slhdsa.ShakeBatch.shake.batch.recover
+support Shakebatch.WotsSignProgram slhdsa.ShakeBatch.shake.batch.recover.closure
+support Shakebatch.WotsSignProgram slhdsa.ShakeBatch.shake.batch.recover.closure.Insts.CoreOpsFunctionFnMutTupleUsizeUsize
+support Shakebatch.WotsSignProgram slhdsa.ShakeBatch.shake.batch.recover.closure.Insts.CoreOpsFunctionFnMutTupleUsizeUsize.call_mut
+support Shakebatch.WotsSignProgram slhdsa.ShakeBatch.shake.batch.recover.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeUsize
+support Shakebatch.WotsSignProgram slhdsa.ShakeBatch.shake.batch.recover.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeUsize.call_once
+support Shakebatch.WotsSignProgram slhdsa.ShakeBatch.shake.batch.recover.closure_1
+support Shakebatch.WotsSignProgram slhdsa.ShakeBatch.shake.batch.recover.closure_1.Insts.CoreOpsFunctionFnMutTupleUsizeArrayU8N
+support Shakebatch.WotsSignProgram slhdsa.ShakeBatch.shake.batch.recover.closure_1.Insts.CoreOpsFunctionFnMutTupleUsizeArrayU8N.call_mut
+support Shakebatch.WotsSignProgram slhdsa.ShakeBatch.shake.batch.recover.closure_1.Insts.CoreOpsFunctionFnOnceTupleUsizeArrayU8N
+support Shakebatch.WotsSignProgram slhdsa.ShakeBatch.shake.batch.recover.closure_1.Insts.CoreOpsFunctionFnOnceTupleUsizeArrayU8N.call_once
+support Shakebatch.WotsSignProgram slhdsa.ShakeBatch.shake.batch.recover.closure_2
+support Shakebatch.WotsSignProgram slhdsa.ShakeBatch.shake.batch.recover.closure_2.Insts.CoreOpsFunctionFnMutTupleUsizeU32
+support Shakebatch.WotsSignProgram slhdsa.ShakeBatch.shake.batch.recover.closure_2.Insts.CoreOpsFunctionFnMutTupleUsizeU32.call_mut
+support Shakebatch.WotsSignProgram slhdsa.ShakeBatch.shake.batch.recover.closure_2.Insts.CoreOpsFunctionFnOnceTupleUsizeU32
+support Shakebatch.WotsSignProgram slhdsa.ShakeBatch.shake.batch.recover.closure_2.Insts.CoreOpsFunctionFnOnceTupleUsizeU32.call_once
+support Shakebatch.WotsSignProgram slhdsa.ShakeBatch.shake.batch.recover_loop0
+support Shakebatch.WotsSignProgram slhdsa.ShakeBatch.shake.batch.recover_loop0.body
+support Shakebatch.WotsSignProgram slhdsa.ShakeBatch.shake.batch.recover_loop0_loop0
+support Shakebatch.WotsSignProgram slhdsa.ShakeBatch.shake.batch.recover_loop0_loop0.body
+support Shakebatch.WotsSignProgram slhdsa.ShakeBatch.shake.batch.recover_loop1
+support Shakebatch.WotsSignProgram slhdsa.ShakeBatch.shake.batch.recover_loop1.body
+support Shakebatch.X86Feature slhdsa.ShakeBatch.X86.available
+support Shakebatch.X86Fors slhdsa.ShakeBatch.X86.recover
+support Shakebatch.X86Stream ShakeForestX86.slhdsa.ShakeBatch.scalarStream
+support Shakebatch.X86Stream ShakeForestX86.slhdsa.ShakeBatch.shake.fors.fors_pk_from_sig
+support Shakebatch.X86Stream ShakeForestX86.slhdsa.ShakeBatch.shake.wots.wots_pk_from_sig
+support Shakebatch.X86Wots slhdsa.ShakeBatch.X86.wots_pk_from_sig
 support X86platform.Hypertree slhdsa.X86.Platform.recover
 opaque ChainWideRust.shaNiAvailable
 opaque ChainX86Rust.avx2Available
@@ -212,7 +447,12 @@ opaque X86StreamRust.avx512bw
 opaque X86StreamRust.avx512f
 opaque X86StreamRust.avx512vl
 opaque X86StreamRust.bmi2
+specification Prehash.Digest
+specification Shakebatch.MessageLength
 specification Slhdsa.Proofs.Basic
+specification Slhdsa.Proofs.ShakeHash
+specification Slhdsa.Proofs.Wots
+specification Spec.PreHash
 specification Spec.Sha256
 specification Spec.Sha512
 specification Spec.Shake256

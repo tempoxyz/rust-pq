@@ -4,7 +4,7 @@ version = "0.2.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 publish = false
-description = "SLH-DSA (FIPS 205) signature verification for the six SHA-2 parameter sets, and nothing else: the functions of `../rust` whose compiled Rust is checked against the Lean proofs by `scripts/check-verify.sh`"
+description = "SLH-DSA (FIPS 205) signature verification (pure and HashSLH-DSA prehash) for all twelve parameter sets, checked against Lean proofs by scripts/check-verify.sh"
 
 # Standalone: not a member of any workspace, own target directory.
 [workspace]

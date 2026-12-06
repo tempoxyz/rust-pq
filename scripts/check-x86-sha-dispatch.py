@@ -48,6 +48,7 @@ def forced_proof(scratch, source, forced):
                     'set_option maxRecDepth 65536', 'set_option maxHeartbeats 0',
                     'namespace FreshRemainder', 'open X86RemainderRust', source['X86remainder'],
                     'end FreshRemainder', 'namespace FreshStream', 'open X86StreamRust',
+                    'abbrev core.slice.Slice.as_chunks {T : Type u} := @ArmStreamRust.core.slice.Slice.as_chunks T',
                     *[f'abbrev sha{n}.stream.remainder := FreshRemainder.sha{n}.stream.remainder' for n in (256,512)],
                     source['X86stream']]
     for n in forced:

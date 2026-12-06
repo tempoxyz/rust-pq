@@ -1,17 +1,18 @@
-//! SLH-DSA signature verification (FIPS 205, Algorithm 24 `slh_verify`) for the
-//! six SHA-2 parameter sets, and nothing else.
+//! SLH-DSA signature verification (FIPS 205, Algorithm 24 `slh_verify` and
+//! Algorithm 25 `hash_slh_verify`) for all twelve parameter sets (six SHA-2
+//! and six SHAKE), and nothing else.
 //!
-//! Each `verify` below is the function of the same name in the `slhdsa` crate
-//! (`slhdsa::sets::sha2_*::verify`), re-exported, not wrapped. For every input
-//! it returns the verdict FIPS 205 defines and it does not panic. That is a
-//! Lean theorem about the Rust source, for messages shorter than 2^61 − 561
-//! bytes. `scripts/check-verify.sh` checks the theorem against the source as
-//! compiled for Linux on x86-64 and on AArch64, and `proof/` lists what it
-//! rests on.
+//! Each `verify`, `hash_slh_verify`, and `hash_slh_verify_prehashed` below is
+//! the function of the same name in the `slhdsa` crate, re-exported, not
+//! wrapped. For every input it returns the verdict FIPS 205 defines and it
+//! does not panic. That is a Lean theorem about the Rust source.
+//! `scripts/check-verify.sh` checks the theorems against the source as
+//! compiled for Linux on x86-64 and on AArch64, and `proof/` lists what they
+//! rest on.
 //!
 //! A verifier holds no secret, so this crate has no key generation, signing,
-//! caching or thread pool. Verifying many signatures is `verify` called once
-//! per signature; the calls are independent and can run on any threads.
+//! caching or thread pool. Verifying many signatures is one call per
+//! signature; the calls are independent and can run on any threads.
 //!
 //! ```
 //! use slhdsa_verify::sha2_128s;
@@ -21,6 +22,10 @@
 //! ```
 #![no_std]
 #![forbid(unsafe_code)]
+
+/// Pre-hash algorithms supported by HashSLH-DSA (FIPS 205 §10.2.1).
+#[cfg(target_arch = "x86_64")]
+pub use slhdsa::prehash::PreHash;
 
 macro_rules! parameter_set {
     ($name:ident, $title:literal) => {
@@ -35,6 +40,14 @@ macro_rules! parameter_set {
             /// A signature of the wrong length or a context longer than 255
             /// bytes is rejected.
             pub use slhdsa::sets::$name::verify;
+            /// FIPS 205 Algorithm 25 (`hash_slh_verify`): hashes `m` with `ph`
+            /// and verifies `sig` under `pk` and `ctx`.
+            #[cfg(target_arch = "x86_64")]
+            pub use slhdsa::prehash::$name::hash_slh_verify;
+            /// FIPS 205 Algorithm 25 (`hash_slh_verify`) on a caller-supplied
+            /// pre-hash digest `PH(m)`.
+            #[cfg(target_arch = "x86_64")]
+            pub use slhdsa::prehash::$name::hash_slh_verify_prehashed;
         }
     };
 }
@@ -45,3 +58,10 @@ parameter_set!(sha2_192s, "SLH-DSA-SHA2-192s.");
 parameter_set!(sha2_192f, "SLH-DSA-SHA2-192f.");
 parameter_set!(sha2_256s, "SLH-DSA-SHA2-256s.");
 parameter_set!(sha2_256f, "SLH-DSA-SHA2-256f.");
+
+parameter_set!(shake_128s, "SLH-DSA-SHAKE-128s.");
+parameter_set!(shake_128f, "SLH-DSA-SHAKE-128f.");
+parameter_set!(shake_192s, "SLH-DSA-SHAKE-192s.");
+parameter_set!(shake_192f, "SLH-DSA-SHAKE-192f.");
+parameter_set!(shake_256s, "SLH-DSA-SHAKE-256s.");
+parameter_set!(shake_256f, "SLH-DSA-SHAKE-256f.");

@@ -25,10 +25,14 @@ use sha3::digest::{ExtendableOutput, Update};
 use sha3::Shake256;
 use upstream::signature::Keypair;
 
-fn pattern(len: usize) -> Vec<u8> {
+fn pattern_with_seed(len: usize, seed: u8) -> Vec<u8> {
     (0..len)
-        .map(|i| ((i.wrapping_mul(37)).wrapping_add(13)) as u8)
+        .map(|i| ((i.wrapping_mul(37)).wrapping_add(13)) as u8 ^ seed)
         .collect()
+}
+
+fn pattern(len: usize) -> Vec<u8> {
+    pattern_with_seed(len, 0)
 }
 
 fn ref_mgf1_sha256(seed: &[u8], len: usize) -> Vec<u8> {
@@ -207,6 +211,31 @@ fn shake256_absorb_and_squeeze_rate_boundaries() {
     }
 }
 
+/// Message lengths that hit block, padding, and 8-block continuation thresholds
+/// after accounting for a fixed `prefix` prepended to `M` before hashing.
+fn prefix_adjusted_msg_lens(block: usize, pad_thresh: usize, prefix: usize) -> Vec<usize> {
+    let mut lens = vec![0, 1];
+    let targets = [
+        pad_thresh,
+        block,
+        block + pad_thresh,
+        2 * block,
+        8 * block,
+        9 * block,
+    ];
+    for t in targets {
+        for delta in [-1isize, 0, 1] {
+            let eff = t.saturating_add_signed(delta);
+            if let Some(m) = eff.checked_sub(prefix) {
+                lens.push(m);
+            }
+        }
+    }
+    lens.sort_unstable();
+    lens.dedup();
+    lens
+}
+
 fn check_sha2_prf_and_h_msg<const N: usize>(p: &slhdsa::params::Params) {
     let sk_prf = [0x11u8; N];
     let opt_rand = [0x22u8; N];
@@ -214,14 +243,12 @@ fn check_sha2_prf_and_h_msg<const N: usize>(p: &slhdsa::params::Params) {
     let pk_seed = [0x44u8; N];
     let pk_root = [0x55u8; N];
 
-    let msg_lens = [
-        0, 1, 31, 32, 55, 56, 63, 64, 65, 111, 112, 127, 128, 129, 511, 512, 513, 1024, 1025,
-    ];
+    let (block, pad_thresh) = if N == 16 { (64, 55) } else { (128, 111) };
 
-    for mlen in msg_lens {
+    // FIPS 205 §11.2.1 / §11.2.2: PRF_msg = Trunc_n(HMAC-SHA{256,512}(SK.prf, opt_rand || M))
+    // Inner hash absorbs one key block plus `opt_rand` (prefix = N) before `M`.
+    for mlen in prefix_adjusted_msg_lens(block, pad_thresh, N) {
         let msg = pattern(mlen);
-
-        // FIPS 205 §11.2.1 / §11.2.2: PRF_msg = Trunc_n(HMAC-SHA{256,512}(SK.prf, opt_rand || M))
         let mut prf_in = Vec::with_capacity(N + mlen);
         prf_in.extend_from_slice(&opt_rand);
         prf_in.extend_from_slice(&msg);
@@ -239,8 +266,12 @@ fn check_sha2_prf_and_h_msg<const N: usize>(p: &slhdsa::params::Params) {
             want_prf,
             "prf_msg N={N} mlen={mlen}"
         );
+    }
 
-        // FIPS 205 §11.2.1 / §11.2.2: H_msg = MGF1-SHA{256,512}(R || PK.seed || SHA{256,512}(R || PK.seed || PK.root || M), m)
+    // FIPS 205 §11.2.1 / §11.2.2: H_msg = MGF1-SHA{256,512}(R || PK.seed || SHA{256,512}(R || PK.seed || PK.root || M), m)
+    // Inner hash absorbs `R || PK.seed || PK.root` (prefix = 3 * N) before `M`.
+    for mlen in prefix_adjusted_msg_lens(block, pad_thresh, 3 * N) {
+        let msg = pattern(mlen);
         let mut inner = Vec::with_capacity(3 * N + mlen);
         inner.extend_from_slice(&r);
         inner.extend_from_slice(&pk_seed);
@@ -298,14 +329,14 @@ fn pure_slh_dsa_context_and_message_boundaries_match_upstream() {
             let pairs: &[(usize, usize)] = &[
                 (0, 0),
                 (1, 56),
-                (64, 136),
+                (64, 16),
                 (255, 1025),
             ];
             let opt_rand = [seed.wrapping_add(7); N];
 
             for &(clen, mlen) in pairs {
-                let ctx = pattern(clen);
-                let msg = pattern(mlen);
+                let ctx = pattern_with_seed(clen, 0xA5);
+                let msg = pattern_with_seed(mlen, 0x3C);
                 let ours_sig = s::api::sign(&msg, &ctx, &ours_sk, &opt_rand).unwrap();
                 let theirs_sig = theirs
                     .try_sign_with_context(&msg, &ctx, Some(&opt_rand))

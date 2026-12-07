@@ -12,7 +12,6 @@ theorem wots_pk_from_sig_spec [Public.Dispatcher.Cpu] [Keygen.Features] {N : Usi
   exact slhdsa.wots_pk_from_sig_spec p hp sig m seed hs a fits
 
 open Lean Elab Command in
-set_option maxHeartbeats 0 in
 run_cmd liftTermElabM buildHypertree
 
 #print axioms xmss_pk_from_sig_spec

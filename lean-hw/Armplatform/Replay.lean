@@ -27,11 +27,23 @@ private partial def rebuild (extraModules : List Name) (destination : Name) (sou
   let info ← getConstInfo source
   let some body := info.value? true | return source
   let mut changed := false
-  for n in info.type.getUsedConstants ++ body.getUsedConstants do
-    if (← rebuild extraModules destination n names) != n then changed := true
-  unless changed do
-    names.modify (·.insert source source)
-    return source
+  match info with
+  | .thmInfo _ =>
+    -- Proof irrelevance boundary: if no constant in the theorem statement
+    -- changed, keep the existing theorem without traversing its proof body.
+    for n in info.type.getUsedConstants do
+      if (← rebuild extraModules destination n names) != n then changed := true
+    unless changed do
+      names.modify (·.insert source source)
+      return source
+    for n in body.getUsedConstants do
+      discard <| rebuild extraModules destination n names
+  | _ =>
+    for n in info.type.getUsedConstants ++ body.getUsedConstants do
+      if (← rebuild extraModules destination n names) != n then changed := true
+    unless changed do
+      names.modify (·.insert source source)
+      return source
   let target := destination ++ source
   let map ← names.get
   let type := substitute map info.type

@@ -45,45 +45,74 @@ open Aeneas Aeneas.Std
 
 namespace Ct
 
+/-- Extract the head constant of `lhs` from a hypothesis of shape `lhs = Result.ok _`. -/
+def okEqLhsHead? (ty : Expr) : Option Name :=
+  match ty.consumeMData.eq? with
+  | some (_, lhs, rhs) =>
+    if rhs.consumeMData.isAppOf ``Result.ok then
+      lhs.consumeMData.getAppFn.constName?
+    else none
+  | none => none
+
+/-- Add indexed forward facts for hypotheses `lhs = Result.ok _`, skipping facts already present
+in the local context. -/
+def addIndexedFacts (prefixName : Name) (lookup : Name → List Name) : TacticM Unit :=
+  withMainContext do
+    let lctx ← getLCtx
+    let mut seen : Std.HashSet Expr := {}
+    for ld in lctx do
+      if !ld.isImplementationDetail then
+        seen := seen.insert (← instantiateMVars ld.type)
+    let mut g ← getMainGoal
+    for ld in lctx do
+      if ld.isImplementationDetail then continue
+      let ldTy ← instantiateMVars ld.type
+      let some head := okEqLhsHead? ldTy | continue
+      let facts := lookup head
+      if facts.isEmpty then continue
+      for F in facts do
+        try
+          let e ← mkAppM F #[ld.toExpr]
+          let t ← instantiateMVars (← inferType e)
+          if seen.contains t then continue
+          seen := seen.insert t
+          let (_, g') ← (← g.assert (← mkFreshUserName prefixName) t e).intro1P
+          g := g'
+        catch _ => pure ()
+    replaceMainGoal [g]
+
+private def ctFactLookup : Name → List Name
+  | ``alloc.vec.Vec.push => [``Ct.Facts.push_ok]
+  | ``alloc.vec.Vec.extend_from_slice => [``Ct.Facts.extend_ok]
+  | ``core.slice.Slice.copy_from_slice => [``Ct.Facts.copy_ok]
+  | ``core.slice.index.Slice.index => [``Ct.Facts.range_ok]
+  | ``Slice.index_mut_usize => [``Ct.Facts.slice_index_mut_ok]
+  | ``core.array.Array.index_mut => [``Ct.Facts.array_range_index_mut_ok]
+  | ``core.array.Array.index => [``Ct.Facts.array_range_index_ok]
+  | ``core.slice.index.Slice.index_mut =>
+    [``Ct.Facts.slice_range_index_mut_len, ``Ct.Facts.slice_range_index_mut_back]
+  | ``HAdd.hAdd | ``UScalar.add => [``Ct.Arith.add_ok]
+  | ``HSub.hSub | ``UScalar.sub => [``Ct.Arith.sub_ok]
+  | ``HMul.hMul | ``UScalar.mul => [``Ct.Arith.mul_ok]
+  | _ => []
+
+private def ctGetFactLookup : Name → List Name
+  | ``core.slice.Slice.get =>
+    [``Ct.Facts.get_usize_ok, ``Ct.Facts.get_range_ok, ``Ct.Facts.get_range_from_ok]
+  | ``core.slice.Slice.get_mut =>
+    [``Ct.Facts.get_mut_range_ok, ``Ct.Facts.get_mut_usize_ok]
+  | ``core.option.Option.expect => [``Ct.Facts.option_expect_ok]
+  | ``core.option.Option.expect_mut => [``Ct.Facts.option_expect_mut_ok]
+  | _ => []
+
 /-- Forward facts: for every hypothesis `h : prim args = ok a` about a primitive with a known
 result length (or arithmetic result), add the fact. -/
-elab "ct_facts" : tactic => withMainContext do
-  let facts := [``Ct.Facts.push_ok, ``Ct.Facts.extend_ok, ``Ct.Facts.copy_ok,
-    ``Ct.Facts.range_ok, ``Ct.Facts.slice_index_mut_ok, ``Ct.Facts.array_range_index_mut_ok,
-    ``Ct.Facts.array_range_index_ok,
-    -- [six-set] mutable sub-slices of slices
-    ``Ct.Facts.slice_range_index_mut_len, ``Ct.Facts.slice_range_index_mut_back,
-    ``Ct.Arith.add_ok, ``Ct.Arith.sub_ok, ``Ct.Arith.mul_ok]
-  let mut g ← getMainGoal
-  for ld in ← getLCtx do
-    if ld.isImplementationDetail then continue
-    for F in facts do
-      try
-        let e ← mkAppM F #[ld.toExpr]
-        let t ← inferType e
-        let (_, g') ← (← g.assert (← mkFreshUserName `fact) t e).intro1P
-        g := g'
-      catch _ => pure ()
-  replaceMainGoal [g]
+elab "ct_facts" : tactic => addIndexedFacts `fact ctFactLookup
 
 /-- [api-hardening] The facts of `get` / `get_mut` results (whether `some`, lengths), added
 only where a `match` on an `Option` is stepped (kept out of `ct_facts`, which every side
 condition runs). -/
-elab "ct_facts_get" : tactic => withMainContext do
-  let facts := [``Ct.Facts.get_usize_ok, ``Ct.Facts.get_range_ok, ``Ct.Facts.get_range_from_ok,
-    ``Ct.Facts.get_mut_range_ok, ``Ct.Facts.get_mut_usize_ok,
-    ``Ct.Facts.option_expect_ok, ``Ct.Facts.option_expect_mut_ok]
-  let mut g ← getMainGoal
-  for ld in ← getLCtx do
-    if ld.isImplementationDetail then continue
-    for F in facts do
-      try
-        let e ← mkAppM F #[ld.toExpr]
-        let t ← inferType e
-        let (_, g') ← (← g.assert (← mkFreshUserName `fact) t e).intro1P
-        g := g'
-      catch _ => pure ()
-  replaceMainGoal [g]
+elab "ct_facts_get" : tactic => addIndexedFacts `fact ctGetFactLookup
 
 /-- Discharge a side condition (equality of public values, of traces, of tests). -/
 macro "ct_side" : tactic => `(tactic| first
@@ -128,19 +157,43 @@ def trySide (g : MVarId) : TacticM Bool := do
     s.restore; return false
   catch _ => s.restore; return false
 
+/-- Extract the head constant of the LHS computation in a `Rel lhs rhs R` lemma conclusion. -/
+private def relLhsHead? (ty : Expr) : Option Name :=
+  let rec peel (e : Expr) : Expr :=
+    match e with
+    | .forallE _ _ b _ => peel b
+    | .mdata _ b => peel b
+    | _ => e
+  let body := peel ty
+  if body.isAppOfArity ``Ct.Rel 5 then
+    (body.getAppArgs[2]!).consumeMData.getAppFn.constName?
+  else
+    none
+
 /-- Apply a `@[ct_rel]` lemma to the computation in head position: the first computation of a
 `bind` (rule `Rel.bind_of`; the continuation's variables are then introduced), or the whole
 computation (rule `Rel.mono`; the implication between postconditions is tried with `ct_side`
 and left as a goal otherwise). The lemma's hypotheses are tried with `ct_side`. -/
 elab "ct_call" : tactic => do
-  let lemmas ← Lean.labelled `ct_rel
   let g ← getMainGoal
   let ty ← whnfR (← instantiateMVars (← g.getType))
-  let isBind ← match_expr ty with
-    | Ct.Rel _ _ m _ _ => pure ((← whnfR m).isAppOfArity ``Ct.Leak.bind 4)
-    | _ => pure false
+  let some m0 := (match_expr ty with
+    | Ct.Rel _ _ m _ _ => some m
+    | _ => none) | throwError "ct_call: not a Rel goal"
+  let m ← whnfR m0
+  let isBind := m.isAppOfArity ``Ct.Leak.bind 4
+  let headExpr ← if isBind then whnfR (m.getAppArgs[2]!) else pure m
+  let targetHead? := headExpr.consumeMData.getAppFn.constName?
+  let lemmas ← Lean.labelled `ct_rel
+  let env ← getEnv
   let mut errs : Array MessageData := #[]
   for L in lemmas do
+    if let some targetHead := targetHead? then
+      if let some info := env.find? L then
+        if let some lemmaHead := relLhsHead? info.type then
+          if lemmaHead != targetHead then
+            unless (← isReducible lemmaHead) do
+              continue
     let s ← saveState
     try
       let rule := if isBind then ``Rel.bind_of else ``Rel.mono

@@ -56,6 +56,19 @@ macro_rules! pk_length_tests {
                 assert!(g::slh_verify_internal::<N>(&PARAMS, b"m", &f.internal, &f.pk));
             }
 
+            /// The exact boundary: one byte short, one byte long, empty and doubled.
+            #[test]
+            fn boundary_lengths_are_refused() {
+                let f = &*FIXTURE;
+                for len in [0, PK_BYTES - 1, PK_BYTES + 1, 2 * PK_BYTES] {
+                    let mut pk = f.pk.to_vec();
+                    pk.resize(len, 0);
+                    assert!(!g::slh_verify::<N>(&PARAMS, b"m", &f.short, b"ctx", &pk), "len {len}");
+                    assert!(!g::slh_verify::<N>(&PARAMS, &LONG, &f.long, b"ctx", &pk), "len {len}");
+                    assert!(!g::slh_verify_internal::<N>(&PARAMS, b"m", &f.internal, &pk), "len {len}");
+                }
+            }
+
             proptest! {
                 #![proptest_config(ProptestConfig::with_cases(24))]
 

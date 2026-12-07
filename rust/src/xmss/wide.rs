@@ -44,7 +44,9 @@ fn keys<const N: usize, const G: usize, const L: usize>(
         let mut messages = [[0u8; L]; G];
         let size = 22 + len * N;
         let block = if N == 16 { 64 } else { 128 };
-        for (i, m) in messages.iter_mut().enumerate() {
+        // Only the rows this group uses: an unused row's key-pair index can pass
+        // u32::MAX in the last subtree.
+        for (i, m) in messages.iter_mut().enumerate().take(keys.len()) {
             prepare_message(m, adrs, first + i as u32, size, block);
         }
         crate::sha256::x86::wots_endpoints(
@@ -74,4 +76,43 @@ fn prepare_message<const L: usize>(
     m[..22].copy_from_slice(&adrs.with_type(WOTS_PK).with_keypair(keypair).compress());
     m[size] = 0x80;
     m[L - 2..].copy_from_slice(&(((block + size) * 8) as u16).to_be_bytes());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::hash::seed_ctx;
+    use crate::wots::wots_pk_gen;
+
+    fn ref_node<const N: usize>(sk_seed: &[u8; N], i: u32, z: u32, seed: &Seed<N>, adrs: Adrs) -> [u8; N] {
+        if z == 0 {
+            wots_pk_gen::<N>(sk_seed, seed, adrs.with_type(WOTS_HASH).with_keypair(i))
+        } else {
+            let l = ref_node(sk_seed, 2 * i, z - 1, seed, adrs);
+            let r = ref_node(sk_seed, 2 * i + 1, z - 1, seed, adrs);
+            hash2::<N>(seed, &adrs.with_type(TREE).with_word2(z).with_word3(i), &l, &r)
+        }
+    }
+
+    fn check_last_subtree<const N: usize>() {
+        if !crate::sha256::x86::avx512_available() {
+            return;
+        }
+        let sk: [u8; N] = core::array::from_fn(|i| (i * 19 + 3) as u8);
+        let seed = seed_ctx(&core::array::from_fn(|i| (i * 7 + 11) as u8));
+        let adrs = Adrs::new().with_layer(2).with_tree(0x77);
+        for z in 2..=4u32 {
+            // The last subtree whose leaves are 32-bit indices: its group has unused rows
+            // past u32::MAX, which must not be computed (overflow checks are on in tests).
+            let i = (1u32 << (32 - z)) - 1;
+            assert_eq!(batch_root::<N>(&sk, i, z, &seed, adrs), ref_node(&sk, i, z, &seed, adrs), "N = {N}, z = {z}");
+        }
+    }
+
+    #[test]
+    fn wide_batch_root_last_subtree() {
+        check_last_subtree::<16>();
+        check_last_subtree::<24>();
+        check_last_subtree::<32>();
+    }
 }

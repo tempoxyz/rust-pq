@@ -363,7 +363,7 @@ fn pk_ok<const N: usize>(p: &Params, pk: &[u8]) -> bool {
 
 /// The generic functions: the hash family, the parameter set and `N` are separate
 /// arguments, and nothing checks that they belong together. Public with `hazmat`.
-mod generic {
+pub(crate) mod generic {
     use super::*;
     #[cfg(feature = "cache")]
     use crate::cache::TopTreeCache;
@@ -623,7 +623,7 @@ macro_rules! prehash_set {
             use alloc::vec::Vec;
             use super::PreHash;
             use crate::family::HashFamily;
-            #[cfg(feature = "cache")]
+            #[cfg(all(feature = "cache", feature = "hazmat"))]
             use crate::cache::TopTreeCache;
             use crate::$name::params::{N, PARAMS, PK_BYTES, SK_BYTES};
 
@@ -699,8 +699,9 @@ macro_rules! prehash_set {
                 super::hash_slh_verify_prehashed::<N>($family, &PARAMS, digest, sig, ctx, ph, pk)
             }
 
-            #[cfg(feature = "cache")]
-            /// Cached Algorithm 23 (`hash_slh_sign`), hedged.
+            #[cfg(all(feature = "cache", feature = "hazmat"))]
+            /// Cached Algorithm 23 (`hash_slh_sign`), hedged. Feature `hazmat`; otherwise
+            /// use `CachedSigner::hash_slh_sign` in [`crate::cache`].
             #[must_use]
             pub fn hash_slh_sign_cached(
                 m: &[u8],
@@ -716,7 +717,7 @@ macro_rules! prehash_set {
                 super::hash_slh_sign_cached::<N>(&PARAMS, m, ctx, ph, sk, addrnd, cache)
             }
 
-            #[cfg(feature = "cache")]
+            #[cfg(all(feature = "cache", feature = "hazmat"))]
             /// Cached Algorithm 23 (`hash_slh_sign`), deterministic.
             #[must_use]
             pub fn hash_slh_sign_deterministic_cached(
@@ -732,7 +733,7 @@ macro_rules! prehash_set {
                 super::hash_slh_sign_deterministic_cached::<N>(&PARAMS, m, ctx, ph, sk, cache)
             }
 
-            #[cfg(feature = "cache")]
+            #[cfg(all(feature = "cache", feature = "hazmat"))]
             /// Cached Algorithm 23 on a caller-supplied pre-hash digest, hedged.
             #[must_use]
             pub fn hash_slh_sign_prehashed_cached(
@@ -751,7 +752,7 @@ macro_rules! prehash_set {
                 )
             }
 
-            #[cfg(feature = "cache")]
+            #[cfg(all(feature = "cache", feature = "hazmat"))]
             /// Cached Algorithm 23 on a caller-supplied pre-hash digest, deterministic.
             #[must_use]
             pub fn hash_slh_sign_prehashed_deterministic_cached(

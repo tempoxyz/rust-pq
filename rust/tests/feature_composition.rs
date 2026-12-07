@@ -14,15 +14,14 @@
 #[test]
 fn cache_feature_standalone_matches_uncached_signing() {
     let seeds = [0x42u8; 48];
-    let mut sk = [0u8; 64];
-    let mut pk = [0u8; 32];
-    let cache = slhdsa::cache::sha2_128f::keygen_with_cache(&seeds, &mut sk, &mut pk).unwrap();
+    let (signer, vk) = slhdsa::cache::sha2_128f::CachedSigner::generate(&seeds).unwrap();
+    let (sk, _) = slhdsa::sha2_128f::SigningKey::generate(&seeds);
     let msg = b"standalone cache feature";
     let ctx = b"ctx";
-    let sig_cached = slhdsa::cache::sha2_128f::sign_deterministic_cached(msg, ctx, &sk, &cache).unwrap();
-    let sig_plain = slhdsa::sha2_128f::sign_deterministic(msg, ctx, &sk).unwrap();
+    let sig_cached = signer.sign_deterministic(msg, ctx).unwrap();
+    let sig_plain = sk.sign_deterministic(msg, ctx).unwrap();
     assert_eq!(sig_cached, sig_plain);
-    assert!(slhdsa::sha2_128f::verify(msg, &sig_cached, ctx, &pk));
+    assert!(vk.verify(msg, &sig_cached, ctx));
 }
 
 #[cfg(feature = "prehash")]

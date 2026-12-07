@@ -81,7 +81,7 @@ pub(crate) fn sha512_compress(state: &[u64; 8], data: &[u8], off: usize) -> [u64
         #[cfg(target_arch = "x86_64")]
         crate::sha512::stream::remainder(&mut out, core::slice::from_ref(block));
         #[cfg(not(target_arch = "x86_64"))]
-        sha2_platform::block_api::compress512(&mut out, core::slice::from_ref(block));
+        sha512_compress_aarch64(&mut out, core::slice::from_ref(block));
         out
     }
     #[cfg(not(any(all(target_arch = "x86_64", target_feature = "sse2"), all(target_arch = "aarch64", target_endian = "little", not(target_vendor = "apple")))))]
@@ -104,12 +104,28 @@ pub(crate) fn sha512_compress_blocks(state: &mut [u64; 8], blocks: &[[u8; 128]])
     }
     #[cfg(all(target_arch = "aarch64", target_endian = "little"))]
     {
-        sha2_platform::block_api::compress512(state, blocks);
+        sha512_compress_aarch64(state, blocks);
     }
     #[cfg(not(any(all(target_arch = "x86_64", target_feature = "sse2"), all(target_arch = "aarch64", target_endian = "little"))))]
     {
         for block in blocks {
             *state = sha512_compress(state, block, 0);
+        }
+    }
+}
+
+/// RustCrypto's AArch64 SHA-512 dispatcher accepts a CPU that reports SHA3
+/// without SHA512 and then runs SHA512H. Call it only when this crate's own
+/// check (Rust's `sha3` target feature, which covers FEAT_SHA512) passes;
+/// otherwise compress portably.
+#[cfg(all(target_arch = "aarch64", target_endian = "little"))]
+#[inline]
+fn sha512_compress_aarch64(state: &mut [u64; 8], blocks: &[[u8; 128]]) {
+    if crate::sha512::hw::arm::available() {
+        sha2_platform::block_api::compress512(state, blocks);
+    } else {
+        for block in blocks {
+            *state = crate::sha512::compress_portable(state, block, 0);
         }
     }
 }
@@ -123,7 +139,7 @@ pub(crate) fn sha512_compress_final(state: &mut [u64; 8], blocks: &[[u8; 128]]) 
     }
     #[cfg(all(target_arch = "aarch64", target_endian = "little"))]
     {
-        sha2_platform::block_api::compress512(state, blocks);
+        sha512_compress_aarch64(state, blocks);
     }
     #[cfg(not(any(all(target_arch = "x86_64", target_feature = "sse2"), all(target_arch = "aarch64", target_endian = "little"))))]
     {

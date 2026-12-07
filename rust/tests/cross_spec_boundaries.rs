@@ -26,8 +26,15 @@ use sha3::Shake256;
 use upstream::signature::Keypair;
 
 fn pattern_with_seed(len: usize, seed: u8) -> Vec<u8> {
+    let mut state = 0x9e37_79b9_7f4a_7c15u64 ^ u64::from(seed).wrapping_mul(0xbf58_476d_1ce4_e5b9);
     (0..len)
-        .map(|i| ((i.wrapping_mul(37)).wrapping_add(13)) as u8 ^ seed)
+        .map(|_| {
+            state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+            let mut z = state;
+            z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+            ((z ^ (z >> 31)) >> 56) as u8
+        })
         .collect()
 }
 
@@ -277,6 +284,17 @@ fn check_sha2_prf_and_h_msg<const N: usize>(p: &slhdsa::params::Params) {
         inner.extend_from_slice(&pk_seed);
         inner.extend_from_slice(&pk_root);
         inner.extend_from_slice(&msg);
+        if inner.len() >= 9 * block {
+            for a in 1..9 {
+                for b in (a + 1)..9 {
+                    assert_ne!(
+                        &inner[a * block..(a + 1) * block],
+                        &inner[b * block..(b + 1) * block],
+                        "continuation blocks {a} and {b} must be distinct"
+                    );
+                }
+            }
+        }
         let mut mgf_seed = Vec::with_capacity(2 * N + 64);
         mgf_seed.extend_from_slice(&r);
         mgf_seed.extend_from_slice(&pk_seed);

@@ -77,7 +77,7 @@ version="0.1.0"
 edition="2021"
 [dependencies]
 slh-dsa={path="peer"}
-slhdsa={path="ours"}
+slhdsa={path="ours", features=["hazmat"]}
 ''')
     shutil.copy2(ROOT/"bench/Cargo.lock", p/"Cargo.lock")
     (p/"src").mkdir()
@@ -94,7 +94,6 @@ pub fn observed_{name}(bytes: &[u8; {length}]) -> (&[u8], u64, u32, alloc::vec::
     let digits = util::base_2b::<<{ty} as fors::ForsParams>::K, <{ty} as fors::ForsParams>::A>(md);
     (md.as_slice(), tree, leaf, digits.to_vec())
 }}''')
-            slh = "slhdsa::shake::slh" if family == "shake" else "slhdsa::slh"
             harnesses.append(f'''
 #[kani::proof]
 #[kani::unwind(80)]
@@ -103,7 +102,7 @@ fn check_{name}() {{
     let p = &slhdsa::params::SHA2_{suffix.upper()};
     let (md, tree, leaf, digits) = slh_dsa::observed_{name}(&bytes);
     assert_eq!(md, &bytes[..p.md_bytes()]);
-    let indices = {slh}::observed_indices(p, &bytes);
+    let indices = slhdsa::slh::observed_indices(p, &bytes);
     assert_eq!((tree, leaf), indices);
     let ours = slhdsa::util::base_2b(&bytes[..p.md_bytes()], p.a(), p.k() as usize);
     assert_eq!(ours.len(), digits.len());

@@ -357,6 +357,9 @@ def allocations(init, signing):
 
 def geometry_sources(lib, params, sets):
     params = compact(params)
+    for field in ("n", "h", "d", "hp", "a", "k", "m"):
+        if body(params, f"fn{field}(&self)") != f"self.{field}":
+            raise ValueError(f"production parameter getter {field} changed")
     for formula, value in {
         "len": "2*self.n+LEN2",
         "xmss_sig_bytes": "(self.len()+self.hpasusize)*self.n",

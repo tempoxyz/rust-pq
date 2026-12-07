@@ -109,13 +109,28 @@ fn values_into<const N: usize>(vals: &mut [[u8; N]], blocks: &[[u8; 64]], cnt: u
 }
 
 /// Algorithm 15, `fors_node`: the node at height `z`, index `i`.
+///
+/// # Panics
+///
+/// Panics unless the node's leaves, and the index one past its last leaf, are
+/// 32-bit tree indices: `(i + 1) * 2^z <= 2^32 - 1`. Every node of a FIPS 205
+/// parameter set satisfies this.
 #[must_use]
 pub fn fors_node<const N: usize>(sk_seed: &[u8; N], i: u32, z: u32, seed: &Seed<N>, adrs: Adrs) -> [u8; N] {
+    assert!(
+        z < 32 && i < u32::MAX >> z,
+        "fors_node: leaf indices fit in u32"
+    );
+    fors_subtree::<N>(sk_seed, i, z, seed, adrs)
+}
+
+/// `fors_node` once its index has been checked.
+fn fors_subtree<const N: usize>(sk_seed: &[u8; N], i: u32, z: u32, seed: &Seed<N>, adrs: Adrs) -> [u8; N] {
     if z <= BATCH_HEIGHT {
         fors_batch::<N>(sk_seed, i, z, seed, adrs)
     } else {
-        let lnode = fors_node::<N>(sk_seed, 2 * i, z - 1, seed, adrs);
-        let rnode = fors_node::<N>(sk_seed, 2 * i + 1, z - 1, seed, adrs);
+        let lnode = fors_subtree::<N>(sk_seed, 2 * i, z - 1, seed, adrs);
+        let rnode = fors_subtree::<N>(sk_seed, 2 * i + 1, z - 1, seed, adrs);
         thash_pair::<N>(seed, &adrs.with_word2(z).with_word3(i), &lnode, &rnode)
     }
 }

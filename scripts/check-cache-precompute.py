@@ -7,7 +7,7 @@ import tempfile
 shared = runpy.run_path(str(Path(__file__).with_name("check-cache-construction.py")))
 facade, decls, lean = shared["facade"], shared["decls"], shared["lean"]
 entry = "crate::cache::TopTreeCache::precompute_layer_d2"
-cuts = (*shared["builders"], "crate::util::block")
+cuts = (*shared["builders"], "crate::util::block", "crate::cache::sha2_ops::first_leaf", "crate::cache::shake_ops::first_leaf")
 
 
 def linked(program):

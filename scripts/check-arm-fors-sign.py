@@ -38,14 +38,14 @@ def check(target, tmp):
                 source = parents
             else:
                 source = common
-        elif name.startswith(("fors.fors_batch","fors.fors_node","fors.fors_sign")):
+        elif name.startswith(("fors.fors_batch","fors.fors_subtree", "fors.fors_node","fors.fors_sign")):
             source = program
         else:
             source = common
         if flat(item) not in source:
             raise ValueError(f"{target}: unmatched declaration {name}")
         checked.add(name)
-    required = {"fors.fors_batch","fors.fors_node","fors.fors_sign","fors.fors_sign_loop0.body",
+    required = {"fors.fors_batch","fors.fors_subtree", "fors.fors_node","fors.fors_sign","fors.fors_sign_loop0.body",
                 "fors.fors_sign_loop0","fors.fors_sign_loop0_loop0","fors.fors_sign_loop0_loop0.body"}
     if not required <= checked:
         raise ValueError(f"missing production definitions {required-checked}")

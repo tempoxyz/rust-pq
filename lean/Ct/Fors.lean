@@ -204,14 +204,14 @@ set_option maxHeartbeats 600000 in
     | heads_tac
     | (ct_facts; simp_all; done)
 
-/-- `fors_node`, by strong induction on the height. -/
-@[ct_rel] theorem fors_node {N : Usize} (sk sk' : Array U8 N) (i z : U32)
+/-- `fors_subtree`, by strong induction on the height. -/
+@[ct_rel] theorem fors_subtree {N : Usize} (sk sk' : Array U8 N) (i z : U32)
     (seed seed' : slhdsa.hash.Seed N) (adrs : slhdsa.address.Adrs) :
-    Rel (fors.fors_node sk i z seed adrs) (fors.fors_node sk' i z seed' adrs)
+    Rel (fors.fors_subtree sk i z seed adrs) (fors.fors_subtree sk' i z seed' adrs)
       (fun _ _ => True) := by
   induction hz : z.val using Nat.strong_induction_on generalizing i z with
   | _ n ih =>
-    rw [fors.fors_node, fors.fors_node]
+    rw [fors.fors_subtree, fors.fors_subtree]
     ct_steps
     all_goals first
       | (simp only [Ct.Facts.erase_liftM] at *
@@ -219,6 +219,15 @@ set_option maxHeartbeats 600000 in
          refine ih _ ?_ _ _ rfl
          simp_all; omega)
       | (ct_facts; simp_all)
+
+/-- `fors_node`: the `assert!`s on the public `i`, `z`, then `fors_subtree`. -/
+@[ct_rel] theorem fors_node {N : Usize} (sk sk' : Array U8 N) (i z : U32)
+    (seed seed' : slhdsa.hash.Seed N) (adrs : slhdsa.address.Adrs) :
+    Rel (fors.fors_node sk i z seed adrs) (fors.fors_node sk' i z seed' adrs)
+      (fun _ _ => True) := by
+  unfold fors.fors_node
+  ct_steps
+  all_goals (ct_facts; simp_all)
 
 abbrev KBlocks := Array (Array U8 64#usize) 35#usize
 abbrev KVals (N : Usize) := Array (Array U8 N) 35#usize

@@ -6853,7 +6853,7 @@ def family.Shake.Insts.SlhdsaFamilyXmssNodeArrayU8NN (N : Std.Usize) :
 }
 
 /-- [slhdsa::shake::xmss::xmss_pk_from_sig]:
-    Source: 'src/shake/mod.rs', lines 91:4-100:5
+    Source: 'src/shake/mod.rs', lines 87:4-96:5
     Visibility: public -/
 def shake.xmss.xmss_pk_from_sig
   {N : Std.Usize} (p : params.Params) (idx : Std.U32) (sig : Slice Std.U8)
@@ -6873,7 +6873,7 @@ def family.Shake.Insts.SlhdsaFamilyXmssOpsArrayU8NN.xmss_pk_from_sig
   shake.xmss.xmss_pk_from_sig p idx sig m seed adrs
 
 /-- [slhdsa::shake::xmss::xmss_sign]:
-    Source: 'src/shake/mod.rs', lines 52:4-69:5
+    Source: 'src/shake/mod.rs', lines 52:4-65:5
     Visibility: public -/
 def shake.xmss.xmss_sign
   {N : Std.Usize} (p : params.Params) (m : Array Std.U8 N)
@@ -6905,7 +6905,7 @@ def family.Shake.Insts.SlhdsaFamilyXmssOpsArrayU8NN (N : Std.Usize) :
 }
 
 /-- [slhdsa::shake::ht::ht_verify]:
-    Source: 'src/shake/mod.rs', lines 133:4-143:5
+    Source: 'src/shake/mod.rs', lines 129:4-139:5
     Visibility: public -/
 def shake.ht.ht_verify
   {N : Std.Usize} (p : params.Params) (m : Array Std.U8 N) (sig : Slice Std.U8)
@@ -6927,7 +6927,7 @@ def family.Shake.Insts.SlhdsaFamilyHtOpsArrayU8NN.ht_verify
   shake.ht.ht_verify p m sig seed idx_tree idx_leaf pk_root
 
 /-- [slhdsa::shake::ht::ht_sign]:
-    Source: 'src/shake/mod.rs', lines 116:4-125:5
+    Source: 'src/shake/mod.rs', lines 112:4-121:5
     Visibility: public -/
 def shake.ht.ht_sign
   {N : Std.Usize} (p : params.Params) (m : Array Std.U8 N)
@@ -6959,7 +6959,7 @@ def family.Shake.Insts.SlhdsaFamilyHtOpsArrayU8NN (N : Std.Usize) :
 }
 
 /-- [slhdsa::shake::slh::slh_verify_internal]:
-    Source: 'src/shake/mod.rs', lines 178:4-180:5
+    Source: 'src/shake/mod.rs', lines 174:4-176:5
     Visibility: public -/
 def shake.slh.slh_verify_internal
   (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
@@ -6979,7 +6979,7 @@ def family.Shake.Insts.SlhdsaFamilySlhInternalOps.slh_verify_internal
   shake.slh.slh_verify_internal N p m sig pk
 
 /-- [slhdsa::shake::slh::slh_sign_internal]:
-    Source: 'src/shake/mod.rs', lines 172:4-174:5
+    Source: 'src/shake/mod.rs', lines 168:4-170:5
     Visibility: public -/
 def shake.slh.slh_sign_internal
   {N : Std.Usize} (p : params.Params) (m : Slice Std.U8) (sk : Slice Std.U8)
@@ -6999,7 +6999,7 @@ def family.Shake.Insts.SlhdsaFamilySlhInternalOps.slh_sign_internal
   shake.slh.slh_sign_internal p m sk addrnd
 
 /-- [slhdsa::shake::slh::slh_keygen_internal]:
-    Source: 'src/shake/mod.rs', lines 158:4-167:5
+    Source: 'src/shake/mod.rs', lines 154:4-163:5
     Visibility: public -/
 def shake.slh.slh_keygen_internal
   {N : Std.Usize} (p : params.Params) (sk_seed : Array Std.U8 N)
@@ -7035,7 +7035,7 @@ def family.Shake.Insts.SlhdsaFamilySlhInternalOps (N : Std.Usize) :
 }
 
 /-- [slhdsa::shake::slh::slh_verify]:
-    Source: 'src/shake/mod.rs', lines 190:4-192:5
+    Source: 'src/shake/mod.rs', lines 186:4-188:5
     Visibility: public -/
 def shake.slh.slh_verify
   (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
@@ -10750,7 +10750,7 @@ def sets.shake_128s.slh_verify_internal
   shake.slh.slh_verify_internal 16#usize sets.shake_128s.params.PARAMS m sig s
 
 /-- [slhdsa::shake::slh::slh_sign]:
-    Source: 'src/shake/mod.rs', lines 184:4-186:5
+    Source: 'src/shake/mod.rs', lines 180:4-182:5
     Visibility: public -/
 def shake.slh.slh_sign
   {N : Std.Usize} (p : params.Params) (m : Slice Std.U8) (ctx : Slice Std.U8)
@@ -10783,7 +10783,7 @@ def sets.shake_128s.slh_verify
   shake.slh.slh_verify 16#usize sets.shake_128s.params.PARAMS m sig ctx s
 
 /-- [slhdsa::shake::api::keygen]:
-    Source: 'src/shake/mod.rs', lines 206:4-214:5
+    Source: 'src/shake/mod.rs', lines 202:4-210:5
     Visibility: public -/
 def shake.api.keygen
   {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
@@ -10829,7 +10829,7 @@ nonrec def sets.shake_128s.api.public_key
   ok (to_slice_mut_back s2)
 
 /-- [slhdsa::shake::api::sign]:
-    Source: 'src/shake/mod.rs', lines 218:4-223:5
+    Source: 'src/shake/mod.rs', lines 214:4-219:5
     Visibility: public -/
 def shake.api.sign
   {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
@@ -10853,7 +10853,7 @@ def sets.shake_128s.api.sign
     sets.shake_128s.params.PARAMS m ctx s addrnd
 
 /-- [slhdsa::shake::api::sign_deterministic]:
-    Source: 'src/shake/mod.rs', lines 227:4-233:5
+    Source: 'src/shake/mod.rs', lines 223:4-229:5
     Visibility: public -/
 def shake.api.sign_deterministic
   {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
@@ -10877,7 +10877,7 @@ def sets.shake_128s.api.sign_deterministic
     sets.shake_128s.params.PARAMS m ctx s
 
 /-- [slhdsa::shake::api::verify]:
-    Source: 'src/shake/mod.rs', lines 237:4-242:5
+    Source: 'src/shake/mod.rs', lines 233:4-238:5
     Visibility: public -/
 def shake.api.verify
   {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
@@ -11007,7 +11007,7 @@ def sets.shake_128s.SigningKey.generate
   ok ({ bytes := a1 }, { bytes := pk1 })
 
 /-- [slhdsa::shake::adapter::signing_key_from_checked]:
-    Source: 'src/shake/mod.rs', lines 339:4-349:5
+    Source: 'src/shake/mod.rs', lines 335:4-345:5
     Visibility: public -/
 def shake.adapter.signing_key_from_checked
   {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
@@ -13923,7 +13923,7 @@ def shake.xmss.hash2
   shake.hash.thash_pair seed adrs left right
 
 /-- [slhdsa::shake::xmss::climb]:
-    Source: 'src/shake/mod.rs', lines 77:4-87:5
+    Source: 'src/shake/mod.rs', lines 73:4-83:5
     Visibility: public -/
 def shake.xmss.climb
   {N : Std.Usize} (node : Array Std.U8 N) (idx : Std.U32) (auth : Slice Std.U8)
@@ -13935,7 +13935,7 @@ def shake.xmss.climb
     auth first height seed adrs
 
 /-- [slhdsa::shake::adapter::sign_into]:
-    Source: 'src/shake/mod.rs', lines 256:4-268:5
+    Source: 'src/shake/mod.rs', lines 252:4-264:5
     Visibility: public -/
 def shake.adapter.sign_into
   {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
@@ -13948,7 +13948,7 @@ def shake.adapter.sign_into
     ctx sk addrnd sig
 
 /-- [slhdsa::shake::adapter::sign_internal_into]:
-    Source: 'src/shake/mod.rs', lines 273:4-284:5
+    Source: 'src/shake/mod.rs', lines 269:4-280:5
     Visibility: public -/
 def shake.adapter.sign_internal_into
   {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
@@ -13961,7 +13961,7 @@ def shake.adapter.sign_internal_into
     (family.Shake.Insts.SlhdsaFamilySlhInternalOps N) p m sk addrnd sig
 
 /-- [slhdsa::shake::adapter::verify_internal]:
-    Source: 'src/shake/mod.rs', lines 289:4-294:5
+    Source: 'src/shake/mod.rs', lines 285:4-290:5
     Visibility: public -/
 def shake.adapter.verify_internal
   {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
@@ -13973,7 +13973,7 @@ def shake.adapter.verify_internal
     N) p m sig pk
 
 /-- [slhdsa::shake::adapter::keygen_into]:
-    Source: 'src/shake/mod.rs', lines 299:4-304:5
+    Source: 'src/shake/mod.rs', lines 295:4-300:5
     Visibility: public -/
 def shake.adapter.keygen_into
   {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
@@ -13985,7 +13985,7 @@ def shake.adapter.keygen_into
     seeds sk pk
 
 /-- [slhdsa::shake::adapter::keygen_seeds]:
-    Source: 'src/shake/mod.rs', lines 309:4-321:5
+    Source: 'src/shake/mod.rs', lines 305:4-317:5
     Visibility: public -/
 def shake.adapter.keygen_seeds
   {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
@@ -13998,7 +13998,7 @@ def shake.adapter.keygen_seeds
     sk_seed sk_prf pk_seed sk pk
 
 /-- [slhdsa::shake::adapter::verify]:
-    Source: 'src/shake/mod.rs', lines 325:4-330:5
+    Source: 'src/shake/mod.rs', lines 321:4-326:5
     Visibility: public -/
 def shake.adapter.verify
   {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :

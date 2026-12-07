@@ -1,0 +1,15 @@
+name = "arch_cosim"
+version = "0.1.0"
+defaultTargets = ["arch_cosim"]
+
+[[lean_lib]]
+name = "Aeneas"
+srcDir = "../../../.tools/aeneas/backends/lean"
+roots = ["Aeneas.Std.CoreArch.Raw.Simd", "Aeneas.Std.CoreArch.Raw.AArch64", "Aeneas.Std.CoreArch.Raw.X86", "Aeneas.Std.CoreArch.Raw.Memory"]
+
+[[lean_lib]]
+name = "Proofs"
+
+[[lean_exe]]
+name = "arch_cosim"
+root = "Main"

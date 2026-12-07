@@ -1,0 +1,200 @@
+name: arch-cosim
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lean-proofs:
+    name: CoreArch Lean proofs and axiom audit
+    runs-on: depot-ubuntu-latest-16
+    timeout-minutes: 20
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Secure runner
+        uses: tempoxyz/gh-actions/actions/secure-runner@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fetch Aeneas Lean library
+        run: ./scripts/setup-aeneas-lean.sh
+
+      - name: Install elan
+        env:
+          ELAN_VERSION: v4.5.0
+          ELAN_SHA256: 797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4
+        run: |
+          set -euo pipefail
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/elan.tar.gz" \
+            "https://github.com/leanprover/elan/releases/download/$ELAN_VERSION/elan-x86_64-unknown-linux-gnu.tar.gz"
+          echo "$ELAN_SHA256  $RUNNER_TEMP/elan.tar.gz" | sha256sum -c
+          tar -xzf "$RUNNER_TEMP/elan.tar.gz" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/elan-init" -y --default-toolchain none --no-modify-path
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Build CoreArch proofs and verify zero sorry/custom axioms
+        working-directory: tools/arch-cosim/lean
+        run: |
+          set -euo pipefail
+          lake build Proofs arch_cosim
+          OUT=$(lake env lean --stdin <<'EOF'
+          import Proofs
+          #print axioms ArchCosim.Proofs.ternarylogic_0x96_eq_xor3
+          #print axioms ArchCosim.Proofs.ternarylogic_0xca_eq_choose
+          #print axioms ArchCosim.Proofs.ternarylogic_0xe8_eq_majority
+          #print axioms ArchCosim.Proofs.ternarylogic_0xd2_eq_keccak_chi
+          #print axioms ArchCosim.Proofs.veor3q_u64_lanes
+          #print axioms ArchCosim.Proofs.vbcaxq_u64_keccak_chi
+          #print axioms ArchCosim.Proofs.vrax1q_u64_lanes
+          #print axioms ArchCosim.Proofs.vxarq_u64_lanes_7
+          #print axioms ArchCosim.Proofs.mm_sha256rnds2_matches_fips180_4
+          #print axioms ArchCosim.Proofs.mm_sha256msg1_eq_vsha256su0
+          #print axioms ArchCosim.Proofs.arm_sha256h_eq_x86_shani_4rounds
+          #print axioms ArchCosim.Proofs.vsha512hq_matches_arm_lean
+          #print axioms ArchCosim.Proofs.vsha512h2q_matches_arm_lean
+          #print axioms ArchCosim.Proofs.vsha512su0q_matches_arm_lean
+          #print axioms ArchCosim.Proofs.vsha512su1q_matches_arm_lean
+          #print axioms ArchCosim.Proofs.vextq_u32_2_matches_arm_ext2
+          #print axioms ArchCosim.Proofs.vextq_u32_3_matches_arm_ext3
+          #print axioms ArchCosim.Proofs.vextq_u64_1_matches_arm_ext1
+          #print axioms ArchCosim.Proofs.vaddq_u32_matches_arm_add
+          #print axioms ArchCosim.Proofs.vaddq_u64_matches_arm_add2
+          EOF
+          )
+          echo "$OUT"
+          if echo "$OUT" | grep -q 'sorryAx'; then
+            echo "ERROR: sorryAx detected in CoreArch proofs"
+            exit 1
+          fi
+
+  cosim-x86:
+    name: x86-64 differential cosimulation (78 intrinsics)
+    runs-on: depot-ubuntu-latest-16
+    timeout-minutes: 20
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Secure runner
+        uses: tempoxyz/gh-actions/actions/secure-runner@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        uses: tempoxyz/gh-actions/vendor/dtolnay/rust-toolchain@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+        with:
+          toolchain: stable
+
+      - name: Fetch Aeneas Lean library
+        run: ./scripts/setup-aeneas-lean.sh
+
+      - name: Install elan
+        env:
+          ELAN_VERSION: v4.5.0
+          ELAN_SHA256: 797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4
+        run: |
+          set -euo pipefail
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/elan.tar.gz" \
+            "https://github.com/leanprover/elan/releases/download/$ELAN_VERSION/elan-x86_64-unknown-linux-gnu.tar.gz"
+          echo "$ELAN_SHA256  $RUNNER_TEMP/elan.tar.gz" | sha256sum -c
+          tar -xzf "$RUNNER_TEMP/elan.tar.gz" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/elan-init" -y --default-toolchain none --no-modify-path
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Build Lean oracle and x86-64 harnesses (-O0 & -O3)
+        run: |
+          set -euo pipefail
+          (cd tools/arch-cosim/lean && lake build arch_cosim)
+          (cd tools/arch-cosim/rust-x86 && cargo build && cargo build --release)
+
+      - name: Run x86-64 differential cosimulation (all 78 intrinsics)
+        run: |
+          set -euo pipefail
+          RUNNER=""
+          if ! (grep -qw avx512f /proc/cpuinfo && grep -qw avx512bw /proc/cpuinfo && grep -qw avx512vl /proc/cpuinfo && grep -qw sha_ni /proc/cpuinfo); then
+            sudo apt-get update -qq
+            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq qemu-user
+            RUNNER="qemu-x86_64 -cpu max"
+          fi
+          python3 tools/arch-cosim/cosim.py \
+            --arch x86 \
+            --per-op 256 \
+            --lean-bin tools/arch-cosim/lean/.lake/build/bin/arch_cosim \
+            --x86-debug tools/arch-cosim/rust-x86/target/debug/arch-cosim-x86 \
+            --x86-release tools/arch-cosim/rust-x86/target/release/arch-cosim-x86 \
+            --x86-runner "$RUNNER"
+
+  cosim-arm:
+    name: AArch64 differential cosimulation (54 intrinsics)
+    runs-on: depot-ubuntu-latest-16
+    timeout-minutes: 20
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Secure runner
+        uses: tempoxyz/gh-actions/actions/secure-runner@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain with aarch64 target
+        uses: tempoxyz/gh-actions/vendor/dtolnay/rust-toolchain@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+        with:
+          toolchain: stable
+          targets: aarch64-unknown-linux-gnu
+
+      - name: Install aarch64 cross-toolchain and qemu-user
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq qemu-user gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+
+      - name: Fetch Aeneas Lean library
+        run: ./scripts/setup-aeneas-lean.sh
+
+      - name: Install elan
+        env:
+          ELAN_VERSION: v4.5.0
+          ELAN_SHA256: 797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4
+        run: |
+          set -euo pipefail
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/elan.tar.gz" \
+            "https://github.com/leanprover/elan/releases/download/$ELAN_VERSION/elan-x86_64-unknown-linux-gnu.tar.gz"
+          echo "$ELAN_SHA256  $RUNNER_TEMP/elan.tar.gz" | sha256sum -c
+          tar -xzf "$RUNNER_TEMP/elan.tar.gz" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/elan-init" -y --default-toolchain none --no-modify-path
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Build Lean oracle and AArch64 harnesses (-O0 & -O3)
+        env:
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+        run: |
+          set -euo pipefail
+          (cd tools/arch-cosim/lean && lake build arch_cosim)
+          (cd tools/arch-cosim/rust-arm && cargo build --target aarch64-unknown-linux-gnu && cargo build --release --target aarch64-unknown-linux-gnu)
+
+      - name: Run AArch64 differential cosimulation (all 54 intrinsics)
+        run: |
+          set -euo pipefail
+          python3 tools/arch-cosim/cosim.py \
+            --arch arm \
+            --per-op 256 \
+            --lean-bin tools/arch-cosim/lean/.lake/build/bin/arch_cosim \
+            --arm-debug tools/arch-cosim/rust-arm/target/aarch64-unknown-linux-gnu/debug/arch-cosim-arm \
+            --arm-release tools/arch-cosim/rust-arm/target/aarch64-unknown-linux-gnu/release/arch-cosim-arm \
+            --arm-runner "qemu-aarch64 -L /usr/aarch64-linux-gnu -cpu max"

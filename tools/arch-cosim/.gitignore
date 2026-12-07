@@ -1,0 +1,5 @@
+lean/.lake/
+rust-x86/target/
+rust-arm/target/
+rust-x86/Cargo.lock
+rust-arm/Cargo.lock

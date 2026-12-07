@@ -1303,7 +1303,9 @@ fn wots_recover_active<const N: usize>(
         return;
     }
 
-    let head = unsafe { make_head(state, adrs) };
+    // Bytes 14..16 of the head block are the high half of word2 (the chain address),
+    // which FIPS 205 overwrites with the chain index: clear it, as the portable path does.
+    let head = unsafe { make_head(state, adrs.with_word2(0)) };
     let z = vdupq_n_u32(0);
 
     let mut x = [z; 4];

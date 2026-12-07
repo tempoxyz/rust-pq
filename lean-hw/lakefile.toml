@@ -314,3 +314,6 @@ name = "Armwide"
 
 [[lean_lib]]
 name = "ForsDriver"
+
+[[lean_lib]]
+name = "CoreArchBridge"

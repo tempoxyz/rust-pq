@@ -272,7 +272,9 @@ mod tests {
                         z in 0u32..=4,
                         i in 0u32..1024,
                     ) {
-                        prop_assume!(arm_wide::available());
+                        if !arm_wide::available() {
+                            return Ok(());
+                        }
                         let adrs = to_adrs(fields);
                         let seed = seed_ctx(&pk_seed);
                         prop_assert_eq!(

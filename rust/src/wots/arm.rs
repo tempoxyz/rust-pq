@@ -302,7 +302,9 @@ mod tests {
                         sk_seed in any::<[u8; $n]>(),
                         m in any::<[u8; $n]>(),
                     ) {
-                        prop_assume!(arm_wide::available());
+                        if !arm_wide::available() {
+                            return Ok(());
+                        }
                         let a = to_adrs(fields);
                         let seed = seed_ctx(&pk_seed);
                         let pk = wots_pk_gen::<$n>(&sk_seed, &seed, a);

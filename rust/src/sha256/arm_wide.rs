@@ -1452,7 +1452,10 @@ pub(crate) fn wots_sign_fused<const N: usize>(
     sig: &mut [u8],
 ) {
     debug_assert!(available());
-    // SAFETY: caller verified arm::available().
+    // store_n writes N bytes per chain through a raw pointer, so the output must hold
+    // every chain value.
+    assert!(digits.len() <= LEN_MAX && sig.len() >= digits.len() * N);
+    // SAFETY: caller verified arm::available(); the assertion bounds every store_n.
     unsafe { wots_sign_fused_active::<N>(state, sk_seed, adrs, digits, sig) };
 }
 

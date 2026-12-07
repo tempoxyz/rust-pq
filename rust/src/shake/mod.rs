@@ -61,10 +61,6 @@ pub mod xmss {
         if let Some(sig) = crate::backend::shake_xmss_sign(p, m, sk_seed, idx, seed, adrs) {
             return sig;
         }
-        #[cfg(feature = "simd")]
-        if let Some(sig) = crate::backend::shake_xmss_sign(p, m, sk_seed, idx, seed, adrs) {
-            return sig;
-        }
         crate::xmss::xmss_sign_with::<Shake, N>(p, m, sk_seed, idx, seed, adrs)
     }
 

@@ -1424,7 +1424,8 @@ fn pack_keypair<const N: usize>(
 }
 
 fn shake_prf_msg<const N: usize>(sk_prf: &[u8; N], opt_rand: &[u8; N], msg: &[u8]) -> [u8; N] {
-    let mut input = Vec::with_capacity(2 * N + msg.len());
+    // The buffer starts with SK.prf: wipe it before it is freed.
+    let mut input = zeroize::Zeroizing::new(Vec::with_capacity(2 * N + msg.len()));
     input.extend_from_slice(sk_prf);
     input.extend_from_slice(opt_rand);
     input.extend_from_slice(msg);

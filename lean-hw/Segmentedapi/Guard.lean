@@ -28,11 +28,18 @@ theorem verify_eq {N : Usize} (p : params.Params) (hp : PN p N) (m sig ctx pk : 
   by_cases bad : ctx.len>255#usize
   · simp [Program.slh.slh_verify,slh.slh_verify,slh.slh_verify_with,bad]
   · have hc : ctx.length≤255 := by scalar_tac
+    have hNb : (N != p.n) = false := by simp [hp.n_eq]
+    have h32 := hp.le32
+    obtain ⟨i2,hi2,hi2v⟩ := spec_imp_exists (Usize.mul_spec (x := 2#usize) (y := N) (by scalar_tac))
+    by_cases short : pk.val.length = i2.val
+    swap
+    · simp [Program.slh.slh_verify,slh.slh_verify,slh.slh_verify_with,bad,hNb,hi2,short]
+    have hpk : pk.length = 2 * N.val := by scalar_tac
     obtain ⟨mp,ok,encoded,len⟩ := spec_imp_exists (with_context_spec m ctx hc ((Nat.add_le_add_left (Nat.le_add_left 257 (msgSlack N.val)) _).trans room.1))
-    have same := message_verify_eq p m ctx (alloc.vec.Vec.deref mp) sig pk
+    have same := message_verify_eq p hp m ctx (alloc.vec.Vec.deref mp) sig pk hpk
       (digest_eq p hp m ctx _ hc (room_context m ctx hc room)
         (by simpa [vec_deref_length] using len) (by simpa [vec_deref_val] using encoded))
-    simp [Program.slh.slh_verify,slh.slh_verify,slh.slh_verify_with,family.Sha2.Insts.SlhdsaFamilySlhInternalOps,family.Sha2.Insts.SlhdsaFamilySlhInternalOps.slh_verify_internal,bad,ok,bind_ok,same]
+    simp [Program.slh.slh_verify,slh.slh_verify,slh.slh_verify_with,family.Sha2.Insts.SlhdsaFamilySlhInternalOps,family.Sha2.Insts.SlhdsaFamilySlhInternalOps.slh_verify_internal,bad,hNb,hi2,short,ok,bind_ok,same]
 
 theorem sign_eq_from_prf {N : Usize} (p : params.Params) (hp : PN p N) (m ctx sk : Slice U8) (rnd : Array U8 N)
     (room : Room m.length (msgSlack N.val+257))

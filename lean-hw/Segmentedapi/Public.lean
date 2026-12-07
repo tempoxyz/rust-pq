@@ -118,18 +118,26 @@ def slh.slh_verify
   if i > 255#usize
   then ok false
   else
-    let i1 := Slice.len sig
-    let i2 ← params.Params.sig_bytes p
-    if i1 != i2
+    if N != p.n
     then ok false
     else
-      let i3 := Slice.len m
-      if i3 >= 1024#usize
-      then slh.message.verify N p m ctx sig pk
+      let i1 := Slice.len pk
+      let i2 ← 2#usize * N
+      if i1 != i2
+      then ok false
       else
-        let mp ← slh.with_context m ctx
-        let s := alloc.vec.Vec.deref mp
-        slh.slh_verify_internal N p s sig pk
+        let i3 := Slice.len sig
+        let i4 ← params.Params.sig_bytes p
+        if i3 != i4
+        then ok false
+        else
+          let i5 := Slice.len m
+          if i5 >= 1024#usize
+          then slh.message.verify N p m ctx sig pk
+          else
+            let mp ← slh.with_context m ctx
+            let s := alloc.vec.Vec.deref mp
+            slh.slh_verify_internal N p s sig pk
 
 end slhdsa.SegmentedApi.Program
 
@@ -147,11 +155,17 @@ theorem message_sign_eq {N : Usize} (p : params.Params) (m ctx mp sk : Slice U8)
     family.Sha2.Insts.SlhdsaFamilyFamilySeedN.h_msg,family.Sha2.Insts.SlhdsaFamilyFamilySeedN.seed_ctx,
     family.Sha2.Insts.SlhdsaFamilyFamilySeedN.fors_sign,family.Sha2.Insts.SlhdsaFamilyFamilySeedN.fors_pk_from_sig,prf,digest]
 
-theorem message_verify_eq {N : Usize} (p : params.Params) (m ctx mp sig pk : Slice U8)
+theorem message_verify_eq {N : Usize} (p : params.Params) (hp : PN p N) (m ctx mp sig pk : Slice U8)
+    (hpk : pk.length = 2 * N.val)
     (digest : ∀ (r ps root : Array U8 N),
       SegmentedApiRust.slh.message.digest p r ps root ctx m = hash.h_msg p r ps root mp) :
     Program.slh.message.verify N p m ctx sig pk = slh.slh_verify_internal N p mp sig pk := by
-  simp only [Program.slh.message.verify,slh.slh_verify_internal,slh.slh_verify_internal_with,Program.slh.message.digest,
+  have hNb : (N != p.n) = false := by simp [hp.n_eq]
+  have h32 := hp.le32
+  obtain ⟨i2, hi2, hi2v⟩ := spec_imp_exists (Usize.mul_spec (x := 2#usize) (y := N) (by scalar_tac))
+  have heq : pk.len = i2 := by scalar_tac
+  have hpkb : (pk.len != i2) = false := by simp [heq]
+  simp only [hNb, hi2, hpkb, Bool.false_eq_true, ↓reduceIte, bind_ok,Program.slh.message.verify,slh.slh_verify_internal,slh.slh_verify_internal_with,Program.slh.message.digest,
     family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN,family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN.ht_verify,
     family.Sha2.Insts.SlhdsaFamilyFamilySeedN,family.Sha2.Insts.SlhdsaFamilyFamilySeedN.h_msg,
     family.Sha2.Insts.SlhdsaFamilyFamilySeedN.seed_ctx,family.Sha2.Insts.SlhdsaFamilyFamilySeedN.fors_pk_from_sig,digest]

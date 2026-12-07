@@ -63,6 +63,12 @@ theorem verify_full {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N) 
     have allowed : ¬ ctx.val.length > 255 := by scalar_tac
     simp only [large,ite_false]
     have hv := hp.valid
+    have h32 := hp.le32
+    split
+    · rename_i hN; exfalso; simp [hp.n_eq] at hN
+    let* ⟨ i0, i0_post ⟩ ← Usize.mul_spec
+    split
+    · rename_i hL; exfalso; simp only [bne_iff_ne, ne_eq] at hL; apply hL; scalar_tac
     let* ⟨ sig_bytes, sig_bytes_post, sig_bytes_post1 ⟩ ← sig_bytes_spec
     split
     · rename_i hlen

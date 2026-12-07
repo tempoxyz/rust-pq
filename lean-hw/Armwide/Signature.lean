@@ -133,6 +133,11 @@ theorem slh_verify_internal_spec {N : Usize} (p : params.Params) (hp : PN p N) (
   dsimp only [family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN, family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN.ht_verify, family.Sha2.Insts.SlhdsaFamilyFamilySeedN, family.Sha2.Insts.SlhdsaFamilyFamilySeedN.h_msg, family.Sha2.Insts.SlhdsaFamilyFamilySeedN.fors_pk_from_sig, slhdsa.family.Sha2.Insts.SlhdsaFamilyFamilySeedN.seed_ctx]
   let* ⟨ sig_bytes, sig_bytes_post, sig_bytes_post1 ⟩ ← sig_bytes_spec
   split
+  · rename_i hN; exfalso; simp [hp.n_eq] at hN
+  let* ⟨ i0, i0_post ⟩ ← Usize.mul_spec
+  split
+  · rename_i hL; exfalso; simp only [bne_iff_ne, ne_eq] at hL; apply hL; scalar_tac
+  split
   · rename_i hlen
     have : sig.val.length ≠ (paramsS p).sigBytes := by
       simp only [bne_iff_ne, ne_eq] at hlen

@@ -1,4 +1,5 @@
 import Ct.Tactic
+import Spec.Frame
 
 /-!
 # The address part of the blocks of `chain_blocks`
@@ -11,9 +12,10 @@ common prefix are in the trace. The head is the layer, tree address, type, key-p
 the two high bytes of the chain address: public at every call site.
 
 The constant-time lemma of `chain_blocks` (`Ct/ChainTop.lean`, the same statement in both
-builds) therefore requires the two runs' blocks to have the same heads, `heads b = heads b'`,
-and guarantees it of its results (it only writes bytes 18..38). This file has the definitions
-and the facts used to carry the relation through the callers.
+builds) therefore requires the two runs' blocks to have the same heads, `HeadsEq b b'`,
+and guarantees it of its results (it only writes bytes 18..38). Both `HeadEq` and `HeadsEq`
+are `@[irreducible]` behind the interface lemmas in this module so downstream constant-time
+proofs never unfold list-head internals during tactic search.
 -/
 
 open Aeneas Aeneas.Std
@@ -29,31 +31,91 @@ def head (b : Block) : List U8 := b.val.take 16
 /-- The heads of a list of blocks. -/
 def heads (l : List Block) : List (List U8) := l.map head
 
-/-- The relation of the two runs' blocks: the same heads. (A definition, so that the lockstep
-tactics do not rewrite with it.) -/
-def HeadsEq (l l' : List Block) : Prop := heads l = heads l'
+/-- The relation of the two runs' blocks: the same heads. Marked `@[irreducible]` so lockstep
+tactics and downstream proofs only manipulate it through the sealed lemmas below. -/
+@[irreducible] def HeadsEq (l l' : List Block) : Prop := heads l = heads l'
 
-/-- The relation of two blocks: the same head. -/
-def HeadEq (b b' : Block) : Prop := head b = head b'
+/-- The relation of two blocks: the same head. Marked `@[irreducible]` behind sealed lemmas. -/
+@[irreducible] def HeadEq (b b' : Block) : Prop := head b = head b'
 
-@[refl] theorem HeadsEq.refl (l : List Block) : HeadsEq l l := rfl
+theorem HeadsEq.mk {l l' : List Block} (h : heads l = heads l') : HeadsEq l l' := by
+  unfold HeadsEq; exact h
 
-@[refl] theorem HeadEq.refl (b : Block) : HeadEq b b := rfl
+theorem HeadsEq.eq {l l' : List Block} (h : HeadsEq l l') : heads l = heads l' := by
+  unfold HeadsEq at h; exact h
+
+theorem HeadsEq.eq_iff (l l' : List Block) : HeadsEq l l' ↔ heads l = heads l' := by
+  unfold HeadsEq; rfl
+
+theorem HeadEq.mk {b b' : Block} (h : head b = head b') : HeadEq b b' := by
+  unfold HeadEq; exact h
+
+theorem HeadEq.eq {b b' : Block} (h : HeadEq b b') : head b = head b' := by
+  unfold HeadEq at h; exact h
+
+theorem HeadEq.eq_iff (b b' : Block) : HeadEq b b' ↔ head b = head b' := by
+  unfold HeadEq; rfl
+
+theorem HeadEq.take_eq {b b' : Block} (h : HeadEq b b') : b.val.take 16 = b'.val.take 16 :=
+  h.eq
+
+@[refl] theorem HeadsEq.refl (l : List Block) : HeadsEq l l := HeadsEq.mk rfl
+
+@[refl] theorem HeadEq.refl (b : Block) : HeadEq b b := HeadEq.mk rfl
+
+theorem HeadsEq.symm {l l' : List Block} (h : HeadsEq l l') : HeadsEq l' l :=
+  HeadsEq.mk h.eq.symm
+
+theorem HeadEq.symm {b b' : Block} (h : HeadEq b b') : HeadEq b' b :=
+  HeadEq.mk h.eq.symm
+
+theorem HeadsEq.trans {a b c : List Block} (h1 : HeadsEq a b) (h2 : HeadsEq b c) :
+    HeadsEq a c :=
+  HeadsEq.mk (h1.eq.trans h2.eq)
+
+theorem HeadEq.trans {a b c : Block} (h1 : HeadEq a b) (h2 : HeadEq b c) :
+    HeadEq a c :=
+  HeadEq.mk (h1.eq.trans h2.eq)
+
+theorem HeadEq.of_modifiesRange {b b' : Block} {lo hi : Nat}
+    (h : Spec.Frame.ModifiesRange b.val b'.val lo hi) (hlo : 16 ≤ lo) : HeadEq b b' :=
+  HeadEq.mk (h.take_eq_of_le hlo).symm
 
 namespace Heads
 
-theorem length_eq {l l' : List Block} (h : heads l = heads l') :
+theorem length_eq {l l' : List Block} (h : HeadsEq l l') :
     l.length = l'.length := by
-  simpa [heads] using congrArg List.length h
+  simpa [heads] using congrArg List.length h.eq
 
-theorem slice_length_eq {s s' : Slice Block} (h : heads s.val = heads s'.val) :
+theorem slice_length_eq {s s' : Slice Block} (h : HeadsEq s.val s'.val) :
     s.length = s'.length := length_eq h
 
+theorem getElem! {l l' : List Block} (h : HeadsEq l l') (i : Nat) (hi : i < l.length) :
+    HeadEq l[i]! l'[i]! := by
+  have heq := h.eq
+  have hi' : i < l'.length := length_eq h ▸ hi
+  have e := List.getElem_of_eq heq (i := i) (by simpa [heads] using hi)
+  simp only [heads, List.getElem_map] at e
+  have g : l[i]! = l[i] := by
+    rw [List.getElem!_eq_getElem?_getD, List.getElem?_eq_getElem hi]; rfl
+  have g' : l'[i]! = l'[i] := by
+    rw [List.getElem!_eq_getElem?_getD, List.getElem?_eq_getElem hi']; rfl
+  exact HeadEq.mk (by rw [g, g']; exact e)
+
+theorem headEq_of_getElem?_eq_some {l l' : List Block} (h : HeadsEq l l') {i : Nat} {b b' : Block}
+    (hb : l[i]? = some b) (hb' : l'[i]? = some b') : HeadEq b b' := by
+  have hget := congrArg (fun m => m[i]?) h.eq
+  simp only [heads, List.getElem?_map, hb, hb', Option.map_some, Option.some.injEq] at hget
+  exact HeadEq.mk hget
+
 theorem set {l l' : List Block} {x x' : Block} (i : Nat)
-    (h : heads l = heads l') (hx : head x = head x') :
-    heads (l.set i x) = heads (l'.set i x') := by
+    (h : HeadsEq l l') (hx : HeadEq x x') :
+    HeadsEq (l.set i x) (l'.set i x') := by
+  apply HeadsEq.mk
+  have hl := h.eq
+  have hx' := hx.eq
   simp only [heads, List.map_set] at *
-  rw [h, hx]
+  rw [hl, hx']
 
 /-- Replacing a block by one with the same head. -/
 theorem set_self {l : List Block} {x : Block} (i : Nat)
@@ -81,24 +143,31 @@ theorem replicate (n : Nat) (b : Array U8 64#usize) :
     heads (List.replicate n b) = List.replicate n (head b) := by
   simp [heads]
 
-theorem take {l l' : List Block} (n : Nat) (h : heads l = heads l') :
-    heads (l.take n) = heads (l'.take n) := by
-  simp only [heads, List.map_take] at *; rw [h]
+theorem take {l l' : List Block} (n : Nat) (h : HeadsEq l l') :
+    HeadsEq (l.take n) (l'.take n) := by
+  apply HeadsEq.mk
+  have hl := h.eq
+  simp only [heads, List.map_take] at *; rw [hl]
 
-theorem drop {l l' : List Block} (n : Nat) (h : heads l = heads l') :
-    heads (l.drop n) = heads (l'.drop n) := by
-  simp only [heads, List.map_drop] at *; rw [h]
+theorem drop {l l' : List Block} (n : Nat) (h : HeadsEq l l') :
+    HeadsEq (l.drop n) (l'.drop n) := by
+  apply HeadsEq.mk
+  have hl := h.eq
+  simp only [heads, List.map_drop] at *; rw [hl]
 
-theorem slice {l l' : List Block} (a b : Nat) (h : heads l = heads l') :
-    heads (l.slice a b) = heads (l'.slice a b) := by
+theorem slice {l l' : List Block} (a b : Nat) (h : HeadsEq l l') :
+    HeadsEq (l.slice a b) (l'.slice a b) := by
   unfold List.slice; exact take _ (drop _ h)
 
-theorem app {l l' m m' : List Block} (h : heads l = heads l')
-    (hm : heads m = heads m') : heads (l ++ m) = heads (l' ++ m') := by
-  simp only [heads, List.map_append] at h hm ⊢; rw [h, hm]
+theorem app {l l' m m' : List Block} (h : HeadsEq l l')
+    (hm : HeadsEq m m') : HeadsEq (l ++ m) (l' ++ m') := by
+  apply HeadsEq.mk
+  have hl := h.eq
+  have hml := hm.eq
+  simp only [heads, List.map_append] at hl hml ⊢; rw [hl, hml]
 
-theorem setSlice {l l' m m' : List Block} (i : Nat) (h : heads l = heads l')
-    (hm : heads m = heads m') : heads (l.setSlice! i m) = heads (l'.setSlice! i m') := by
+theorem setSlice {l l' m m' : List Block} (i : Nat) (h : HeadsEq l l')
+    (hm : HeadsEq m m') : HeadsEq (l.setSlice! i m) (l'.setSlice! i m') := by
   have hl := length_eq h
   have hml := length_eq hm
   simp only [List.setSlice!]
@@ -107,19 +176,15 @@ theorem setSlice {l l' m m' : List Block} (i : Nat) (h : heads l = heads l')
 
 /-! ## Bytes of a block -/
 
-/-- Writing a byte at position `≥ 16` leaves the head. -/
+/-- Writing a byte at position `≥ 16` leaves the head unchanged (via `Spec.Frame.ModifiesRange`). -/
 theorem head_set {b : List U8} {i : Nat} (x : U8) (hi : 16 ≤ i) :
-    (b.set i x).take 16 = b.take 16 := List.take_set_of_le hi
+    (b.set i x).take 16 = b.take 16 :=
+  (Spec.Frame.ModifiesRange.of_set b i x).take_eq_of_le hi
 
-/-- Writing bytes from position `≥ 16` on leaves the head. -/
+/-- Writing bytes from position `≥ 16` on leaves the head unchanged (via `Spec.Frame.ModifiesRange`). -/
 theorem head_setSlice {b : List U8} {i : Nat} (s : List U8) (hi : 16 ≤ i) :
-    (b.setSlice! i s).take 16 = b.take 16 := by
-  apply List.ext_getElem?
-  intro j
-  rw [List.getElem?_take, List.getElem?_take]
-  split
-  · exact List.setSlice!_getElem?_prefix _ _ _ _ (by omega)
-  · rfl
+    (b.setSlice! i s).take 16 = b.take 16 :=
+  (Spec.Frame.ModifiesRange.of_setSlice! b s i).take_eq_of_le hi
 
 /-- Writing the same byte below 16 in two blocks with the same head. -/
 theorem head_set_same {b b' : List U8} {i : Nat} (x : U8) (h : b.take 16 = b'.take 16) :
@@ -130,20 +195,11 @@ theorem head_set_same {b b' : List U8} {i : Nat} (x : U8) (h : b.take 16 = b'.ta
 theorem set_byte {l l' : List Block} (h : HeadsEq l l') (i : Nat) {x x' : Block} (j : Nat)
     (y : U8) (hx : x.val = l[i]!.val.set j y) (hx' : x'.val = l'[i]!.val.set j y) :
     HeadsEq (l.set i x) (l'.set i x') := by
-  unfold HeadsEq at *
   by_cases hi : i < l.length
-  · have hi' : i < l'.length := length_eq h ▸ hi
-    refine set i h ?_
+  · refine set i h (HeadEq.mk ?_)
     unfold head
     rw [hx, hx']
-    apply head_set_same
-    have e := List.getElem_of_eq h (i := i) (by simpa [heads] using hi)
-    simp only [heads, List.getElem_map, head] at e
-    have g : l[i]! = l[i] := by
-      rw [List.getElem!_eq_getElem?_getD, List.getElem?_eq_getElem hi]; rfl
-    have g' : l'[i]! = l'[i] := by
-      rw [List.getElem!_eq_getElem?_getD, List.getElem?_eq_getElem hi']; rfl
-    rw [g, g']; exact e
+    exact head_set_same y (getElem! h i hi).take_eq
   · have hi' : ¬ i < l'.length := length_eq h ▸ hi
     rw [List.set_eq_of_length_le (by omega), List.set_eq_of_length_le (by omega)]
     exact h
@@ -225,7 +281,7 @@ theorem slice_get_mut_usize_ok {α : Type} [Inhabited α] {s : Slice α} {i : Us
     (h : core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice α) s i = .ok p) :
     (∀ x, p.1 = some x → x = s.val[i.val]! ∧ i.val < s.length) ∧ (p.2 none).val = s.val ∧
       ∀ y, (p.2 (some y)).val = s.val.set i.val y := by
-  simp only [core.slice.Slice.get_mut, core.slice.index.SliceIndexUsizeSlice, Result.ok.injEq] at h
+  simp only [core.slice.Slice.get_mut, Result.ok.injEq] at h
   subst h
   refine ⟨fun x hx => ?_, ?_, fun y => ?_⟩
   rotate_left
@@ -251,7 +307,7 @@ theorem slice_get_mut_range_ok {α : Type} {s : Slice α} {r : core.ops.range.Ra
     (∀ x, p.1 = some x → x.val = s.val.slice r.start.val r.end.val) ∧ (p.2 none).val = s.val ∧
       ∀ x y, p.1 = some x → (p.2 (some y)).val =
         if y.length = r.end.val - r.start.val then s.val.setSlice! r.start.val y.val else s.val := by
-  simp only [core.slice.Slice.get_mut, core.slice.index.SliceIndexRangeUsizeSlice,
+  simp only [core.slice.Slice.get_mut,
     core.slice.index.SliceIndexRangeUsizeSlice.get_mut] at h
   split at h
   · simp only [Result.ok.injEq] at h; subst h
@@ -271,7 +327,6 @@ theorem from_slice {n : Usize} {a a' : Array Block n}
     {s s' : Slice Block} (h : HeadsEq a.val a'.val)
     (hs : HeadsEq s.val s'.val) :
     HeadsEq (Array.from_slice a s).val (Array.from_slice a' s').val := by
-  unfold HeadsEq at *
   rw [from_slice_val, from_slice_val, length_eq hs]
   split
   · exact hs
@@ -299,9 +354,9 @@ theorem get_mut_back {n : Usize} {a a' : Array Block n} {i : Usize} {o o' : Opti
   simp only [hs, hs'] at h1 h2 h3 h1' h2' h3'
   refine ⟨from_slice h ?_, fun x x' hx => from_slice h ?_, fun x x' y y' j z hy hy' hx hx' =>
     from_slice h ?_⟩
-  · unfold HeadsEq; rw [h2, h2']; exact h
-  · unfold HeadsEq; rw [h3, h3']; exact set _ h hx
-  · unfold HeadsEq; rw [h3, h3']
+  · rw [h2, h2']; exact h
+  · rw [h3, h3']; exact set _ h hx
+  · rw [h3, h3']
     obtain ⟨e, -⟩ := h1 y hy
     obtain ⟨e', -⟩ := h1' y' hy'
     exact set_byte h i.val j z (by rw [hx, e]) (by rw [hx', e'])
@@ -324,9 +379,8 @@ theorem get_mut_range_back {n : Usize} {a a' : Array Block n} {r : core.ops.rang
   have hs' : (Array.to_slice_mut a').1.val = a'.val := by simp [Array.to_slice_mut]
   simp only [hs, hs'] at h2 h3 h2' h3'
   refine ⟨from_slice h ?_, fun x x' y y' hy hy' hx => from_slice h ?_⟩
-  · unfold HeadsEq; rw [h2, h2']; exact h
-  · unfold HeadsEq at hx ⊢
-    rw [h3 y x hy, h3' y' x' hy']
+  · rw [h2, h2']; exact h
+  · rw [h3 y x hy, h3' y' x' hy']
     have hl : x.length = x'.length := slice_length_eq hx
     rw [hl]
     split
@@ -408,25 +462,22 @@ theorem get_mut_range_expect_window {n : Usize} {a a' : Array Block n}
   obtain ⟨rfl, -⟩ := Ct.Facts.option_expect_mut_ok he'
   exact get_mut_range_window h hp hp'
 
+private def headsFactLookup : Lean.Name → List Lean.Name
+  | ``Array.update => [``Ct.Heads.array_update_ok]
+  | ``core.array.Array.index_mut => [``Ct.Heads.array_range_index_mut_ok]
+  | ``Array.index_mut_usize => [``Ct.Heads.array_index_mut_ok]
+  | ``Slice.index_mut_usize => [``Ct.Heads.slice_index_mut_ok]
+  | ``Slice.index_usize => [``Ct.Heads.slice_index_ok]
+  | ``Array.index_usize => [``Ct.Heads.array_index_ok]
+  | ``core.slice.Slice.copy_from_slice => [``Ct.Facts.copy_ok]
+  | ``core.slice.Slice.get_mut =>
+    [``Ct.Heads.slice_get_mut_usize_ok, ``Ct.Heads.slice_get_mut_range_ok]
+  | _ => []
+
 /-- Forward facts on the values of successful primitives: for each hypothesis
 `prim args = ok r` about an update, an indexing or a range borrow, add the equation for the
 value of `r` (and of its back function). -/
-elab "heads_facts" : tactic => Lean.Elab.Tactic.withMainContext do
-  let facts := [``Ct.Heads.array_update_ok, ``Ct.Heads.array_range_index_mut_ok,
-    ``Ct.Heads.array_index_mut_ok, ``Ct.Heads.slice_index_mut_ok, ``Ct.Heads.slice_index_ok,
-    ``Ct.Heads.array_index_ok, ``Ct.Facts.copy_ok,
-    ``Ct.Heads.slice_get_mut_usize_ok, ``Ct.Heads.slice_get_mut_range_ok]
-  let mut g ← Lean.Elab.Tactic.getMainGoal
-  for ld in ← Lean.getLCtx do
-    if ld.isImplementationDetail then continue
-    for F in facts do
-      try
-        let e ← Lean.Meta.mkAppM F #[ld.toExpr]
-        let t ← Lean.Meta.inferType e
-        let (_, g') ← (← g.assert (← Lean.mkFreshUserName `hfact) t e).intro1P
-        g := g'
-      catch _ => pure ()
-  Lean.Elab.Tactic.replaceMainGoal [g]
+elab "heads_facts" : tactic => Ct.addIndexedFacts `hfact headsFactLookup
 
 /-- Side conditions of `heads_tac`: positions `≥ 16`, indices in bounds. -/
 macro "heads_disch" : tactic => `(tactic| first
@@ -440,7 +491,7 @@ macro "heads_disch" : tactic => `(tactic| first
 the hypotheses on the primitives into equations for the values, rewrite, and remove the writes
 at positions `≥ 16`. -/
 macro "heads_core" : tactic => `(tactic| (
-  try simp only [Ct.HeadsEq, Ct.HeadEq]
+  try simp only [Ct.HeadsEq.eq_iff, Ct.HeadEq.eq_iff]
   try simp only [Ct.Leak.erase_prim, Ct.Facts.erase_liftM] at *
   heads_facts
   ct_facts
@@ -450,7 +501,7 @@ macro "heads_core" : tactic => `(tactic| (
     [Ct.head, List.set_set, Ct.Heads.heads_set, Ct.Heads.set_head_self, Ct.Heads.head_set,
       Ct.Heads.head_setSlice, List.set_getElem!_eq, List.length_set, Aeneas.Std.Array.set_val_eq,
       Aeneas.Std.Slice.set_val_eq, *]
-  try (simp only [Ct.HeadsEq, Ct.HeadEq, Ct.head, Aeneas.Std.Array.val_to_slice] at *; simp_all; done)))
+  try (simp only [Ct.HeadsEq.eq_iff, Ct.HeadEq.eq_iff, Ct.head, Aeneas.Std.Array.val_to_slice] at *; simp_all; done)))
 
 /-- Sub-slices and their back functions, on blocks with the same heads. -/
 theorem slice' {l l' : List Block} (a b : Nat) (h : HeadsEq l l') :

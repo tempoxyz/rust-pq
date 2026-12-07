@@ -46,10 +46,8 @@ theorem store_be_ok {b r : Slice U8} {at' : Usize} {v : Vec}
   · simp at h
 
 theorem take_ite_setSlice (c : Prop) [Decidable c] (l s : List U8) (i : Nat) (hi : 16 ≤ i) :
-    List.take 16 (if c then l.setSlice! i s else l) = l.take 16 := by
-  split
-  · exact Heads.head_setSlice s hi
-  · rfl
+    List.take 16 (if c then l.setSlice! i s else l) = l.take 16 :=
+  (Spec.Frame.ModifiesRange.of_ite_setSlice! c l s i).take_eq_of_le hi
 
 /-- Storing a vector at a position `≥ 16` of two blocks with the same head, through
 `to_slice_mut` and its back function: the heads stay equal. -/
@@ -60,11 +58,12 @@ theorem headEq_of_store_be {a a' : Block} {r r' : Slice U8} {at' : Usize} {v v' 
     HeadEq (Aeneas.Std.Array.from_slice a r) (Aeneas.Std.Array.from_slice a' r') := by
   have e1 := store_be_ok h1
   have e2 := store_be_ok h2
-  simp only [HeadEq, head] at h ⊢
+  apply HeadEq.mk
+  unfold head
   rw [Heads.from_slice_val, Heads.from_slice_val, e1, e2]
   simp only [Aeneas.Std.Array.val_to_slice, List.length_setSlice!]
   rw [take_ite_setSlice _ _ _ _ hat, take_ite_setSlice _ _ _ _ hat]
-  exact h
+  exact h.take_eq
 
 /-- `ct_step`, but the conditional of `leave` (on `N > 16`, public) is stepped keeping the
 heads of its result, a block. -/
@@ -115,8 +114,7 @@ theorem head_range {b b' : Array U8 64#usize} (h : HeadEq b b') :
   refine ⟨by simp [Array.to_slice], ?_⟩
   apply Slice.ext
   rw [array_range_index_val e1, array_range_index_val e2]
-  simp only [HeadEq, head] at h
-  simpa [List.slice] using h
+  simpa [List.slice] using h.take_eq
 
 /-- `ct_step`, but the nested conditional of `enter` (on the cache) is stepped keeping the
 public part of its result: the new `known` flag and cached head. -/
@@ -157,15 +155,8 @@ theorem sub_rel {x x' y y' : U32} (hx : x = x') (hy : y = y') :
   exact (Rel.refl _).mono fun _ _ h => h.1
 
 theorem heads_getElem {l l' : List Block} (h : HeadsEq l l') (i : Nat) (hi : i < l.length) :
-    HeadEq l[i]! l'[i]! := by
-  have hi' : i < l'.length := Heads.length_eq h ▸ hi
-  have e := List.getElem_of_eq h (i := i) (by simpa [heads] using hi)
-  simp only [heads, List.getElem_map] at e
-  have g : l[i]! = l[i] := by
-    rw [List.getElem!_eq_getElem?_getD, List.getElem?_eq_getElem hi]; rfl
-  have g' : l'[i]! = l'[i] := by
-    rw [List.getElem!_eq_getElem?_getD, List.getElem?_eq_getElem hi']; rfl
-  rw [g, g']; exact e
+    HeadEq l[i]! l'[i]! :=
+  Heads.getElem! h i hi
 
 /-- A block borrowed from the blocks: same head in both runs. -/
 theorem head_of_index_mut {s s' : Slice Block} (h : HeadsEq s.val s'.val) {i : Usize}

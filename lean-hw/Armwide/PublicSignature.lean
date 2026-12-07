@@ -8,7 +8,6 @@ namespace NativeArmApi
 
 /- Rebuild both message-length branches of the named SDKs using the native
 FORS and hypertree calls. All roots quantify over both CPU feature outcomes. -/
-set_option maxHeartbeats 0 in
 run_cmd liftTermElabM do
   slhdsa.Armwide.Hypertree.replayFeatures `ArmSdk [
     (`AppleContext.slhdsa.slh.slh_sign_internal,`slhdsa.NativeArmSignature.slh.slh_sign_internal),
@@ -38,7 +37,6 @@ def internalRoots := ArmPlatformProof.internalRoots.map (`AppleInternal ++ ·)
 def keyRoots := profiles.flatMap fun s =>
   #[`slh_keygen_internal_spec,`keygen_spec].map fun op => `slhdsa ++ s ++ op
 
-set_option maxHeartbeats 0 in
 run_cmd liftTermElabM do
   let replay := slhdsa.Armwide.Hypertree.replayFeatures
   replay `ArmInternal [
@@ -56,7 +54,6 @@ def sessionRoots := profiles.flatMap fun s =>
   #[`complete_internal,`complete,`api_complete_sign,`api_complete_sign_deterministic].map fun op =>
     `slhdsa ++ s ++ op
 
-set_option maxHeartbeats 0 in
 run_cmd liftTermElabM do
   let mut bindings := []
   for s in profiles do

@@ -126,6 +126,7 @@ macro "peel_one" : tactic => `(tactic| first
   | (apply head_eq_of_range_copy_l; assumption; assumption; peel_ge16))
 
 macro "peel_head" : tactic => `(tactic| (
+  apply Ct.HeadEq.mk
   ct_facts
   simp only [slhdsa_leak.lift, slhdsa_leak.core.slice.Slice.get_mut, slhdsa_leak.core.option.Option.expect_mut,
     slhdsa_leak.core.slice.Slice.copy_from_slice, Ct.Leak.erase_pure, Ct.Leak.erase_prim, Ct.Facts.erase_liftM,
@@ -135,10 +136,8 @@ macro "peel_head" : tactic => `(tactic| (
   repeat peel_one
   apply Eq.symm
   repeat peel_one
-  try first | rfl | assumption | (apply Eq.symm; assumption)))
+  try first | rfl | exact Ct.HeadEq.eq ‹_› | exact (Ct.HeadEq.eq ‹_›).symm | assumption | (apply Eq.symm; assumption)))
 
-
-set_option maxHeartbeats 1500000 in
 /-- The address is public; the message is secret (only its length matters). The two blocks
 have the same head (the first 16 bytes of the compressed address). -/
 @[ct_rel] theorem short_block (adrs : slhdsa.address.Adrs) (m m' : Slice U8)
@@ -148,7 +147,6 @@ have the same head (the first 16 bytes of the compressed address). -/
   rw [(Ct.Facts.slice_len_congr h).symm]
   ct_steps
   all_goals first | (ct_facts; ct_facts_get; simp_all; done) | skip
-  unfold HeadEq
   peel_head
 
 /-- The seed (midstate) may be secret too. -/
@@ -158,7 +156,6 @@ have the same head (the first 16 bytes of the compressed address). -/
   unfold hash.thash_short
   ct_steps
 
-set_option maxHeartbeats 1500000 in
 /-- `blocks[i]` of two block slices with the same heads: blocks with the same head. -/
 theorem chain_blocks_portable_loop0_loop0_body (N : Usize) (state state' : Array U32 8#usize)
     (stop : U32) (blk blk' : Block) (t : U32) (h : HeadEq blk blk') :
@@ -168,7 +165,7 @@ theorem chain_blocks_portable_loop0_loop0_body (N : Usize) (state state' : Array
   unfold hash.chain_blocks_portable_loop0_loop0.body
   ct_steps
   all_goals first | (ct_facts; ct_facts_get; simp_all; done) | skip
-  simp only [CFRel_cont_cont, and_true, HeadEq]
+  simp only [CFRel_cont_cont, and_true]
   peel_head
 
 @[ct_rel] theorem chain_blocks_portable_loop0_loop0 (N : Usize) (state state' : Array U32 8#usize)
@@ -196,14 +193,13 @@ theorem chain_blocks_portable_loop0_body (N : Usize) (state state' : Array U32 8
   have hexp : Rel (slhdsa_leak.core.option.Option.expect o (toStr "i < blocks.len()"))
       (slhdsa_leak.core.option.Option.expect o' (toStr "i < blocks.len()"))
       (fun b b' => HeadEq b b') := by
-    have hget := congrArg (fun l => l[i.val]?) h
     simp only [Std.core.slice.Slice.get, Std.core.slice.index.Usize.get, Slice.getElem?_Usize_eq,
       Result.ok.injEq] at ho ho'
     subst ho ho'
     refine (Rel.prim (by simp [Util.getElem?_isSome_congr _ _ _ hl])).mono ?_
     intro b b' ⟨hb, hb'⟩
     simp only [Util.expect_ok] at hb hb'
-    simp_all [heads, HeadEq]
+    exact Heads.headEq_of_getElem?_eq_some h hb hb'
   refine Rel.bind hexp (fun b b' hb => ?_)
   repeat' (first
     | (with_reducible refine Rel.bind (m := Ct.Leak.matchOpt _ _ _) (R := fun (x y : Slice Block) => HeadsEq x.val y.val) ?_ (fun _ _ _ => ?_))
@@ -212,7 +208,7 @@ theorem chain_blocks_portable_loop0_body (N : Usize) (state state' : Array U32 8
   ct_facts_get
   have hp := ‹Std.core.slice.Slice.get_mut (Std.core.slice.index.SliceIndexUsizeSlice Block) blocks i = Result.ok _›
   have hp' := ‹Std.core.slice.Slice.get_mut (Std.core.slice.index.SliceIndexUsizeSlice Block) blocks' i = Result.ok _›
-  simp_all [HeadsEq, (Heads.slice_get_mut_usize_ok hp).2.2, (Heads.slice_get_mut_usize_ok hp').2.2]
+  simp_all [(Heads.slice_get_mut_usize_ok hp).2.2, (Heads.slice_get_mut_usize_ok hp').2.2]
   exact Heads.set _ h ‹HeadEq _ _›
 
 @[ct_rel] theorem chain_blocks_portable_loop0 (N : Usize) (state state' : Array U32 8#usize)
@@ -332,13 +328,11 @@ theorem thash_values_loop3_body (buf buf' : Array U8 2304#usize) (total : Usize)
   ct_steps
   all_goals (ct_facts; ct_facts_get; simp_all)
 
-set_option maxHeartbeats 1500000 in
 @[ct_rel] theorem pair_block {N : Usize} (adrs : slhdsa.address.Adrs) (l l' r r' : Array U8 N) :
     Rel (hash.pair_block adrs l r) (hash.pair_block adrs l' r') (fun b b' => HeadEq b b') := by
   unfold hash.pair_block
   ct_steps
   all_goals first | (ct_facts; ct_facts_get; simp_all; done) | skip
-  unfold HeadEq
   peel_head
 
 @[ct_rel] theorem thash_pair {N : Usize} (seed seed' : slhdsa.hash.Seed N)
@@ -414,7 +408,6 @@ theorem mgf1_sha512_loop_body (seed seed' : Slice U8) (len : Usize) (t t' : allo
   ct_steps
   all_goals (ct_facts; ct_facts_get; simp_all)
 
-set_option maxHeartbeats 1500000 in
 /-- `h_msg_inner256`: only the length of the message matters. -/
 @[ct_rel] theorem h_msg_inner256 {N : Usize} (r r' ps ps' pr pr' : Array U8 N) (m m' : Slice U8)
     (h : m.length = m'.length) :
@@ -424,7 +417,6 @@ set_option maxHeartbeats 1500000 in
   ct_steps
   all_goals (ct_facts; ct_facts_get; simp_all)
 
-set_option maxHeartbeats 1500000 in
 @[ct_rel] theorem h_msg_inner512 {N : Usize} (r r' ps ps' pr pr' : Array U8 N) (m m' : Slice U8)
     (h : m.length = m'.length) :
     Rel (hash.h_msg_inner512 r ps pr m) (hash.h_msg_inner512 r' ps' pr' m') (fun _ _ => True) := by
@@ -472,7 +464,6 @@ theorem prf_msg_loop1_body {N : Usize} (k k' : Array U8 N) (ip ip' op op' : Arra
   rintro ⟨a, b, j⟩ ⟨a', b', j'⟩ (rfl : j = j')
   exact prf_msg_loop1_body k k' a a' b b' j
 
-set_option maxHeartbeats 1500000 in
 /-- `PRF_msg`: `SK.prf` and `opt_rand` are secret; only the length of the message matters. -/
 @[ct_rel] theorem prf_msg {N : Usize} (k k' o o' : Array U8 N) (m m' : Slice U8)
     (h : m.length = m'.length) :

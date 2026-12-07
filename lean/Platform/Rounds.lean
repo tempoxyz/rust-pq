@@ -1,5 +1,5 @@
 import Platform.Funs
-import Spec.Sha256
+import Spec.Sha256LaneGeneric
 
 open Aeneas Aeneas.Std Result
 open core.core_arch.x86.avx512f
@@ -8,7 +8,7 @@ namespace slhdsa.X86
 theorem xor3 {n : Nat} (a b c : BitVec n) : ternary 150 a b c = a ^^^ b ^^^ c := by
   change (selectWord a (selectWord b (selectWord c (BitVec.allOnes n) 0#n) (selectWord c 0#n (BitVec.allOnes n))) (selectWord b (selectWord c 0#n (BitVec.allOnes n)) (selectWord c (BitVec.allOnes n) 0#n))) = _
   ext i hi
-  simp only [selectWord, Spec.SHA256.ch, Spec.SHA256.maj, BitVec.getElem_and,
+  simp only [selectWord, BitVec.getElem_and,
     BitVec.getElem_or, BitVec.getElem_not, BitVec.getElem_xor, BitVec.getElem_zero,
     BitVec.getElem_allOnes]
   cases a[i] <;> cases b[i] <;> cases c[i] <;> rfl
@@ -16,7 +16,7 @@ theorem xor3 {n : Nat} (a b c : BitVec n) : ternary 150 a b c = a ^^^ b ^^^ c :=
 theorem chooseWord {n : Nat} (a b c : BitVec n) : ternary 202 a b c = (a &&& b) ^^^ (~~~a &&& c) := by
   change (selectWord a (selectWord b (selectWord c (BitVec.allOnes n) (BitVec.allOnes n)) (selectWord c 0#n 0#n)) (selectWord b (selectWord c (BitVec.allOnes n) 0#n) (selectWord c (BitVec.allOnes n) 0#n))) = _
   ext i hi
-  simp only [selectWord, Spec.SHA256.ch, Spec.SHA256.maj, BitVec.getElem_and,
+  simp only [selectWord, BitVec.getElem_and,
     BitVec.getElem_or, BitVec.getElem_not, BitVec.getElem_xor, BitVec.getElem_zero,
     BitVec.getElem_allOnes]
   cases a[i] <;> cases b[i] <;> cases c[i] <;> rfl
@@ -24,7 +24,7 @@ theorem chooseWord {n : Nat} (a b c : BitVec n) : ternary 202 a b c = (a &&& b) 
 theorem majorityWord {n : Nat} (a b c : BitVec n) : ternary 232 a b c = (a &&& b) ^^^ (a &&& c) ^^^ (b &&& c) := by
   change (selectWord a (selectWord b (selectWord c (BitVec.allOnes n) (BitVec.allOnes n)) (selectWord c (BitVec.allOnes n) 0#n)) (selectWord b (selectWord c (BitVec.allOnes n) 0#n) (selectWord c 0#n 0#n))) = _
   ext i hi
-  simp only [selectWord, Spec.SHA256.ch, Spec.SHA256.maj, BitVec.getElem_and,
+  simp only [selectWord, BitVec.getElem_and,
     BitVec.getElem_or, BitVec.getElem_not, BitVec.getElem_xor, BitVec.getElem_zero,
     BitVec.getElem_allOnes]
   cases a[i] <;> cases b[i] <;> cases c[i] <;> rfl
@@ -35,19 +35,11 @@ theorem majority (a b c : BitVec 32) : ternary 232 a b c = Spec.SHA256.maj a b c
 open Spec.SHA256
 abbrev Reg := core.core_arch.x86.__m512i
 
-def laneState (a : Array Reg 8#usize) (j : Fin 16) : State :=
-  (a.val[0]! j, a.val[1]! j, a.val[2]! j, a.val[3]! j,
-   a.val[4]! j, a.val[5]! j, a.val[6]! j, a.val[7]! j)
-
-theorem laneState_make (a b c d e f g h : Reg) (j : Fin 16) :
-    laneState (Array.make 8#usize [a,b,c,d,e,f,g,h]) j =
-      (a j, b j, c j, d j, e j, f j, g j, h j) := rfl
+export Spec.Sha256LaneGeneric (laneState laneState_make)
 
 theorem read_lane (a : Array Reg 8#usize) (i : Usize) (h : i.val < 8) :
-    a.index_usize i = ok (a.val[i.val]!) := by
-  have hi : i.val < a.val.length := by simpa using h
-  unfold Array.index_usize
-  rw [Array.getElem?_Usize_eq, getElem?_pos a.val i.val hi, getElem!_pos a.val i.val hi]
+    a.index_usize i = ok (a.val[i.val]!) :=
+  Spec.Sha256LaneGeneric.readSlotOk a i h
 
 /-- Each register lane performs the FIPS 180-4 step for its own message schedule. -/
 theorem round_spec (a : Array Reg 8#usize) (w : Reg) (k : U32)
@@ -58,7 +50,7 @@ theorem round_spec (a : Array Reg 8#usize) (w : Reg) (k : U32)
     _mm512_ternarylogic_epi32, _mm512_add_epi32, _mm512_set1_epi32, lift, bind_ok, step_simps]
   intro j
   rw [laneState_make]
-  simp only [laneState, Spec.SHA256.round, bsig0, bsig1,
+  simp only [Spec.Sha256LaneGeneric.laneState, Spec.SHA256.round, bsig0, bsig1,
     show (2#i32).bv.toNat % 32 = 2 by decide,
     show (13#i32).bv.toNat % 32 = 13 by decide,
     show (22#i32).bv.toNat % 32 = 22 by decide,

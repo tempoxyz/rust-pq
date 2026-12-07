@@ -76,9 +76,12 @@ theorem mgf1_sha256_loop_spec (seed : Slice U8) (len : Usize) (t : alloc.vec.Vec
       · simp only [Room, vec_deref_length]; scalar_tac
       let* ⟨ s2, s2_post ⟩ ← Array.to_slice.step_spec
       let* ⟨ t1, t1_post, t1_len ⟩ ← hash_extend_from_slice_u8_spec
-      step as ⟨ o, rc, ho, hrc ⟩
       step as ⟨ c1, c1_post ⟩
-      have hc1 : c1.val = c.val + 1 := by rw [c1_post, hrc]
+      have hc1 : c1.val = c.val + 1 := by
+        have hcb : c.val + 1 < UScalar.size .U32 := by scalar_tac
+        have h1 : (1#u32).val = 1 := by simp
+        rw [c1_post, core.num.U32.wrapping_add_val_eq, h1]
+        exact Nat.mod_eq_of_lt hcb
       have hd : s2.length = 32 := by scalar_tac
       refine ⟨?_, by scalar_tac, by scalar_tac, by scalar_tac⟩
       rw [hc1, List.range_succ, List.flatMap_append, ← hinv, t1_post, bytes_append, s2_post]
@@ -97,6 +100,10 @@ theorem mgf1_sha256_spec (seed : Slice U8) (len : Usize)
     hash.mgf1_sha256 seed len ⦃ r =>
       bytes r.val = Spec.mgf1 Spec.sha256 32 (bytes seed.val) len.val ∧ r.length = len.val ⦄ := by
   unfold hash.mgf1_sha256
+  step as ⟨ i, i_post ⟩
+  simp only [hash.MGF1_SHA256_MAX_LEN]
+  step as ⟨ i1, i1_post ⟩
+  step
   let* ⟨ t, t_post, t_len ⟩ ← mgf1_sha256_loop_spec
   · simp
   step with slice_get_range_spec (alloc.vec.Vec.deref t) 0#usize len (by rw [UScalar.le_equiv]; simp) (by simp [vec_deref_length]; scalar_tac) as ⟨ o_s, ho_s ⟩
@@ -140,9 +147,12 @@ theorem mgf1_sha512_loop_spec (seed : Slice U8) (len : Usize) (t : alloc.vec.Vec
       let* ⟨ d, d_post ⟩ ← sha512_spec
       let* ⟨ s2, s2_post ⟩ ← Array.to_slice.step_spec
       let* ⟨ t1, t1_post, t1_len ⟩ ← hash_extend_from_slice_u8_spec
-      step as ⟨ o, rc, ho, hrc ⟩
       step as ⟨ c1, c1_post ⟩
-      have hc1 : c1.val = c.val + 1 := by rw [c1_post, hrc]
+      have hc1 : c1.val = c.val + 1 := by
+        have hcb : c.val + 1 < UScalar.size .U32 := by scalar_tac
+        have h1 : (1#u32).val = 1 := by simp
+        rw [c1_post, core.num.U32.wrapping_add_val_eq, h1]
+        exact Nat.mod_eq_of_lt hcb
       have hd : s2.length = 64 := by scalar_tac
       refine ⟨?_, by scalar_tac, by scalar_tac, by scalar_tac⟩
       rw [hc1, List.range_succ, List.flatMap_append, ← hinv, t1_post, bytes_append, s2_post]
@@ -161,6 +171,10 @@ theorem mgf1_sha512_spec (seed : Slice U8) (len : Usize)
     hash.mgf1_sha512 seed len ⦃ r =>
       bytes r.val = Spec.mgf1 Spec.sha512 64 (bytes seed.val) len.val ∧ r.length = len.val ⦄ := by
   unfold hash.mgf1_sha512
+  step as ⟨ i, i_post ⟩
+  simp only [hash.MGF1_SHA512_MAX_LEN]
+  step as ⟨ i1, i1_post ⟩
+  step
   let* ⟨ t, t_post, t_len ⟩ ← mgf1_sha512_loop_spec
   · simp
   step with slice_get_range_spec (alloc.vec.Vec.deref t) 0#usize len (by rw [UScalar.le_equiv]; simp) (by simp [vec_deref_length]; scalar_tac) as ⟨ o_s, ho_s ⟩

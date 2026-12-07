@@ -156,11 +156,8 @@ def fors.fors_node
   Result (Array Std.U8 N)
   := do
   massert (z < 32#u32)
-  let i1 ← lift (UScalar.cast .U64 i)
-  let i2 ← i1 + 1#u64
-  let i3 ← i2 <<< z
-  let i4 ← lift (UScalar.cast .U64 core.num.U32.MAX)
-  massert (i3 <= i4)
+  let i1 ← core.num.U32.MAX >>> z
+  massert (i < i1)
   fors.fors_subtree sk_seed i z seed adrs
 
 @[rust_loop_body]

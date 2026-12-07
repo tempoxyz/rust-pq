@@ -115,6 +115,15 @@ def spki.error.Error.Insts.CoreConvertFromError : core.convert.From
   «from» := spki.error.Error.Insts.CoreConvertFromError.from
 }
 
+/-- Trait implementation: [zeroize::{impl zeroize::Zeroize for [Z; N]}]
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/zeroize-1.9.2/src/lib.rs', lines 348:0-350:15
+    Name pattern: [zeroize::Zeroize<[@Z; @N]>] -/
+@[reducible, rust_trait_impl "zeroize::Zeroize<[@Z; @N]>"]
+def Array.Insts.ZeroizeZeroize {Z : Type _} (N : Std.Usize) (ZeroizeInst :
+  zeroize.Zeroize Z) : zeroize.Zeroize (Array Z N) := {
+  zeroize := Array.Insts.ZeroizeZeroize.zeroize ZeroizeInst
+}
+
 /-- [slh_dsa::same]:
     Source: 'src/lib.rs', lines 116:0-118:1 -/
 def same (a : Slice Std.U8) (b : Slice Std.U8) : Result Bool := do
@@ -157,6 +166,8 @@ def ArrayU8N.Insts.Slh_dsaParamsBuffer.LEN (N : Std.Usize) : Std.Usize := N
 def ArrayU8N.Insts.Slh_dsaParamsBuffer (N : Std.Usize) : params.Buffer (Array
   Std.U8 N) := {
   LEN := ok (ArrayU8N.Insts.Slh_dsaParamsBuffer.LEN N)
+  zeroizeZeroizeInst := Array.Insts.ZeroizeZeroize N (zeroize.Zeroize.Blanket
+    U8.Insts.ZeroizeDefaultIsZeroes)
   zeroed := ArrayU8N.Insts.Slh_dsaParamsBuffer.zeroed N
   as_slice := ArrayU8N.Insts.Slh_dsaParamsBuffer.as_slice
   as_mut_slice := ArrayU8N.Insts.Slh_dsaParamsBuffer.as_mut_slice
@@ -3594,7 +3605,7 @@ def signing_key.SigningKey.Insts.CoreOpsDropDrop.drop
   ok { self with bytes := t }
 
 /-- [slh_dsa::signing_key::{slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::from_seeds]:
-    Source: 'src/signing_key.rs', lines 125:4-141:5 -/
+    Source: 'src/signing_key.rs', lines 118:4-134:5 -/
 def signing_key.SigningKey.from_seeds
   {P : Type _} {Clause0_Clause0_Sk : Type _} {Clause0_Clause1_Vk : Type _}
   {Clause0_Clause2_Sig : Type _} {Clause0_Clause3_Rand : Type _}
@@ -3620,7 +3631,7 @@ def signing_key.SigningKey.from_seeds
   ok { bytes, verifying_key := { bytes := pk1 } }
 
 /-- [slh_dsa::signing_key::{slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::new]:
-    Source: 'src/signing_key.rs', lines 83:4-95:5
+    Source: 'src/signing_key.rs', lines 83:4-92:5
     Visibility: public -/
 def signing_key.SigningKey.new
   {P : Type _} {R : Type _} {Clause0_Clause0_Sk : Type _} {Clause0_Clause1_Vk :
@@ -3632,37 +3643,59 @@ def signing_key.SigningKey.new
   Result ((signing_key.SigningKey P Clause0_Clause0_Sk Clause0_Clause1_Vk
     Clause0_Clause2_Sig Clause0_Clause3_Rand) × R)
   := do
-  let sk_seed ← paramsCoreInst.RandomizerStorageInst.BufferInst.zeroed
+  let t ← paramsCoreInst.RandomizerStorageInst.BufferInst.zeroed
+  let sk_seed ←
+    zeroize.Zeroizing.new
+      paramsCoreInst.RandomizerStorageInst.BufferInst.zeroizeZeroizeInst t
+  let sk_prf ←
+    zeroize.Zeroizing.new
+      paramsCoreInst.RandomizerStorageInst.BufferInst.zeroizeZeroizeInst t
+  let pk_seed ←
+    zeroize.Zeroizing.new
+      paramsCoreInst.RandomizerStorageInst.BufferInst.zeroizeZeroizeInst t
+  let (t1, deref_mut_back) ←
+    zeroize.Zeroizing.Insts.CoreOpsDerefDerefMut.deref_mut
+      paramsCoreInst.RandomizerStorageInst.BufferInst.zeroizeZeroizeInst
+      sk_seed
   let (s, as_mut_slice_back) ←
-    paramsCoreInst.RandomizerStorageInst.BufferInst.as_mut_slice sk_seed
+    paramsCoreInst.RandomizerStorageInst.BufferInst.as_mut_slice t1
   let (rng1, s1) ← rand_coreCryptoRngInst.RngInst.fill_bytes rng s
+  let (t2, deref_mut_back1) ←
+    zeroize.Zeroizing.Insts.CoreOpsDerefDerefMut.deref_mut
+      paramsCoreInst.RandomizerStorageInst.BufferInst.zeroizeZeroizeInst sk_prf
   let (s2, as_mut_slice_back1) ←
-    paramsCoreInst.RandomizerStorageInst.BufferInst.as_mut_slice sk_seed
+    paramsCoreInst.RandomizerStorageInst.BufferInst.as_mut_slice t2
   let (rng2, s3) ← rand_coreCryptoRngInst.RngInst.fill_bytes rng1 s2
+  let (t3, deref_mut_back2) ←
+    zeroize.Zeroizing.Insts.CoreOpsDerefDerefMut.deref_mut
+      paramsCoreInst.RandomizerStorageInst.BufferInst.zeroizeZeroizeInst
+      pk_seed
   let (s4, as_mut_slice_back2) ←
-    paramsCoreInst.RandomizerStorageInst.BufferInst.as_mut_slice sk_seed
+    paramsCoreInst.RandomizerStorageInst.BufferInst.as_mut_slice t3
   let (rng3, s5) ← rand_coreCryptoRngInst.RngInst.fill_bytes rng2 s4
-  let sk_seed1 := as_mut_slice_back s1
-  let sk_prf := as_mut_slice_back1 s3
-  let pk_seed := as_mut_slice_back2 s5
-  let key ←
-    signing_key.SigningKey.from_seeds paramsCoreInst sk_seed1 sk_prf pk_seed
-  let (s6, _) ←
-    paramsCoreInst.RandomizerStorageInst.BufferInst.as_mut_slice sk_seed1
-  let _ ←
-    Slice.Insts.ZeroizeZeroize.zeroize U8.Insts.ZeroizeDefaultIsZeroes s6
-  let (s7, _) ←
-    paramsCoreInst.RandomizerStorageInst.BufferInst.as_mut_slice sk_prf
-  let _ ←
-    Slice.Insts.ZeroizeZeroize.zeroize U8.Insts.ZeroizeDefaultIsZeroes s7
-  let (s8, _) ←
-    paramsCoreInst.RandomizerStorageInst.BufferInst.as_mut_slice pk_seed
-  let _ ←
-    Slice.Insts.ZeroizeZeroize.zeroize U8.Insts.ZeroizeDefaultIsZeroes s8
-  ok (key, rng3)
+  let t4 := as_mut_slice_back s1
+  let sk_seed1 := deref_mut_back t4
+  let t5 ←
+    zeroize.Zeroizing.Insts.CoreOpsDerefDeref.deref
+      paramsCoreInst.RandomizerStorageInst.BufferInst.zeroizeZeroizeInst
+      sk_seed1
+  let t6 := as_mut_slice_back1 s3
+  let sk_prf1 := deref_mut_back1 t6
+  let t7 ←
+    zeroize.Zeroizing.Insts.CoreOpsDerefDeref.deref
+      paramsCoreInst.RandomizerStorageInst.BufferInst.zeroizeZeroizeInst
+      sk_prf1
+  let t8 := as_mut_slice_back2 s5
+  let pk_seed1 := deref_mut_back2 t8
+  let t9 ←
+    zeroize.Zeroizing.Insts.CoreOpsDerefDeref.deref
+      paramsCoreInst.RandomizerStorageInst.BufferInst.zeroizeZeroizeInst
+      pk_seed1
+  let sk ← signing_key.SigningKey.from_seeds paramsCoreInst t5 t7 t9
+  ok (sk, rng3)
 
 /-- [slh_dsa::signing_key::{slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::raw_try_sign_with_context]:
-    Source: 'src/signing_key.rs', lines 214:4-230:5 -/
+    Source: 'src/signing_key.rs', lines 207:4-223:5 -/
 def signing_key.SigningKey.raw_try_sign_with_context
   {P : Type _} {Clause0_Clause0_Sk : Type _} {Clause0_Clause1_Vk : Type _}
   {Clause0_Clause2_Sig : Type _} {Clause0_Clause3_Rand : Type _}
@@ -3696,7 +3729,7 @@ def signing_key.SigningKey.raw_try_sign_with_context
          ok (core.result.Result.Err e)
 
 /-- [slh_dsa::signing_key::{slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_sign_with_context]:
-    Source: 'src/signing_key.rs', lines 193:4-200:5
+    Source: 'src/signing_key.rs', lines 186:4-193:5
     Visibility: public -/
 def signing_key.SigningKey.try_sign_with_context
   {P : Type _} {Clause0_Clause0_Sk : Type _} {Clause0_Clause1_Vk : Type _}
@@ -3715,7 +3748,7 @@ def signing_key.SigningKey.try_sign_with_context
     opt_rand
 
 /-- [slh_dsa::signing_key::{slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::sign_with_rng_buffer]:
-    Source: 'src/signing_key.rs', lines 244:4-251:5 -/
+    Source: 'src/signing_key.rs', lines 241:4-248:5 -/
 def signing_key.SigningKey.sign_with_rng_buffer
   {P : Type _} {R : Type _} {Clause0_Clause0_Sk : Type _} {Clause0_Clause1_Vk :
   Type _} {Clause0_Clause2_Sig : Type _} {Clause0_Clause3_Rand : Type _}
@@ -3744,7 +3777,7 @@ def signing_key.SigningKey.sign_with_rng_buffer
     ok (core.result.Result.Err e, rng1, randomizer1)
 
 /-- [slh_dsa::signing_key::{slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::raw_try_sign_with_rng]:
-    Source: 'src/signing_key.rs', lines 232:4-242:5 -/
+    Source: 'src/signing_key.rs', lines 225:4-239:5 -/
 def signing_key.SigningKey.raw_try_sign_with_rng
   {P : Type _} {R : Type _} {Clause0_Clause0_Sk : Type _} {Clause0_Clause1_Vk :
   Type _} {Clause0_Clause2_Sig : Type _} {Clause0_Clause3_Rand : Type _}
@@ -3759,21 +3792,28 @@ def signing_key.SigningKey.raw_try_sign_with_rng
     Clause0_Clause0_Sk Clause0_Clause1_Vk Clause0_Clause2_Sig
     Clause0_Clause3_Rand) signature.error.Error) × R)
   := do
-  let randomizer ← paramsCoreInst.RandomizerStorageInst.BufferInst.zeroed
-  let (s, as_mut_slice_back) ←
-    paramsCoreInst.RandomizerStorageInst.BufferInst.as_mut_slice randomizer
-  let (result, rng1, s1) ←
-    signing_key.SigningKey.sign_with_rng_buffer paramsCoreInst
-      rand_coreTryCryptoRngInst self rng msg ctx s
-  let randomizer1 := as_mut_slice_back s1
-  let (s2, _) ←
-    paramsCoreInst.RandomizerStorageInst.BufferInst.as_mut_slice randomizer1
-  let _ ←
-    Slice.Insts.ZeroizeZeroize.zeroize U8.Insts.ZeroizeDefaultIsZeroes s2
-  ok (result, rng1)
+  let i := Slice.len ctx
+  if i > 255#usize
+  then let e ← signature.error.Error.new
+       ok (core.result.Result.Err e, rng)
+  else
+    let t ← paramsCoreInst.RandomizerStorageInst.BufferInst.zeroed
+    let randomizer ←
+      zeroize.Zeroizing.new
+        paramsCoreInst.RandomizerStorageInst.BufferInst.zeroizeZeroizeInst t
+    let (t1, _) ←
+      zeroize.Zeroizing.Insts.CoreOpsDerefDerefMut.deref_mut
+        paramsCoreInst.RandomizerStorageInst.BufferInst.zeroizeZeroizeInst
+        randomizer
+    let (s, _) ←
+      paramsCoreInst.RandomizerStorageInst.BufferInst.as_mut_slice t1
+    let (r, rng1, _) ←
+      signing_key.SigningKey.sign_with_rng_buffer paramsCoreInst
+        rand_coreTryCryptoRngInst self rng msg ctx s
+    ok (r, rng1)
 
 /-- [slh_dsa::signing_key::{impl core::convert::TryFrom<&'_0 [u8], signature::error::Error> for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_from]:
-    Source: 'src/signing_key.rs', lines 280:4-294:5
+    Source: 'src/signing_key.rs', lines 277:4-291:5
     Visibility: public -/
 def signing_key.SigningKey.Insts.CoreConvertTryFromShared0SliceU8Error.try_from
   {P : Type _} {Clause0_Clause0_Sk : Type _} {Clause0_Clause1_Vk : Type _}
@@ -3807,7 +3847,7 @@ def signing_key.SigningKey.Insts.CoreConvertTryFromShared0SliceU8Error.try_from
          ok (core.result.Result.Err e)
 
 /-- [slh_dsa::signing_key::{impl signature::signer::MultipartSigner<slh_dsa::signature_encoding::Signature<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>> for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_multipart_sign]:
-    Source: 'src/signing_key.rs', lines 307:4-309:5
+    Source: 'src/signing_key.rs', lines 304:4-306:5
     Visibility: public -/
 def
   signing_key.SigningKey.Insts.SignatureSignerMultipartSignerSignature.try_multipart_sign
@@ -3826,7 +3866,7 @@ def
     none
 
 /-- [slh_dsa::signing_key::{impl signature::signer::Signer<slh_dsa::signature_encoding::Signature<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>> for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_sign]:
-    Source: 'src/signing_key.rs', lines 301:4-303:5
+    Source: 'src/signing_key.rs', lines 298:4-300:5
     Visibility: public -/
 def signing_key.SigningKey.Insts.SignatureSignerSignerSignature.try_sign
   {P : Type _} {Clause0_Clause0_Sk : Type _} {Clause0_Clause1_Vk : Type _}
@@ -3844,7 +3884,7 @@ def signing_key.SigningKey.Insts.SignatureSignerSignerSignature.try_sign
     paramsCoreInst self s
 
 /-- [slh_dsa::signing_key::{impl signature::signer::RandomizedMultipartSigner<slh_dsa::signature_encoding::Signature<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>> for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_multipart_sign_with_rng]:
-    Source: 'src/signing_key.rs', lines 323:4-329:5
+    Source: 'src/signing_key.rs', lines 320:4-326:5
     Visibility: public -/
 def
   signing_key.SigningKey.Insts.SignatureSignerRandomizedMultipartSignerSignature.try_multipart_sign_with_rng
@@ -3866,7 +3906,7 @@ def
     rand_coreTryCryptoRngInst self rng msg s
 
 /-- [slh_dsa::signing_key::{impl signature::signer::RandomizedSigner<slh_dsa::signature_encoding::Signature<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>> for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_sign_with_rng]:
-    Source: 'src/signing_key.rs', lines 313:4-319:5
+    Source: 'src/signing_key.rs', lines 310:4-316:5
     Visibility: public -/
 def
   signing_key.SigningKey.Insts.SignatureSignerRandomizedSignerSignature.try_sign_with_rng
@@ -3887,7 +3927,7 @@ def
     paramsCoreInst rand_coreTryCryptoRngInst self rng s
 
 /-- [slh_dsa::signing_key::{impl core::convert::TryFrom<pkcs8::private_key_info::PrivateKeyInfo<der::asn1::any::AnyRef<'_0>, &'_0 der::asn1::octet_string::OctetStringRef, der::asn1::bit_string::BitStringRef<'_0>>, pkcs8::error::Error> for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_from::{impl core::ops::function::FnOnce<(signature::error::Error,), pkcs8::error::Error> for slh_dsa::signing_key::{impl core::convert::TryFrom<pkcs8::private_key_info::PrivateKeyInfo<der::asn1::any::AnyRef<'_0>, &'_0 der::asn1::octet_string::OctetStringRef, der::asn1::bit_string::BitStringRef<'_0>>, pkcs8::error::Error> for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_from::{closure}<'_0, P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::call_once]:
-    Source: 'src/signing_key.rs', lines 360:21-360:56 -/
+    Source: 'src/signing_key.rs', lines 357:21-357:56 -/
 def
   signing_key.TryFromSigningKeyPrivateKeyInfoAnyRefShared0OctetStringRefBitStringRefError.try_from.closure.Insts.CoreOpsFunctionFnOnceTupleErrorError.call_once
   {P : Type _} {Clause0_Clause0_Sk : Type _} {Clause0_Clause1_Vk : Type _}
@@ -3905,7 +3945,7 @@ def
     pkcs8.error.KeyError.Invalid
 
 /-- Trait implementation: [slh_dsa::signing_key::{impl core::convert::TryFrom<pkcs8::private_key_info::PrivateKeyInfo<der::asn1::any::AnyRef<'_0>, &'_0 der::asn1::octet_string::OctetStringRef, der::asn1::bit_string::BitStringRef<'_0>>, pkcs8::error::Error> for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_from::{impl core::ops::function::FnOnce<(signature::error::Error,), pkcs8::error::Error> for slh_dsa::signing_key::{impl core::convert::TryFrom<pkcs8::private_key_info::PrivateKeyInfo<der::asn1::any::AnyRef<'_0>, &'_0 der::asn1::octet_string::OctetStringRef, der::asn1::bit_string::BitStringRef<'_0>>, pkcs8::error::Error> for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_from::{closure}<'_0, P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}]
-    Source: 'src/signing_key.rs', lines 360:21-360:56 -/
+    Source: 'src/signing_key.rs', lines 357:21-357:56 -/
 @[reducible]
 def
   signing_key.TryFromSigningKeyPrivateKeyInfoAnyRefShared0OctetStringRefBitStringRefError.try_from.closure.Insts.CoreOpsFunctionFnOnceTupleErrorError
@@ -3923,7 +3963,7 @@ def
 }
 
 /-- [slh_dsa::signing_key::{impl core::convert::TryFrom<pkcs8::private_key_info::PrivateKeyInfo<der::asn1::any::AnyRef<'_0>, &'_0 der::asn1::octet_string::OctetStringRef, der::asn1::bit_string::BitStringRef<'_0>>, pkcs8::error::Error> for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_from]:
-    Source: 'src/signing_key.rs', lines 348:4-361:5
+    Source: 'src/signing_key.rs', lines 345:4-358:5
     Visibility: public -/
 def
   signing_key.SigningKey.Insts.CoreConvertTryFromPrivateKeyInfoAnyRefShared0OctetStringRefBitStringRefError.try_from

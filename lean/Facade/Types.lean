@@ -253,6 +253,7 @@ def typenum.uint.UTerm := Unit
     Source: 'src/params.rs', lines 13:0-19:1 -/
 structure params.Buffer (Self : Type _) where
   LEN : Result Std.Usize
+  zeroizeZeroizeInst : zeroize.Zeroize Self
   zeroed : Result Self
   as_slice : Self → Result (Slice Std.U8)
   as_mut_slice : Self → Result ((Slice Std.U8) × (Slice Std.U8 → Self))
@@ -362,7 +363,7 @@ structure signing_key.SigningKey (P : Type _) (Clause0_Clause0_Sk : Type _)
     Clause0_Clause1_Vk Clause0_Clause2_Sig Clause0_Clause3_Rand
 
 /-- [slh_dsa::signing_key::{impl core::convert::TryFrom<pkcs8::private_key_info::PrivateKeyInfo<der::asn1::any::AnyRef<'_0>, &'_0 der::asn1::octet_string::OctetStringRef, der::asn1::bit_string::BitStringRef<'_0>>, pkcs8::error::Error> for slh_dsa::signing_key::SigningKey<P, Clause0_Clause0_Sk, Clause0_Clause1_Vk, Clause0_Clause2_Sig, Clause0_Clause3_Rand>}::try_from::{closure}]
-    Source: 'src/signing_key.rs', lines 360:21-360:56 -/
+    Source: 'src/signing_key.rs', lines 357:21-357:56 -/
 @[reducible]
 def signing_key.TryFromSigningKeyPrivateKeyInfoAnyRefShared0OctetStringRefBitStringRefError.try_from.closure
   (P : Type _) (Clause0_Clause0_Sk : Type _) (Clause0_Clause1_Vk : Type _)

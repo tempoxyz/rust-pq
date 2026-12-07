@@ -51,6 +51,10 @@ platform-sha2 = ["simd", "cache", "prehash"]
 # Compatibility umbrella preserving the historical bundle (`platform-sha2` + `threads`).
 parallel = ["platform-sha2", "threads"]
 
+# Opt-in runtime capability masking (`fuzz_dispatch`) for in-process cross-backend
+# differential fuzzing. Strictly excluded from default and proof builds.
+fuzz-dispatch = []
+
 
 [target.'cfg(all(target_arch = "x86_64", target_feature = "sse2"))'.dependencies]
 cpufeatures = { version = "0.3", optional = true }

@@ -632,6 +632,10 @@ pub(crate) fn available() -> bool {
     }
     #[cfg(target_arch = "aarch64")]
     {
+        #[cfg(feature = "fuzz-dispatch")]
+        if !crate::caps::allow(crate::caps::BackendCaps::ARM_NEON) {
+            return false;
+        }
         cfg!(target_feature = "neon")
     }
 }

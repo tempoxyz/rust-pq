@@ -40,7 +40,28 @@ fn round(v: [u32; 8], wk: u32) -> [u32; 8] {
     [t1.wrapping_add(t2), a, b, c, d.wrapping_add(t1), e, f, g]
 }
 
+#[cfg(feature = "fuzz-dispatch")]
+#[inline]
+pub(crate) fn raw_has_avx512vl() -> bool {
+    available::get()
+}
+
 pub(crate) fn prefix<'a>(state: &mut [u32; 8], blocks: &'a [[u8; 64]]) -> &'a [[u8; 64]] {
+    #[cfg(feature = "fuzz-dispatch")]
+    {
+        let req = crate::caps::BackendCaps::X86_AVX512
+            .union(crate::caps::BackendCaps::X86_AVX512_VL)
+            .union(crate::caps::BackendCaps::X86_AVX2)
+            .union(crate::caps::BackendCaps::X86_BMI2);
+        if !crate::caps::allow(req) {
+            return blocks;
+        }
+        let has_dedicated = crate::caps::allow(crate::caps::BackendCaps::X86_SHA_NI) && dedicated::get();
+        if FORCE_SOFT || blocks.len() < 8 || !available::get() || has_dedicated {
+            return blocks;
+        }
+    }
+    #[cfg(not(feature = "fuzz-dispatch"))]
     if FORCE_SOFT || blocks.len() < 8 || !available::get() || dedicated::get() {
         return blocks;
     }
@@ -129,16 +150,32 @@ fn prescheduled(state: &mut [u32; 8], groups: &[[[u8; 64]; 8]]) {
 
 cpufeatures::new!(has_bmi2, "bmi2");
 cpufeatures::new!(hardware_backend, "sha", "ssse3", "sse4.1");
+
+#[cfg(feature = "fuzz-dispatch")]
+#[inline]
+pub(crate) fn raw_has_bmi2() -> bool {
+    has_bmi2::get()
+}
+
 // RustCrypto also honors these build-time overrides before runtime detection.
 #[allow(unexpected_cfgs)]
 const FORCE_SOFT: bool = cfg!(any(sha2_backend = "soft", sha2_256_backend = "soft"));
 
 pub(crate) fn remainder(state: &mut [u32; 8], blocks: &[[u8; 64]]) {
+    #[cfg(feature = "fuzz-dispatch")]
+    let allow_hw = crate::caps::allow(crate::caps::BackendCaps::X86_SHA_NI);
+    #[cfg(not(feature = "fuzz-dispatch"))]
+    let allow_hw = true;
+    #[cfg(feature = "fuzz-dispatch")]
+    let allow_bmi2 = crate::caps::allow(crate::caps::BackendCaps::X86_BMI2);
+    #[cfg(not(feature = "fuzz-dispatch"))]
+    let allow_bmi2 = true;
+
     if FORCE_SOFT {
         scalar(state, blocks);
-    } else if hardware_backend::get() {
+    } else if allow_hw && hardware_backend::get() {
         sha2_platform::block_api::compress256(state, blocks);
-    } else if has_bmi2::get() {
+    } else if allow_bmi2 && has_bmi2::get() {
         // SAFETY: the checked feature enables the BMI2-specialized code generation.
         unsafe { scalar_bmi2(state, blocks) };
     } else {

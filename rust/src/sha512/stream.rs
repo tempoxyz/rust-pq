@@ -43,6 +43,12 @@ fn round(v: [u64; 8], wk: u64) -> [u64; 8] {
 
 cpufeatures::new!(dedicated, "sha");
 pub(crate) fn prefix<'a>(state: &mut [u64; 8], blocks: &'a [[u8; 128]]) -> &'a [[u8; 128]] {
+    #[cfg(feature = "fuzz-dispatch")]
+    if !crate::caps::allow(
+        crate::caps::BackendCaps::X86_AVX512.union(crate::caps::BackendCaps::X86_BMI2),
+    ) {
+        return blocks;
+    }
     if FORCE_SOFT || blocks.len() < 8 || !available::get() {
         return blocks;
     }
@@ -135,12 +141,25 @@ cpufeatures::new!(hardware_backend, "avx2");
 const FORCE_SOFT: bool = cfg!(any(sha2_backend = "soft", sha2_512_backend = "soft"));
 
 pub(crate) fn remainder(state: &mut [u64; 8], blocks: &[[u8; 128]]) {
+    #[cfg(feature = "fuzz-dispatch")]
+    let allow_bmi2 = crate::caps::allow(crate::caps::BackendCaps::X86_BMI2);
+    #[cfg(not(feature = "fuzz-dispatch"))]
+    let allow_bmi2 = true;
+    #[cfg(feature = "fuzz-dispatch")]
+    let allow_dedicated = crate::caps::allow(crate::caps::BackendCaps::X86_SHA_NI);
+    #[cfg(not(feature = "fuzz-dispatch"))]
+    let allow_dedicated = true;
+    #[cfg(feature = "fuzz-dispatch")]
+    let allow_avx2 = crate::caps::allow(crate::caps::BackendCaps::X86_AVX2);
+    #[cfg(not(feature = "fuzz-dispatch"))]
+    let allow_avx2 = true;
+
     if FORCE_SOFT {
         scalar(state, blocks);
-    } else if has_bmi2::get() && !dedicated::get() {
+    } else if allow_bmi2 && has_bmi2::get() && !(allow_dedicated && dedicated::get()) {
         // SAFETY: the checked feature enables the BMI2-specialized code generation.
         unsafe { scalar_bmi2(state, blocks) };
-    } else if hardware_backend::get() {
+    } else if allow_avx2 && hardware_backend::get() {
         sha2_platform::block_api::compress512(state, blocks);
     } else {
         scalar(state, blocks);

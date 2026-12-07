@@ -293,14 +293,14 @@ pub(crate) mod hw {
         /// `sha256::hw::arm::available`, for `neon` and `sha3`.
         #[inline]
         pub fn available() -> bool {
+            #[cfg(feature = "fuzz-dispatch")]
+            if !crate::caps::allow(crate::caps::BackendCaps::ARM_NEON.union(crate::caps::BackendCaps::ARM_SHA3)) {
+                return false;
+            }
             #[cfg(any(target_os = "none", all(target_feature = "neon", target_feature = "sha3")))]
-            {
-                cfg!(all(target_feature = "neon", target_feature = "sha3"))
-            }
+            { cfg!(all(target_feature = "neon", target_feature = "sha3")) }
             #[cfg(not(any(target_os = "none", all(target_feature = "neon", target_feature = "sha3"))))]
-            {
-                std::arch::is_aarch64_feature_detected!("neon") && std::arch::is_aarch64_feature_detected!("sha3")
-            }
+            { std::arch::is_aarch64_feature_detected!("neon") && std::arch::is_aarch64_feature_detected!("sha3") }
         }
 
         // SAFETY, for every function below: the caller has established that

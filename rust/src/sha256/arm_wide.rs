@@ -30,6 +30,16 @@ macro_rules! kernel {
     };
 }
 
+/// The first `N` bytes of `s`, as an array. Panics if `s` is shorter, as indexing in the
+/// portable path does.
+#[inline(always)]
+fn value<const N: usize>(s: &[u8]) -> &[u8; N] {
+    match s.split_first_chunk::<N>() {
+        Some((v, _)) => v,
+        None => panic!("a WOTS+ or FORS value is N bytes"),
+    }
+}
+
 /// Precomputed rounds-0..3 state stored in memory so outer loops never compete
 /// for the 32 NEON registers during the 60-round 4-lane inner core.
 #[derive(Clone, Copy)]
@@ -40,12 +50,12 @@ struct Head {
 }
 
 kernel! {
-    unsafe fn load_n<const N: usize>(src: &[u8]) -> (V, V) {
+    unsafe fn load_n<const N: usize>(src: &[u8; N]) -> (V, V) {
         let x = arm::load_be(src, 0);
         let xb = if N == 16 {
             vdupq_n_u32(0)
         } else if N == 24 {
-            let lo = vld1_u8(src[16..24].as_ptr());
+            let lo = vld1_u8(src[16..].as_ptr());
             vreinterpretq_u32_u8(vrev32q_u8(vcombine_u8(lo, vdup_n_u8(0))))
         } else {
             arm::load_be(src, 16)
@@ -1062,7 +1072,7 @@ fn fors_verify_leaves_active<const N: usize>(
         let mut hdrs = [unsafe { make_hdr(0, 0) }; 4];
         for l in 0..4 {
             let idx = i + l;
-            let (sx, sxb) = unsafe { load_n::<N>(&sig[idx * stride..]) };
+            let (sx, sxb) = unsafe { load_n::<N>(value::<N>(&sig[idx * stride..])) };
             x[l] = sx;
             xb[l] = sxb;
             hdrs[l] = unsafe { make_hdr(0, indices[idx]) };
@@ -1082,7 +1092,7 @@ fn fors_verify_leaves_active<const N: usize>(
             let mut m3 = [z; 3];
             for l in 0..3 {
                 let idx = i + l;
-                let (sx, sxb) = unsafe { load_n::<N>(&sig[idx * stride..]) };
+                let (sx, sxb) = unsafe { load_n::<N>(value::<N>(&sig[idx * stride..])) };
                 let hdr = unsafe { make_hdr(0, indices[idx]) };
                 let (a, b, d) = unsafe { pack_short::<N>(hdr, sx, sxb) };
                 m1[l] = a;
@@ -1104,7 +1114,7 @@ fn fors_verify_leaves_active<const N: usize>(
             let mut m3 = [z; 2];
             for l in 0..2 {
                 let idx = i + l;
-                let (sx, sxb) = unsafe { load_n::<N>(&sig[idx * stride..]) };
+                let (sx, sxb) = unsafe { load_n::<N>(value::<N>(&sig[idx * stride..])) };
                 let hdr = unsafe { make_hdr(0, indices[idx]) };
                 let (a, b, d) = unsafe { pack_short::<N>(hdr, sx, sxb) };
                 m1[l] = a;
@@ -1121,7 +1131,7 @@ fn fors_verify_leaves_active<const N: usize>(
                 unsafe { store_n::<N>(&mut vals[i + l], x[l], xb[l]) };
             }
         } else {
-            let (sx, sxb) = unsafe { load_n::<N>(&sig[i * stride..]) };
+            let (sx, sxb) = unsafe { load_n::<N>(value::<N>(&sig[i * stride..])) };
             let hdr = unsafe { make_hdr(0, indices[i]) };
             let (a, b, d) = unsafe { pack_short::<N>(hdr, sx, sxb) };
             let (m0, a1, e1) = unsafe { load_shared_head::<1>(&head) };
@@ -1348,7 +1358,7 @@ fn wots_recover_active<const N: usize>(
     while active < 4 && next < total {
         let c = order[next] as usize;
         next += 1;
-        let (vx, vxb) = unsafe { load_n::<N>(&sig[c * N..]) };
+        let (vx, vxb) = unsafe { load_n::<N>(value::<N>(&sig[c * N..])) };
         x[active] = vx;
         xb[active] = vxb;
         chain[active] = c;
@@ -1378,7 +1388,7 @@ fn wots_recover_active<const N: usize>(
                 if next < total {
                     let nc = order[next] as usize;
                     next += 1;
-                    let (vx, vxb) = unsafe { load_n::<N>(&sig[nc * N..]) };
+                    let (vx, vxb) = unsafe { load_n::<N>(value::<N>(&sig[nc * N..])) };
                     x[l] = vx;
                     xb[l] = vxb;
                     chain[l] = nc;

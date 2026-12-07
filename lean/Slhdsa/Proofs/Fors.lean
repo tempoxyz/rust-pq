@@ -630,8 +630,8 @@ theorem fors_subtree_spec {N : Usize} (p : params.Params) (hp : PN p N) (sk : Ar
         (adrsS a) ⦄ :=
   fors_subtree_spec_aux p hp sk seed hs a z.val i z rfl h
 
-/-- The public wrapper: its two `assert!`s (`z < 32` and `(i + 1) · 2^z ≤ u32::MAX`, computed in
-`u64`) hold under the precondition, and it then calls `fors_subtree`. -/
+/-- The public wrapper: its `assert!` (`z < 32` and `i < u32::MAX >> z`, that is
+`(i + 1) · 2^z ≤ u32::MAX`) holds under the precondition, and it then calls `fors_subtree`. -/
 @[step]
 theorem fors_node_spec {N : Usize} (p : params.Params) (hp : PN p N) (sk : Array U8 N) (i z : U32)
     (seed : hash.Seed N) (hs : SeedOk seed) (a : address.Adrs)
@@ -643,15 +643,15 @@ theorem fors_node_spec {N : Usize} (p : params.Params) (hp : PN p N) (sk : Array
     by_contra hc
     have : 2 ^ 32 ≤ 2 ^ z.val := Nat.pow_le_pow_right (by omega) (by omega)
     nlinarith
+  have hlt : i.val < (2 ^ 32 - 1) / 2 ^ z.val := by
+    have hpos : 0 < 2 ^ z.val := Nat.pow_pos (by norm_num)
+    have : i.val + 1 ≤ (2 ^ 32 - 1) / 2 ^ z.val := (Nat.le_div_iff_mul_le hpos).2 (by omega)
+    omega
   unfold fors.fors_node
   step*
-  have h1 : i1.val = i.val := by rw [i1_post]; simp
-  have h4 : i4.val = 2 ^ 32 - 1 := by rw [i4_post]; simp [U32.rMax]
-  have h3 : i3.val = (i.val + 1) * 2 ^ z.val := by
-    rw [i3_post, i2_post, h1, Nat.shiftLeft_eq]
-    apply Nat.mod_eq_of_lt
-    have : (2 : Nat) ^ 32 < U64.size := by simp [U64.size, U64.numBits]
-    omega
+  have hi1 : i1.val = (2 ^ 32 - 1) / 2 ^ z.val := by
+    rw [i1_post, Nat.shiftRight_eq_div_pow]; simp [U32.rMax]
+  simp only [decide_eq_true_eq]
   scalar_tac
 
 theorem fors_node_spec_aux {N : Usize} (p : params.Params) (hp : PN p N) (sk : Array U8 N)

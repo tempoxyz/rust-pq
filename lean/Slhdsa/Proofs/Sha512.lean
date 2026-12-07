@@ -236,7 +236,11 @@ theorem sha512_from_spec (state : Array U64 8#usize) (pre : Usize) (msg : Slice 
   simp only [core.option.Option.expect, Result.ofOption, bind_ok]
   set s : Slice U8 := Slice.from (msg.val.slice off.val (Slice.len msg).val) (by scalar_tac)
   have hs : s = Slice.from (msg.val.slice off.val (Slice.len msg).val) (by scalar_tac) := rfl
-  step as ⟨i2, hi2⟩
+  have ha := Usize.checked_add_bv_spec pre off
+  rcases hc : Usize.checked_add pre off with _ | i2
+  · rw [hc] at ha; simp only at ha; scalar_tac
+  rw [hc] at ha; obtain ⟨-, hi2, -⟩ := ha
+  simp only [lift, core.option.Option.expect, Result.ofOption, bind_ok]
   have hsv : bytes s.val = (bytes msg.val).drop off.val := by
     simp [hs, List.slice, Slice.length]
   have hsl : s.length = msg.length - off.val := by

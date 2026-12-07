@@ -296,11 +296,19 @@ def slice_block(source, header):
     return source[start : end + 3]
 
 
+def slice_hazmat_block(source, header):
+    """The hazmat_fn! invocation that wraps the item starting with header."""
+    start = source.rindex("\nhazmat_fn! {\n", 0, source.index(header)) + 1
+    end = source.index("\n}\n", start)
+    return source[start : end + 3]
+
+
 def run_symbolic_lifecycle_replay():
     cache_rs = (ROOT / "rust/src/cache.rs").read_text()
     family_rs = (ROOT / "rust/src/family.rs").read_text()
     items = [
         slice_block(family_rs, "#[derive(Clone, Copy, Debug, PartialEq, Eq)]\npub enum HashFamily {"),
+        slice_block(cache_rs, "macro_rules! hazmat_fn {"),
         slice_block(cache_rs, "#[derive(Clone, Debug, PartialEq, Eq)]\nstruct LayerD2Entry<const N: usize> {"),
         slice_block(cache_rs, "fn find_cached_index<const N: usize>"),
         slice_block(cache_rs, "#[derive(Clone, PartialEq, Eq)]\npub struct TopTreeCache<const N: usize> {"),
@@ -309,7 +317,7 @@ def run_symbolic_lifecycle_replay():
         slice_block(cache_rs, "fn digest_tree(p: &Params, digest: &[u8]) -> u64 {"),
         slice_block(cache_rs, "fn digest_leaf(p: &Params, digest: &[u8]) -> u32 {"),
         slice_block(cache_rs, "impl<const N: usize> TopTreeCache<N> {"),
-        slice_block(cache_rs, "pub fn keygen_with_cache<const N: usize>("),
+        slice_hazmat_block(cache_rs, "fn keygen_with_cache<const N: usize>("),
         slice_block(cache_rs, "fn lookup_cached_index<const N: usize>"),
     ]
     harness = (HERE / "cache-proof/lifecycle.rs").read_text().replace(

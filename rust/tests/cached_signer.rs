@@ -31,7 +31,16 @@ macro_rules! cached_signer_matches {
             assert_eq!(signer.sign_deterministic(msg, ctx).unwrap(), want_det);
             assert_eq!(signer.sign_mut(msg, ctx, &addrnd).unwrap(), want);
             assert_eq!(signer.sign_deterministic_mut(msg, ctx).unwrap(), want_det);
+            assert_eq!(signer.layer_d2_cached_trees(), 0);
+            let mut signer = signer.with_layer_d2_capacity(2);
+            assert_eq!(signer.sign_mut(msg, ctx, &addrnd).unwrap(), want);
+            assert_eq!(signer.layer_d2_cached_trees(), 1);
+            assert_eq!(signer.sign_deterministic_mut(msg, ctx).unwrap(), want_det);
+            assert!(signer.layer_d2_cached_trees() >= 1);
+            signer.set_layer_d2_capacity(0);
+            assert_eq!(signer.layer_d2_cached_trees(), 0);
             signer.precompute_layer_d2();
+            assert!(signer.layer_d2_cached_trees() > 0);
             assert_eq!(signer.sign(msg, ctx, &addrnd).unwrap(), want);
             assert!(vk.verify(msg, &want, ctx));
 

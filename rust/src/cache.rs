@@ -2681,6 +2681,26 @@ macro_rules! cache_set {
                     let _ = self.cache.precompute_layer_d2(&PARAMS, &self.sk);
                 }
 
+                /// Caches up to `capacity` layer `d - 2` subtrees on demand in
+                /// `sign_mut` / `sign_deterministic_mut` (most recently used first). The default is 0.
+                #[must_use]
+                pub fn with_layer_d2_capacity(mut self, capacity: usize) -> Self {
+                    self.cache.set_layer_d2_capacity(capacity);
+                    self
+                }
+
+                /// Sets how many layer `d - 2` subtrees `sign_mut` may cache, dropping the
+                /// least recently used ones above `capacity`.
+                pub fn set_layer_d2_capacity(&mut self, capacity: usize) {
+                    self.cache.set_layer_d2_capacity(capacity);
+                }
+
+                /// The number of layer `d - 2` subtrees currently cached.
+                #[must_use]
+                pub fn layer_d2_cached_trees(&self) -> usize {
+                    self.cache.layer_d2_cached_trees()
+                }
+
                 /// The public key.
                 #[must_use]
                 pub fn verifying_key(&self) -> VerifyingKey {

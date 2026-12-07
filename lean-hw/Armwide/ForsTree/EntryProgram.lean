@@ -155,9 +155,9 @@ def fors.fors_node
   (seed : hash.Seed N) (adrs : address.Adrs) :
   Result (Array Std.U8 N)
   := do
-  massert (z < 32#u32)
+  massert (decide (z < 32#u32))
   let i1 ← core.num.U32.MAX >>> z
-  massert (i < i1)
+  massert (decide (i < i1))
   fors.fors_subtree sk_seed i z seed adrs
 
 @[rust_loop_body]

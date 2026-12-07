@@ -33,8 +33,11 @@ private theorem randomized_spec {P Vk : Type} {Sk Sig N : Usize}
     signing_key.SigningKey.Insts.SignatureSignerRandomizedMultipartSignerSignature.try_multipart_sign_with_rng
     signing_key.SigningKey.raw_try_sign_with_rng
   rw [storeRand]
-  simp only [lift, ArrayU8N.Insts.Slh_dsaParamsBuffer.zeroed, ArrayU8N.Insts.Slh_dsaParamsBuffer.as_mut_slice,
-    Array.to_slice_mut, bind_ok, uncurry]
+  have hctx : ¬ ((Std.Array.empty U8).to_slice.len > 255#usize) := by
+    first | scalar_tac | simp | decide
+  simp only [lift, hctx, ite_false, ArrayU8N.Insts.Slh_dsaParamsBuffer.zeroed,
+    ArrayU8N.Insts.Slh_dsaParamsBuffer.as_mut_slice, zeroize.Zeroizing.new,
+    zeroize.Zeroizing.Insts.CoreOpsDerefDerefMut.deref_mut, Array.to_slice_mut, bind_ok, uncurry]
   have initial : (Array.repeat N 0#u8).to_slice.val = List.replicate p.n 0#u8 := by
     simp [Array.val_to_slice, Array.repeat_val, hn]
   unfold signing_key.SigningKey.sign_with_rng_buffer
@@ -43,16 +46,14 @@ private theorem randomized_spec {P Vk : Type} {Sk Sig N : Usize}
   cases status with
   | Err err =>
     simp only [signature.error.Error.new, bind_ok, uncurry]
-    obtain ⟨t, ht⟩ := wipe_slice_returns (Array.from_slice (Array.repeat N 0#u8) written).to_slice
-    simp [ht, signatureBytes]
+    simp [signatureBytes]
   | Ok u =>
     obtain ⟨sig, hs, hout⟩ := _root_.slhdsa.spec_imp_exists (signs sk m written hw hm)
     unfold signing_key.SigningKey.try_sign_with_context at hs
     simp only [lift, bind_ok] at hs
     rw [hs]
     simp only [bind_ok, uncurry]
-    obtain ⟨t, ht⟩ := wipe_slice_returns (Array.from_slice (Array.repeat N 0#u8) written).to_slice
-    simpa [ht] using hout
+    simpa using hout
 
 theorem sha2_128s_randomized_sign : RandomizedSignCorrect
     params.Sha2_128s.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856ArrayU816 Spec.sha2_128s 409 := by

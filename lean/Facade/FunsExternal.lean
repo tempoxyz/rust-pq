@@ -9,6 +9,14 @@ def core.bool.Bool.then_some {T : Type} (b : Bool) (x : T) : Result (Option T) :
   ok (if b then some x else none)
 def signature.error.Error.new : Result signature.error.Error := ok ()
 
+/-- `zeroize::Zeroizing` holds a value and wipes it when dropped. Drops are not modelled, so the
+model keeps only the value: `new`, `deref` and `deref_mut` pass it through unchanged. -/
+@[simp] def zeroize.Zeroizing.new {Z : Type _} (_ : zeroize.Zeroize Z) (z : Z) : Result Z := ok z
+@[simp] def zeroize.Zeroizing.Insts.CoreOpsDerefDeref.deref {Z : Type _} (_ : zeroize.Zeroize Z)
+    (z : Z) : Result Z := ok z
+@[simp] def zeroize.Zeroizing.Insts.CoreOpsDerefDerefMut.deref_mut {Z : Type _}
+    (_ : zeroize.Zeroize Z) (z : Z) : Result (Z × (Z → Z)) := ok (z, fun z' => z')
+
 def core.option.Option.ok_or_else {T E F : Type _} (f : Aeneas.Std.core.ops.function.FnOnce F Unit E)
     (o : Option T) (closure : F) : Result (Aeneas.Std.core.result.Result T E) := do
   match o with

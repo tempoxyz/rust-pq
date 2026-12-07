@@ -67,7 +67,8 @@ private theorem new_spec (family : Spec.HashFamily) {P R E Sig : Type} {Sk Vk N 
   unfold signing_key.SigningKey.new
   rw [storeRand]
   simp only [ArrayU8N.Insts.Slh_dsaParamsBuffer.zeroed, ArrayU8N.Insts.Slh_dsaParamsBuffer.as_mut_slice,
-    Array.to_slice_mut, bind_ok, uncurry]
+    zeroize.Zeroizing.new, zeroize.Zeroizing.Insts.CoreOpsDerefDerefMut.deref_mut,
+    zeroize.Zeroizing.Insts.CoreOpsDerefDeref.deref, Array.to_slice_mut, bind_ok, uncurry]
   have initial : (Array.repeat N 0#u8).to_slice.val = List.replicate N.val 0#u8 := by
     simp [Array.val_to_slice, Array.repeat_val]
   rw [draw1 _ initial]
@@ -80,11 +81,7 @@ private theorem new_spec (family : Spec.HashFamily) {P R E Sig : Type} {Sk Vk N 
     (Array.from_slice (Array.repeat N 0#u8) a) (Array.from_slice (Array.repeat N 0#u8) b)
     (Array.from_slice (Array.repeat N 0#u8) c))
   rw [hkey]
-  simp only [bind_ok, uncurry]
-  obtain ⟨t1, h1⟩ := wipe_slice_returns (Array.from_slice (Array.repeat N 0#u8) a).to_slice
-  obtain ⟨t2, h2⟩ := wipe_slice_returns (Array.from_slice (Array.repeat N 0#u8) b).to_slice
-  obtain ⟨t3, h3⟩ := wipe_slice_returns (Array.from_slice (Array.repeat N 0#u8) c).to_slice
-  simp only [h1, h2, h3, bind_ok, WP.spec_ok]
+  simp only [bind_ok, uncurry, WP.spec_ok]
   refine ⟨?_, by simp⟩
   rw [out, Array.from_slice_val _ _ ha, Array.from_slice_val _ _ hb, Array.from_slice_val _ _ hc]
 

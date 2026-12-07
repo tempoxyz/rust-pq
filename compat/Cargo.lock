@@ -516,6 +516,7 @@ dependencies = [
  "const-oid",
  "getrandom",
  "hybrid-array",
+ "libc",
  "pkcs8",
  "proptest",
  "signature",

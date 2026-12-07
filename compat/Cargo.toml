@@ -55,6 +55,7 @@ upstream = { package = "slh-dsa", version = "=0.2.0-rc.5" }
 pkcs8 = { version = "0.11", features = ["pem"] }
 hybrid-array = "0.4"
 proptest = "1"
+libc = "0.2"
 
 # Signing is millions of hash calls: run the tests optimised, checks left on.
 [profile.dev]

@@ -11,7 +11,7 @@ use pkcs8::{
     der::AnyRef,
     spki::{AlgorithmIdentifier, AssociatedAlgorithmIdentifier, SignatureAlgorithmIdentifier},
 };
-use zeroize::{Zeroize, ZeroizeOnDrop};
+use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 #[cfg(feature = "alloc")]
 use pkcs8::{der, EncodePrivateKey};
@@ -81,34 +81,27 @@ impl<P: ParameterSet> ZeroizeOnDrop for SigningKey<P> {}
 impl<P: Core> SigningKey<P> {
     /// Create a new `SigningKey` from a cryptographic random number generator
     pub fn new<R: CryptoRng + ?Sized>(rng: &mut R) -> Self {
-        let mut sk_seed = P::Rand::zeroed();
-        let mut sk_prf = P::Rand::zeroed();
-        let mut pk_seed = P::Rand::zeroed();
+        let mut sk_seed = Zeroizing::new(P::Rand::zeroed());
+        let mut sk_prf = Zeroizing::new(P::Rand::zeroed());
+        let mut pk_seed = Zeroizing::new(P::Rand::zeroed());
         rng.fill_bytes(sk_seed.as_mut_slice());
         rng.fill_bytes(sk_prf.as_mut_slice());
         rng.fill_bytes(pk_seed.as_mut_slice());
-        let key = Self::from_seeds(&sk_seed, &sk_prf, &pk_seed);
-        sk_seed.as_mut_slice().zeroize();
-        sk_prf.as_mut_slice().zeroize();
-        pk_seed.as_mut_slice().zeroize();
-        key
+        // The seeds are wiped when dropped, including on a panic in the random source.
+        Self::from_seeds(&sk_seed, &sk_prf, &pk_seed)
     }
 
     /// Draw `SK.seed`, `SK.prf` and `PK.seed`, in that order, and derive the key.
     #[cfg(feature = "getrandom")]
     fn try_new<R: TryCryptoRng + ?Sized>(rng: &mut R) -> Result<Self, R::Error> {
-        let mut sk_seed = P::Rand::zeroed();
-        let mut sk_prf = P::Rand::zeroed();
-        let mut pk_seed = P::Rand::zeroed();
+        let mut sk_seed = Zeroizing::new(P::Rand::zeroed());
+        let mut sk_prf = Zeroizing::new(P::Rand::zeroed());
+        let mut pk_seed = Zeroizing::new(P::Rand::zeroed());
         let drawn = rng
             .try_fill_bytes(sk_seed.as_mut_slice())
             .and_then(|()| rng.try_fill_bytes(sk_prf.as_mut_slice()))
             .and_then(|()| rng.try_fill_bytes(pk_seed.as_mut_slice()));
-        let key = drawn.map(|()| Self::from_seeds(&sk_seed, &sk_prf, &pk_seed));
-        sk_seed.as_mut_slice().zeroize();
-        sk_prf.as_mut_slice().zeroize();
-        pk_seed.as_mut_slice().zeroize();
-        key
+        drawn.map(|()| Self::from_seeds(&sk_seed, &sk_prf, &pk_seed))
     }
 
     /// Create a new `SigningKey` from the operating system's random source.
@@ -235,10 +228,14 @@ impl<P: Core> SigningKey<P> {
         msg: &[&[u8]],
         ctx: &[u8],
     ) -> Result<Signature<P>, Error> {
-        let mut randomizer = P::Rand::zeroed();
-        let result = self.sign_with_rng_buffer(rng, msg, ctx, randomizer.as_mut_slice());
-        randomizer.as_mut_slice().zeroize();
-        result
+        // Reject an over-long context before drawing randomness from the RNG.
+        if ctx.len() > 255 {
+            return Err(Error::new());
+        }
+        // Wiped when dropped, so on every way out: a result, or a panic in the
+        // random source (or in signing) unwinding through here.
+        let mut randomizer = Zeroizing::new(P::Rand::zeroed());
+        self.sign_with_rng_buffer(rng, msg, ctx, randomizer.as_mut_slice())
     }
 
     fn sign_with_rng_buffer<R: TryCryptoRng + ?Sized>(

@@ -10,7 +10,7 @@ use crate::{SignatureLen, SigningKeyLen, VerifyingKeyLen};
 
 /// Fixed-size storage used by the scheme. Public serialization uses the
 /// RustCrypto array types, while the signing path needs only ordinary arrays.
-pub(crate) trait Buffer: Sized {
+pub(crate) trait Buffer: Sized + zeroize::Zeroize {
     /// Length in bytes.
     const LEN: usize;
     fn zeroed() -> Self;

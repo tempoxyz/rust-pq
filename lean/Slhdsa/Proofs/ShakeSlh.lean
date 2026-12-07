@@ -306,6 +306,11 @@ theorem slh_verify_internal_all_lengths {N : Usize} (p : _root_.slhdsa.params.Pa
   unfold shake.slh.slh_verify_internal slh.slh_verify_internal_with
   let* ⟨ sig_bytes, sig_bytes_post, sig_bytes_post1 ⟩ ← sig_bytes_spec
   split
+  · rename_i hN; exfalso; simp [hp.n_eq] at hN
+  let* ⟨ i0, i0_post ⟩ ← Usize.mul_spec
+  split
+  · rename_i hL; exfalso; simp only [bne_iff_ne, ne_eq] at hL; apply hL; scalar_tac
+  split
   · rename_i hlen
     have : sig.val.length ≠ (paramsS p).sigBytes := by
       simp only [bne_iff_ne, ne_eq] at hlen
@@ -431,6 +436,12 @@ theorem slh_verify_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p
     have hc'' : ¬ ctx.val.length > 255 := by scalar_tac
     simp only [hc, ite_false]
     have hv := hp.valid
+    have h32 := hp.le32
+    split
+    · rename_i hN; exfalso; simp [hp.n_eq] at hN
+    let* ⟨ i0, i0_post ⟩ ← Usize.mul_spec
+    split
+    · rename_i hL; exfalso; simp only [bne_iff_ne, ne_eq] at hL; apply hL; scalar_tac
     let* ⟨ sig_bytes, sig_bytes_post, sig_bytes_post1 ⟩ ← sig_bytes_spec
     split
     · rename_i hlen
@@ -454,7 +465,12 @@ theorem slh_verify_rejects_signature_length {N : Usize} (p : _root_.slhdsa.param
   obtain ⟨n, hn, hn_eq, _⟩ := spec_imp_exists (sig_bytes_spec p hp.valid)
   by_cases hc : ctx.len > 255#usize
   · simp [hc]
-  · simp only [hc, hn, ite_false, bind_ok]
+  · have hN : (N != p.n) = false := by simp [hp.n_eq]
+    have h32 := hp.le32
+    obtain ⟨i2, hi2, _⟩ := spec_imp_exists (Usize.mul_spec (x := 2#usize) (y := N) (by scalar_tac))
+    simp only [hc, hN, hi2, hn, ite_false, bind_ok, Bool.false_eq_true]
+    split
+    · rfl
     simp
     intro h
     exact absurd (h.trans hn_eq) (by simpa [Slice.length] using hs)

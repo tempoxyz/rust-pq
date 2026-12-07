@@ -59,7 +59,7 @@ structure cache.TopTreeCache (N : Std.Usize) where
   layer_d2_capacity : Std.Usize
 
 /-- [slhdsa::params::Params]
-    Source: 'src/params.rs', lines 26:0-41:1
+    Source: 'src/params.rs', lines 101:0-116:1
     Visibility: public -/
 structure params.Params where
   n : Std.Usize

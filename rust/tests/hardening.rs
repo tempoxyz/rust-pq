@@ -68,13 +68,13 @@ fn adapter_refuses_wrong_lengths_without_panicking() {
     assert!(adapter::keygen_into::<16>(&SHA2_128F, &SEEDS, &mut sk, &mut pk));
     let mut sig = vec![0u8; SHA2_128F.sig_bytes()];
 
-    assert!(!adapter::sign_into::<16>(&SHA2_128F, b"m", b"", &sk, true, &[0; 15], &mut sig));
-    assert!(!adapter::sign_into::<16>(&SHA2_128F, b"m", b"", &sk, true, &[0; 17], &mut sig));
+    assert!(!adapter::sign_into::<16>(&SHA2_128F, b"m", b"", &sk, Some(&[0; 15]), &mut sig));
+    assert!(!adapter::sign_into::<16>(&SHA2_128F, b"m", b"", &sk, Some(&[0; 17]), &mut sig));
     assert!(sig.iter().all(|&b| b == 0), "nothing written");
-    assert!(!adapter::sign_into::<16>(&SHA2_128F, b"m", b"", &sk[..63], false, &[], &mut sig));
-    assert!(!adapter::sign_into::<16>(&SHA2_128F, b"m", b"", &sk, false, &[], &mut sig[1..]));
-    assert!(!adapter::sign_into::<24>(&SHA2_128F, b"m", b"", &sk, false, &[], &mut sig));
-    assert!(adapter::sign_into::<16>(&SHA2_128F, b"m", b"", &sk, true, &[9; 16], &mut sig));
+    assert!(!adapter::sign_into::<16>(&SHA2_128F, b"m", b"", &sk[..63], None, &mut sig));
+    assert!(!adapter::sign_into::<16>(&SHA2_128F, b"m", b"", &sk, None, &mut sig[1..]));
+    assert!(!adapter::sign_into::<24>(&SHA2_128F, b"m", b"", &sk, None, &mut sig));
+    assert!(adapter::sign_into::<16>(&SHA2_128F, b"m", b"", &sk, Some(&[9; 16]), &mut sig));
     assert!(adapter::verify::<16>(&SHA2_128F, b"m", &sig, b"", &pk));
     assert!(!adapter::verify::<16>(&SHA2_128F, b"m", &sig, b"", &pk[..31]));
     assert!(!adapter::verify::<16>(&SHA2_128S, b"m", &sig, b"", &pk));
@@ -133,4 +133,34 @@ fn signing_keys_implement_zeroize_on_drop() {
     let (sk, _) = slhdsa::sets::sha2_128f::SigningKey::generate(&[0xA5u8; 48]);
     assert_ne!(sk.as_bytes(), &[0u8; 64]);
     drop(sk);
+}
+
+#[test]
+fn adapter_join_concatenates_parts() {
+    assert_eq!(adapter::join(&[]), Vec::<u8>::new());
+    assert_eq!(adapter::join(&[b"hello", b"", b" ", b"world"]), b"hello world");
+}
+
+#[test]
+fn parameter_set_trait_matches_constants() {
+    use slhdsa::params::ParameterSet;
+    fn check<P: ParameterSet>() {
+        assert_eq!(P::PARAMS.n(), P::N);
+        assert_eq!(P::PARAMS.pk_bytes(), P::PK_BYTES);
+        assert_eq!(P::PARAMS.sk_bytes(), P::SK_BYTES);
+        assert_eq!(P::PARAMS.seed_bytes(), P::SEED_BYTES);
+        assert_eq!(P::PARAMS.sig_bytes(), P::SIG_BYTES);
+    }
+    check::<slhdsa::sets::sha2_128s::Set>();
+    check::<slhdsa::sets::sha2_128f::Set>();
+    check::<slhdsa::sets::sha2_192s::Set>();
+    check::<slhdsa::sets::sha2_192f::Set>();
+    check::<slhdsa::sets::sha2_256s::Set>();
+    check::<slhdsa::sets::sha2_256f::Set>();
+    check::<slhdsa::sets::shake_128s::Set>();
+    check::<slhdsa::sets::shake_128f::Set>();
+    check::<slhdsa::sets::shake_192s::Set>();
+    check::<slhdsa::sets::shake_192f::Set>();
+    check::<slhdsa::sets::shake_256s::Set>();
+    check::<slhdsa::sets::shake_256f::Set>();
 }

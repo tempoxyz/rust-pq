@@ -40,19 +40,19 @@ open TweakableHash
 
 /-- `sets::sha2_256s::sign` is `sets::sha2_256s::slh_sign` (both call `slh::slh_sign` on the key slice). -/
 theorem api_sign_eq (m ctx : Slice U8) (sk : Array U8 128#usize) (addrnd : Array U8 32#usize) :
-    slhdsa.sets.sha2_256s.sign m ctx sk addrnd = slhdsa.sets.sha2_256s.slh_sign m ctx sk addrnd := by
-  unfold slhdsa.sets.sha2_256s.sign slhdsa.sets.sha2_256s.slh_sign slhdsa.api.sign; rfl
+    slhdsa.sets.sha2_256s.api.sign m ctx sk addrnd = slhdsa.sets.sha2_256s.slh_sign m ctx sk addrnd := by
+  unfold slhdsa.sets.sha2_256s.api.sign slhdsa.sets.sha2_256s.slh_sign slhdsa.api.sign; rfl
 
 /-- `sets::sha2_256s::verify` is `sets::sha2_256s::slh_verify`. -/
 theorem api_verify_eq (m sig ctx : Slice U8) (pk : Array U8 64#usize) :
-    slhdsa.sets.sha2_256s.verify m sig ctx pk = slhdsa.sets.sha2_256s.slh_verify m sig ctx pk :=
+    slhdsa.sets.sha2_256s.api.verify m sig ctx pk = slhdsa.sets.sha2_256s.slh_verify m sig ctx pk :=
   slhdsa.sha2_256s.verify_eq m sig ctx pk
 
 /-- **`keygen` is `slh_keygen_internal` on the three blocks of `seeds`**: for `seeds = SK.seed ‖ SK.prf ‖ PK.seed`, `keygen seeds sk0 pk0` returns the same pair of arrays as `slh_keygen_internal SK.seed SK.prf PK.seed`, whatever the buffers `sk0`, `pk0` held. -/
 theorem api_keygen_eq (seeds : Array U8 96#usize) (sk0 : Array U8 128#usize)
     (pk0 : Array U8 64#usize) (sk_seed sk_prf pk_seed : Array U8 32#usize)
     (hs : seeds.val = sk_seed.val ++ sk_prf.val ++ pk_seed.val) :
-    slhdsa.sets.sha2_256s.keygen seeds sk0 pk0 = slhdsa.sets.sha2_256s.slh_keygen_internal sk_seed sk_prf pk_seed := by
+    slhdsa.sets.sha2_256s.api.keygen seeds sk0 pk0 = slhdsa.sets.sha2_256s.slh_keygen_internal sk_seed sk_prf pk_seed := by
   obtain ⟨sk', pk', h1, e1⟩ := slhdsa.sha2_256s.api_keygen_correct seeds sk0 pk0
   obtain ⟨sk, pk, h2, e2⟩ := slhdsa.sha2_256s.keygen_correct sk_seed sk_prf pk_seed
   obtain ⟨b0, b1, b2⟩ := block_seeds Spec.sha2_256s (show (32#usize : Usize).val = Spec.sha2_256s.n by rfl) seeds sk_seed sk_prf pk_seed hs
@@ -67,7 +67,7 @@ theorem api_sign_deterministic_eq (m ctx : Slice U8) (sk : Array U8 128#usize)
     (sk_seed sk_prf pk_seed pk_root : Array U8 32#usize)
     (hsk : sk.val = sk_seed.val ++ sk_prf.val ++ pk_seed.val ++ pk_root.val)
     (hm : Room m.length 561) :
-    slhdsa.sets.sha2_256s.sign_deterministic m ctx sk = slhdsa.sets.sha2_256s.slh_sign m ctx sk pk_seed := by
+    slhdsa.sets.sha2_256s.api.sign_deterministic m ctx sk = slhdsa.sets.sha2_256s.slh_sign m ctx sk pk_seed := by
   obtain ⟨r, h1, e1, -⟩ := slhdsa.sha2_256s.api_sign_deterministic_correct m ctx sk hm
   obtain ⟨r', h2, e2⟩ := slhdsa.sha2_256s.sign_correct m ctx sk pk_seed hm
   rw [block_sk_pkSeed Spec.sha2_256s (show (32#usize : Usize).val = Spec.sha2_256s.n by rfl) sk sk_seed sk_prf pk_seed pk_root hsk, ← e2] at e1
@@ -77,7 +77,7 @@ theorem api_sign_deterministic_eq (m ctx : Slice U8) (sk : Array U8 128#usize)
 theorem api_keygen_bytes (seeds : Array U8 96#usize) (sk0 : Array U8 128#usize)
     (pk0 : Array U8 64#usize) (sk_seed sk_prf pk_seed : Array U8 32#usize)
     (hs : seeds.val = sk_seed.val ++ sk_prf.val ++ pk_seed.val) :
-    ∃ sk pk, slhdsa.sets.sha2_256s.keygen seeds sk0 pk0 = ok (sk, pk) ∧
+    ∃ sk pk, slhdsa.sets.sha2_256s.api.keygen seeds sk0 pk0 = ok (sk, pk) ∧
       (wire pk.val, wire sk.val) =
         byteKeygen Sha2Set.s256s.vp Sha2Set.s256s.prims (codec Sha2Set.s256s) (node Sha2Set.s256s sk_seed) (node Sha2Set.s256s sk_prf) (node Sha2Set.s256s pk_seed) := by
   rw [api_keygen_eq seeds sk0 pk0 sk_seed sk_prf pk_seed hs]
@@ -86,7 +86,7 @@ theorem api_keygen_bytes (seeds : Array U8 96#usize) (sk0 : Array U8 128#usize)
 /-- **Rust `sign` = `byteSignPure`** (FIPS 205 Alg. 22 with caller-supplied `addrnd`), pointwise. -/
 theorem api_sign_bytes (m ctx : Slice U8) (sk : Array U8 128#usize)
     (addrnd : Array U8 32#usize) (hm : Room m.length 561) :
-    ∃ r, slhdsa.sets.sha2_256s.sign m ctx sk addrnd = ok r ∧
+    ∃ r, slhdsa.sets.sha2_256s.api.sign m ctx sk addrnd = ok r ∧
       r.map (fun v => wire v.val) =
         byteSignPure Sha2Set.s256s.vp Sha2Set.s256s.prims (codec Sha2Set.s256s) (wire m.val) (wire ctx.val) (wire sk.val)
           (node Sha2Set.s256s addrnd) := by
@@ -98,7 +98,7 @@ theorem api_sign_deterministic_bytes (m ctx : Slice U8) (sk : Array U8 128#usize
     (sk_seed sk_prf pk_seed pk_root : Array U8 32#usize)
     (hsk : sk.val = sk_seed.val ++ sk_prf.val ++ pk_seed.val ++ pk_root.val)
     (hm : Room m.length 561) :
-    ∃ r, slhdsa.sets.sha2_256s.sign_deterministic m ctx sk = ok r ∧
+    ∃ r, slhdsa.sets.sha2_256s.api.sign_deterministic m ctx sk = ok r ∧
       r.map (fun v => wire v.val) =
         byteSignPure Sha2Set.s256s.vp Sha2Set.s256s.prims (codec Sha2Set.s256s) (wire m.val) (wire ctx.val) (wire sk.val)
           (node Sha2Set.s256s pk_seed) := by
@@ -108,7 +108,7 @@ theorem api_sign_deterministic_bytes (m ctx : Slice U8) (sk : Array U8 128#usize
 /-- **Rust `verify` = `byteVerifyPure`** (FIPS 205 Alg. 24), pointwise. -/
 theorem api_verify_bytes (m sig ctx : Slice U8) (pk : Array U8 64#usize)
     (hm : Room m.length 561) :
-    slhdsa.sets.sha2_256s.verify m sig ctx pk =
+    slhdsa.sets.sha2_256s.api.verify m sig ctx pk =
       ok (byteVerifyPure Sha2Set.s256s.vp Sha2Set.s256s.prims (codec Sha2Set.s256s) (wire m.val) (wire sig.val) (wire ctx.val)
         (wire pk.val)) := by
   rw [api_verify_eq]
@@ -119,24 +119,24 @@ theorem api_pure_cores :
     ((∀ (seeds : Array U8 96#usize) (sk0 : Array U8 128#usize) (pk0 : Array U8 64#usize)
           (sk_seed sk_prf pk_seed : Array U8 32#usize),
         seeds.val = sk_seed.val ++ sk_prf.val ++ pk_seed.val →
-        ∃ sk pk, slhdsa.sets.sha2_256s.keygen seeds sk0 pk0 = ok (sk, pk) ∧
+        ∃ sk pk, slhdsa.sets.sha2_256s.api.keygen seeds sk0 pk0 = ok (sk, pk) ∧
           (wire pk.val, wire sk.val) =
             byteKeygen Sha2Set.s256s.vp Sha2Set.s256s.prims (codec Sha2Set.s256s) (node Sha2Set.s256s sk_seed) (node Sha2Set.s256s sk_prf) (node Sha2Set.s256s pk_seed)) ∧
       (∀ (m ctx : Slice U8) (sk : Array U8 128#usize) (addrnd : Array U8 32#usize),
         Room m.length 561 →
-        ∃ r, slhdsa.sets.sha2_256s.sign m ctx sk addrnd = ok r ∧
+        ∃ r, slhdsa.sets.sha2_256s.api.sign m ctx sk addrnd = ok r ∧
           r.map (fun v => wire v.val) =
             byteSignPure Sha2Set.s256s.vp Sha2Set.s256s.prims (codec Sha2Set.s256s) (wire m.val) (wire ctx.val) (wire sk.val)
               (node Sha2Set.s256s addrnd)) ∧
       (∀ (m ctx : Slice U8) (sk : Array U8 128#usize)
           (sk_seed sk_prf pk_seed pk_root : Array U8 32#usize),
         sk.val = sk_seed.val ++ sk_prf.val ++ pk_seed.val ++ pk_root.val → Room m.length 561 →
-        ∃ r, slhdsa.sets.sha2_256s.sign_deterministic m ctx sk = ok r ∧
+        ∃ r, slhdsa.sets.sha2_256s.api.sign_deterministic m ctx sk = ok r ∧
           r.map (fun v => wire v.val) =
             byteSignPure Sha2Set.s256s.vp Sha2Set.s256s.prims (codec Sha2Set.s256s) (wire m.val) (wire ctx.val) (wire sk.val)
               (node Sha2Set.s256s pk_seed)) ∧
       (∀ (m sig ctx : Slice U8) (pk : Array U8 64#usize), Room m.length 561 →
-        slhdsa.sets.sha2_256s.verify m sig ctx pk =
+        slhdsa.sets.sha2_256s.api.verify m sig ctx pk =
           ok (byteVerifyPure Sha2Set.s256s.vp Sha2Set.s256s.prims (codec Sha2Set.s256s) (wire m.val) (wire sig.val) (wire ctx.val)
             (wire pk.val)))) :=
   ⟨api_keygen_bytes, api_sign_bytes, api_sign_deterministic_bytes, api_verify_bytes⟩
@@ -152,7 +152,7 @@ structure ApiPureBytesEndToEnd (optRand : PublicKeyCore Sha2Set.s256s.prims.core
   keygen : ∀ (seeds : Array U8 96#usize) (sk0 : Array U8 128#usize) (pk0 : Array U8 64#usize)
       (sk_seed sk_prf pk_seed : Array U8 32#usize),
     seeds.val = sk_seed.val ++ sk_prf.val ++ pk_seed.val →
-    ∃ sk pk, slhdsa.sets.sha2_256s.keygen seeds sk0 pk0 = ok (sk, pk) ∧
+    ∃ sk pk, slhdsa.sets.sha2_256s.api.keygen seeds sk0 pk0 = ok (sk, pk) ∧
       (wire pk.val, wire sk.val) =
         byteKeygen Sha2Set.s256s.vp Sha2Set.s256s.prims (codec Sha2Set.s256s) (node Sha2Set.s256s sk_seed) (node Sha2Set.s256s sk_prf) (node Sha2Set.s256s pk_seed)
   sign_alg : ∀ (pk sk m ctx : List SLHDSA.Byte) (k : PublicKeyCore Sha2Set.s256s.prims.core),
@@ -165,13 +165,13 @@ structure ApiPureBytesEndToEnd (optRand : PublicKeyCore Sha2Set.s256s.prims.core
       ∀ addrnd, byteSignPure Sha2Set.s256s.vp Sha2Set.s256s.prims (codec Sha2Set.s256s) m ctx sk addrnd = none
   sign : ∀ (m ctx : Slice U8) (sk : Array U8 128#usize) (addrnd : Array U8 32#usize),
     Room m.length 561 →
-    ∃ r, slhdsa.sets.sha2_256s.sign m ctx sk addrnd = ok r ∧
+    ∃ r, slhdsa.sets.sha2_256s.api.sign m ctx sk addrnd = ok r ∧
       r.map (fun v => wire v.val) =
         byteSignPure Sha2Set.s256s.vp Sha2Set.s256s.prims (codec Sha2Set.s256s) (wire m.val) (wire ctx.val) (wire sk.val) (node Sha2Set.s256s addrnd)
   sign_deterministic : ∀ (m ctx : Slice U8) (sk : Array U8 128#usize)
       (sk_seed sk_prf pk_seed pk_root : Array U8 32#usize),
     sk.val = sk_seed.val ++ sk_prf.val ++ pk_seed.val ++ pk_root.val → Room m.length 561 →
-    ∃ r, slhdsa.sets.sha2_256s.sign_deterministic m ctx sk = ok r ∧
+    ∃ r, slhdsa.sets.sha2_256s.api.sign_deterministic m ctx sk = ok r ∧
       r.map (fun v => wire v.val) =
         byteSignPure Sha2Set.s256s.vp Sha2Set.s256s.prims (codec Sha2Set.s256s) (wire m.val) (wire ctx.val) (wire sk.val) (node Sha2Set.s256s pk_seed)
   verify_alg : ∀ pk m ctx sig : List SLHDSA.Byte,
@@ -179,7 +179,7 @@ structure ApiPureBytesEndToEnd (optRand : PublicKeyCore Sha2Set.s256s.prims.core
         pure (byteVerifyPure Sha2Set.s256s.vp Sha2Set.s256s.prims (codec Sha2Set.s256s) m sig ctx pk) ∧
       (pureBytesAlg Sha2Set.s256s.vp Sha2Set.s256s.prims (codec Sha2Set.s256s) optRand pkSeedDist).verify pk (m, ctx) none = pure false
   verify : ∀ (m sig ctx : Slice U8) (pk : Array U8 64#usize), Room m.length 561 →
-    slhdsa.sets.sha2_256s.verify m sig ctx pk =
+    slhdsa.sets.sha2_256s.api.verify m sig ctx pk =
       ok (byteVerifyPure Sha2Set.s256s.vp Sha2Set.s256s.prims (codec Sha2Set.s256s) (wire m.val) (wire sig.val) (wire ctx.val)
         (wire pk.val))
   correct : ∀ m ctx : List SLHDSA.Byte, ctx.length ≤ 255 →
@@ -320,7 +320,7 @@ structure ApiPureEndToEnd (optRand : PublicKeyCore Sha2Set.s256s.prims.core → 
   keygen : ∀ (seeds : Array U8 96#usize) (sk0 : Array U8 128#usize) (pk0 : Array U8 64#usize)
       (sk_seed sk_prf pk_seed : Array U8 32#usize),
     seeds.val = sk_seed.val ++ sk_prf.val ++ pk_seed.val →
-    ∃ sk pk, slhdsa.sets.sha2_256s.keygen seeds sk0 pk0 = ok (sk, pk) ∧
+    ∃ sk pk, slhdsa.sets.sha2_256s.api.keygen seeds sk0 pk0 = ok (sk, pk) ∧
       bytes sk.val =
         MLink.skBytes Sha2Set.s256s (GeneralScheme.keygenInternal Sha2Set.s256s.vp Sha2Set.s256s.prims (node Sha2Set.s256s sk_seed) (node Sha2Set.s256s sk_prf)
           (node Sha2Set.s256s pk_seed)).2 ∧
@@ -338,19 +338,19 @@ structure ApiPureEndToEnd (optRand : PublicKeyCore Sha2Set.s256s.prims.core → 
         .error (.contextTooLong context.length)
   sign : ∀ (m ctx : Slice U8) (sk : Array U8 128#usize) (addrnd : Array U8 32#usize),
     Room m.length 561 →
-    ∃ r, slhdsa.sets.sha2_256s.sign m ctx sk addrnd = ok r ∧
+    ∃ r, slhdsa.sets.sha2_256s.api.sign m ctx sk addrnd = ok r ∧
       r.map (fun v => bytes v.val) =
         (External.signPureWithRandomizer Sha2Set.s256s.vp Sha2Set.s256s.prims (cv (bytes m.val)) (cv (bytes ctx.val))
           (secretKey Sha2Set.s256s sk) (node Sha2Set.s256s addrnd)).toOption.map (MLink.sigBytes Sha2Set.s256s)
   sign_deterministic : ∀ (m ctx : Slice U8) (sk : Array U8 128#usize)
       (sk_seed sk_prf pk_seed pk_root : Array U8 32#usize),
     sk.val = sk_seed.val ++ sk_prf.val ++ pk_seed.val ++ pk_root.val → Room m.length 561 →
-    ∃ r, slhdsa.sets.sha2_256s.sign_deterministic m ctx sk = ok r ∧
+    ∃ r, slhdsa.sets.sha2_256s.api.sign_deterministic m ctx sk = ok r ∧
       r.map (fun v => bytes v.val) =
         (External.signPureWithRandomizer Sha2Set.s256s.vp Sha2Set.s256s.prims (cv (bytes m.val)) (cv (bytes ctx.val))
           (secretKey Sha2Set.s256s sk) (node Sha2Set.s256s pk_seed)).toOption.map (MLink.sigBytes Sha2Set.s256s)
   verify : ∀ (m sig ctx : Slice U8) (pk : Array U8 64#usize), Room m.length 561 →
-    ∃ b, slhdsa.sets.sha2_256s.verify m sig ctx pk = ok b ∧
+    ∃ b, slhdsa.sets.sha2_256s.api.verify m sig ctx pk = ok b ∧
       match MLink.decodeSig Sha2Set.s256s (cv (bytes sig.val)), MLink.decodePk Sha2Set.s256s (cv (bytes pk.val)) with
       | .ok s, .ok k =>
         (externalAlg Sha2Set.s256s.vp Sha2Set.s256s.prims optRand pkSeedDist).verify k
@@ -395,24 +395,24 @@ theorem api_pure_security (optRand : PublicKeyCore Sha2Set.s256s.prims.core → 
     ((∀ (seeds : Array U8 96#usize) (sk0 : Array U8 128#usize) (pk0 : Array U8 64#usize)
           (sk_seed sk_prf pk_seed : Array U8 32#usize),
         seeds.val = sk_seed.val ++ sk_prf.val ++ pk_seed.val →
-        ∃ sk pk, slhdsa.sets.sha2_256s.keygen seeds sk0 pk0 = ok (sk, pk) ∧
+        ∃ sk pk, slhdsa.sets.sha2_256s.api.keygen seeds sk0 pk0 = ok (sk, pk) ∧
           (wire pk.val, wire sk.val) =
             byteKeygen Sha2Set.s256s.vp Sha2Set.s256s.prims (codec Sha2Set.s256s) (node Sha2Set.s256s sk_seed) (node Sha2Set.s256s sk_prf) (node Sha2Set.s256s pk_seed)) ∧
       (∀ (m ctx : Slice U8) (sk : Array U8 128#usize) (addrnd : Array U8 32#usize),
         Room m.length 561 →
-        ∃ r, slhdsa.sets.sha2_256s.sign m ctx sk addrnd = ok r ∧
+        ∃ r, slhdsa.sets.sha2_256s.api.sign m ctx sk addrnd = ok r ∧
           r.map (fun v => wire v.val) =
             byteSignPure Sha2Set.s256s.vp Sha2Set.s256s.prims (codec Sha2Set.s256s) (wire m.val) (wire ctx.val) (wire sk.val)
               (node Sha2Set.s256s addrnd)) ∧
       (∀ (m ctx : Slice U8) (sk : Array U8 128#usize)
           (sk_seed sk_prf pk_seed pk_root : Array U8 32#usize),
         sk.val = sk_seed.val ++ sk_prf.val ++ pk_seed.val ++ pk_root.val → Room m.length 561 →
-        ∃ r, slhdsa.sets.sha2_256s.sign_deterministic m ctx sk = ok r ∧
+        ∃ r, slhdsa.sets.sha2_256s.api.sign_deterministic m ctx sk = ok r ∧
           r.map (fun v => wire v.val) =
             byteSignPure Sha2Set.s256s.vp Sha2Set.s256s.prims (codec Sha2Set.s256s) (wire m.val) (wire ctx.val) (wire sk.val)
               (node Sha2Set.s256s pk_seed)) ∧
       (∀ (m sig ctx : Slice U8) (pk : Array U8 64#usize), Room m.length 561 →
-        slhdsa.sets.sha2_256s.verify m sig ctx pk =
+        slhdsa.sets.sha2_256s.api.verify m sig ctx pk =
           ok (byteVerifyPure Sha2Set.s256s.vp Sha2Set.s256s.prims (codec Sha2Set.s256s) (wire m.val) (wire sig.val) (wire ctx.val)
             (wire pk.val)))) ∧
     (∀ F : SignatureAlg.StrongUnforgeableAdversary
@@ -455,24 +455,24 @@ theorem api_pure_security_linear (optRand : PublicKeyCore Sha2Set.s256s.prims.co
     ((∀ (seeds : Array U8 96#usize) (sk0 : Array U8 128#usize) (pk0 : Array U8 64#usize)
           (sk_seed sk_prf pk_seed : Array U8 32#usize),
         seeds.val = sk_seed.val ++ sk_prf.val ++ pk_seed.val →
-        ∃ sk pk, slhdsa.sets.sha2_256s.keygen seeds sk0 pk0 = ok (sk, pk) ∧
+        ∃ sk pk, slhdsa.sets.sha2_256s.api.keygen seeds sk0 pk0 = ok (sk, pk) ∧
           (wire pk.val, wire sk.val) =
             byteKeygen Sha2Set.s256s.vp Sha2Set.s256s.prims (codec Sha2Set.s256s) (node Sha2Set.s256s sk_seed) (node Sha2Set.s256s sk_prf) (node Sha2Set.s256s pk_seed)) ∧
       (∀ (m ctx : Slice U8) (sk : Array U8 128#usize) (addrnd : Array U8 32#usize),
         Room m.length 561 →
-        ∃ r, slhdsa.sets.sha2_256s.sign m ctx sk addrnd = ok r ∧
+        ∃ r, slhdsa.sets.sha2_256s.api.sign m ctx sk addrnd = ok r ∧
           r.map (fun v => wire v.val) =
             byteSignPure Sha2Set.s256s.vp Sha2Set.s256s.prims (codec Sha2Set.s256s) (wire m.val) (wire ctx.val) (wire sk.val)
               (node Sha2Set.s256s addrnd)) ∧
       (∀ (m ctx : Slice U8) (sk : Array U8 128#usize)
           (sk_seed sk_prf pk_seed pk_root : Array U8 32#usize),
         sk.val = sk_seed.val ++ sk_prf.val ++ pk_seed.val ++ pk_root.val → Room m.length 561 →
-        ∃ r, slhdsa.sets.sha2_256s.sign_deterministic m ctx sk = ok r ∧
+        ∃ r, slhdsa.sets.sha2_256s.api.sign_deterministic m ctx sk = ok r ∧
           r.map (fun v => wire v.val) =
             byteSignPure Sha2Set.s256s.vp Sha2Set.s256s.prims (codec Sha2Set.s256s) (wire m.val) (wire ctx.val) (wire sk.val)
               (node Sha2Set.s256s pk_seed)) ∧
       (∀ (m sig ctx : Slice U8) (pk : Array U8 64#usize), Room m.length 561 →
-        slhdsa.sets.sha2_256s.verify m sig ctx pk =
+        slhdsa.sets.sha2_256s.api.verify m sig ctx pk =
           ok (byteVerifyPure Sha2Set.s256s.vp Sha2Set.s256s.prims (codec Sha2Set.s256s) (wire m.val) (wire sig.val) (wire ctx.val)
             (wire pk.val)))) ∧
     (∀ F : SignatureAlg.StrongUnforgeableAdversary

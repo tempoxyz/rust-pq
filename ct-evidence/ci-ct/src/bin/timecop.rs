@@ -128,7 +128,7 @@ mod runner {
             black_box((fsk, fnode, fsig.len(), wpk, wsig.len(), xnode, xsig.len()));
 
             #[cfg(feature = "platform-sha2")]
-            if p.hp <= 4 {
+            if p.hp() <= 4 {
                 let mut seeds = [0u8; 3 * $N];
                 seeds[..$N].copy_from_slice(&sk_seed);
                 seeds[$N..2 * $N].copy_from_slice(&sk_prf);
@@ -217,7 +217,7 @@ mod runner {
             unpoison(&pk);
 
             #[cfg(feature = "platform-sha2")]
-            if p.hp <= 4 {
+            if p.hp() <= 4 {
                 let mut seeds = [0u8; 3 * $N];
                 seeds[..$N].copy_from_slice(&sk_seed);
                 seeds[$N..2 * $N].copy_from_slice(&sk_prf);

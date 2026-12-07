@@ -6,7 +6,7 @@
 use alloc::vec::Vec;
 use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-use crate::params::Params;
+use crate::params::{Params, SecurityParam, ValidSecurityParam};
 use crate::pool;
 
 /// One signature verification input for parallel batch verification.
@@ -94,7 +94,10 @@ where
 /// Verify a batch of SHA-2 SLH-DSA signatures in parallel, returning one `bool`
 /// verdict per input item in matching order.
 #[must_use]
-pub fn verify_batch_sha2<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) -> Vec<bool> {
+pub fn verify_batch_sha2<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) -> Vec<bool>
+where
+    SecurityParam<N>: ValidSecurityParam,
+{
     verify_batch_with(items, |item| {
         item.pk.len() == 2 * N && crate::api::verify::<N>(p, item.msg, item.sig, item.ctx, item.pk)
     })
@@ -104,7 +107,10 @@ pub fn verify_batch_sha2<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) -
 /// there is at least one item and every signature is valid (short-circuiting on the
 /// first invalid item). An empty batch is `false`: nothing was verified.
 #[must_use]
-pub fn verify_batch_all_sha2<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) -> bool {
+pub fn verify_batch_all_sha2<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) -> bool
+where
+    SecurityParam<N>: ValidSecurityParam,
+{
     verify_batch_all_with(items, |item| {
         item.pk.len() == 2 * N && crate::api::verify::<N>(p, item.msg, item.sig, item.ctx, item.pk)
     })
@@ -113,7 +119,10 @@ pub fn verify_batch_all_sha2<const N: usize>(p: &Params, items: &[VerifyItem<'_>
 /// Verify a batch of SHAKE SLH-DSA signatures in parallel, returning one `bool`
 /// verdict per input item in matching order.
 #[must_use]
-pub fn verify_batch_shake<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) -> Vec<bool> {
+pub fn verify_batch_shake<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) -> Vec<bool>
+where
+    SecurityParam<N>: ValidSecurityParam,
+{
     verify_batch_with(items, |item| {
         item.pk.len() == 2 * N
             && crate::shake::api::verify::<N>(p, item.msg, item.sig, item.ctx, item.pk)
@@ -124,7 +133,10 @@ pub fn verify_batch_shake<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) 
 /// there is at least one item and every signature is valid (short-circuiting on the
 /// first invalid item). An empty batch is `false`: nothing was verified.
 #[must_use]
-pub fn verify_batch_all_shake<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) -> bool {
+pub fn verify_batch_all_shake<const N: usize>(p: &Params, items: &[VerifyItem<'_>]) -> bool
+where
+    SecurityParam<N>: ValidSecurityParam,
+{
     verify_batch_all_with(items, |item| {
         item.pk.len() == 2 * N
             && crate::shake::api::verify::<N>(p, item.msg, item.sig, item.ctx, item.pk)

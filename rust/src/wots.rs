@@ -95,21 +95,10 @@ pub fn wots_sign<const N: usize>(m: &[u8; N], sk_seed: &[u8; N], seed: &Seed<N>,
     let mut blocks = sk_blocks::<N>(sk_seed, seed, adrs);
     chain_blocks::<N>(&seed.state, blocks.get_mut(0..len).expect("len <= LEN_MAX"), &[0u32; LEN_MAX], &msg);
     let mut sig: Vec<u8> = Vec::new();
-    let mut i = 0;
-    while i < len {
-        push_chain_value::<N>(&mut sig, &blocks, i);
-        i += 1;
+    for blk in blocks.get(0..len).expect("len <= LEN_MAX") {
+        sig.extend_from_slice(blk.get(22..22 + N).expect("22 + N <= 64"));
     }
     sig
-}
-
-// The chain value in block `i` (its `n` bytes from byte 22), appended to
-// `sig`. (A helper: Aeneas fails on `get` matched inside the loop.)
-/// # Panics
-///
-/// Panics if `i >= blocks.len()` or `22 + N > 64`.
-fn push_chain_value<const N: usize>(sig: &mut Vec<u8>, blocks: &[[u8; 64]], i: usize) {
-    sig.extend_from_slice(blocks.get(i).expect("i < len <= LEN_MAX").get(22..22 + N).expect("22 + N <= 64"));
 }
 
 /// Algorithm 8, `wots_pkFromSig`. `sig` holds `len` blocks of `n` bytes.

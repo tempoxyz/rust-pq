@@ -21,16 +21,18 @@ use alloc::vec::Vec;
 use crate::api::public_key;
 use crate::encoding::{secret_key_from, secret_keys_equal, signature_len_ok};
 use crate::family::{Sha2, SlhInternalOps, SlhPublicOps};
-use crate::params::Params;
+use crate::params::{Params, SecurityParam, ValidSecurityParam};
 use crate::slh::with_context;
 use crate::util::block;
 
-/// One part of a multi-part message appended to the parts before it: the
-/// adapter joins a message by calling this on each part in turn. (A function
-/// that takes all the parts, `&[&[u8]]`, has nested borrows, which Aeneas
-/// does not translate; so the loop over the parts stays in the adapter.)
-pub fn append(m: &mut Vec<u8>, part: &[u8]) {
-    m.extend_from_slice(part);
+/// Concatenate all message slices in order into a single `Vec<u8>`.
+#[must_use]
+pub fn join(parts: &[&[u8]]) -> Vec<u8> {
+    let mut message = Vec::new();
+    for part in parts {
+        message.extend_from_slice(part);
+    }
+    message
 }
 
 /// Whether `sk` is a private key of the set: `N` is `p.n` and `sk` is `4n` bytes.
@@ -43,19 +45,20 @@ fn pk_ok<const N: usize>(p: &Params, pk: &[u8]) -> bool {
     N == p.n && pk.len() == 2 * N
 }
 
-/// Whether the optional randomizer is usable: absent, or exactly `n` bytes.
-fn addrnd_ok<const N: usize>(has_addrnd: bool, addrnd: &[u8]) -> bool {
-    !has_addrnd || addrnd.len() == N
+/// Whether the optional randomizer is usable: absent (`None`), or `Some` with `N` bytes.
+fn addrnd_ok<const N: usize>(addrnd: Option<&[u8]>) -> bool {
+    match addrnd {
+        None => true,
+        Some(r) => r.len() == N,
+    }
 }
 
-/// The randomizer: `addrnd` if `has_addrnd`, else `PK.seed`, the third block
-/// of the private key. (The adapter's `Option<&[u8]>` is passed as the pair
-/// `has_addrnd, addrnd`.) The caller has checked [`addrnd_ok`] and [`sk_ok`].
-fn randomizer<const N: usize>(sk: &[u8], has_addrnd: bool, addrnd: &[u8]) -> [u8; N] {
-    if has_addrnd {
-        block::<N>(addrnd, 0)
-    } else {
-        block::<N>(sk, 2)
+/// The randomizer: `r` if `Some(r)`, else `PK.seed`, the third block of the
+/// private key. The caller has checked [`addrnd_ok`] and [`sk_ok`].
+fn randomizer<const N: usize>(sk: &[u8], addrnd: Option<&[u8]>) -> [u8; N] {
+    match addrnd {
+        Some(r) => block::<N>(r, 0),
+        None => block::<N>(sk, 2),
     }
 }
 
@@ -66,17 +69,16 @@ pub(crate) fn sign_into_with<F: SlhPublicOps<N>, const N: usize>(
     m: &[u8],
     ctx: &[u8],
     sk: &[u8],
-    has_addrnd: bool,
-    addrnd: &[u8],
+    addrnd: Option<&[u8]>,
     sig: &mut [u8],
 ) -> bool {
     if ctx.len() > 255 {
         return false;
     }
-    if !sk_ok::<N>(p, sk) || !addrnd_ok::<N>(has_addrnd, addrnd) || sig.len() != p.sig_bytes() {
+    if !sk_ok::<N>(p, sk) || !addrnd_ok::<N>(addrnd) || sig.len() != p.sig_bytes() {
         return false;
     }
-    let rand = randomizer::<N>(sk, has_addrnd, addrnd);
+    let rand = randomizer::<N>(sk, addrnd);
     #[cfg(feature = "simd")]
     if let Some(ok) = F::sign_into_fast(p, m, ctx, sk, &rand, sig) {
         return ok;
@@ -94,14 +96,13 @@ pub(crate) fn sign_internal_into_with<F: SlhInternalOps<N>, const N: usize>(
     p: &Params,
     m: &[u8],
     sk: &[u8],
-    has_addrnd: bool,
-    addrnd: &[u8],
+    addrnd: Option<&[u8]>,
     sig: &mut [u8],
 ) -> bool {
-    if !sk_ok::<N>(p, sk) || !addrnd_ok::<N>(has_addrnd, addrnd) || sig.len() != p.sig_bytes() {
+    if !sk_ok::<N>(p, sk) || !addrnd_ok::<N>(addrnd) || sig.len() != p.sig_bytes() {
         return false;
     }
-    let rand = randomizer::<N>(sk, has_addrnd, addrnd);
+    let rand = randomizer::<N>(sk, addrnd);
     let s = F::slh_sign_internal(p, m, sk, &rand);
     sig.copy_from_slice(&s);
     true
@@ -214,7 +215,7 @@ pub(crate) fn signing_key_from_checked_with<F: SlhInternalOps<N>, const N: usize
 }
 
 /// Algorithm 22 on the message `m`, hedged with `addrnd` or, if
-/// `has_addrnd` is false, deterministic. `false`, with `sig` untouched, if
+/// `addrnd` is `None`, deterministic. `false`, with `sig` untouched, if
 /// `ctx` is longer than 255 bytes (tested first), if a randomizer is given
 /// that is not `n` bytes, or if `sk` or `sig` has the wrong length.
 /// Otherwise the signature is written to `sig` (`p.sig_bytes()` bytes).
@@ -224,11 +225,13 @@ pub fn sign_into<const N: usize>(
     m: &[u8],
     ctx: &[u8],
     sk: &[u8],
-    has_addrnd: bool,
-    addrnd: &[u8],
+    addrnd: Option<&[u8]>,
     sig: &mut [u8],
-) -> bool {
-    sign_into_with::<Sha2, N>(p, m, ctx, sk, has_addrnd, addrnd, sig)
+) -> bool
+where
+    SecurityParam<N>: ValidSecurityParam,
+{
+    sign_into_with::<Sha2, N>(p, m, ctx, sk, addrnd, sig)
 }
 
 /// Algorithm 19 on the message `m`, with `addrnd` or `PK.seed`. The
@@ -243,11 +246,13 @@ pub fn sign_internal_into<const N: usize>(
     p: &Params,
     m: &[u8],
     sk: &[u8],
-    has_addrnd: bool,
-    addrnd: &[u8],
+    addrnd: Option<&[u8]>,
     sig: &mut [u8],
-) -> bool {
-    sign_internal_into_with::<Sha2, N>(p, m, sk, has_addrnd, addrnd, sig)
+) -> bool
+where
+    SecurityParam<N>: ValidSecurityParam,
+{
+    sign_internal_into_with::<Sha2, N>(p, m, sk, addrnd, sig)
 }
 
 /// Algorithm 20 on the message `m`. `false` for a public key of the wrong
@@ -257,7 +262,10 @@ pub fn sign_internal_into<const N: usize>(
 /// vectors (feature `hazmat`).
 #[cfg(feature = "hazmat")]
 #[must_use]
-pub fn verify_internal<const N: usize>(p: &Params, m: &[u8], sig: &[u8], pk: &[u8]) -> bool {
+pub fn verify_internal<const N: usize>(p: &Params, m: &[u8], sig: &[u8], pk: &[u8]) -> bool
+where
+    SecurityParam<N>: ValidSecurityParam,
+{
     verify_internal_with::<Sha2, N>(p, m, sig, pk)
 }
 
@@ -266,7 +274,10 @@ pub fn verify_internal<const N: usize>(p: &Params, m: &[u8], sig: &[u8], pk: &[u
 /// writing nothing, if a length is wrong.
 #[inline(never)]
 #[must_use]
-pub fn keygen_into<const N: usize>(p: &Params, seeds: &[u8], sk: &mut [u8], pk: &mut [u8]) -> bool {
+pub fn keygen_into<const N: usize>(p: &Params, seeds: &[u8], sk: &mut [u8], pk: &mut [u8]) -> bool
+where
+    SecurityParam<N>: ValidSecurityParam,
+{
     keygen_into_with::<Sha2, N>(p, seeds, sk, pk)
 }
 
@@ -282,14 +293,20 @@ pub fn keygen_seeds<const N: usize>(
     pk_seed: &[u8],
     sk: &mut [u8],
     pk: &mut [u8],
-) -> bool {
+) -> bool
+where
+    SecurityParam<N>: ValidSecurityParam,
+{
     keygen_seeds_with::<Sha2, N>(p, sk_seed, sk_prf, pk_seed, sk, pk)
 }
 
 /// Algorithm 24. `false` for a public key of the wrong length, as for an
 /// invalid signature or a context over 255 bytes.
 #[must_use]
-pub fn verify<const N: usize>(p: &Params, m: &[u8], sig: &[u8], ctx: &[u8], pk: &[u8]) -> bool {
+pub fn verify<const N: usize>(p: &Params, m: &[u8], sig: &[u8], ctx: &[u8], pk: &[u8]) -> bool
+where
+    SecurityParam<N>: ValidSecurityParam,
+{
     verify_with::<Sha2, N>(p, m, sig, ctx, pk)
 }
 
@@ -300,7 +317,10 @@ pub fn verify<const N: usize>(p: &Params, m: &[u8], sig: &[u8], ctx: &[u8], pk: 
 /// Does not check that `PK.root` is the root that `SK.seed` and `PK.seed`
 /// determine; [`signing_key_from_checked`] does.
 #[must_use]
-pub fn signing_key_from<const N: usize>(bytes: &[u8], sk: &mut [u8], pk: &mut [u8]) -> bool {
+pub fn signing_key_from<const N: usize>(bytes: &[u8], sk: &mut [u8], pk: &mut [u8]) -> bool
+where
+    SecurityParam<N>: ValidSecurityParam,
+{
     if sk.len() != 4 * N || pk.len() != 2 * N || !secret_key_from(bytes, sk) {
         return false;
     }
@@ -319,7 +339,10 @@ pub fn signing_key_from<const N: usize>(bytes: &[u8], sk: &mut [u8], pk: &mut [u
 /// Only if `N > 32` (outside FIPS 205, where `N ∈ {16, 24, 32}`).
 #[inline(never)]
 #[must_use]
-pub fn signing_key_from_checked<const N: usize>(p: &Params, bytes: &[u8], sk: &mut [u8], pk: &mut [u8]) -> bool {
+pub fn signing_key_from_checked<const N: usize>(p: &Params, bytes: &[u8], sk: &mut [u8], pk: &mut [u8]) -> bool
+where
+    SecurityParam<N>: ValidSecurityParam,
+{
     signing_key_from_checked_with::<Sha2, N>(p, bytes, sk, pk)
 }
 

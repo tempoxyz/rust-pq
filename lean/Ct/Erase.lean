@@ -48,6 +48,7 @@ attribute [ct_erase] slhdsa_leak.core.clone.Clone.erase slhdsa_leak.core.marker.
   slhdsa_leak.family.Family.erase slhdsa_leak.family.XmssNode.erase
   slhdsa_leak.family.XmssOps.erase slhdsa_leak.family.HtOps.erase
   slhdsa_leak.family.SlhInternalOps.erase slhdsa_leak.family.SlhPublicOps.erase
+  slhdsa_leak.params.ParameterSet.erase
   slhdsa_leak.core.option.OptionShared0T.copied
 
 /-- Close `leak = source` once both sides are `bind` chains differing only in how they match on
@@ -57,9 +58,11 @@ syntax "ct_opt_close" : tactic
 macro_rules
   | `(tactic| ct_opt_close) => `(tactic| first
       | rfl
+      | contradiction
       | (refine bind_congr_ok fun x _ => ?_; (try cases x) <;> (try dsimp only) <;> ct_opt_close)
       | (split <;> (try dsimp only) <;> ct_opt_close)
-      | ((cases ‹Option _›) <;> (try dsimp only) <;> ct_opt_close))
+      | ((cases ‹Option _›) <;> (try dsimp only) <;> ct_opt_close)
+      | (exfalso; omega))
 
 /-- The uniform erasure tactic: unfold both definitions, push `erase` inwards, and use the
 erasure theorems of the callees. -/
@@ -196,6 +199,7 @@ def familyLeakPair? (c : Name) : Option (Name × Name) :=
   | ``slhdsa.family.HtOps => some (``slhdsa_leak.family.HtOps, ``slhdsa_leak.family.HtOps.erase)
   | ``slhdsa.family.SlhInternalOps => some (``slhdsa_leak.family.SlhInternalOps, ``slhdsa_leak.family.SlhInternalOps.erase)
   | ``slhdsa.family.SlhPublicOps => some (``slhdsa_leak.family.SlhPublicOps, ``slhdsa_leak.family.SlhPublicOps.erase)
+  | ``slhdsa.params.ParameterSet => some (``slhdsa_leak.params.ParameterSet, ``slhdsa_leak.params.ParameterSet.erase)
   | _ => none
 
 /-- Build the erasure statement for `n`, pairing leak-valued `family.*` parameters with `.erase`. -/
@@ -245,9 +249,10 @@ def deriveOne (n : Name) (tac : Syntax) : TermElabM Unit := do
   let lps := (← getConstInfo n).levelParams
   addDecl <| Declaration.thmDecl
     { «name» := thmName, levelParams := lps, type := stmt, value := pf }
-  -- tag it `ct_erase`
-  let some ext ← getSimpExtension? `ct_erase | throwError "no ct_erase"
-  addSimpTheorem ext thmName (post := true) (inv := false) .global (eval_prio default)
+  -- tag it `ct_erase` (skip empty @[reducible] Sealed/ValidSecurityParam instances, which reduce to {} = {})
+  if !(n.toString.endsWith "SlhdsaParamsSealedSealed" || n.toString.endsWith "SlhdsaParamsValidSecurityParam") then
+    let some ext ← getSimpExtension? `ct_erase | throwError "no ct_erase"
+    addSimpTheorem ext thmName (post := true) (inv := false) .global (eval_prio default)
 
 /-- Recursive (`partial_fixpoint`) definitions get a dedicated proof. -/
 def isRecursive (n : Name) : MetaM Bool := do
@@ -271,6 +276,8 @@ elab "#ct_derive_erasure" : command => do
         `(term| by ct_erase_getmut_tac $l $o)
       else if wordmutBodies.contains n then
         `(term| by ct_erase_wordmut_tac $l $o)
+      else if n.toString.endsWith "SlhdsaParamsSealedSealed" || n.toString.endsWith "SlhdsaParamsValidSecurityParam" then
+        `(term| by rfl)
       else `(term| by ct_erase_tac $l $o)
     try
       liftTermElabM do

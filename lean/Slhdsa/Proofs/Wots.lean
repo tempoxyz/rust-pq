@@ -481,61 +481,56 @@ def signStep (P : Spec.Params) (sk pk : Spec.Bytes) (a : Spec.Adrs) (digits : Li
   Spec.chain P (Spec.PRF P pk sk { Spec.wotsSkAdrs a with word2 := i }) 0 digits[i]! pk
     { a with word2 := i }
 
-/-- `push_chain_value` appends the chain value held in block `i`. -/
-@[step]
-theorem push_chain_value_spec (N : Usize) (hN : N.val ≤ 32) (sig : alloc.vec.Vec U8)
-    (blocks : Slice (Array U8 64#usize)) (i : Usize) (hi : i.val < blocks.length)
-    (hs : sig.length + N.val ≤ Usize.max) :
-    wots.push_chain_value N sig blocks i ⦃ r =>
-      bytes r.val = bytes sig.val ++ blkVal N.val (blocks.val[i.val]!) ∧ r.length = sig.length + N.val ⦄ := by
-  unfold wots.push_chain_value
-  have hi' : i.val < blocks.val.length := by simpa [Slice.length] using hi
-  step with slice_get_usize_spec blocks i hi as ⟨ o, ho ⟩
-  step with option_expect_some_spec _ _ ho as ⟨ a, ha ⟩
-  step as ⟨ s, s_post ⟩
-  step as ⟨ i1, i1_post ⟩
-  step with slice_get_range_spec s 22#usize i1 (by rw [UScalar.le_equiv, i1_post]; simp)
-    (by simp [Slice.length, s_post, i1_post]; omega) as ⟨ o1, ho1 ⟩
-  step with option_expect_slice_spec _ _ ho1 as ⟨ s1, s1_post, _ ⟩
-  have hl : s1.val.length = N.val := by simp [s1_post, Slice.from_val, List.slice, s_post, i1_post]; omega
-  let* ⟨ r, r_post ⟩ ← extend_u8_spec
-  refine ⟨?_, ?_⟩
-  · rw [r_post, bytes_append, s1_post, Slice.from_val, s_post, ha, i1_post, ← getElem!_eq _ _ hi']
-    simp [blkVal, List.slice, bytes]
-  · simp only [alloc.vec.Vec.length, r_post, List.length_append, hl]
-
-/-- Concatenating the values held in the first `len` blocks. -/
-theorem wots_sign_loop_spec (N : Usize) (hN : N.val ≤ 32) (len : Usize) (hlen : len.val ≤ 67)
-    (x : Array (Array U8 64#usize) 67#usize) (out : alloc.vec.Vec U8)
-    (i : Usize) (hi : i.val ≤ len.val) (hl : out.length = N.val * i.val)
-    (hinv : bytes out.val = (List.range i.val).flatMap (fun (j : Nat) => blkVal N.val x.val[j]!)) :
-    wots.wots_sign_loop N len x out i ⦃ r =>
-      bytes r.val = (List.range len.val).flatMap (fun (j : Nat) => blkVal N.val x.val[j]!) ∧
-      r.length = N.val * len.val ⦄ := by
+/-- Concatenating the values held in the blocks yielded by `iter`. -/
+theorem wots_sign_loop_spec (N : Usize) (hN : N.val ≤ 32) (blks : Slice (Array U8 64#usize))
+    (hlen : blks.length ≤ 67) (iter : core.slice.iter.Iter (Array U8 64#usize))
+    (hslice : iter.slice = blks) (hi : iter.i ≤ blks.length)
+    (out : alloc.vec.Vec U8) (hl : out.length = N.val * iter.i)
+    (hinv : bytes out.val = (List.range iter.i).flatMap (fun (j : Nat) => blkVal N.val blks.val[j]!)) :
+    wots.wots_sign_loop N iter out ⦃ r =>
+      bytes r.val = (List.range blks.length).flatMap (fun (j : Nat) => blkVal N.val blks.val[j]!) ∧
+      r.length = N.val * blks.length ⦄ := by
   unfold wots.wots_sign_loop
-  apply loop.spec_decr_nat (measure := fun (p : alloc.vec.Vec U8 × Usize) => len.val - p.2.val)
-    (inv := fun p => p.2.val ≤ len.val ∧ p.1.length = N.val * p.2.val ∧
-      bytes p.1.val = (List.range p.2.val).flatMap (fun (j : Nat) => blkVal N.val x.val[j]!))
-  · rintro ⟨out, i⟩ ⟨h1, h2, h3⟩
+  apply loop.spec_decr_nat
+    (measure := fun (p : core.slice.iter.Iter (Array U8 64#usize) × alloc.vec.Vec U8) => blks.length - p.1.i)
+    (inv := fun p => p.1.slice = blks ∧ p.1.i ≤ blks.length ∧ p.2.length = N.val * p.1.i ∧
+      bytes p.2.val = (List.range p.1.i).flatMap (fun (j : Nat) => blkVal N.val blks.val[j]!))
+  · rintro ⟨it, sig⟩ ⟨hs, h1, h2, h3⟩
     simp only [wots.wots_sign_loop.body]
-    simp only at h1 h2 h3
+    simp only at hs h1 h2 h3
+    unfold core.slice.iter.IteratorSliceIter.next
+    rw [hs]
     split
     · rename_i hlt
-      have hil : i.val < len.val := by scalar_tac
-      have hb : N.val * i.val + N.val ≤ 32 * 67 := by
-        have := Nat.mul_le_mul hN (show i.val + 1 ≤ 67 by omega); rw [Nat.mul_succ] at this; omega
+      have hil : it.i < blks.length := by simpa [Slice.len, Slice.length] using hlt
+      have hil' : it.i < blks.val.length := by simpa [Slice.length] using hil
+      simp only [bind_ok]
       step as ⟨ s, s_post ⟩
-      let* ⟨ sig1, sig1_post, sig1_post1 ⟩ ← push_chain_value_spec
-      let* ⟨ i2, i2_post ⟩ ← Usize.add_spec
-      refine ⟨by scalar_tac, ?_, ?_, by scalar_tac⟩
-      · rw [sig1_post1, h2, i2_post, Nat.mul_succ]
-      · rw [i2_post, List.range_succ, List.flatMap_append, ← h3, sig1_post, s_post]
-        simp
-    · simp only [step_simps]
-      have : i.val = len.val := by scalar_tac
+      step as ⟨ i1, i1_post ⟩
+      step with slice_get_range_spec s 22#usize i1 (by rw [UScalar.le_equiv, i1_post]; simp)
+        (by simp [Slice.length, s_post, i1_post]; omega) as ⟨ o1, ho1 ⟩
+      step with option_expect_slice_spec _ _ ho1 as ⟨ s1, s1_post, _ ⟩
+      have hsl1 : s1.val.length = N.val := by simp [s1_post, Slice.from_val, List.slice, s_post, i1_post]; omega
+      have hb : sig.length + s1.length ≤ Usize.max := by
+        have : N.val * it.i + N.val ≤ 32 * 67 := by
+          have := Nat.mul_le_mul hN (show it.i + 1 ≤ 67 by omega); rw [Nat.mul_succ] at this; omega
+        have hmax : 32 * 67 ≤ Usize.max := by scalar_tac
+        simp only [Slice.length, hsl1]; omega
+      let* ⟨ sig1, sig1_post ⟩ ← extend_u8_spec
+      refine ⟨by omega, ?_, ?_, by omega⟩
+      · simp only [alloc.vec.Vec.length, sig1_post, List.length_append, hsl1]; rw [Nat.mul_succ]; exact by
+          have : sig.val.length = N.val * it.i := h2; omega
+      · rw [List.range_succ, List.flatMap_append, ← h3, sig1_post, bytes_append, s1_post, Slice.from_val,
+          s_post, i1_post]
+        simp [blkVal, List.slice, bytes, List.getElem?_eq_getElem hil']; rfl
+    · rename_i hge
+      have : it.i = blks.length := by
+        have : ¬ it.i < blks.length := by simpa [Slice.len, Slice.length] using hge
+        omega
+      simp only [bind_ok, step_simps]
       rw [this] at h3 h2
       exact ⟨h3, h2⟩
-  · exact ⟨hi, hl, hinv⟩
+  · exact ⟨hslice, hi, hl, hinv⟩
 
 @[step]
 theorem wots_sign_spec {N : Usize} (p : params.Params) (hp : PN p N) (m sk : Array U8 N)
@@ -565,16 +560,28 @@ theorem wots_sign_spec {N : Usize} (p : params.Params) (hp : PN p N) (m sk : Arr
     omega
   have hcond : s3.length = len.val - (0#usize).val := by simp [Slice.length, hs3l]
   simp only [hcond, if_true]
-  apply WP.spec_mono (wots_sign_loop_spec N hN32 len (by omega) _ _ 0#usize (by simp) (by simp) (by simp))
+  step as ⟨ s6, s6_post ⟩
+  have hs6l : len.val ≤ s6.length := by
+    have h67 : s6.val.length = 67 := by simp [s6_post]
+    simp only [Slice.length, h67]; omega
+  step with slice_get_range_spec s6 0#usize len (by rw [UScalar.le_equiv]; simp) hs6l as ⟨ o2, ho2 ⟩
+  step with option_expect_slice_spec _ _ ho2 as ⟨ s7, s7_post, _ ⟩
+  have hs7l : s7.length = len.val := by
+    simp only [Slice.length, s7_post, Slice.from_val, List.slice, List.length_take, List.length_drop]
+    have : len.val ≤ s6.val.length := hs6l; omega
+  simp only [SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter, bind_ok]
+  apply WP.spec_mono (wots_sign_loop_spec N hN32 s7 (by omega) ⟨s7, 0⟩ rfl (by simp) _ (by simp) (by simp))
   rintro r ⟨h1, h2⟩
-  refine ⟨?_, by rw [h2, hl]⟩
-  rw [h1, hl, Spec.wotsSign, ← hp.len, flatMap_lanes N.val _ _
+  refine ⟨?_, by rw [h2, hs7l, hl]⟩
+  rw [h1, hs7l, hl, Spec.wotsSign, ← hp.len, flatMap_lanes N.val _ _
     (signStep (paramsS p) (bytes sk.val) (bytes seed.pk_seed.val) (adrsS adrs) (nats msg.val)), msg_post]
   · rfl
   · intro j hj
     rw [hp.len] at hj
     have hd := digit_le msg _ msg_len msg_dig j hj
-    rw [blkVal, tsb_post, Array.from_slice_val _ _ (by simp [s_post, hb])]
+    rw [blkVal, s7_post, Slice.from_val]
+    rw [slice0_getElem! _ _ _ (by omega) (by simpa [Slice.length] using hs6l),
+      s6_post, tsb_post, Array.val_to_slice, Array.from_slice_val _ _ (by simp [s_post, hb])]
     simp only [Slice.from_val, show (0#usize).val = 0 from rfl]
     rw [setSlice0_getElem! _ _ _ (by rw [hs3l]; omega) (by simp [s_post, hb]; omega),
       s3_post1 j (by simp [Slice.length, s_post, hb]; omega)]

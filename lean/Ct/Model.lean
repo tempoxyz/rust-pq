@@ -282,4 +282,19 @@ def core.ops.drop.Drop.erase {Self : Type _} (d : core.ops.drop.Drop Self) :
     Aeneas.Std.core.ops.drop.Drop Self where
   drop x := (d.drop x).erase
 
+/-! ## Slice iterators -/
+
+/-- Creating a shared slice iterator records no events (pure pointer/index pair). -/
+abbrev SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter {T : Type _}
+    (s : Aeneas.Std.Slice T) : Ct.Leak (Aeneas.Std.core.slice.iter.Iter T) :=
+  Leak.prim [] (Aeneas.Std.SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter s)
+
+/-- Stepping a shared slice iterator branches on `i < slice.length` and indexes `slice[i]`. -/
+abbrev core.slice.iter.IteratorSliceIter.next {T : Type _}
+    (it : Aeneas.Std.core.slice.iter.Iter T) :
+    Ct.Leak (Option T × Aeneas.Std.core.slice.iter.Iter T) :=
+  Leak.prim
+    (if it.i < it.slice.length then [.branch true, .index it.i it.slice.length] else [.branch false])
+    (Aeneas.Std.core.slice.iter.IteratorSliceIter.next it)
+
 end slhdsa_leak

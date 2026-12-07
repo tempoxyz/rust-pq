@@ -24,7 +24,7 @@
 use alloc::vec;
 use alloc::vec::Vec;
 use crate::address::{Adrs, FORS_TREE, TREE, WOTS_HASH};
-use crate::params::Params;
+use crate::params::{Params, SecurityParam, ValidSecurityParam};
 use crate::util::{block, bytes_eq, to_int};
 
 pub use crate::family::HashFamily;
@@ -2364,7 +2364,10 @@ pub fn keygen_with_cache<const N: usize>(
     seeds: &[u8],
     sk: &mut [u8],
     pk: &mut [u8],
-) -> Option<TopTreeCache<N>> {
+) -> Option<TopTreeCache<N>>
+where
+    SecurityParam<N>: ValidSecurityParam,
+{
     if N != p.n || p.d < 1 || seeds.len() != 3 * N || sk.len() != 4 * N || pk.len() != 2 * N {
         return None;
     }
@@ -2402,7 +2405,10 @@ pub fn sign_cached<const N: usize>(
     sk: &[u8],
     addrnd: &[u8; N],
     cache: &TopTreeCache<N>,
-) -> Option<Vec<u8>> {
+) -> Option<Vec<u8>>
+where
+    SecurityParam<N>: ValidSecurityParam,
+{
     cache.sign(p, m, ctx, sk, addrnd)
 }
 
@@ -2414,7 +2420,10 @@ pub fn sign_deterministic_cached<const N: usize>(
     ctx: &[u8],
     sk: &[u8],
     cache: &TopTreeCache<N>,
-) -> Option<Vec<u8>> {
+) -> Option<Vec<u8>>
+where
+    SecurityParam<N>: ValidSecurityParam,
+{
     cache.sign_deterministic(p, m, ctx, sk)
 }
 
@@ -2427,7 +2436,10 @@ pub fn sign_cached_mut<const N: usize>(
     sk: &[u8],
     addrnd: &[u8; N],
     cache: &mut TopTreeCache<N>,
-) -> Option<Vec<u8>> {
+) -> Option<Vec<u8>>
+where
+    SecurityParam<N>: ValidSecurityParam,
+{
     cache.sign_mut(p, m, ctx, sk, addrnd)
 }
 
@@ -2439,7 +2451,10 @@ pub fn sign_deterministic_cached_mut<const N: usize>(
     ctx: &[u8],
     sk: &[u8],
     cache: &mut TopTreeCache<N>,
-) -> Option<Vec<u8>> {
+) -> Option<Vec<u8>>
+where
+    SecurityParam<N>: ValidSecurityParam,
+{
     cache.sign_deterministic_mut(p, m, ctx, sk)
 }
 

@@ -195,7 +195,7 @@ pub mod slh {
 /// High-level API instantiated for SHAKE256.
 pub mod api {
     use alloc::vec::Vec;
-    use crate::params::Params;
+    use crate::params::{Params, SecurityParam, ValidSecurityParam};
     use crate::util::block;
     use super::slh::{slh_keygen_internal, slh_sign, slh_verify};
 
@@ -203,7 +203,10 @@ pub mod api {
 
     /// Algorithm 21, `slh_keygen`.
     #[inline(never)]
-    pub fn keygen<const N: usize>(p: &Params, seeds: &[u8], sk: &mut [u8], pk: &mut [u8]) {
+    pub fn keygen<const N: usize>(p: &Params, seeds: &[u8], sk: &mut [u8], pk: &mut [u8])
+    where
+        SecurityParam<N>: ValidSecurityParam,
+    {
         let sk_seed = block::<N>(seeds, 0);
         let sk_prf = block::<N>(seeds, 1);
         let pk_seed = block::<N>(seeds, 2);
@@ -212,20 +215,29 @@ pub mod api {
 
     /// Algorithm 22, `slh_sign` (hedged).
     #[must_use]
-    pub fn sign<const N: usize>(p: &Params, m: &[u8], ctx: &[u8], sk: &[u8], addrnd: &[u8; N]) -> Option<Vec<u8>> {
+    pub fn sign<const N: usize>(p: &Params, m: &[u8], ctx: &[u8], sk: &[u8], addrnd: &[u8; N]) -> Option<Vec<u8>>
+    where
+        SecurityParam<N>: ValidSecurityParam,
+    {
         slh_sign::<N>(p, m, ctx, sk, addrnd)
     }
 
     /// Algorithm 22, `slh_sign` (deterministic).
     #[must_use]
-    pub fn sign_deterministic<const N: usize>(p: &Params, m: &[u8], ctx: &[u8], sk: &[u8]) -> Option<Vec<u8>> {
+    pub fn sign_deterministic<const N: usize>(p: &Params, m: &[u8], ctx: &[u8], sk: &[u8]) -> Option<Vec<u8>>
+    where
+        SecurityParam<N>: ValidSecurityParam,
+    {
         let pk_seed = block::<N>(sk, 2);
         slh_sign::<N>(p, m, ctx, sk, &pk_seed)
     }
 
     /// Algorithm 24, `slh_verify`.
     #[must_use]
-    pub fn verify<const N: usize>(p: &Params, m: &[u8], sig: &[u8], ctx: &[u8], pk: &[u8]) -> bool {
+    pub fn verify<const N: usize>(p: &Params, m: &[u8], sig: &[u8], ctx: &[u8], pk: &[u8]) -> bool
+    where
+        SecurityParam<N>: ValidSecurityParam,
+    {
         slh_verify::<N>(p, m, sig, ctx, pk)
     }
 }
@@ -233,10 +245,10 @@ pub mod api {
 /// RustCrypto-style adapter instantiated for SHAKE256.
 pub mod adapter {
     use crate::family::Shake;
-    use crate::params::Params;
+    use crate::params::{Params, SecurityParam, ValidSecurityParam};
 
     pub use crate::adapter::{
-        append, bytes_equal, der_encode_into, public_key_from, signature_from, signing_key_from,
+        bytes_equal, join, der_encode_into, public_key_from, signature_from, signing_key_from,
     };
 
     /// Algorithm 22 into `sig`.
@@ -246,11 +258,13 @@ pub mod adapter {
         m: &[u8],
         ctx: &[u8],
         sk: &[u8],
-        has_addrnd: bool,
-        addrnd: &[u8],
+        addrnd: Option<&[u8]>,
         sig: &mut [u8],
-    ) -> bool {
-        crate::adapter::sign_into_with::<Shake, N>(p, m, ctx, sk, has_addrnd, addrnd, sig)
+    ) -> bool
+    where
+        SecurityParam<N>: ValidSecurityParam,
+    {
+        crate::adapter::sign_into_with::<Shake, N>(p, m, ctx, sk, addrnd, sig)
     }
 
     /// Algorithm 19 into `sig` (feature `hazmat`).
@@ -260,24 +274,32 @@ pub mod adapter {
         p: &Params,
         m: &[u8],
         sk: &[u8],
-        has_addrnd: bool,
-        addrnd: &[u8],
+        addrnd: Option<&[u8]>,
         sig: &mut [u8],
-    ) -> bool {
-        crate::adapter::sign_internal_into_with::<Shake, N>(p, m, sk, has_addrnd, addrnd, sig)
+    ) -> bool
+    where
+        SecurityParam<N>: ValidSecurityParam,
+    {
+        crate::adapter::sign_internal_into_with::<Shake, N>(p, m, sk, addrnd, sig)
     }
 
     /// Algorithm 20 (feature `hazmat`).
     #[cfg(feature = "hazmat")]
     #[must_use]
-    pub fn verify_internal<const N: usize>(p: &Params, m: &[u8], sig: &[u8], pk: &[u8]) -> bool {
+    pub fn verify_internal<const N: usize>(p: &Params, m: &[u8], sig: &[u8], pk: &[u8]) -> bool
+    where
+        SecurityParam<N>: ValidSecurityParam,
+    {
         crate::adapter::verify_internal_with::<Shake, N>(p, m, sig, pk)
     }
 
     /// Algorithm 21 into `sk` and `pk`.
     #[inline(never)]
     #[must_use]
-    pub fn keygen_into<const N: usize>(p: &Params, seeds: &[u8], sk: &mut [u8], pk: &mut [u8]) -> bool {
+    pub fn keygen_into<const N: usize>(p: &Params, seeds: &[u8], sk: &mut [u8], pk: &mut [u8]) -> bool
+    where
+        SecurityParam<N>: ValidSecurityParam,
+    {
         crate::adapter::keygen_into_with::<Shake, N>(p, seeds, sk, pk)
     }
 
@@ -291,13 +313,19 @@ pub mod adapter {
         pk_seed: &[u8],
         sk: &mut [u8],
         pk: &mut [u8],
-    ) -> bool {
+    ) -> bool
+    where
+        SecurityParam<N>: ValidSecurityParam,
+    {
         crate::adapter::keygen_seeds_with::<Shake, N>(p, sk_seed, sk_prf, pk_seed, sk, pk)
     }
 
     /// Algorithm 24.
     #[must_use]
-    pub fn verify<const N: usize>(p: &Params, m: &[u8], sig: &[u8], ctx: &[u8], pk: &[u8]) -> bool {
+    pub fn verify<const N: usize>(p: &Params, m: &[u8], sig: &[u8], ctx: &[u8], pk: &[u8]) -> bool
+    where
+        SecurityParam<N>: ValidSecurityParam,
+    {
         crate::adapter::verify_with::<Shake, N>(p, m, sig, ctx, pk)
     }
 
@@ -313,7 +341,10 @@ pub mod adapter {
         bytes: &[u8],
         sk: &mut [u8],
         pk: &mut [u8],
-    ) -> bool {
+    ) -> bool
+    where
+        SecurityParam<N>: ValidSecurityParam,
+    {
         crate::adapter::signing_key_from_checked_with::<Shake, N>(p, bytes, sk, pk)
     }
 }

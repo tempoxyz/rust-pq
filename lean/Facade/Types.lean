@@ -203,6 +203,22 @@ structure rand_core.CryptoRng (Self : Type _) (Self_Clause1_Clause0_Error :
 @[reducible, rust_type "signature::error::Error"]
 def signature.error.Error := Unit
 
+/-- Trait declaration: [slhdsa::params::sealed::Sealed]
+    Source: '/home/ubuntu/rust-pq/rust/src/params.rs', lines 32:4-32:20
+    Name pattern: [slhdsa::params::sealed::Sealed]
+    Visibility: public -/
+@[rust_trait "slhdsa::params::sealed::Sealed"]
+structure slhdsa.params.sealed.Sealed (Self : Type _) where
+
+/-- Trait declaration: [slhdsa::params::ValidSecurityParam]
+    Source: '/home/ubuntu/rust-pq/rust/src/params.rs', lines 45:0-45:44
+    Name pattern: [slhdsa::params::ValidSecurityParam]
+    Visibility: public -/
+@[rust_trait "slhdsa::params::ValidSecurityParam"
+  (parentClauses := ["sealedSealedInst"])]
+structure slhdsa.params.ValidSecurityParam (Self : Type _) where
+  sealedSealedInst : slhdsa.params.sealed.Sealed Self
+
 /-- [spki::spki::SubjectPublicKeyInfo]
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/spki-0.8.1/src/spki.rs', lines 52:0-52:44
     Name pattern: [spki::spki::SubjectPublicKeyInfo]
@@ -301,20 +317,20 @@ structure params.DerAlgorithm (Self : Type _) where
   DER_OID : Result (const_oid.ObjectIdentifier 39#usize)
 
 /-- [slh_dsa::params::Sha2L1]
-    Source: 'src/params.rs', lines 98:8-98:68; this code is generated from a macro invocation at: 'src/params.rs', lines 102:0-102:69
+    Source: 'src/params.rs', lines 89:8-89:68; this code is generated from a macro invocation at: 'src/params.rs', lines 93:0-93:69
     Visibility: public -/
 @[reducible]
 def params.Sha2L1 (N : Type _) (M : Type _) := core.marker.PhantomData (N × M)
 
 /-- [slh_dsa::params::Sha2L35]
-    Source: 'src/params.rs', lines 98:8-98:68; this code is generated from a macro invocation at: 'src/params.rs', lines 103:0-103:78
+    Source: 'src/params.rs', lines 89:8-89:68; this code is generated from a macro invocation at: 'src/params.rs', lines 94:0-94:78
     Visibility: public -/
 @[reducible]
 def params.Sha2L35 (N : Type _) (M : Type _) :=
   core.marker.PhantomData (N × M)
 
 /-- [slh_dsa::params::Shake]
-    Source: 'src/params.rs', lines 98:8-98:68; this code is generated from a macro invocation at: 'src/params.rs', lines 104:0-104:48
+    Source: 'src/params.rs', lines 89:8-89:68; this code is generated from a macro invocation at: 'src/params.rs', lines 95:0-95:48
     Visibility: public -/
 @[reducible]
 def params.Shake (N : Type _) (M : Type _) := core.marker.PhantomData (N × M)

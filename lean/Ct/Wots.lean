@@ -231,32 +231,59 @@ values only matter through their length. -/
     | (ct_facts_get; simp_all; done)
     | heads_tac
 
-/-- One chain value appended to the signature: only the lengths matter. -/
-@[ct_rel] theorem push_chain_value (N : Usize) (sig sig' : alloc.vec.Vec U8)
-    (b b' : Slice (Array U8 64#usize)) (i : Usize) (h : sig.length = sig'.length)
-    (hb : b.length = b'.length) :
-    Rel (wots.push_chain_value N sig b i) (wots.push_chain_value N sig' b' i)
-      (fun p q => p.length = q.length) := by
-  unfold wots.push_chain_value
-  ct_steps
-  all_goals (ct_facts; ct_facts_get; simp_all)
+@[ct_rel] theorem slice_into_iter {T : Type _} (s s' : Slice T)
+    (h : s.length = s'.length) :
+    Rel (slhdsa_leak.SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter s)
+        (slhdsa_leak.SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter s')
+        (fun p q => p.slice.length = q.slice.length ∧ p.i = q.i) := by
+  refine Rel.mono (Rel.prim rfl) ?_
+  rintro a b ⟨ha, hb⟩
+  simp only [Aeneas.Std.SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter,
+    Aeneas.Std.Result.ok.injEq] at ha hb
+  subst ha; subst hb
+  exact ⟨h, rfl⟩
 
-theorem wots_sign_loop_body (N len : Usize) (b b' : Array (Array U8 64#usize) 67#usize)
-    (sig sig' : alloc.vec.Vec U8) (i : Usize) (h : sig.length = sig'.length) :
-    Rel (wots.wots_sign_loop.body N len b sig i) (wots.wots_sign_loop.body N len b' sig' i)
-      (CFRel (fun p q => p.1.length = q.1.length ∧ p.2 = q.2) (fun p q => p.length = q.length)) := by
+theorem wots_sign_loop_body (N : Usize)
+    (it it' : core.slice.iter.Iter (Array U8 64#usize))
+    (sig sig' : alloc.vec.Vec U8)
+    (hl : it.slice.length = it'.slice.length) (hi : it.i = it'.i) (h : sig.length = sig'.length) :
+    Rel (wots.wots_sign_loop.body N it sig) (wots.wots_sign_loop.body N it' sig')
+      (CFRel (fun p q => p.1.slice.length = q.1.slice.length ∧ p.1.i = q.1.i ∧ p.2.length = q.2.length)
+        (fun p q => p.length = q.length)) := by
   unfold wots.wots_sign_loop.body
-  ct_steps
-  all_goals (ct_facts; simp_all)
+  refine Rel.bind_prim (by simp [hl, hi]) fun ⟨o, iter1⟩ ⟨o', iter1'⟩ hp hp' => ?_
+  change Rel (Leak.matchOpt o _ _) (Leak.matchOpt o' _ _) _
+  dsimp only [Aeneas.Std.core.slice.iter.IteratorSliceIter.next] at hp hp'
+  have hlen : it.slice.len.val = it'.slice.len.val := by simpa [Slice.len, Slice.length] using hl
+  by_cases hlt : it.i < it.slice.len.val
+  · have hlt' : it'.i < it'.slice.len.val := by rw [← hi, ← hlen]; exact hlt
+    simp only [hlt, hlt', _root_.dite_true, Aeneas.Std.Result.ok.injEq, Prod.mk.injEq] at hp hp'
+    rcases hp with ⟨rfl, rfl⟩; rcases hp' with ⟨rfl, rfl⟩
+    apply Rel.matchOpt
+    · rfl
+    · intro h1; cases h1
+    · intro a b ha hb
+      simp only [Option.some.injEq] at ha hb; subst ha; subst hb
+      ct_steps
+      all_goals (ct_facts; ct_facts_get; simp_all)
+  · have hlt' : ¬ it'.i < it'.slice.len.val := by rw [← hi, ← hlen]; exact hlt
+    simp only [hlt, hlt', _root_.dite_false, Aeneas.Std.Result.ok.injEq, Prod.mk.injEq] at hp hp'
+    rcases hp with ⟨rfl, rfl⟩; rcases hp' with ⟨rfl, rfl⟩
+    apply Rel.matchOpt
+    · rfl
+    · intro _ _; exact Rel.pure h
+    · intro _ _ ha; cases ha
 
-@[ct_rel] theorem wots_sign_loop (N len : Usize) (b b' : Array (Array U8 64#usize) 67#usize)
-    (sig sig' : alloc.vec.Vec U8) (i : Usize) (h : sig.length = sig'.length) :
-    Rel (wots.wots_sign_loop N len b sig i) (wots.wots_sign_loop N len b' sig' i)
+@[ct_rel] theorem wots_sign_loop (N : Usize)
+    (it it' : core.slice.iter.Iter (Array U8 64#usize))
+    (sig sig' : alloc.vec.Vec U8)
+    (hl : it.slice.length = it'.slice.length) (hi : it.i = it'.i) (h : sig.length = sig'.length) :
+    Rel (wots.wots_sign_loop N it sig) (wots.wots_sign_loop N it' sig')
       (fun p q => p.length = q.length) := by
   unfold wots.wots_sign_loop
-  refine Rel.loop (fun p q => p.1.length = q.1.length ∧ p.2 = q.2) ?_ ⟨h, rfl⟩
-  rintro ⟨x, j⟩ ⟨x', j'⟩ ⟨hx, (rfl : j = j')⟩
-  exact wots_sign_loop_body N len b b' x x' j hx
+  refine Rel.loop (fun p q => p.1.slice.length = q.1.slice.length ∧ p.1.i = q.1.i ∧ p.2.length = q.2.length) ?_ ⟨hl, hi, h⟩
+  rintro ⟨it1, x⟩ ⟨it1', x'⟩ ⟨hl1, hi1, hx⟩
+  exact wots_sign_loop_body N it1 it1' x x' hl1 hi1 hx
 
 /-- `wots_sign`: the message is public (its digits are the chain lengths). -/
 @[ct_rel] theorem wots_sign {N : Usize} (m : Array U8 N) (sk sk' : Array U8 N)
@@ -265,6 +292,6 @@ theorem wots_sign_loop_body (N len : Usize) (b b' : Array (Array U8 64#usize) 67
       (fun p q => p.length = q.length) := by
   unfold wots.wots_sign
   ct_steps
-  all_goals first | (ct_facts; simp_all; done) | heads_tac
+  all_goals first | (ct_facts; ct_facts_get; simp_all; done) | heads_tac
 
 end Ct.Wots

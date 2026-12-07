@@ -60,6 +60,7 @@ def check_exports(target, scratch):
         if declaration not in program:
             raise ValueError(f"unmatched exporter function on {target}: {declaration}")
     source = ["import Platformadapter.ExportsProgram", "open Aeneas Aeneas.Std Result",
+              "open slh_dsa (der.error.ErrorKind der.tag.Tag der.tag.Tag.value_error)",
               "open slh_dsa.PlatformExports", "variable [doc : Documents]"]
     names = set()
     template = (package / "FunsExternal_Template.lean").read_text()
@@ -72,19 +73,22 @@ def check_exports(target, scratch):
         names.add(name)
     if names != {"der.document.Document.Insts.CoreConvertTryFromShared0SliceU8Error.try_from",
                  "der.document.SecretDocument.Insts.CoreConvertTryFromShared0SliceU8Error.try_from",
+                 "der.error.ErrorKind.to_error",
+                 "der.tag.Tag.value_error",
                  "pkcs8.error.Error.Insts.CoreConvertFromError.from", "spki.error.Error.Insts.CoreConvertFromError.from"}:
         raise ValueError(f"unexpected DER export dependency: {names}")
     run(["lake", "env", "lean", "--stdin"], LEAN, input="\n".join(source), text=True)
 
 
 def check(target, scratch):
-    facade = extract("compat", target, "Facade", scratch, FACADE_ROOTS, ("slhdsa::params::Params",), features=COMPAT_FEATURES)
+    facade = extract("compat", target, "Facade", scratch, FACADE_ROOTS, ("slhdsa::params",), features=COMPAT_FEATURES)
     for file in ("Types.lean", "Funs.lean"):
         if (facade / file).read_bytes() != (LEAN / "Facade" / file).read_bytes():
             raise ValueError(f"facade {file} differs on {target}")
-    roots = tuple("crate::adapter::" + name for name in ("append", "sign_into", "sign_internal_into",
+    roots = tuple("crate::adapter::" + name for name in ("join", "sign_into", "sign_internal_into",
                   "keygen_seeds", "signing_key_from", "signature_from", "bytes_equal"))
-    cuts = tuple("crate::slh::" + name for name in ("slh_sign", "slh_sign_internal", "slh_keygen_internal", "with_context"))
+    cuts = (*("crate::slh::" + name for name in ("slh_sign", "slh_sign_internal", "slh_keygen_internal", "slh_verify", "slh_verify_internal", "with_context")),
+            "crate::slh::message::sign", "crate::slh::message::verify")
     adapter = extract("rust", target, "Adapter", scratch, roots, cuts, features=COMPAT_FEATURES)
     shared = set(common["declarations"](common["body"](LEAN / "Slhdsa/Funs.lean")))
     program = (LEAN / "Platformadapter/Program.lean").read_text()
@@ -92,15 +96,16 @@ def check(target, scratch):
         if declaration not in shared and declaration not in program:
             raise ValueError(f"unmatched signing adapter function on {target}: {declaration}")
     shared_types = set(common["declarations"](common["body"](LEAN / "Slhdsa/Types.lean")))
-    if set(common["declarations"](common["body"](adapter / "Types.lean"))) - shared_types:
-        raise ValueError(f"unmatched signing adapter type on {target}")
+    for declaration in set(common["declarations"](common["body"](adapter / "Types.lean"))) - shared_types:
+        if declaration not in program:
+            raise ValueError(f"unmatched signing adapter type on {target}: {declaration}")
     external = set(common["declarations"]((adapter / "FunsExternal_Template.lean").read_text().split("open slhdsa", 1)[1]))
     reference = set(common["declarations"]((LEAN / "Platformadapter/Bindings.lean.txt").read_text()))
     if external != reference:
         raise ValueError(f"unexpected signing adapter inputs on {target}")
     kat = extract("compat", target, "Kat", scratch,
                   ("crate::signing_key::SigningKey::slh_keygen_internal", "crate::signing_key::SigningKey::slh_sign_internal",
-                   "crate::verifying_key::VerifyingKey::slh_verify_internal"), ("crate::multipart::join", "slhdsa::params::Params"),
+                   "crate::verifying_key::VerifyingKey::slh_verify_internal"), ("crate::multipart::join", "slhdsa::params"),
                   features=COMPAT_FEATURES)
     shared_kat_types = set(common["declarations"](common["body"](LEAN / "Facade/Types.lean", "slh_dsa")))
     if set(common["declarations"](common["body"](kat / "Types.lean", "slh_dsa"))) - shared_kat_types:
@@ -111,7 +116,6 @@ def check(target, scratch):
             raise ValueError(f"unmatched KAT wrapper implementation on {target}: {declaration}")
     kat_inputs = set(common["declarations"]((kat / "FunsExternal_Template.lean").read_text().split("open slh_dsa", 1)[1]))
     if kat_inputs != {
-        '@[rust_fun "core::bool::{bool}::then_some"]\naxiom core.bool.Bool.then_some {T : Type _} : Bool → T → Result (Option T)',
         '@[rust_fun "signature::error::{signature::error::Error}::new"]\naxiom signature.error.Error.new : Result signature.error.Error',
         'axiom multipart.join : Slice (Slice Std.U8) → Result (alloc.vec.Vec Std.U8)',
     }:

@@ -43,14 +43,14 @@ fn arr<const L: usize>(v: &Value) -> [u8; L] {
 fn table_2_sizes() {
     let expect = [(32, 7856), (32, 17088), (48, 16224), (48, 35664), (64, 29792), (64, 49856)];
     for ((name, p), (pk, sig)) in SETS.iter().zip(expect) {
-        assert_eq!(2 * p.n, pk, "{name}");
+        assert_eq!(2 * p.n(), pk, "{name}");
         assert_eq!(p.sig_bytes(), sig, "{name}");
-        assert_eq!(p.h, p.d * p.hp, "{name}");
-        assert_eq!(p.m, p.md_bytes() + p.tree_bytes() + p.leaf_bytes(), "{name}");
-        assert!(p.len() <= slhdsa::params::LEN_MAX && p.k as usize <= slhdsa::params::K_MAX, "{name}");
+        assert_eq!(p.h(), p.d() * p.hp(), "{name}");
+        assert_eq!(p.m(), p.md_bytes() + p.tree_bytes() + p.leaf_bytes(), "{name}");
+        assert!(p.len() <= slhdsa::params::LEN_MAX && p.k() as usize <= slhdsa::params::K_MAX, "{name}");
     }
     macro_rules! n_agrees { ($($m:ident),*) => {$(
-        assert_eq!(slhdsa::$m::params::PARAMS.n, slhdsa::$m::params::N);
+        assert_eq!(slhdsa::$m::params::PARAMS.n(), slhdsa::$m::params::N);
         assert_eq!(slhdsa::$m::params::PARAMS.sig_bytes(), slhdsa::$m::params::SIG_BYTES);
     )*}}
     n_agrees!(sha2_128s, sha2_128f, sha2_192s, sha2_192f, sha2_256s, sha2_256f);
@@ -152,12 +152,12 @@ fn prf_msg_and_h_msg_match_reference() {
             let dig = slhdsa::hash::h_msg::<N>(p, &r, &s, &opt, m);
             let want = if N == 16 {
                 let inner = sha2::Sha256::digest([&r[..], &s, &opt, m].concat());
-                mgf1::<sha2::Sha256>(&[&r[..], &s, &inner].concat(), p.m)
+                mgf1::<sha2::Sha256>(&[&r[..], &s, &inner].concat(), p.m())
             } else {
                 let inner = sha2::Sha512::digest([&r[..], &s, &opt, m].concat());
-                mgf1::<sha2::Sha512>(&[&r[..], &s, &inner].concat(), p.m)
+                mgf1::<sha2::Sha512>(&[&r[..], &s, &inner].concat(), p.m())
             };
-            assert_eq!(dig, want, "H_msg n = {N} m = {} len {len}", p.m);
+            assert_eq!(dig, want, "H_msg n = {N} m = {} len {len}", p.m());
         }
     }
     check::<16>(&SHA2_128S);

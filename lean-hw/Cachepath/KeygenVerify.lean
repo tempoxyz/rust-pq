@@ -12,7 +12,7 @@ noncomputable def verifyGenerated {N : Usize} (family : CacheopsRust.family.Hash
     (p : slhdsa.params.Params) (m sig ctx pk : Slice U8) : Result Bool :=
   match family with
   | .Sha2 => PortableMessage.slhdsa.SegmentedApi.Program.slh.slh_verify N p m sig ctx pk
-  | .Shake => PortableSegmented.SegmentedPublic.slhdsa.shake.api.verify N p m sig ctx pk
+  | .Shake => PortableSegmented.SegmentedPublic.slhdsa.shake.api.verify (N := N) ⟨{}⟩ p m sig ctx pk
 
 theorem verifyGenerated_spec {N : Usize} (family : CacheopsRust.family.HashFamily)
     (p : CacheopsRust.params.Params) (hp : PN (toSlhParams p) N) (m sig ctx pk : Slice U8)
@@ -21,7 +21,7 @@ theorem verifyGenerated_spec {N : Usize} (family : CacheopsRust.family.HashFamil
       Spec.slhVerify (familyParams p family) (bytes m.val) (bytes sig.val) (bytes ctx.val) (bytes pk.val) ⦄ := by
   cases family
   · exact PortableMessage.slhdsa.SegmentedApi.verify_spec _ hp m sig ctx pk hpk room
-  · exact PortableSegmented.SegmentedPublic.slhdsa.Shake.api_verify_spec _ hp m sig ctx pk hpk room
+  · exact PortableSegmented.SegmentedPublic.slhdsa.Shake.api_verify_spec (vsp := ⟨{}⟩) _ hp m sig ctx pk hpk room
 
 abbrev CachedReadSigner (N : Usize) := CacheopsRust.params.Params → CacheopsRust.cache.TopTreeCache N →
   Slice U8 → Slice U8 → Slice U8 → Array U8 N → Result (Option (alloc.vec.Vec U8))

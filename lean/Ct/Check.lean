@@ -64,7 +64,9 @@ def modelConsts : List Name := [
   ``slhdsa_leak.core.ops.drop.Drop, ``slhdsa_leak.core.ops.drop.Drop.mk,
   ``slhdsa_leak.Slice.Insts.CtutilsTraitsCt_eqCtEqSlice.ct_eq,
   ``slhdsa_leak.ctutils.choice.Choice.to_bool,
-  ``slhdsa_leak.Array.Insts.ZeroizeZeroize.zeroize
+  ``slhdsa_leak.Array.Insts.ZeroizeZeroize.zeroize,
+  ``slhdsa_leak.SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter,
+  ``slhdsa_leak.core.slice.iter.IteratorSliceIter.next
 ] ++ Ct.Build.modelConsts   -- the build's own instrumented primitives (`Ct/ModelBuild.lean`)
 
 /-- Operations of Lean and Aeneas that the instrumented code may use without emitting events.
@@ -140,7 +142,7 @@ def nonLeaking : List Name := [
   -- Comparisons producing a `Prop`/`Bool` (the branch on them is instrumented by `Leak.cond`).
   ``Aeneas.Std.instLTUScalar, ``Aeneas.Std.UScalar.decLt, ``Aeneas.Std.instLEUScalar,
   ``Aeneas.Std.UScalarDecidableLE, ``Aeneas.Std.instDecidableEqUScalar_1, ``bne,
-  ``Aeneas.Std.instBEqUScalar_1, ``instDecidableEqBool,
+  ``Aeneas.Std.instBEqUScalar_1, ``instDecidableEqBool, ``instDecidableEqNat, ``Aeneas.Std.UScalar.val,
   -- Turning such a comparison into a `Bool` value (`diff == 0` returned, not branched on): a
   -- flag-setting comparison. Only the decidability instances listed above can reach it, so it
   -- cannot stand for a comparison of arrays, which is the instrumented `PartialEqArray.eq`.

@@ -9,7 +9,7 @@ What the RustCrypto-style adapter `compat/` decides is computed by the functions
 `slhdsa.sha2_<set>.pn`). Proved in `Proofs/Adapter.lean`, for every valid parameter set, and
 listed here with their axioms:
 
-* `adapter_append_spec`: appending a part of a multi-part message is list append;
+* `adapter_join_spec`: appending a part of a multi-part message is list append;
 * `adapter_sk_ok_spec`, `adapter_pk_ok_spec`, `adapter_addrnd_ok_spec`: the length checks
   every function makes first;
 * `adapter_randomizer_spec`: the randomizer is the caller's `addrnd` or `PK.seed` (`randS`);
@@ -35,7 +35,7 @@ listed here with their axioms:
   lengths.
 -/
 
-#print axioms slhdsa.adapter_append_spec
+#print axioms slhdsa.adapter_join_spec
 #print axioms slhdsa.adapter_sk_ok_spec
 #print axioms slhdsa.adapter_pk_ok_spec
 #print axioms slhdsa.adapter_addrnd_ok_spec

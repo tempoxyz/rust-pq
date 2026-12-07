@@ -190,17 +190,19 @@ set_option maxHeartbeats 1000000 in
     p sk sk' prf prf' ps ps' skb skb' pkb pkb' hs hp
 
 set_option maxHeartbeats 1000000 in
-@[ct_rel] theorem keygen (N : Usize) (p : slhdsa.params.Params) (seeds seeds' sk sk' pk pk' : Slice U8)
+@[ct_rel] theorem keygen (N : Usize) {vsp : slhdsa.params.ValidSecurityParam (slhdsa.params.SecurityParam N)}
+    (p : slhdsa.params.Params) (seeds seeds' sk sk' pk pk' : Slice U8)
     (h1 : seeds.length = seeds'.length) (h2 : sk.length = sk'.length) (h3 : pk.length = pk'.length) :
-    Rel (shake.api.keygen N p seeds sk pk) (shake.api.keygen N p seeds' sk' pk')
+    Rel (shake.api.keygen vsp p seeds sk pk) (shake.api.keygen vsp p seeds' sk' pk')
       (fun a b => a.1.length = b.1.length ∧ a.2.length = b.2.length) := by
   unfold shake.api.keygen
   ct_steps
 
 set_option maxHeartbeats 1000000 in
-@[ct_rel] theorem public_key (N : Usize) (sk sk' pk pk' : Slice U8) (h1 : sk.length = sk'.length)
+@[ct_rel] theorem public_key (N : Usize) {vsp : slhdsa.params.ValidSecurityParam (slhdsa.params.SecurityParam N)}
+    (sk sk' pk pk' : Slice U8) (h1 : sk.length = sk'.length)
     (h2 : pk.length = pk'.length) :
-    Rel (api.public_key N sk pk) (api.public_key N sk' pk') (fun a b => a.length = b.length) :=
+    Rel (api.public_key vsp sk pk) (api.public_key vsp sk' pk') (fun a b => a.length = b.length) :=
   Ct.Slh.public_key N sk sk' pk pk' h1 h2
 
 end Ct.Shake

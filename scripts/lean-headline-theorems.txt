@@ -202,7 +202,7 @@ common slhdsa.compat128.api_sign_correct
 common slhdsa.compat128.api_sign_deterministic_correct
 
 # Slhdsa/AdapterTheorems.lean
-common slhdsa.adapter_append_spec
+common slhdsa.adapter_join_spec
 common slhdsa.adapter_sk_ok_spec
 common slhdsa.adapter_pk_ok_spec
 common slhdsa.adapter_addrnd_ok_spec

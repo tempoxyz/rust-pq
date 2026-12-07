@@ -57,7 +57,7 @@ theorem verify_correct :
 
 /-! ### From `Slhdsa/ApiTheorems.lean` -/
 theorem api_public_key_correct :
-    ∀ (sk : Array U8 64#usize), ∃ pk, sets.sha2_128s.public_key sk = ok pk ∧ bytes pk.val = Spec128.skPk (bytes sk.val) := by
+    ∀ (sk : Array U8 64#usize), ∃ pk, sets.sha2_128s.api.public_key sk = ok pk ∧ bytes pk.val = Spec128.skPk (bytes sk.val) := by
   rw [← Spec128.skPk_eq]; exact slhdsa.sha2_128s.api_public_key_correct
 #print axioms slhdsa.compat128.api_public_key_correct
 theorem keygen_keyOk :
@@ -66,7 +66,7 @@ theorem keygen_keyOk :
   rw [← Spec128.skPk_eq, ← Spec128.KeyOk_eq]; exact slhdsa.sha2_128s.keygen_keyOk
 #print axioms slhdsa.compat128.keygen_keyOk
 theorem api_keygen_correct :
-    ∀ (seeds : Array U8 48#usize) (sk : Array U8 64#usize) (pk : Array U8 32#usize), ∃ sk' pk', sets.sha2_128s.keygen seeds sk pk = ok (sk', pk') ∧
+    ∀ (seeds : Array U8 48#usize) (sk : Array U8 64#usize) (pk : Array U8 32#usize), ∃ sk' pk', sets.sha2_128s.api.keygen seeds sk pk = ok (sk', pk') ∧
       (bytes sk'.val, bytes pk'.val) =
         Spec128.slhKeygenInternal (Spec128.block (bytes seeds.val) 0) (Spec128.block (bytes seeds.val) 1)
           (Spec128.block (bytes seeds.val) 2) := by
@@ -74,24 +74,24 @@ theorem api_keygen_correct :
 #print axioms slhdsa.compat128.api_keygen_correct
 theorem api_keygen_keyOk :
     ∀ (seeds : Array U8 48#usize) (sk0 : Array U8 64#usize) (pk0 : Array U8 32#usize)
-    (sk : Array U8 64#usize) (pk : Array U8 32#usize) (h : sets.sha2_128s.keygen seeds sk0 pk0 = ok (sk, pk)), Spec128.KeyOk (bytes sk.val) ∧ bytes pk.val = Spec128.skPk (bytes sk.val) ∧ sets.sha2_128s.public_key sk = ok pk := by
+    (sk : Array U8 64#usize) (pk : Array U8 32#usize) (h : sets.sha2_128s.api.keygen seeds sk0 pk0 = ok (sk, pk)), Spec128.KeyOk (bytes sk.val) ∧ bytes pk.val = Spec128.skPk (bytes sk.val) ∧ sets.sha2_128s.api.public_key sk = ok pk := by
   rw [← Spec128.skPk_eq, ← Spec128.KeyOk_eq]; exact slhdsa.sha2_128s.api_keygen_keyOk
 #print axioms slhdsa.compat128.api_keygen_keyOk
 theorem api_verify_correct :
-    ∀ (m sig ctx : Slice U8) (pk : Array U8 32#usize) (hm : Room m.length 409), sets.sha2_128s.verify m sig ctx pk =
+    ∀ (m sig ctx : Slice U8) (pk : Array U8 32#usize) (hm : Room m.length 409), sets.sha2_128s.api.verify m sig ctx pk =
       ok (Spec128.slhVerify (bytes m.val) (bytes sig.val) (bytes ctx.val) (bytes pk.val)) := by
   rw [← Spec128.slhVerify_eq]; exact slhdsa.sha2_128s.api_verify_correct
 #print axioms slhdsa.compat128.api_verify_correct
 theorem api_sign_correct :
     ∀ (m ctx : Slice U8) (sk : Array U8 64#usize) (addrnd : Array U8 16#usize)
-    (hm : Room m.length 409), ∃ r, sets.sha2_128s.sign m ctx sk addrnd = ok r ∧
+    (hm : Room m.length 409), ∃ r, sets.sha2_128s.api.sign m ctx sk addrnd = ok r ∧
       r.map (fun v => bytes v.val) =
         Spec128.slhSign (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) := by
   rw [← Spec128.slhSign_eq]; exact slhdsa.sha2_128s.api_sign_correct
 #print axioms slhdsa.compat128.api_sign_correct
 theorem api_sign_deterministic_correct :
     ∀ (m ctx : Slice U8) (sk : Array U8 64#usize)
-    (hm : Room m.length 409), ∃ r, sets.sha2_128s.sign_deterministic m ctx sk = ok r ∧
+    (hm : Room m.length 409), ∃ r, sets.sha2_128s.api.sign_deterministic m ctx sk = ok r ∧
       r.map (fun v => bytes v.val) =
         Spec128.slhSign (bytes m.val) (bytes ctx.val) (bytes sk.val) (Spec128.block (bytes sk.val) 2) ∧
       (ctx.length ≤ 255 → r.isSome) := by

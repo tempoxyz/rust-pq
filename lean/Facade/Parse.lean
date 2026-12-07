@@ -31,7 +31,7 @@ private theorem parsers_spec (family : Spec.HashFamily) {P Rand : Type} {Sk Vk S
     (storeSk : C.SigningKeyStorageInst.BufferInst = ArrayU8N.Insts.Slh_dsaParamsBuffer Sk)
     (storeVk : C.VerifyingKeyStorageInst.BufferInst = ArrayU8N.Insts.Slh_dsaParamsBuffer Vk)
     (storeSig : C.SignatureStorageInst.BufferInst = ArrayU8N.Insts.Slh_dsaParamsBuffer Sig)
-    (parseSk : C.sk_from = _root_.slhdsa.Suite.signing_key_from_checked family N p)
+    (parseSk : C.sk_from = _root_.slhdsa.Suite.signing_key_from_checked family (N := N) ⟨{}⟩ p)
     (parseVk : C.pk_from = _root_.slhdsa.encoding.public_key_from)
     (parseSig : C.sig_from = _root_.slhdsa.adapter.signature_from p) :
     ParsersCorrect C (_root_.slhdsa.Suite.view family p) := by
@@ -48,7 +48,7 @@ private theorem parsers_spec (family : Spec.HashFamily) {P Rand : Type} {Sk Vk S
       have hn : (_root_.slhdsa.Suite.view family p).n = N.val := hp.n
       rw [hn]
       simp [Slice.length, bad, signature.error.Error.new, observed]
-    let* ⟨flag, sk, vk, h, success, _⟩ ← _root_.slhdsa.Suite.adapter_signing_key_from_checked_spec family p hp b
+    let* ⟨flag, sk, vk, h, success, _⟩ ← _root_.slhdsa.Suite.adapter_signing_key_from_checked_spec family (vsp := ⟨{}⟩) p hp b
       (Array.repeat Sk 0#u8).to_slice (Array.repeat Vk 0#u8).to_slice
       (by simpa [Slice.length] using hsk) (by simpa [Slice.length] using hvk)
     have hn : (_root_.slhdsa.Suite.view family p).n = N.val := hp.n

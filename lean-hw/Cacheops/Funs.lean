@@ -181,7 +181,7 @@ def util.to_int (x : Slice Std.U8) : Result Std.U64 := do
   util.to_int_loop x 0#u64 0#usize
 
 /-- [slhdsa::params::{slhdsa::params::Params}::tree_bytes]:
-    Source: 'src/params.rs', lines 78:4-80:5
+    Source: 'src/params.rs', lines 213:4-215:5
     Visibility: public -/
 def params.Params.tree_bytes (self : params.Params) : Result Std.Usize := do
   let i ← self.h - self.hp
@@ -189,13 +189,13 @@ def params.Params.tree_bytes (self : params.Params) : Result Std.Usize := do
   core.num.Usize.div_ceil i1 8#usize
 
 /-- [slhdsa::params::{slhdsa::params::Params}::tree_bits]:
-    Source: 'src/params.rs', lines 72:4-74:5
+    Source: 'src/params.rs', lines 207:4-209:5
     Visibility: public -/
 def params.Params.tree_bits (self : params.Params) : Result Std.U32 := do
   self.h - self.hp
 
 /-- [slhdsa::params::{slhdsa::params::Params}::md_bytes]:
-    Source: 'src/params.rs', lines 66:4-68:5
+    Source: 'src/params.rs', lines 201:4-203:5
     Visibility: public -/
 def params.Params.md_bytes (self : params.Params) : Result Std.Usize := do
   let i ← lift (UScalar.cast .Usize self.k)
@@ -221,7 +221,7 @@ def cache.digest_tree
   ok (i3 &&& i6)
 
 /-- [slhdsa::params::{slhdsa::params::Params}::leaf_bytes]:
-    Source: 'src/params.rs', lines 84:4-86:5
+    Source: 'src/params.rs', lines 219:4-221:5
     Visibility: public -/
 def params.Params.leaf_bytes (self : params.Params) : Result Std.Usize := do
   let i ← lift (UScalar.cast .Usize self.hp)
@@ -249,7 +249,7 @@ def cache.digest_leaf
     "the leaf index is below 2^hp <= 2^9")
 
 /-- [slhdsa::params::{slhdsa::params::Params}::fors_sig_bytes]:
-    Source: 'src/params.rs', lines 96:4-98:5
+    Source: 'src/params.rs', lines 231:4-233:5
     Visibility: public -/
 def params.Params.fors_sig_bytes
   (self : params.Params) : Result Std.Usize := do
@@ -260,19 +260,19 @@ def params.Params.fors_sig_bytes
   i3 * self.n
 
 /-- [slhdsa::params::LEN2]
-    Source: 'src/params.rs', lines 13:0-13:26
+    Source: 'src/params.rs', lines 88:0-88:26
     Visibility: public -/
 @[global_simps, irreducible] def params.LEN2 : Std.Usize := 3#usize
 
 /-- [slhdsa::params::{slhdsa::params::Params}::len]:
-    Source: 'src/params.rs', lines 60:4-62:5
+    Source: 'src/params.rs', lines 195:4-197:5
     Visibility: public -/
 def params.Params.len (self : params.Params) : Result Std.Usize := do
   let i ← 2#usize * self.n
   i + params.LEN2
 
 /-- [slhdsa::params::{slhdsa::params::Params}::xmss_sig_bytes]:
-    Source: 'src/params.rs', lines 90:4-92:5
+    Source: 'src/params.rs', lines 225:4-227:5
     Visibility: public -/
 def params.Params.xmss_sig_bytes
   (self : params.Params) : Result Std.Usize := do
@@ -282,7 +282,7 @@ def params.Params.xmss_sig_bytes
   i2 * self.n
 
 /-- [slhdsa::params::{slhdsa::params::Params}::sig_bytes]:
-    Source: 'src/params.rs', lines 102:4-104:5
+    Source: 'src/params.rs', lines 237:4-239:5
     Visibility: public -/
 def params.Params.sig_bytes (self : params.Params) : Result Std.Usize := do
   let i ← params.Params.fors_sig_bytes self

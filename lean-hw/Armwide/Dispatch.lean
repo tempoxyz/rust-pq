@@ -11,9 +11,13 @@ theorem wots_dispatch_eq [cpu : Cpu] {N : Usize} (p : params.Params) (hp : PN p 
     (reachable : hashAddress (slhdsa.adrsS a) = slhdsa.adrsS a) :
     wots.wots_sign m sk seed a = slhdsa.wots.wots_sign m sk seed a := by
   have sizes := hp.nok
-  unfold wots.wots_sign
-  rcases sizes with h|h|h <;> simp only [h,bind_ok,ite_true,sha256.arm_wide.available] <;> cases cpu.wide
-  all_goals first | rfl | exact sign_eq_scalar p hp m sk seed hs a reachable
+  obtain ⟨sig, hsig, _⟩ := spec_imp_exists (slhdsa.wots_sign_spec p hp m sk seed hs a)
+  unfold wots.wots_sign backend.sha2_wots_sign
+  rcases sizes with h|h|h <;> simp only [h, bind_ok, ite_true, sha256.arm_wide.available] <;> cases cpu.wide
+  all_goals simp only [ite_true, ite_false, Bool.false_eq_true, bind_ok]
+  all_goals first
+    | rfl
+    | (rw [sign_eq_scalar p hp m sk seed hs a reachable, hsig]; simp only [bind_ok])
 
 theorem cached_wots_dispatch_eq [Cpu] {N : Usize} (p : CacheopsRust.params.Params)
     (hp : PN (CacheopsRust.toSlhParams p) N) (m sk : Array U8 N) (seed : CacheopsRust.hash.Seed N)

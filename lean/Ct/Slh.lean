@@ -60,18 +60,20 @@ set_option maxHeartbeats 1000000 in
     p sk sk' prf prf' ps ps' skb skb' pkb pkb' hs hp
 
 set_option maxHeartbeats 1000000 in
-@[ct_rel] theorem keygen (N : Usize) (p : slhdsa.params.Params) (seeds seeds' sk sk' pk pk' : Slice U8)
+@[ct_rel] theorem keygen (N : Usize) {vsp : slhdsa.params.ValidSecurityParam (slhdsa.params.SecurityParam N)}
+    (p : slhdsa.params.Params) (seeds seeds' sk sk' pk pk' : Slice U8)
     (h1 : seeds.length = seeds'.length) (h2 : sk.length = sk'.length) (h3 : pk.length = pk'.length) :
-    Rel (api.keygen N p seeds sk pk) (api.keygen N p seeds' sk' pk')
+    Rel (api.keygen vsp p seeds sk pk) (api.keygen vsp p seeds' sk' pk')
       (fun a b => a.1.length = b.1.length ∧ a.2.length = b.2.length) := by
   unfold api.keygen
   ct_steps
   all_goals ct_side
 
 set_option maxHeartbeats 1000000 in
-@[ct_rel] theorem public_key (N : Usize) (sk sk' pk pk' : Slice U8) (h1 : sk.length = sk'.length)
+@[ct_rel] theorem public_key (N : Usize) {vsp : slhdsa.params.ValidSecurityParam (slhdsa.params.SecurityParam N)}
+    (sk sk' pk pk' : Slice U8) (h1 : sk.length = sk'.length)
     (h2 : pk.length = pk'.length) :
-    Rel (api.public_key N sk pk) (api.public_key N sk' pk') (fun a b => a.length = b.length) := by
+    Rel (api.public_key vsp sk pk) (api.public_key vsp sk' pk') (fun a b => a.length = b.length) := by
   unfold api.public_key
   ct_steps
   all_goals (ct_clean; ct_facts; ct_facts_get; simp_all)
@@ -147,8 +149,9 @@ theorem ht_sign_loop_body {N : Usize} (p : slhdsa.params.Params) (sk sk' : Array
     Rel (slh.slh_verify N p m sig ctx pk) (slh.slh_verify N p m sig ctx pk)
       (fun a b => a = b) := (Rel.refl _).mono fun _ _ h => h.1
 
-@[ct_rel] theorem verify (N : Usize) (p : slhdsa.params.Params) (m sig ctx pk : Slice U8) :
-    Rel (api.verify N p m sig ctx pk) (api.verify N p m sig ctx pk) (fun a b => a = b) :=
+@[ct_rel] theorem verify (N : Usize) {vsp : slhdsa.params.ValidSecurityParam (slhdsa.params.SecurityParam N)}
+    (p : slhdsa.params.Params) (m sig ctx pk : Slice U8) :
+    Rel (api.verify vsp p m sig ctx pk) (api.verify vsp p m sig ctx pk) (fun a b => a = b) :=
   (Rel.refl _).mono fun _ _ h => h.1
 
 end Ct.Slh

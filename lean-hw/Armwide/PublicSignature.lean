@@ -65,7 +65,7 @@ run_cmd liftTermElabM do
       (`ArmInternal.AppleInternal, #[`slh_sign_internal,`slh_verify_internal]),
       (`ArmSdk.AppleContext.SegmentedSdk, #[`slh_sign,`slh_verify,`sign,`sign_deterministic,`verify])] do
       for op in ops do
-        let funName := `slhdsa.sets ++ s ++ op
+        let funName := if #[`keygen,`sign,`sign_deterministic,`verify].contains op then `slhdsa.sets ++ s ++ `api ++ op else `slhdsa.sets ++ s ++ op
         let thmName := `slhdsa ++ s ++ op.appendAfter "_spec"
         bindings := (funName,owner ++ funName) :: (thmName,owner ++ thmName) :: bindings
   slhdsa.Armwide.Hypertree.replayFeatures `ArmSession bindings sessionRoots [`Slhdsa]

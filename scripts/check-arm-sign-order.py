@@ -52,8 +52,8 @@ def check_wrapper(tmp, target):
                                     ["crate::sha256::arm_wide::available", "crate::wots::arm::sign",
                                      "crate::wots::wots_digits","crate::wots::sk_blocks","crate::hash::chain_blocks"])
     decls = list(common["declarations"](common["body"](dispatcher / "Funs.lean")))
-    decls = [d for d in decls if "def wots.wots_sign" in d]
-    if len(decls) != 5:
+    decls = [d for d in decls if "def wots.wots_sign" in d or "def backend.sha2_wots_sign" in d]
+    if len(decls) != 4:
         raise ValueError(f"{target}: unexpected public Arm WOTS dispatch declaration set")
     pins["pin_decls"](decls, LEAN / "Armwide/DispatchProgram.lean", f"{target}: public Arm WOTS dispatch")
 

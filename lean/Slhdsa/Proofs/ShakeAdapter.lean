@@ -8,13 +8,6 @@ of `Proofs/Adapter.lean` against the SHAKE parameter sets (`params p`). -/
 namespace slhdsa.Shake
 
 @[step]
-theorem adapter_append_spec (m : alloc.vec.Vec U8) (part : Slice U8)
-    (h : m.length + part.length ≤ Usize.max) :
-    adapter.append m part ⦃ r => r.val = m.val ++ part.val ⦄ := by
-  unfold adapter.append
-  exact extend_from_slice_u8_spec m part h
-
-@[step]
 theorem adapter_sk_ok_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N) (sk : Slice U8) :
     adapter.sk_ok N p sk ⦃ r => r = decide (sk.length = 4 * N.val) ⦄ := by
   unfold adapter.sk_ok
@@ -31,32 +24,30 @@ theorem adapter_pk_ok_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : P
   step*
 
 @[step]
-theorem adapter_addrnd_ok_spec (N : Usize) (has : Bool) (addrnd : Slice U8) :
-    adapter.addrnd_ok N has addrnd ⦃ r => r = true ↔ (has = true → addrnd.length = N.val) ⦄ := by
+theorem adapter_addrnd_ok_spec (N : Usize) (addrnd : Option (Slice U8)) :
+    adapter.addrnd_ok N addrnd ⦃ r => r = true ↔ (∀ r' ∈ addrnd, r'.length = N.val) ⦄ := by
   unfold adapter.addrnd_ok
-  cases has <;> simp [len_eq_iff]
+  cases addrnd <;> simp [len_eq_iff]
 
 @[step]
 theorem adapter_randomizer_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N) (sk : Slice U8)
-    (has : Bool) (addrnd : Slice U8) (hsk : sk.length = 4 * N.val)
-    (hr : has = true → addrnd.length = N.val) :
-    adapter.randomizer N sk has addrnd ⦃ a => bytes a.val = randS (paramsS p) (bytes sk.val) has addrnd ⦄ := by
+    (addrnd : Option (Slice U8)) (hsk : sk.length = 4 * N.val)
+    (hr : ∀ r' ∈ addrnd, r'.length = N.val) :
+    adapter.randomizer N sk addrnd ⦃ a => bytes a.val = randS (paramsS p) (bytes sk.val) addrnd ⦄ := by
   unfold adapter.randomizer
   have := hp.le32
-  cases has with
-  | false =>
-    simp only [Bool.false_eq_true, ↓reduceIte]
+  cases addrnd with
+  | none =>
     let* ⟨ b, b_post ⟩ ← block_spec
-    simp only [randS, Bool.false_eq_true, ↓reduceIte]
+    simp only [randS]
     exact bytes_block_N p hp sk b 2 b_post
-  | true =>
-    have hl := hr rfl
-    simp only [↓reduceIte]
+  | some r =>
+    have hl := hr r rfl
     let* ⟨ r1, r1_post ⟩ ← block_spec
-    have := bytes_block_N p hp addrnd r1 0 r1_post
+    have := bytes_block_N p hp r r1 0 r1_post
     rw [this]
-    simp only [randS, ↓reduceIte, Spec.block, Nat.zero_mul, List.drop_zero]
-    have hl' : addrnd.val.length = N.val := hl
+    simp only [randS, Spec.block, Nat.zero_mul, List.drop_zero]
+    have hl' : r.val.length = N.val := hl
     rw [List.take_of_length_le (by simp only [bytes_length, hp.n]; omega)]
 
 /-- **Signing through the shake.adapter.** A context of more than 255 bytes is
@@ -79,14 +70,15 @@ theorem shake_inst_slh_verify_spec {N : Usize} (p : _root_.slhdsa.params.Params)
   unfold family.Shake.Insts.SlhdsaFamilySlhPublicOps family.Shake.Insts.SlhdsaFamilySlhPublicOps.slh_verify
   exact slh_verify_spec p hp m sig ctx pk hpk hm
 
-theorem adapter_sign_into_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N)
-    (m ctx sk : Slice U8) (has : Bool) (addrnd : Slice U8) (sig : Slice U8)
+theorem adapter_sign_into_spec {N : Usize} {vsp : _root_.slhdsa.params.ValidSecurityParam (_root_.slhdsa.params.SecurityParam N)}
+    (p : _root_.slhdsa.params.Params) (hp : PN p N)
+    (m ctx sk : Slice U8) (addrnd : Option (Slice U8)) (sig : Slice U8)
     (hsk : sk.length = 4 * N.val) (hsig : sig.length = (paramsS p).sigBytes)
-    (hr : has = true → addrnd.length = N.val) (hm : Room m.length (msgSlack N.val + 257)) :
-    shake.adapter.sign_into N p m ctx sk has addrnd sig ⦃ r =>
+    (hr : ∀ r' ∈ addrnd, r'.length = N.val) (hm : Room m.length (msgSlack N.val + 257)) :
+    shake.adapter.sign_into vsp p m ctx sk addrnd sig ⦃ r =>
       (r.1 = true ↔ ctx.length ≤ 255) ∧
       (r.1 = true → Spec.slhSign (params p) (bytes m.val) (bytes ctx.val) (bytes sk.val)
-          (randS (paramsS p) (bytes sk.val) has addrnd) = some (bytes r.2.val)) ∧
+          (randS (paramsS p) (bytes sk.val) addrnd) = some (bytes r.2.val)) ∧
       (r.1 = false → r.2 = sig) ⦄ := by
   unfold shake.adapter.sign_into adapter.sign_into_with
   simp only
@@ -106,7 +98,7 @@ theorem adapter_sign_into_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp
     have hne : (Slice.len sig != i2) = false := by
       simp only [bne_eq_false_iff_eq, len_eq_iff, hsig, hi2]
     simp only [hne, Bool.false_eq_true, ↓reduceIte]
-    let* ⟨ rand, rand_post ⟩ ← adapter_randomizer_spec p hp sk has addrnd hsk hr
+    let* ⟨ rand, rand_post ⟩ ← adapter_randomizer_spec p hp sk addrnd hsk hr
     let* ⟨ mp, mp_post, mp_len ⟩ ← with_context_spec m ctx hc' (by omega)
     have hl : (alloc.vec.Vec.deref mp).length = 2 + ctx.length + m.length := by
       simpa [alloc.vec.Vec.deref, Slice.length] using mp_len
@@ -122,19 +114,21 @@ theorem adapter_sign_into_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp
 
 /-- The context test comes first: a long context is refused whatever the other
 arguments. -/
-theorem adapter_sign_into_long_ctx (N : Usize) (p : _root_.slhdsa.params.Params) (m ctx sk : Slice U8)
-    (has : Bool) (addrnd : Slice U8) (sig : Slice U8) (hc : 255 < ctx.length) :
-    shake.adapter.sign_into N p m ctx sk has addrnd sig = ok (false, sig) := by
+theorem adapter_sign_into_long_ctx (N : Usize) {vsp : _root_.slhdsa.params.ValidSecurityParam (_root_.slhdsa.params.SecurityParam N)}
+    (p : _root_.slhdsa.params.Params) (m ctx sk : Slice U8)
+    (addrnd : Option (Slice U8)) (sig : Slice U8) (hc : 255 < ctx.length) :
+    shake.adapter.sign_into vsp p m ctx sk addrnd sig = ok (false, sig) := by
   unfold shake.adapter.sign_into adapter.sign_into_with
   have : Slice.len ctx > 255#usize := by simp [GT.gt, UScalar.lt_equiv]; scalar_tac
   simp [this]
 
 /-- A private key or randomizer of the wrong length is refused, with `sig`
 untouched. -/
-theorem adapter_sign_into_bad_len {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N)
-    (m ctx sk : Slice U8) (has : Bool) (addrnd : Slice U8) (sig : Slice U8)
-    (h : ¬ (sk.length = 4 * N.val ∧ (has = true → addrnd.length = N.val))) :
-    shake.adapter.sign_into N p m ctx sk has addrnd sig ⦃ r => r = (false, sig) ⦄ := by
+theorem adapter_sign_into_bad_len {N : Usize} {vsp : _root_.slhdsa.params.ValidSecurityParam (_root_.slhdsa.params.SecurityParam N)}
+    (p : _root_.slhdsa.params.Params) (hp : PN p N)
+    (m ctx sk : Slice U8) (addrnd : Option (Slice U8)) (sig : Slice U8)
+    (h : ¬ (sk.length = 4 * N.val ∧ (∀ r' ∈ addrnd, r'.length = N.val))) :
+    shake.adapter.sign_into vsp p m ctx sk addrnd sig ⦃ r => r = (false, sig) ⦄ := by
   unfold shake.adapter.sign_into adapter.sign_into_with
   simp only
   split
@@ -153,13 +147,14 @@ theorem adapter_sign_into_bad_len {N : Usize} (p : _root_.slhdsa.params.Params) 
 /-- **Signing without context through the adapter**: `sig` receives the
 signature of Algorithm 19 with the adapter's randomness. -/
 @[step]
-theorem adapter_sign_internal_into_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N)
-    (m sk : Slice U8) (has : Bool) (addrnd : Slice U8) (sig : Slice U8)
+theorem adapter_sign_internal_into_spec {N : Usize} {vsp : _root_.slhdsa.params.ValidSecurityParam (_root_.slhdsa.params.SecurityParam N)}
+    (p : _root_.slhdsa.params.Params) (hp : PN p N)
+    (m sk : Slice U8) (addrnd : Option (Slice U8)) (sig : Slice U8)
     (hsk : sk.length = 4 * N.val) (hsig : sig.length = (paramsS p).sigBytes)
-    (hr : has = true → addrnd.length = N.val) (hm : Room m.length (msgSlack N.val)) :
-    shake.adapter.sign_internal_into N p m sk has addrnd sig ⦃ r =>
+    (hr : ∀ r' ∈ addrnd, r'.length = N.val) (hm : Room m.length (msgSlack N.val)) :
+    shake.adapter.sign_internal_into vsp p m sk addrnd sig ⦃ r =>
       r.1 = true ∧ bytes r.2.val = Spec.slhSignInternal (params p) (bytes m.val) (bytes sk.val)
-        (randS (paramsS p) (bytes sk.val) has addrnd) ⦄ := by
+        (randS (paramsS p) (bytes sk.val) addrnd) ⦄ := by
   unfold shake.adapter.sign_internal_into adapter.sign_internal_into_with
   let* ⟨ b, hb ⟩ ← adapter_sk_ok_spec p hp sk
   simp only [hb, hsk, decide_true, ↓reduceIte]
@@ -169,7 +164,7 @@ theorem adapter_sign_internal_into_spec {N : Usize} (p : _root_.slhdsa.params.Pa
   have hne : (Slice.len sig != i1) = false := by
     simp only [bne_eq_false_iff_eq, len_eq_iff, hsig, hi1]
   simp only [hne, Bool.false_eq_true, ↓reduceIte]
-  let* ⟨ rand, rand_post ⟩ ← adapter_randomizer_spec p hp sk has addrnd hsk hr
+  let* ⟨ rand, rand_post ⟩ ← adapter_randomizer_spec p hp sk addrnd hsk hr
   let* ⟨ s, s_post, s_len ⟩ ← shake_inst_slh_sign_internal_spec p hp m sk rand hsk
   step*
   try refine ⟨rfl, ?_⟩
@@ -178,11 +173,11 @@ theorem adapter_sign_internal_into_spec {N : Usize} (p : _root_.slhdsa.params.Pa
 
 /-- **Key generation from three separate seeds**: Algorithm 18. -/
 @[step]
-theorem adapter_keygen_seeds_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N)
+theorem adapter_keygen_seeds_spec {N : Usize} {vsp : _root_.slhdsa.params.ValidSecurityParam (_root_.slhdsa.params.SecurityParam N)} (p : _root_.slhdsa.params.Params) (hp : PN p N)
     (sk_seed sk_prf pk_seed sk pk : Slice U8)
     (h1 : sk_seed.length = N.val) (h2 : sk_prf.length = N.val) (h3 : pk_seed.length = N.val)
     (hsk : sk.length = 4 * N.val) (hpk : pk.length = 2 * N.val) :
-    shake.adapter.keygen_seeds N p sk_seed sk_prf pk_seed sk pk ⦃ r =>
+    shake.adapter.keygen_seeds vsp p sk_seed sk_prf pk_seed sk pk ⦃ r =>
       r.1 = true ∧ (bytes r.2.1.val, bytes r.2.2.val) =
         Spec.slhKeygenInternal (params p) (bytes sk_seed.val) (bytes sk_prf.val) (bytes pk_seed.val) ⦄ := by
   unfold shake.adapter.keygen_seeds adapter.keygen_seeds_with
@@ -199,11 +194,11 @@ theorem adapter_keygen_seeds_spec {N : Usize} (p : _root_.slhdsa.params.Params) 
 
 /-- Seeds or key buffers of the wrong length are refused, with the buffers
 untouched. -/
-theorem adapter_keygen_seeds_bad_len {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N)
+theorem adapter_keygen_seeds_bad_len {N : Usize} {vsp : _root_.slhdsa.params.ValidSecurityParam (_root_.slhdsa.params.SecurityParam N)} (p : _root_.slhdsa.params.Params) (hp : PN p N)
     (sk_seed sk_prf pk_seed sk pk : Slice U8)
     (h : ¬ (sk_seed.length = N.val ∧ sk_prf.length = N.val ∧ pk_seed.length = N.val ∧
       sk.length = 4 * N.val ∧ pk.length = 2 * N.val)) :
-    shake.adapter.keygen_seeds N p sk_seed sk_prf pk_seed sk pk ⦃ r => r = (false, sk, pk) ⦄ := by
+    shake.adapter.keygen_seeds vsp p sk_seed sk_prf pk_seed sk pk ⦃ r => r = (false, sk, pk) ⦄ := by
   unfold shake.adapter.keygen_seeds adapter.keygen_seeds_with
   have := hp.le32
   have hn : (N != p.n) = false := by simp [hp.n_eq]
@@ -223,9 +218,9 @@ theorem adapter_keygen_seeds_bad_len {N : Usize} (p : _root_.slhdsa.params.Param
 /-- **Key generation from `3n` bytes of seeds**: Algorithm 18 on the three
 blocks. -/
 @[step]
-theorem adapter_keygen_into_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N) (seeds sk pk : Slice U8)
+theorem adapter_keygen_into_spec {N : Usize} {vsp : _root_.slhdsa.params.ValidSecurityParam (_root_.slhdsa.params.SecurityParam N)} (p : _root_.slhdsa.params.Params) (hp : PN p N) (seeds sk pk : Slice U8)
     (hseeds : seeds.length = 3 * N.val) (hsk : sk.length = 4 * N.val) (hpk : pk.length = 2 * N.val) :
-    shake.adapter.keygen_into N p seeds sk pk ⦃ r =>
+    shake.adapter.keygen_into vsp p seeds sk pk ⦃ r =>
       r.1 = true ∧ (bytes r.2.1.val, bytes r.2.2.val) =
         Spec.slhKeygenInternal (params p) (Spec.block (paramsS p) (bytes seeds.val) 0)
           (Spec.block (paramsS p) (bytes seeds.val) 1) (Spec.block (paramsS p) (bytes seeds.val) 2) ⦄ := by
@@ -242,9 +237,9 @@ theorem adapter_keygen_into_spec {N : Usize} (p : _root_.slhdsa.params.Params) (
 /-- **Verification through the adapter**: Algorithm 24 on a public key of the
 right length, and `false` on any other. -/
 @[step]
-theorem adapter_verify_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N) (m sig ctx pk : Slice U8)
+theorem adapter_verify_spec {N : Usize} {vsp : _root_.slhdsa.params.ValidSecurityParam (_root_.slhdsa.params.SecurityParam N)} (p : _root_.slhdsa.params.Params) (hp : PN p N) (m sig ctx pk : Slice U8)
     (hm : Room m.length (msgSlack N.val + 257)) :
-    shake.adapter.verify N p m sig ctx pk ⦃ b =>
+    shake.adapter.verify vsp p m sig ctx pk ⦃ b =>
       b = (decide (pk.length = 2 * N.val) &&
         Spec.slhVerify (params p) (bytes m.val) (bytes sig.val) (bytes ctx.val) (bytes pk.val)) ⦄ := by
   unfold shake.adapter.verify adapter.verify_with
@@ -257,9 +252,9 @@ theorem adapter_verify_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : 
 /-- **Verification without context through the adapter**: Algorithm 20 on a
 public key of the right length, and `false` on any other. -/
 @[step]
-theorem adapter_verify_internal_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N) (m sig pk : Slice U8)
+theorem adapter_verify_internal_spec {N : Usize} {vsp : _root_.slhdsa.params.ValidSecurityParam (_root_.slhdsa.params.SecurityParam N)} (p : _root_.slhdsa.params.Params) (hp : PN p N) (m sig pk : Slice U8)
     (hm : Room m.length (msgSlack N.val)) :
-    shake.adapter.verify_internal N p m sig pk ⦃ b =>
+    shake.adapter.verify_internal vsp p m sig pk ⦃ b =>
       b = (decide (pk.length = 2 * N.val) &&
         Spec.slhVerifyInternal (params p) (bytes m.val) (bytes sig.val) (bytes pk.val)) ⦄ := by
   unfold shake.adapter.verify_internal adapter.verify_internal_with
@@ -273,9 +268,9 @@ theorem adapter_verify_internal_spec {N : Usize} (p : _root_.slhdsa.params.Param
 accepted; the public key is then the one the private key holds. Buffers of the
 wrong length are refused. -/
 @[step]
-theorem adapter_signing_key_from_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N) (b sk pk : Slice U8)
+theorem adapter_signing_key_from_spec {N : Usize} {vsp : _root_.slhdsa.params.ValidSecurityParam (_root_.slhdsa.params.SecurityParam N)} (p : _root_.slhdsa.params.Params) (hp : PN p N) (b sk pk : Slice U8)
     (hsk : sk.length = 4 * N.val) (hpk : pk.length = 2 * N.val) :
-    adapter.signing_key_from N b sk pk ⦃ r =>
+    adapter.signing_key_from vsp b sk pk ⦃ r =>
       (r.1 = true ↔ b.length = 4 * N.val) ∧
       (r.1 = true → r.2.1.val = b.val ∧ bytes r.2.2.val = Spec.skPk (paramsS p) (bytes b.val)) ∧
       (r.1 = false → r.2.1 = sk ∧ r.2.2 = pk) ⦄ := by
@@ -311,9 +306,9 @@ strings are accepted (`Spec.KeyOk`: the last block is the root that key
 generation derives from the first three); the public key is then the one the
 private key holds. Anything else is refused with the buffers untouched. -/
 @[step]
-theorem adapter_signing_key_from_checked_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N)
+theorem adapter_signing_key_from_checked_spec {N : Usize} {vsp : _root_.slhdsa.params.ValidSecurityParam (_root_.slhdsa.params.SecurityParam N)} (p : _root_.slhdsa.params.Params) (hp : PN p N)
     (b sk pk : Slice U8) (hsk : sk.length = 4 * N.val) (hpk : pk.length = 2 * N.val) :
-    shake.adapter.signing_key_from_checked N p b sk pk ⦃ r =>
+    shake.adapter.signing_key_from_checked vsp p b sk pk ⦃ r =>
       (r.1 = true ↔ b.length = 4 * N.val ∧ Spec.KeyOk (params p) (bytes b.val)) ∧
       (r.1 = true → r.2.1.val = b.val ∧ bytes r.2.2.val = Spec.skPk (paramsS p) (bytes b.val)) ∧
       (r.1 = false → r.2.1 = sk ∧ r.2.2 = pk) ⦄ := by

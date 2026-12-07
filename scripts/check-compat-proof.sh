@@ -10,7 +10,7 @@ export PATH="$HOME/.cargo/bin:$HOME/.elan/bin:$PATH"
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 (cd compat && "$root/.tools/aeneas/charon/bin/charon" cargo --preset=aeneas \
-  --dest-file "$scratch/facade.llbc" --opaque 'slhdsa::params::Params' \
+  --dest-file "$scratch/facade.llbc" --opaque 'slhdsa::params' \
   --start-from '{impl crate::params::DerAlgorithm for _}' \
   --start-from '{impl crate::params::Core for _}' \
   --start-from '{impl signature::Signer for crate::signing_key::SigningKey}::try_sign' \

@@ -31,10 +31,10 @@ theorem kat_algorithms {P N Sk Vk Sig Rand}
     (skBuf : C.SigningKeyStorageInst.BufferInst=ArrayU8N.Insts.Slh_dsaParamsBuffer Sk)
     (vkBuf : C.VerifyingKeyStorageInst.BufferInst=ArrayU8N.Insts.Slh_dsaParamsBuffer Vk)
     (sigBuf : C.SignatureStorageInst.BufferInst=ArrayU8N.Insts.Slh_dsaParamsBuffer Sig)
-    (kg : C.keygen_seeds=_root_.slhdsa.adapter.keygen_seeds N p)
+    (kg : C.keygen_seeds=_root_.slhdsa.adapter.keygen_seeds (N := N) ⟨{}⟩ p)
     (sg : ∀ m sk r dest, C.sign_internal m sk r dest=
-      _root_.slhdsa.adapter.sign_internal_into N p m sk r.isSome (r.getD (Std.Array.empty U8).to_slice) dest)
-    (vf : C.verify_internal=_root_.slhdsa.adapter.verify_internal N p) :
+      _root_.slhdsa.adapter.sign_internal_into (N := N) ⟨{}⟩ p m sk r dest)
+    (vf : C.verify_internal=_root_.slhdsa.adapter.verify_internal (N := N) ⟨{}⟩ p) :
     Algorithms C (paramsS p) := by
   refine ⟨?_,?_,?_⟩
   · intro a b c ha hb hc
@@ -43,7 +43,7 @@ theorem kat_algorithms {P N Sk Vk Sig Rand}
     simp only [ArrayU8N.Insts.Slh_dsaParamsBuffer.zeroed, ArrayU8N.Insts.Slh_dsaParamsBuffer.as_mut_slice,
       Array.to_slice_mut, bind_ok, uncurry]
     obtain ⟨⟨ok1, sk, vk⟩, hgen, hok, hbytes⟩ := _root_.slhdsa.spec_imp_exists
-      (_root_.slhdsa.adapter_keygen_seeds_spec p hp a b c
+      (_root_.slhdsa.adapter_keygen_seeds_spec (vsp := ⟨{}⟩) p hp a b c
         (Array.repeat Sk 0#u8).to_slice (Array.repeat Vk 0#u8).to_slice
         (ha.trans hp.n) (hb.trans hp.n) (hc.trans hp.n)
         (by simpa [Slice.length] using sklen) (by simpa [Slice.length] using vklen))
@@ -69,13 +69,9 @@ theorem kat_algorithms {P N Sk Vk Sig Rand}
     rw [join]
     simp only [ArrayU8N.Insts.Slh_dsaParamsBuffer.zeroed,ArrayU8N.Insts.Slh_dsaParamsBuffer.as_slice,
       ArrayU8N.Insts.Slh_dsaParamsBuffer.as_mut_slice,Array.to_slice_mut,bind_ok,uncurry,sg]
-    let rndBytes := rnd.getD (Std.Array.empty U8).to_slice
-    have validRnd : rnd.isSome = true → rndBytes.length=N.val := by
-      cases rnd with
-      | none => simp
-      | some r => intro _; exact (valid r (by simp)).trans hp.n
-    obtain ⟨⟨ok1, out⟩, eq, hok, data⟩ := _root_.slhdsa.spec_imp_exists (_root_.slhdsa.adapter_sign_internal_into_spec p hp m.deref
-      sk.bytes.to_slice rnd.isSome rndBytes (Array.repeat Sig 0#u8).to_slice
+    have validRnd : ∀ r ∈ rnd, r.length = N.val := fun r hr => (valid r hr).trans hp.n
+    obtain ⟨⟨ok1, out⟩, eq, hok, data⟩ := _root_.slhdsa.spec_imp_exists (_root_.slhdsa.adapter_sign_internal_into_spec (vsp := ⟨{}⟩) p hp m.deref
+      sk.bytes.to_slice rnd (Array.repeat Sig 0#u8).to_slice
       (by simpa [Slice.length] using sklen) (by simpa [Slice.length] using siglen) validRnd
       (by simpa only [Slice.length,_root_.slhdsa.vec_deref_val,mval,hp.n] using room))
     rw [eq]
@@ -87,14 +83,14 @@ theorem kat_algorithms {P N Sk Vk Sig Rand}
     have hv : ((Array.repeat Sig 0#u8).from_slice out).val = out.val :=
       Array.from_slice_val _ _ (by simpa [Slice.length] using sized)
     simp only [massert, bind_ok]
-    cases rnd <;> simp [rndBytes, _root_.slhdsa.randS, hv, data]
+    cases rnd <;> simp [_root_.slhdsa.randS, hv, data]
   · intro pk parts sig room
     unfold verifying_key.VerifyingKey.slh_verify_internal
     have fits := room.1
     obtain ⟨m,join,mval⟩ := _root_.slhdsa.spec_imp_exists (multipart.join_spec parts (by omega))
     rw [join,vkBuf,sigBuf]
     simp only [ArrayU8N.Insts.Slh_dsaParamsBuffer.as_slice,bind_ok,vf]
-    obtain ⟨b,eq,correct⟩ := _root_.slhdsa.spec_imp_exists (_root_.slhdsa.adapter_verify_internal_spec p hp m.deref
+    obtain ⟨b,eq,correct⟩ := _root_.slhdsa.spec_imp_exists (_root_.slhdsa.adapter_verify_internal_spec (vsp := ⟨{}⟩) p hp m.deref
       sig.bytes.to_slice pk.bytes.to_slice
       (by simpa only [Slice.length,_root_.slhdsa.vec_deref_val,mval,hp.n] using room))
     have pklen : pk.bytes.to_slice.length = 2 * N.val := by simpa [Slice.length] using vklen

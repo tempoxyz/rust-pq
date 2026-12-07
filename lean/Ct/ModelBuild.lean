@@ -158,6 +158,32 @@ abbrev core.option.OptionShared0T.copied {T : Type _}
     (_inst : Aeneas.Std.core.marker.Copy T) (o : Option T) : Ct.Leak (Option T) :=
   Leak.prim [] (Aeneas.Std.core.option.OptionShared0T.copied _inst o)
 
+
+structure params.ParameterSet (Self Self_Sk Self_Pk Self_Seed Self_Rand : Type _) where
+  PARAMS : Ct.Leak slhdsa.params.Params
+  N : Ct.Leak Std.Usize
+  PK_BYTES : Ct.Leak Std.Usize
+  SK_BYTES : Ct.Leak Std.Usize
+  SEED_BYTES : Ct.Leak Std.Usize
+  SIG_BYTES : Ct.Leak Std.Usize
+  PKCS8_BYTES : Ct.Leak Std.Usize
+  SPKI_BYTES : Ct.Leak Std.Usize
+  sealedSealedInst : slhdsa.params.sealed.Sealed Self
+
+
+def params.ParameterSet.erase {Self Self_Sk Self_Pk Self_Seed Self_Rand : Type _}
+    (inst : params.ParameterSet Self Self_Sk Self_Pk Self_Seed Self_Rand) :
+    slhdsa.params.ParameterSet Self Self_Sk Self_Pk Self_Seed Self_Rand :=
+  { PARAMS := inst.PARAMS.erase
+    N := inst.N.erase
+    PK_BYTES := inst.PK_BYTES.erase
+    SK_BYTES := inst.SK_BYTES.erase
+    SEED_BYTES := inst.SEED_BYTES.erase
+    SIG_BYTES := inst.SIG_BYTES.erase
+    PKCS8_BYTES := inst.PKCS8_BYTES.erase
+    SPKI_BYTES := inst.SPKI_BYTES.erase
+    sealedSealedInst := inst.sealedSealedInst }
+
 end slhdsa_leak
 
 namespace Ct.Build
@@ -187,6 +213,12 @@ def modelConsts : List Lean.Name :=
   , ``slhdsa_leak.family.SlhPublicOps, ``slhdsa_leak.family.SlhPublicOps.mk
   , ``slhdsa_leak.family.SlhPublicOps.SlhInternalOpsInst
   , ``slhdsa_leak.family.SlhPublicOps.slh_verify
+  , ``slhdsa_leak.params.ParameterSet, ``slhdsa_leak.params.ParameterSet.mk
+  , ``slhdsa_leak.params.ParameterSet.PARAMS, ``slhdsa_leak.params.ParameterSet.N
+  , ``slhdsa_leak.params.ParameterSet.PK_BYTES, ``slhdsa_leak.params.ParameterSet.SK_BYTES
+  , ``slhdsa_leak.params.ParameterSet.SEED_BYTES, ``slhdsa_leak.params.ParameterSet.SIG_BYTES
+  , ``slhdsa_leak.params.ParameterSet.PKCS8_BYTES, ``slhdsa_leak.params.ParameterSet.SPKI_BYTES
+  , ``slhdsa_leak.params.ParameterSet.sealedSealedInst
 ]
 
 end Ct.Build

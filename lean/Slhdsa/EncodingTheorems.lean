@@ -22,22 +22,22 @@ namespace sha2_128s
 
 /-- A private key from its bytes: exactly the 64-byte strings, unchanged. -/
 theorem secret_key_from_correct (b : Slice U8) :
-    ∃ r, sets.sha2_128s.secret_key_from b = ok r ∧
+    ∃ r, sets.sha2_128s.encoding.secret_key_from b = ok r ∧
       r.map (·.val) = if b.length = 64 then some b.val else none :=
   spec_imp_exists (sha2_128s.secret_key_from_spec b)
 
 /-- A public key from its bytes: exactly the 32-byte strings, unchanged. -/
 theorem public_key_from_correct (b : Slice U8) :
-    ∃ r, sets.sha2_128s.public_key_from b = ok r ∧
+    ∃ r, sets.sha2_128s.encoding.public_key_from b = ok r ∧
       r.map (·.val) = if b.length = 32 then some b.val else none :=
   spec_imp_exists (sha2_128s.public_key_from_spec b)
 
 theorem signature_len_ok_correct (b : Slice U8) :
-    sets.sha2_128s.signature_len_ok b = ok (decide (b.length = 7856)) :=
+    sets.sha2_128s.encoding.signature_len_ok b = ok (decide (b.length = 7856)) :=
   sha2_128s.signature_len_ok_eq b
 
 theorem secret_keys_equal_correct (a b : Array U8 64#usize) :
-    sets.sha2_128s.secret_keys_equal a b = ok (decide (a = b)) := by
+    sets.sha2_128s.encoding.secret_keys_equal a b = ok (decide (a = b)) := by
   obtain ⟨r, h, hr⟩ := spec_imp_exists (sha2_128s.secret_keys_equal_spec a b)
   rw [h, hr]
 
@@ -45,7 +45,7 @@ theorem secret_keys_equal_correct (a b : Array U8 64#usize) :
 
 /-- The encoding is the 20-byte prefix followed by the key, whatever `out` held. -/
 theorem pkcs8_encode_correct (sk : Array U8 64#usize) (out : Array U8 84#usize) :
-    ∃ der, sets.sha2_128s.pkcs8_encode sk out = ok der ∧
+    ∃ der, sets.sha2_128s.encoding.pkcs8_encode sk out = ok der ∧
       der.val = [0x30#u8, 0x52#u8, 0x02#u8, 0x01#u8, 0x00#u8, 0x30#u8, 0x0b#u8, 0x06#u8,
           0x09#u8, 0x60#u8, 0x86#u8, 0x48#u8, 0x01#u8, 0x65#u8, 0x03#u8, 0x04#u8,
           0x03#u8, 0x14#u8, 0x04#u8, 0x40#u8] ++ sk.val := by
@@ -55,7 +55,7 @@ theorem pkcs8_encode_correct (sk : Array U8 64#usize) (out : Array U8 84#usize) 
 /-- The decoder returns `(true, key)` exactly when `der` is the prefix followed by `key`, and
 otherwise `(false, sk)`: the buffer is unchanged. -/
 theorem pkcs8_decode_correct (der : Slice U8) (sk : Array U8 64#usize) :
-    ∃ r, sets.sha2_128s.pkcs8_decode der sk = ok r ∧
+    ∃ r, sets.sha2_128s.encoding.pkcs8_decode der sk = ok r ∧
       (∀ key : Array U8 64#usize, r = (true, key) ↔
         der.val = [0x30#u8, 0x52#u8, 0x02#u8, 0x01#u8, 0x00#u8, 0x30#u8, 0x0b#u8, 0x06#u8,
           0x09#u8, 0x60#u8, 0x86#u8, 0x48#u8, 0x01#u8, 0x65#u8, 0x03#u8, 0x04#u8,
@@ -81,8 +81,8 @@ theorem pkcs8_decode_correct (der : Slice U8) (sk : Array U8 64#usize) :
 
 /-- Decoding an encoding gives back the key (whatever the decoder's buffer held). -/
 theorem pkcs8_decode_encode (sk sk' : Array U8 64#usize) (out der : Array U8 84#usize)
-    (h : sets.sha2_128s.pkcs8_encode sk out = ok der) :
-    sets.sha2_128s.pkcs8_decode der.to_slice sk' = ok (true, sk) := by
+    (h : sets.sha2_128s.encoding.pkcs8_encode sk out = ok der) :
+    sets.sha2_128s.encoding.pkcs8_decode der.to_slice sk' = ok (true, sk) := by
   obtain ⟨d, hd, hv⟩ := pkcs8_encode_correct sk out
   have e : d = der := by rw [h] at hd; simpa using hd.symm
   rw [e] at hv
@@ -91,7 +91,7 @@ theorem pkcs8_decode_encode (sk sk' : Array U8 64#usize) (out der : Array U8 84#
 
 /-- Two keys with the same encoding are equal. -/
 theorem pkcs8_encode_injective (a b : Array U8 64#usize) (out out' der : Array U8 84#usize)
-    (ha : sets.sha2_128s.pkcs8_encode a out = ok der) (hb : sets.sha2_128s.pkcs8_encode b out' = ok der) :
+    (ha : sets.sha2_128s.encoding.pkcs8_encode a out = ok der) (hb : sets.sha2_128s.encoding.pkcs8_encode b out' = ok der) :
     a = b := by
   obtain ⟨d, hd, hv⟩ := pkcs8_encode_correct a out
   obtain ⟨d', hd', hv'⟩ := pkcs8_encode_correct b out'
@@ -104,7 +104,7 @@ theorem pkcs8_encode_injective (a b : Array U8 64#usize) (out out' der : Array U
 
 /-- The encoding is the 18-byte prefix followed by the key. -/
 theorem spki_encode_correct (pk : Array U8 32#usize) :
-    ∃ der, sets.sha2_128s.spki_encode pk = ok der ∧
+    ∃ der, sets.sha2_128s.encoding.spki_encode pk = ok der ∧
       der.val = [0x30#u8, 0x30#u8, 0x30#u8, 0x0b#u8, 0x06#u8, 0x09#u8, 0x60#u8, 0x86#u8,
           0x48#u8, 0x01#u8, 0x65#u8, 0x03#u8, 0x04#u8, 0x03#u8, 0x14#u8, 0x03#u8,
           0x21#u8, 0x00#u8] ++ pk.val := by
@@ -114,7 +114,7 @@ theorem spki_encode_correct (pk : Array U8 32#usize) :
 /-- The decoder returns `some key` exactly when `der` is the prefix followed by `key`, and
 `none` otherwise. -/
 theorem spki_decode_correct (der : Slice U8) :
-    ∃ r, sets.sha2_128s.spki_decode der = ok r ∧
+    ∃ r, sets.sha2_128s.encoding.spki_decode der = ok r ∧
       (∀ key : Array U8 32#usize, r = some key ↔
         der.val = [0x30#u8, 0x30#u8, 0x30#u8, 0x0b#u8, 0x06#u8, 0x09#u8, 0x60#u8, 0x86#u8,
           0x48#u8, 0x01#u8, 0x65#u8, 0x03#u8, 0x04#u8, 0x03#u8, 0x14#u8, 0x03#u8,
@@ -139,8 +139,8 @@ theorem spki_decode_correct (der : Slice U8) :
 
 /-- Decoding an encoding gives back the key. -/
 theorem spki_decode_encode (pk : Array U8 32#usize) (der : Array U8 50#usize)
-    (h : sets.sha2_128s.spki_encode pk = ok der) :
-    sets.sha2_128s.spki_decode der.to_slice = ok (some pk) := by
+    (h : sets.sha2_128s.encoding.spki_encode pk = ok der) :
+    sets.sha2_128s.encoding.spki_decode der.to_slice = ok (some pk) := by
   obtain ⟨d, hd, hv⟩ := spki_encode_correct pk
   have e : d = der := by rw [h] at hd; simpa using hd.symm
   rw [e] at hv
@@ -149,7 +149,7 @@ theorem spki_decode_encode (pk : Array U8 32#usize) (der : Array U8 50#usize)
 
 /-- Two keys with the same encoding are equal. -/
 theorem spki_encode_injective (a b : Array U8 32#usize) (der : Array U8 50#usize)
-    (ha : sets.sha2_128s.spki_encode a = ok der) (hb : sets.sha2_128s.spki_encode b = ok der) : a = b := by
+    (ha : sets.sha2_128s.encoding.spki_encode a = ok der) (hb : sets.sha2_128s.encoding.spki_encode b = ok der) : a = b := by
   obtain ⟨d, hd, hv⟩ := spki_encode_correct a
   obtain ⟨d', hd', hv'⟩ := spki_encode_correct b
   have e : d = d' := by rw [ha] at hd; rw [hb] at hd'; rw [hd] at hd'; simpa using hd'
@@ -167,22 +167,22 @@ namespace sha2_128f
 
 /-- A private key from its bytes: exactly the 64-byte strings, unchanged. -/
 theorem secret_key_from_correct (b : Slice U8) :
-    ∃ r, sets.sha2_128f.secret_key_from b = ok r ∧
+    ∃ r, sets.sha2_128f.encoding.secret_key_from b = ok r ∧
       r.map (·.val) = if b.length = 64 then some b.val else none :=
   spec_imp_exists (sha2_128f.secret_key_from_spec b)
 
 /-- A public key from its bytes: exactly the 32-byte strings, unchanged. -/
 theorem public_key_from_correct (b : Slice U8) :
-    ∃ r, sets.sha2_128f.public_key_from b = ok r ∧
+    ∃ r, sets.sha2_128f.encoding.public_key_from b = ok r ∧
       r.map (·.val) = if b.length = 32 then some b.val else none :=
   spec_imp_exists (sha2_128f.public_key_from_spec b)
 
 theorem signature_len_ok_correct (b : Slice U8) :
-    sets.sha2_128f.signature_len_ok b = ok (decide (b.length = 17088)) :=
+    sets.sha2_128f.encoding.signature_len_ok b = ok (decide (b.length = 17088)) :=
   sha2_128f.signature_len_ok_eq b
 
 theorem secret_keys_equal_correct (a b : Array U8 64#usize) :
-    sets.sha2_128f.secret_keys_equal a b = ok (decide (a = b)) := by
+    sets.sha2_128f.encoding.secret_keys_equal a b = ok (decide (a = b)) := by
   obtain ⟨r, h, hr⟩ := spec_imp_exists (sha2_128f.secret_keys_equal_spec a b)
   rw [h, hr]
 
@@ -190,7 +190,7 @@ theorem secret_keys_equal_correct (a b : Array U8 64#usize) :
 
 /-- The encoding is the 20-byte prefix followed by the key, whatever `out` held. -/
 theorem pkcs8_encode_correct (sk : Array U8 64#usize) (out : Array U8 84#usize) :
-    ∃ der, sets.sha2_128f.pkcs8_encode sk out = ok der ∧
+    ∃ der, sets.sha2_128f.encoding.pkcs8_encode sk out = ok der ∧
       der.val = [0x30#u8, 0x52#u8, 0x02#u8, 0x01#u8, 0x00#u8, 0x30#u8, 0x0b#u8, 0x06#u8,
           0x09#u8, 0x60#u8, 0x86#u8, 0x48#u8, 0x01#u8, 0x65#u8, 0x03#u8, 0x04#u8,
           0x03#u8, 0x15#u8, 0x04#u8, 0x40#u8] ++ sk.val := by
@@ -200,7 +200,7 @@ theorem pkcs8_encode_correct (sk : Array U8 64#usize) (out : Array U8 84#usize) 
 /-- The decoder returns `(true, key)` exactly when `der` is the prefix followed by `key`, and
 otherwise `(false, sk)`: the buffer is unchanged. -/
 theorem pkcs8_decode_correct (der : Slice U8) (sk : Array U8 64#usize) :
-    ∃ r, sets.sha2_128f.pkcs8_decode der sk = ok r ∧
+    ∃ r, sets.sha2_128f.encoding.pkcs8_decode der sk = ok r ∧
       (∀ key : Array U8 64#usize, r = (true, key) ↔
         der.val = [0x30#u8, 0x52#u8, 0x02#u8, 0x01#u8, 0x00#u8, 0x30#u8, 0x0b#u8, 0x06#u8,
           0x09#u8, 0x60#u8, 0x86#u8, 0x48#u8, 0x01#u8, 0x65#u8, 0x03#u8, 0x04#u8,
@@ -226,8 +226,8 @@ theorem pkcs8_decode_correct (der : Slice U8) (sk : Array U8 64#usize) :
 
 /-- Decoding an encoding gives back the key (whatever the decoder's buffer held). -/
 theorem pkcs8_decode_encode (sk sk' : Array U8 64#usize) (out der : Array U8 84#usize)
-    (h : sets.sha2_128f.pkcs8_encode sk out = ok der) :
-    sets.sha2_128f.pkcs8_decode der.to_slice sk' = ok (true, sk) := by
+    (h : sets.sha2_128f.encoding.pkcs8_encode sk out = ok der) :
+    sets.sha2_128f.encoding.pkcs8_decode der.to_slice sk' = ok (true, sk) := by
   obtain ⟨d, hd, hv⟩ := pkcs8_encode_correct sk out
   have e : d = der := by rw [h] at hd; simpa using hd.symm
   rw [e] at hv
@@ -236,7 +236,7 @@ theorem pkcs8_decode_encode (sk sk' : Array U8 64#usize) (out der : Array U8 84#
 
 /-- Two keys with the same encoding are equal. -/
 theorem pkcs8_encode_injective (a b : Array U8 64#usize) (out out' der : Array U8 84#usize)
-    (ha : sets.sha2_128f.pkcs8_encode a out = ok der) (hb : sets.sha2_128f.pkcs8_encode b out' = ok der) :
+    (ha : sets.sha2_128f.encoding.pkcs8_encode a out = ok der) (hb : sets.sha2_128f.encoding.pkcs8_encode b out' = ok der) :
     a = b := by
   obtain ⟨d, hd, hv⟩ := pkcs8_encode_correct a out
   obtain ⟨d', hd', hv'⟩ := pkcs8_encode_correct b out'
@@ -249,7 +249,7 @@ theorem pkcs8_encode_injective (a b : Array U8 64#usize) (out out' der : Array U
 
 /-- The encoding is the 18-byte prefix followed by the key. -/
 theorem spki_encode_correct (pk : Array U8 32#usize) :
-    ∃ der, sets.sha2_128f.spki_encode pk = ok der ∧
+    ∃ der, sets.sha2_128f.encoding.spki_encode pk = ok der ∧
       der.val = [0x30#u8, 0x30#u8, 0x30#u8, 0x0b#u8, 0x06#u8, 0x09#u8, 0x60#u8, 0x86#u8,
           0x48#u8, 0x01#u8, 0x65#u8, 0x03#u8, 0x04#u8, 0x03#u8, 0x15#u8, 0x03#u8,
           0x21#u8, 0x00#u8] ++ pk.val := by
@@ -259,7 +259,7 @@ theorem spki_encode_correct (pk : Array U8 32#usize) :
 /-- The decoder returns `some key` exactly when `der` is the prefix followed by `key`, and
 `none` otherwise. -/
 theorem spki_decode_correct (der : Slice U8) :
-    ∃ r, sets.sha2_128f.spki_decode der = ok r ∧
+    ∃ r, sets.sha2_128f.encoding.spki_decode der = ok r ∧
       (∀ key : Array U8 32#usize, r = some key ↔
         der.val = [0x30#u8, 0x30#u8, 0x30#u8, 0x0b#u8, 0x06#u8, 0x09#u8, 0x60#u8, 0x86#u8,
           0x48#u8, 0x01#u8, 0x65#u8, 0x03#u8, 0x04#u8, 0x03#u8, 0x15#u8, 0x03#u8,
@@ -284,8 +284,8 @@ theorem spki_decode_correct (der : Slice U8) :
 
 /-- Decoding an encoding gives back the key. -/
 theorem spki_decode_encode (pk : Array U8 32#usize) (der : Array U8 50#usize)
-    (h : sets.sha2_128f.spki_encode pk = ok der) :
-    sets.sha2_128f.spki_decode der.to_slice = ok (some pk) := by
+    (h : sets.sha2_128f.encoding.spki_encode pk = ok der) :
+    sets.sha2_128f.encoding.spki_decode der.to_slice = ok (some pk) := by
   obtain ⟨d, hd, hv⟩ := spki_encode_correct pk
   have e : d = der := by rw [h] at hd; simpa using hd.symm
   rw [e] at hv
@@ -294,7 +294,7 @@ theorem spki_decode_encode (pk : Array U8 32#usize) (der : Array U8 50#usize)
 
 /-- Two keys with the same encoding are equal. -/
 theorem spki_encode_injective (a b : Array U8 32#usize) (der : Array U8 50#usize)
-    (ha : sets.sha2_128f.spki_encode a = ok der) (hb : sets.sha2_128f.spki_encode b = ok der) : a = b := by
+    (ha : sets.sha2_128f.encoding.spki_encode a = ok der) (hb : sets.sha2_128f.encoding.spki_encode b = ok der) : a = b := by
   obtain ⟨d, hd, hv⟩ := spki_encode_correct a
   obtain ⟨d', hd', hv'⟩ := spki_encode_correct b
   have e : d = d' := by rw [ha] at hd; rw [hb] at hd'; rw [hd] at hd'; simpa using hd'
@@ -312,22 +312,22 @@ namespace sha2_192s
 
 /-- A private key from its bytes: exactly the 96-byte strings, unchanged. -/
 theorem secret_key_from_correct (b : Slice U8) :
-    ∃ r, sets.sha2_192s.secret_key_from b = ok r ∧
+    ∃ r, sets.sha2_192s.encoding.secret_key_from b = ok r ∧
       r.map (·.val) = if b.length = 96 then some b.val else none :=
   spec_imp_exists (sha2_192s.secret_key_from_spec b)
 
 /-- A public key from its bytes: exactly the 48-byte strings, unchanged. -/
 theorem public_key_from_correct (b : Slice U8) :
-    ∃ r, sets.sha2_192s.public_key_from b = ok r ∧
+    ∃ r, sets.sha2_192s.encoding.public_key_from b = ok r ∧
       r.map (·.val) = if b.length = 48 then some b.val else none :=
   spec_imp_exists (sha2_192s.public_key_from_spec b)
 
 theorem signature_len_ok_correct (b : Slice U8) :
-    sets.sha2_192s.signature_len_ok b = ok (decide (b.length = 16224)) :=
+    sets.sha2_192s.encoding.signature_len_ok b = ok (decide (b.length = 16224)) :=
   sha2_192s.signature_len_ok_eq b
 
 theorem secret_keys_equal_correct (a b : Array U8 96#usize) :
-    sets.sha2_192s.secret_keys_equal a b = ok (decide (a = b)) := by
+    sets.sha2_192s.encoding.secret_keys_equal a b = ok (decide (a = b)) := by
   obtain ⟨r, h, hr⟩ := spec_imp_exists (sha2_192s.secret_keys_equal_spec a b)
   rw [h, hr]
 
@@ -335,7 +335,7 @@ theorem secret_keys_equal_correct (a b : Array U8 96#usize) :
 
 /-- The encoding is the 20-byte prefix followed by the key, whatever `out` held. -/
 theorem pkcs8_encode_correct (sk : Array U8 96#usize) (out : Array U8 116#usize) :
-    ∃ der, sets.sha2_192s.pkcs8_encode sk out = ok der ∧
+    ∃ der, sets.sha2_192s.encoding.pkcs8_encode sk out = ok der ∧
       der.val = [0x30#u8, 0x72#u8, 0x02#u8, 0x01#u8, 0x00#u8, 0x30#u8, 0x0b#u8, 0x06#u8,
           0x09#u8, 0x60#u8, 0x86#u8, 0x48#u8, 0x01#u8, 0x65#u8, 0x03#u8, 0x04#u8,
           0x03#u8, 0x16#u8, 0x04#u8, 0x60#u8] ++ sk.val := by
@@ -345,7 +345,7 @@ theorem pkcs8_encode_correct (sk : Array U8 96#usize) (out : Array U8 116#usize)
 /-- The decoder returns `(true, key)` exactly when `der` is the prefix followed by `key`, and
 otherwise `(false, sk)`: the buffer is unchanged. -/
 theorem pkcs8_decode_correct (der : Slice U8) (sk : Array U8 96#usize) :
-    ∃ r, sets.sha2_192s.pkcs8_decode der sk = ok r ∧
+    ∃ r, sets.sha2_192s.encoding.pkcs8_decode der sk = ok r ∧
       (∀ key : Array U8 96#usize, r = (true, key) ↔
         der.val = [0x30#u8, 0x72#u8, 0x02#u8, 0x01#u8, 0x00#u8, 0x30#u8, 0x0b#u8, 0x06#u8,
           0x09#u8, 0x60#u8, 0x86#u8, 0x48#u8, 0x01#u8, 0x65#u8, 0x03#u8, 0x04#u8,
@@ -371,8 +371,8 @@ theorem pkcs8_decode_correct (der : Slice U8) (sk : Array U8 96#usize) :
 
 /-- Decoding an encoding gives back the key (whatever the decoder's buffer held). -/
 theorem pkcs8_decode_encode (sk sk' : Array U8 96#usize) (out der : Array U8 116#usize)
-    (h : sets.sha2_192s.pkcs8_encode sk out = ok der) :
-    sets.sha2_192s.pkcs8_decode der.to_slice sk' = ok (true, sk) := by
+    (h : sets.sha2_192s.encoding.pkcs8_encode sk out = ok der) :
+    sets.sha2_192s.encoding.pkcs8_decode der.to_slice sk' = ok (true, sk) := by
   obtain ⟨d, hd, hv⟩ := pkcs8_encode_correct sk out
   have e : d = der := by rw [h] at hd; simpa using hd.symm
   rw [e] at hv
@@ -381,7 +381,7 @@ theorem pkcs8_decode_encode (sk sk' : Array U8 96#usize) (out der : Array U8 116
 
 /-- Two keys with the same encoding are equal. -/
 theorem pkcs8_encode_injective (a b : Array U8 96#usize) (out out' der : Array U8 116#usize)
-    (ha : sets.sha2_192s.pkcs8_encode a out = ok der) (hb : sets.sha2_192s.pkcs8_encode b out' = ok der) :
+    (ha : sets.sha2_192s.encoding.pkcs8_encode a out = ok der) (hb : sets.sha2_192s.encoding.pkcs8_encode b out' = ok der) :
     a = b := by
   obtain ⟨d, hd, hv⟩ := pkcs8_encode_correct a out
   obtain ⟨d', hd', hv'⟩ := pkcs8_encode_correct b out'
@@ -394,7 +394,7 @@ theorem pkcs8_encode_injective (a b : Array U8 96#usize) (out out' der : Array U
 
 /-- The encoding is the 18-byte prefix followed by the key. -/
 theorem spki_encode_correct (pk : Array U8 48#usize) :
-    ∃ der, sets.sha2_192s.spki_encode pk = ok der ∧
+    ∃ der, sets.sha2_192s.encoding.spki_encode pk = ok der ∧
       der.val = [0x30#u8, 0x40#u8, 0x30#u8, 0x0b#u8, 0x06#u8, 0x09#u8, 0x60#u8, 0x86#u8,
           0x48#u8, 0x01#u8, 0x65#u8, 0x03#u8, 0x04#u8, 0x03#u8, 0x16#u8, 0x03#u8,
           0x31#u8, 0x00#u8] ++ pk.val := by
@@ -404,7 +404,7 @@ theorem spki_encode_correct (pk : Array U8 48#usize) :
 /-- The decoder returns `some key` exactly when `der` is the prefix followed by `key`, and
 `none` otherwise. -/
 theorem spki_decode_correct (der : Slice U8) :
-    ∃ r, sets.sha2_192s.spki_decode der = ok r ∧
+    ∃ r, sets.sha2_192s.encoding.spki_decode der = ok r ∧
       (∀ key : Array U8 48#usize, r = some key ↔
         der.val = [0x30#u8, 0x40#u8, 0x30#u8, 0x0b#u8, 0x06#u8, 0x09#u8, 0x60#u8, 0x86#u8,
           0x48#u8, 0x01#u8, 0x65#u8, 0x03#u8, 0x04#u8, 0x03#u8, 0x16#u8, 0x03#u8,
@@ -429,8 +429,8 @@ theorem spki_decode_correct (der : Slice U8) :
 
 /-- Decoding an encoding gives back the key. -/
 theorem spki_decode_encode (pk : Array U8 48#usize) (der : Array U8 66#usize)
-    (h : sets.sha2_192s.spki_encode pk = ok der) :
-    sets.sha2_192s.spki_decode der.to_slice = ok (some pk) := by
+    (h : sets.sha2_192s.encoding.spki_encode pk = ok der) :
+    sets.sha2_192s.encoding.spki_decode der.to_slice = ok (some pk) := by
   obtain ⟨d, hd, hv⟩ := spki_encode_correct pk
   have e : d = der := by rw [h] at hd; simpa using hd.symm
   rw [e] at hv
@@ -439,7 +439,7 @@ theorem spki_decode_encode (pk : Array U8 48#usize) (der : Array U8 66#usize)
 
 /-- Two keys with the same encoding are equal. -/
 theorem spki_encode_injective (a b : Array U8 48#usize) (der : Array U8 66#usize)
-    (ha : sets.sha2_192s.spki_encode a = ok der) (hb : sets.sha2_192s.spki_encode b = ok der) : a = b := by
+    (ha : sets.sha2_192s.encoding.spki_encode a = ok der) (hb : sets.sha2_192s.encoding.spki_encode b = ok der) : a = b := by
   obtain ⟨d, hd, hv⟩ := spki_encode_correct a
   obtain ⟨d', hd', hv'⟩ := spki_encode_correct b
   have e : d = d' := by rw [ha] at hd; rw [hb] at hd'; rw [hd] at hd'; simpa using hd'
@@ -457,22 +457,22 @@ namespace sha2_192f
 
 /-- A private key from its bytes: exactly the 96-byte strings, unchanged. -/
 theorem secret_key_from_correct (b : Slice U8) :
-    ∃ r, sets.sha2_192f.secret_key_from b = ok r ∧
+    ∃ r, sets.sha2_192f.encoding.secret_key_from b = ok r ∧
       r.map (·.val) = if b.length = 96 then some b.val else none :=
   spec_imp_exists (sha2_192f.secret_key_from_spec b)
 
 /-- A public key from its bytes: exactly the 48-byte strings, unchanged. -/
 theorem public_key_from_correct (b : Slice U8) :
-    ∃ r, sets.sha2_192f.public_key_from b = ok r ∧
+    ∃ r, sets.sha2_192f.encoding.public_key_from b = ok r ∧
       r.map (·.val) = if b.length = 48 then some b.val else none :=
   spec_imp_exists (sha2_192f.public_key_from_spec b)
 
 theorem signature_len_ok_correct (b : Slice U8) :
-    sets.sha2_192f.signature_len_ok b = ok (decide (b.length = 35664)) :=
+    sets.sha2_192f.encoding.signature_len_ok b = ok (decide (b.length = 35664)) :=
   sha2_192f.signature_len_ok_eq b
 
 theorem secret_keys_equal_correct (a b : Array U8 96#usize) :
-    sets.sha2_192f.secret_keys_equal a b = ok (decide (a = b)) := by
+    sets.sha2_192f.encoding.secret_keys_equal a b = ok (decide (a = b)) := by
   obtain ⟨r, h, hr⟩ := spec_imp_exists (sha2_192f.secret_keys_equal_spec a b)
   rw [h, hr]
 
@@ -480,7 +480,7 @@ theorem secret_keys_equal_correct (a b : Array U8 96#usize) :
 
 /-- The encoding is the 20-byte prefix followed by the key, whatever `out` held. -/
 theorem pkcs8_encode_correct (sk : Array U8 96#usize) (out : Array U8 116#usize) :
-    ∃ der, sets.sha2_192f.pkcs8_encode sk out = ok der ∧
+    ∃ der, sets.sha2_192f.encoding.pkcs8_encode sk out = ok der ∧
       der.val = [0x30#u8, 0x72#u8, 0x02#u8, 0x01#u8, 0x00#u8, 0x30#u8, 0x0b#u8, 0x06#u8,
           0x09#u8, 0x60#u8, 0x86#u8, 0x48#u8, 0x01#u8, 0x65#u8, 0x03#u8, 0x04#u8,
           0x03#u8, 0x17#u8, 0x04#u8, 0x60#u8] ++ sk.val := by
@@ -490,7 +490,7 @@ theorem pkcs8_encode_correct (sk : Array U8 96#usize) (out : Array U8 116#usize)
 /-- The decoder returns `(true, key)` exactly when `der` is the prefix followed by `key`, and
 otherwise `(false, sk)`: the buffer is unchanged. -/
 theorem pkcs8_decode_correct (der : Slice U8) (sk : Array U8 96#usize) :
-    ∃ r, sets.sha2_192f.pkcs8_decode der sk = ok r ∧
+    ∃ r, sets.sha2_192f.encoding.pkcs8_decode der sk = ok r ∧
       (∀ key : Array U8 96#usize, r = (true, key) ↔
         der.val = [0x30#u8, 0x72#u8, 0x02#u8, 0x01#u8, 0x00#u8, 0x30#u8, 0x0b#u8, 0x06#u8,
           0x09#u8, 0x60#u8, 0x86#u8, 0x48#u8, 0x01#u8, 0x65#u8, 0x03#u8, 0x04#u8,
@@ -516,8 +516,8 @@ theorem pkcs8_decode_correct (der : Slice U8) (sk : Array U8 96#usize) :
 
 /-- Decoding an encoding gives back the key (whatever the decoder's buffer held). -/
 theorem pkcs8_decode_encode (sk sk' : Array U8 96#usize) (out der : Array U8 116#usize)
-    (h : sets.sha2_192f.pkcs8_encode sk out = ok der) :
-    sets.sha2_192f.pkcs8_decode der.to_slice sk' = ok (true, sk) := by
+    (h : sets.sha2_192f.encoding.pkcs8_encode sk out = ok der) :
+    sets.sha2_192f.encoding.pkcs8_decode der.to_slice sk' = ok (true, sk) := by
   obtain ⟨d, hd, hv⟩ := pkcs8_encode_correct sk out
   have e : d = der := by rw [h] at hd; simpa using hd.symm
   rw [e] at hv
@@ -526,7 +526,7 @@ theorem pkcs8_decode_encode (sk sk' : Array U8 96#usize) (out der : Array U8 116
 
 /-- Two keys with the same encoding are equal. -/
 theorem pkcs8_encode_injective (a b : Array U8 96#usize) (out out' der : Array U8 116#usize)
-    (ha : sets.sha2_192f.pkcs8_encode a out = ok der) (hb : sets.sha2_192f.pkcs8_encode b out' = ok der) :
+    (ha : sets.sha2_192f.encoding.pkcs8_encode a out = ok der) (hb : sets.sha2_192f.encoding.pkcs8_encode b out' = ok der) :
     a = b := by
   obtain ⟨d, hd, hv⟩ := pkcs8_encode_correct a out
   obtain ⟨d', hd', hv'⟩ := pkcs8_encode_correct b out'
@@ -539,7 +539,7 @@ theorem pkcs8_encode_injective (a b : Array U8 96#usize) (out out' der : Array U
 
 /-- The encoding is the 18-byte prefix followed by the key. -/
 theorem spki_encode_correct (pk : Array U8 48#usize) :
-    ∃ der, sets.sha2_192f.spki_encode pk = ok der ∧
+    ∃ der, sets.sha2_192f.encoding.spki_encode pk = ok der ∧
       der.val = [0x30#u8, 0x40#u8, 0x30#u8, 0x0b#u8, 0x06#u8, 0x09#u8, 0x60#u8, 0x86#u8,
           0x48#u8, 0x01#u8, 0x65#u8, 0x03#u8, 0x04#u8, 0x03#u8, 0x17#u8, 0x03#u8,
           0x31#u8, 0x00#u8] ++ pk.val := by
@@ -549,7 +549,7 @@ theorem spki_encode_correct (pk : Array U8 48#usize) :
 /-- The decoder returns `some key` exactly when `der` is the prefix followed by `key`, and
 `none` otherwise. -/
 theorem spki_decode_correct (der : Slice U8) :
-    ∃ r, sets.sha2_192f.spki_decode der = ok r ∧
+    ∃ r, sets.sha2_192f.encoding.spki_decode der = ok r ∧
       (∀ key : Array U8 48#usize, r = some key ↔
         der.val = [0x30#u8, 0x40#u8, 0x30#u8, 0x0b#u8, 0x06#u8, 0x09#u8, 0x60#u8, 0x86#u8,
           0x48#u8, 0x01#u8, 0x65#u8, 0x03#u8, 0x04#u8, 0x03#u8, 0x17#u8, 0x03#u8,
@@ -574,8 +574,8 @@ theorem spki_decode_correct (der : Slice U8) :
 
 /-- Decoding an encoding gives back the key. -/
 theorem spki_decode_encode (pk : Array U8 48#usize) (der : Array U8 66#usize)
-    (h : sets.sha2_192f.spki_encode pk = ok der) :
-    sets.sha2_192f.spki_decode der.to_slice = ok (some pk) := by
+    (h : sets.sha2_192f.encoding.spki_encode pk = ok der) :
+    sets.sha2_192f.encoding.spki_decode der.to_slice = ok (some pk) := by
   obtain ⟨d, hd, hv⟩ := spki_encode_correct pk
   have e : d = der := by rw [h] at hd; simpa using hd.symm
   rw [e] at hv
@@ -584,7 +584,7 @@ theorem spki_decode_encode (pk : Array U8 48#usize) (der : Array U8 66#usize)
 
 /-- Two keys with the same encoding are equal. -/
 theorem spki_encode_injective (a b : Array U8 48#usize) (der : Array U8 66#usize)
-    (ha : sets.sha2_192f.spki_encode a = ok der) (hb : sets.sha2_192f.spki_encode b = ok der) : a = b := by
+    (ha : sets.sha2_192f.encoding.spki_encode a = ok der) (hb : sets.sha2_192f.encoding.spki_encode b = ok der) : a = b := by
   obtain ⟨d, hd, hv⟩ := spki_encode_correct a
   obtain ⟨d', hd', hv'⟩ := spki_encode_correct b
   have e : d = d' := by rw [ha] at hd; rw [hb] at hd'; rw [hd] at hd'; simpa using hd'
@@ -602,22 +602,22 @@ namespace sha2_256s
 
 /-- A private key from its bytes: exactly the 128-byte strings, unchanged. -/
 theorem secret_key_from_correct (b : Slice U8) :
-    ∃ r, sets.sha2_256s.secret_key_from b = ok r ∧
+    ∃ r, sets.sha2_256s.encoding.secret_key_from b = ok r ∧
       r.map (·.val) = if b.length = 128 then some b.val else none :=
   spec_imp_exists (sha2_256s.secret_key_from_spec b)
 
 /-- A public key from its bytes: exactly the 64-byte strings, unchanged. -/
 theorem public_key_from_correct (b : Slice U8) :
-    ∃ r, sets.sha2_256s.public_key_from b = ok r ∧
+    ∃ r, sets.sha2_256s.encoding.public_key_from b = ok r ∧
       r.map (·.val) = if b.length = 64 then some b.val else none :=
   spec_imp_exists (sha2_256s.public_key_from_spec b)
 
 theorem signature_len_ok_correct (b : Slice U8) :
-    sets.sha2_256s.signature_len_ok b = ok (decide (b.length = 29792)) :=
+    sets.sha2_256s.encoding.signature_len_ok b = ok (decide (b.length = 29792)) :=
   sha2_256s.signature_len_ok_eq b
 
 theorem secret_keys_equal_correct (a b : Array U8 128#usize) :
-    sets.sha2_256s.secret_keys_equal a b = ok (decide (a = b)) := by
+    sets.sha2_256s.encoding.secret_keys_equal a b = ok (decide (a = b)) := by
   obtain ⟨r, h, hr⟩ := spec_imp_exists (sha2_256s.secret_keys_equal_spec a b)
   rw [h, hr]
 
@@ -625,7 +625,7 @@ theorem secret_keys_equal_correct (a b : Array U8 128#usize) :
 
 /-- The encoding is the 22-byte prefix followed by the key, whatever `out` held. -/
 theorem pkcs8_encode_correct (sk : Array U8 128#usize) (out : Array U8 150#usize) :
-    ∃ der, sets.sha2_256s.pkcs8_encode sk out = ok der ∧
+    ∃ der, sets.sha2_256s.encoding.pkcs8_encode sk out = ok der ∧
       der.val = [0x30#u8, 0x81#u8, 0x93#u8, 0x02#u8, 0x01#u8, 0x00#u8, 0x30#u8, 0x0b#u8,
           0x06#u8, 0x09#u8, 0x60#u8, 0x86#u8, 0x48#u8, 0x01#u8, 0x65#u8, 0x03#u8,
           0x04#u8, 0x03#u8, 0x18#u8, 0x04#u8, 0x81#u8, 0x80#u8] ++ sk.val := by
@@ -635,7 +635,7 @@ theorem pkcs8_encode_correct (sk : Array U8 128#usize) (out : Array U8 150#usize
 /-- The decoder returns `(true, key)` exactly when `der` is the prefix followed by `key`, and
 otherwise `(false, sk)`: the buffer is unchanged. -/
 theorem pkcs8_decode_correct (der : Slice U8) (sk : Array U8 128#usize) :
-    ∃ r, sets.sha2_256s.pkcs8_decode der sk = ok r ∧
+    ∃ r, sets.sha2_256s.encoding.pkcs8_decode der sk = ok r ∧
       (∀ key : Array U8 128#usize, r = (true, key) ↔
         der.val = [0x30#u8, 0x81#u8, 0x93#u8, 0x02#u8, 0x01#u8, 0x00#u8, 0x30#u8, 0x0b#u8,
           0x06#u8, 0x09#u8, 0x60#u8, 0x86#u8, 0x48#u8, 0x01#u8, 0x65#u8, 0x03#u8,
@@ -661,8 +661,8 @@ theorem pkcs8_decode_correct (der : Slice U8) (sk : Array U8 128#usize) :
 
 /-- Decoding an encoding gives back the key (whatever the decoder's buffer held). -/
 theorem pkcs8_decode_encode (sk sk' : Array U8 128#usize) (out der : Array U8 150#usize)
-    (h : sets.sha2_256s.pkcs8_encode sk out = ok der) :
-    sets.sha2_256s.pkcs8_decode der.to_slice sk' = ok (true, sk) := by
+    (h : sets.sha2_256s.encoding.pkcs8_encode sk out = ok der) :
+    sets.sha2_256s.encoding.pkcs8_decode der.to_slice sk' = ok (true, sk) := by
   obtain ⟨d, hd, hv⟩ := pkcs8_encode_correct sk out
   have e : d = der := by rw [h] at hd; simpa using hd.symm
   rw [e] at hv
@@ -671,7 +671,7 @@ theorem pkcs8_decode_encode (sk sk' : Array U8 128#usize) (out der : Array U8 15
 
 /-- Two keys with the same encoding are equal. -/
 theorem pkcs8_encode_injective (a b : Array U8 128#usize) (out out' der : Array U8 150#usize)
-    (ha : sets.sha2_256s.pkcs8_encode a out = ok der) (hb : sets.sha2_256s.pkcs8_encode b out' = ok der) :
+    (ha : sets.sha2_256s.encoding.pkcs8_encode a out = ok der) (hb : sets.sha2_256s.encoding.pkcs8_encode b out' = ok der) :
     a = b := by
   obtain ⟨d, hd, hv⟩ := pkcs8_encode_correct a out
   obtain ⟨d', hd', hv'⟩ := pkcs8_encode_correct b out'
@@ -684,7 +684,7 @@ theorem pkcs8_encode_injective (a b : Array U8 128#usize) (out out' der : Array 
 
 /-- The encoding is the 18-byte prefix followed by the key. -/
 theorem spki_encode_correct (pk : Array U8 64#usize) :
-    ∃ der, sets.sha2_256s.spki_encode pk = ok der ∧
+    ∃ der, sets.sha2_256s.encoding.spki_encode pk = ok der ∧
       der.val = [0x30#u8, 0x50#u8, 0x30#u8, 0x0b#u8, 0x06#u8, 0x09#u8, 0x60#u8, 0x86#u8,
           0x48#u8, 0x01#u8, 0x65#u8, 0x03#u8, 0x04#u8, 0x03#u8, 0x18#u8, 0x03#u8,
           0x41#u8, 0x00#u8] ++ pk.val := by
@@ -694,7 +694,7 @@ theorem spki_encode_correct (pk : Array U8 64#usize) :
 /-- The decoder returns `some key` exactly when `der` is the prefix followed by `key`, and
 `none` otherwise. -/
 theorem spki_decode_correct (der : Slice U8) :
-    ∃ r, sets.sha2_256s.spki_decode der = ok r ∧
+    ∃ r, sets.sha2_256s.encoding.spki_decode der = ok r ∧
       (∀ key : Array U8 64#usize, r = some key ↔
         der.val = [0x30#u8, 0x50#u8, 0x30#u8, 0x0b#u8, 0x06#u8, 0x09#u8, 0x60#u8, 0x86#u8,
           0x48#u8, 0x01#u8, 0x65#u8, 0x03#u8, 0x04#u8, 0x03#u8, 0x18#u8, 0x03#u8,
@@ -719,8 +719,8 @@ theorem spki_decode_correct (der : Slice U8) :
 
 /-- Decoding an encoding gives back the key. -/
 theorem spki_decode_encode (pk : Array U8 64#usize) (der : Array U8 82#usize)
-    (h : sets.sha2_256s.spki_encode pk = ok der) :
-    sets.sha2_256s.spki_decode der.to_slice = ok (some pk) := by
+    (h : sets.sha2_256s.encoding.spki_encode pk = ok der) :
+    sets.sha2_256s.encoding.spki_decode der.to_slice = ok (some pk) := by
   obtain ⟨d, hd, hv⟩ := spki_encode_correct pk
   have e : d = der := by rw [h] at hd; simpa using hd.symm
   rw [e] at hv
@@ -729,7 +729,7 @@ theorem spki_decode_encode (pk : Array U8 64#usize) (der : Array U8 82#usize)
 
 /-- Two keys with the same encoding are equal. -/
 theorem spki_encode_injective (a b : Array U8 64#usize) (der : Array U8 82#usize)
-    (ha : sets.sha2_256s.spki_encode a = ok der) (hb : sets.sha2_256s.spki_encode b = ok der) : a = b := by
+    (ha : sets.sha2_256s.encoding.spki_encode a = ok der) (hb : sets.sha2_256s.encoding.spki_encode b = ok der) : a = b := by
   obtain ⟨d, hd, hv⟩ := spki_encode_correct a
   obtain ⟨d', hd', hv'⟩ := spki_encode_correct b
   have e : d = d' := by rw [ha] at hd; rw [hb] at hd'; rw [hd] at hd'; simpa using hd'
@@ -747,22 +747,22 @@ namespace sha2_256f
 
 /-- A private key from its bytes: exactly the 128-byte strings, unchanged. -/
 theorem secret_key_from_correct (b : Slice U8) :
-    ∃ r, sets.sha2_256f.secret_key_from b = ok r ∧
+    ∃ r, sets.sha2_256f.encoding.secret_key_from b = ok r ∧
       r.map (·.val) = if b.length = 128 then some b.val else none :=
   spec_imp_exists (sha2_256f.secret_key_from_spec b)
 
 /-- A public key from its bytes: exactly the 64-byte strings, unchanged. -/
 theorem public_key_from_correct (b : Slice U8) :
-    ∃ r, sets.sha2_256f.public_key_from b = ok r ∧
+    ∃ r, sets.sha2_256f.encoding.public_key_from b = ok r ∧
       r.map (·.val) = if b.length = 64 then some b.val else none :=
   spec_imp_exists (sha2_256f.public_key_from_spec b)
 
 theorem signature_len_ok_correct (b : Slice U8) :
-    sets.sha2_256f.signature_len_ok b = ok (decide (b.length = 49856)) :=
+    sets.sha2_256f.encoding.signature_len_ok b = ok (decide (b.length = 49856)) :=
   sha2_256f.signature_len_ok_eq b
 
 theorem secret_keys_equal_correct (a b : Array U8 128#usize) :
-    sets.sha2_256f.secret_keys_equal a b = ok (decide (a = b)) := by
+    sets.sha2_256f.encoding.secret_keys_equal a b = ok (decide (a = b)) := by
   obtain ⟨r, h, hr⟩ := spec_imp_exists (sha2_256f.secret_keys_equal_spec a b)
   rw [h, hr]
 
@@ -770,7 +770,7 @@ theorem secret_keys_equal_correct (a b : Array U8 128#usize) :
 
 /-- The encoding is the 22-byte prefix followed by the key, whatever `out` held. -/
 theorem pkcs8_encode_correct (sk : Array U8 128#usize) (out : Array U8 150#usize) :
-    ∃ der, sets.sha2_256f.pkcs8_encode sk out = ok der ∧
+    ∃ der, sets.sha2_256f.encoding.pkcs8_encode sk out = ok der ∧
       der.val = [0x30#u8, 0x81#u8, 0x93#u8, 0x02#u8, 0x01#u8, 0x00#u8, 0x30#u8, 0x0b#u8,
           0x06#u8, 0x09#u8, 0x60#u8, 0x86#u8, 0x48#u8, 0x01#u8, 0x65#u8, 0x03#u8,
           0x04#u8, 0x03#u8, 0x19#u8, 0x04#u8, 0x81#u8, 0x80#u8] ++ sk.val := by
@@ -780,7 +780,7 @@ theorem pkcs8_encode_correct (sk : Array U8 128#usize) (out : Array U8 150#usize
 /-- The decoder returns `(true, key)` exactly when `der` is the prefix followed by `key`, and
 otherwise `(false, sk)`: the buffer is unchanged. -/
 theorem pkcs8_decode_correct (der : Slice U8) (sk : Array U8 128#usize) :
-    ∃ r, sets.sha2_256f.pkcs8_decode der sk = ok r ∧
+    ∃ r, sets.sha2_256f.encoding.pkcs8_decode der sk = ok r ∧
       (∀ key : Array U8 128#usize, r = (true, key) ↔
         der.val = [0x30#u8, 0x81#u8, 0x93#u8, 0x02#u8, 0x01#u8, 0x00#u8, 0x30#u8, 0x0b#u8,
           0x06#u8, 0x09#u8, 0x60#u8, 0x86#u8, 0x48#u8, 0x01#u8, 0x65#u8, 0x03#u8,
@@ -806,8 +806,8 @@ theorem pkcs8_decode_correct (der : Slice U8) (sk : Array U8 128#usize) :
 
 /-- Decoding an encoding gives back the key (whatever the decoder's buffer held). -/
 theorem pkcs8_decode_encode (sk sk' : Array U8 128#usize) (out der : Array U8 150#usize)
-    (h : sets.sha2_256f.pkcs8_encode sk out = ok der) :
-    sets.sha2_256f.pkcs8_decode der.to_slice sk' = ok (true, sk) := by
+    (h : sets.sha2_256f.encoding.pkcs8_encode sk out = ok der) :
+    sets.sha2_256f.encoding.pkcs8_decode der.to_slice sk' = ok (true, sk) := by
   obtain ⟨d, hd, hv⟩ := pkcs8_encode_correct sk out
   have e : d = der := by rw [h] at hd; simpa using hd.symm
   rw [e] at hv
@@ -816,7 +816,7 @@ theorem pkcs8_decode_encode (sk sk' : Array U8 128#usize) (out der : Array U8 15
 
 /-- Two keys with the same encoding are equal. -/
 theorem pkcs8_encode_injective (a b : Array U8 128#usize) (out out' der : Array U8 150#usize)
-    (ha : sets.sha2_256f.pkcs8_encode a out = ok der) (hb : sets.sha2_256f.pkcs8_encode b out' = ok der) :
+    (ha : sets.sha2_256f.encoding.pkcs8_encode a out = ok der) (hb : sets.sha2_256f.encoding.pkcs8_encode b out' = ok der) :
     a = b := by
   obtain ⟨d, hd, hv⟩ := pkcs8_encode_correct a out
   obtain ⟨d', hd', hv'⟩ := pkcs8_encode_correct b out'
@@ -829,7 +829,7 @@ theorem pkcs8_encode_injective (a b : Array U8 128#usize) (out out' der : Array 
 
 /-- The encoding is the 18-byte prefix followed by the key. -/
 theorem spki_encode_correct (pk : Array U8 64#usize) :
-    ∃ der, sets.sha2_256f.spki_encode pk = ok der ∧
+    ∃ der, sets.sha2_256f.encoding.spki_encode pk = ok der ∧
       der.val = [0x30#u8, 0x50#u8, 0x30#u8, 0x0b#u8, 0x06#u8, 0x09#u8, 0x60#u8, 0x86#u8,
           0x48#u8, 0x01#u8, 0x65#u8, 0x03#u8, 0x04#u8, 0x03#u8, 0x19#u8, 0x03#u8,
           0x41#u8, 0x00#u8] ++ pk.val := by
@@ -839,7 +839,7 @@ theorem spki_encode_correct (pk : Array U8 64#usize) :
 /-- The decoder returns `some key` exactly when `der` is the prefix followed by `key`, and
 `none` otherwise. -/
 theorem spki_decode_correct (der : Slice U8) :
-    ∃ r, sets.sha2_256f.spki_decode der = ok r ∧
+    ∃ r, sets.sha2_256f.encoding.spki_decode der = ok r ∧
       (∀ key : Array U8 64#usize, r = some key ↔
         der.val = [0x30#u8, 0x50#u8, 0x30#u8, 0x0b#u8, 0x06#u8, 0x09#u8, 0x60#u8, 0x86#u8,
           0x48#u8, 0x01#u8, 0x65#u8, 0x03#u8, 0x04#u8, 0x03#u8, 0x19#u8, 0x03#u8,
@@ -864,8 +864,8 @@ theorem spki_decode_correct (der : Slice U8) :
 
 /-- Decoding an encoding gives back the key. -/
 theorem spki_decode_encode (pk : Array U8 64#usize) (der : Array U8 82#usize)
-    (h : sets.sha2_256f.spki_encode pk = ok der) :
-    sets.sha2_256f.spki_decode der.to_slice = ok (some pk) := by
+    (h : sets.sha2_256f.encoding.spki_encode pk = ok der) :
+    sets.sha2_256f.encoding.spki_decode der.to_slice = ok (some pk) := by
   obtain ⟨d, hd, hv⟩ := spki_encode_correct pk
   have e : d = der := by rw [h] at hd; simpa using hd.symm
   rw [e] at hv
@@ -874,7 +874,7 @@ theorem spki_decode_encode (pk : Array U8 64#usize) (der : Array U8 82#usize)
 
 /-- Two keys with the same encoding are equal. -/
 theorem spki_encode_injective (a b : Array U8 64#usize) (der : Array U8 82#usize)
-    (ha : sets.sha2_256f.spki_encode a = ok der) (hb : sets.sha2_256f.spki_encode b = ok der) : a = b := by
+    (ha : sets.sha2_256f.encoding.spki_encode a = ok der) (hb : sets.sha2_256f.encoding.spki_encode b = ok der) : a = b := by
   obtain ⟨d, hd, hv⟩ := spki_encode_correct a
   obtain ⟨d', hd', hv'⟩ := spki_encode_correct b
   have e : d = d' := by rw [ha] at hd; rw [hb] at hd'; rw [hd] at hd'; simpa using hd'

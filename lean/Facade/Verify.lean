@@ -22,7 +22,7 @@ private theorem raw_verify_spec (family : Spec.HashFamily) {P Sk Rand : Type} {V
     (p : _root_.slhdsa.params.Params) (hp : PN p N) (hvk : Vk.val = 2 * N.val)
     (getSig : C.SignatureStorageInst.BufferInst.as_slice = fun a => ok (Array.to_slice a))
     (getKey : C.VerifyingKeyStorageInst.BufferInst.as_slice = fun a => ok (Array.to_slice a))
-    (dispatch : C.verify = _root_.slhdsa.Suite.verify family N p)
+    (dispatch : C.verify = _root_.slhdsa.Suite.verify family (N := N) ⟨{}⟩ p)
     (vk : verifying_key.VerifyingKey P Sk (Array U8 Vk) (Array U8 Sig) Rand)
     (parts : Slice (Slice U8)) (ctx : Slice U8)
     (sig : signature_encoding.Signature P Sk (Array U8 Vk) (Array U8 Sig) Rand)
@@ -44,7 +44,7 @@ private theorem raw_verify_spec (family : Spec.HashFamily) {P Sk Rand : Type} {V
     rw [getSig, getKey]
     simp only [bind_ok]
     rw [dispatch]
-    obtain ⟨b, hverify, hb⟩ := _root_.slhdsa.spec_imp_exists (_root_.slhdsa.Suite.api_verify_spec family p hp (alloc.vec.Vec.deref m) (Array.to_slice sig.bytes) ctx (Array.to_slice vk.bytes)
+    obtain ⟨b, hverify, hb⟩ := _root_.slhdsa.spec_imp_exists (_root_.slhdsa.Suite.api_verify_spec family (vsp := ⟨{}⟩) p hp (alloc.vec.Vec.deref m) (Array.to_slice sig.bytes) ctx (Array.to_slice vk.bytes)
       (by simpa [Slice.length] using hvk)
       (by simpa only [Slice.length, _root_.slhdsa.vec_deref_val, hm'] using hm))
     rw [hverify]

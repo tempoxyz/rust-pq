@@ -12,10 +12,10 @@ theorem shake_kat_algorithms {P N Sk Vk Sig Rand}
     (skBuf : C.SigningKeyStorageInst.BufferInst=ArrayU8N.Insts.Slh_dsaParamsBuffer Sk)
     (vkBuf : C.VerifyingKeyStorageInst.BufferInst=ArrayU8N.Insts.Slh_dsaParamsBuffer Vk)
     (sigBuf : C.SignatureStorageInst.BufferInst=ArrayU8N.Insts.Slh_dsaParamsBuffer Sig)
-    (kg : C.keygen_seeds=_root_.slhdsa.shake.adapter.keygen_seeds N p)
+    (kg : C.keygen_seeds=_root_.slhdsa.shake.adapter.keygen_seeds (N := N) ⟨{}⟩ p)
     (sg : ∀ m sk r dest, C.sign_internal m sk r dest=
-      _root_.slhdsa.shake.adapter.sign_internal_into N p m sk r.isSome (r.getD (Std.Array.empty U8).to_slice) dest)
-    (vf : C.verify_internal=_root_.slhdsa.shake.adapter.verify_internal N p) :
+      _root_.slhdsa.shake.adapter.sign_internal_into (N := N) ⟨{}⟩ p m sk r dest)
+    (vf : C.verify_internal=_root_.slhdsa.shake.adapter.verify_internal (N := N) ⟨{}⟩ p) :
     Algorithms C (_root_.slhdsa.Shake.params p) := by
   have hShakeN : (_root_.slhdsa.Shake.params p).n = N.val := hp.n
   have hv : (_root_.slhdsa.Shake.params p).Valid := _root_.slhdsa.Suite.valid .shake hp
@@ -27,7 +27,7 @@ theorem shake_kat_algorithms {P N Sk Vk Sig Rand}
     simp only [ArrayU8N.Insts.Slh_dsaParamsBuffer.zeroed, ArrayU8N.Insts.Slh_dsaParamsBuffer.as_mut_slice,
       Array.to_slice_mut, bind_ok, uncurry]
     obtain ⟨⟨ok1, sk, vk⟩, hgen, hok, hbytes⟩ := _root_.slhdsa.spec_imp_exists
-      (_root_.slhdsa.Shake.adapter_keygen_seeds_spec p hp a b c
+      (_root_.slhdsa.Shake.adapter_keygen_seeds_spec (vsp := ⟨{}⟩) p hp a b c
         (Array.repeat Sk 0#u8).to_slice (Array.repeat Vk 0#u8).to_slice
         (ha.trans hp.n) (hb.trans hp.n) (hc.trans hp.n)
         (by simpa [Slice.length] using sklen) (by simpa [Slice.length] using vklen))
@@ -53,13 +53,9 @@ theorem shake_kat_algorithms {P N Sk Vk Sig Rand}
     rw [join]
     simp only [ArrayU8N.Insts.Slh_dsaParamsBuffer.zeroed,ArrayU8N.Insts.Slh_dsaParamsBuffer.as_slice,
       ArrayU8N.Insts.Slh_dsaParamsBuffer.as_mut_slice,Array.to_slice_mut,bind_ok,uncurry,sg]
-    let rndBytes := rnd.getD (Std.Array.empty U8).to_slice
-    have validRnd : rnd.isSome = true → rndBytes.length=N.val := by
-      cases rnd with
-      | none => simp
-      | some r => intro _; exact (valid r (by simp)).trans hp.n
-    obtain ⟨⟨ok1, out⟩, eq, hok, data⟩ := _root_.slhdsa.spec_imp_exists (_root_.slhdsa.Shake.adapter_sign_internal_into_spec p hp m.deref
-      sk.bytes.to_slice rnd.isSome rndBytes (Array.repeat Sig 0#u8).to_slice
+    have validRnd : ∀ r ∈ rnd, r.length = N.val := fun r hr => (valid r hr).trans hp.n
+    obtain ⟨⟨ok1, out⟩, eq, hok, data⟩ := _root_.slhdsa.spec_imp_exists (_root_.slhdsa.Shake.adapter_sign_internal_into_spec (vsp := ⟨{}⟩) p hp m.deref
+      sk.bytes.to_slice rnd (Array.repeat Sig 0#u8).to_slice
       (by simpa [Slice.length] using sklen) (by simpa [Slice.length] using siglen) validRnd
       (by simpa only [Slice.length,_root_.slhdsa.vec_deref_val,mval,hShakeN] using room))
     rw [eq]
@@ -71,14 +67,14 @@ theorem shake_kat_algorithms {P N Sk Vk Sig Rand}
     have hval : ((Array.repeat Sig 0#u8).from_slice out).val = out.val :=
       Array.from_slice_val _ _ (by simpa [Slice.length] using sized)
     simp only [massert, bind_ok]
-    cases rnd <;> simp [rndBytes, _root_.slhdsa.randS, hval, data, Spec.block, _root_.slhdsa.Shake.params]
+    cases rnd <;> simp [_root_.slhdsa.randS, hval, data, Spec.block, _root_.slhdsa.Shake.params]
   · intro pk parts sig room
     unfold verifying_key.VerifyingKey.slh_verify_internal
     have fits := room.1
     obtain ⟨m,join,mval⟩ := _root_.slhdsa.spec_imp_exists (multipart.join_spec parts (by omega))
     rw [join,vkBuf,sigBuf]
     simp only [ArrayU8N.Insts.Slh_dsaParamsBuffer.as_slice,bind_ok,vf]
-    obtain ⟨b,eq,correct⟩ := _root_.slhdsa.spec_imp_exists (_root_.slhdsa.Shake.adapter_verify_internal_spec p hp m.deref
+    obtain ⟨b,eq,correct⟩ := _root_.slhdsa.spec_imp_exists (_root_.slhdsa.Shake.adapter_verify_internal_spec (vsp := ⟨{}⟩) p hp m.deref
       sig.bytes.to_slice pk.bytes.to_slice
       (by simpa only [Slice.length,_root_.slhdsa.vec_deref_val,mval,hShakeN] using room))
     have pklen : pk.bytes.to_slice.length = 2 * N.val := by simpa [Slice.length] using vklen
@@ -91,12 +87,12 @@ theorem shake_context_errors {P N Sk Vk Sig Rand}
     (skBuf : C.SigningKeyStorageInst.BufferInst=ArrayU8N.Insts.Slh_dsaParamsBuffer Sk)
     (sigBuf : C.SignatureStorageInst.BufferInst=ArrayU8N.Insts.Slh_dsaParamsBuffer Sig)
     (dispatch : ∀ m ctx sk r dest, C.sign m ctx sk r dest=
-      _root_.slhdsa.shake.adapter.sign_into N p m ctx sk r.isSome (r.getD (Std.Array.empty U8).to_slice) dest)
+      _root_.slhdsa.shake.adapter.sign_into (N := N) ⟨{}⟩ p m ctx sk r dest)
     (hp : _root_.slhdsa.PN p N) :
     ContextErrors C N.val := by
   intro key m ctx
   let parts := (Array.make 1#usize [m]).to_slice
-  have fit : (parts.val.flatMap (·.val)).length≤Usize.max := by simp [parts,Array.make]
+  have fit : (parts.val.flatMap (·.val)).length≤Usize.max := by simpa [parts,Array.make] using m.property
   obtain ⟨joined,join,_⟩ := _root_.slhdsa.spec_imp_exists (multipart.join_spec parts fit)
   constructor
   all_goals intro r hc
@@ -104,16 +100,19 @@ theorem shake_context_errors {P N Sk Vk Sig Rand}
   all_goals simp only [lift,bind_ok,skBuf,sigBuf,ArrayU8N.Insts.Slh_dsaParamsBuffer.zeroed,
     ArrayU8N.Insts.Slh_dsaParamsBuffer.as_slice,ArrayU8N.Insts.Slh_dsaParamsBuffer.as_mut_slice,
     Array.to_slice_mut,uncurry]
-  all_goals rw [join]
-  all_goals simp only [bind_ok,dispatch]
-  · rw [_root_.slhdsa.Shake.adapter_sign_into_long_ctx _ _ _ _ _ _ _ _ hc]
-    simp [signature.error.Error.new]
+  · have hgt : ctx.len > 255#usize := by scalar_tac
+    simp [hgt, signature.error.Error.new]
   · intro bad
+    have hnot : ¬ ctx.len > 255#usize := by scalar_tac
+    simp only [hnot, ite_false]
+    rw [join]
+    simp only [bind_ok, dispatch]
     have refuse : ∀ sk sig, _ = ok (false, sig) := fun sk sig => by
       obtain ⟨out, run, refused⟩ := _root_.slhdsa.spec_imp_exists
-        (_root_.slhdsa.Shake.adapter_sign_into_bad_len p hp joined.deref ctx sk true r sig (fun h => bad (h.2 rfl)))
+        (_root_.slhdsa.Shake.adapter_sign_into_bad_len (vsp := ⟨{}⟩) p hp joined.deref ctx sk (some r) sig
+          (fun h => bad (h.2 r (by simp))))
       exact refused ▸ run
-    simp [Option.isSome, Option.getD, refuse, signature.error.Error.new]
+    simp [refuse, signature.error.Error.new]
 local macro "set_checks " alg:ident err:ident coreId:ident pn:ident param:ident spec:ident pEq:ident n:term:max : command => do
   let shape := Lean.mkIdent (pEq.getId.getPrefix ++ `shape)
   let kg := Lean.mkIdent (coreId.getId ++ `keygen_seeds)
@@ -131,8 +130,7 @@ local macro "set_checks " alg:ident err:ident coreId:ident pn:ident param:ident 
       · intro m sk r dest
         change $sign:ident m sk r dest = _
         unfold $sign:ident
-        cases r <;> simp only [params.split,$param:term,lift,bind_ok,uncurry,
-          Option.isSome, Option.getD]
+        simp only [$param:term, bind_ok]
       · funext m sig pk
         change $verify:ident m sig pk = _
         unfold $verify:ident
@@ -142,8 +140,7 @@ local macro "set_checks " alg:ident err:ident coreId:ident pn:ident param:ident 
       intro m ctx sk r dest
       change $context:ident m ctx sk r dest = _
       unfold $context:ident
-      cases r <;> simp only [params.split,$param:term,lift,bind_ok,uncurry,
-        Option.isSome, Option.getD]
+      simp only [$param:term, bind_ok]
     end)
 
 set_checks shake_128s_algorithms shake_128s_errors params.Shake128s.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856ArrayU816

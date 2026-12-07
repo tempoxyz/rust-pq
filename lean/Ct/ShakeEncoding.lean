@@ -48,42 +48,42 @@ macro "codec_traces" eq:ident pk8:ident spki:ident sk:ident pk:ident
     intro j hj
     exact Ct.Encoding.getElem!_of_take_eq hp j (by simpa using hj)))
 
-open slhdsa_leak.sets.shake_128s in
+open slhdsa_leak.sets.shake_128s.encoding in
 theorem shake_128s_codecs : Binary secret_keys_equal ∧ Binary pkcs8_encode ∧ Unary spki_encode ∧
     OnLengths secret_key_from ∧ OnLengths public_key_from ∧ OnLengths signature_len_ok ∧
     ParseInto 20 pkcs8_decode ∧ Parse 18 spki_decode := by
   codec_traces secret_keys_equal pkcs8_encode spki_encode secret_key_from public_key_from
     signature_len_ok pkcs8_decode spki_decode
 
-open slhdsa_leak.sets.shake_128f in
+open slhdsa_leak.sets.shake_128f.encoding in
 theorem shake_128f_codecs : Binary secret_keys_equal ∧ Binary pkcs8_encode ∧ Unary spki_encode ∧
     OnLengths secret_key_from ∧ OnLengths public_key_from ∧ OnLengths signature_len_ok ∧
     ParseInto 20 pkcs8_decode ∧ Parse 18 spki_decode := by
   codec_traces secret_keys_equal pkcs8_encode spki_encode secret_key_from public_key_from
     signature_len_ok pkcs8_decode spki_decode
 
-open slhdsa_leak.sets.shake_192s in
+open slhdsa_leak.sets.shake_192s.encoding in
 theorem shake_192s_codecs : Binary secret_keys_equal ∧ Binary pkcs8_encode ∧ Unary spki_encode ∧
     OnLengths secret_key_from ∧ OnLengths public_key_from ∧ OnLengths signature_len_ok ∧
     ParseInto 20 pkcs8_decode ∧ Parse 18 spki_decode := by
   codec_traces secret_keys_equal pkcs8_encode spki_encode secret_key_from public_key_from
     signature_len_ok pkcs8_decode spki_decode
 
-open slhdsa_leak.sets.shake_192f in
+open slhdsa_leak.sets.shake_192f.encoding in
 theorem shake_192f_codecs : Binary secret_keys_equal ∧ Binary pkcs8_encode ∧ Unary spki_encode ∧
     OnLengths secret_key_from ∧ OnLengths public_key_from ∧ OnLengths signature_len_ok ∧
     ParseInto 20 pkcs8_decode ∧ Parse 18 spki_decode := by
   codec_traces secret_keys_equal pkcs8_encode spki_encode secret_key_from public_key_from
     signature_len_ok pkcs8_decode spki_decode
 
-open slhdsa_leak.sets.shake_256s in
+open slhdsa_leak.sets.shake_256s.encoding in
 theorem shake_256s_codecs : Binary secret_keys_equal ∧ Binary pkcs8_encode ∧ Unary spki_encode ∧
     OnLengths secret_key_from ∧ OnLengths public_key_from ∧ OnLengths signature_len_ok ∧
     ParseInto 22 pkcs8_decode ∧ Parse 18 spki_decode := by
   codec_traces secret_keys_equal pkcs8_encode spki_encode secret_key_from public_key_from
     signature_len_ok pkcs8_decode spki_decode
 
-open slhdsa_leak.sets.shake_256f in
+open slhdsa_leak.sets.shake_256f.encoding in
 theorem shake_256f_codecs : Binary secret_keys_equal ∧ Binary pkcs8_encode ∧ Unary spki_encode ∧
     OnLengths secret_key_from ∧ OnLengths public_key_from ∧ OnLengths signature_len_ok ∧
     ParseInto 22 pkcs8_decode ∧ Parse 18 spki_decode := by

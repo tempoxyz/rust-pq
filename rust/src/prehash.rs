@@ -17,7 +17,7 @@
 use alloc::vec;
 use alloc::vec::Vec;
 use crate::family::HashFamily;
-use crate::params::Params;
+use crate::params::{Params, SecurityParam, ValidSecurityParam};
 use crate::util::block;
 
 /// DER-encoded OID for SHA-256 (`2.16.840.1.101.3.4.2.1`).
@@ -385,7 +385,10 @@ mod generic {
         ph: PreHash,
         sk: &[u8],
         addrnd: &[u8; N],
-    ) -> Option<Vec<u8>> {
+    ) -> Option<Vec<u8>>
+    where
+        SecurityParam<N>: ValidSecurityParam,
+    {
         if !sk_ok::<N>(p, sk) {
             return None;
         }
@@ -408,7 +411,10 @@ mod generic {
         ctx: &[u8],
         ph: PreHash,
         sk: &[u8],
-    ) -> Option<Vec<u8>> {
+    ) -> Option<Vec<u8>>
+    where
+        SecurityParam<N>: ValidSecurityParam,
+    {
         if !sk_ok::<N>(p, sk) {
             return None;
         }
@@ -428,7 +434,10 @@ mod generic {
         ph: PreHash,
         sk: &[u8],
         addrnd: &[u8; N],
-    ) -> Option<Vec<u8>> {
+    ) -> Option<Vec<u8>>
+    where
+        SecurityParam<N>: ValidSecurityParam,
+    {
         if ctx.len() > 255 {
             return None;
         }
@@ -447,7 +456,10 @@ mod generic {
         ctx: &[u8],
         ph: PreHash,
         sk: &[u8],
-    ) -> Option<Vec<u8>> {
+    ) -> Option<Vec<u8>>
+    where
+        SecurityParam<N>: ValidSecurityParam,
+    {
         if ctx.len() > 255 || !sk_ok::<N>(p, sk) {
             return None;
         }
@@ -467,7 +479,10 @@ mod generic {
         ctx: &[u8],
         ph: PreHash,
         pk: &[u8],
-    ) -> bool {
+    ) -> bool
+    where
+        SecurityParam<N>: ValidSecurityParam,
+    {
         if !pk_ok::<N>(p, pk) || sig.len() != p.sig_bytes() {
             return false;
         }
@@ -492,7 +507,10 @@ mod generic {
         ctx: &[u8],
         ph: PreHash,
         pk: &[u8],
-    ) -> bool {
+    ) -> bool
+    where
+        SecurityParam<N>: ValidSecurityParam,
+    {
         if ctx.len() > 255 || !pk_ok::<N>(p, pk) || sig.len() != p.sig_bytes() {
             return false;
         }
@@ -515,7 +533,10 @@ mod generic {
         sk: &[u8],
         addrnd: &[u8; N],
         cache: &TopTreeCache<N>,
-    ) -> Option<Vec<u8>> {
+    ) -> Option<Vec<u8>>
+    where
+        SecurityParam<N>: ValidSecurityParam,
+    {
         let (mp, len) = format_prehash_message(ctx, ph, digest)?;
         cache.sign_internal_raw(p, &mp[..len], sk, addrnd)
     }
@@ -530,7 +551,10 @@ mod generic {
         ph: PreHash,
         sk: &[u8],
         cache: &TopTreeCache<N>,
-    ) -> Option<Vec<u8>> {
+    ) -> Option<Vec<u8>>
+    where
+        SecurityParam<N>: ValidSecurityParam,
+    {
         if !sk_ok::<N>(p, sk) {
             return None;
         }
@@ -549,7 +573,10 @@ mod generic {
         sk: &[u8],
         addrnd: &[u8; N],
         cache: &TopTreeCache<N>,
-    ) -> Option<Vec<u8>> {
+    ) -> Option<Vec<u8>>
+    where
+        SecurityParam<N>: ValidSecurityParam,
+    {
         if ctx.len() > 255 {
             return None;
         }
@@ -567,7 +594,10 @@ mod generic {
         ph: PreHash,
         sk: &[u8],
         cache: &TopTreeCache<N>,
-    ) -> Option<Vec<u8>> {
+    ) -> Option<Vec<u8>>
+    where
+        SecurityParam<N>: ValidSecurityParam,
+    {
         if ctx.len() > 255 || !sk_ok::<N>(p, sk) {
             return None;
         }

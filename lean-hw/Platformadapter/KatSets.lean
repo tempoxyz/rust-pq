@@ -16,12 +16,11 @@ local macro "set_checks " alg:ident err:ident coreId:ident pn:ident param:ident 
       · funext a b c sk pk
         change $kg:ident a b c sk pk = _
         unfold $kg:ident
-        simp only [$param:term,bind_ok]
+        simp only [$param:term, bind_ok]
       · intro m sk r dest
         change $sign:ident m sk r dest = _
         unfold $sign:ident
-        cases r <;> simp only [params.split,$param:term,lift,bind_ok,uncurry,
-          Option.isSome, Option.getD]
+        simp only [$param:term, bind_ok]
       · funext m sig pk
         change $verify:ident m sig pk = _
         unfold $verify:ident
@@ -31,8 +30,7 @@ local macro "set_checks " alg:ident err:ident coreId:ident pn:ident param:ident 
       intro m ctx sk r dest
       change $context:ident m ctx sk r dest = _
       unfold $context:ident
-      cases r <;> simp only [params.split,$param:term,lift,bind_ok,uncurry,
-        Option.isSome, Option.getD]
+      simp only [$param:term, bind_ok]
     end)
 
 set_checks sha2_128s_algorithms sha2_128s_errors params.Sha2_128s.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856ArrayU816

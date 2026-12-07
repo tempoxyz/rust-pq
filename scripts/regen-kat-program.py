@@ -22,7 +22,7 @@ PROGRAM = LEAN / "Platformadapter/KatProgram.lean"
 ROOTS = ("crate::signing_key::SigningKey::slh_keygen_internal",
          "crate::signing_key::SigningKey::slh_sign_internal",
          "crate::verifying_key::VerifyingKey::slh_verify_internal")
-CUTS = ("crate::multipart::join", "slhdsa::params::Params")
+CUTS = ("crate::multipart::join", "slhdsa::params")
 NAMESPACE = "slh_dsa.Kat"
 
 

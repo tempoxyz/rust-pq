@@ -16,7 +16,7 @@ theorem context_errors {P N Sk Vk Sig Rand}
     (skBuf : C.SigningKeyStorageInst.BufferInst=ArrayU8N.Insts.Slh_dsaParamsBuffer Sk)
     (sigBuf : C.SignatureStorageInst.BufferInst=ArrayU8N.Insts.Slh_dsaParamsBuffer Sig)
     (dispatch : ∀ m ctx sk r dest, C.sign m ctx sk r dest=
-      _root_.slhdsa.adapter.sign_into N p m ctx sk r.isSome (r.getD (Std.Array.empty U8).to_slice) dest)
+      _root_.slhdsa.adapter.sign_into (N := N) ⟨{}⟩ p m ctx sk r dest)
     (hp : _root_.slhdsa.PN p N) :
     ContextErrors C N.val := by
   intro key m ctx
@@ -29,14 +29,17 @@ theorem context_errors {P N Sk Vk Sig Rand}
   all_goals simp only [lift,bind_ok,skBuf,sigBuf,ArrayU8N.Insts.Slh_dsaParamsBuffer.zeroed,
     ArrayU8N.Insts.Slh_dsaParamsBuffer.as_slice,ArrayU8N.Insts.Slh_dsaParamsBuffer.as_mut_slice,
     Array.to_slice_mut,uncurry]
-  all_goals rw [join]
-  all_goals simp only [bind_ok,dispatch]
-  · rw [_root_.slhdsa.adapter_sign_into_long_ctx _ _ _ _ _ _ _ _ hc]
-    simp [signature.error.Error.new]
+  · have hgt : ctx.len > 255#usize := by scalar_tac
+    simp [hgt, signature.error.Error.new]
   · intro bad
+    have hnot : ¬ ctx.len > 255#usize := by scalar_tac
+    simp only [hnot, ite_false]
+    rw [join]
+    simp only [bind_ok, dispatch]
     have refuse : ∀ sk sig, _ = ok (false, sig) := fun sk sig => by
       obtain ⟨out, run, refused⟩ := _root_.slhdsa.spec_imp_exists
-        (_root_.slhdsa.adapter_sign_into_bad_len p hp joined.deref ctx sk true r sig (fun h => bad (h.2 rfl)))
+        (_root_.slhdsa.adapter_sign_into_bad_len (vsp := ⟨{}⟩) p hp joined.deref ctx sk (some r) sig
+          (fun h => bad (h.2 r (by simp))))
       exact refused ▸ run
-    simp [Option.isSome, Option.getD, refuse, signature.error.Error.new]
+    simp [refuse, signature.error.Error.new]
 end slh_dsa.Kat

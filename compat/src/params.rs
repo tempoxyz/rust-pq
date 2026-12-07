@@ -81,15 +81,6 @@ pub trait ParameterSet:
     const ALGORITHM_OID: pkcs8::ObjectIdentifier = Self::DER_OID;
 }
 
-/// `Option<&[u8]>` as the verified signers take it: whether there is a
-/// randomizer, and its bytes (empty when there is none).
-fn split(addrnd: Option<&[u8]>) -> (bool, &[u8]) {
-    match addrnd {
-        Some(r) => (true, r),
-        None => (false, &[]),
-    }
-}
-
 /// RustCrypto names its hash families by node and digest size in bytes.
 macro_rules! hash_family {
     ($family:ident, $doc:literal) => {
@@ -153,18 +144,16 @@ macro_rules! parameter_set {
             }
 
             fn sign(m: &[u8], ctx: &[u8], sk: &[u8], addrnd: Option<&[u8]>, sig: &mut [u8]) -> bool {
-                let (has, r) = split(addrnd);
                 let ok = slhdsa::$($family::)?adapter::sign_into::<{ slhdsa::$m::params::N }>(
-                    &slhdsa::$m::params::PARAMS, m, ctx, sk, has, r, sig,
+                    &slhdsa::$m::params::PARAMS, m, ctx, sk, addrnd, sig,
                 );
                 ok
             }
 
             #[cfg(feature = "hazmat")]
             fn sign_internal(m: &[u8], sk: &[u8], addrnd: Option<&[u8]>, sig: &mut [u8]) -> bool {
-                let (has, r) = split(addrnd);
                 let ok = slhdsa::$($family::)?adapter::sign_internal_into::<{ slhdsa::$m::params::N }>(
-                    &slhdsa::$m::params::PARAMS, m, sk, has, r, sig,
+                    &slhdsa::$m::params::PARAMS, m, sk, addrnd, sig,
                 );
                 ok
             }

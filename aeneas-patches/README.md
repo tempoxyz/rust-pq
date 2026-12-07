@@ -97,3 +97,25 @@ git format-patch --no-signature --zero-commit -N \
 - `0010-feat-std-zeroize.patch`: models `zeroize::{Zeroize, ZeroizeOnDrop, DefaultIsZeroes}` and `[Z; N]` / `[Z]` `zeroize` natively in `Aeneas.Std.Zeroize` so `SigningKey::drop` translates with zero external files or axioms.
 - `0011-feat-std-ctutils.patch`: models `ctutils::{Choice, CtEq, CtEqSlice}` (`[u8]::ct_eq` and `Choice::to_bool`) natively in `Aeneas.Std.Ctutils` so constant-time byte comparisons translate cleanly without hand-rolled loops or external files.
 - `0012-feat-std-option-expect-mut.patch`: dispatches `Option<&mut T>::expect` and `Option<&mut T>::unwrap` to `core.option.Option.expect_mut` / `unwrap_mut` (returning `T × (T → Option T)`) so mutable `slice.get_mut(...).expect(...)` translates natively without silent `if let Some` fallbacks.
+
+- `0013-feat-interp-allow-nested-shared-borrows-in-loops.patch`
+  Allows loops over nested shared borrows (such as `for part in parts` on
+  `&[&[u8]]`) by relaxing shared-loan checks from `has_borrows` to
+  `has_mut_borrows`, supporting `AProjSharedBorrow` / `VSharedBorrow` in
+  abstraction matching, updating parent references when merging abstractions,
+  and clearing `parents` on merged shared-only `Loop` abstractions.
+- `0014-feat-std-add-IteratorMut-trait-and-mutable-iterator-.patch`
+  Adds the `core.iter.traits.iterator.IteratorMut` trait and backward-function
+  models (`enumerate`, `zip`, `take`, `skip`, plus chained adapters) for
+  mutable-region slice iterators (`IterMut`, `ChunksMut`, `ChunksExactMut`),
+  dispatching mutable-region calls in `Extract.ml` / `ExtractTypes.ml` whenever
+  the return type carries a backward arrow.
+- `0015-fix-lean-emit-Bool-via-decide-for-scalar-comparisons.patch`
+  Tracks `~in_prop` in `Extract.ml` so Lean scalar comparisons and negation
+  stay `Prop` inside `if` conditions (zero diff on existing proofs) while
+  emitting computational `decide (...)` (`Bool`) in value position.
+- `0016-fix-lean-resolve-shadowed-submodule-references-via-n.patch`
+  Prevents Lean submodule declarations (such as `sets.sha2_128s.api.keygen`)
+  from shadowing crate-root targets (`api.keygen`): emits `nonrec def` for
+  self-shadowing (preserving namespace-polymorphic CT copies) and qualifies
+  sibling-shadowed references with the crate namespace.

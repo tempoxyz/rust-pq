@@ -21,7 +21,7 @@ set_option maxRecDepth 2048
 namespace slhdsa
 
 /-- [slhdsa::params::Params]
-    Source: 'src/params.rs', lines 26:0-41:1
+    Source: 'src/params.rs', lines 101:0-116:1
     Visibility: public -/
 structure params.Params where
   n : Std.Usize
@@ -49,6 +49,23 @@ structure family.SlhPublicOps (Self : Type _) (N : Std.Usize) where
   SlhInternalOpsInst : family.SlhInternalOps Self N
   slh_verify : params.Params → Slice Std.U8 → Slice Std.U8 → Slice Std.U8
     → Slice Std.U8 → Result Bool
+
+/-- Trait declaration: [slhdsa::params::sealed::Sealed]
+    Source: 'src/params.rs', lines 32:4-32:23
+    Visibility: public -/
+structure params.sealed.Sealed (Self : Type _) where
+
+/-- Trait declaration: [slhdsa::params::ValidSecurityParam]
+    Source: 'src/params.rs', lines 45:0-45:47
+    Visibility: public -/
+structure params.ValidSecurityParam (Self : Type _) where
+  sealedSealedInst : params.sealed.Sealed Self
+
+/-- [slhdsa::params::SecurityParam]
+    Source: 'src/params.rs', lines 41:0-41:41
+    Visibility: public -/
+@[reducible]
+def params.SecurityParam (N : Std.Usize) := Unit
 
 /-- [slhdsa::address::Adrs]
     Source: 'src/address.rs', lines 13:0-27:1
@@ -135,146 +152,233 @@ structure shake256.Sponge where
   lanes : Array Std.U64 25#usize
   pos : Std.Usize
 
+/-- Trait declaration: [slhdsa::params::ParameterSet]
+    Source: 'src/params.rs', lines 56:0-81:1
+    Visibility: public -/
+structure params.ParameterSet (Self : Type _) (Self_Sk : Type _) (Self_Pk :
+  Type _) (Self_Seed : Type _) (Self_Rand : Type _) where
+  PARAMS : Result params.Params
+  N : Result Std.Usize
+  PK_BYTES : Result Std.Usize
+  SK_BYTES : Result Std.Usize
+  SEED_BYTES : Result Std.Usize
+  SIG_BYTES : Result Std.Usize
+  PKCS8_BYTES : Result Std.Usize
+  SPKI_BYTES : Result Std.Usize
+  sealedSealedInst : params.sealed.Sealed Self
+
+/-- [slhdsa::sets::sha2_128s::Set]
+    Source: 'src/sets.rs', lines 126:12-126:27; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+@[reducible]
+def sets.sha2_128s.Set := Unit
+
 /-- [slhdsa::sets::sha2_128s::SigningKey]
-    Source: 'src/sets.rs', lines 253:12-255:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Source: 'src/sets.rs', lines 279:12-281:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
 structure sets.sha2_128s.SigningKey where
   bytes : Array Std.U8 64#usize
 
 /-- [slhdsa::sets::sha2_128s::VerifyingKey]
-    Source: 'src/sets.rs', lines 266:12-268:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Source: 'src/sets.rs', lines 292:12-294:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
 structure sets.sha2_128s.VerifyingKey where
   bytes : Array Std.U8 32#usize
 
+/-- [slhdsa::sets::sha2_128f::Set]
+    Source: 'src/sets.rs', lines 126:12-126:27; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
+    Visibility: public -/
+@[reducible]
+def sets.sha2_128f.Set := Unit
+
 /-- [slhdsa::sets::sha2_128f::SigningKey]
-    Source: 'src/sets.rs', lines 253:12-255:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Source: 'src/sets.rs', lines 279:12-281:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
 structure sets.sha2_128f.SigningKey where
   bytes : Array Std.U8 64#usize
 
 /-- [slhdsa::sets::sha2_128f::VerifyingKey]
-    Source: 'src/sets.rs', lines 266:12-268:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Source: 'src/sets.rs', lines 292:12-294:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
 structure sets.sha2_128f.VerifyingKey where
   bytes : Array Std.U8 32#usize
 
+/-- [slhdsa::sets::sha2_192s::Set]
+    Source: 'src/sets.rs', lines 126:12-126:27; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
+    Visibility: public -/
+@[reducible]
+def sets.sha2_192s.Set := Unit
+
 /-- [slhdsa::sets::sha2_192s::SigningKey]
-    Source: 'src/sets.rs', lines 253:12-255:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Source: 'src/sets.rs', lines 279:12-281:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
 structure sets.sha2_192s.SigningKey where
   bytes : Array Std.U8 96#usize
 
 /-- [slhdsa::sets::sha2_192s::VerifyingKey]
-    Source: 'src/sets.rs', lines 266:12-268:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Source: 'src/sets.rs', lines 292:12-294:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
 structure sets.sha2_192s.VerifyingKey where
   bytes : Array Std.U8 48#usize
 
+/-- [slhdsa::sets::sha2_192f::Set]
+    Source: 'src/sets.rs', lines 126:12-126:27; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
+    Visibility: public -/
+@[reducible]
+def sets.sha2_192f.Set := Unit
+
 /-- [slhdsa::sets::sha2_192f::SigningKey]
-    Source: 'src/sets.rs', lines 253:12-255:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Source: 'src/sets.rs', lines 279:12-281:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
 structure sets.sha2_192f.SigningKey where
   bytes : Array Std.U8 96#usize
 
 /-- [slhdsa::sets::sha2_192f::VerifyingKey]
-    Source: 'src/sets.rs', lines 266:12-268:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Source: 'src/sets.rs', lines 292:12-294:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
 structure sets.sha2_192f.VerifyingKey where
   bytes : Array Std.U8 48#usize
 
+/-- [slhdsa::sets::sha2_256s::Set]
+    Source: 'src/sets.rs', lines 126:12-126:27; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
+    Visibility: public -/
+@[reducible]
+def sets.sha2_256s.Set := Unit
+
 /-- [slhdsa::sets::sha2_256s::SigningKey]
-    Source: 'src/sets.rs', lines 253:12-255:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Source: 'src/sets.rs', lines 279:12-281:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
 structure sets.sha2_256s.SigningKey where
   bytes : Array Std.U8 128#usize
 
 /-- [slhdsa::sets::sha2_256s::VerifyingKey]
-    Source: 'src/sets.rs', lines 266:12-268:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Source: 'src/sets.rs', lines 292:12-294:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
 structure sets.sha2_256s.VerifyingKey where
   bytes : Array Std.U8 64#usize
 
+/-- [slhdsa::sets::sha2_256f::Set]
+    Source: 'src/sets.rs', lines 126:12-126:27; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
+    Visibility: public -/
+@[reducible]
+def sets.sha2_256f.Set := Unit
+
 /-- [slhdsa::sets::sha2_256f::SigningKey]
-    Source: 'src/sets.rs', lines 253:12-255:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Source: 'src/sets.rs', lines 279:12-281:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
 structure sets.sha2_256f.SigningKey where
   bytes : Array Std.U8 128#usize
 
 /-- [slhdsa::sets::sha2_256f::VerifyingKey]
-    Source: 'src/sets.rs', lines 266:12-268:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Source: 'src/sets.rs', lines 292:12-294:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
 structure sets.sha2_256f.VerifyingKey where
   bytes : Array Std.U8 64#usize
 
+/-- [slhdsa::sets::shake_128s::Set]
+    Source: 'src/sets.rs', lines 126:12-126:27; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Visibility: public -/
+@[reducible]
+def sets.shake_128s.Set := Unit
+
 /-- [slhdsa::sets::shake_128s::SigningKey]
-    Source: 'src/sets.rs', lines 253:12-255:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+    Source: 'src/sets.rs', lines 279:12-281:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 structure sets.shake_128s.SigningKey where
   bytes : Array Std.U8 64#usize
 
 /-- [slhdsa::sets::shake_128s::VerifyingKey]
-    Source: 'src/sets.rs', lines 266:12-268:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+    Source: 'src/sets.rs', lines 292:12-294:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 structure sets.shake_128s.VerifyingKey where
   bytes : Array Std.U8 32#usize
 
+/-- [slhdsa::sets::shake_128f::Set]
+    Source: 'src/sets.rs', lines 126:12-126:27; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
+    Visibility: public -/
+@[reducible]
+def sets.shake_128f.Set := Unit
+
 /-- [slhdsa::sets::shake_128f::SigningKey]
-    Source: 'src/sets.rs', lines 253:12-255:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+    Source: 'src/sets.rs', lines 279:12-281:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
 structure sets.shake_128f.SigningKey where
   bytes : Array Std.U8 64#usize
 
 /-- [slhdsa::sets::shake_128f::VerifyingKey]
-    Source: 'src/sets.rs', lines 266:12-268:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+    Source: 'src/sets.rs', lines 292:12-294:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
 structure sets.shake_128f.VerifyingKey where
   bytes : Array Std.U8 32#usize
 
+/-- [slhdsa::sets::shake_192s::Set]
+    Source: 'src/sets.rs', lines 126:12-126:27; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
+    Visibility: public -/
+@[reducible]
+def sets.shake_192s.Set := Unit
+
 /-- [slhdsa::sets::shake_192s::SigningKey]
-    Source: 'src/sets.rs', lines 253:12-255:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+    Source: 'src/sets.rs', lines 279:12-281:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
 structure sets.shake_192s.SigningKey where
   bytes : Array Std.U8 96#usize
 
 /-- [slhdsa::sets::shake_192s::VerifyingKey]
-    Source: 'src/sets.rs', lines 266:12-268:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+    Source: 'src/sets.rs', lines 292:12-294:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
 structure sets.shake_192s.VerifyingKey where
   bytes : Array Std.U8 48#usize
 
+/-- [slhdsa::sets::shake_192f::Set]
+    Source: 'src/sets.rs', lines 126:12-126:27; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
+    Visibility: public -/
+@[reducible]
+def sets.shake_192f.Set := Unit
+
 /-- [slhdsa::sets::shake_192f::SigningKey]
-    Source: 'src/sets.rs', lines 253:12-255:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+    Source: 'src/sets.rs', lines 279:12-281:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
 structure sets.shake_192f.SigningKey where
   bytes : Array Std.U8 96#usize
 
 /-- [slhdsa::sets::shake_192f::VerifyingKey]
-    Source: 'src/sets.rs', lines 266:12-268:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+    Source: 'src/sets.rs', lines 292:12-294:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
 structure sets.shake_192f.VerifyingKey where
   bytes : Array Std.U8 48#usize
 
+/-- [slhdsa::sets::shake_256s::Set]
+    Source: 'src/sets.rs', lines 126:12-126:27; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
+    Visibility: public -/
+@[reducible]
+def sets.shake_256s.Set := Unit
+
 /-- [slhdsa::sets::shake_256s::SigningKey]
-    Source: 'src/sets.rs', lines 253:12-255:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+    Source: 'src/sets.rs', lines 279:12-281:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
 structure sets.shake_256s.SigningKey where
   bytes : Array Std.U8 128#usize
 
 /-- [slhdsa::sets::shake_256s::VerifyingKey]
-    Source: 'src/sets.rs', lines 266:12-268:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+    Source: 'src/sets.rs', lines 292:12-294:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
 structure sets.shake_256s.VerifyingKey where
   bytes : Array Std.U8 64#usize
 
+/-- [slhdsa::sets::shake_256f::Set]
+    Source: 'src/sets.rs', lines 126:12-126:27; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
+    Visibility: public -/
+@[reducible]
+def sets.shake_256f.Set := Unit
+
 /-- [slhdsa::sets::shake_256f::SigningKey]
-    Source: 'src/sets.rs', lines 253:12-255:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Source: 'src/sets.rs', lines 279:12-281:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
 structure sets.shake_256f.SigningKey where
   bytes : Array Std.U8 128#usize
 
 /-- [slhdsa::sets::shake_256f::VerifyingKey]
-    Source: 'src/sets.rs', lines 266:12-268:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Source: 'src/sets.rs', lines 292:12-294:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
 structure sets.shake_256f.VerifyingKey where
   bytes : Array Std.U8 64#usize

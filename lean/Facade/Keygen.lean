@@ -16,7 +16,7 @@ theorem seeded_spec (family : Spec.HashFamily) {P Sig : Type} {Sk Vk N : Usize}
     (storeSk : C.SigningKeyStorageInst.BufferInst = ArrayU8N.Insts.Slh_dsaParamsBuffer Sk)
     (storeVk : C.VerifyingKeyStorageInst.BufferInst = ArrayU8N.Insts.Slh_dsaParamsBuffer Vk)
     (storeRand : C.RandomizerStorageInst.BufferInst = ArrayU8N.Insts.Slh_dsaParamsBuffer N)
-    (dispatch : C.keygen_seeds = _root_.slhdsa.Suite.keygen_seeds family N p)
+    (dispatch : C.keygen_seeds = _root_.slhdsa.Suite.keygen_seeds family (N := N) ⟨{}⟩ p)
     (a b c : Array U8 N) :
     signing_key.SigningKey.from_seeds C a b c ⦃ key =>
       keyBytes key = Spec.slhKeygenInternal (_root_.slhdsa.Suite.view family p) (bytes a.val) (bytes b.val) (bytes c.val) ⦄ := by
@@ -25,7 +25,7 @@ theorem seeded_spec (family : Spec.HashFamily) {P Sig : Type} {Sk Vk N : Usize}
   simp only [ArrayU8N.Insts.Slh_dsaParamsBuffer.zeroed, ArrayU8N.Insts.Slh_dsaParamsBuffer.as_slice,
     ArrayU8N.Insts.Slh_dsaParamsBuffer.as_mut_slice, Array.to_slice_mut, bind_ok, uncurry]
   obtain ⟨⟨ok1, sk, vk⟩, hgen, hok, hbytes⟩ := _root_.slhdsa.spec_imp_exists
-    (_root_.slhdsa.Suite.adapter_keygen_seeds_spec family p hp a.to_slice b.to_slice c.to_slice
+    (_root_.slhdsa.Suite.adapter_keygen_seeds_spec family (vsp := ⟨{}⟩) p hp a.to_slice b.to_slice c.to_slice
       (Array.repeat Sk 0#u8).to_slice (Array.repeat Vk 0#u8).to_slice
       (by simp [Slice.length]) (by simp [Slice.length]) (by simp [Slice.length])
       (by simpa [Slice.length] using hsk) (by simpa [Slice.length] using hvk))

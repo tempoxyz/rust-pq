@@ -44,7 +44,7 @@ theorem internal_eq {N} (p : X86KeyRust.params.Params) (hp : PN (paramsOf p) N)
   rfl
 
 theorem keygen_eq {N} (p : X86KeyRust.params.Params) (hp : PN (paramsOf p) N)
-    (seeds sk pk : Slice U8) : X86KeyRust.api.keygen N p seeds sk pk = api.keygen N (paramsOf p) seeds sk pk := by
+    (seeds sk pk : Slice U8) : X86KeyRust.api.keygen N p seeds sk pk = api.keygen (N := N) ⟨{}⟩ (paramsOf p) seeds sk pk := by
   unfold X86KeyRust.api.keygen api.keygen
   simp only [family.Sha2.Insts.SlhdsaFamilySlhInternalOps,
     family.Sha2.Insts.SlhdsaFamilySlhInternalOps.slh_keygen_internal,internal_eq p hp]
@@ -67,5 +67,5 @@ theorem public_key_fips {N} (p : X86KeyRust.params.Params) (hp : PN (paramsOf p)
     (sk pk : Slice U8) (skLen : sk.length=4*N.val) (pkLen : pk.length=2*N.val) :
     X86KeyRust.api.public_key N sk pk ⦃ out =>
       bytes out.val=Spec.skPk (paramsS (paramsOf p)) (bytes sk.val) ∧ out.length=2*N.val ⦄ := by
-  exact api_public_key_spec (paramsOf p) hp sk pk skLen pkLen
+  exact api_public_key_spec (vsp := ⟨{}⟩) (paramsOf p) hp sk pk skLen pkLen
 end slhdsa.X86.Key

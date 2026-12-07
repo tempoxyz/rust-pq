@@ -22,45 +22,75 @@ set_option maxRecDepth 2048
 
 namespace slhdsa_leak
 
-/-- [slhdsa::adapter::append]:
-    Source: 'src/adapter.rs', lines 32:0-34:1
+/-- [slhdsa::adapter::join]: loop body 0:
+    Source: 'src/adapter.rs', lines 32:4-34:5
     Visibility: public -/
-def adapter.append
-  (m : alloc.vec.Vec Std.U8) (part : Slice Std.U8) :
+@[rust_loop_body]
+def adapter.join_loop.body
+  (iter : core.slice.iter.Iter (Slice Std.U8)) (message : alloc.vec.Vec Std.U8)
+  :
+  Result (ControlFlow ((core.slice.iter.Iter (Slice Std.U8)) × (alloc.vec.Vec
+    Std.U8)) (alloc.vec.Vec Std.U8))
+  := do
+  let (o, iter1) ← core.slice.iter.IteratorSliceIter.next iter
+  match o with
+  | none => ok (done message)
+  | some part =>
+    let message1 ←
+      alloc.vec.Vec.extend_from_slice core.clone.CloneU8 message part
+    ok (cont (iter1, message1))
+
+/-- [slhdsa::adapter::join]: loop 0:
+    Source: 'src/adapter.rs', lines 32:4-34:5
+    Visibility: public -/
+@[rust_loop]
+def adapter.join_loop
+  (iter : core.slice.iter.Iter (Slice Std.U8)) (message : alloc.vec.Vec Std.U8)
+  :
   Result (alloc.vec.Vec Std.U8)
   := do
-  alloc.vec.Vec.extend_from_slice core.clone.CloneU8 m part
+  loop
+    (fun (iter1, message1) => adapter.join_loop.body iter1 message1)
+    (iter, message)
+
+/-- [slhdsa::adapter::join]:
+    Source: 'src/adapter.rs', lines 30:0-36:1
+    Visibility: public -/
+def adapter.join
+  (parts : Slice (Slice Std.U8)) : Result (alloc.vec.Vec Std.U8) := do
+  let iter ←
+    SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter
+      parts
+  adapter.join_loop iter (alloc.vec.Vec.new Std.U8)
 
 /-- [slhdsa::adapter::sk_ok]:
-    Source: 'src/adapter.rs', lines 37:0-39:1 -/
+    Source: 'src/adapter.rs', lines 39:0-41:1 -/
 def adapter.sk_ok
   (N : Std.Usize) (p : params.Params) (sk : Slice Std.U8) : Result Bool := do
   if N = p.n
   then let i := Slice.len sk
        let i1 ← 4#usize * N
-       ok (i = i1)
+       ok (decide (i = i1))
   else ok false
 
 /-- [slhdsa::adapter::pk_ok]:
-    Source: 'src/adapter.rs', lines 42:0-44:1 -/
+    Source: 'src/adapter.rs', lines 44:0-46:1 -/
 def adapter.pk_ok
   (N : Std.Usize) (p : params.Params) (pk : Slice Std.U8) : Result Bool := do
   if N = p.n
   then let i := Slice.len pk
        let i1 ← 2#usize * N
-       ok (i = i1)
+       ok (decide (i = i1))
   else ok false
 
 /-- [slhdsa::adapter::addrnd_ok]:
-    Source: 'src/adapter.rs', lines 47:0-49:1 -/
+    Source: 'src/adapter.rs', lines 49:0-54:1 -/
 def adapter.addrnd_ok
-  (N : Std.Usize) (has_addrnd : Bool) (addrnd : Slice Std.U8) :
-  Result Bool
-  := do
-  if has_addrnd
-  then let i := Slice.len addrnd
-       ok (i = N)
-  else ok true
+  (N : Std.Usize) (addrnd : Option (Slice Std.U8)) : Result Bool := do
+  match addrnd with
+  | none => ok true
+  | some r => let i := Slice.len r
+              ok (decide (i = N))
 
 /-- [slhdsa::util::block]:
     Source: 'src/util.rs', lines 14:0-19:1
@@ -81,15 +111,14 @@ def util.block
   ok (to_slice_mut_back s3)
 
 /-- [slhdsa::adapter::randomizer]:
-    Source: 'src/adapter.rs', lines 54:0-60:1 -/
+    Source: 'src/adapter.rs', lines 58:0-63:1 -/
 def adapter.randomizer
-  (N : Std.Usize) (sk : Slice Std.U8) (has_addrnd : Bool)
-  (addrnd : Slice Std.U8) :
+  (N : Std.Usize) (sk : Slice Std.U8) (addrnd : Option (Slice Std.U8)) :
   Result (Array Std.U8 N)
   := do
-  if has_addrnd
-  then util.block N addrnd 0#usize
-  else util.block N sk 2#usize
+  match addrnd with
+  | none => util.block N sk 2#usize
+  | some r => util.block N r 0#usize
 
 /-- [slhdsa::slh::with_context]:
     Source: 'src/slh.rs', lines 157:0-164:1 -/
@@ -106,7 +135,7 @@ def slh.with_context
   alloc.vec.Vec.extend_from_slice core.clone.CloneU8 mp2 m
 
 /-- [slhdsa::params::{slhdsa::params::Params}::fors_sig_bytes]:
-    Source: 'src/params.rs', lines 96:4-98:5
+    Source: 'src/params.rs', lines 231:4-233:5
     Visibility: public -/
 def params.Params.fors_sig_bytes
   (self : params.Params) : Result Std.Usize := do
@@ -117,19 +146,19 @@ def params.Params.fors_sig_bytes
   i3 * self.n
 
 /-- [slhdsa::params::LEN2]
-    Source: 'src/params.rs', lines 13:0-13:26
+    Source: 'src/params.rs', lines 88:0-88:26
     Visibility: public -/
 @[global_simps, irreducible] def params.LEN2 : Std.Usize := 3#usize
 
 /-- [slhdsa::params::{slhdsa::params::Params}::len]:
-    Source: 'src/params.rs', lines 60:4-62:5
+    Source: 'src/params.rs', lines 195:4-197:5
     Visibility: public -/
 def params.Params.len (self : params.Params) : Result Std.Usize := do
   let i ← 2#usize * self.n
   i + params.LEN2
 
 /-- [slhdsa::params::{slhdsa::params::Params}::xmss_sig_bytes]:
-    Source: 'src/params.rs', lines 90:4-92:5
+    Source: 'src/params.rs', lines 225:4-227:5
     Visibility: public -/
 def params.Params.xmss_sig_bytes
   (self : params.Params) : Result Std.Usize := do
@@ -139,7 +168,7 @@ def params.Params.xmss_sig_bytes
   i2 * self.n
 
 /-- [slhdsa::params::{slhdsa::params::Params}::sig_bytes]:
-    Source: 'src/params.rs', lines 102:4-104:5
+    Source: 'src/params.rs', lines 237:4-239:5
     Visibility: public -/
 def params.Params.sig_bytes (self : params.Params) : Result Std.Usize := do
   let i ← params.Params.fors_sig_bytes self
@@ -150,12 +179,11 @@ def params.Params.sig_bytes (self : params.Params) : Result Std.Usize := do
   i1 + i4
 
 /-- [slhdsa::adapter::sign_into_with]:
-    Source: 'src/adapter.rs', lines 64:0-88:1 -/
+    Source: 'src/adapter.rs', lines 67:0-90:1 -/
 def adapter.sign_into_with
   {F : Type _} {N : Std.Usize} (familySlhPublicOpsInst : family.SlhPublicOps F
   N) (p : params.Params) (m : Slice Std.U8) (ctx : Slice Std.U8)
-  (sk : Slice Std.U8) (has_addrnd : Bool) (addrnd : Slice Std.U8)
-  (sig : Slice Std.U8) :
+  (sk : Slice Std.U8) (addrnd : Option (Slice Std.U8)) (sig : Slice Std.U8) :
   Result (Bool × (Slice Std.U8))
   := do
   let i := Slice.len ctx
@@ -165,7 +193,7 @@ def adapter.sign_into_with
     let b ← adapter.sk_ok N p sk
     if b
     then
-      let b1 ← adapter.addrnd_ok N has_addrnd addrnd
+      let b1 ← adapter.addrnd_ok N addrnd
       if b1
       then
         let i1 := Slice.len sig
@@ -173,7 +201,7 @@ def adapter.sign_into_with
         if i1 != i2
         then ok (false, sig)
         else
-          let rand ← adapter.randomizer N sk has_addrnd addrnd
+          let rand ← adapter.randomizer N sk addrnd
           let mp ← slh.with_context m ctx
           let s := alloc.vec.Vec.deref mp
           let s1 ←
@@ -187,18 +215,17 @@ def adapter.sign_into_with
     else ok (false, sig)
 
 /-- [slhdsa::adapter::sign_internal_into_with]:
-    Source: 'src/adapter.rs', lines 93:0-108:1 -/
+    Source: 'src/adapter.rs', lines 95:0-109:1 -/
 def adapter.sign_internal_into_with
   {F : Type _} {N : Std.Usize} (familySlhInternalOpsInst :
   family.SlhInternalOps F N) (p : params.Params) (m : Slice Std.U8)
-  (sk : Slice Std.U8) (has_addrnd : Bool) (addrnd : Slice Std.U8)
-  (sig : Slice Std.U8) :
+  (sk : Slice Std.U8) (addrnd : Option (Slice Std.U8)) (sig : Slice Std.U8) :
   Result (Bool × (Slice Std.U8))
   := do
   let b ← adapter.sk_ok N p sk
   if b
   then
-    let b1 ← adapter.addrnd_ok N has_addrnd addrnd
+    let b1 ← adapter.addrnd_ok N addrnd
     if b1
     then
       let i := Slice.len sig
@@ -206,7 +233,7 @@ def adapter.sign_internal_into_with
       if i != i1
       then ok (false, sig)
       else
-        let rand ← adapter.randomizer N sk has_addrnd addrnd
+        let rand ← adapter.randomizer N sk addrnd
         let s ← familySlhInternalOpsInst.slh_sign_internal p m sk rand
         let s1 := alloc.vec.Vec.deref s
         let sig1 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 sig s1
@@ -215,7 +242,7 @@ def adapter.sign_internal_into_with
   else ok (false, sig)
 
 /-- [slhdsa::adapter::verify_internal_with]:
-    Source: 'src/adapter.rs', lines 113:0-120:1 -/
+    Source: 'src/adapter.rs', lines 114:0-121:1 -/
 def adapter.verify_internal_with
   {F : Type _} {N : Std.Usize} (familySlhInternalOpsInst :
   family.SlhInternalOps F N) (p : params.Params) (m : Slice Std.U8)
@@ -228,7 +255,7 @@ def adapter.verify_internal_with
   else ok false
 
 /-- [slhdsa::adapter::keygen_into_with]:
-    Source: 'src/adapter.rs', lines 125:0-139:1 -/
+    Source: 'src/adapter.rs', lines 126:0-140:1 -/
 def adapter.keygen_into_with
   {F : Type _} {N : Std.Usize} (familySlhInternalOpsInst :
   family.SlhInternalOps F N) (p : params.Params) (seeds : Slice Std.U8)
@@ -261,7 +288,7 @@ def adapter.keygen_into_with
           ok (true, sk1, pk1)
 
 /-- [slhdsa::adapter::keygen_seeds_with]:
-    Source: 'src/adapter.rs', lines 144:0-166:1 -/
+    Source: 'src/adapter.rs', lines 145:0-167:1 -/
 def adapter.keygen_seeds_with
   {F : Type _} {N : Std.Usize} (familySlhInternalOpsInst :
   family.SlhInternalOps F N) (p : params.Params) (sk_seed : Slice Std.U8)
@@ -302,7 +329,7 @@ def adapter.keygen_seeds_with
               ok (true, sk1, pk1)
 
 /-- [slhdsa::adapter::verify_with]:
-    Source: 'src/adapter.rs', lines 170:0-178:1 -/
+    Source: 'src/adapter.rs', lines 171:0-179:1 -/
 def adapter.verify_with
   {F : Type _} {N : Std.Usize} (familySlhPublicOpsInst : family.SlhPublicOps F
   N) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
@@ -325,7 +352,7 @@ def encoding.secret_keys_equal
   ctutils.choice.Choice.to_bool c
 
 /-- [slhdsa::adapter::signing_key_from_checked_with]:
-    Source: 'src/adapter.rs', lines 187:0-214:1 -/
+    Source: 'src/adapter.rs', lines 188:0-215:1 -/
 def adapter.signing_key_from_checked_with
   {F : Type _} {N : Std.Usize} (familySlhInternalOpsInst :
   family.SlhInternalOps F N) (p : params.Params) (bytes : Slice Std.U8)
@@ -462,14 +489,14 @@ def util.to_int (x : Slice Std.U8) : Result Std.U64 := do
   util.to_int_loop x 0#u64 0#usize
 
 /-- [slhdsa::params::{slhdsa::params::Params}::leaf_bytes]:
-    Source: 'src/params.rs', lines 84:4-86:5
+    Source: 'src/params.rs', lines 219:4-221:5
     Visibility: public -/
 def params.Params.leaf_bytes (self : params.Params) : Result Std.Usize := do
   let i ← lift (UScalar.cast .Usize self.hp)
   core.num.Usize.div_ceil i 8#usize
 
 /-- [slhdsa::params::{slhdsa::params::Params}::tree_bytes]:
-    Source: 'src/params.rs', lines 78:4-80:5
+    Source: 'src/params.rs', lines 213:4-215:5
     Visibility: public -/
 def params.Params.tree_bytes (self : params.Params) : Result Std.Usize := do
   let i ← self.h - self.hp
@@ -477,7 +504,7 @@ def params.Params.tree_bytes (self : params.Params) : Result Std.Usize := do
   core.num.Usize.div_ceil i1 8#usize
 
 /-- [slhdsa::params::{slhdsa::params::Params}::md_bytes]:
-    Source: 'src/params.rs', lines 66:4-68:5
+    Source: 'src/params.rs', lines 201:4-203:5
     Visibility: public -/
 def params.Params.md_bytes (self : params.Params) : Result Std.Usize := do
   let i ← lift (UScalar.cast .Usize self.k)
@@ -507,7 +534,7 @@ def slh.digest_leaf
     "the leaf index is below 2^hp <= 2^9")
 
 /-- [slhdsa::params::{slhdsa::params::Params}::tree_bits]:
-    Source: 'src/params.rs', lines 72:4-74:5
+    Source: 'src/params.rs', lines 207:4-209:5
     Visibility: public -/
 def params.Params.tree_bits (self : params.Params) : Result Std.U32 := do
   self.h - self.hp
@@ -1152,7 +1179,7 @@ def sha512.compress_portable
   := do
   let i ← off + 128#usize
   let i1 := Slice.len data
-  massert (i <= i1)
+  massert (decide (i <= i1))
   let w ← sha512.schedule data off
   let a ← Array.index_usize state 0#usize
   let b ← Array.index_usize state 1#usize
@@ -1670,7 +1697,7 @@ def sha256.compress_portable
   := do
   let i ← off + 64#usize
   let i1 := Slice.len data
-  massert (i <= i1)
+  massert (decide (i <= i1))
   let w ← sha256.schedule data off
   let a ← Array.index_usize state 0#usize
   let b ← Array.index_usize state 1#usize
@@ -2704,10 +2731,10 @@ def hash.chain_blocks_portable
   := do
   let i := Slice.len start
   let i1 := Slice.len blocks
-  massert (i >= i1)
+  massert (decide (i >= i1))
   let i2 := Slice.len «end»
   let i3 := Slice.len blocks
-  massert (i2 >= i3)
+  massert (decide (i2 >= i3))
   hash.chain_blocks_portable_loop0 N state blocks start «end» 0#usize
 
 /-- [slhdsa::hash::chain_blocks]:
@@ -3849,12 +3876,12 @@ def family.Sha2.Insts.SlhdsaFamilyFamilySeedN.fors_sign
   fors.fors_sign p md sk_seed seed adrs
 
 /-- [slhdsa::params::W]
-    Source: 'src/params.rs', lines 11:0-11:22
+    Source: 'src/params.rs', lines 86:0-86:22
     Visibility: public -/
 @[global_simps, irreducible] def params.W : Std.U32 := 16#u32
 
 /-- [slhdsa::params::LG_W]
-    Source: 'src/params.rs', lines 9:0-9:24
+    Source: 'src/params.rs', lines 84:0-84:24
     Visibility: public -/
 @[global_simps, irreducible] def params.LG_W : Std.U32 := 4#u32
 
@@ -4199,7 +4226,7 @@ def hash.thash_values
 @[global_simps, irreducible] def address.WOTS_PK : Std.U32 := 1#u32
 
 /-- [slhdsa::wots::wots_pk_from_sig]: loop body 0:
-    Source: 'src/wots.rs', lines 135:4-138:5
+    Source: 'src/wots.rs', lines 124:4-127:5
     Visibility: public -/
 @[rust_loop_body]
 def wots.wots_pk_from_sig_loop.body
@@ -4232,7 +4259,7 @@ def wots.wots_pk_from_sig_loop.body
   else ok (done blocks)
 
 /-- [slhdsa::wots::wots_pk_from_sig]: loop 0:
-    Source: 'src/wots.rs', lines 135:4-138:5
+    Source: 'src/wots.rs', lines 124:4-127:5
     Visibility: public -/
 @[rust_loop]
 def wots.wots_pk_from_sig_loop
@@ -4246,7 +4273,7 @@ def wots.wots_pk_from_sig_loop
     (blocks, i)
 
 /-- [slhdsa::wots::wots_pk_from_sig]:
-    Source: 'src/wots.rs', lines 122:0-142:1
+    Source: 'src/wots.rs', lines 111:0-131:1
     Visibility: public -/
 def wots.wots_pk_from_sig
   {N : Std.Usize} (sig : Slice Std.U8) (m : Array Std.U8 N)
@@ -4291,25 +4318,6 @@ def family.Sha2.Insts.SlhdsaFamilyFamilySeedN.wots_pk_from_sig
   Result (Array Std.U8 N)
   := do
   wots.wots_pk_from_sig sig m seed adrs
-
-/-- [slhdsa::wots::push_chain_value]:
-    Source: 'src/wots.rs', lines 111:0-113:1 -/
-def wots.push_chain_value
-  (N : Std.Usize) (sig : alloc.vec.Vec Std.U8)
-  (blocks : Slice (Array Std.U8 64#usize)) (i : Std.Usize) :
-  Result (alloc.vec.Vec Std.U8)
-  := do
-  let o ←
-    core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice (Array Std.U8
-      64#usize)) blocks i
-  let a ← core.option.Option.expect o (toStr "i < len <= LEN_MAX")
-  let s ← lift (Array.to_slice a)
-  let i1 ← 22#usize + N
-  let o1 ←
-    core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) s
-      { start := 22#usize, «end» := i1 }
-  let s1 ← core.option.Option.expect o1 (toStr "22 + N <= 64")
-  alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig s1
 
 /-- [slhdsa::address::WOTS_PRF]
     Source: 'src/address.rs', lines 9:0-9:28
@@ -4432,40 +4440,43 @@ def wots.sk_blocks
   wots.sk_blocks_loop1 len a5 typ 0#usize
 
 /-- [slhdsa::wots::wots_sign]: loop body 0:
-    Source: 'src/wots.rs', lines 99:4-102:5
+    Source: 'src/wots.rs', lines 98:4-100:5
     Visibility: public -/
 @[rust_loop_body]
 def wots.wots_sign_loop.body
-  (N : Std.Usize) (len : Std.Usize)
-  (blocks : Array (Array Std.U8 64#usize) 67#usize)
-  (sig : alloc.vec.Vec Std.U8) (i : Std.Usize) :
-  Result (ControlFlow ((alloc.vec.Vec Std.U8) × Std.Usize) (alloc.vec.Vec
-    Std.U8))
+  (N : Std.Usize) (iter : core.slice.iter.Iter (Array Std.U8 64#usize))
+  (sig : alloc.vec.Vec Std.U8) :
+  Result (ControlFlow ((core.slice.iter.Iter (Array Std.U8 64#usize)) ×
+    (alloc.vec.Vec Std.U8)) (alloc.vec.Vec Std.U8))
   := do
-  if i < len
-  then
-    let s ← lift (Array.to_slice blocks)
-    let sig1 ← wots.push_chain_value N sig s i
-    let i1 ← i + 1#usize
-    ok (cont (sig1, i1))
-  else ok (done sig)
+  let (o, iter1) ← core.slice.iter.IteratorSliceIter.next iter
+  match o with
+  | none => ok (done sig)
+  | some blk =>
+    let s ← lift (Array.to_slice blk)
+    let i ← 22#usize + N
+    let o1 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)
+        s { start := 22#usize, «end» := i }
+    let s1 ← core.option.Option.expect o1 (toStr "22 + N <= 64")
+    let sig1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig s1
+    ok (cont (iter1, sig1))
 
 /-- [slhdsa::wots::wots_sign]: loop 0:
-    Source: 'src/wots.rs', lines 99:4-102:5
+    Source: 'src/wots.rs', lines 98:4-100:5
     Visibility: public -/
 @[rust_loop]
 def wots.wots_sign_loop
-  (N : Std.Usize) (len : Std.Usize)
-  (blocks : Array (Array Std.U8 64#usize) 67#usize)
-  (sig : alloc.vec.Vec Std.U8) (i : Std.Usize) :
+  (N : Std.Usize) (iter : core.slice.iter.Iter (Array Std.U8 64#usize))
+  (sig : alloc.vec.Vec Std.U8) :
   Result (alloc.vec.Vec Std.U8)
   := do
   loop
-    (fun (sig1, i1) => wots.wots_sign_loop.body N len blocks sig1 i1)
-    (sig, i)
+    (fun (iter1, sig1) => wots.wots_sign_loop.body N iter1 sig1)
+    (iter, sig)
 
 /-- [slhdsa::wots::wots_sign]:
-    Source: 'src/wots.rs', lines 88:0-104:1
+    Source: 'src/wots.rs', lines 88:0-102:1
     Visibility: public -/
 def wots.wots_sign
   {N : Std.Usize} (m : Array Std.U8 N) (sk_seed : Array Std.U8 N)
@@ -4488,8 +4499,15 @@ def wots.wots_sign
   let s4 ← hash.chain_blocks N seed.state s1 s2 s3
   let o1 := expect_back s4
   let s5 := get_mut_back o1
-  let a1 := to_slice_mut_back s5
-  wots.wots_sign_loop N len a1 (alloc.vec.Vec.new Std.U8) 0#usize
+  let blocks1 := to_slice_mut_back s5
+  let s6 ← lift (Array.to_slice blocks1)
+  let o2 ←
+    core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice (Array
+      Std.U8 64#usize)) s6 { start := 0#usize, «end» := len }
+  let s7 ← core.option.Option.expect o2 (toStr "len <= LEN_MAX")
+  let iter ←
+    SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter s7
+  wots.wots_sign_loop N iter (alloc.vec.Vec.new Std.U8)
 
 /-- [slhdsa::family::{impl slhdsa::family::Family<slhdsa::hash::Seed<N>, N> for slhdsa::family::Sha2}::wots_sign]:
     Source: 'src/family.rs', lines 166:4-168:5 -/
@@ -5093,68 +5111,76 @@ def family.Sha2.Insts.SlhdsaFamilySlhPublicOps (N : Std.Usize) :
 }
 
 /-- [slhdsa::adapter::sign_into]:
-    Source: 'src/adapter.rs', lines 222:0-232:1
+    Source: 'src/adapter.rs', lines 223:0-235:1
     Visibility: public -/
 def adapter.sign_into
-  (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (ctx : Slice Std.U8)
-  (sk : Slice Std.U8) (has_addrnd : Bool) (addrnd : Slice Std.U8)
-  (sig : Slice Std.U8) :
+  {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
+  params.ValidSecurityParam (params.SecurityParam N)) (p : params.Params)
+  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Slice Std.U8)
+  (addrnd : Option (Slice Std.U8)) (sig : Slice Std.U8) :
   Result (Bool × (Slice Std.U8))
   := do
   adapter.sign_into_with (family.Sha2.Insts.SlhdsaFamilySlhPublicOps N) p m ctx
-    sk has_addrnd addrnd sig
+    sk addrnd sig
 
 /-- [slhdsa::adapter::sign_internal_into]:
-    Source: 'src/adapter.rs', lines 242:0-251:1
+    Source: 'src/adapter.rs', lines 245:0-256:1
     Visibility: public -/
 def adapter.sign_internal_into
-  (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sk : Slice Std.U8)
-  (has_addrnd : Bool) (addrnd : Slice Std.U8) (sig : Slice Std.U8) :
+  {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
+  params.ValidSecurityParam (params.SecurityParam N)) (p : params.Params)
+  (m : Slice Std.U8) (sk : Slice Std.U8) (addrnd : Option (Slice Std.U8))
+  (sig : Slice Std.U8) :
   Result (Bool × (Slice Std.U8))
   := do
   adapter.sign_internal_into_with (family.Sha2.Insts.SlhdsaFamilySlhInternalOps
-    N) p m sk has_addrnd addrnd sig
+    N) p m sk addrnd sig
 
 /-- [slhdsa::adapter::verify_internal]:
-    Source: 'src/adapter.rs', lines 260:0-262:1
+    Source: 'src/adapter.rs', lines 265:0-270:1
     Visibility: public -/
 def adapter.verify_internal
-  (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
-  (pk : Slice Std.U8) :
+  {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
+  params.ValidSecurityParam (params.SecurityParam N)) (p : params.Params)
+  (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Slice Std.U8) :
   Result Bool
   := do
   adapter.verify_internal_with (family.Sha2.Insts.SlhdsaFamilySlhInternalOps N)
     p m sig pk
 
 /-- [slhdsa::adapter::keygen_into]:
-    Source: 'src/adapter.rs', lines 269:0-271:1
+    Source: 'src/adapter.rs', lines 277:0-282:1
     Visibility: public -/
 def adapter.keygen_into
-  (N : Std.Usize) (p : params.Params) (seeds : Slice Std.U8)
-  (sk : Slice Std.U8) (pk : Slice Std.U8) :
+  {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
+  params.ValidSecurityParam (params.SecurityParam N)) (p : params.Params)
+  (seeds : Slice Std.U8) (sk : Slice Std.U8) (pk : Slice Std.U8) :
   Result (Bool × (Slice Std.U8) × (Slice Std.U8))
   := do
   adapter.keygen_into_with (family.Sha2.Insts.SlhdsaFamilySlhInternalOps N) p
     seeds sk pk
 
 /-- [slhdsa::adapter::keygen_seeds]:
-    Source: 'src/adapter.rs', lines 278:0-287:1
+    Source: 'src/adapter.rs', lines 289:0-301:1
     Visibility: public -/
 def adapter.keygen_seeds
-  (N : Std.Usize) (p : params.Params) (sk_seed : Slice Std.U8)
-  (sk_prf : Slice Std.U8) (pk_seed : Slice Std.U8) (sk : Slice Std.U8)
-  (pk : Slice Std.U8) :
+  {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
+  params.ValidSecurityParam (params.SecurityParam N)) (p : params.Params)
+  (sk_seed : Slice Std.U8) (sk_prf : Slice Std.U8) (pk_seed : Slice Std.U8)
+  (sk : Slice Std.U8) (pk : Slice Std.U8) :
   Result (Bool × (Slice Std.U8) × (Slice Std.U8))
   := do
   adapter.keygen_seeds_with (family.Sha2.Insts.SlhdsaFamilySlhInternalOps N) p
     sk_seed sk_prf pk_seed sk pk
 
 /-- [slhdsa::adapter::verify]:
-    Source: 'src/adapter.rs', lines 292:0-294:1
+    Source: 'src/adapter.rs', lines 306:0-311:1
     Visibility: public -/
 def adapter.verify
-  (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
-  (ctx : Slice Std.U8) (pk : Slice Std.U8) :
+  {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
+  params.ValidSecurityParam (params.SecurityParam N)) (p : params.Params)
+  (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
+  (pk : Slice Std.U8) :
   Result Bool
   := do
   adapter.verify_with (family.Sha2.Insts.SlhdsaFamilySlhPublicOps N) p m sig
@@ -5176,10 +5202,12 @@ def encoding.secret_key_from
     ok (true, sk1)
 
 /-- [slhdsa::api::public_key]:
-    Source: 'src/api.rs', lines 38:0-40:1
+    Source: 'src/api.rs', lines 41:0-46:1
     Visibility: public -/
 def api.public_key
-  (N : Std.Usize) (sk : Slice Std.U8) (pk : Slice Std.U8) :
+  {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
+  params.ValidSecurityParam (params.SecurityParam N)) (sk : Slice Std.U8)
+  (pk : Slice Std.U8) :
   Result (Slice Std.U8)
   := do
   let i ← 2#usize * N
@@ -5191,11 +5219,12 @@ def api.public_key
   core.slice.Slice.copy_from_slice core.marker.CopyU8 pk s
 
 /-- [slhdsa::adapter::signing_key_from]:
-    Source: 'src/adapter.rs', lines 303:0-309:1
+    Source: 'src/adapter.rs', lines 320:0-329:1
     Visibility: public -/
 def adapter.signing_key_from
-  (N : Std.Usize) (bytes : Slice Std.U8) (sk : Slice Std.U8)
-  (pk : Slice Std.U8) :
+  {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
+  params.ValidSecurityParam (params.SecurityParam N)) (bytes : Slice Std.U8)
+  (sk : Slice Std.U8) (pk : Slice Std.U8) :
   Result (Bool × (Slice Std.U8) × (Slice Std.U8))
   := do
   let i := Slice.len sk
@@ -5210,16 +5239,19 @@ def adapter.signing_key_from
     else
       let (b, sk1) ← encoding.secret_key_from bytes sk
       if b
-      then let pk1 ← api.public_key N sk1 pk
-           ok (true, sk1, pk1)
+      then
+        let pk1 ←
+          api.public_key paramsValidSecurityParamSecurityParamInst sk1 pk
+        ok (true, sk1, pk1)
       else ok (false, sk1, pk)
 
 /-- [slhdsa::adapter::signing_key_from_checked]:
-    Source: 'src/adapter.rs', lines 322:0-324:1
+    Source: 'src/adapter.rs', lines 342:0-347:1
     Visibility: public -/
 def adapter.signing_key_from_checked
-  (N : Std.Usize) (p : params.Params) (bytes : Slice Std.U8)
-  (sk : Slice Std.U8) (pk : Slice Std.U8) :
+  {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
+  params.ValidSecurityParam (params.SecurityParam N)) (p : params.Params)
+  (bytes : Slice Std.U8) (sk : Slice Std.U8) (pk : Slice Std.U8) :
   Result (Bool × (Slice Std.U8) × (Slice Std.U8))
   := do
   adapter.signing_key_from_checked_with
@@ -5241,7 +5273,7 @@ def encoding.public_key_from
     ok (true, pk1)
 
 /-- [slhdsa::adapter::public_key_from]:
-    Source: 'src/adapter.rs', lines 329:0-331:1
+    Source: 'src/adapter.rs', lines 352:0-354:1
     Visibility: public -/
 def adapter.public_key_from
   (bytes : Slice Std.U8) (pk : Slice Std.U8) :
@@ -5256,10 +5288,10 @@ def encoding.signature_len_ok
   (p : params.Params) (bytes : Slice Std.U8) : Result Bool := do
   let i := Slice.len bytes
   let i1 ← params.Params.sig_bytes p
-  ok (i = i1)
+  ok (decide (i = i1))
 
 /-- [slhdsa::adapter::signature_from]:
-    Source: 'src/adapter.rs', lines 336:0-342:1
+    Source: 'src/adapter.rs', lines 359:0-365:1
     Visibility: public -/
 def adapter.signature_from
   (p : params.Params) (bytes : Slice Std.U8) (sig : Slice Std.U8) :
@@ -5308,7 +5340,7 @@ def encoding.der_encode
   ok (get_mut_back1 o4)
 
 /-- [slhdsa::adapter::der_encode_into]:
-    Source: 'src/adapter.rs', lines 348:0-354:1
+    Source: 'src/adapter.rs', lines 371:0-377:1
     Visibility: public -/
 def adapter.der_encode_into
   («prefix» : Slice Std.U8) (key : Slice Std.U8) (out : Slice Std.U8) :
@@ -5324,7 +5356,7 @@ def adapter.der_encode_into
        ok (true, out1)
 
 /-- [slhdsa::adapter::bytes_equal]:
-    Source: 'src/adapter.rs', lines 360:0-362:1
+    Source: 'src/adapter.rs', lines 383:0-385:1
     Visibility: public -/
 def adapter.bytes_equal
   (a : Slice Std.U8) (b : Slice Std.U8) : Result Bool := do
@@ -5398,11 +5430,12 @@ def address.Adrs.full
       ])
 
 /-- [slhdsa::api::keygen]:
-    Source: 'src/api.rs', lines 24:0-29:1
+    Source: 'src/api.rs', lines 24:0-32:1
     Visibility: public -/
 def api.keygen
-  (N : Std.Usize) (p : params.Params) (seeds : Slice Std.U8)
-  (sk : Slice Std.U8) (pk : Slice Std.U8) :
+  {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
+  params.ValidSecurityParam (params.SecurityParam N)) (p : params.Params)
+  (seeds : Slice Std.U8) (sk : Slice Std.U8) (pk : Slice Std.U8) :
   Result ((Slice Std.U8) × (Slice Std.U8))
   := do
   let sk_seed ← util.block N seeds 0#usize
@@ -5439,32 +5472,37 @@ def slh.slh_sign
     addrnd
 
 /-- [slhdsa::api::sign]:
-    Source: 'src/api.rs', lines 45:0-47:1
+    Source: 'src/api.rs', lines 51:0-56:1
     Visibility: public -/
 def api.sign
-  {N : Std.Usize} (p : params.Params) (m : Slice Std.U8) (ctx : Slice Std.U8)
-  (sk : Slice Std.U8) (addrnd : Array Std.U8 N) :
+  {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
+  params.ValidSecurityParam (params.SecurityParam N)) (p : params.Params)
+  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Slice Std.U8)
+  (addrnd : Array Std.U8 N) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
   slh.slh_sign p m ctx sk addrnd
 
 /-- [slhdsa::api::sign_deterministic]:
-    Source: 'src/api.rs', lines 52:0-55:1
+    Source: 'src/api.rs', lines 61:0-67:1
     Visibility: public -/
 def api.sign_deterministic
-  (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (ctx : Slice Std.U8)
-  (sk : Slice Std.U8) :
+  {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
+  params.ValidSecurityParam (params.SecurityParam N)) (p : params.Params)
+  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Slice Std.U8) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
   let pk_seed ← util.block N sk 2#usize
   slh.slh_sign p m ctx sk pk_seed
 
 /-- [slhdsa::api::verify]:
-    Source: 'src/api.rs', lines 59:0-61:1
+    Source: 'src/api.rs', lines 71:0-76:1
     Visibility: public -/
 def api.verify
-  (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
-  (ctx : Slice Std.U8) (pk : Slice Std.U8) :
+  {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
+  params.ValidSecurityParam (params.SecurityParam N)) (p : params.Params)
+  (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
+  (pk : Slice Std.U8) :
   Result Bool
   := do
   slh.slh_verify N p m sig ctx pk
@@ -7052,18 +7090,63 @@ def hash.Seed.Insts.CoreMarkerCopy (N : Std.Usize) : core.marker.Copy
   cloneInst := hash.Seed.Insts.CoreCloneClone N
 }
 
+/-- Trait implementation: [slhdsa::params::{impl slhdsa::params::sealed::Sealed for slhdsa::params::SecurityParam<16usize>}]
+    Source: 'src/params.rs', lines 47:0-47:44 -/
+@[reducible]
+def params.SecurityParam16.Insts.SlhdsaParamsSealedSealed :
+  params.sealed.Sealed (params.SecurityParam 16#usize) := {
+}
+
+/-- Trait implementation: [slhdsa::params::{impl slhdsa::params::sealed::Sealed for slhdsa::params::SecurityParam<24usize>}]
+    Source: 'src/params.rs', lines 48:0-48:44 -/
+@[reducible]
+def params.SecurityParam24.Insts.SlhdsaParamsSealedSealed :
+  params.sealed.Sealed (params.SecurityParam 24#usize) := {
+}
+
+/-- Trait implementation: [slhdsa::params::{impl slhdsa::params::sealed::Sealed for slhdsa::params::SecurityParam<32usize>}]
+    Source: 'src/params.rs', lines 49:0-49:44 -/
+@[reducible]
+def params.SecurityParam32.Insts.SlhdsaParamsSealedSealed :
+  params.sealed.Sealed (params.SecurityParam 32#usize) := {
+}
+
+/-- Trait implementation: [slhdsa::params::{impl slhdsa::params::ValidSecurityParam for slhdsa::params::SecurityParam<16usize>}]
+    Source: 'src/params.rs', lines 50:0-50:48 -/
+@[reducible]
+def params.SecurityParam16.Insts.SlhdsaParamsValidSecurityParam :
+  params.ValidSecurityParam (params.SecurityParam 16#usize) := {
+  sealedSealedInst := params.SecurityParam16.Insts.SlhdsaParamsSealedSealed
+}
+
+/-- Trait implementation: [slhdsa::params::{impl slhdsa::params::ValidSecurityParam for slhdsa::params::SecurityParam<24usize>}]
+    Source: 'src/params.rs', lines 51:0-51:48 -/
+@[reducible]
+def params.SecurityParam24.Insts.SlhdsaParamsValidSecurityParam :
+  params.ValidSecurityParam (params.SecurityParam 24#usize) := {
+  sealedSealedInst := params.SecurityParam24.Insts.SlhdsaParamsSealedSealed
+}
+
+/-- Trait implementation: [slhdsa::params::{impl slhdsa::params::ValidSecurityParam for slhdsa::params::SecurityParam<32usize>}]
+    Source: 'src/params.rs', lines 52:0-52:48 -/
+@[reducible]
+def params.SecurityParam32.Insts.SlhdsaParamsValidSecurityParam :
+  params.ValidSecurityParam (params.SecurityParam 32#usize) := {
+  sealedSealedInst := params.SecurityParam32.Insts.SlhdsaParamsSealedSealed
+}
+
 /-- [slhdsa::params::LEN_MAX]
-    Source: 'src/params.rs', lines 16:0-16:30
+    Source: 'src/params.rs', lines 91:0-91:30
     Visibility: public -/
 @[global_simps, irreducible] def params.LEN_MAX : Std.Usize := 67#usize
 
 /-- [slhdsa::params::K_MAX]
-    Source: 'src/params.rs', lines 19:0-19:28
+    Source: 'src/params.rs', lines 94:0-94:28
     Visibility: public -/
 @[global_simps, irreducible] def params.K_MAX : Std.Usize := 35#usize
 
 /-- [slhdsa::params::SHA2_128S]
-    Source: 'src/params.rs', lines 43:0-43:88
+    Source: 'src/params.rs', lines 118:0-118:88
     Visibility: public -/
 @[global_simps, irreducible]
 def params.SHA2_128S : params.Params :=
@@ -7078,7 +7161,7 @@ def params.SHA2_128S : params.Params :=
   }
 
 /-- [slhdsa::params::SHA2_128F]
-    Source: 'src/params.rs', lines 44:0-44:88
+    Source: 'src/params.rs', lines 119:0-119:88
     Visibility: public -/
 @[global_simps, irreducible]
 def params.SHA2_128F : params.Params :=
@@ -7093,7 +7176,7 @@ def params.SHA2_128F : params.Params :=
   }
 
 /-- [slhdsa::params::SHA2_192S]
-    Source: 'src/params.rs', lines 45:0-45:88
+    Source: 'src/params.rs', lines 120:0-120:88
     Visibility: public -/
 @[global_simps, irreducible]
 def params.SHA2_192S : params.Params :=
@@ -7108,7 +7191,7 @@ def params.SHA2_192S : params.Params :=
   }
 
 /-- [slhdsa::params::SHA2_192F]
-    Source: 'src/params.rs', lines 46:0-46:88
+    Source: 'src/params.rs', lines 121:0-121:88
     Visibility: public -/
 @[global_simps, irreducible]
 def params.SHA2_192F : params.Params :=
@@ -7123,7 +7206,7 @@ def params.SHA2_192F : params.Params :=
   }
 
 /-- [slhdsa::params::SHA2_256S]
-    Source: 'src/params.rs', lines 47:0-47:88
+    Source: 'src/params.rs', lines 122:0-122:88
     Visibility: public -/
 @[global_simps, irreducible]
 def params.SHA2_256S : params.Params :=
@@ -7138,7 +7221,7 @@ def params.SHA2_256S : params.Params :=
   }
 
 /-- [slhdsa::params::SHA2_256F]
-    Source: 'src/params.rs', lines 48:0-48:88
+    Source: 'src/params.rs', lines 123:0-123:88
     Visibility: public -/
 @[global_simps, irreducible]
 def params.SHA2_256F : params.Params :=
@@ -7152,14 +7235,259 @@ def params.SHA2_256F : params.Params :=
     m := 49#usize
   }
 
+/-- [slhdsa::params::{slhdsa::params::Params}::n]:
+    Source: 'src/params.rs', lines 128:4-130:5
+    Visibility: public -/
+def params.Params.impl.n (self : params.Params) : Result Std.Usize := do
+  ok self.n
+
+/-- [slhdsa::params::{slhdsa::params::Params}::h]:
+    Source: 'src/params.rs', lines 134:4-136:5
+    Visibility: public -/
+def params.Params.impl.h (self : params.Params) : Result Std.U32 := do
+  ok self.h
+
+/-- [slhdsa::params::{slhdsa::params::Params}::d]:
+    Source: 'src/params.rs', lines 140:4-142:5
+    Visibility: public -/
+def params.Params.impl.d (self : params.Params) : Result Std.U32 := do
+  ok self.d
+
+/-- [slhdsa::params::{slhdsa::params::Params}::hp]:
+    Source: 'src/params.rs', lines 146:4-148:5
+    Visibility: public -/
+def params.Params.impl.hp (self : params.Params) : Result Std.U32 := do
+  ok self.hp
+
+/-- [slhdsa::params::{slhdsa::params::Params}::a]:
+    Source: 'src/params.rs', lines 152:4-154:5
+    Visibility: public -/
+def params.Params.impl.a (self : params.Params) : Result Std.U32 := do
+  ok self.a
+
+/-- [slhdsa::params::{slhdsa::params::Params}::k]:
+    Source: 'src/params.rs', lines 158:4-160:5
+    Visibility: public -/
+def params.Params.impl.k (self : params.Params) : Result Std.U32 := do
+  ok self.k
+
+/-- [slhdsa::params::{slhdsa::params::Params}::m]:
+    Source: 'src/params.rs', lines 164:4-166:5
+    Visibility: public -/
+def params.Params.impl.m (self : params.Params) : Result Std.Usize := do
+  ok self.m
+
+/-- [slhdsa::params::{slhdsa::params::Params}::pk_bytes]:
+    Source: 'src/params.rs', lines 170:4-172:5
+    Visibility: public -/
+def params.Params.pk_bytes (self : params.Params) : Result Std.Usize := do
+  2#usize * self.n
+
+/-- [slhdsa::params::{slhdsa::params::Params}::sk_bytes]:
+    Source: 'src/params.rs', lines 176:4-178:5
+    Visibility: public -/
+def params.Params.sk_bytes (self : params.Params) : Result Std.Usize := do
+  4#usize * self.n
+
+/-- [slhdsa::params::{slhdsa::params::Params}::seed_bytes]:
+    Source: 'src/params.rs', lines 182:4-184:5
+    Visibility: public -/
+def params.Params.seed_bytes (self : params.Params) : Result Std.Usize := do
+  3#usize * self.n
+
 /-- [slhdsa::params::{slhdsa::params::Params}::len1]:
-    Source: 'src/params.rs', lines 53:4-55:5
+    Source: 'src/params.rs', lines 188:4-190:5
     Visibility: public -/
 def params.Params.len1 (self : params.Params) : Result Std.Usize := do
   2#usize * self.n
 
+/-- Trait implementation: [slhdsa::sets::sha2_128s::{impl slhdsa::params::sealed::Sealed for slhdsa::sets::sha2_128s::Set}]
+    Source: 'src/sets.rs', lines 128:12-128:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119 -/
+@[reducible]
+def sets.sha2_128s.Set.Insts.SlhdsaParamsSealedSealed : params.sealed.Sealed
+  sets.sha2_128s.Set := {
+}
+
+/-- [slhdsa::sets::sha2_128s::encoding::SPKI_PREFIX]
+    Source: 'src/sets.rs', lines 193:16-193:79; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128s.encoding.SPKI_PREFIX : Array Std.U8 18#usize :=
+  Array.make 18#usize [
+    48#u8, 48#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
+    3#u8, 4#u8, 3#u8, 20#u8, 3#u8, 33#u8, 0#u8
+    ]
+
+/-- [slhdsa::sets::sha2_128s::params::N]
+    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128s.params.N : Std.Usize := 16#usize
+
+/-- [slhdsa::sets::sha2_128s::params::PK_BYTES]
+    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128s.params.PK_BYTES : Result Std.Usize :=
+  2#usize * sets.sha2_128s.params.N
+
+/-- [slhdsa::sets::sha2_128s::params::SPKI_BYTES]
+    Source: 'src/sets.rs', lines 70:16-70:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128s.params.SPKI_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.sha2_128s.encoding.SPKI_PREFIX)
+  let i := Slice.len s
+  let i1 ← sets.sha2_128s.params.PK_BYTES
+  i + i1
+
+/-- [slhdsa::sets::sha2_128s::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::sha2_128s::Set}::SPKI_BYTES]
+    Source: 'src/sets.rs', lines 138:16-138:61; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_128s.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.SPKI_BYTES
+  : Result Std.Usize :=
+  sets.sha2_128s.params.SPKI_BYTES
+
+/-- [slhdsa::sets::sha2_128s::encoding::PKCS8_PREFIX]
+    Source: 'src/sets.rs', lines 191:16-191:78; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128s.encoding.PKCS8_PREFIX : Array Std.U8 20#usize :=
+  Array.make 20#usize [
+    48#u8, 82#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8,
+    72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 20#u8, 4#u8, 64#u8
+    ]
+
+/-- [slhdsa::sets::sha2_128s::params::SK_BYTES]
+    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128s.params.SK_BYTES : Result Std.Usize :=
+  4#usize * sets.sha2_128s.params.N
+
+/-- [slhdsa::sets::sha2_128s::params::PKCS8_BYTES]
+    Source: 'src/sets.rs', lines 69:16-69:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128s.params.PKCS8_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.sha2_128s.encoding.PKCS8_PREFIX)
+  let i := Slice.len s
+  let i1 ← sets.sha2_128s.params.SK_BYTES
+  i + i1
+
+/-- [slhdsa::sets::sha2_128s::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::sha2_128s::Set}::PKCS8_BYTES]
+    Source: 'src/sets.rs', lines 137:16-137:63; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_128s.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.PKCS8_BYTES
+  : Result Std.Usize :=
+  sets.sha2_128s.params.PKCS8_BYTES
+
+/-- [slhdsa::sets::sha2_128s::params::PARAMS]
+    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128s.params.PARAMS : params.Params := params.SHA2_128S
+
+/-- [slhdsa::sets::sha2_128s::params::SIG_BYTES]
+    Source: 'src/sets.rs', lines 66:16-66:64; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128s.params.SIG_BYTES : Result Std.Usize :=
+  params.Params.sig_bytes sets.sha2_128s.params.PARAMS
+
+/-- [slhdsa::sets::sha2_128s::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::sha2_128s::Set}::SIG_BYTES]
+    Source: 'src/sets.rs', lines 136:16-136:59; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_128s.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.SIG_BYTES
+  : Result Std.Usize :=
+  sets.sha2_128s.params.SIG_BYTES
+
+/-- [slhdsa::sets::sha2_128s::params::SEED_BYTES]
+    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128s.params.SEED_BYTES : Result Std.Usize :=
+  3#usize * sets.sha2_128s.params.N
+
+/-- [slhdsa::sets::sha2_128s::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::sha2_128s::Set}::SEED_BYTES]
+    Source: 'src/sets.rs', lines 135:16-135:53; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_128s.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.SEED_BYTES
+  : Result Std.Usize :=
+  sets.sha2_128s.params.SEED_BYTES
+
+/-- [slhdsa::sets::sha2_128s::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::sha2_128s::Set}::SK_BYTES]
+    Source: 'src/sets.rs', lines 134:16-134:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_128s.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.SK_BYTES
+  : Result Std.Usize :=
+  sets.sha2_128s.params.SK_BYTES
+
+/-- [slhdsa::sets::sha2_128s::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::sha2_128s::Set}::PK_BYTES]
+    Source: 'src/sets.rs', lines 133:16-133:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_128s.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.PK_BYTES
+  : Result Std.Usize :=
+  sets.sha2_128s.params.PK_BYTES
+
+/-- [slhdsa::sets::sha2_128s::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::sha2_128s::Set}::N]
+    Source: 'src/sets.rs', lines 132:16-132:35; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_128s.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.N
+  : Std.Usize :=
+  sets.sha2_128s.params.N
+
+/-- [slhdsa::sets::sha2_128s::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::sha2_128s::Set}::PARAMS]
+    Source: 'src/sets.rs', lines 131:16-131:61; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_128s.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.PARAMS
+  : params.Params :=
+  sets.sha2_128s.params.PARAMS
+
+/-- Trait implementation: [slhdsa::sets::sha2_128s::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::sha2_128s::Set}]
+    Source: 'src/sets.rs', lines 130:12-143:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119 -/
+@[reducible]
+def
+  sets.sha2_128s.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816
+  : params.ParameterSet sets.sha2_128s.Set (Array Std.U8 64#usize) (Array
+  Std.U8 32#usize) (Array Std.U8 48#usize) (Array Std.U8 16#usize) := {
+  PARAMS := ok
+    sets.sha2_128s.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.PARAMS
+  N := ok
+    sets.sha2_128s.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.N
+  PK_BYTES :=
+    sets.sha2_128s.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.PK_BYTES
+  SK_BYTES :=
+    sets.sha2_128s.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.SK_BYTES
+  SEED_BYTES :=
+    sets.sha2_128s.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.SEED_BYTES
+  SIG_BYTES :=
+    sets.sha2_128s.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.SIG_BYTES
+  PKCS8_BYTES :=
+    sets.sha2_128s.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.PKCS8_BYTES
+  SPKI_BYTES :=
+    sets.sha2_128s.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.SPKI_BYTES
+  sealedSealedInst := sets.sha2_128s.Set.Insts.SlhdsaParamsSealedSealed
+}
+
 /-- [slhdsa::sets::sha2_128s::{impl core::ops::drop::Drop for slhdsa::sets::sha2_128s::SigningKey}::drop]:
-    Source: 'src/sets.rs', lines 258:16-260:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Source: 'src/sets.rs', lines 284:16-286:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
 def sets.sha2_128s.SigningKey.Insts.CoreOpsDropDrop.drop
   (self : sets.sha2_128s.SigningKey) : Result sets.sha2_128s.SigningKey := do
@@ -7169,7 +7497,7 @@ def sets.sha2_128s.SigningKey.Insts.CoreOpsDropDrop.drop
   ok { bytes := a }
 
 /-- Trait implementation: [slhdsa::sets::sha2_128s::{impl core::ops::drop::Drop for slhdsa::sets::sha2_128s::SigningKey}]
-    Source: 'src/sets.rs', lines 257:12-261:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119 -/
+    Source: 'src/sets.rs', lines 283:12-287:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119 -/
 @[reducible]
 def sets.sha2_128s.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
   sets.sha2_128s.SigningKey := {
@@ -7177,20 +7505,14 @@ def sets.sha2_128s.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
 }
 
 /-- Trait implementation: [slhdsa::sets::sha2_128s::{impl zeroize::ZeroizeOnDrop for slhdsa::sets::sha2_128s::SigningKey}]
-    Source: 'src/sets.rs', lines 263:12-263:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119 -/
+    Source: 'src/sets.rs', lines 289:12-289:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119 -/
 @[reducible]
 def sets.sha2_128s.SigningKey.Insts.ZeroizeZeroizeOnDrop :
   zeroize.ZeroizeOnDrop sets.sha2_128s.SigningKey := {
 }
 
-/-- [slhdsa::sets::sha2_128s::params::PARAMS]
-    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_128s.params.PARAMS : params.Params := params.SHA2_128S
-
 /-- [slhdsa::sets::sha2_128s::slh_keygen_internal]:
-    Source: 'src/sets.rs', lines 82:12-91:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Source: 'src/sets.rs', lines 80:12-89:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
 def sets.sha2_128s.slh_keygen_internal
   (sk_seed : Array Std.U8 16#usize) (sk_prf : Array Std.U8 16#usize)
@@ -7209,7 +7531,7 @@ def sets.sha2_128s.slh_keygen_internal
   ok (sk1, pk1)
 
 /-- [slhdsa::sets::sha2_128s::slh_sign_internal]:
-    Source: 'src/sets.rs', lines 102:12-104:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Source: 'src/sets.rs', lines 100:12-102:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
 def sets.sha2_128s.slh_sign_internal
   (m : Slice Std.U8) (sk : Array Std.U8 64#usize)
@@ -7220,7 +7542,7 @@ def sets.sha2_128s.slh_sign_internal
   slh.slh_sign_internal sets.sha2_128s.params.PARAMS m s addrnd
 
 /-- [slhdsa::sets::sha2_128s::slh_verify_internal]:
-    Source: 'src/sets.rs', lines 110:12-112:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Source: 'src/sets.rs', lines 108:12-110:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
 def sets.sha2_128s.slh_verify_internal
   (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Array Std.U8 32#usize) :
@@ -7230,7 +7552,7 @@ def sets.sha2_128s.slh_verify_internal
   slh.slh_verify_internal 16#usize sets.sha2_128s.params.PARAMS m sig s
 
 /-- [slhdsa::sets::sha2_128s::slh_sign]:
-    Source: 'src/sets.rs', lines 117:12-119:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Source: 'src/sets.rs', lines 115:12-117:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
 def sets.sha2_128s.slh_sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 64#usize)
@@ -7241,7 +7563,7 @@ def sets.sha2_128s.slh_sign
   slh.slh_sign sets.sha2_128s.params.PARAMS m ctx s addrnd
 
 /-- [slhdsa::sets::sha2_128s::slh_verify]:
-    Source: 'src/sets.rs', lines 123:12-125:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Source: 'src/sets.rs', lines 121:12-123:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
 def sets.sha2_128s.slh_verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -7251,10 +7573,10 @@ def sets.sha2_128s.slh_verify
   let s ← lift (Array.to_slice pk)
   slh.slh_verify 16#usize sets.sha2_128s.params.PARAMS m sig ctx s
 
-/-- [slhdsa::sets::sha2_128s::keygen]:
-    Source: 'src/sets.rs', lines 138:12-140:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+/-- [slhdsa::sets::sha2_128s::api::keygen]:
+    Source: 'src/sets.rs', lines 154:16-156:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
-def sets.sha2_128s.keygen
+nonrec def sets.sha2_128s.api.keygen
   (seeds : Array Std.U8 48#usize) (sk : Array Std.U8 64#usize)
   (pk : Array Std.U8 32#usize) :
   Result ((Array Std.U8 64#usize) × (Array Std.U8 32#usize))
@@ -7262,58 +7584,66 @@ def sets.sha2_128s.keygen
   let s ← lift (Array.to_slice seeds)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
   let (s2, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
-  let (s3, s4) ← api.keygen 16#usize sets.sha2_128s.params.PARAMS s s1 s2
+  let (s3, s4) ←
+    api.keygen params.SecurityParam16.Insts.SlhdsaParamsValidSecurityParam
+      sets.sha2_128s.params.PARAMS s s1 s2
   let sk1 := to_slice_mut_back s3
   let pk1 := to_slice_mut_back1 s4
   ok (sk1, pk1)
 
-/-- [slhdsa::sets::sha2_128s::public_key]:
-    Source: 'src/sets.rs', lines 145:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+/-- [slhdsa::sets::sha2_128s::api::public_key]:
+    Source: 'src/sets.rs', lines 161:16-165:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
-def sets.sha2_128s.public_key
+nonrec def sets.sha2_128s.api.public_key
   (sk : Array Std.U8 64#usize) : Result (Array Std.U8 32#usize) := do
   let pk := Array.repeat 32#usize 0#u8
   let s ← lift (Array.to_slice sk)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let s2 ← api.public_key 16#usize s s1
+  let s2 ←
+    api.public_key params.SecurityParam16.Insts.SlhdsaParamsValidSecurityParam
+      s s1
   ok (to_slice_mut_back s2)
 
-/-- [slhdsa::sets::sha2_128s::sign]:
-    Source: 'src/sets.rs', lines 153:12-155:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+/-- [slhdsa::sets::sha2_128s::api::sign]:
+    Source: 'src/sets.rs', lines 169:16-171:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
-def sets.sha2_128s.sign
+nonrec def sets.sha2_128s.api.sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 64#usize)
   (addrnd : Array Std.U8 16#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
   let s ← lift (Array.to_slice sk)
-  api.sign sets.sha2_128s.params.PARAMS m ctx s addrnd
+  api.sign params.SecurityParam16.Insts.SlhdsaParamsValidSecurityParam
+    sets.sha2_128s.params.PARAMS m ctx s addrnd
 
-/-- [slhdsa::sets::sha2_128s::sign_deterministic]:
-    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+/-- [slhdsa::sets::sha2_128s::api::sign_deterministic]:
+    Source: 'src/sets.rs', lines 175:16-177:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
-def sets.sha2_128s.sign_deterministic
+nonrec def sets.sha2_128s.api.sign_deterministic
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 64#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
   let s ← lift (Array.to_slice sk)
-  api.sign_deterministic 16#usize sets.sha2_128s.params.PARAMS m ctx s
+  api.sign_deterministic
+    params.SecurityParam16.Insts.SlhdsaParamsValidSecurityParam
+    sets.sha2_128s.params.PARAMS m ctx s
 
-/-- [slhdsa::sets::sha2_128s::verify]:
-    Source: 'src/sets.rs', lines 165:12-167:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+/-- [slhdsa::sets::sha2_128s::api::verify]:
+    Source: 'src/sets.rs', lines 181:16-183:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
-def sets.sha2_128s.verify
+nonrec def sets.sha2_128s.api.verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
   (pk : Array Std.U8 32#usize) :
   Result Bool
   := do
   let s ← lift (Array.to_slice pk)
-  api.verify 16#usize sets.sha2_128s.params.PARAMS m sig ctx s
+  api.verify params.SecurityParam16.Insts.SlhdsaParamsValidSecurityParam
+    sets.sha2_128s.params.PARAMS m sig ctx s
 
-/-- [slhdsa::sets::sha2_128s::secret_key_from]:
-    Source: 'src/sets.rs', lines 179:12-186:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+/-- [slhdsa::sets::sha2_128s::encoding::secret_key_from]:
+    Source: 'src/sets.rs', lines 198:16-205:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
-def sets.sha2_128s.secret_key_from
+nonrec def sets.sha2_128s.encoding.secret_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 64#usize)) := do
   let sk := Array.repeat 64#usize 0#u8
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
@@ -7323,10 +7653,10 @@ def sets.sha2_128s.secret_key_from
        ok (some sk1)
   else ok none
 
-/-- [slhdsa::sets::sha2_128s::public_key_from]:
-    Source: 'src/sets.rs', lines 191:12-198:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+/-- [slhdsa::sets::sha2_128s::encoding::public_key_from]:
+    Source: 'src/sets.rs', lines 210:16-217:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
-def sets.sha2_128s.public_key_from
+nonrec def sets.sha2_128s.encoding.public_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 32#usize)) := do
   let pk := Array.repeat 32#usize 0#u8
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
@@ -7336,86 +7666,67 @@ def sets.sha2_128s.public_key_from
        ok (some pk1)
   else ok none
 
-/-- [slhdsa::sets::sha2_128s::signature_len_ok]:
-    Source: 'src/sets.rs', lines 202:12-204:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+/-- [slhdsa::sets::sha2_128s::encoding::signature_len_ok]:
+    Source: 'src/sets.rs', lines 221:16-223:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
-def sets.sha2_128s.signature_len_ok (bytes : Slice Std.U8) : Result Bool := do
+nonrec def sets.sha2_128s.encoding.signature_len_ok
+  (bytes : Slice Std.U8) : Result Bool := do
   encoding.signature_len_ok sets.sha2_128s.params.PARAMS bytes
 
-/-- [slhdsa::sets::sha2_128s::secret_keys_equal]:
-    Source: 'src/sets.rs', lines 208:12-210:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+/-- [slhdsa::sets::sha2_128s::encoding::secret_keys_equal]:
+    Source: 'src/sets.rs', lines 227:16-229:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
-def sets.sha2_128s.secret_keys_equal
+nonrec def sets.sha2_128s.encoding.secret_keys_equal
   (a : Array Std.U8 64#usize) (b : Array Std.U8 64#usize) : Result Bool := do
   let s ← lift (Array.to_slice a)
   let s1 ← lift (Array.to_slice b)
   encoding.secret_keys_equal s s1
 
-/-- [slhdsa::sets::sha2_128s::PKCS8_PREFIX]
-    Source: 'src/sets.rs', lines 170:12-170:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+/-- [slhdsa::sets::sha2_128s::encoding::pkcs8_encode]:
+    Source: 'src/sets.rs', lines 232:16-234:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_128s.PKCS8_PREFIX : Array Std.U8 20#usize :=
-  Array.make 20#usize [
-    48#u8, 82#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8,
-    72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 20#u8, 4#u8, 64#u8
-    ]
-
-/-- [slhdsa::sets::sha2_128s::pkcs8_encode]:
-    Source: 'src/sets.rs', lines 213:12-215:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
-    Visibility: public -/
-def sets.sha2_128s.pkcs8_encode
+def sets.sha2_128s.encoding.pkcs8_encode
   (sk : Array Std.U8 64#usize) (out : Array Std.U8 84#usize) :
   Result (Array Std.U8 84#usize)
   := do
-  let s ← lift (Array.to_slice sets.sha2_128s.PKCS8_PREFIX)
+  let s ← lift (Array.to_slice sets.sha2_128s.encoding.PKCS8_PREFIX)
   let s1 ← lift (Array.to_slice sk)
   let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
   let s3 ← encoding.der_encode s s1 s2
   ok (to_slice_mut_back s3)
 
-/-- [slhdsa::sets::sha2_128s::pkcs8_decode]:
-    Source: 'src/sets.rs', lines 221:12-223:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+/-- [slhdsa::sets::sha2_128s::encoding::pkcs8_decode]:
+    Source: 'src/sets.rs', lines 240:16-242:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
-def sets.sha2_128s.pkcs8_decode
+def sets.sha2_128s.encoding.pkcs8_decode
   (der : Slice Std.U8) (sk : Array Std.U8 64#usize) :
   Result (Bool × (Array Std.U8 64#usize))
   := do
-  let s ← lift (Array.to_slice sets.sha2_128s.PKCS8_PREFIX)
+  let s ← lift (Array.to_slice sets.sha2_128s.encoding.PKCS8_PREFIX)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
   let (b, s2) ← encoding.der_decode s der s1
   let sk1 := to_slice_mut_back s2
   ok (b, sk1)
 
-/-- [slhdsa::sets::sha2_128s::SPKI_PREFIX]
-    Source: 'src/sets.rs', lines 172:12-172:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+/-- [slhdsa::sets::sha2_128s::encoding::spki_encode]:
+    Source: 'src/sets.rs', lines 246:16-250:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_128s.SPKI_PREFIX : Array Std.U8 18#usize :=
-  Array.make 18#usize [
-    48#u8, 48#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
-    3#u8, 4#u8, 3#u8, 20#u8, 3#u8, 33#u8, 0#u8
-    ]
-
-/-- [slhdsa::sets::sha2_128s::spki_encode]:
-    Source: 'src/sets.rs', lines 227:12-231:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
-    Visibility: public -/
-def sets.sha2_128s.spki_encode
+def sets.sha2_128s.encoding.spki_encode
   (pk : Array Std.U8 32#usize) : Result (Array Std.U8 50#usize) := do
   let out := Array.repeat 50#usize 0#u8
-  let s ← lift (Array.to_slice sets.sha2_128s.SPKI_PREFIX)
+  let s ← lift (Array.to_slice sets.sha2_128s.encoding.SPKI_PREFIX)
   let s1 ← lift (Array.to_slice pk)
   let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
   let s3 ← encoding.der_encode s s1 s2
   ok (to_slice_mut_back s3)
 
-/-- [slhdsa::sets::sha2_128s::spki_decode]:
-    Source: 'src/sets.rs', lines 236:12-243:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+/-- [slhdsa::sets::sha2_128s::encoding::spki_decode]:
+    Source: 'src/sets.rs', lines 255:16-262:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
-def sets.sha2_128s.spki_decode
+def sets.sha2_128s.encoding.spki_decode
   (der : Slice Std.U8) : Result (Option (Array Std.U8 32#usize)) := do
   let pk := Array.repeat 32#usize 0#u8
-  let s ← lift (Array.to_slice sets.sha2_128s.SPKI_PREFIX)
+  let s ← lift (Array.to_slice sets.sha2_128s.encoding.SPKI_PREFIX)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
   let (b, s2) ← encoding.der_decode s der s1
   if b
@@ -7424,7 +7735,7 @@ def sets.sha2_128s.spki_decode
   else ok none
 
 /-- [slhdsa::sets::sha2_128s::{slhdsa::sets::sha2_128s::SigningKey}::generate]:
-    Source: 'src/sets.rs', lines 274:16-279:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Source: 'src/sets.rs', lines 300:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
 def sets.sha2_128s.SigningKey.generate
   (seeds : Array Std.U8 48#usize) :
@@ -7432,11 +7743,11 @@ def sets.sha2_128s.SigningKey.generate
   := do
   let a := Array.repeat 64#usize 0#u8
   let pk := Array.repeat 32#usize 0#u8
-  let (a1, pk1) ← sets.sha2_128s.keygen seeds a pk
+  let (a1, pk1) ← sets.sha2_128s.api.keygen seeds a pk
   ok ({ bytes := a1 }, { bytes := pk1 })
 
 /-- [slhdsa::sets::sha2_128s::{slhdsa::sets::sha2_128s::SigningKey}::from_bytes]:
-    Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Source: 'src/sets.rs', lines 311:16-319:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
 def sets.sha2_128s.SigningKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.sha2_128s.SigningKey) := do
@@ -7445,151 +7756,271 @@ def sets.sha2_128s.SigningKey.from_bytes
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
   let (s1, _) ← lift (Array.to_slice_mut pk)
   let (b, s2, _) ←
-    adapter.signing_key_from_checked 16#usize sets.sha2_128s.params.PARAMS
-      bytes s s1
+    adapter.signing_key_from_checked
+      params.SecurityParam16.Insts.SlhdsaParamsValidSecurityParam
+      sets.sha2_128s.params.PARAMS bytes s s1
   if b
   then let a1 := to_slice_mut_back s2
        ok (some { bytes := a1 })
   else ok none
 
 /-- [slhdsa::sets::sha2_128s::{slhdsa::sets::sha2_128s::SigningKey}::as_bytes]:
-    Source: 'src/sets.rs', lines 297:16-299:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
 def sets.sha2_128s.SigningKey.as_bytes
   (self : sets.sha2_128s.SigningKey) : Result (Array Std.U8 64#usize) := do
   ok self.bytes
 
 /-- [slhdsa::sets::sha2_128s::{slhdsa::sets::sha2_128s::SigningKey}::verifying_key]:
-    Source: 'src/sets.rs', lines 303:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Source: 'src/sets.rs', lines 329:16-331:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
 def sets.sha2_128s.SigningKey.verifying_key
   (self : sets.sha2_128s.SigningKey) : Result sets.sha2_128s.VerifyingKey := do
-  let a ← sets.sha2_128s.public_key self.bytes
+  let a ← sets.sha2_128s.api.public_key self.bytes
   ok { bytes := a }
 
 /-- [slhdsa::sets::sha2_128s::{slhdsa::sets::sha2_128s::SigningKey}::ct_eq]:
-    Source: 'src/sets.rs', lines 309:16-311:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Source: 'src/sets.rs', lines 335:16-337:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
 def sets.sha2_128s.SigningKey.ct_eq
   (self : sets.sha2_128s.SigningKey) (other : sets.sha2_128s.SigningKey) :
   Result Bool
   := do
-  sets.sha2_128s.secret_keys_equal self.bytes other.bytes
+  sets.sha2_128s.encoding.secret_keys_equal self.bytes other.bytes
 
 /-- [slhdsa::sets::sha2_128s::{slhdsa::sets::sha2_128s::SigningKey}::sign]:
-    Source: 'src/sets.rs', lines 316:16-318:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Source: 'src/sets.rs', lines 342:16-344:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
 def sets.sha2_128s.SigningKey.sign
   (self : sets.sha2_128s.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8)
   (addrnd : Array Std.U8 16#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
-  sets.sha2_128s.sign m ctx self.bytes addrnd
+  sets.sha2_128s.api.sign m ctx self.bytes addrnd
 
 /-- [slhdsa::sets::sha2_128s::{slhdsa::sets::sha2_128s::SigningKey}::sign_deterministic]:
-    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Source: 'src/sets.rs', lines 349:16-351:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
 def sets.sha2_128s.SigningKey.sign_deterministic
   (self : sets.sha2_128s.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
-  sets.sha2_128s.sign_deterministic m ctx self.bytes
+  sets.sha2_128s.api.sign_deterministic m ctx self.bytes
 
 /-- [slhdsa::sets::sha2_128s::{slhdsa::sets::sha2_128s::VerifyingKey}::from_bytes]:
-    Source: 'src/sets.rs', lines 331:16-336:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Source: 'src/sets.rs', lines 357:16-362:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
 def sets.sha2_128s.VerifyingKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.sha2_128s.VerifyingKey) := do
-  let o ← sets.sha2_128s.public_key_from bytes
+  let o ← sets.sha2_128s.encoding.public_key_from bytes
   match o with
   | none => ok none
   | some pk => ok (some { bytes := pk })
 
 /-- [slhdsa::sets::sha2_128s::{slhdsa::sets::sha2_128s::VerifyingKey}::as_bytes]:
-    Source: 'src/sets.rs', lines 340:16-342:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Source: 'src/sets.rs', lines 366:16-368:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
 def sets.sha2_128s.VerifyingKey.as_bytes
   (self : sets.sha2_128s.VerifyingKey) : Result (Array Std.U8 32#usize) := do
   ok self.bytes
 
 /-- [slhdsa::sets::sha2_128s::{slhdsa::sets::sha2_128s::VerifyingKey}::verify]:
-    Source: 'src/sets.rs', lines 347:16-349:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+    Source: 'src/sets.rs', lines 373:16-375:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
     Visibility: public -/
 def sets.sha2_128s.VerifyingKey.verify
   (self : sets.sha2_128s.VerifyingKey) (m : Slice Std.U8) (sig : Slice Std.U8)
   (ctx : Slice Std.U8) :
   Result Bool
   := do
-  sets.sha2_128s.verify m sig ctx self.bytes
+  sets.sha2_128s.api.verify m sig ctx self.bytes
 
-/-- [slhdsa::sets::sha2_128s::params::N]
-    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+/-- Trait implementation: [slhdsa::sets::sha2_128f::{impl slhdsa::params::sealed::Sealed for slhdsa::sets::sha2_128f::Set}]
+    Source: 'src/sets.rs', lines 128:12-128:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119 -/
+@[reducible]
+def sets.sha2_128f.Set.Insts.SlhdsaParamsSealedSealed : params.sealed.Sealed
+  sets.sha2_128f.Set := {
+}
+
+/-- [slhdsa::sets::sha2_128f::encoding::SPKI_PREFIX]
+    Source: 'src/sets.rs', lines 193:16-193:79; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.sha2_128s.params.N : Std.Usize := 16#usize
+def sets.sha2_128f.encoding.SPKI_PREFIX : Array Std.U8 18#usize :=
+  Array.make 18#usize [
+    48#u8, 48#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
+    3#u8, 4#u8, 3#u8, 21#u8, 3#u8, 33#u8, 0#u8
+    ]
 
-/-- [slhdsa::sets::sha2_128s::params::SK_BYTES]
-    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+/-- [slhdsa::sets::sha2_128f::params::N]
+    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.sha2_128s.params.SK_BYTES : Result Std.Usize :=
-  4#usize * sets.sha2_128s.params.N
+def sets.sha2_128f.params.N : Std.Usize := 16#usize
 
-/-- [slhdsa::sets::sha2_128s::params::PK_BYTES]
-    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+/-- [slhdsa::sets::sha2_128f::params::PK_BYTES]
+    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.sha2_128s.params.PK_BYTES : Result Std.Usize :=
-  2#usize * sets.sha2_128s.params.N
+def sets.sha2_128f.params.PK_BYTES : Result Std.Usize :=
+  2#usize * sets.sha2_128f.params.N
 
-/-- [slhdsa::sets::sha2_128s::params::SEED_BYTES]
-    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+/-- [slhdsa::sets::sha2_128f::params::SPKI_BYTES]
+    Source: 'src/sets.rs', lines 70:16-70:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.sha2_128s.params.SEED_BYTES : Result Std.Usize :=
-  3#usize * sets.sha2_128s.params.N
-
-/-- [slhdsa::sets::sha2_128s::params::SIG_BYTES]
-    Source: 'src/sets.rs', lines 66:16-68:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_128s.params.SIG_BYTES : Result Std.Usize := do
-  let i ← 1#u32 + sets.sha2_128s.params.PARAMS.a
-  let i1 ← sets.sha2_128s.params.PARAMS.k * i
-  let i2 ← lift (UScalar.cast .Usize i1)
-  let i3 ← i2 * sets.sha2_128s.params.PARAMS.n
-  let i4 ← sets.sha2_128s.params.PARAMS.n + i3
-  let i5 ← lift (UScalar.cast .Usize sets.sha2_128s.params.PARAMS.d)
-  let i6 ← 2#usize * sets.sha2_128s.params.PARAMS.n
-  let i7 ← i6 + params.LEN2
-  let i8 ← lift (UScalar.cast .Usize sets.sha2_128s.params.PARAMS.hp)
-  let i9 ← i7 + i8
-  let i10 ← i5 * i9
-  let i11 ← i10 * sets.sha2_128s.params.PARAMS.n
-  i4 + i11
-
-/-- [slhdsa::sets::sha2_128s::params::PKCS8_BYTES]
-    Source: 'src/sets.rs', lines 71:16-71:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_128s.params.PKCS8_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.sha2_128s.PKCS8_PREFIX)
+def sets.sha2_128f.params.SPKI_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.sha2_128f.encoding.SPKI_PREFIX)
   let i := Slice.len s
-  let i1 ← sets.sha2_128s.params.SK_BYTES
+  let i1 ← sets.sha2_128f.params.PK_BYTES
   i + i1
 
-/-- [slhdsa::sets::sha2_128s::params::SPKI_BYTES]
-    Source: 'src/sets.rs', lines 72:16-72:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 368:0-370:119
+/-- [slhdsa::sets::sha2_128f::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::sha2_128f::Set}::SPKI_BYTES]
+    Source: 'src/sets.rs', lines 138:16-138:61; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.sha2_128s.params.SPKI_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.sha2_128s.SPKI_PREFIX)
+def
+  sets.sha2_128f.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.SPKI_BYTES
+  : Result Std.Usize :=
+  sets.sha2_128f.params.SPKI_BYTES
+
+/-- [slhdsa::sets::sha2_128f::encoding::PKCS8_PREFIX]
+    Source: 'src/sets.rs', lines 191:16-191:78; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128f.encoding.PKCS8_PREFIX : Array Std.U8 20#usize :=
+  Array.make 20#usize [
+    48#u8, 82#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8,
+    72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 21#u8, 4#u8, 64#u8
+    ]
+
+/-- [slhdsa::sets::sha2_128f::params::SK_BYTES]
+    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128f.params.SK_BYTES : Result Std.Usize :=
+  4#usize * sets.sha2_128f.params.N
+
+/-- [slhdsa::sets::sha2_128f::params::PKCS8_BYTES]
+    Source: 'src/sets.rs', lines 69:16-69:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128f.params.PKCS8_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.sha2_128f.encoding.PKCS8_PREFIX)
   let i := Slice.len s
-  let i1 ← sets.sha2_128s.params.PK_BYTES
+  let i1 ← sets.sha2_128f.params.SK_BYTES
   i + i1
+
+/-- [slhdsa::sets::sha2_128f::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::sha2_128f::Set}::PKCS8_BYTES]
+    Source: 'src/sets.rs', lines 137:16-137:63; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_128f.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.PKCS8_BYTES
+  : Result Std.Usize :=
+  sets.sha2_128f.params.PKCS8_BYTES
+
+/-- [slhdsa::sets::sha2_128f::params::PARAMS]
+    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128f.params.PARAMS : params.Params := params.SHA2_128F
+
+/-- [slhdsa::sets::sha2_128f::params::SIG_BYTES]
+    Source: 'src/sets.rs', lines 66:16-66:64; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128f.params.SIG_BYTES : Result Std.Usize :=
+  params.Params.sig_bytes sets.sha2_128f.params.PARAMS
+
+/-- [slhdsa::sets::sha2_128f::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::sha2_128f::Set}::SIG_BYTES]
+    Source: 'src/sets.rs', lines 136:16-136:59; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_128f.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.SIG_BYTES
+  : Result Std.Usize :=
+  sets.sha2_128f.params.SIG_BYTES
+
+/-- [slhdsa::sets::sha2_128f::params::SEED_BYTES]
+    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_128f.params.SEED_BYTES : Result Std.Usize :=
+  3#usize * sets.sha2_128f.params.N
+
+/-- [slhdsa::sets::sha2_128f::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::sha2_128f::Set}::SEED_BYTES]
+    Source: 'src/sets.rs', lines 135:16-135:53; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_128f.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.SEED_BYTES
+  : Result Std.Usize :=
+  sets.sha2_128f.params.SEED_BYTES
+
+/-- [slhdsa::sets::sha2_128f::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::sha2_128f::Set}::SK_BYTES]
+    Source: 'src/sets.rs', lines 134:16-134:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_128f.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.SK_BYTES
+  : Result Std.Usize :=
+  sets.sha2_128f.params.SK_BYTES
+
+/-- [slhdsa::sets::sha2_128f::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::sha2_128f::Set}::PK_BYTES]
+    Source: 'src/sets.rs', lines 133:16-133:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_128f.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.PK_BYTES
+  : Result Std.Usize :=
+  sets.sha2_128f.params.PK_BYTES
+
+/-- [slhdsa::sets::sha2_128f::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::sha2_128f::Set}::N]
+    Source: 'src/sets.rs', lines 132:16-132:35; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_128f.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.N
+  : Std.Usize :=
+  sets.sha2_128f.params.N
+
+/-- [slhdsa::sets::sha2_128f::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::sha2_128f::Set}::PARAMS]
+    Source: 'src/sets.rs', lines 131:16-131:61; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_128f.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.PARAMS
+  : params.Params :=
+  sets.sha2_128f.params.PARAMS
+
+/-- Trait implementation: [slhdsa::sets::sha2_128f::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::sha2_128f::Set}]
+    Source: 'src/sets.rs', lines 130:12-143:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119 -/
+@[reducible]
+def
+  sets.sha2_128f.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816
+  : params.ParameterSet sets.sha2_128f.Set (Array Std.U8 64#usize) (Array
+  Std.U8 32#usize) (Array Std.U8 48#usize) (Array Std.U8 16#usize) := {
+  PARAMS := ok
+    sets.sha2_128f.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.PARAMS
+  N := ok
+    sets.sha2_128f.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.N
+  PK_BYTES :=
+    sets.sha2_128f.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.PK_BYTES
+  SK_BYTES :=
+    sets.sha2_128f.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.SK_BYTES
+  SEED_BYTES :=
+    sets.sha2_128f.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.SEED_BYTES
+  SIG_BYTES :=
+    sets.sha2_128f.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.SIG_BYTES
+  PKCS8_BYTES :=
+    sets.sha2_128f.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.PKCS8_BYTES
+  SPKI_BYTES :=
+    sets.sha2_128f.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.SPKI_BYTES
+  sealedSealedInst := sets.sha2_128f.Set.Insts.SlhdsaParamsSealedSealed
+}
 
 /-- [slhdsa::sets::sha2_128f::{impl core::ops::drop::Drop for slhdsa::sets::sha2_128f::SigningKey}::drop]:
-    Source: 'src/sets.rs', lines 258:16-260:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Source: 'src/sets.rs', lines 284:16-286:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
 def sets.sha2_128f.SigningKey.Insts.CoreOpsDropDrop.drop
   (self : sets.sha2_128f.SigningKey) : Result sets.sha2_128f.SigningKey := do
@@ -7599,7 +8030,7 @@ def sets.sha2_128f.SigningKey.Insts.CoreOpsDropDrop.drop
   ok { bytes := a }
 
 /-- Trait implementation: [slhdsa::sets::sha2_128f::{impl core::ops::drop::Drop for slhdsa::sets::sha2_128f::SigningKey}]
-    Source: 'src/sets.rs', lines 257:12-261:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119 -/
+    Source: 'src/sets.rs', lines 283:12-287:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119 -/
 @[reducible]
 def sets.sha2_128f.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
   sets.sha2_128f.SigningKey := {
@@ -7607,20 +8038,14 @@ def sets.sha2_128f.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
 }
 
 /-- Trait implementation: [slhdsa::sets::sha2_128f::{impl zeroize::ZeroizeOnDrop for slhdsa::sets::sha2_128f::SigningKey}]
-    Source: 'src/sets.rs', lines 263:12-263:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119 -/
+    Source: 'src/sets.rs', lines 289:12-289:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119 -/
 @[reducible]
 def sets.sha2_128f.SigningKey.Insts.ZeroizeZeroizeOnDrop :
   zeroize.ZeroizeOnDrop sets.sha2_128f.SigningKey := {
 }
 
-/-- [slhdsa::sets::sha2_128f::params::PARAMS]
-    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_128f.params.PARAMS : params.Params := params.SHA2_128F
-
 /-- [slhdsa::sets::sha2_128f::slh_keygen_internal]:
-    Source: 'src/sets.rs', lines 82:12-91:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Source: 'src/sets.rs', lines 80:12-89:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
 def sets.sha2_128f.slh_keygen_internal
   (sk_seed : Array Std.U8 16#usize) (sk_prf : Array Std.U8 16#usize)
@@ -7639,7 +8064,7 @@ def sets.sha2_128f.slh_keygen_internal
   ok (sk1, pk1)
 
 /-- [slhdsa::sets::sha2_128f::slh_sign_internal]:
-    Source: 'src/sets.rs', lines 102:12-104:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Source: 'src/sets.rs', lines 100:12-102:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
 def sets.sha2_128f.slh_sign_internal
   (m : Slice Std.U8) (sk : Array Std.U8 64#usize)
@@ -7650,7 +8075,7 @@ def sets.sha2_128f.slh_sign_internal
   slh.slh_sign_internal sets.sha2_128f.params.PARAMS m s addrnd
 
 /-- [slhdsa::sets::sha2_128f::slh_verify_internal]:
-    Source: 'src/sets.rs', lines 110:12-112:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Source: 'src/sets.rs', lines 108:12-110:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
 def sets.sha2_128f.slh_verify_internal
   (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Array Std.U8 32#usize) :
@@ -7660,7 +8085,7 @@ def sets.sha2_128f.slh_verify_internal
   slh.slh_verify_internal 16#usize sets.sha2_128f.params.PARAMS m sig s
 
 /-- [slhdsa::sets::sha2_128f::slh_sign]:
-    Source: 'src/sets.rs', lines 117:12-119:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Source: 'src/sets.rs', lines 115:12-117:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
 def sets.sha2_128f.slh_sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 64#usize)
@@ -7671,7 +8096,7 @@ def sets.sha2_128f.slh_sign
   slh.slh_sign sets.sha2_128f.params.PARAMS m ctx s addrnd
 
 /-- [slhdsa::sets::sha2_128f::slh_verify]:
-    Source: 'src/sets.rs', lines 123:12-125:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Source: 'src/sets.rs', lines 121:12-123:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
 def sets.sha2_128f.slh_verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -7681,10 +8106,10 @@ def sets.sha2_128f.slh_verify
   let s ← lift (Array.to_slice pk)
   slh.slh_verify 16#usize sets.sha2_128f.params.PARAMS m sig ctx s
 
-/-- [slhdsa::sets::sha2_128f::keygen]:
-    Source: 'src/sets.rs', lines 138:12-140:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+/-- [slhdsa::sets::sha2_128f::api::keygen]:
+    Source: 'src/sets.rs', lines 154:16-156:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
-def sets.sha2_128f.keygen
+nonrec def sets.sha2_128f.api.keygen
   (seeds : Array Std.U8 48#usize) (sk : Array Std.U8 64#usize)
   (pk : Array Std.U8 32#usize) :
   Result ((Array Std.U8 64#usize) × (Array Std.U8 32#usize))
@@ -7692,58 +8117,66 @@ def sets.sha2_128f.keygen
   let s ← lift (Array.to_slice seeds)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
   let (s2, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
-  let (s3, s4) ← api.keygen 16#usize sets.sha2_128f.params.PARAMS s s1 s2
+  let (s3, s4) ←
+    api.keygen params.SecurityParam16.Insts.SlhdsaParamsValidSecurityParam
+      sets.sha2_128f.params.PARAMS s s1 s2
   let sk1 := to_slice_mut_back s3
   let pk1 := to_slice_mut_back1 s4
   ok (sk1, pk1)
 
-/-- [slhdsa::sets::sha2_128f::public_key]:
-    Source: 'src/sets.rs', lines 145:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+/-- [slhdsa::sets::sha2_128f::api::public_key]:
+    Source: 'src/sets.rs', lines 161:16-165:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
-def sets.sha2_128f.public_key
+nonrec def sets.sha2_128f.api.public_key
   (sk : Array Std.U8 64#usize) : Result (Array Std.U8 32#usize) := do
   let pk := Array.repeat 32#usize 0#u8
   let s ← lift (Array.to_slice sk)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let s2 ← api.public_key 16#usize s s1
+  let s2 ←
+    api.public_key params.SecurityParam16.Insts.SlhdsaParamsValidSecurityParam
+      s s1
   ok (to_slice_mut_back s2)
 
-/-- [slhdsa::sets::sha2_128f::sign]:
-    Source: 'src/sets.rs', lines 153:12-155:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+/-- [slhdsa::sets::sha2_128f::api::sign]:
+    Source: 'src/sets.rs', lines 169:16-171:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
-def sets.sha2_128f.sign
+nonrec def sets.sha2_128f.api.sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 64#usize)
   (addrnd : Array Std.U8 16#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
   let s ← lift (Array.to_slice sk)
-  api.sign sets.sha2_128f.params.PARAMS m ctx s addrnd
+  api.sign params.SecurityParam16.Insts.SlhdsaParamsValidSecurityParam
+    sets.sha2_128f.params.PARAMS m ctx s addrnd
 
-/-- [slhdsa::sets::sha2_128f::sign_deterministic]:
-    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+/-- [slhdsa::sets::sha2_128f::api::sign_deterministic]:
+    Source: 'src/sets.rs', lines 175:16-177:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
-def sets.sha2_128f.sign_deterministic
+nonrec def sets.sha2_128f.api.sign_deterministic
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 64#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
   let s ← lift (Array.to_slice sk)
-  api.sign_deterministic 16#usize sets.sha2_128f.params.PARAMS m ctx s
+  api.sign_deterministic
+    params.SecurityParam16.Insts.SlhdsaParamsValidSecurityParam
+    sets.sha2_128f.params.PARAMS m ctx s
 
-/-- [slhdsa::sets::sha2_128f::verify]:
-    Source: 'src/sets.rs', lines 165:12-167:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+/-- [slhdsa::sets::sha2_128f::api::verify]:
+    Source: 'src/sets.rs', lines 181:16-183:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
-def sets.sha2_128f.verify
+nonrec def sets.sha2_128f.api.verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
   (pk : Array Std.U8 32#usize) :
   Result Bool
   := do
   let s ← lift (Array.to_slice pk)
-  api.verify 16#usize sets.sha2_128f.params.PARAMS m sig ctx s
+  api.verify params.SecurityParam16.Insts.SlhdsaParamsValidSecurityParam
+    sets.sha2_128f.params.PARAMS m sig ctx s
 
-/-- [slhdsa::sets::sha2_128f::secret_key_from]:
-    Source: 'src/sets.rs', lines 179:12-186:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+/-- [slhdsa::sets::sha2_128f::encoding::secret_key_from]:
+    Source: 'src/sets.rs', lines 198:16-205:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
-def sets.sha2_128f.secret_key_from
+nonrec def sets.sha2_128f.encoding.secret_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 64#usize)) := do
   let sk := Array.repeat 64#usize 0#u8
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
@@ -7753,10 +8186,10 @@ def sets.sha2_128f.secret_key_from
        ok (some sk1)
   else ok none
 
-/-- [slhdsa::sets::sha2_128f::public_key_from]:
-    Source: 'src/sets.rs', lines 191:12-198:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+/-- [slhdsa::sets::sha2_128f::encoding::public_key_from]:
+    Source: 'src/sets.rs', lines 210:16-217:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
-def sets.sha2_128f.public_key_from
+nonrec def sets.sha2_128f.encoding.public_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 32#usize)) := do
   let pk := Array.repeat 32#usize 0#u8
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
@@ -7766,86 +8199,67 @@ def sets.sha2_128f.public_key_from
        ok (some pk1)
   else ok none
 
-/-- [slhdsa::sets::sha2_128f::signature_len_ok]:
-    Source: 'src/sets.rs', lines 202:12-204:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+/-- [slhdsa::sets::sha2_128f::encoding::signature_len_ok]:
+    Source: 'src/sets.rs', lines 221:16-223:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
-def sets.sha2_128f.signature_len_ok (bytes : Slice Std.U8) : Result Bool := do
+nonrec def sets.sha2_128f.encoding.signature_len_ok
+  (bytes : Slice Std.U8) : Result Bool := do
   encoding.signature_len_ok sets.sha2_128f.params.PARAMS bytes
 
-/-- [slhdsa::sets::sha2_128f::secret_keys_equal]:
-    Source: 'src/sets.rs', lines 208:12-210:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+/-- [slhdsa::sets::sha2_128f::encoding::secret_keys_equal]:
+    Source: 'src/sets.rs', lines 227:16-229:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
-def sets.sha2_128f.secret_keys_equal
+nonrec def sets.sha2_128f.encoding.secret_keys_equal
   (a : Array Std.U8 64#usize) (b : Array Std.U8 64#usize) : Result Bool := do
   let s ← lift (Array.to_slice a)
   let s1 ← lift (Array.to_slice b)
   encoding.secret_keys_equal s s1
 
-/-- [slhdsa::sets::sha2_128f::PKCS8_PREFIX]
-    Source: 'src/sets.rs', lines 170:12-170:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+/-- [slhdsa::sets::sha2_128f::encoding::pkcs8_encode]:
+    Source: 'src/sets.rs', lines 232:16-234:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_128f.PKCS8_PREFIX : Array Std.U8 20#usize :=
-  Array.make 20#usize [
-    48#u8, 82#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8,
-    72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 21#u8, 4#u8, 64#u8
-    ]
-
-/-- [slhdsa::sets::sha2_128f::pkcs8_encode]:
-    Source: 'src/sets.rs', lines 213:12-215:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
-    Visibility: public -/
-def sets.sha2_128f.pkcs8_encode
+def sets.sha2_128f.encoding.pkcs8_encode
   (sk : Array Std.U8 64#usize) (out : Array Std.U8 84#usize) :
   Result (Array Std.U8 84#usize)
   := do
-  let s ← lift (Array.to_slice sets.sha2_128f.PKCS8_PREFIX)
+  let s ← lift (Array.to_slice sets.sha2_128f.encoding.PKCS8_PREFIX)
   let s1 ← lift (Array.to_slice sk)
   let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
   let s3 ← encoding.der_encode s s1 s2
   ok (to_slice_mut_back s3)
 
-/-- [slhdsa::sets::sha2_128f::pkcs8_decode]:
-    Source: 'src/sets.rs', lines 221:12-223:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+/-- [slhdsa::sets::sha2_128f::encoding::pkcs8_decode]:
+    Source: 'src/sets.rs', lines 240:16-242:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
-def sets.sha2_128f.pkcs8_decode
+def sets.sha2_128f.encoding.pkcs8_decode
   (der : Slice Std.U8) (sk : Array Std.U8 64#usize) :
   Result (Bool × (Array Std.U8 64#usize))
   := do
-  let s ← lift (Array.to_slice sets.sha2_128f.PKCS8_PREFIX)
+  let s ← lift (Array.to_slice sets.sha2_128f.encoding.PKCS8_PREFIX)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
   let (b, s2) ← encoding.der_decode s der s1
   let sk1 := to_slice_mut_back s2
   ok (b, sk1)
 
-/-- [slhdsa::sets::sha2_128f::SPKI_PREFIX]
-    Source: 'src/sets.rs', lines 172:12-172:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+/-- [slhdsa::sets::sha2_128f::encoding::spki_encode]:
+    Source: 'src/sets.rs', lines 246:16-250:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_128f.SPKI_PREFIX : Array Std.U8 18#usize :=
-  Array.make 18#usize [
-    48#u8, 48#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
-    3#u8, 4#u8, 3#u8, 21#u8, 3#u8, 33#u8, 0#u8
-    ]
-
-/-- [slhdsa::sets::sha2_128f::spki_encode]:
-    Source: 'src/sets.rs', lines 227:12-231:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
-    Visibility: public -/
-def sets.sha2_128f.spki_encode
+def sets.sha2_128f.encoding.spki_encode
   (pk : Array Std.U8 32#usize) : Result (Array Std.U8 50#usize) := do
   let out := Array.repeat 50#usize 0#u8
-  let s ← lift (Array.to_slice sets.sha2_128f.SPKI_PREFIX)
+  let s ← lift (Array.to_slice sets.sha2_128f.encoding.SPKI_PREFIX)
   let s1 ← lift (Array.to_slice pk)
   let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
   let s3 ← encoding.der_encode s s1 s2
   ok (to_slice_mut_back s3)
 
-/-- [slhdsa::sets::sha2_128f::spki_decode]:
-    Source: 'src/sets.rs', lines 236:12-243:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+/-- [slhdsa::sets::sha2_128f::encoding::spki_decode]:
+    Source: 'src/sets.rs', lines 255:16-262:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
-def sets.sha2_128f.spki_decode
+def sets.sha2_128f.encoding.spki_decode
   (der : Slice Std.U8) : Result (Option (Array Std.U8 32#usize)) := do
   let pk := Array.repeat 32#usize 0#u8
-  let s ← lift (Array.to_slice sets.sha2_128f.SPKI_PREFIX)
+  let s ← lift (Array.to_slice sets.sha2_128f.encoding.SPKI_PREFIX)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
   let (b, s2) ← encoding.der_decode s der s1
   if b
@@ -7854,7 +8268,7 @@ def sets.sha2_128f.spki_decode
   else ok none
 
 /-- [slhdsa::sets::sha2_128f::{slhdsa::sets::sha2_128f::SigningKey}::generate]:
-    Source: 'src/sets.rs', lines 274:16-279:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Source: 'src/sets.rs', lines 300:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
 def sets.sha2_128f.SigningKey.generate
   (seeds : Array Std.U8 48#usize) :
@@ -7862,11 +8276,11 @@ def sets.sha2_128f.SigningKey.generate
   := do
   let a := Array.repeat 64#usize 0#u8
   let pk := Array.repeat 32#usize 0#u8
-  let (a1, pk1) ← sets.sha2_128f.keygen seeds a pk
+  let (a1, pk1) ← sets.sha2_128f.api.keygen seeds a pk
   ok ({ bytes := a1 }, { bytes := pk1 })
 
 /-- [slhdsa::sets::sha2_128f::{slhdsa::sets::sha2_128f::SigningKey}::from_bytes]:
-    Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Source: 'src/sets.rs', lines 311:16-319:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
 def sets.sha2_128f.SigningKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.sha2_128f.SigningKey) := do
@@ -7875,151 +8289,271 @@ def sets.sha2_128f.SigningKey.from_bytes
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
   let (s1, _) ← lift (Array.to_slice_mut pk)
   let (b, s2, _) ←
-    adapter.signing_key_from_checked 16#usize sets.sha2_128f.params.PARAMS
-      bytes s s1
+    adapter.signing_key_from_checked
+      params.SecurityParam16.Insts.SlhdsaParamsValidSecurityParam
+      sets.sha2_128f.params.PARAMS bytes s s1
   if b
   then let a1 := to_slice_mut_back s2
        ok (some { bytes := a1 })
   else ok none
 
 /-- [slhdsa::sets::sha2_128f::{slhdsa::sets::sha2_128f::SigningKey}::as_bytes]:
-    Source: 'src/sets.rs', lines 297:16-299:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
 def sets.sha2_128f.SigningKey.as_bytes
   (self : sets.sha2_128f.SigningKey) : Result (Array Std.U8 64#usize) := do
   ok self.bytes
 
 /-- [slhdsa::sets::sha2_128f::{slhdsa::sets::sha2_128f::SigningKey}::verifying_key]:
-    Source: 'src/sets.rs', lines 303:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Source: 'src/sets.rs', lines 329:16-331:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
 def sets.sha2_128f.SigningKey.verifying_key
   (self : sets.sha2_128f.SigningKey) : Result sets.sha2_128f.VerifyingKey := do
-  let a ← sets.sha2_128f.public_key self.bytes
+  let a ← sets.sha2_128f.api.public_key self.bytes
   ok { bytes := a }
 
 /-- [slhdsa::sets::sha2_128f::{slhdsa::sets::sha2_128f::SigningKey}::ct_eq]:
-    Source: 'src/sets.rs', lines 309:16-311:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Source: 'src/sets.rs', lines 335:16-337:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
 def sets.sha2_128f.SigningKey.ct_eq
   (self : sets.sha2_128f.SigningKey) (other : sets.sha2_128f.SigningKey) :
   Result Bool
   := do
-  sets.sha2_128f.secret_keys_equal self.bytes other.bytes
+  sets.sha2_128f.encoding.secret_keys_equal self.bytes other.bytes
 
 /-- [slhdsa::sets::sha2_128f::{slhdsa::sets::sha2_128f::SigningKey}::sign]:
-    Source: 'src/sets.rs', lines 316:16-318:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Source: 'src/sets.rs', lines 342:16-344:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
 def sets.sha2_128f.SigningKey.sign
   (self : sets.sha2_128f.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8)
   (addrnd : Array Std.U8 16#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
-  sets.sha2_128f.sign m ctx self.bytes addrnd
+  sets.sha2_128f.api.sign m ctx self.bytes addrnd
 
 /-- [slhdsa::sets::sha2_128f::{slhdsa::sets::sha2_128f::SigningKey}::sign_deterministic]:
-    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Source: 'src/sets.rs', lines 349:16-351:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
 def sets.sha2_128f.SigningKey.sign_deterministic
   (self : sets.sha2_128f.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
-  sets.sha2_128f.sign_deterministic m ctx self.bytes
+  sets.sha2_128f.api.sign_deterministic m ctx self.bytes
 
 /-- [slhdsa::sets::sha2_128f::{slhdsa::sets::sha2_128f::VerifyingKey}::from_bytes]:
-    Source: 'src/sets.rs', lines 331:16-336:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Source: 'src/sets.rs', lines 357:16-362:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
 def sets.sha2_128f.VerifyingKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.sha2_128f.VerifyingKey) := do
-  let o ← sets.sha2_128f.public_key_from bytes
+  let o ← sets.sha2_128f.encoding.public_key_from bytes
   match o with
   | none => ok none
   | some pk => ok (some { bytes := pk })
 
 /-- [slhdsa::sets::sha2_128f::{slhdsa::sets::sha2_128f::VerifyingKey}::as_bytes]:
-    Source: 'src/sets.rs', lines 340:16-342:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Source: 'src/sets.rs', lines 366:16-368:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
 def sets.sha2_128f.VerifyingKey.as_bytes
   (self : sets.sha2_128f.VerifyingKey) : Result (Array Std.U8 32#usize) := do
   ok self.bytes
 
 /-- [slhdsa::sets::sha2_128f::{slhdsa::sets::sha2_128f::VerifyingKey}::verify]:
-    Source: 'src/sets.rs', lines 347:16-349:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+    Source: 'src/sets.rs', lines 373:16-375:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 386:0-388:119
     Visibility: public -/
 def sets.sha2_128f.VerifyingKey.verify
   (self : sets.sha2_128f.VerifyingKey) (m : Slice Std.U8) (sig : Slice Std.U8)
   (ctx : Slice Std.U8) :
   Result Bool
   := do
-  sets.sha2_128f.verify m sig ctx self.bytes
+  sets.sha2_128f.api.verify m sig ctx self.bytes
 
-/-- [slhdsa::sets::sha2_128f::params::N]
-    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+/-- Trait implementation: [slhdsa::sets::sha2_192s::{impl slhdsa::params::sealed::Sealed for slhdsa::sets::sha2_192s::Set}]
+    Source: 'src/sets.rs', lines 128:12-128:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119 -/
+@[reducible]
+def sets.sha2_192s.Set.Insts.SlhdsaParamsSealedSealed : params.sealed.Sealed
+  sets.sha2_192s.Set := {
+}
+
+/-- [slhdsa::sets::sha2_192s::encoding::SPKI_PREFIX]
+    Source: 'src/sets.rs', lines 193:16-193:79; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.sha2_128f.params.N : Std.Usize := 16#usize
+def sets.sha2_192s.encoding.SPKI_PREFIX : Array Std.U8 18#usize :=
+  Array.make 18#usize [
+    48#u8, 64#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
+    3#u8, 4#u8, 3#u8, 22#u8, 3#u8, 49#u8, 0#u8
+    ]
 
-/-- [slhdsa::sets::sha2_128f::params::SK_BYTES]
-    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+/-- [slhdsa::sets::sha2_192s::params::N]
+    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.sha2_128f.params.SK_BYTES : Result Std.Usize :=
-  4#usize * sets.sha2_128f.params.N
+def sets.sha2_192s.params.N : Std.Usize := 24#usize
 
-/-- [slhdsa::sets::sha2_128f::params::PK_BYTES]
-    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+/-- [slhdsa::sets::sha2_192s::params::PK_BYTES]
+    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.sha2_128f.params.PK_BYTES : Result Std.Usize :=
-  2#usize * sets.sha2_128f.params.N
+def sets.sha2_192s.params.PK_BYTES : Result Std.Usize :=
+  2#usize * sets.sha2_192s.params.N
 
-/-- [slhdsa::sets::sha2_128f::params::SEED_BYTES]
-    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+/-- [slhdsa::sets::sha2_192s::params::SPKI_BYTES]
+    Source: 'src/sets.rs', lines 70:16-70:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.sha2_128f.params.SEED_BYTES : Result Std.Usize :=
-  3#usize * sets.sha2_128f.params.N
-
-/-- [slhdsa::sets::sha2_128f::params::SIG_BYTES]
-    Source: 'src/sets.rs', lines 66:16-68:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_128f.params.SIG_BYTES : Result Std.Usize := do
-  let i ← 1#u32 + sets.sha2_128f.params.PARAMS.a
-  let i1 ← sets.sha2_128f.params.PARAMS.k * i
-  let i2 ← lift (UScalar.cast .Usize i1)
-  let i3 ← i2 * sets.sha2_128f.params.PARAMS.n
-  let i4 ← sets.sha2_128f.params.PARAMS.n + i3
-  let i5 ← lift (UScalar.cast .Usize sets.sha2_128f.params.PARAMS.d)
-  let i6 ← 2#usize * sets.sha2_128f.params.PARAMS.n
-  let i7 ← i6 + params.LEN2
-  let i8 ← lift (UScalar.cast .Usize sets.sha2_128f.params.PARAMS.hp)
-  let i9 ← i7 + i8
-  let i10 ← i5 * i9
-  let i11 ← i10 * sets.sha2_128f.params.PARAMS.n
-  i4 + i11
-
-/-- [slhdsa::sets::sha2_128f::params::PKCS8_BYTES]
-    Source: 'src/sets.rs', lines 71:16-71:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_128f.params.PKCS8_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.sha2_128f.PKCS8_PREFIX)
+def sets.sha2_192s.params.SPKI_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.sha2_192s.encoding.SPKI_PREFIX)
   let i := Slice.len s
-  let i1 ← sets.sha2_128f.params.SK_BYTES
+  let i1 ← sets.sha2_192s.params.PK_BYTES
   i + i1
 
-/-- [slhdsa::sets::sha2_128f::params::SPKI_BYTES]
-    Source: 'src/sets.rs', lines 72:16-72:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 371:0-373:119
+/-- [slhdsa::sets::sha2_192s::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::sha2_192s::Set}::SPKI_BYTES]
+    Source: 'src/sets.rs', lines 138:16-138:61; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.sha2_128f.params.SPKI_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.sha2_128f.SPKI_PREFIX)
+def
+  sets.sha2_192s.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.SPKI_BYTES
+  : Result Std.Usize :=
+  sets.sha2_192s.params.SPKI_BYTES
+
+/-- [slhdsa::sets::sha2_192s::encoding::PKCS8_PREFIX]
+    Source: 'src/sets.rs', lines 191:16-191:78; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_192s.encoding.PKCS8_PREFIX : Array Std.U8 20#usize :=
+  Array.make 20#usize [
+    48#u8, 114#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8,
+    72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 22#u8, 4#u8, 96#u8
+    ]
+
+/-- [slhdsa::sets::sha2_192s::params::SK_BYTES]
+    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_192s.params.SK_BYTES : Result Std.Usize :=
+  4#usize * sets.sha2_192s.params.N
+
+/-- [slhdsa::sets::sha2_192s::params::PKCS8_BYTES]
+    Source: 'src/sets.rs', lines 69:16-69:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_192s.params.PKCS8_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.sha2_192s.encoding.PKCS8_PREFIX)
   let i := Slice.len s
-  let i1 ← sets.sha2_128f.params.PK_BYTES
+  let i1 ← sets.sha2_192s.params.SK_BYTES
   i + i1
+
+/-- [slhdsa::sets::sha2_192s::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::sha2_192s::Set}::PKCS8_BYTES]
+    Source: 'src/sets.rs', lines 137:16-137:63; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_192s.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.PKCS8_BYTES
+  : Result Std.Usize :=
+  sets.sha2_192s.params.PKCS8_BYTES
+
+/-- [slhdsa::sets::sha2_192s::params::PARAMS]
+    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_192s.params.PARAMS : params.Params := params.SHA2_192S
+
+/-- [slhdsa::sets::sha2_192s::params::SIG_BYTES]
+    Source: 'src/sets.rs', lines 66:16-66:64; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_192s.params.SIG_BYTES : Result Std.Usize :=
+  params.Params.sig_bytes sets.sha2_192s.params.PARAMS
+
+/-- [slhdsa::sets::sha2_192s::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::sha2_192s::Set}::SIG_BYTES]
+    Source: 'src/sets.rs', lines 136:16-136:59; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_192s.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.SIG_BYTES
+  : Result Std.Usize :=
+  sets.sha2_192s.params.SIG_BYTES
+
+/-- [slhdsa::sets::sha2_192s::params::SEED_BYTES]
+    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_192s.params.SEED_BYTES : Result Std.Usize :=
+  3#usize * sets.sha2_192s.params.N
+
+/-- [slhdsa::sets::sha2_192s::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::sha2_192s::Set}::SEED_BYTES]
+    Source: 'src/sets.rs', lines 135:16-135:53; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_192s.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.SEED_BYTES
+  : Result Std.Usize :=
+  sets.sha2_192s.params.SEED_BYTES
+
+/-- [slhdsa::sets::sha2_192s::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::sha2_192s::Set}::SK_BYTES]
+    Source: 'src/sets.rs', lines 134:16-134:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_192s.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.SK_BYTES
+  : Result Std.Usize :=
+  sets.sha2_192s.params.SK_BYTES
+
+/-- [slhdsa::sets::sha2_192s::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::sha2_192s::Set}::PK_BYTES]
+    Source: 'src/sets.rs', lines 133:16-133:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_192s.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.PK_BYTES
+  : Result Std.Usize :=
+  sets.sha2_192s.params.PK_BYTES
+
+/-- [slhdsa::sets::sha2_192s::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::sha2_192s::Set}::N]
+    Source: 'src/sets.rs', lines 132:16-132:35; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_192s.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.N
+  : Std.Usize :=
+  sets.sha2_192s.params.N
+
+/-- [slhdsa::sets::sha2_192s::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::sha2_192s::Set}::PARAMS]
+    Source: 'src/sets.rs', lines 131:16-131:61; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_192s.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.PARAMS
+  : params.Params :=
+  sets.sha2_192s.params.PARAMS
+
+/-- Trait implementation: [slhdsa::sets::sha2_192s::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::sha2_192s::Set}]
+    Source: 'src/sets.rs', lines 130:12-143:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119 -/
+@[reducible]
+def
+  sets.sha2_192s.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824
+  : params.ParameterSet sets.sha2_192s.Set (Array Std.U8 96#usize) (Array
+  Std.U8 48#usize) (Array Std.U8 72#usize) (Array Std.U8 24#usize) := {
+  PARAMS := ok
+    sets.sha2_192s.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.PARAMS
+  N := ok
+    sets.sha2_192s.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.N
+  PK_BYTES :=
+    sets.sha2_192s.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.PK_BYTES
+  SK_BYTES :=
+    sets.sha2_192s.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.SK_BYTES
+  SEED_BYTES :=
+    sets.sha2_192s.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.SEED_BYTES
+  SIG_BYTES :=
+    sets.sha2_192s.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.SIG_BYTES
+  PKCS8_BYTES :=
+    sets.sha2_192s.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.PKCS8_BYTES
+  SPKI_BYTES :=
+    sets.sha2_192s.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.SPKI_BYTES
+  sealedSealedInst := sets.sha2_192s.Set.Insts.SlhdsaParamsSealedSealed
+}
 
 /-- [slhdsa::sets::sha2_192s::{impl core::ops::drop::Drop for slhdsa::sets::sha2_192s::SigningKey}::drop]:
-    Source: 'src/sets.rs', lines 258:16-260:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Source: 'src/sets.rs', lines 284:16-286:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
 def sets.sha2_192s.SigningKey.Insts.CoreOpsDropDrop.drop
   (self : sets.sha2_192s.SigningKey) : Result sets.sha2_192s.SigningKey := do
@@ -8029,7 +8563,7 @@ def sets.sha2_192s.SigningKey.Insts.CoreOpsDropDrop.drop
   ok { bytes := a }
 
 /-- Trait implementation: [slhdsa::sets::sha2_192s::{impl core::ops::drop::Drop for slhdsa::sets::sha2_192s::SigningKey}]
-    Source: 'src/sets.rs', lines 257:12-261:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119 -/
+    Source: 'src/sets.rs', lines 283:12-287:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119 -/
 @[reducible]
 def sets.sha2_192s.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
   sets.sha2_192s.SigningKey := {
@@ -8037,20 +8571,14 @@ def sets.sha2_192s.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
 }
 
 /-- Trait implementation: [slhdsa::sets::sha2_192s::{impl zeroize::ZeroizeOnDrop for slhdsa::sets::sha2_192s::SigningKey}]
-    Source: 'src/sets.rs', lines 263:12-263:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119 -/
+    Source: 'src/sets.rs', lines 289:12-289:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119 -/
 @[reducible]
 def sets.sha2_192s.SigningKey.Insts.ZeroizeZeroizeOnDrop :
   zeroize.ZeroizeOnDrop sets.sha2_192s.SigningKey := {
 }
 
-/-- [slhdsa::sets::sha2_192s::params::PARAMS]
-    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_192s.params.PARAMS : params.Params := params.SHA2_192S
-
 /-- [slhdsa::sets::sha2_192s::slh_keygen_internal]:
-    Source: 'src/sets.rs', lines 82:12-91:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Source: 'src/sets.rs', lines 80:12-89:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
 def sets.sha2_192s.slh_keygen_internal
   (sk_seed : Array Std.U8 24#usize) (sk_prf : Array Std.U8 24#usize)
@@ -8069,7 +8597,7 @@ def sets.sha2_192s.slh_keygen_internal
   ok (sk1, pk1)
 
 /-- [slhdsa::sets::sha2_192s::slh_sign_internal]:
-    Source: 'src/sets.rs', lines 102:12-104:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Source: 'src/sets.rs', lines 100:12-102:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
 def sets.sha2_192s.slh_sign_internal
   (m : Slice Std.U8) (sk : Array Std.U8 96#usize)
@@ -8080,7 +8608,7 @@ def sets.sha2_192s.slh_sign_internal
   slh.slh_sign_internal sets.sha2_192s.params.PARAMS m s addrnd
 
 /-- [slhdsa::sets::sha2_192s::slh_verify_internal]:
-    Source: 'src/sets.rs', lines 110:12-112:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Source: 'src/sets.rs', lines 108:12-110:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
 def sets.sha2_192s.slh_verify_internal
   (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Array Std.U8 48#usize) :
@@ -8090,7 +8618,7 @@ def sets.sha2_192s.slh_verify_internal
   slh.slh_verify_internal 24#usize sets.sha2_192s.params.PARAMS m sig s
 
 /-- [slhdsa::sets::sha2_192s::slh_sign]:
-    Source: 'src/sets.rs', lines 117:12-119:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Source: 'src/sets.rs', lines 115:12-117:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
 def sets.sha2_192s.slh_sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 96#usize)
@@ -8101,7 +8629,7 @@ def sets.sha2_192s.slh_sign
   slh.slh_sign sets.sha2_192s.params.PARAMS m ctx s addrnd
 
 /-- [slhdsa::sets::sha2_192s::slh_verify]:
-    Source: 'src/sets.rs', lines 123:12-125:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Source: 'src/sets.rs', lines 121:12-123:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
 def sets.sha2_192s.slh_verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -8111,10 +8639,10 @@ def sets.sha2_192s.slh_verify
   let s ← lift (Array.to_slice pk)
   slh.slh_verify 24#usize sets.sha2_192s.params.PARAMS m sig ctx s
 
-/-- [slhdsa::sets::sha2_192s::keygen]:
-    Source: 'src/sets.rs', lines 138:12-140:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+/-- [slhdsa::sets::sha2_192s::api::keygen]:
+    Source: 'src/sets.rs', lines 154:16-156:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
-def sets.sha2_192s.keygen
+nonrec def sets.sha2_192s.api.keygen
   (seeds : Array Std.U8 72#usize) (sk : Array Std.U8 96#usize)
   (pk : Array Std.U8 48#usize) :
   Result ((Array Std.U8 96#usize) × (Array Std.U8 48#usize))
@@ -8122,58 +8650,66 @@ def sets.sha2_192s.keygen
   let s ← lift (Array.to_slice seeds)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
   let (s2, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
-  let (s3, s4) ← api.keygen 24#usize sets.sha2_192s.params.PARAMS s s1 s2
+  let (s3, s4) ←
+    api.keygen params.SecurityParam24.Insts.SlhdsaParamsValidSecurityParam
+      sets.sha2_192s.params.PARAMS s s1 s2
   let sk1 := to_slice_mut_back s3
   let pk1 := to_slice_mut_back1 s4
   ok (sk1, pk1)
 
-/-- [slhdsa::sets::sha2_192s::public_key]:
-    Source: 'src/sets.rs', lines 145:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+/-- [slhdsa::sets::sha2_192s::api::public_key]:
+    Source: 'src/sets.rs', lines 161:16-165:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
-def sets.sha2_192s.public_key
+nonrec def sets.sha2_192s.api.public_key
   (sk : Array Std.U8 96#usize) : Result (Array Std.U8 48#usize) := do
   let pk := Array.repeat 48#usize 0#u8
   let s ← lift (Array.to_slice sk)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let s2 ← api.public_key 24#usize s s1
+  let s2 ←
+    api.public_key params.SecurityParam24.Insts.SlhdsaParamsValidSecurityParam
+      s s1
   ok (to_slice_mut_back s2)
 
-/-- [slhdsa::sets::sha2_192s::sign]:
-    Source: 'src/sets.rs', lines 153:12-155:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+/-- [slhdsa::sets::sha2_192s::api::sign]:
+    Source: 'src/sets.rs', lines 169:16-171:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
-def sets.sha2_192s.sign
+nonrec def sets.sha2_192s.api.sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 96#usize)
   (addrnd : Array Std.U8 24#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
   let s ← lift (Array.to_slice sk)
-  api.sign sets.sha2_192s.params.PARAMS m ctx s addrnd
+  api.sign params.SecurityParam24.Insts.SlhdsaParamsValidSecurityParam
+    sets.sha2_192s.params.PARAMS m ctx s addrnd
 
-/-- [slhdsa::sets::sha2_192s::sign_deterministic]:
-    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+/-- [slhdsa::sets::sha2_192s::api::sign_deterministic]:
+    Source: 'src/sets.rs', lines 175:16-177:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
-def sets.sha2_192s.sign_deterministic
+nonrec def sets.sha2_192s.api.sign_deterministic
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 96#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
   let s ← lift (Array.to_slice sk)
-  api.sign_deterministic 24#usize sets.sha2_192s.params.PARAMS m ctx s
+  api.sign_deterministic
+    params.SecurityParam24.Insts.SlhdsaParamsValidSecurityParam
+    sets.sha2_192s.params.PARAMS m ctx s
 
-/-- [slhdsa::sets::sha2_192s::verify]:
-    Source: 'src/sets.rs', lines 165:12-167:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+/-- [slhdsa::sets::sha2_192s::api::verify]:
+    Source: 'src/sets.rs', lines 181:16-183:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
-def sets.sha2_192s.verify
+nonrec def sets.sha2_192s.api.verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
   (pk : Array Std.U8 48#usize) :
   Result Bool
   := do
   let s ← lift (Array.to_slice pk)
-  api.verify 24#usize sets.sha2_192s.params.PARAMS m sig ctx s
+  api.verify params.SecurityParam24.Insts.SlhdsaParamsValidSecurityParam
+    sets.sha2_192s.params.PARAMS m sig ctx s
 
-/-- [slhdsa::sets::sha2_192s::secret_key_from]:
-    Source: 'src/sets.rs', lines 179:12-186:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+/-- [slhdsa::sets::sha2_192s::encoding::secret_key_from]:
+    Source: 'src/sets.rs', lines 198:16-205:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
-def sets.sha2_192s.secret_key_from
+nonrec def sets.sha2_192s.encoding.secret_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 96#usize)) := do
   let sk := Array.repeat 96#usize 0#u8
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
@@ -8183,10 +8719,10 @@ def sets.sha2_192s.secret_key_from
        ok (some sk1)
   else ok none
 
-/-- [slhdsa::sets::sha2_192s::public_key_from]:
-    Source: 'src/sets.rs', lines 191:12-198:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+/-- [slhdsa::sets::sha2_192s::encoding::public_key_from]:
+    Source: 'src/sets.rs', lines 210:16-217:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
-def sets.sha2_192s.public_key_from
+nonrec def sets.sha2_192s.encoding.public_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 48#usize)) := do
   let pk := Array.repeat 48#usize 0#u8
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
@@ -8196,86 +8732,67 @@ def sets.sha2_192s.public_key_from
        ok (some pk1)
   else ok none
 
-/-- [slhdsa::sets::sha2_192s::signature_len_ok]:
-    Source: 'src/sets.rs', lines 202:12-204:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+/-- [slhdsa::sets::sha2_192s::encoding::signature_len_ok]:
+    Source: 'src/sets.rs', lines 221:16-223:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
-def sets.sha2_192s.signature_len_ok (bytes : Slice Std.U8) : Result Bool := do
+nonrec def sets.sha2_192s.encoding.signature_len_ok
+  (bytes : Slice Std.U8) : Result Bool := do
   encoding.signature_len_ok sets.sha2_192s.params.PARAMS bytes
 
-/-- [slhdsa::sets::sha2_192s::secret_keys_equal]:
-    Source: 'src/sets.rs', lines 208:12-210:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+/-- [slhdsa::sets::sha2_192s::encoding::secret_keys_equal]:
+    Source: 'src/sets.rs', lines 227:16-229:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
-def sets.sha2_192s.secret_keys_equal
+nonrec def sets.sha2_192s.encoding.secret_keys_equal
   (a : Array Std.U8 96#usize) (b : Array Std.U8 96#usize) : Result Bool := do
   let s ← lift (Array.to_slice a)
   let s1 ← lift (Array.to_slice b)
   encoding.secret_keys_equal s s1
 
-/-- [slhdsa::sets::sha2_192s::PKCS8_PREFIX]
-    Source: 'src/sets.rs', lines 170:12-170:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+/-- [slhdsa::sets::sha2_192s::encoding::pkcs8_encode]:
+    Source: 'src/sets.rs', lines 232:16-234:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_192s.PKCS8_PREFIX : Array Std.U8 20#usize :=
-  Array.make 20#usize [
-    48#u8, 114#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8,
-    72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 22#u8, 4#u8, 96#u8
-    ]
-
-/-- [slhdsa::sets::sha2_192s::pkcs8_encode]:
-    Source: 'src/sets.rs', lines 213:12-215:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
-    Visibility: public -/
-def sets.sha2_192s.pkcs8_encode
+def sets.sha2_192s.encoding.pkcs8_encode
   (sk : Array Std.U8 96#usize) (out : Array Std.U8 116#usize) :
   Result (Array Std.U8 116#usize)
   := do
-  let s ← lift (Array.to_slice sets.sha2_192s.PKCS8_PREFIX)
+  let s ← lift (Array.to_slice sets.sha2_192s.encoding.PKCS8_PREFIX)
   let s1 ← lift (Array.to_slice sk)
   let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
   let s3 ← encoding.der_encode s s1 s2
   ok (to_slice_mut_back s3)
 
-/-- [slhdsa::sets::sha2_192s::pkcs8_decode]:
-    Source: 'src/sets.rs', lines 221:12-223:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+/-- [slhdsa::sets::sha2_192s::encoding::pkcs8_decode]:
+    Source: 'src/sets.rs', lines 240:16-242:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
-def sets.sha2_192s.pkcs8_decode
+def sets.sha2_192s.encoding.pkcs8_decode
   (der : Slice Std.U8) (sk : Array Std.U8 96#usize) :
   Result (Bool × (Array Std.U8 96#usize))
   := do
-  let s ← lift (Array.to_slice sets.sha2_192s.PKCS8_PREFIX)
+  let s ← lift (Array.to_slice sets.sha2_192s.encoding.PKCS8_PREFIX)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
   let (b, s2) ← encoding.der_decode s der s1
   let sk1 := to_slice_mut_back s2
   ok (b, sk1)
 
-/-- [slhdsa::sets::sha2_192s::SPKI_PREFIX]
-    Source: 'src/sets.rs', lines 172:12-172:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+/-- [slhdsa::sets::sha2_192s::encoding::spki_encode]:
+    Source: 'src/sets.rs', lines 246:16-250:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_192s.SPKI_PREFIX : Array Std.U8 18#usize :=
-  Array.make 18#usize [
-    48#u8, 64#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
-    3#u8, 4#u8, 3#u8, 22#u8, 3#u8, 49#u8, 0#u8
-    ]
-
-/-- [slhdsa::sets::sha2_192s::spki_encode]:
-    Source: 'src/sets.rs', lines 227:12-231:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
-    Visibility: public -/
-def sets.sha2_192s.spki_encode
+def sets.sha2_192s.encoding.spki_encode
   (pk : Array Std.U8 48#usize) : Result (Array Std.U8 66#usize) := do
   let out := Array.repeat 66#usize 0#u8
-  let s ← lift (Array.to_slice sets.sha2_192s.SPKI_PREFIX)
+  let s ← lift (Array.to_slice sets.sha2_192s.encoding.SPKI_PREFIX)
   let s1 ← lift (Array.to_slice pk)
   let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
   let s3 ← encoding.der_encode s s1 s2
   ok (to_slice_mut_back s3)
 
-/-- [slhdsa::sets::sha2_192s::spki_decode]:
-    Source: 'src/sets.rs', lines 236:12-243:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+/-- [slhdsa::sets::sha2_192s::encoding::spki_decode]:
+    Source: 'src/sets.rs', lines 255:16-262:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
-def sets.sha2_192s.spki_decode
+def sets.sha2_192s.encoding.spki_decode
   (der : Slice Std.U8) : Result (Option (Array Std.U8 48#usize)) := do
   let pk := Array.repeat 48#usize 0#u8
-  let s ← lift (Array.to_slice sets.sha2_192s.SPKI_PREFIX)
+  let s ← lift (Array.to_slice sets.sha2_192s.encoding.SPKI_PREFIX)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
   let (b, s2) ← encoding.der_decode s der s1
   if b
@@ -8284,7 +8801,7 @@ def sets.sha2_192s.spki_decode
   else ok none
 
 /-- [slhdsa::sets::sha2_192s::{slhdsa::sets::sha2_192s::SigningKey}::generate]:
-    Source: 'src/sets.rs', lines 274:16-279:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Source: 'src/sets.rs', lines 300:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
 def sets.sha2_192s.SigningKey.generate
   (seeds : Array Std.U8 72#usize) :
@@ -8292,11 +8809,11 @@ def sets.sha2_192s.SigningKey.generate
   := do
   let a := Array.repeat 96#usize 0#u8
   let pk := Array.repeat 48#usize 0#u8
-  let (a1, pk1) ← sets.sha2_192s.keygen seeds a pk
+  let (a1, pk1) ← sets.sha2_192s.api.keygen seeds a pk
   ok ({ bytes := a1 }, { bytes := pk1 })
 
 /-- [slhdsa::sets::sha2_192s::{slhdsa::sets::sha2_192s::SigningKey}::from_bytes]:
-    Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Source: 'src/sets.rs', lines 311:16-319:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
 def sets.sha2_192s.SigningKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.sha2_192s.SigningKey) := do
@@ -8305,151 +8822,271 @@ def sets.sha2_192s.SigningKey.from_bytes
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
   let (s1, _) ← lift (Array.to_slice_mut pk)
   let (b, s2, _) ←
-    adapter.signing_key_from_checked 24#usize sets.sha2_192s.params.PARAMS
-      bytes s s1
+    adapter.signing_key_from_checked
+      params.SecurityParam24.Insts.SlhdsaParamsValidSecurityParam
+      sets.sha2_192s.params.PARAMS bytes s s1
   if b
   then let a1 := to_slice_mut_back s2
        ok (some { bytes := a1 })
   else ok none
 
 /-- [slhdsa::sets::sha2_192s::{slhdsa::sets::sha2_192s::SigningKey}::as_bytes]:
-    Source: 'src/sets.rs', lines 297:16-299:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
 def sets.sha2_192s.SigningKey.as_bytes
   (self : sets.sha2_192s.SigningKey) : Result (Array Std.U8 96#usize) := do
   ok self.bytes
 
 /-- [slhdsa::sets::sha2_192s::{slhdsa::sets::sha2_192s::SigningKey}::verifying_key]:
-    Source: 'src/sets.rs', lines 303:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Source: 'src/sets.rs', lines 329:16-331:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
 def sets.sha2_192s.SigningKey.verifying_key
   (self : sets.sha2_192s.SigningKey) : Result sets.sha2_192s.VerifyingKey := do
-  let a ← sets.sha2_192s.public_key self.bytes
+  let a ← sets.sha2_192s.api.public_key self.bytes
   ok { bytes := a }
 
 /-- [slhdsa::sets::sha2_192s::{slhdsa::sets::sha2_192s::SigningKey}::ct_eq]:
-    Source: 'src/sets.rs', lines 309:16-311:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Source: 'src/sets.rs', lines 335:16-337:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
 def sets.sha2_192s.SigningKey.ct_eq
   (self : sets.sha2_192s.SigningKey) (other : sets.sha2_192s.SigningKey) :
   Result Bool
   := do
-  sets.sha2_192s.secret_keys_equal self.bytes other.bytes
+  sets.sha2_192s.encoding.secret_keys_equal self.bytes other.bytes
 
 /-- [slhdsa::sets::sha2_192s::{slhdsa::sets::sha2_192s::SigningKey}::sign]:
-    Source: 'src/sets.rs', lines 316:16-318:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Source: 'src/sets.rs', lines 342:16-344:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
 def sets.sha2_192s.SigningKey.sign
   (self : sets.sha2_192s.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8)
   (addrnd : Array Std.U8 24#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
-  sets.sha2_192s.sign m ctx self.bytes addrnd
+  sets.sha2_192s.api.sign m ctx self.bytes addrnd
 
 /-- [slhdsa::sets::sha2_192s::{slhdsa::sets::sha2_192s::SigningKey}::sign_deterministic]:
-    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Source: 'src/sets.rs', lines 349:16-351:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
 def sets.sha2_192s.SigningKey.sign_deterministic
   (self : sets.sha2_192s.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
-  sets.sha2_192s.sign_deterministic m ctx self.bytes
+  sets.sha2_192s.api.sign_deterministic m ctx self.bytes
 
 /-- [slhdsa::sets::sha2_192s::{slhdsa::sets::sha2_192s::VerifyingKey}::from_bytes]:
-    Source: 'src/sets.rs', lines 331:16-336:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Source: 'src/sets.rs', lines 357:16-362:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
 def sets.sha2_192s.VerifyingKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.sha2_192s.VerifyingKey) := do
-  let o ← sets.sha2_192s.public_key_from bytes
+  let o ← sets.sha2_192s.encoding.public_key_from bytes
   match o with
   | none => ok none
   | some pk => ok (some { bytes := pk })
 
 /-- [slhdsa::sets::sha2_192s::{slhdsa::sets::sha2_192s::VerifyingKey}::as_bytes]:
-    Source: 'src/sets.rs', lines 340:16-342:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Source: 'src/sets.rs', lines 366:16-368:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
 def sets.sha2_192s.VerifyingKey.as_bytes
   (self : sets.sha2_192s.VerifyingKey) : Result (Array Std.U8 48#usize) := do
   ok self.bytes
 
 /-- [slhdsa::sets::sha2_192s::{slhdsa::sets::sha2_192s::VerifyingKey}::verify]:
-    Source: 'src/sets.rs', lines 347:16-349:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+    Source: 'src/sets.rs', lines 373:16-375:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 389:0-391:119
     Visibility: public -/
 def sets.sha2_192s.VerifyingKey.verify
   (self : sets.sha2_192s.VerifyingKey) (m : Slice Std.U8) (sig : Slice Std.U8)
   (ctx : Slice Std.U8) :
   Result Bool
   := do
-  sets.sha2_192s.verify m sig ctx self.bytes
+  sets.sha2_192s.api.verify m sig ctx self.bytes
 
-/-- [slhdsa::sets::sha2_192s::params::N]
-    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+/-- Trait implementation: [slhdsa::sets::sha2_192f::{impl slhdsa::params::sealed::Sealed for slhdsa::sets::sha2_192f::Set}]
+    Source: 'src/sets.rs', lines 128:12-128:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119 -/
+@[reducible]
+def sets.sha2_192f.Set.Insts.SlhdsaParamsSealedSealed : params.sealed.Sealed
+  sets.sha2_192f.Set := {
+}
+
+/-- [slhdsa::sets::sha2_192f::encoding::SPKI_PREFIX]
+    Source: 'src/sets.rs', lines 193:16-193:79; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.sha2_192s.params.N : Std.Usize := 24#usize
+def sets.sha2_192f.encoding.SPKI_PREFIX : Array Std.U8 18#usize :=
+  Array.make 18#usize [
+    48#u8, 64#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
+    3#u8, 4#u8, 3#u8, 23#u8, 3#u8, 49#u8, 0#u8
+    ]
 
-/-- [slhdsa::sets::sha2_192s::params::SK_BYTES]
-    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+/-- [slhdsa::sets::sha2_192f::params::N]
+    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.sha2_192s.params.SK_BYTES : Result Std.Usize :=
-  4#usize * sets.sha2_192s.params.N
+def sets.sha2_192f.params.N : Std.Usize := 24#usize
 
-/-- [slhdsa::sets::sha2_192s::params::PK_BYTES]
-    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+/-- [slhdsa::sets::sha2_192f::params::PK_BYTES]
+    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.sha2_192s.params.PK_BYTES : Result Std.Usize :=
-  2#usize * sets.sha2_192s.params.N
+def sets.sha2_192f.params.PK_BYTES : Result Std.Usize :=
+  2#usize * sets.sha2_192f.params.N
 
-/-- [slhdsa::sets::sha2_192s::params::SEED_BYTES]
-    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+/-- [slhdsa::sets::sha2_192f::params::SPKI_BYTES]
+    Source: 'src/sets.rs', lines 70:16-70:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.sha2_192s.params.SEED_BYTES : Result Std.Usize :=
-  3#usize * sets.sha2_192s.params.N
-
-/-- [slhdsa::sets::sha2_192s::params::SIG_BYTES]
-    Source: 'src/sets.rs', lines 66:16-68:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_192s.params.SIG_BYTES : Result Std.Usize := do
-  let i ← 1#u32 + sets.sha2_192s.params.PARAMS.a
-  let i1 ← sets.sha2_192s.params.PARAMS.k * i
-  let i2 ← lift (UScalar.cast .Usize i1)
-  let i3 ← i2 * sets.sha2_192s.params.PARAMS.n
-  let i4 ← sets.sha2_192s.params.PARAMS.n + i3
-  let i5 ← lift (UScalar.cast .Usize sets.sha2_192s.params.PARAMS.d)
-  let i6 ← 2#usize * sets.sha2_192s.params.PARAMS.n
-  let i7 ← i6 + params.LEN2
-  let i8 ← lift (UScalar.cast .Usize sets.sha2_192s.params.PARAMS.hp)
-  let i9 ← i7 + i8
-  let i10 ← i5 * i9
-  let i11 ← i10 * sets.sha2_192s.params.PARAMS.n
-  i4 + i11
-
-/-- [slhdsa::sets::sha2_192s::params::PKCS8_BYTES]
-    Source: 'src/sets.rs', lines 71:16-71:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_192s.params.PKCS8_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.sha2_192s.PKCS8_PREFIX)
+def sets.sha2_192f.params.SPKI_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.sha2_192f.encoding.SPKI_PREFIX)
   let i := Slice.len s
-  let i1 ← sets.sha2_192s.params.SK_BYTES
+  let i1 ← sets.sha2_192f.params.PK_BYTES
   i + i1
 
-/-- [slhdsa::sets::sha2_192s::params::SPKI_BYTES]
-    Source: 'src/sets.rs', lines 72:16-72:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 374:0-376:119
+/-- [slhdsa::sets::sha2_192f::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::sha2_192f::Set}::SPKI_BYTES]
+    Source: 'src/sets.rs', lines 138:16-138:61; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.sha2_192s.params.SPKI_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.sha2_192s.SPKI_PREFIX)
+def
+  sets.sha2_192f.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.SPKI_BYTES
+  : Result Std.Usize :=
+  sets.sha2_192f.params.SPKI_BYTES
+
+/-- [slhdsa::sets::sha2_192f::encoding::PKCS8_PREFIX]
+    Source: 'src/sets.rs', lines 191:16-191:78; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_192f.encoding.PKCS8_PREFIX : Array Std.U8 20#usize :=
+  Array.make 20#usize [
+    48#u8, 114#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8,
+    72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 23#u8, 4#u8, 96#u8
+    ]
+
+/-- [slhdsa::sets::sha2_192f::params::SK_BYTES]
+    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_192f.params.SK_BYTES : Result Std.Usize :=
+  4#usize * sets.sha2_192f.params.N
+
+/-- [slhdsa::sets::sha2_192f::params::PKCS8_BYTES]
+    Source: 'src/sets.rs', lines 69:16-69:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_192f.params.PKCS8_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.sha2_192f.encoding.PKCS8_PREFIX)
   let i := Slice.len s
-  let i1 ← sets.sha2_192s.params.PK_BYTES
+  let i1 ← sets.sha2_192f.params.SK_BYTES
   i + i1
+
+/-- [slhdsa::sets::sha2_192f::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::sha2_192f::Set}::PKCS8_BYTES]
+    Source: 'src/sets.rs', lines 137:16-137:63; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_192f.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.PKCS8_BYTES
+  : Result Std.Usize :=
+  sets.sha2_192f.params.PKCS8_BYTES
+
+/-- [slhdsa::sets::sha2_192f::params::PARAMS]
+    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_192f.params.PARAMS : params.Params := params.SHA2_192F
+
+/-- [slhdsa::sets::sha2_192f::params::SIG_BYTES]
+    Source: 'src/sets.rs', lines 66:16-66:64; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_192f.params.SIG_BYTES : Result Std.Usize :=
+  params.Params.sig_bytes sets.sha2_192f.params.PARAMS
+
+/-- [slhdsa::sets::sha2_192f::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::sha2_192f::Set}::SIG_BYTES]
+    Source: 'src/sets.rs', lines 136:16-136:59; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_192f.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.SIG_BYTES
+  : Result Std.Usize :=
+  sets.sha2_192f.params.SIG_BYTES
+
+/-- [slhdsa::sets::sha2_192f::params::SEED_BYTES]
+    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_192f.params.SEED_BYTES : Result Std.Usize :=
+  3#usize * sets.sha2_192f.params.N
+
+/-- [slhdsa::sets::sha2_192f::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::sha2_192f::Set}::SEED_BYTES]
+    Source: 'src/sets.rs', lines 135:16-135:53; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_192f.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.SEED_BYTES
+  : Result Std.Usize :=
+  sets.sha2_192f.params.SEED_BYTES
+
+/-- [slhdsa::sets::sha2_192f::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::sha2_192f::Set}::SK_BYTES]
+    Source: 'src/sets.rs', lines 134:16-134:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_192f.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.SK_BYTES
+  : Result Std.Usize :=
+  sets.sha2_192f.params.SK_BYTES
+
+/-- [slhdsa::sets::sha2_192f::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::sha2_192f::Set}::PK_BYTES]
+    Source: 'src/sets.rs', lines 133:16-133:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_192f.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.PK_BYTES
+  : Result Std.Usize :=
+  sets.sha2_192f.params.PK_BYTES
+
+/-- [slhdsa::sets::sha2_192f::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::sha2_192f::Set}::N]
+    Source: 'src/sets.rs', lines 132:16-132:35; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_192f.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.N
+  : Std.Usize :=
+  sets.sha2_192f.params.N
+
+/-- [slhdsa::sets::sha2_192f::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::sha2_192f::Set}::PARAMS]
+    Source: 'src/sets.rs', lines 131:16-131:61; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_192f.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.PARAMS
+  : params.Params :=
+  sets.sha2_192f.params.PARAMS
+
+/-- Trait implementation: [slhdsa::sets::sha2_192f::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::sha2_192f::Set}]
+    Source: 'src/sets.rs', lines 130:12-143:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119 -/
+@[reducible]
+def
+  sets.sha2_192f.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824
+  : params.ParameterSet sets.sha2_192f.Set (Array Std.U8 96#usize) (Array
+  Std.U8 48#usize) (Array Std.U8 72#usize) (Array Std.U8 24#usize) := {
+  PARAMS := ok
+    sets.sha2_192f.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.PARAMS
+  N := ok
+    sets.sha2_192f.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.N
+  PK_BYTES :=
+    sets.sha2_192f.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.PK_BYTES
+  SK_BYTES :=
+    sets.sha2_192f.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.SK_BYTES
+  SEED_BYTES :=
+    sets.sha2_192f.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.SEED_BYTES
+  SIG_BYTES :=
+    sets.sha2_192f.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.SIG_BYTES
+  PKCS8_BYTES :=
+    sets.sha2_192f.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.PKCS8_BYTES
+  SPKI_BYTES :=
+    sets.sha2_192f.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.SPKI_BYTES
+  sealedSealedInst := sets.sha2_192f.Set.Insts.SlhdsaParamsSealedSealed
+}
 
 /-- [slhdsa::sets::sha2_192f::{impl core::ops::drop::Drop for slhdsa::sets::sha2_192f::SigningKey}::drop]:
-    Source: 'src/sets.rs', lines 258:16-260:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Source: 'src/sets.rs', lines 284:16-286:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
 def sets.sha2_192f.SigningKey.Insts.CoreOpsDropDrop.drop
   (self : sets.sha2_192f.SigningKey) : Result sets.sha2_192f.SigningKey := do
@@ -8459,7 +9096,7 @@ def sets.sha2_192f.SigningKey.Insts.CoreOpsDropDrop.drop
   ok { bytes := a }
 
 /-- Trait implementation: [slhdsa::sets::sha2_192f::{impl core::ops::drop::Drop for slhdsa::sets::sha2_192f::SigningKey}]
-    Source: 'src/sets.rs', lines 257:12-261:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119 -/
+    Source: 'src/sets.rs', lines 283:12-287:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119 -/
 @[reducible]
 def sets.sha2_192f.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
   sets.sha2_192f.SigningKey := {
@@ -8467,20 +9104,14 @@ def sets.sha2_192f.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
 }
 
 /-- Trait implementation: [slhdsa::sets::sha2_192f::{impl zeroize::ZeroizeOnDrop for slhdsa::sets::sha2_192f::SigningKey}]
-    Source: 'src/sets.rs', lines 263:12-263:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119 -/
+    Source: 'src/sets.rs', lines 289:12-289:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119 -/
 @[reducible]
 def sets.sha2_192f.SigningKey.Insts.ZeroizeZeroizeOnDrop :
   zeroize.ZeroizeOnDrop sets.sha2_192f.SigningKey := {
 }
 
-/-- [slhdsa::sets::sha2_192f::params::PARAMS]
-    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_192f.params.PARAMS : params.Params := params.SHA2_192F
-
 /-- [slhdsa::sets::sha2_192f::slh_keygen_internal]:
-    Source: 'src/sets.rs', lines 82:12-91:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Source: 'src/sets.rs', lines 80:12-89:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
 def sets.sha2_192f.slh_keygen_internal
   (sk_seed : Array Std.U8 24#usize) (sk_prf : Array Std.U8 24#usize)
@@ -8499,7 +9130,7 @@ def sets.sha2_192f.slh_keygen_internal
   ok (sk1, pk1)
 
 /-- [slhdsa::sets::sha2_192f::slh_sign_internal]:
-    Source: 'src/sets.rs', lines 102:12-104:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Source: 'src/sets.rs', lines 100:12-102:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
 def sets.sha2_192f.slh_sign_internal
   (m : Slice Std.U8) (sk : Array Std.U8 96#usize)
@@ -8510,7 +9141,7 @@ def sets.sha2_192f.slh_sign_internal
   slh.slh_sign_internal sets.sha2_192f.params.PARAMS m s addrnd
 
 /-- [slhdsa::sets::sha2_192f::slh_verify_internal]:
-    Source: 'src/sets.rs', lines 110:12-112:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Source: 'src/sets.rs', lines 108:12-110:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
 def sets.sha2_192f.slh_verify_internal
   (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Array Std.U8 48#usize) :
@@ -8520,7 +9151,7 @@ def sets.sha2_192f.slh_verify_internal
   slh.slh_verify_internal 24#usize sets.sha2_192f.params.PARAMS m sig s
 
 /-- [slhdsa::sets::sha2_192f::slh_sign]:
-    Source: 'src/sets.rs', lines 117:12-119:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Source: 'src/sets.rs', lines 115:12-117:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
 def sets.sha2_192f.slh_sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 96#usize)
@@ -8531,7 +9162,7 @@ def sets.sha2_192f.slh_sign
   slh.slh_sign sets.sha2_192f.params.PARAMS m ctx s addrnd
 
 /-- [slhdsa::sets::sha2_192f::slh_verify]:
-    Source: 'src/sets.rs', lines 123:12-125:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Source: 'src/sets.rs', lines 121:12-123:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
 def sets.sha2_192f.slh_verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -8541,10 +9172,10 @@ def sets.sha2_192f.slh_verify
   let s ← lift (Array.to_slice pk)
   slh.slh_verify 24#usize sets.sha2_192f.params.PARAMS m sig ctx s
 
-/-- [slhdsa::sets::sha2_192f::keygen]:
-    Source: 'src/sets.rs', lines 138:12-140:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+/-- [slhdsa::sets::sha2_192f::api::keygen]:
+    Source: 'src/sets.rs', lines 154:16-156:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
-def sets.sha2_192f.keygen
+nonrec def sets.sha2_192f.api.keygen
   (seeds : Array Std.U8 72#usize) (sk : Array Std.U8 96#usize)
   (pk : Array Std.U8 48#usize) :
   Result ((Array Std.U8 96#usize) × (Array Std.U8 48#usize))
@@ -8552,58 +9183,66 @@ def sets.sha2_192f.keygen
   let s ← lift (Array.to_slice seeds)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
   let (s2, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
-  let (s3, s4) ← api.keygen 24#usize sets.sha2_192f.params.PARAMS s s1 s2
+  let (s3, s4) ←
+    api.keygen params.SecurityParam24.Insts.SlhdsaParamsValidSecurityParam
+      sets.sha2_192f.params.PARAMS s s1 s2
   let sk1 := to_slice_mut_back s3
   let pk1 := to_slice_mut_back1 s4
   ok (sk1, pk1)
 
-/-- [slhdsa::sets::sha2_192f::public_key]:
-    Source: 'src/sets.rs', lines 145:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+/-- [slhdsa::sets::sha2_192f::api::public_key]:
+    Source: 'src/sets.rs', lines 161:16-165:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
-def sets.sha2_192f.public_key
+nonrec def sets.sha2_192f.api.public_key
   (sk : Array Std.U8 96#usize) : Result (Array Std.U8 48#usize) := do
   let pk := Array.repeat 48#usize 0#u8
   let s ← lift (Array.to_slice sk)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let s2 ← api.public_key 24#usize s s1
+  let s2 ←
+    api.public_key params.SecurityParam24.Insts.SlhdsaParamsValidSecurityParam
+      s s1
   ok (to_slice_mut_back s2)
 
-/-- [slhdsa::sets::sha2_192f::sign]:
-    Source: 'src/sets.rs', lines 153:12-155:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+/-- [slhdsa::sets::sha2_192f::api::sign]:
+    Source: 'src/sets.rs', lines 169:16-171:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
-def sets.sha2_192f.sign
+nonrec def sets.sha2_192f.api.sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 96#usize)
   (addrnd : Array Std.U8 24#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
   let s ← lift (Array.to_slice sk)
-  api.sign sets.sha2_192f.params.PARAMS m ctx s addrnd
+  api.sign params.SecurityParam24.Insts.SlhdsaParamsValidSecurityParam
+    sets.sha2_192f.params.PARAMS m ctx s addrnd
 
-/-- [slhdsa::sets::sha2_192f::sign_deterministic]:
-    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+/-- [slhdsa::sets::sha2_192f::api::sign_deterministic]:
+    Source: 'src/sets.rs', lines 175:16-177:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
-def sets.sha2_192f.sign_deterministic
+nonrec def sets.sha2_192f.api.sign_deterministic
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 96#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
   let s ← lift (Array.to_slice sk)
-  api.sign_deterministic 24#usize sets.sha2_192f.params.PARAMS m ctx s
+  api.sign_deterministic
+    params.SecurityParam24.Insts.SlhdsaParamsValidSecurityParam
+    sets.sha2_192f.params.PARAMS m ctx s
 
-/-- [slhdsa::sets::sha2_192f::verify]:
-    Source: 'src/sets.rs', lines 165:12-167:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+/-- [slhdsa::sets::sha2_192f::api::verify]:
+    Source: 'src/sets.rs', lines 181:16-183:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
-def sets.sha2_192f.verify
+nonrec def sets.sha2_192f.api.verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
   (pk : Array Std.U8 48#usize) :
   Result Bool
   := do
   let s ← lift (Array.to_slice pk)
-  api.verify 24#usize sets.sha2_192f.params.PARAMS m sig ctx s
+  api.verify params.SecurityParam24.Insts.SlhdsaParamsValidSecurityParam
+    sets.sha2_192f.params.PARAMS m sig ctx s
 
-/-- [slhdsa::sets::sha2_192f::secret_key_from]:
-    Source: 'src/sets.rs', lines 179:12-186:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+/-- [slhdsa::sets::sha2_192f::encoding::secret_key_from]:
+    Source: 'src/sets.rs', lines 198:16-205:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
-def sets.sha2_192f.secret_key_from
+nonrec def sets.sha2_192f.encoding.secret_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 96#usize)) := do
   let sk := Array.repeat 96#usize 0#u8
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
@@ -8613,10 +9252,10 @@ def sets.sha2_192f.secret_key_from
        ok (some sk1)
   else ok none
 
-/-- [slhdsa::sets::sha2_192f::public_key_from]:
-    Source: 'src/sets.rs', lines 191:12-198:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+/-- [slhdsa::sets::sha2_192f::encoding::public_key_from]:
+    Source: 'src/sets.rs', lines 210:16-217:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
-def sets.sha2_192f.public_key_from
+nonrec def sets.sha2_192f.encoding.public_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 48#usize)) := do
   let pk := Array.repeat 48#usize 0#u8
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
@@ -8626,86 +9265,67 @@ def sets.sha2_192f.public_key_from
        ok (some pk1)
   else ok none
 
-/-- [slhdsa::sets::sha2_192f::signature_len_ok]:
-    Source: 'src/sets.rs', lines 202:12-204:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+/-- [slhdsa::sets::sha2_192f::encoding::signature_len_ok]:
+    Source: 'src/sets.rs', lines 221:16-223:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
-def sets.sha2_192f.signature_len_ok (bytes : Slice Std.U8) : Result Bool := do
+nonrec def sets.sha2_192f.encoding.signature_len_ok
+  (bytes : Slice Std.U8) : Result Bool := do
   encoding.signature_len_ok sets.sha2_192f.params.PARAMS bytes
 
-/-- [slhdsa::sets::sha2_192f::secret_keys_equal]:
-    Source: 'src/sets.rs', lines 208:12-210:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+/-- [slhdsa::sets::sha2_192f::encoding::secret_keys_equal]:
+    Source: 'src/sets.rs', lines 227:16-229:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
-def sets.sha2_192f.secret_keys_equal
+nonrec def sets.sha2_192f.encoding.secret_keys_equal
   (a : Array Std.U8 96#usize) (b : Array Std.U8 96#usize) : Result Bool := do
   let s ← lift (Array.to_slice a)
   let s1 ← lift (Array.to_slice b)
   encoding.secret_keys_equal s s1
 
-/-- [slhdsa::sets::sha2_192f::PKCS8_PREFIX]
-    Source: 'src/sets.rs', lines 170:12-170:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+/-- [slhdsa::sets::sha2_192f::encoding::pkcs8_encode]:
+    Source: 'src/sets.rs', lines 232:16-234:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_192f.PKCS8_PREFIX : Array Std.U8 20#usize :=
-  Array.make 20#usize [
-    48#u8, 114#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8,
-    72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 23#u8, 4#u8, 96#u8
-    ]
-
-/-- [slhdsa::sets::sha2_192f::pkcs8_encode]:
-    Source: 'src/sets.rs', lines 213:12-215:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
-    Visibility: public -/
-def sets.sha2_192f.pkcs8_encode
+def sets.sha2_192f.encoding.pkcs8_encode
   (sk : Array Std.U8 96#usize) (out : Array Std.U8 116#usize) :
   Result (Array Std.U8 116#usize)
   := do
-  let s ← lift (Array.to_slice sets.sha2_192f.PKCS8_PREFIX)
+  let s ← lift (Array.to_slice sets.sha2_192f.encoding.PKCS8_PREFIX)
   let s1 ← lift (Array.to_slice sk)
   let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
   let s3 ← encoding.der_encode s s1 s2
   ok (to_slice_mut_back s3)
 
-/-- [slhdsa::sets::sha2_192f::pkcs8_decode]:
-    Source: 'src/sets.rs', lines 221:12-223:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+/-- [slhdsa::sets::sha2_192f::encoding::pkcs8_decode]:
+    Source: 'src/sets.rs', lines 240:16-242:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
-def sets.sha2_192f.pkcs8_decode
+def sets.sha2_192f.encoding.pkcs8_decode
   (der : Slice Std.U8) (sk : Array Std.U8 96#usize) :
   Result (Bool × (Array Std.U8 96#usize))
   := do
-  let s ← lift (Array.to_slice sets.sha2_192f.PKCS8_PREFIX)
+  let s ← lift (Array.to_slice sets.sha2_192f.encoding.PKCS8_PREFIX)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
   let (b, s2) ← encoding.der_decode s der s1
   let sk1 := to_slice_mut_back s2
   ok (b, sk1)
 
-/-- [slhdsa::sets::sha2_192f::SPKI_PREFIX]
-    Source: 'src/sets.rs', lines 172:12-172:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+/-- [slhdsa::sets::sha2_192f::encoding::spki_encode]:
+    Source: 'src/sets.rs', lines 246:16-250:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_192f.SPKI_PREFIX : Array Std.U8 18#usize :=
-  Array.make 18#usize [
-    48#u8, 64#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
-    3#u8, 4#u8, 3#u8, 23#u8, 3#u8, 49#u8, 0#u8
-    ]
-
-/-- [slhdsa::sets::sha2_192f::spki_encode]:
-    Source: 'src/sets.rs', lines 227:12-231:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
-    Visibility: public -/
-def sets.sha2_192f.spki_encode
+def sets.sha2_192f.encoding.spki_encode
   (pk : Array Std.U8 48#usize) : Result (Array Std.U8 66#usize) := do
   let out := Array.repeat 66#usize 0#u8
-  let s ← lift (Array.to_slice sets.sha2_192f.SPKI_PREFIX)
+  let s ← lift (Array.to_slice sets.sha2_192f.encoding.SPKI_PREFIX)
   let s1 ← lift (Array.to_slice pk)
   let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
   let s3 ← encoding.der_encode s s1 s2
   ok (to_slice_mut_back s3)
 
-/-- [slhdsa::sets::sha2_192f::spki_decode]:
-    Source: 'src/sets.rs', lines 236:12-243:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+/-- [slhdsa::sets::sha2_192f::encoding::spki_decode]:
+    Source: 'src/sets.rs', lines 255:16-262:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
-def sets.sha2_192f.spki_decode
+def sets.sha2_192f.encoding.spki_decode
   (der : Slice Std.U8) : Result (Option (Array Std.U8 48#usize)) := do
   let pk := Array.repeat 48#usize 0#u8
-  let s ← lift (Array.to_slice sets.sha2_192f.SPKI_PREFIX)
+  let s ← lift (Array.to_slice sets.sha2_192f.encoding.SPKI_PREFIX)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
   let (b, s2) ← encoding.der_decode s der s1
   if b
@@ -8714,7 +9334,7 @@ def sets.sha2_192f.spki_decode
   else ok none
 
 /-- [slhdsa::sets::sha2_192f::{slhdsa::sets::sha2_192f::SigningKey}::generate]:
-    Source: 'src/sets.rs', lines 274:16-279:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Source: 'src/sets.rs', lines 300:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
 def sets.sha2_192f.SigningKey.generate
   (seeds : Array Std.U8 72#usize) :
@@ -8722,11 +9342,11 @@ def sets.sha2_192f.SigningKey.generate
   := do
   let a := Array.repeat 96#usize 0#u8
   let pk := Array.repeat 48#usize 0#u8
-  let (a1, pk1) ← sets.sha2_192f.keygen seeds a pk
+  let (a1, pk1) ← sets.sha2_192f.api.keygen seeds a pk
   ok ({ bytes := a1 }, { bytes := pk1 })
 
 /-- [slhdsa::sets::sha2_192f::{slhdsa::sets::sha2_192f::SigningKey}::from_bytes]:
-    Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Source: 'src/sets.rs', lines 311:16-319:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
 def sets.sha2_192f.SigningKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.sha2_192f.SigningKey) := do
@@ -8735,151 +9355,271 @@ def sets.sha2_192f.SigningKey.from_bytes
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
   let (s1, _) ← lift (Array.to_slice_mut pk)
   let (b, s2, _) ←
-    adapter.signing_key_from_checked 24#usize sets.sha2_192f.params.PARAMS
-      bytes s s1
+    adapter.signing_key_from_checked
+      params.SecurityParam24.Insts.SlhdsaParamsValidSecurityParam
+      sets.sha2_192f.params.PARAMS bytes s s1
   if b
   then let a1 := to_slice_mut_back s2
        ok (some { bytes := a1 })
   else ok none
 
 /-- [slhdsa::sets::sha2_192f::{slhdsa::sets::sha2_192f::SigningKey}::as_bytes]:
-    Source: 'src/sets.rs', lines 297:16-299:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
 def sets.sha2_192f.SigningKey.as_bytes
   (self : sets.sha2_192f.SigningKey) : Result (Array Std.U8 96#usize) := do
   ok self.bytes
 
 /-- [slhdsa::sets::sha2_192f::{slhdsa::sets::sha2_192f::SigningKey}::verifying_key]:
-    Source: 'src/sets.rs', lines 303:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Source: 'src/sets.rs', lines 329:16-331:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
 def sets.sha2_192f.SigningKey.verifying_key
   (self : sets.sha2_192f.SigningKey) : Result sets.sha2_192f.VerifyingKey := do
-  let a ← sets.sha2_192f.public_key self.bytes
+  let a ← sets.sha2_192f.api.public_key self.bytes
   ok { bytes := a }
 
 /-- [slhdsa::sets::sha2_192f::{slhdsa::sets::sha2_192f::SigningKey}::ct_eq]:
-    Source: 'src/sets.rs', lines 309:16-311:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Source: 'src/sets.rs', lines 335:16-337:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
 def sets.sha2_192f.SigningKey.ct_eq
   (self : sets.sha2_192f.SigningKey) (other : sets.sha2_192f.SigningKey) :
   Result Bool
   := do
-  sets.sha2_192f.secret_keys_equal self.bytes other.bytes
+  sets.sha2_192f.encoding.secret_keys_equal self.bytes other.bytes
 
 /-- [slhdsa::sets::sha2_192f::{slhdsa::sets::sha2_192f::SigningKey}::sign]:
-    Source: 'src/sets.rs', lines 316:16-318:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Source: 'src/sets.rs', lines 342:16-344:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
 def sets.sha2_192f.SigningKey.sign
   (self : sets.sha2_192f.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8)
   (addrnd : Array Std.U8 24#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
-  sets.sha2_192f.sign m ctx self.bytes addrnd
+  sets.sha2_192f.api.sign m ctx self.bytes addrnd
 
 /-- [slhdsa::sets::sha2_192f::{slhdsa::sets::sha2_192f::SigningKey}::sign_deterministic]:
-    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Source: 'src/sets.rs', lines 349:16-351:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
 def sets.sha2_192f.SigningKey.sign_deterministic
   (self : sets.sha2_192f.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
-  sets.sha2_192f.sign_deterministic m ctx self.bytes
+  sets.sha2_192f.api.sign_deterministic m ctx self.bytes
 
 /-- [slhdsa::sets::sha2_192f::{slhdsa::sets::sha2_192f::VerifyingKey}::from_bytes]:
-    Source: 'src/sets.rs', lines 331:16-336:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Source: 'src/sets.rs', lines 357:16-362:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
 def sets.sha2_192f.VerifyingKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.sha2_192f.VerifyingKey) := do
-  let o ← sets.sha2_192f.public_key_from bytes
+  let o ← sets.sha2_192f.encoding.public_key_from bytes
   match o with
   | none => ok none
   | some pk => ok (some { bytes := pk })
 
 /-- [slhdsa::sets::sha2_192f::{slhdsa::sets::sha2_192f::VerifyingKey}::as_bytes]:
-    Source: 'src/sets.rs', lines 340:16-342:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Source: 'src/sets.rs', lines 366:16-368:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
 def sets.sha2_192f.VerifyingKey.as_bytes
   (self : sets.sha2_192f.VerifyingKey) : Result (Array Std.U8 48#usize) := do
   ok self.bytes
 
 /-- [slhdsa::sets::sha2_192f::{slhdsa::sets::sha2_192f::VerifyingKey}::verify]:
-    Source: 'src/sets.rs', lines 347:16-349:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+    Source: 'src/sets.rs', lines 373:16-375:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 392:0-394:119
     Visibility: public -/
 def sets.sha2_192f.VerifyingKey.verify
   (self : sets.sha2_192f.VerifyingKey) (m : Slice Std.U8) (sig : Slice Std.U8)
   (ctx : Slice Std.U8) :
   Result Bool
   := do
-  sets.sha2_192f.verify m sig ctx self.bytes
+  sets.sha2_192f.api.verify m sig ctx self.bytes
 
-/-- [slhdsa::sets::sha2_192f::params::N]
-    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+/-- Trait implementation: [slhdsa::sets::sha2_256s::{impl slhdsa::params::sealed::Sealed for slhdsa::sets::sha2_256s::Set}]
+    Source: 'src/sets.rs', lines 128:12-128:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119 -/
+@[reducible]
+def sets.sha2_256s.Set.Insts.SlhdsaParamsSealedSealed : params.sealed.Sealed
+  sets.sha2_256s.Set := {
+}
+
+/-- [slhdsa::sets::sha2_256s::encoding::SPKI_PREFIX]
+    Source: 'src/sets.rs', lines 193:16-193:79; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.sha2_192f.params.N : Std.Usize := 24#usize
+def sets.sha2_256s.encoding.SPKI_PREFIX : Array Std.U8 18#usize :=
+  Array.make 18#usize [
+    48#u8, 80#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
+    3#u8, 4#u8, 3#u8, 24#u8, 3#u8, 65#u8, 0#u8
+    ]
 
-/-- [slhdsa::sets::sha2_192f::params::SK_BYTES]
-    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+/-- [slhdsa::sets::sha2_256s::params::N]
+    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.sha2_192f.params.SK_BYTES : Result Std.Usize :=
-  4#usize * sets.sha2_192f.params.N
+def sets.sha2_256s.params.N : Std.Usize := 32#usize
 
-/-- [slhdsa::sets::sha2_192f::params::PK_BYTES]
-    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+/-- [slhdsa::sets::sha2_256s::params::PK_BYTES]
+    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.sha2_192f.params.PK_BYTES : Result Std.Usize :=
-  2#usize * sets.sha2_192f.params.N
+def sets.sha2_256s.params.PK_BYTES : Result Std.Usize :=
+  2#usize * sets.sha2_256s.params.N
 
-/-- [slhdsa::sets::sha2_192f::params::SEED_BYTES]
-    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+/-- [slhdsa::sets::sha2_256s::params::SPKI_BYTES]
+    Source: 'src/sets.rs', lines 70:16-70:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.sha2_192f.params.SEED_BYTES : Result Std.Usize :=
-  3#usize * sets.sha2_192f.params.N
-
-/-- [slhdsa::sets::sha2_192f::params::SIG_BYTES]
-    Source: 'src/sets.rs', lines 66:16-68:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_192f.params.SIG_BYTES : Result Std.Usize := do
-  let i ← 1#u32 + sets.sha2_192f.params.PARAMS.a
-  let i1 ← sets.sha2_192f.params.PARAMS.k * i
-  let i2 ← lift (UScalar.cast .Usize i1)
-  let i3 ← i2 * sets.sha2_192f.params.PARAMS.n
-  let i4 ← sets.sha2_192f.params.PARAMS.n + i3
-  let i5 ← lift (UScalar.cast .Usize sets.sha2_192f.params.PARAMS.d)
-  let i6 ← 2#usize * sets.sha2_192f.params.PARAMS.n
-  let i7 ← i6 + params.LEN2
-  let i8 ← lift (UScalar.cast .Usize sets.sha2_192f.params.PARAMS.hp)
-  let i9 ← i7 + i8
-  let i10 ← i5 * i9
-  let i11 ← i10 * sets.sha2_192f.params.PARAMS.n
-  i4 + i11
-
-/-- [slhdsa::sets::sha2_192f::params::PKCS8_BYTES]
-    Source: 'src/sets.rs', lines 71:16-71:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_192f.params.PKCS8_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.sha2_192f.PKCS8_PREFIX)
+def sets.sha2_256s.params.SPKI_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.sha2_256s.encoding.SPKI_PREFIX)
   let i := Slice.len s
-  let i1 ← sets.sha2_192f.params.SK_BYTES
+  let i1 ← sets.sha2_256s.params.PK_BYTES
   i + i1
 
-/-- [slhdsa::sets::sha2_192f::params::SPKI_BYTES]
-    Source: 'src/sets.rs', lines 72:16-72:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 377:0-379:119
+/-- [slhdsa::sets::sha2_256s::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::sha2_256s::Set}::SPKI_BYTES]
+    Source: 'src/sets.rs', lines 138:16-138:61; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.sha2_192f.params.SPKI_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.sha2_192f.SPKI_PREFIX)
+def
+  sets.sha2_256s.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.SPKI_BYTES
+  : Result Std.Usize :=
+  sets.sha2_256s.params.SPKI_BYTES
+
+/-- [slhdsa::sets::sha2_256s::encoding::PKCS8_PREFIX]
+    Source: 'src/sets.rs', lines 191:16-191:78; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_256s.encoding.PKCS8_PREFIX : Array Std.U8 22#usize :=
+  Array.make 22#usize [
+    48#u8, 129#u8, 147#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8,
+    134#u8, 72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 24#u8, 4#u8, 129#u8, 128#u8
+    ]
+
+/-- [slhdsa::sets::sha2_256s::params::SK_BYTES]
+    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_256s.params.SK_BYTES : Result Std.Usize :=
+  4#usize * sets.sha2_256s.params.N
+
+/-- [slhdsa::sets::sha2_256s::params::PKCS8_BYTES]
+    Source: 'src/sets.rs', lines 69:16-69:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_256s.params.PKCS8_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.sha2_256s.encoding.PKCS8_PREFIX)
   let i := Slice.len s
-  let i1 ← sets.sha2_192f.params.PK_BYTES
+  let i1 ← sets.sha2_256s.params.SK_BYTES
   i + i1
+
+/-- [slhdsa::sets::sha2_256s::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::sha2_256s::Set}::PKCS8_BYTES]
+    Source: 'src/sets.rs', lines 137:16-137:63; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_256s.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.PKCS8_BYTES
+  : Result Std.Usize :=
+  sets.sha2_256s.params.PKCS8_BYTES
+
+/-- [slhdsa::sets::sha2_256s::params::PARAMS]
+    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_256s.params.PARAMS : params.Params := params.SHA2_256S
+
+/-- [slhdsa::sets::sha2_256s::params::SIG_BYTES]
+    Source: 'src/sets.rs', lines 66:16-66:64; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_256s.params.SIG_BYTES : Result Std.Usize :=
+  params.Params.sig_bytes sets.sha2_256s.params.PARAMS
+
+/-- [slhdsa::sets::sha2_256s::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::sha2_256s::Set}::SIG_BYTES]
+    Source: 'src/sets.rs', lines 136:16-136:59; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_256s.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.SIG_BYTES
+  : Result Std.Usize :=
+  sets.sha2_256s.params.SIG_BYTES
+
+/-- [slhdsa::sets::sha2_256s::params::SEED_BYTES]
+    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_256s.params.SEED_BYTES : Result Std.Usize :=
+  3#usize * sets.sha2_256s.params.N
+
+/-- [slhdsa::sets::sha2_256s::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::sha2_256s::Set}::SEED_BYTES]
+    Source: 'src/sets.rs', lines 135:16-135:53; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_256s.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.SEED_BYTES
+  : Result Std.Usize :=
+  sets.sha2_256s.params.SEED_BYTES
+
+/-- [slhdsa::sets::sha2_256s::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::sha2_256s::Set}::SK_BYTES]
+    Source: 'src/sets.rs', lines 134:16-134:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_256s.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.SK_BYTES
+  : Result Std.Usize :=
+  sets.sha2_256s.params.SK_BYTES
+
+/-- [slhdsa::sets::sha2_256s::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::sha2_256s::Set}::PK_BYTES]
+    Source: 'src/sets.rs', lines 133:16-133:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_256s.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.PK_BYTES
+  : Result Std.Usize :=
+  sets.sha2_256s.params.PK_BYTES
+
+/-- [slhdsa::sets::sha2_256s::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::sha2_256s::Set}::N]
+    Source: 'src/sets.rs', lines 132:16-132:35; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_256s.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.N
+  : Std.Usize :=
+  sets.sha2_256s.params.N
+
+/-- [slhdsa::sets::sha2_256s::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::sha2_256s::Set}::PARAMS]
+    Source: 'src/sets.rs', lines 131:16-131:61; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_256s.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.PARAMS
+  : params.Params :=
+  sets.sha2_256s.params.PARAMS
+
+/-- Trait implementation: [slhdsa::sets::sha2_256s::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::sha2_256s::Set}]
+    Source: 'src/sets.rs', lines 130:12-143:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119 -/
+@[reducible]
+def
+  sets.sha2_256s.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832
+  : params.ParameterSet sets.sha2_256s.Set (Array Std.U8 128#usize) (Array
+  Std.U8 64#usize) (Array Std.U8 96#usize) (Array Std.U8 32#usize) := {
+  PARAMS := ok
+    sets.sha2_256s.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.PARAMS
+  N := ok
+    sets.sha2_256s.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.N
+  PK_BYTES :=
+    sets.sha2_256s.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.PK_BYTES
+  SK_BYTES :=
+    sets.sha2_256s.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.SK_BYTES
+  SEED_BYTES :=
+    sets.sha2_256s.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.SEED_BYTES
+  SIG_BYTES :=
+    sets.sha2_256s.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.SIG_BYTES
+  PKCS8_BYTES :=
+    sets.sha2_256s.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.PKCS8_BYTES
+  SPKI_BYTES :=
+    sets.sha2_256s.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.SPKI_BYTES
+  sealedSealedInst := sets.sha2_256s.Set.Insts.SlhdsaParamsSealedSealed
+}
 
 /-- [slhdsa::sets::sha2_256s::{impl core::ops::drop::Drop for slhdsa::sets::sha2_256s::SigningKey}::drop]:
-    Source: 'src/sets.rs', lines 258:16-260:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Source: 'src/sets.rs', lines 284:16-286:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
 def sets.sha2_256s.SigningKey.Insts.CoreOpsDropDrop.drop
   (self : sets.sha2_256s.SigningKey) : Result sets.sha2_256s.SigningKey := do
@@ -8889,7 +9629,7 @@ def sets.sha2_256s.SigningKey.Insts.CoreOpsDropDrop.drop
   ok { bytes := a }
 
 /-- Trait implementation: [slhdsa::sets::sha2_256s::{impl core::ops::drop::Drop for slhdsa::sets::sha2_256s::SigningKey}]
-    Source: 'src/sets.rs', lines 257:12-261:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119 -/
+    Source: 'src/sets.rs', lines 283:12-287:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119 -/
 @[reducible]
 def sets.sha2_256s.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
   sets.sha2_256s.SigningKey := {
@@ -8897,20 +9637,14 @@ def sets.sha2_256s.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
 }
 
 /-- Trait implementation: [slhdsa::sets::sha2_256s::{impl zeroize::ZeroizeOnDrop for slhdsa::sets::sha2_256s::SigningKey}]
-    Source: 'src/sets.rs', lines 263:12-263:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119 -/
+    Source: 'src/sets.rs', lines 289:12-289:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119 -/
 @[reducible]
 def sets.sha2_256s.SigningKey.Insts.ZeroizeZeroizeOnDrop :
   zeroize.ZeroizeOnDrop sets.sha2_256s.SigningKey := {
 }
 
-/-- [slhdsa::sets::sha2_256s::params::PARAMS]
-    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_256s.params.PARAMS : params.Params := params.SHA2_256S
-
 /-- [slhdsa::sets::sha2_256s::slh_keygen_internal]:
-    Source: 'src/sets.rs', lines 82:12-91:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Source: 'src/sets.rs', lines 80:12-89:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
 def sets.sha2_256s.slh_keygen_internal
   (sk_seed : Array Std.U8 32#usize) (sk_prf : Array Std.U8 32#usize)
@@ -8929,7 +9663,7 @@ def sets.sha2_256s.slh_keygen_internal
   ok (sk1, pk1)
 
 /-- [slhdsa::sets::sha2_256s::slh_sign_internal]:
-    Source: 'src/sets.rs', lines 102:12-104:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Source: 'src/sets.rs', lines 100:12-102:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
 def sets.sha2_256s.slh_sign_internal
   (m : Slice Std.U8) (sk : Array Std.U8 128#usize)
@@ -8940,7 +9674,7 @@ def sets.sha2_256s.slh_sign_internal
   slh.slh_sign_internal sets.sha2_256s.params.PARAMS m s addrnd
 
 /-- [slhdsa::sets::sha2_256s::slh_verify_internal]:
-    Source: 'src/sets.rs', lines 110:12-112:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Source: 'src/sets.rs', lines 108:12-110:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
 def sets.sha2_256s.slh_verify_internal
   (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Array Std.U8 64#usize) :
@@ -8950,7 +9684,7 @@ def sets.sha2_256s.slh_verify_internal
   slh.slh_verify_internal 32#usize sets.sha2_256s.params.PARAMS m sig s
 
 /-- [slhdsa::sets::sha2_256s::slh_sign]:
-    Source: 'src/sets.rs', lines 117:12-119:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Source: 'src/sets.rs', lines 115:12-117:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
 def sets.sha2_256s.slh_sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 128#usize)
@@ -8961,7 +9695,7 @@ def sets.sha2_256s.slh_sign
   slh.slh_sign sets.sha2_256s.params.PARAMS m ctx s addrnd
 
 /-- [slhdsa::sets::sha2_256s::slh_verify]:
-    Source: 'src/sets.rs', lines 123:12-125:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Source: 'src/sets.rs', lines 121:12-123:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
 def sets.sha2_256s.slh_verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -8971,10 +9705,10 @@ def sets.sha2_256s.slh_verify
   let s ← lift (Array.to_slice pk)
   slh.slh_verify 32#usize sets.sha2_256s.params.PARAMS m sig ctx s
 
-/-- [slhdsa::sets::sha2_256s::keygen]:
-    Source: 'src/sets.rs', lines 138:12-140:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+/-- [slhdsa::sets::sha2_256s::api::keygen]:
+    Source: 'src/sets.rs', lines 154:16-156:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
-def sets.sha2_256s.keygen
+nonrec def sets.sha2_256s.api.keygen
   (seeds : Array Std.U8 96#usize) (sk : Array Std.U8 128#usize)
   (pk : Array Std.U8 64#usize) :
   Result ((Array Std.U8 128#usize) × (Array Std.U8 64#usize))
@@ -8982,58 +9716,66 @@ def sets.sha2_256s.keygen
   let s ← lift (Array.to_slice seeds)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
   let (s2, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
-  let (s3, s4) ← api.keygen 32#usize sets.sha2_256s.params.PARAMS s s1 s2
+  let (s3, s4) ←
+    api.keygen params.SecurityParam32.Insts.SlhdsaParamsValidSecurityParam
+      sets.sha2_256s.params.PARAMS s s1 s2
   let sk1 := to_slice_mut_back s3
   let pk1 := to_slice_mut_back1 s4
   ok (sk1, pk1)
 
-/-- [slhdsa::sets::sha2_256s::public_key]:
-    Source: 'src/sets.rs', lines 145:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+/-- [slhdsa::sets::sha2_256s::api::public_key]:
+    Source: 'src/sets.rs', lines 161:16-165:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
-def sets.sha2_256s.public_key
+nonrec def sets.sha2_256s.api.public_key
   (sk : Array Std.U8 128#usize) : Result (Array Std.U8 64#usize) := do
   let pk := Array.repeat 64#usize 0#u8
   let s ← lift (Array.to_slice sk)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let s2 ← api.public_key 32#usize s s1
+  let s2 ←
+    api.public_key params.SecurityParam32.Insts.SlhdsaParamsValidSecurityParam
+      s s1
   ok (to_slice_mut_back s2)
 
-/-- [slhdsa::sets::sha2_256s::sign]:
-    Source: 'src/sets.rs', lines 153:12-155:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+/-- [slhdsa::sets::sha2_256s::api::sign]:
+    Source: 'src/sets.rs', lines 169:16-171:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
-def sets.sha2_256s.sign
+nonrec def sets.sha2_256s.api.sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 128#usize)
   (addrnd : Array Std.U8 32#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
   let s ← lift (Array.to_slice sk)
-  api.sign sets.sha2_256s.params.PARAMS m ctx s addrnd
+  api.sign params.SecurityParam32.Insts.SlhdsaParamsValidSecurityParam
+    sets.sha2_256s.params.PARAMS m ctx s addrnd
 
-/-- [slhdsa::sets::sha2_256s::sign_deterministic]:
-    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+/-- [slhdsa::sets::sha2_256s::api::sign_deterministic]:
+    Source: 'src/sets.rs', lines 175:16-177:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
-def sets.sha2_256s.sign_deterministic
+nonrec def sets.sha2_256s.api.sign_deterministic
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 128#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
   let s ← lift (Array.to_slice sk)
-  api.sign_deterministic 32#usize sets.sha2_256s.params.PARAMS m ctx s
+  api.sign_deterministic
+    params.SecurityParam32.Insts.SlhdsaParamsValidSecurityParam
+    sets.sha2_256s.params.PARAMS m ctx s
 
-/-- [slhdsa::sets::sha2_256s::verify]:
-    Source: 'src/sets.rs', lines 165:12-167:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+/-- [slhdsa::sets::sha2_256s::api::verify]:
+    Source: 'src/sets.rs', lines 181:16-183:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
-def sets.sha2_256s.verify
+nonrec def sets.sha2_256s.api.verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
   (pk : Array Std.U8 64#usize) :
   Result Bool
   := do
   let s ← lift (Array.to_slice pk)
-  api.verify 32#usize sets.sha2_256s.params.PARAMS m sig ctx s
+  api.verify params.SecurityParam32.Insts.SlhdsaParamsValidSecurityParam
+    sets.sha2_256s.params.PARAMS m sig ctx s
 
-/-- [slhdsa::sets::sha2_256s::secret_key_from]:
-    Source: 'src/sets.rs', lines 179:12-186:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+/-- [slhdsa::sets::sha2_256s::encoding::secret_key_from]:
+    Source: 'src/sets.rs', lines 198:16-205:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
-def sets.sha2_256s.secret_key_from
+nonrec def sets.sha2_256s.encoding.secret_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 128#usize)) := do
   let sk := Array.repeat 128#usize 0#u8
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
@@ -9043,10 +9785,10 @@ def sets.sha2_256s.secret_key_from
        ok (some sk1)
   else ok none
 
-/-- [slhdsa::sets::sha2_256s::public_key_from]:
-    Source: 'src/sets.rs', lines 191:12-198:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+/-- [slhdsa::sets::sha2_256s::encoding::public_key_from]:
+    Source: 'src/sets.rs', lines 210:16-217:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
-def sets.sha2_256s.public_key_from
+nonrec def sets.sha2_256s.encoding.public_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 64#usize)) := do
   let pk := Array.repeat 64#usize 0#u8
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
@@ -9056,86 +9798,67 @@ def sets.sha2_256s.public_key_from
        ok (some pk1)
   else ok none
 
-/-- [slhdsa::sets::sha2_256s::signature_len_ok]:
-    Source: 'src/sets.rs', lines 202:12-204:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+/-- [slhdsa::sets::sha2_256s::encoding::signature_len_ok]:
+    Source: 'src/sets.rs', lines 221:16-223:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
-def sets.sha2_256s.signature_len_ok (bytes : Slice Std.U8) : Result Bool := do
+nonrec def sets.sha2_256s.encoding.signature_len_ok
+  (bytes : Slice Std.U8) : Result Bool := do
   encoding.signature_len_ok sets.sha2_256s.params.PARAMS bytes
 
-/-- [slhdsa::sets::sha2_256s::secret_keys_equal]:
-    Source: 'src/sets.rs', lines 208:12-210:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+/-- [slhdsa::sets::sha2_256s::encoding::secret_keys_equal]:
+    Source: 'src/sets.rs', lines 227:16-229:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
-def sets.sha2_256s.secret_keys_equal
+nonrec def sets.sha2_256s.encoding.secret_keys_equal
   (a : Array Std.U8 128#usize) (b : Array Std.U8 128#usize) : Result Bool := do
   let s ← lift (Array.to_slice a)
   let s1 ← lift (Array.to_slice b)
   encoding.secret_keys_equal s s1
 
-/-- [slhdsa::sets::sha2_256s::PKCS8_PREFIX]
-    Source: 'src/sets.rs', lines 170:12-170:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+/-- [slhdsa::sets::sha2_256s::encoding::pkcs8_encode]:
+    Source: 'src/sets.rs', lines 232:16-234:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_256s.PKCS8_PREFIX : Array Std.U8 22#usize :=
-  Array.make 22#usize [
-    48#u8, 129#u8, 147#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8,
-    134#u8, 72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 24#u8, 4#u8, 129#u8, 128#u8
-    ]
-
-/-- [slhdsa::sets::sha2_256s::pkcs8_encode]:
-    Source: 'src/sets.rs', lines 213:12-215:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
-    Visibility: public -/
-def sets.sha2_256s.pkcs8_encode
+def sets.sha2_256s.encoding.pkcs8_encode
   (sk : Array Std.U8 128#usize) (out : Array Std.U8 150#usize) :
   Result (Array Std.U8 150#usize)
   := do
-  let s ← lift (Array.to_slice sets.sha2_256s.PKCS8_PREFIX)
+  let s ← lift (Array.to_slice sets.sha2_256s.encoding.PKCS8_PREFIX)
   let s1 ← lift (Array.to_slice sk)
   let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
   let s3 ← encoding.der_encode s s1 s2
   ok (to_slice_mut_back s3)
 
-/-- [slhdsa::sets::sha2_256s::pkcs8_decode]:
-    Source: 'src/sets.rs', lines 221:12-223:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+/-- [slhdsa::sets::sha2_256s::encoding::pkcs8_decode]:
+    Source: 'src/sets.rs', lines 240:16-242:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
-def sets.sha2_256s.pkcs8_decode
+def sets.sha2_256s.encoding.pkcs8_decode
   (der : Slice Std.U8) (sk : Array Std.U8 128#usize) :
   Result (Bool × (Array Std.U8 128#usize))
   := do
-  let s ← lift (Array.to_slice sets.sha2_256s.PKCS8_PREFIX)
+  let s ← lift (Array.to_slice sets.sha2_256s.encoding.PKCS8_PREFIX)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
   let (b, s2) ← encoding.der_decode s der s1
   let sk1 := to_slice_mut_back s2
   ok (b, sk1)
 
-/-- [slhdsa::sets::sha2_256s::SPKI_PREFIX]
-    Source: 'src/sets.rs', lines 172:12-172:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+/-- [slhdsa::sets::sha2_256s::encoding::spki_encode]:
+    Source: 'src/sets.rs', lines 246:16-250:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_256s.SPKI_PREFIX : Array Std.U8 18#usize :=
-  Array.make 18#usize [
-    48#u8, 80#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
-    3#u8, 4#u8, 3#u8, 24#u8, 3#u8, 65#u8, 0#u8
-    ]
-
-/-- [slhdsa::sets::sha2_256s::spki_encode]:
-    Source: 'src/sets.rs', lines 227:12-231:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
-    Visibility: public -/
-def sets.sha2_256s.spki_encode
+def sets.sha2_256s.encoding.spki_encode
   (pk : Array Std.U8 64#usize) : Result (Array Std.U8 82#usize) := do
   let out := Array.repeat 82#usize 0#u8
-  let s ← lift (Array.to_slice sets.sha2_256s.SPKI_PREFIX)
+  let s ← lift (Array.to_slice sets.sha2_256s.encoding.SPKI_PREFIX)
   let s1 ← lift (Array.to_slice pk)
   let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
   let s3 ← encoding.der_encode s s1 s2
   ok (to_slice_mut_back s3)
 
-/-- [slhdsa::sets::sha2_256s::spki_decode]:
-    Source: 'src/sets.rs', lines 236:12-243:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+/-- [slhdsa::sets::sha2_256s::encoding::spki_decode]:
+    Source: 'src/sets.rs', lines 255:16-262:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
-def sets.sha2_256s.spki_decode
+def sets.sha2_256s.encoding.spki_decode
   (der : Slice Std.U8) : Result (Option (Array Std.U8 64#usize)) := do
   let pk := Array.repeat 64#usize 0#u8
-  let s ← lift (Array.to_slice sets.sha2_256s.SPKI_PREFIX)
+  let s ← lift (Array.to_slice sets.sha2_256s.encoding.SPKI_PREFIX)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
   let (b, s2) ← encoding.der_decode s der s1
   if b
@@ -9144,7 +9867,7 @@ def sets.sha2_256s.spki_decode
   else ok none
 
 /-- [slhdsa::sets::sha2_256s::{slhdsa::sets::sha2_256s::SigningKey}::generate]:
-    Source: 'src/sets.rs', lines 274:16-279:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Source: 'src/sets.rs', lines 300:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
 def sets.sha2_256s.SigningKey.generate
   (seeds : Array Std.U8 96#usize) :
@@ -9152,11 +9875,11 @@ def sets.sha2_256s.SigningKey.generate
   := do
   let a := Array.repeat 128#usize 0#u8
   let pk := Array.repeat 64#usize 0#u8
-  let (a1, pk1) ← sets.sha2_256s.keygen seeds a pk
+  let (a1, pk1) ← sets.sha2_256s.api.keygen seeds a pk
   ok ({ bytes := a1 }, { bytes := pk1 })
 
 /-- [slhdsa::sets::sha2_256s::{slhdsa::sets::sha2_256s::SigningKey}::from_bytes]:
-    Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Source: 'src/sets.rs', lines 311:16-319:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
 def sets.sha2_256s.SigningKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.sha2_256s.SigningKey) := do
@@ -9165,151 +9888,271 @@ def sets.sha2_256s.SigningKey.from_bytes
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
   let (s1, _) ← lift (Array.to_slice_mut pk)
   let (b, s2, _) ←
-    adapter.signing_key_from_checked 32#usize sets.sha2_256s.params.PARAMS
-      bytes s s1
+    adapter.signing_key_from_checked
+      params.SecurityParam32.Insts.SlhdsaParamsValidSecurityParam
+      sets.sha2_256s.params.PARAMS bytes s s1
   if b
   then let a1 := to_slice_mut_back s2
        ok (some { bytes := a1 })
   else ok none
 
 /-- [slhdsa::sets::sha2_256s::{slhdsa::sets::sha2_256s::SigningKey}::as_bytes]:
-    Source: 'src/sets.rs', lines 297:16-299:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
 def sets.sha2_256s.SigningKey.as_bytes
   (self : sets.sha2_256s.SigningKey) : Result (Array Std.U8 128#usize) := do
   ok self.bytes
 
 /-- [slhdsa::sets::sha2_256s::{slhdsa::sets::sha2_256s::SigningKey}::verifying_key]:
-    Source: 'src/sets.rs', lines 303:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Source: 'src/sets.rs', lines 329:16-331:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
 def sets.sha2_256s.SigningKey.verifying_key
   (self : sets.sha2_256s.SigningKey) : Result sets.sha2_256s.VerifyingKey := do
-  let a ← sets.sha2_256s.public_key self.bytes
+  let a ← sets.sha2_256s.api.public_key self.bytes
   ok { bytes := a }
 
 /-- [slhdsa::sets::sha2_256s::{slhdsa::sets::sha2_256s::SigningKey}::ct_eq]:
-    Source: 'src/sets.rs', lines 309:16-311:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Source: 'src/sets.rs', lines 335:16-337:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
 def sets.sha2_256s.SigningKey.ct_eq
   (self : sets.sha2_256s.SigningKey) (other : sets.sha2_256s.SigningKey) :
   Result Bool
   := do
-  sets.sha2_256s.secret_keys_equal self.bytes other.bytes
+  sets.sha2_256s.encoding.secret_keys_equal self.bytes other.bytes
 
 /-- [slhdsa::sets::sha2_256s::{slhdsa::sets::sha2_256s::SigningKey}::sign]:
-    Source: 'src/sets.rs', lines 316:16-318:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Source: 'src/sets.rs', lines 342:16-344:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
 def sets.sha2_256s.SigningKey.sign
   (self : sets.sha2_256s.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8)
   (addrnd : Array Std.U8 32#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
-  sets.sha2_256s.sign m ctx self.bytes addrnd
+  sets.sha2_256s.api.sign m ctx self.bytes addrnd
 
 /-- [slhdsa::sets::sha2_256s::{slhdsa::sets::sha2_256s::SigningKey}::sign_deterministic]:
-    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Source: 'src/sets.rs', lines 349:16-351:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
 def sets.sha2_256s.SigningKey.sign_deterministic
   (self : sets.sha2_256s.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
-  sets.sha2_256s.sign_deterministic m ctx self.bytes
+  sets.sha2_256s.api.sign_deterministic m ctx self.bytes
 
 /-- [slhdsa::sets::sha2_256s::{slhdsa::sets::sha2_256s::VerifyingKey}::from_bytes]:
-    Source: 'src/sets.rs', lines 331:16-336:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Source: 'src/sets.rs', lines 357:16-362:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
 def sets.sha2_256s.VerifyingKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.sha2_256s.VerifyingKey) := do
-  let o ← sets.sha2_256s.public_key_from bytes
+  let o ← sets.sha2_256s.encoding.public_key_from bytes
   match o with
   | none => ok none
   | some pk => ok (some { bytes := pk })
 
 /-- [slhdsa::sets::sha2_256s::{slhdsa::sets::sha2_256s::VerifyingKey}::as_bytes]:
-    Source: 'src/sets.rs', lines 340:16-342:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Source: 'src/sets.rs', lines 366:16-368:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
 def sets.sha2_256s.VerifyingKey.as_bytes
   (self : sets.sha2_256s.VerifyingKey) : Result (Array Std.U8 64#usize) := do
   ok self.bytes
 
 /-- [slhdsa::sets::sha2_256s::{slhdsa::sets::sha2_256s::VerifyingKey}::verify]:
-    Source: 'src/sets.rs', lines 347:16-349:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+    Source: 'src/sets.rs', lines 373:16-375:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 395:0-397:119
     Visibility: public -/
 def sets.sha2_256s.VerifyingKey.verify
   (self : sets.sha2_256s.VerifyingKey) (m : Slice Std.U8) (sig : Slice Std.U8)
   (ctx : Slice Std.U8) :
   Result Bool
   := do
-  sets.sha2_256s.verify m sig ctx self.bytes
+  sets.sha2_256s.api.verify m sig ctx self.bytes
 
-/-- [slhdsa::sets::sha2_256s::params::N]
-    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+/-- Trait implementation: [slhdsa::sets::sha2_256f::{impl slhdsa::params::sealed::Sealed for slhdsa::sets::sha2_256f::Set}]
+    Source: 'src/sets.rs', lines 128:12-128:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119 -/
+@[reducible]
+def sets.sha2_256f.Set.Insts.SlhdsaParamsSealedSealed : params.sealed.Sealed
+  sets.sha2_256f.Set := {
+}
+
+/-- [slhdsa::sets::sha2_256f::encoding::SPKI_PREFIX]
+    Source: 'src/sets.rs', lines 193:16-193:79; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.sha2_256s.params.N : Std.Usize := 32#usize
+def sets.sha2_256f.encoding.SPKI_PREFIX : Array Std.U8 18#usize :=
+  Array.make 18#usize [
+    48#u8, 80#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
+    3#u8, 4#u8, 3#u8, 25#u8, 3#u8, 65#u8, 0#u8
+    ]
 
-/-- [slhdsa::sets::sha2_256s::params::SK_BYTES]
-    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+/-- [slhdsa::sets::sha2_256f::params::N]
+    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.sha2_256s.params.SK_BYTES : Result Std.Usize :=
-  4#usize * sets.sha2_256s.params.N
+def sets.sha2_256f.params.N : Std.Usize := 32#usize
 
-/-- [slhdsa::sets::sha2_256s::params::PK_BYTES]
-    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+/-- [slhdsa::sets::sha2_256f::params::PK_BYTES]
+    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.sha2_256s.params.PK_BYTES : Result Std.Usize :=
-  2#usize * sets.sha2_256s.params.N
+def sets.sha2_256f.params.PK_BYTES : Result Std.Usize :=
+  2#usize * sets.sha2_256f.params.N
 
-/-- [slhdsa::sets::sha2_256s::params::SEED_BYTES]
-    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+/-- [slhdsa::sets::sha2_256f::params::SPKI_BYTES]
+    Source: 'src/sets.rs', lines 70:16-70:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.sha2_256s.params.SEED_BYTES : Result Std.Usize :=
-  3#usize * sets.sha2_256s.params.N
-
-/-- [slhdsa::sets::sha2_256s::params::SIG_BYTES]
-    Source: 'src/sets.rs', lines 66:16-68:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_256s.params.SIG_BYTES : Result Std.Usize := do
-  let i ← 1#u32 + sets.sha2_256s.params.PARAMS.a
-  let i1 ← sets.sha2_256s.params.PARAMS.k * i
-  let i2 ← lift (UScalar.cast .Usize i1)
-  let i3 ← i2 * sets.sha2_256s.params.PARAMS.n
-  let i4 ← sets.sha2_256s.params.PARAMS.n + i3
-  let i5 ← lift (UScalar.cast .Usize sets.sha2_256s.params.PARAMS.d)
-  let i6 ← 2#usize * sets.sha2_256s.params.PARAMS.n
-  let i7 ← i6 + params.LEN2
-  let i8 ← lift (UScalar.cast .Usize sets.sha2_256s.params.PARAMS.hp)
-  let i9 ← i7 + i8
-  let i10 ← i5 * i9
-  let i11 ← i10 * sets.sha2_256s.params.PARAMS.n
-  i4 + i11
-
-/-- [slhdsa::sets::sha2_256s::params::PKCS8_BYTES]
-    Source: 'src/sets.rs', lines 71:16-71:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_256s.params.PKCS8_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.sha2_256s.PKCS8_PREFIX)
+def sets.sha2_256f.params.SPKI_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.sha2_256f.encoding.SPKI_PREFIX)
   let i := Slice.len s
-  let i1 ← sets.sha2_256s.params.SK_BYTES
+  let i1 ← sets.sha2_256f.params.PK_BYTES
   i + i1
 
-/-- [slhdsa::sets::sha2_256s::params::SPKI_BYTES]
-    Source: 'src/sets.rs', lines 72:16-72:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 380:0-382:119
+/-- [slhdsa::sets::sha2_256f::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::sha2_256f::Set}::SPKI_BYTES]
+    Source: 'src/sets.rs', lines 138:16-138:61; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.sha2_256s.params.SPKI_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.sha2_256s.SPKI_PREFIX)
+def
+  sets.sha2_256f.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.SPKI_BYTES
+  : Result Std.Usize :=
+  sets.sha2_256f.params.SPKI_BYTES
+
+/-- [slhdsa::sets::sha2_256f::encoding::PKCS8_PREFIX]
+    Source: 'src/sets.rs', lines 191:16-191:78; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_256f.encoding.PKCS8_PREFIX : Array Std.U8 22#usize :=
+  Array.make 22#usize [
+    48#u8, 129#u8, 147#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8,
+    134#u8, 72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 25#u8, 4#u8, 129#u8, 128#u8
+    ]
+
+/-- [slhdsa::sets::sha2_256f::params::SK_BYTES]
+    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_256f.params.SK_BYTES : Result Std.Usize :=
+  4#usize * sets.sha2_256f.params.N
+
+/-- [slhdsa::sets::sha2_256f::params::PKCS8_BYTES]
+    Source: 'src/sets.rs', lines 69:16-69:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_256f.params.PKCS8_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.sha2_256f.encoding.PKCS8_PREFIX)
   let i := Slice.len s
-  let i1 ← sets.sha2_256s.params.PK_BYTES
+  let i1 ← sets.sha2_256f.params.SK_BYTES
   i + i1
+
+/-- [slhdsa::sets::sha2_256f::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::sha2_256f::Set}::PKCS8_BYTES]
+    Source: 'src/sets.rs', lines 137:16-137:63; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_256f.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.PKCS8_BYTES
+  : Result Std.Usize :=
+  sets.sha2_256f.params.PKCS8_BYTES
+
+/-- [slhdsa::sets::sha2_256f::params::PARAMS]
+    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_256f.params.PARAMS : params.Params := params.SHA2_256F
+
+/-- [slhdsa::sets::sha2_256f::params::SIG_BYTES]
+    Source: 'src/sets.rs', lines 66:16-66:64; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_256f.params.SIG_BYTES : Result Std.Usize :=
+  params.Params.sig_bytes sets.sha2_256f.params.PARAMS
+
+/-- [slhdsa::sets::sha2_256f::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::sha2_256f::Set}::SIG_BYTES]
+    Source: 'src/sets.rs', lines 136:16-136:59; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_256f.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.SIG_BYTES
+  : Result Std.Usize :=
+  sets.sha2_256f.params.SIG_BYTES
+
+/-- [slhdsa::sets::sha2_256f::params::SEED_BYTES]
+    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.sha2_256f.params.SEED_BYTES : Result Std.Usize :=
+  3#usize * sets.sha2_256f.params.N
+
+/-- [slhdsa::sets::sha2_256f::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::sha2_256f::Set}::SEED_BYTES]
+    Source: 'src/sets.rs', lines 135:16-135:53; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_256f.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.SEED_BYTES
+  : Result Std.Usize :=
+  sets.sha2_256f.params.SEED_BYTES
+
+/-- [slhdsa::sets::sha2_256f::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::sha2_256f::Set}::SK_BYTES]
+    Source: 'src/sets.rs', lines 134:16-134:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_256f.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.SK_BYTES
+  : Result Std.Usize :=
+  sets.sha2_256f.params.SK_BYTES
+
+/-- [slhdsa::sets::sha2_256f::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::sha2_256f::Set}::PK_BYTES]
+    Source: 'src/sets.rs', lines 133:16-133:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_256f.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.PK_BYTES
+  : Result Std.Usize :=
+  sets.sha2_256f.params.PK_BYTES
+
+/-- [slhdsa::sets::sha2_256f::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::sha2_256f::Set}::N]
+    Source: 'src/sets.rs', lines 132:16-132:35; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_256f.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.N
+  : Std.Usize :=
+  sets.sha2_256f.params.N
+
+/-- [slhdsa::sets::sha2_256f::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::sha2_256f::Set}::PARAMS]
+    Source: 'src/sets.rs', lines 131:16-131:61; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.sha2_256f.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.PARAMS
+  : params.Params :=
+  sets.sha2_256f.params.PARAMS
+
+/-- Trait implementation: [slhdsa::sets::sha2_256f::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::sha2_256f::Set}]
+    Source: 'src/sets.rs', lines 130:12-143:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119 -/
+@[reducible]
+def
+  sets.sha2_256f.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832
+  : params.ParameterSet sets.sha2_256f.Set (Array Std.U8 128#usize) (Array
+  Std.U8 64#usize) (Array Std.U8 96#usize) (Array Std.U8 32#usize) := {
+  PARAMS := ok
+    sets.sha2_256f.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.PARAMS
+  N := ok
+    sets.sha2_256f.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.N
+  PK_BYTES :=
+    sets.sha2_256f.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.PK_BYTES
+  SK_BYTES :=
+    sets.sha2_256f.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.SK_BYTES
+  SEED_BYTES :=
+    sets.sha2_256f.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.SEED_BYTES
+  SIG_BYTES :=
+    sets.sha2_256f.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.SIG_BYTES
+  PKCS8_BYTES :=
+    sets.sha2_256f.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.PKCS8_BYTES
+  SPKI_BYTES :=
+    sets.sha2_256f.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.SPKI_BYTES
+  sealedSealedInst := sets.sha2_256f.Set.Insts.SlhdsaParamsSealedSealed
+}
 
 /-- [slhdsa::sets::sha2_256f::{impl core::ops::drop::Drop for slhdsa::sets::sha2_256f::SigningKey}::drop]:
-    Source: 'src/sets.rs', lines 258:16-260:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Source: 'src/sets.rs', lines 284:16-286:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
 def sets.sha2_256f.SigningKey.Insts.CoreOpsDropDrop.drop
   (self : sets.sha2_256f.SigningKey) : Result sets.sha2_256f.SigningKey := do
@@ -9319,7 +10162,7 @@ def sets.sha2_256f.SigningKey.Insts.CoreOpsDropDrop.drop
   ok { bytes := a }
 
 /-- Trait implementation: [slhdsa::sets::sha2_256f::{impl core::ops::drop::Drop for slhdsa::sets::sha2_256f::SigningKey}]
-    Source: 'src/sets.rs', lines 257:12-261:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119 -/
+    Source: 'src/sets.rs', lines 283:12-287:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119 -/
 @[reducible]
 def sets.sha2_256f.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
   sets.sha2_256f.SigningKey := {
@@ -9327,20 +10170,14 @@ def sets.sha2_256f.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
 }
 
 /-- Trait implementation: [slhdsa::sets::sha2_256f::{impl zeroize::ZeroizeOnDrop for slhdsa::sets::sha2_256f::SigningKey}]
-    Source: 'src/sets.rs', lines 263:12-263:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119 -/
+    Source: 'src/sets.rs', lines 289:12-289:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119 -/
 @[reducible]
 def sets.sha2_256f.SigningKey.Insts.ZeroizeZeroizeOnDrop :
   zeroize.ZeroizeOnDrop sets.sha2_256f.SigningKey := {
 }
 
-/-- [slhdsa::sets::sha2_256f::params::PARAMS]
-    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_256f.params.PARAMS : params.Params := params.SHA2_256F
-
 /-- [slhdsa::sets::sha2_256f::slh_keygen_internal]:
-    Source: 'src/sets.rs', lines 82:12-91:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Source: 'src/sets.rs', lines 80:12-89:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
 def sets.sha2_256f.slh_keygen_internal
   (sk_seed : Array Std.U8 32#usize) (sk_prf : Array Std.U8 32#usize)
@@ -9359,7 +10196,7 @@ def sets.sha2_256f.slh_keygen_internal
   ok (sk1, pk1)
 
 /-- [slhdsa::sets::sha2_256f::slh_sign_internal]:
-    Source: 'src/sets.rs', lines 102:12-104:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Source: 'src/sets.rs', lines 100:12-102:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
 def sets.sha2_256f.slh_sign_internal
   (m : Slice Std.U8) (sk : Array Std.U8 128#usize)
@@ -9370,7 +10207,7 @@ def sets.sha2_256f.slh_sign_internal
   slh.slh_sign_internal sets.sha2_256f.params.PARAMS m s addrnd
 
 /-- [slhdsa::sets::sha2_256f::slh_verify_internal]:
-    Source: 'src/sets.rs', lines 110:12-112:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Source: 'src/sets.rs', lines 108:12-110:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
 def sets.sha2_256f.slh_verify_internal
   (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Array Std.U8 64#usize) :
@@ -9380,7 +10217,7 @@ def sets.sha2_256f.slh_verify_internal
   slh.slh_verify_internal 32#usize sets.sha2_256f.params.PARAMS m sig s
 
 /-- [slhdsa::sets::sha2_256f::slh_sign]:
-    Source: 'src/sets.rs', lines 117:12-119:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Source: 'src/sets.rs', lines 115:12-117:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
 def sets.sha2_256f.slh_sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 128#usize)
@@ -9391,7 +10228,7 @@ def sets.sha2_256f.slh_sign
   slh.slh_sign sets.sha2_256f.params.PARAMS m ctx s addrnd
 
 /-- [slhdsa::sets::sha2_256f::slh_verify]:
-    Source: 'src/sets.rs', lines 123:12-125:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Source: 'src/sets.rs', lines 121:12-123:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
 def sets.sha2_256f.slh_verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -9401,10 +10238,10 @@ def sets.sha2_256f.slh_verify
   let s ← lift (Array.to_slice pk)
   slh.slh_verify 32#usize sets.sha2_256f.params.PARAMS m sig ctx s
 
-/-- [slhdsa::sets::sha2_256f::keygen]:
-    Source: 'src/sets.rs', lines 138:12-140:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+/-- [slhdsa::sets::sha2_256f::api::keygen]:
+    Source: 'src/sets.rs', lines 154:16-156:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
-def sets.sha2_256f.keygen
+nonrec def sets.sha2_256f.api.keygen
   (seeds : Array Std.U8 96#usize) (sk : Array Std.U8 128#usize)
   (pk : Array Std.U8 64#usize) :
   Result ((Array Std.U8 128#usize) × (Array Std.U8 64#usize))
@@ -9412,58 +10249,66 @@ def sets.sha2_256f.keygen
   let s ← lift (Array.to_slice seeds)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
   let (s2, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
-  let (s3, s4) ← api.keygen 32#usize sets.sha2_256f.params.PARAMS s s1 s2
+  let (s3, s4) ←
+    api.keygen params.SecurityParam32.Insts.SlhdsaParamsValidSecurityParam
+      sets.sha2_256f.params.PARAMS s s1 s2
   let sk1 := to_slice_mut_back s3
   let pk1 := to_slice_mut_back1 s4
   ok (sk1, pk1)
 
-/-- [slhdsa::sets::sha2_256f::public_key]:
-    Source: 'src/sets.rs', lines 145:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+/-- [slhdsa::sets::sha2_256f::api::public_key]:
+    Source: 'src/sets.rs', lines 161:16-165:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
-def sets.sha2_256f.public_key
+nonrec def sets.sha2_256f.api.public_key
   (sk : Array Std.U8 128#usize) : Result (Array Std.U8 64#usize) := do
   let pk := Array.repeat 64#usize 0#u8
   let s ← lift (Array.to_slice sk)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let s2 ← api.public_key 32#usize s s1
+  let s2 ←
+    api.public_key params.SecurityParam32.Insts.SlhdsaParamsValidSecurityParam
+      s s1
   ok (to_slice_mut_back s2)
 
-/-- [slhdsa::sets::sha2_256f::sign]:
-    Source: 'src/sets.rs', lines 153:12-155:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+/-- [slhdsa::sets::sha2_256f::api::sign]:
+    Source: 'src/sets.rs', lines 169:16-171:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
-def sets.sha2_256f.sign
+nonrec def sets.sha2_256f.api.sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 128#usize)
   (addrnd : Array Std.U8 32#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
   let s ← lift (Array.to_slice sk)
-  api.sign sets.sha2_256f.params.PARAMS m ctx s addrnd
+  api.sign params.SecurityParam32.Insts.SlhdsaParamsValidSecurityParam
+    sets.sha2_256f.params.PARAMS m ctx s addrnd
 
-/-- [slhdsa::sets::sha2_256f::sign_deterministic]:
-    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+/-- [slhdsa::sets::sha2_256f::api::sign_deterministic]:
+    Source: 'src/sets.rs', lines 175:16-177:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
-def sets.sha2_256f.sign_deterministic
+nonrec def sets.sha2_256f.api.sign_deterministic
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 128#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
   let s ← lift (Array.to_slice sk)
-  api.sign_deterministic 32#usize sets.sha2_256f.params.PARAMS m ctx s
+  api.sign_deterministic
+    params.SecurityParam32.Insts.SlhdsaParamsValidSecurityParam
+    sets.sha2_256f.params.PARAMS m ctx s
 
-/-- [slhdsa::sets::sha2_256f::verify]:
-    Source: 'src/sets.rs', lines 165:12-167:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+/-- [slhdsa::sets::sha2_256f::api::verify]:
+    Source: 'src/sets.rs', lines 181:16-183:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
-def sets.sha2_256f.verify
+nonrec def sets.sha2_256f.api.verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
   (pk : Array Std.U8 64#usize) :
   Result Bool
   := do
   let s ← lift (Array.to_slice pk)
-  api.verify 32#usize sets.sha2_256f.params.PARAMS m sig ctx s
+  api.verify params.SecurityParam32.Insts.SlhdsaParamsValidSecurityParam
+    sets.sha2_256f.params.PARAMS m sig ctx s
 
-/-- [slhdsa::sets::sha2_256f::secret_key_from]:
-    Source: 'src/sets.rs', lines 179:12-186:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+/-- [slhdsa::sets::sha2_256f::encoding::secret_key_from]:
+    Source: 'src/sets.rs', lines 198:16-205:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
-def sets.sha2_256f.secret_key_from
+nonrec def sets.sha2_256f.encoding.secret_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 128#usize)) := do
   let sk := Array.repeat 128#usize 0#u8
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
@@ -9473,10 +10318,10 @@ def sets.sha2_256f.secret_key_from
        ok (some sk1)
   else ok none
 
-/-- [slhdsa::sets::sha2_256f::public_key_from]:
-    Source: 'src/sets.rs', lines 191:12-198:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+/-- [slhdsa::sets::sha2_256f::encoding::public_key_from]:
+    Source: 'src/sets.rs', lines 210:16-217:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
-def sets.sha2_256f.public_key_from
+nonrec def sets.sha2_256f.encoding.public_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 64#usize)) := do
   let pk := Array.repeat 64#usize 0#u8
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
@@ -9486,86 +10331,67 @@ def sets.sha2_256f.public_key_from
        ok (some pk1)
   else ok none
 
-/-- [slhdsa::sets::sha2_256f::signature_len_ok]:
-    Source: 'src/sets.rs', lines 202:12-204:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+/-- [slhdsa::sets::sha2_256f::encoding::signature_len_ok]:
+    Source: 'src/sets.rs', lines 221:16-223:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
-def sets.sha2_256f.signature_len_ok (bytes : Slice Std.U8) : Result Bool := do
+nonrec def sets.sha2_256f.encoding.signature_len_ok
+  (bytes : Slice Std.U8) : Result Bool := do
   encoding.signature_len_ok sets.sha2_256f.params.PARAMS bytes
 
-/-- [slhdsa::sets::sha2_256f::secret_keys_equal]:
-    Source: 'src/sets.rs', lines 208:12-210:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+/-- [slhdsa::sets::sha2_256f::encoding::secret_keys_equal]:
+    Source: 'src/sets.rs', lines 227:16-229:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
-def sets.sha2_256f.secret_keys_equal
+nonrec def sets.sha2_256f.encoding.secret_keys_equal
   (a : Array Std.U8 128#usize) (b : Array Std.U8 128#usize) : Result Bool := do
   let s ← lift (Array.to_slice a)
   let s1 ← lift (Array.to_slice b)
   encoding.secret_keys_equal s s1
 
-/-- [slhdsa::sets::sha2_256f::PKCS8_PREFIX]
-    Source: 'src/sets.rs', lines 170:12-170:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+/-- [slhdsa::sets::sha2_256f::encoding::pkcs8_encode]:
+    Source: 'src/sets.rs', lines 232:16-234:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_256f.PKCS8_PREFIX : Array Std.U8 22#usize :=
-  Array.make 22#usize [
-    48#u8, 129#u8, 147#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8,
-    134#u8, 72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 25#u8, 4#u8, 129#u8, 128#u8
-    ]
-
-/-- [slhdsa::sets::sha2_256f::pkcs8_encode]:
-    Source: 'src/sets.rs', lines 213:12-215:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
-    Visibility: public -/
-def sets.sha2_256f.pkcs8_encode
+def sets.sha2_256f.encoding.pkcs8_encode
   (sk : Array Std.U8 128#usize) (out : Array Std.U8 150#usize) :
   Result (Array Std.U8 150#usize)
   := do
-  let s ← lift (Array.to_slice sets.sha2_256f.PKCS8_PREFIX)
+  let s ← lift (Array.to_slice sets.sha2_256f.encoding.PKCS8_PREFIX)
   let s1 ← lift (Array.to_slice sk)
   let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
   let s3 ← encoding.der_encode s s1 s2
   ok (to_slice_mut_back s3)
 
-/-- [slhdsa::sets::sha2_256f::pkcs8_decode]:
-    Source: 'src/sets.rs', lines 221:12-223:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+/-- [slhdsa::sets::sha2_256f::encoding::pkcs8_decode]:
+    Source: 'src/sets.rs', lines 240:16-242:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
-def sets.sha2_256f.pkcs8_decode
+def sets.sha2_256f.encoding.pkcs8_decode
   (der : Slice Std.U8) (sk : Array Std.U8 128#usize) :
   Result (Bool × (Array Std.U8 128#usize))
   := do
-  let s ← lift (Array.to_slice sets.sha2_256f.PKCS8_PREFIX)
+  let s ← lift (Array.to_slice sets.sha2_256f.encoding.PKCS8_PREFIX)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
   let (b, s2) ← encoding.der_decode s der s1
   let sk1 := to_slice_mut_back s2
   ok (b, sk1)
 
-/-- [slhdsa::sets::sha2_256f::SPKI_PREFIX]
-    Source: 'src/sets.rs', lines 172:12-172:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+/-- [slhdsa::sets::sha2_256f::encoding::spki_encode]:
+    Source: 'src/sets.rs', lines 246:16-250:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_256f.SPKI_PREFIX : Array Std.U8 18#usize :=
-  Array.make 18#usize [
-    48#u8, 80#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
-    3#u8, 4#u8, 3#u8, 25#u8, 3#u8, 65#u8, 0#u8
-    ]
-
-/-- [slhdsa::sets::sha2_256f::spki_encode]:
-    Source: 'src/sets.rs', lines 227:12-231:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
-    Visibility: public -/
-def sets.sha2_256f.spki_encode
+def sets.sha2_256f.encoding.spki_encode
   (pk : Array Std.U8 64#usize) : Result (Array Std.U8 82#usize) := do
   let out := Array.repeat 82#usize 0#u8
-  let s ← lift (Array.to_slice sets.sha2_256f.SPKI_PREFIX)
+  let s ← lift (Array.to_slice sets.sha2_256f.encoding.SPKI_PREFIX)
   let s1 ← lift (Array.to_slice pk)
   let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
   let s3 ← encoding.der_encode s s1 s2
   ok (to_slice_mut_back s3)
 
-/-- [slhdsa::sets::sha2_256f::spki_decode]:
-    Source: 'src/sets.rs', lines 236:12-243:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+/-- [slhdsa::sets::sha2_256f::encoding::spki_decode]:
+    Source: 'src/sets.rs', lines 255:16-262:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
-def sets.sha2_256f.spki_decode
+def sets.sha2_256f.encoding.spki_decode
   (der : Slice Std.U8) : Result (Option (Array Std.U8 64#usize)) := do
   let pk := Array.repeat 64#usize 0#u8
-  let s ← lift (Array.to_slice sets.sha2_256f.SPKI_PREFIX)
+  let s ← lift (Array.to_slice sets.sha2_256f.encoding.SPKI_PREFIX)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
   let (b, s2) ← encoding.der_decode s der s1
   if b
@@ -9574,7 +10400,7 @@ def sets.sha2_256f.spki_decode
   else ok none
 
 /-- [slhdsa::sets::sha2_256f::{slhdsa::sets::sha2_256f::SigningKey}::generate]:
-    Source: 'src/sets.rs', lines 274:16-279:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Source: 'src/sets.rs', lines 300:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
 def sets.sha2_256f.SigningKey.generate
   (seeds : Array Std.U8 96#usize) :
@@ -9582,11 +10408,11 @@ def sets.sha2_256f.SigningKey.generate
   := do
   let a := Array.repeat 128#usize 0#u8
   let pk := Array.repeat 64#usize 0#u8
-  let (a1, pk1) ← sets.sha2_256f.keygen seeds a pk
+  let (a1, pk1) ← sets.sha2_256f.api.keygen seeds a pk
   ok ({ bytes := a1 }, { bytes := pk1 })
 
 /-- [slhdsa::sets::sha2_256f::{slhdsa::sets::sha2_256f::SigningKey}::from_bytes]:
-    Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Source: 'src/sets.rs', lines 311:16-319:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
 def sets.sha2_256f.SigningKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.sha2_256f.SigningKey) := do
@@ -9595,151 +10421,271 @@ def sets.sha2_256f.SigningKey.from_bytes
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
   let (s1, _) ← lift (Array.to_slice_mut pk)
   let (b, s2, _) ←
-    adapter.signing_key_from_checked 32#usize sets.sha2_256f.params.PARAMS
-      bytes s s1
+    adapter.signing_key_from_checked
+      params.SecurityParam32.Insts.SlhdsaParamsValidSecurityParam
+      sets.sha2_256f.params.PARAMS bytes s s1
   if b
   then let a1 := to_slice_mut_back s2
        ok (some { bytes := a1 })
   else ok none
 
 /-- [slhdsa::sets::sha2_256f::{slhdsa::sets::sha2_256f::SigningKey}::as_bytes]:
-    Source: 'src/sets.rs', lines 297:16-299:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
 def sets.sha2_256f.SigningKey.as_bytes
   (self : sets.sha2_256f.SigningKey) : Result (Array Std.U8 128#usize) := do
   ok self.bytes
 
 /-- [slhdsa::sets::sha2_256f::{slhdsa::sets::sha2_256f::SigningKey}::verifying_key]:
-    Source: 'src/sets.rs', lines 303:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Source: 'src/sets.rs', lines 329:16-331:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
 def sets.sha2_256f.SigningKey.verifying_key
   (self : sets.sha2_256f.SigningKey) : Result sets.sha2_256f.VerifyingKey := do
-  let a ← sets.sha2_256f.public_key self.bytes
+  let a ← sets.sha2_256f.api.public_key self.bytes
   ok { bytes := a }
 
 /-- [slhdsa::sets::sha2_256f::{slhdsa::sets::sha2_256f::SigningKey}::ct_eq]:
-    Source: 'src/sets.rs', lines 309:16-311:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Source: 'src/sets.rs', lines 335:16-337:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
 def sets.sha2_256f.SigningKey.ct_eq
   (self : sets.sha2_256f.SigningKey) (other : sets.sha2_256f.SigningKey) :
   Result Bool
   := do
-  sets.sha2_256f.secret_keys_equal self.bytes other.bytes
+  sets.sha2_256f.encoding.secret_keys_equal self.bytes other.bytes
 
 /-- [slhdsa::sets::sha2_256f::{slhdsa::sets::sha2_256f::SigningKey}::sign]:
-    Source: 'src/sets.rs', lines 316:16-318:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Source: 'src/sets.rs', lines 342:16-344:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
 def sets.sha2_256f.SigningKey.sign
   (self : sets.sha2_256f.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8)
   (addrnd : Array Std.U8 32#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
-  sets.sha2_256f.sign m ctx self.bytes addrnd
+  sets.sha2_256f.api.sign m ctx self.bytes addrnd
 
 /-- [slhdsa::sets::sha2_256f::{slhdsa::sets::sha2_256f::SigningKey}::sign_deterministic]:
-    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Source: 'src/sets.rs', lines 349:16-351:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
 def sets.sha2_256f.SigningKey.sign_deterministic
   (self : sets.sha2_256f.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
-  sets.sha2_256f.sign_deterministic m ctx self.bytes
+  sets.sha2_256f.api.sign_deterministic m ctx self.bytes
 
 /-- [slhdsa::sets::sha2_256f::{slhdsa::sets::sha2_256f::VerifyingKey}::from_bytes]:
-    Source: 'src/sets.rs', lines 331:16-336:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Source: 'src/sets.rs', lines 357:16-362:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
 def sets.sha2_256f.VerifyingKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.sha2_256f.VerifyingKey) := do
-  let o ← sets.sha2_256f.public_key_from bytes
+  let o ← sets.sha2_256f.encoding.public_key_from bytes
   match o with
   | none => ok none
   | some pk => ok (some { bytes := pk })
 
 /-- [slhdsa::sets::sha2_256f::{slhdsa::sets::sha2_256f::VerifyingKey}::as_bytes]:
-    Source: 'src/sets.rs', lines 340:16-342:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Source: 'src/sets.rs', lines 366:16-368:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
 def sets.sha2_256f.VerifyingKey.as_bytes
   (self : sets.sha2_256f.VerifyingKey) : Result (Array Std.U8 64#usize) := do
   ok self.bytes
 
 /-- [slhdsa::sets::sha2_256f::{slhdsa::sets::sha2_256f::VerifyingKey}::verify]:
-    Source: 'src/sets.rs', lines 347:16-349:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+    Source: 'src/sets.rs', lines 373:16-375:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 398:0-400:119
     Visibility: public -/
 def sets.sha2_256f.VerifyingKey.verify
   (self : sets.sha2_256f.VerifyingKey) (m : Slice Std.U8) (sig : Slice Std.U8)
   (ctx : Slice Std.U8) :
   Result Bool
   := do
-  sets.sha2_256f.verify m sig ctx self.bytes
+  sets.sha2_256f.api.verify m sig ctx self.bytes
 
-/-- [slhdsa::sets::sha2_256f::params::N]
-    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+/-- Trait implementation: [slhdsa::sets::shake_128s::{impl slhdsa::params::sealed::Sealed for slhdsa::sets::shake_128s::Set}]
+    Source: 'src/sets.rs', lines 128:12-128:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119 -/
+@[reducible]
+def sets.shake_128s.Set.Insts.SlhdsaParamsSealedSealed : params.sealed.Sealed
+  sets.shake_128s.Set := {
+}
+
+/-- [slhdsa::sets::shake_128s::encoding::SPKI_PREFIX]
+    Source: 'src/sets.rs', lines 193:16-193:79; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.sha2_256f.params.N : Std.Usize := 32#usize
+def sets.shake_128s.encoding.SPKI_PREFIX : Array Std.U8 18#usize :=
+  Array.make 18#usize [
+    48#u8, 48#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
+    3#u8, 4#u8, 3#u8, 26#u8, 3#u8, 33#u8, 0#u8
+    ]
 
-/-- [slhdsa::sets::sha2_256f::params::SK_BYTES]
-    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+/-- [slhdsa::sets::shake_128s::params::N]
+    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.sha2_256f.params.SK_BYTES : Result Std.Usize :=
-  4#usize * sets.sha2_256f.params.N
+def sets.shake_128s.params.N : Std.Usize := 16#usize
 
-/-- [slhdsa::sets::sha2_256f::params::PK_BYTES]
-    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+/-- [slhdsa::sets::shake_128s::params::PK_BYTES]
+    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.sha2_256f.params.PK_BYTES : Result Std.Usize :=
-  2#usize * sets.sha2_256f.params.N
+def sets.shake_128s.params.PK_BYTES : Result Std.Usize :=
+  2#usize * sets.shake_128s.params.N
 
-/-- [slhdsa::sets::sha2_256f::params::SEED_BYTES]
-    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+/-- [slhdsa::sets::shake_128s::params::SPKI_BYTES]
+    Source: 'src/sets.rs', lines 70:16-70:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.sha2_256f.params.SEED_BYTES : Result Std.Usize :=
-  3#usize * sets.sha2_256f.params.N
-
-/-- [slhdsa::sets::sha2_256f::params::SIG_BYTES]
-    Source: 'src/sets.rs', lines 66:16-68:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_256f.params.SIG_BYTES : Result Std.Usize := do
-  let i ← 1#u32 + sets.sha2_256f.params.PARAMS.a
-  let i1 ← sets.sha2_256f.params.PARAMS.k * i
-  let i2 ← lift (UScalar.cast .Usize i1)
-  let i3 ← i2 * sets.sha2_256f.params.PARAMS.n
-  let i4 ← sets.sha2_256f.params.PARAMS.n + i3
-  let i5 ← lift (UScalar.cast .Usize sets.sha2_256f.params.PARAMS.d)
-  let i6 ← 2#usize * sets.sha2_256f.params.PARAMS.n
-  let i7 ← i6 + params.LEN2
-  let i8 ← lift (UScalar.cast .Usize sets.sha2_256f.params.PARAMS.hp)
-  let i9 ← i7 + i8
-  let i10 ← i5 * i9
-  let i11 ← i10 * sets.sha2_256f.params.PARAMS.n
-  i4 + i11
-
-/-- [slhdsa::sets::sha2_256f::params::PKCS8_BYTES]
-    Source: 'src/sets.rs', lines 71:16-71:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.sha2_256f.params.PKCS8_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.sha2_256f.PKCS8_PREFIX)
+def sets.shake_128s.params.SPKI_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.shake_128s.encoding.SPKI_PREFIX)
   let i := Slice.len s
-  let i1 ← sets.sha2_256f.params.SK_BYTES
+  let i1 ← sets.shake_128s.params.PK_BYTES
   i + i1
 
-/-- [slhdsa::sets::sha2_256f::params::SPKI_BYTES]
-    Source: 'src/sets.rs', lines 72:16-72:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 383:0-385:119
+/-- [slhdsa::sets::shake_128s::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::shake_128s::Set}::SPKI_BYTES]
+    Source: 'src/sets.rs', lines 138:16-138:61; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.sha2_256f.params.SPKI_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.sha2_256f.SPKI_PREFIX)
+def
+  sets.shake_128s.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.SPKI_BYTES
+  : Result Std.Usize :=
+  sets.shake_128s.params.SPKI_BYTES
+
+/-- [slhdsa::sets::shake_128s::encoding::PKCS8_PREFIX]
+    Source: 'src/sets.rs', lines 191:16-191:78; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_128s.encoding.PKCS8_PREFIX : Array Std.U8 20#usize :=
+  Array.make 20#usize [
+    48#u8, 82#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8,
+    72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 26#u8, 4#u8, 64#u8
+    ]
+
+/-- [slhdsa::sets::shake_128s::params::SK_BYTES]
+    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_128s.params.SK_BYTES : Result Std.Usize :=
+  4#usize * sets.shake_128s.params.N
+
+/-- [slhdsa::sets::shake_128s::params::PKCS8_BYTES]
+    Source: 'src/sets.rs', lines 69:16-69:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_128s.params.PKCS8_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.shake_128s.encoding.PKCS8_PREFIX)
   let i := Slice.len s
-  let i1 ← sets.sha2_256f.params.PK_BYTES
+  let i1 ← sets.shake_128s.params.SK_BYTES
   i + i1
+
+/-- [slhdsa::sets::shake_128s::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::shake_128s::Set}::PKCS8_BYTES]
+    Source: 'src/sets.rs', lines 137:16-137:63; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_128s.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.PKCS8_BYTES
+  : Result Std.Usize :=
+  sets.shake_128s.params.PKCS8_BYTES
+
+/-- [slhdsa::sets::shake_128s::params::PARAMS]
+    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_128s.params.PARAMS : params.Params := params.SHA2_128S
+
+/-- [slhdsa::sets::shake_128s::params::SIG_BYTES]
+    Source: 'src/sets.rs', lines 66:16-66:64; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_128s.params.SIG_BYTES : Result Std.Usize :=
+  params.Params.sig_bytes sets.shake_128s.params.PARAMS
+
+/-- [slhdsa::sets::shake_128s::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::shake_128s::Set}::SIG_BYTES]
+    Source: 'src/sets.rs', lines 136:16-136:59; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_128s.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.SIG_BYTES
+  : Result Std.Usize :=
+  sets.shake_128s.params.SIG_BYTES
+
+/-- [slhdsa::sets::shake_128s::params::SEED_BYTES]
+    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_128s.params.SEED_BYTES : Result Std.Usize :=
+  3#usize * sets.shake_128s.params.N
+
+/-- [slhdsa::sets::shake_128s::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::shake_128s::Set}::SEED_BYTES]
+    Source: 'src/sets.rs', lines 135:16-135:53; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_128s.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.SEED_BYTES
+  : Result Std.Usize :=
+  sets.shake_128s.params.SEED_BYTES
+
+/-- [slhdsa::sets::shake_128s::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::shake_128s::Set}::SK_BYTES]
+    Source: 'src/sets.rs', lines 134:16-134:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_128s.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.SK_BYTES
+  : Result Std.Usize :=
+  sets.shake_128s.params.SK_BYTES
+
+/-- [slhdsa::sets::shake_128s::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::shake_128s::Set}::PK_BYTES]
+    Source: 'src/sets.rs', lines 133:16-133:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_128s.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.PK_BYTES
+  : Result Std.Usize :=
+  sets.shake_128s.params.PK_BYTES
+
+/-- [slhdsa::sets::shake_128s::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::shake_128s::Set}::N]
+    Source: 'src/sets.rs', lines 132:16-132:35; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_128s.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.N
+  : Std.Usize :=
+  sets.shake_128s.params.N
+
+/-- [slhdsa::sets::shake_128s::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::shake_128s::Set}::PARAMS]
+    Source: 'src/sets.rs', lines 131:16-131:61; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_128s.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.PARAMS
+  : params.Params :=
+  sets.shake_128s.params.PARAMS
+
+/-- Trait implementation: [slhdsa::sets::shake_128s::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::shake_128s::Set}]
+    Source: 'src/sets.rs', lines 130:12-143:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119 -/
+@[reducible]
+def
+  sets.shake_128s.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816
+  : params.ParameterSet sets.shake_128s.Set (Array Std.U8 64#usize) (Array
+  Std.U8 32#usize) (Array Std.U8 48#usize) (Array Std.U8 16#usize) := {
+  PARAMS := ok
+    sets.shake_128s.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.PARAMS
+  N := ok
+    sets.shake_128s.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.N
+  PK_BYTES :=
+    sets.shake_128s.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.PK_BYTES
+  SK_BYTES :=
+    sets.shake_128s.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.SK_BYTES
+  SEED_BYTES :=
+    sets.shake_128s.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.SEED_BYTES
+  SIG_BYTES :=
+    sets.shake_128s.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.SIG_BYTES
+  PKCS8_BYTES :=
+    sets.shake_128s.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.PKCS8_BYTES
+  SPKI_BYTES :=
+    sets.shake_128s.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.SPKI_BYTES
+  sealedSealedInst := sets.shake_128s.Set.Insts.SlhdsaParamsSealedSealed
+}
 
 /-- [slhdsa::sets::shake_128s::{impl core::ops::drop::Drop for slhdsa::sets::shake_128s::SigningKey}::drop]:
-    Source: 'src/sets.rs', lines 258:16-260:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+    Source: 'src/sets.rs', lines 284:16-286:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_128s.SigningKey.Insts.CoreOpsDropDrop.drop
   (self : sets.shake_128s.SigningKey) : Result sets.shake_128s.SigningKey := do
@@ -9749,7 +10695,7 @@ def sets.shake_128s.SigningKey.Insts.CoreOpsDropDrop.drop
   ok { bytes := a }
 
 /-- Trait implementation: [slhdsa::sets::shake_128s::{impl core::ops::drop::Drop for slhdsa::sets::shake_128s::SigningKey}]
-    Source: 'src/sets.rs', lines 257:12-261:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119 -/
+    Source: 'src/sets.rs', lines 283:12-287:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119 -/
 @[reducible]
 def sets.shake_128s.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
   sets.shake_128s.SigningKey := {
@@ -9757,20 +10703,14 @@ def sets.shake_128s.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
 }
 
 /-- Trait implementation: [slhdsa::sets::shake_128s::{impl zeroize::ZeroizeOnDrop for slhdsa::sets::shake_128s::SigningKey}]
-    Source: 'src/sets.rs', lines 263:12-263:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119 -/
+    Source: 'src/sets.rs', lines 289:12-289:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119 -/
 @[reducible]
 def sets.shake_128s.SigningKey.Insts.ZeroizeZeroizeOnDrop :
   zeroize.ZeroizeOnDrop sets.shake_128s.SigningKey := {
 }
 
-/-- [slhdsa::sets::shake_128s::params::PARAMS]
-    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_128s.params.PARAMS : params.Params := params.SHA2_128S
-
 /-- [slhdsa::sets::shake_128s::slh_keygen_internal]:
-    Source: 'src/sets.rs', lines 82:12-91:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+    Source: 'src/sets.rs', lines 80:12-89:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_128s.slh_keygen_internal
   (sk_seed : Array Std.U8 16#usize) (sk_prf : Array Std.U8 16#usize)
@@ -9789,7 +10729,7 @@ def sets.shake_128s.slh_keygen_internal
   ok (sk1, pk1)
 
 /-- [slhdsa::sets::shake_128s::slh_sign_internal]:
-    Source: 'src/sets.rs', lines 102:12-104:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+    Source: 'src/sets.rs', lines 100:12-102:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_128s.slh_sign_internal
   (m : Slice Std.U8) (sk : Array Std.U8 64#usize)
@@ -9800,7 +10740,7 @@ def sets.shake_128s.slh_sign_internal
   shake.slh.slh_sign_internal sets.shake_128s.params.PARAMS m s addrnd
 
 /-- [slhdsa::sets::shake_128s::slh_verify_internal]:
-    Source: 'src/sets.rs', lines 110:12-112:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+    Source: 'src/sets.rs', lines 108:12-110:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_128s.slh_verify_internal
   (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Array Std.U8 32#usize) :
@@ -9821,7 +10761,7 @@ def shake.slh.slh_sign
     sk addrnd
 
 /-- [slhdsa::sets::shake_128s::slh_sign]:
-    Source: 'src/sets.rs', lines 117:12-119:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+    Source: 'src/sets.rs', lines 115:12-117:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_128s.slh_sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 64#usize)
@@ -9832,7 +10772,7 @@ def sets.shake_128s.slh_sign
   shake.slh.slh_sign sets.shake_128s.params.PARAMS m ctx s addrnd
 
 /-- [slhdsa::sets::shake_128s::slh_verify]:
-    Source: 'src/sets.rs', lines 123:12-125:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+    Source: 'src/sets.rs', lines 121:12-123:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_128s.slh_verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -9843,11 +10783,12 @@ def sets.shake_128s.slh_verify
   shake.slh.slh_verify 16#usize sets.shake_128s.params.PARAMS m sig ctx s
 
 /-- [slhdsa::shake::api::keygen]:
-    Source: 'src/shake/mod.rs', lines 206:4-211:5
+    Source: 'src/shake/mod.rs', lines 206:4-214:5
     Visibility: public -/
 def shake.api.keygen
-  (N : Std.Usize) (p : params.Params) (seeds : Slice Std.U8)
-  (sk : Slice Std.U8) (pk : Slice Std.U8) :
+  {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
+  params.ValidSecurityParam (params.SecurityParam N)) (p : params.Params)
+  (seeds : Slice Std.U8) (sk : Slice Std.U8) (pk : Slice Std.U8) :
   Result ((Slice Std.U8) × (Slice Std.U8))
   := do
   let sk_seed ← util.block N seeds 0#usize
@@ -9855,10 +10796,10 @@ def shake.api.keygen
   let pk_seed ← util.block N seeds 2#usize
   shake.slh.slh_keygen_internal p sk_seed sk_prf pk_seed sk pk
 
-/-- [slhdsa::sets::shake_128s::keygen]:
-    Source: 'src/sets.rs', lines 138:12-140:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+/-- [slhdsa::sets::shake_128s::api::keygen]:
+    Source: 'src/sets.rs', lines 154:16-156:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
-def sets.shake_128s.keygen
+def sets.shake_128s.api.keygen
   (seeds : Array Std.U8 48#usize) (sk : Array Std.U8 64#usize)
   (pk : Array Std.U8 32#usize) :
   Result ((Array Std.U8 64#usize) × (Array Std.U8 32#usize))
@@ -9867,89 +10808,102 @@ def sets.shake_128s.keygen
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
   let (s2, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
   let (s3, s4) ←
-    shake.api.keygen 16#usize sets.shake_128s.params.PARAMS s s1 s2
+    shake.api.keygen
+      params.SecurityParam16.Insts.SlhdsaParamsValidSecurityParam
+      sets.shake_128s.params.PARAMS s s1 s2
   let sk1 := to_slice_mut_back s3
   let pk1 := to_slice_mut_back1 s4
   ok (sk1, pk1)
 
-/-- [slhdsa::sets::shake_128s::public_key]:
-    Source: 'src/sets.rs', lines 145:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+/-- [slhdsa::sets::shake_128s::api::public_key]:
+    Source: 'src/sets.rs', lines 161:16-165:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
-def sets.shake_128s.public_key
+nonrec def sets.shake_128s.api.public_key
   (sk : Array Std.U8 64#usize) : Result (Array Std.U8 32#usize) := do
   let pk := Array.repeat 32#usize 0#u8
   let s ← lift (Array.to_slice sk)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let s2 ← api.public_key 16#usize s s1
+  let s2 ←
+    api.public_key params.SecurityParam16.Insts.SlhdsaParamsValidSecurityParam
+      s s1
   ok (to_slice_mut_back s2)
 
 /-- [slhdsa::shake::api::sign]:
-    Source: 'src/shake/mod.rs', lines 215:4-217:5
+    Source: 'src/shake/mod.rs', lines 218:4-223:5
     Visibility: public -/
 def shake.api.sign
-  {N : Std.Usize} (p : params.Params) (m : Slice Std.U8) (ctx : Slice Std.U8)
-  (sk : Slice Std.U8) (addrnd : Array Std.U8 N) :
+  {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
+  params.ValidSecurityParam (params.SecurityParam N)) (p : params.Params)
+  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Slice Std.U8)
+  (addrnd : Array Std.U8 N) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
   shake.slh.slh_sign p m ctx sk addrnd
 
-/-- [slhdsa::sets::shake_128s::sign]:
-    Source: 'src/sets.rs', lines 153:12-155:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+/-- [slhdsa::sets::shake_128s::api::sign]:
+    Source: 'src/sets.rs', lines 169:16-171:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
-def sets.shake_128s.sign
+def sets.shake_128s.api.sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 64#usize)
   (addrnd : Array Std.U8 16#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
   let s ← lift (Array.to_slice sk)
-  shake.api.sign sets.shake_128s.params.PARAMS m ctx s addrnd
+  shake.api.sign params.SecurityParam16.Insts.SlhdsaParamsValidSecurityParam
+    sets.shake_128s.params.PARAMS m ctx s addrnd
 
 /-- [slhdsa::shake::api::sign_deterministic]:
-    Source: 'src/shake/mod.rs', lines 221:4-224:5
+    Source: 'src/shake/mod.rs', lines 227:4-233:5
     Visibility: public -/
 def shake.api.sign_deterministic
-  (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (ctx : Slice Std.U8)
-  (sk : Slice Std.U8) :
+  {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
+  params.ValidSecurityParam (params.SecurityParam N)) (p : params.Params)
+  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Slice Std.U8) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
   let pk_seed ← util.block N sk 2#usize
   shake.slh.slh_sign p m ctx sk pk_seed
 
-/-- [slhdsa::sets::shake_128s::sign_deterministic]:
-    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+/-- [slhdsa::sets::shake_128s::api::sign_deterministic]:
+    Source: 'src/sets.rs', lines 175:16-177:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
-def sets.shake_128s.sign_deterministic
+def sets.shake_128s.api.sign_deterministic
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 64#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
   let s ← lift (Array.to_slice sk)
-  shake.api.sign_deterministic 16#usize sets.shake_128s.params.PARAMS m ctx s
+  shake.api.sign_deterministic
+    params.SecurityParam16.Insts.SlhdsaParamsValidSecurityParam
+    sets.shake_128s.params.PARAMS m ctx s
 
 /-- [slhdsa::shake::api::verify]:
-    Source: 'src/shake/mod.rs', lines 228:4-230:5
+    Source: 'src/shake/mod.rs', lines 237:4-242:5
     Visibility: public -/
 def shake.api.verify
-  (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
-  (ctx : Slice Std.U8) (pk : Slice Std.U8) :
+  {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
+  params.ValidSecurityParam (params.SecurityParam N)) (p : params.Params)
+  (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
+  (pk : Slice Std.U8) :
   Result Bool
   := do
   shake.slh.slh_verify N p m sig ctx pk
 
-/-- [slhdsa::sets::shake_128s::verify]:
-    Source: 'src/sets.rs', lines 165:12-167:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+/-- [slhdsa::sets::shake_128s::api::verify]:
+    Source: 'src/sets.rs', lines 181:16-183:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
-def sets.shake_128s.verify
+def sets.shake_128s.api.verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
   (pk : Array Std.U8 32#usize) :
   Result Bool
   := do
   let s ← lift (Array.to_slice pk)
-  shake.api.verify 16#usize sets.shake_128s.params.PARAMS m sig ctx s
+  shake.api.verify params.SecurityParam16.Insts.SlhdsaParamsValidSecurityParam
+    sets.shake_128s.params.PARAMS m sig ctx s
 
-/-- [slhdsa::sets::shake_128s::secret_key_from]:
-    Source: 'src/sets.rs', lines 179:12-186:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+/-- [slhdsa::sets::shake_128s::encoding::secret_key_from]:
+    Source: 'src/sets.rs', lines 198:16-205:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
-def sets.shake_128s.secret_key_from
+nonrec def sets.shake_128s.encoding.secret_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 64#usize)) := do
   let sk := Array.repeat 64#usize 0#u8
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
@@ -9959,10 +10913,10 @@ def sets.shake_128s.secret_key_from
        ok (some sk1)
   else ok none
 
-/-- [slhdsa::sets::shake_128s::public_key_from]:
-    Source: 'src/sets.rs', lines 191:12-198:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+/-- [slhdsa::sets::shake_128s::encoding::public_key_from]:
+    Source: 'src/sets.rs', lines 210:16-217:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
-def sets.shake_128s.public_key_from
+nonrec def sets.shake_128s.encoding.public_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 32#usize)) := do
   let pk := Array.repeat 32#usize 0#u8
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
@@ -9972,86 +10926,67 @@ def sets.shake_128s.public_key_from
        ok (some pk1)
   else ok none
 
-/-- [slhdsa::sets::shake_128s::signature_len_ok]:
-    Source: 'src/sets.rs', lines 202:12-204:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+/-- [slhdsa::sets::shake_128s::encoding::signature_len_ok]:
+    Source: 'src/sets.rs', lines 221:16-223:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
-def sets.shake_128s.signature_len_ok (bytes : Slice Std.U8) : Result Bool := do
+nonrec def sets.shake_128s.encoding.signature_len_ok
+  (bytes : Slice Std.U8) : Result Bool := do
   encoding.signature_len_ok sets.shake_128s.params.PARAMS bytes
 
-/-- [slhdsa::sets::shake_128s::secret_keys_equal]:
-    Source: 'src/sets.rs', lines 208:12-210:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+/-- [slhdsa::sets::shake_128s::encoding::secret_keys_equal]:
+    Source: 'src/sets.rs', lines 227:16-229:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
-def sets.shake_128s.secret_keys_equal
+nonrec def sets.shake_128s.encoding.secret_keys_equal
   (a : Array Std.U8 64#usize) (b : Array Std.U8 64#usize) : Result Bool := do
   let s ← lift (Array.to_slice a)
   let s1 ← lift (Array.to_slice b)
   encoding.secret_keys_equal s s1
 
-/-- [slhdsa::sets::shake_128s::PKCS8_PREFIX]
-    Source: 'src/sets.rs', lines 170:12-170:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+/-- [slhdsa::sets::shake_128s::encoding::pkcs8_encode]:
+    Source: 'src/sets.rs', lines 232:16-234:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_128s.PKCS8_PREFIX : Array Std.U8 20#usize :=
-  Array.make 20#usize [
-    48#u8, 82#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8,
-    72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 26#u8, 4#u8, 64#u8
-    ]
-
-/-- [slhdsa::sets::shake_128s::pkcs8_encode]:
-    Source: 'src/sets.rs', lines 213:12-215:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
-    Visibility: public -/
-def sets.shake_128s.pkcs8_encode
+def sets.shake_128s.encoding.pkcs8_encode
   (sk : Array Std.U8 64#usize) (out : Array Std.U8 84#usize) :
   Result (Array Std.U8 84#usize)
   := do
-  let s ← lift (Array.to_slice sets.shake_128s.PKCS8_PREFIX)
+  let s ← lift (Array.to_slice sets.shake_128s.encoding.PKCS8_PREFIX)
   let s1 ← lift (Array.to_slice sk)
   let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
   let s3 ← encoding.der_encode s s1 s2
   ok (to_slice_mut_back s3)
 
-/-- [slhdsa::sets::shake_128s::pkcs8_decode]:
-    Source: 'src/sets.rs', lines 221:12-223:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+/-- [slhdsa::sets::shake_128s::encoding::pkcs8_decode]:
+    Source: 'src/sets.rs', lines 240:16-242:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
-def sets.shake_128s.pkcs8_decode
+def sets.shake_128s.encoding.pkcs8_decode
   (der : Slice Std.U8) (sk : Array Std.U8 64#usize) :
   Result (Bool × (Array Std.U8 64#usize))
   := do
-  let s ← lift (Array.to_slice sets.shake_128s.PKCS8_PREFIX)
+  let s ← lift (Array.to_slice sets.shake_128s.encoding.PKCS8_PREFIX)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
   let (b, s2) ← encoding.der_decode s der s1
   let sk1 := to_slice_mut_back s2
   ok (b, sk1)
 
-/-- [slhdsa::sets::shake_128s::SPKI_PREFIX]
-    Source: 'src/sets.rs', lines 172:12-172:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+/-- [slhdsa::sets::shake_128s::encoding::spki_encode]:
+    Source: 'src/sets.rs', lines 246:16-250:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_128s.SPKI_PREFIX : Array Std.U8 18#usize :=
-  Array.make 18#usize [
-    48#u8, 48#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
-    3#u8, 4#u8, 3#u8, 26#u8, 3#u8, 33#u8, 0#u8
-    ]
-
-/-- [slhdsa::sets::shake_128s::spki_encode]:
-    Source: 'src/sets.rs', lines 227:12-231:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
-    Visibility: public -/
-def sets.shake_128s.spki_encode
+def sets.shake_128s.encoding.spki_encode
   (pk : Array Std.U8 32#usize) : Result (Array Std.U8 50#usize) := do
   let out := Array.repeat 50#usize 0#u8
-  let s ← lift (Array.to_slice sets.shake_128s.SPKI_PREFIX)
+  let s ← lift (Array.to_slice sets.shake_128s.encoding.SPKI_PREFIX)
   let s1 ← lift (Array.to_slice pk)
   let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
   let s3 ← encoding.der_encode s s1 s2
   ok (to_slice_mut_back s3)
 
-/-- [slhdsa::sets::shake_128s::spki_decode]:
-    Source: 'src/sets.rs', lines 236:12-243:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+/-- [slhdsa::sets::shake_128s::encoding::spki_decode]:
+    Source: 'src/sets.rs', lines 255:16-262:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
-def sets.shake_128s.spki_decode
+def sets.shake_128s.encoding.spki_decode
   (der : Slice Std.U8) : Result (Option (Array Std.U8 32#usize)) := do
   let pk := Array.repeat 32#usize 0#u8
-  let s ← lift (Array.to_slice sets.shake_128s.SPKI_PREFIX)
+  let s ← lift (Array.to_slice sets.shake_128s.encoding.SPKI_PREFIX)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
   let (b, s2) ← encoding.der_decode s der s1
   if b
@@ -10060,7 +10995,7 @@ def sets.shake_128s.spki_decode
   else ok none
 
 /-- [slhdsa::sets::shake_128s::{slhdsa::sets::shake_128s::SigningKey}::generate]:
-    Source: 'src/sets.rs', lines 274:16-279:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+    Source: 'src/sets.rs', lines 300:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_128s.SigningKey.generate
   (seeds : Array Std.U8 48#usize) :
@@ -10068,22 +11003,23 @@ def sets.shake_128s.SigningKey.generate
   := do
   let a := Array.repeat 64#usize 0#u8
   let pk := Array.repeat 32#usize 0#u8
-  let (a1, pk1) ← sets.shake_128s.keygen seeds a pk
+  let (a1, pk1) ← sets.shake_128s.api.keygen seeds a pk
   ok ({ bytes := a1 }, { bytes := pk1 })
 
 /-- [slhdsa::shake::adapter::signing_key_from_checked]:
-    Source: 'src/shake/mod.rs', lines 311:4-318:5
+    Source: 'src/shake/mod.rs', lines 339:4-349:5
     Visibility: public -/
 def shake.adapter.signing_key_from_checked
-  (N : Std.Usize) (p : params.Params) (bytes : Slice Std.U8)
-  (sk : Slice Std.U8) (pk : Slice Std.U8) :
+  {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
+  params.ValidSecurityParam (params.SecurityParam N)) (p : params.Params)
+  (bytes : Slice Std.U8) (sk : Slice Std.U8) (pk : Slice Std.U8) :
   Result (Bool × (Slice Std.U8) × (Slice Std.U8))
   := do
   adapter.signing_key_from_checked_with
     (family.Shake.Insts.SlhdsaFamilySlhInternalOps N) p bytes sk pk
 
 /-- [slhdsa::sets::shake_128s::{slhdsa::sets::shake_128s::SigningKey}::from_bytes]:
-    Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+    Source: 'src/sets.rs', lines 311:16-319:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_128s.SigningKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.shake_128s.SigningKey) := do
@@ -10092,7 +11028,8 @@ def sets.shake_128s.SigningKey.from_bytes
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
   let (s1, _) ← lift (Array.to_slice_mut pk)
   let (b, s2, _) ←
-    shake.adapter.signing_key_from_checked 16#usize
+    shake.adapter.signing_key_from_checked
+      params.SecurityParam16.Insts.SlhdsaParamsValidSecurityParam
       sets.shake_128s.params.PARAMS bytes s s1
   if b
   then let a1 := to_slice_mut_back s2
@@ -10100,145 +11037,264 @@ def sets.shake_128s.SigningKey.from_bytes
   else ok none
 
 /-- [slhdsa::sets::shake_128s::{slhdsa::sets::shake_128s::SigningKey}::as_bytes]:
-    Source: 'src/sets.rs', lines 297:16-299:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_128s.SigningKey.as_bytes
   (self : sets.shake_128s.SigningKey) : Result (Array Std.U8 64#usize) := do
   ok self.bytes
 
 /-- [slhdsa::sets::shake_128s::{slhdsa::sets::shake_128s::SigningKey}::verifying_key]:
-    Source: 'src/sets.rs', lines 303:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+    Source: 'src/sets.rs', lines 329:16-331:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_128s.SigningKey.verifying_key
   (self : sets.shake_128s.SigningKey) :
   Result sets.shake_128s.VerifyingKey
   := do
-  let a ← sets.shake_128s.public_key self.bytes
+  let a ← sets.shake_128s.api.public_key self.bytes
   ok { bytes := a }
 
 /-- [slhdsa::sets::shake_128s::{slhdsa::sets::shake_128s::SigningKey}::ct_eq]:
-    Source: 'src/sets.rs', lines 309:16-311:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+    Source: 'src/sets.rs', lines 335:16-337:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_128s.SigningKey.ct_eq
   (self : sets.shake_128s.SigningKey) (other : sets.shake_128s.SigningKey) :
   Result Bool
   := do
-  sets.shake_128s.secret_keys_equal self.bytes other.bytes
+  sets.shake_128s.encoding.secret_keys_equal self.bytes other.bytes
 
 /-- [slhdsa::sets::shake_128s::{slhdsa::sets::shake_128s::SigningKey}::sign]:
-    Source: 'src/sets.rs', lines 316:16-318:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+    Source: 'src/sets.rs', lines 342:16-344:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_128s.SigningKey.sign
   (self : sets.shake_128s.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8)
   (addrnd : Array Std.U8 16#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
-  sets.shake_128s.sign m ctx self.bytes addrnd
+  sets.shake_128s.api.sign m ctx self.bytes addrnd
 
 /-- [slhdsa::sets::shake_128s::{slhdsa::sets::shake_128s::SigningKey}::sign_deterministic]:
-    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+    Source: 'src/sets.rs', lines 349:16-351:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_128s.SigningKey.sign_deterministic
   (self : sets.shake_128s.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
-  sets.shake_128s.sign_deterministic m ctx self.bytes
+  sets.shake_128s.api.sign_deterministic m ctx self.bytes
 
 /-- [slhdsa::sets::shake_128s::{slhdsa::sets::shake_128s::VerifyingKey}::from_bytes]:
-    Source: 'src/sets.rs', lines 331:16-336:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+    Source: 'src/sets.rs', lines 357:16-362:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_128s.VerifyingKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.shake_128s.VerifyingKey) := do
-  let o ← sets.shake_128s.public_key_from bytes
+  let o ← sets.shake_128s.encoding.public_key_from bytes
   match o with
   | none => ok none
   | some pk => ok (some { bytes := pk })
 
 /-- [slhdsa::sets::shake_128s::{slhdsa::sets::shake_128s::VerifyingKey}::as_bytes]:
-    Source: 'src/sets.rs', lines 340:16-342:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+    Source: 'src/sets.rs', lines 366:16-368:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_128s.VerifyingKey.as_bytes
   (self : sets.shake_128s.VerifyingKey) : Result (Array Std.U8 32#usize) := do
   ok self.bytes
 
 /-- [slhdsa::sets::shake_128s::{slhdsa::sets::shake_128s::VerifyingKey}::verify]:
-    Source: 'src/sets.rs', lines 347:16-349:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+    Source: 'src/sets.rs', lines 373:16-375:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
     Visibility: public -/
 def sets.shake_128s.VerifyingKey.verify
   (self : sets.shake_128s.VerifyingKey) (m : Slice Std.U8) (sig : Slice Std.U8)
   (ctx : Slice Std.U8) :
   Result Bool
   := do
-  sets.shake_128s.verify m sig ctx self.bytes
+  sets.shake_128s.api.verify m sig ctx self.bytes
 
-/-- [slhdsa::sets::shake_128s::params::N]
-    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+/-- Trait implementation: [slhdsa::sets::shake_128f::{impl slhdsa::params::sealed::Sealed for slhdsa::sets::shake_128f::Set}]
+    Source: 'src/sets.rs', lines 128:12-128:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119 -/
+@[reducible]
+def sets.shake_128f.Set.Insts.SlhdsaParamsSealedSealed : params.sealed.Sealed
+  sets.shake_128f.Set := {
+}
+
+/-- [slhdsa::sets::shake_128f::encoding::SPKI_PREFIX]
+    Source: 'src/sets.rs', lines 193:16-193:79; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.shake_128s.params.N : Std.Usize := 16#usize
+def sets.shake_128f.encoding.SPKI_PREFIX : Array Std.U8 18#usize :=
+  Array.make 18#usize [
+    48#u8, 48#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
+    3#u8, 4#u8, 3#u8, 27#u8, 3#u8, 33#u8, 0#u8
+    ]
 
-/-- [slhdsa::sets::shake_128s::params::SK_BYTES]
-    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+/-- [slhdsa::sets::shake_128f::params::N]
+    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.shake_128s.params.SK_BYTES : Result Std.Usize :=
-  4#usize * sets.shake_128s.params.N
+def sets.shake_128f.params.N : Std.Usize := 16#usize
 
-/-- [slhdsa::sets::shake_128s::params::PK_BYTES]
-    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+/-- [slhdsa::sets::shake_128f::params::PK_BYTES]
+    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.shake_128s.params.PK_BYTES : Result Std.Usize :=
-  2#usize * sets.shake_128s.params.N
+def sets.shake_128f.params.PK_BYTES : Result Std.Usize :=
+  2#usize * sets.shake_128f.params.N
 
-/-- [slhdsa::sets::shake_128s::params::SEED_BYTES]
-    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+/-- [slhdsa::sets::shake_128f::params::SPKI_BYTES]
+    Source: 'src/sets.rs', lines 70:16-70:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.shake_128s.params.SEED_BYTES : Result Std.Usize :=
-  3#usize * sets.shake_128s.params.N
-
-/-- [slhdsa::sets::shake_128s::params::SIG_BYTES]
-    Source: 'src/sets.rs', lines 66:16-68:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_128s.params.SIG_BYTES : Result Std.Usize := do
-  let i ← 1#u32 + sets.shake_128s.params.PARAMS.a
-  let i1 ← sets.shake_128s.params.PARAMS.k * i
-  let i2 ← lift (UScalar.cast .Usize i1)
-  let i3 ← i2 * sets.shake_128s.params.PARAMS.n
-  let i4 ← sets.shake_128s.params.PARAMS.n + i3
-  let i5 ← lift (UScalar.cast .Usize sets.shake_128s.params.PARAMS.d)
-  let i6 ← 2#usize * sets.shake_128s.params.PARAMS.n
-  let i7 ← i6 + params.LEN2
-  let i8 ← lift (UScalar.cast .Usize sets.shake_128s.params.PARAMS.hp)
-  let i9 ← i7 + i8
-  let i10 ← i5 * i9
-  let i11 ← i10 * sets.shake_128s.params.PARAMS.n
-  i4 + i11
-
-/-- [slhdsa::sets::shake_128s::params::PKCS8_BYTES]
-    Source: 'src/sets.rs', lines 71:16-71:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_128s.params.PKCS8_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.shake_128s.PKCS8_PREFIX)
+def sets.shake_128f.params.SPKI_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.shake_128f.encoding.SPKI_PREFIX)
   let i := Slice.len s
-  let i1 ← sets.shake_128s.params.SK_BYTES
+  let i1 ← sets.shake_128f.params.PK_BYTES
   i + i1
 
-/-- [slhdsa::sets::shake_128s::params::SPKI_BYTES]
-    Source: 'src/sets.rs', lines 72:16-72:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 387:0-389:119
+/-- [slhdsa::sets::shake_128f::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::shake_128f::Set}::SPKI_BYTES]
+    Source: 'src/sets.rs', lines 138:16-138:61; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.shake_128s.params.SPKI_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.shake_128s.SPKI_PREFIX)
+def
+  sets.shake_128f.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.SPKI_BYTES
+  : Result Std.Usize :=
+  sets.shake_128f.params.SPKI_BYTES
+
+/-- [slhdsa::sets::shake_128f::encoding::PKCS8_PREFIX]
+    Source: 'src/sets.rs', lines 191:16-191:78; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_128f.encoding.PKCS8_PREFIX : Array Std.U8 20#usize :=
+  Array.make 20#usize [
+    48#u8, 82#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8,
+    72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 27#u8, 4#u8, 64#u8
+    ]
+
+/-- [slhdsa::sets::shake_128f::params::SK_BYTES]
+    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_128f.params.SK_BYTES : Result Std.Usize :=
+  4#usize * sets.shake_128f.params.N
+
+/-- [slhdsa::sets::shake_128f::params::PKCS8_BYTES]
+    Source: 'src/sets.rs', lines 69:16-69:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_128f.params.PKCS8_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.shake_128f.encoding.PKCS8_PREFIX)
   let i := Slice.len s
-  let i1 ← sets.shake_128s.params.PK_BYTES
+  let i1 ← sets.shake_128f.params.SK_BYTES
   i + i1
+
+/-- [slhdsa::sets::shake_128f::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::shake_128f::Set}::PKCS8_BYTES]
+    Source: 'src/sets.rs', lines 137:16-137:63; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_128f.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.PKCS8_BYTES
+  : Result Std.Usize :=
+  sets.shake_128f.params.PKCS8_BYTES
+
+/-- [slhdsa::sets::shake_128f::params::PARAMS]
+    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_128f.params.PARAMS : params.Params := params.SHA2_128F
+
+/-- [slhdsa::sets::shake_128f::params::SIG_BYTES]
+    Source: 'src/sets.rs', lines 66:16-66:64; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_128f.params.SIG_BYTES : Result Std.Usize :=
+  params.Params.sig_bytes sets.shake_128f.params.PARAMS
+
+/-- [slhdsa::sets::shake_128f::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::shake_128f::Set}::SIG_BYTES]
+    Source: 'src/sets.rs', lines 136:16-136:59; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_128f.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.SIG_BYTES
+  : Result Std.Usize :=
+  sets.shake_128f.params.SIG_BYTES
+
+/-- [slhdsa::sets::shake_128f::params::SEED_BYTES]
+    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_128f.params.SEED_BYTES : Result Std.Usize :=
+  3#usize * sets.shake_128f.params.N
+
+/-- [slhdsa::sets::shake_128f::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::shake_128f::Set}::SEED_BYTES]
+    Source: 'src/sets.rs', lines 135:16-135:53; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_128f.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.SEED_BYTES
+  : Result Std.Usize :=
+  sets.shake_128f.params.SEED_BYTES
+
+/-- [slhdsa::sets::shake_128f::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::shake_128f::Set}::SK_BYTES]
+    Source: 'src/sets.rs', lines 134:16-134:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_128f.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.SK_BYTES
+  : Result Std.Usize :=
+  sets.shake_128f.params.SK_BYTES
+
+/-- [slhdsa::sets::shake_128f::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::shake_128f::Set}::PK_BYTES]
+    Source: 'src/sets.rs', lines 133:16-133:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_128f.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.PK_BYTES
+  : Result Std.Usize :=
+  sets.shake_128f.params.PK_BYTES
+
+/-- [slhdsa::sets::shake_128f::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::shake_128f::Set}::N]
+    Source: 'src/sets.rs', lines 132:16-132:35; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_128f.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.N
+  : Std.Usize :=
+  sets.shake_128f.params.N
+
+/-- [slhdsa::sets::shake_128f::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::shake_128f::Set}::PARAMS]
+    Source: 'src/sets.rs', lines 131:16-131:61; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_128f.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.PARAMS
+  : params.Params :=
+  sets.shake_128f.params.PARAMS
+
+/-- Trait implementation: [slhdsa::sets::shake_128f::{impl slhdsa::params::ParameterSet<[u8; 64usize], [u8; 32usize], [u8; 48usize], [u8; 16usize]> for slhdsa::sets::shake_128f::Set}]
+    Source: 'src/sets.rs', lines 130:12-143:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119 -/
+@[reducible]
+def
+  sets.shake_128f.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816
+  : params.ParameterSet sets.shake_128f.Set (Array Std.U8 64#usize) (Array
+  Std.U8 32#usize) (Array Std.U8 48#usize) (Array Std.U8 16#usize) := {
+  PARAMS := ok
+    sets.shake_128f.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.PARAMS
+  N := ok
+    sets.shake_128f.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.N
+  PK_BYTES :=
+    sets.shake_128f.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.PK_BYTES
+  SK_BYTES :=
+    sets.shake_128f.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.SK_BYTES
+  SEED_BYTES :=
+    sets.shake_128f.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.SEED_BYTES
+  SIG_BYTES :=
+    sets.shake_128f.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.SIG_BYTES
+  PKCS8_BYTES :=
+    sets.shake_128f.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.PKCS8_BYTES
+  SPKI_BYTES :=
+    sets.shake_128f.Set.Insts.SlhdsaParamsParameterSetArrayU864ArrayU832ArrayU848ArrayU816.SPKI_BYTES
+  sealedSealedInst := sets.shake_128f.Set.Insts.SlhdsaParamsSealedSealed
+}
 
 /-- [slhdsa::sets::shake_128f::{impl core::ops::drop::Drop for slhdsa::sets::shake_128f::SigningKey}::drop]:
-    Source: 'src/sets.rs', lines 258:16-260:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+    Source: 'src/sets.rs', lines 284:16-286:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
 def sets.shake_128f.SigningKey.Insts.CoreOpsDropDrop.drop
   (self : sets.shake_128f.SigningKey) : Result sets.shake_128f.SigningKey := do
@@ -10248,7 +11304,7 @@ def sets.shake_128f.SigningKey.Insts.CoreOpsDropDrop.drop
   ok { bytes := a }
 
 /-- Trait implementation: [slhdsa::sets::shake_128f::{impl core::ops::drop::Drop for slhdsa::sets::shake_128f::SigningKey}]
-    Source: 'src/sets.rs', lines 257:12-261:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119 -/
+    Source: 'src/sets.rs', lines 283:12-287:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119 -/
 @[reducible]
 def sets.shake_128f.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
   sets.shake_128f.SigningKey := {
@@ -10256,20 +11312,14 @@ def sets.shake_128f.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
 }
 
 /-- Trait implementation: [slhdsa::sets::shake_128f::{impl zeroize::ZeroizeOnDrop for slhdsa::sets::shake_128f::SigningKey}]
-    Source: 'src/sets.rs', lines 263:12-263:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119 -/
+    Source: 'src/sets.rs', lines 289:12-289:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119 -/
 @[reducible]
 def sets.shake_128f.SigningKey.Insts.ZeroizeZeroizeOnDrop :
   zeroize.ZeroizeOnDrop sets.shake_128f.SigningKey := {
 }
 
-/-- [slhdsa::sets::shake_128f::params::PARAMS]
-    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_128f.params.PARAMS : params.Params := params.SHA2_128F
-
 /-- [slhdsa::sets::shake_128f::slh_keygen_internal]:
-    Source: 'src/sets.rs', lines 82:12-91:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+    Source: 'src/sets.rs', lines 80:12-89:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
 def sets.shake_128f.slh_keygen_internal
   (sk_seed : Array Std.U8 16#usize) (sk_prf : Array Std.U8 16#usize)
@@ -10288,7 +11338,7 @@ def sets.shake_128f.slh_keygen_internal
   ok (sk1, pk1)
 
 /-- [slhdsa::sets::shake_128f::slh_sign_internal]:
-    Source: 'src/sets.rs', lines 102:12-104:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+    Source: 'src/sets.rs', lines 100:12-102:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
 def sets.shake_128f.slh_sign_internal
   (m : Slice Std.U8) (sk : Array Std.U8 64#usize)
@@ -10299,7 +11349,7 @@ def sets.shake_128f.slh_sign_internal
   shake.slh.slh_sign_internal sets.shake_128f.params.PARAMS m s addrnd
 
 /-- [slhdsa::sets::shake_128f::slh_verify_internal]:
-    Source: 'src/sets.rs', lines 110:12-112:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+    Source: 'src/sets.rs', lines 108:12-110:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
 def sets.shake_128f.slh_verify_internal
   (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Array Std.U8 32#usize) :
@@ -10309,7 +11359,7 @@ def sets.shake_128f.slh_verify_internal
   shake.slh.slh_verify_internal 16#usize sets.shake_128f.params.PARAMS m sig s
 
 /-- [slhdsa::sets::shake_128f::slh_sign]:
-    Source: 'src/sets.rs', lines 117:12-119:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+    Source: 'src/sets.rs', lines 115:12-117:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
 def sets.shake_128f.slh_sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 64#usize)
@@ -10320,7 +11370,7 @@ def sets.shake_128f.slh_sign
   shake.slh.slh_sign sets.shake_128f.params.PARAMS m ctx s addrnd
 
 /-- [slhdsa::sets::shake_128f::slh_verify]:
-    Source: 'src/sets.rs', lines 123:12-125:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+    Source: 'src/sets.rs', lines 121:12-123:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
 def sets.shake_128f.slh_verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -10330,10 +11380,10 @@ def sets.shake_128f.slh_verify
   let s ← lift (Array.to_slice pk)
   shake.slh.slh_verify 16#usize sets.shake_128f.params.PARAMS m sig ctx s
 
-/-- [slhdsa::sets::shake_128f::keygen]:
-    Source: 'src/sets.rs', lines 138:12-140:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+/-- [slhdsa::sets::shake_128f::api::keygen]:
+    Source: 'src/sets.rs', lines 154:16-156:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
-def sets.shake_128f.keygen
+def sets.shake_128f.api.keygen
   (seeds : Array Std.U8 48#usize) (sk : Array Std.U8 64#usize)
   (pk : Array Std.U8 32#usize) :
   Result ((Array Std.U8 64#usize) × (Array Std.U8 32#usize))
@@ -10342,58 +11392,66 @@ def sets.shake_128f.keygen
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
   let (s2, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
   let (s3, s4) ←
-    shake.api.keygen 16#usize sets.shake_128f.params.PARAMS s s1 s2
+    shake.api.keygen
+      params.SecurityParam16.Insts.SlhdsaParamsValidSecurityParam
+      sets.shake_128f.params.PARAMS s s1 s2
   let sk1 := to_slice_mut_back s3
   let pk1 := to_slice_mut_back1 s4
   ok (sk1, pk1)
 
-/-- [slhdsa::sets::shake_128f::public_key]:
-    Source: 'src/sets.rs', lines 145:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+/-- [slhdsa::sets::shake_128f::api::public_key]:
+    Source: 'src/sets.rs', lines 161:16-165:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
-def sets.shake_128f.public_key
+nonrec def sets.shake_128f.api.public_key
   (sk : Array Std.U8 64#usize) : Result (Array Std.U8 32#usize) := do
   let pk := Array.repeat 32#usize 0#u8
   let s ← lift (Array.to_slice sk)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let s2 ← api.public_key 16#usize s s1
+  let s2 ←
+    api.public_key params.SecurityParam16.Insts.SlhdsaParamsValidSecurityParam
+      s s1
   ok (to_slice_mut_back s2)
 
-/-- [slhdsa::sets::shake_128f::sign]:
-    Source: 'src/sets.rs', lines 153:12-155:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+/-- [slhdsa::sets::shake_128f::api::sign]:
+    Source: 'src/sets.rs', lines 169:16-171:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
-def sets.shake_128f.sign
+def sets.shake_128f.api.sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 64#usize)
   (addrnd : Array Std.U8 16#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
   let s ← lift (Array.to_slice sk)
-  shake.api.sign sets.shake_128f.params.PARAMS m ctx s addrnd
+  shake.api.sign params.SecurityParam16.Insts.SlhdsaParamsValidSecurityParam
+    sets.shake_128f.params.PARAMS m ctx s addrnd
 
-/-- [slhdsa::sets::shake_128f::sign_deterministic]:
-    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+/-- [slhdsa::sets::shake_128f::api::sign_deterministic]:
+    Source: 'src/sets.rs', lines 175:16-177:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
-def sets.shake_128f.sign_deterministic
+def sets.shake_128f.api.sign_deterministic
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 64#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
   let s ← lift (Array.to_slice sk)
-  shake.api.sign_deterministic 16#usize sets.shake_128f.params.PARAMS m ctx s
+  shake.api.sign_deterministic
+    params.SecurityParam16.Insts.SlhdsaParamsValidSecurityParam
+    sets.shake_128f.params.PARAMS m ctx s
 
-/-- [slhdsa::sets::shake_128f::verify]:
-    Source: 'src/sets.rs', lines 165:12-167:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+/-- [slhdsa::sets::shake_128f::api::verify]:
+    Source: 'src/sets.rs', lines 181:16-183:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
-def sets.shake_128f.verify
+def sets.shake_128f.api.verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
   (pk : Array Std.U8 32#usize) :
   Result Bool
   := do
   let s ← lift (Array.to_slice pk)
-  shake.api.verify 16#usize sets.shake_128f.params.PARAMS m sig ctx s
+  shake.api.verify params.SecurityParam16.Insts.SlhdsaParamsValidSecurityParam
+    sets.shake_128f.params.PARAMS m sig ctx s
 
-/-- [slhdsa::sets::shake_128f::secret_key_from]:
-    Source: 'src/sets.rs', lines 179:12-186:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+/-- [slhdsa::sets::shake_128f::encoding::secret_key_from]:
+    Source: 'src/sets.rs', lines 198:16-205:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
-def sets.shake_128f.secret_key_from
+nonrec def sets.shake_128f.encoding.secret_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 64#usize)) := do
   let sk := Array.repeat 64#usize 0#u8
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
@@ -10403,10 +11461,10 @@ def sets.shake_128f.secret_key_from
        ok (some sk1)
   else ok none
 
-/-- [slhdsa::sets::shake_128f::public_key_from]:
-    Source: 'src/sets.rs', lines 191:12-198:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+/-- [slhdsa::sets::shake_128f::encoding::public_key_from]:
+    Source: 'src/sets.rs', lines 210:16-217:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
-def sets.shake_128f.public_key_from
+nonrec def sets.shake_128f.encoding.public_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 32#usize)) := do
   let pk := Array.repeat 32#usize 0#u8
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
@@ -10416,86 +11474,67 @@ def sets.shake_128f.public_key_from
        ok (some pk1)
   else ok none
 
-/-- [slhdsa::sets::shake_128f::signature_len_ok]:
-    Source: 'src/sets.rs', lines 202:12-204:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+/-- [slhdsa::sets::shake_128f::encoding::signature_len_ok]:
+    Source: 'src/sets.rs', lines 221:16-223:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
-def sets.shake_128f.signature_len_ok (bytes : Slice Std.U8) : Result Bool := do
+nonrec def sets.shake_128f.encoding.signature_len_ok
+  (bytes : Slice Std.U8) : Result Bool := do
   encoding.signature_len_ok sets.shake_128f.params.PARAMS bytes
 
-/-- [slhdsa::sets::shake_128f::secret_keys_equal]:
-    Source: 'src/sets.rs', lines 208:12-210:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+/-- [slhdsa::sets::shake_128f::encoding::secret_keys_equal]:
+    Source: 'src/sets.rs', lines 227:16-229:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
-def sets.shake_128f.secret_keys_equal
+nonrec def sets.shake_128f.encoding.secret_keys_equal
   (a : Array Std.U8 64#usize) (b : Array Std.U8 64#usize) : Result Bool := do
   let s ← lift (Array.to_slice a)
   let s1 ← lift (Array.to_slice b)
   encoding.secret_keys_equal s s1
 
-/-- [slhdsa::sets::shake_128f::PKCS8_PREFIX]
-    Source: 'src/sets.rs', lines 170:12-170:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+/-- [slhdsa::sets::shake_128f::encoding::pkcs8_encode]:
+    Source: 'src/sets.rs', lines 232:16-234:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_128f.PKCS8_PREFIX : Array Std.U8 20#usize :=
-  Array.make 20#usize [
-    48#u8, 82#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8,
-    72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 27#u8, 4#u8, 64#u8
-    ]
-
-/-- [slhdsa::sets::shake_128f::pkcs8_encode]:
-    Source: 'src/sets.rs', lines 213:12-215:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
-    Visibility: public -/
-def sets.shake_128f.pkcs8_encode
+def sets.shake_128f.encoding.pkcs8_encode
   (sk : Array Std.U8 64#usize) (out : Array Std.U8 84#usize) :
   Result (Array Std.U8 84#usize)
   := do
-  let s ← lift (Array.to_slice sets.shake_128f.PKCS8_PREFIX)
+  let s ← lift (Array.to_slice sets.shake_128f.encoding.PKCS8_PREFIX)
   let s1 ← lift (Array.to_slice sk)
   let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
   let s3 ← encoding.der_encode s s1 s2
   ok (to_slice_mut_back s3)
 
-/-- [slhdsa::sets::shake_128f::pkcs8_decode]:
-    Source: 'src/sets.rs', lines 221:12-223:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+/-- [slhdsa::sets::shake_128f::encoding::pkcs8_decode]:
+    Source: 'src/sets.rs', lines 240:16-242:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
-def sets.shake_128f.pkcs8_decode
+def sets.shake_128f.encoding.pkcs8_decode
   (der : Slice Std.U8) (sk : Array Std.U8 64#usize) :
   Result (Bool × (Array Std.U8 64#usize))
   := do
-  let s ← lift (Array.to_slice sets.shake_128f.PKCS8_PREFIX)
+  let s ← lift (Array.to_slice sets.shake_128f.encoding.PKCS8_PREFIX)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
   let (b, s2) ← encoding.der_decode s der s1
   let sk1 := to_slice_mut_back s2
   ok (b, sk1)
 
-/-- [slhdsa::sets::shake_128f::SPKI_PREFIX]
-    Source: 'src/sets.rs', lines 172:12-172:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+/-- [slhdsa::sets::shake_128f::encoding::spki_encode]:
+    Source: 'src/sets.rs', lines 246:16-250:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_128f.SPKI_PREFIX : Array Std.U8 18#usize :=
-  Array.make 18#usize [
-    48#u8, 48#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
-    3#u8, 4#u8, 3#u8, 27#u8, 3#u8, 33#u8, 0#u8
-    ]
-
-/-- [slhdsa::sets::shake_128f::spki_encode]:
-    Source: 'src/sets.rs', lines 227:12-231:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
-    Visibility: public -/
-def sets.shake_128f.spki_encode
+def sets.shake_128f.encoding.spki_encode
   (pk : Array Std.U8 32#usize) : Result (Array Std.U8 50#usize) := do
   let out := Array.repeat 50#usize 0#u8
-  let s ← lift (Array.to_slice sets.shake_128f.SPKI_PREFIX)
+  let s ← lift (Array.to_slice sets.shake_128f.encoding.SPKI_PREFIX)
   let s1 ← lift (Array.to_slice pk)
   let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
   let s3 ← encoding.der_encode s s1 s2
   ok (to_slice_mut_back s3)
 
-/-- [slhdsa::sets::shake_128f::spki_decode]:
-    Source: 'src/sets.rs', lines 236:12-243:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+/-- [slhdsa::sets::shake_128f::encoding::spki_decode]:
+    Source: 'src/sets.rs', lines 255:16-262:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
-def sets.shake_128f.spki_decode
+def sets.shake_128f.encoding.spki_decode
   (der : Slice Std.U8) : Result (Option (Array Std.U8 32#usize)) := do
   let pk := Array.repeat 32#usize 0#u8
-  let s ← lift (Array.to_slice sets.shake_128f.SPKI_PREFIX)
+  let s ← lift (Array.to_slice sets.shake_128f.encoding.SPKI_PREFIX)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
   let (b, s2) ← encoding.der_decode s der s1
   if b
@@ -10504,7 +11543,7 @@ def sets.shake_128f.spki_decode
   else ok none
 
 /-- [slhdsa::sets::shake_128f::{slhdsa::sets::shake_128f::SigningKey}::generate]:
-    Source: 'src/sets.rs', lines 274:16-279:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+    Source: 'src/sets.rs', lines 300:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
 def sets.shake_128f.SigningKey.generate
   (seeds : Array Std.U8 48#usize) :
@@ -10512,11 +11551,11 @@ def sets.shake_128f.SigningKey.generate
   := do
   let a := Array.repeat 64#usize 0#u8
   let pk := Array.repeat 32#usize 0#u8
-  let (a1, pk1) ← sets.shake_128f.keygen seeds a pk
+  let (a1, pk1) ← sets.shake_128f.api.keygen seeds a pk
   ok ({ bytes := a1 }, { bytes := pk1 })
 
 /-- [slhdsa::sets::shake_128f::{slhdsa::sets::shake_128f::SigningKey}::from_bytes]:
-    Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+    Source: 'src/sets.rs', lines 311:16-319:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
 def sets.shake_128f.SigningKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.shake_128f.SigningKey) := do
@@ -10525,7 +11564,8 @@ def sets.shake_128f.SigningKey.from_bytes
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
   let (s1, _) ← lift (Array.to_slice_mut pk)
   let (b, s2, _) ←
-    shake.adapter.signing_key_from_checked 16#usize
+    shake.adapter.signing_key_from_checked
+      params.SecurityParam16.Insts.SlhdsaParamsValidSecurityParam
       sets.shake_128f.params.PARAMS bytes s s1
   if b
   then let a1 := to_slice_mut_back s2
@@ -10533,145 +11573,264 @@ def sets.shake_128f.SigningKey.from_bytes
   else ok none
 
 /-- [slhdsa::sets::shake_128f::{slhdsa::sets::shake_128f::SigningKey}::as_bytes]:
-    Source: 'src/sets.rs', lines 297:16-299:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
 def sets.shake_128f.SigningKey.as_bytes
   (self : sets.shake_128f.SigningKey) : Result (Array Std.U8 64#usize) := do
   ok self.bytes
 
 /-- [slhdsa::sets::shake_128f::{slhdsa::sets::shake_128f::SigningKey}::verifying_key]:
-    Source: 'src/sets.rs', lines 303:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+    Source: 'src/sets.rs', lines 329:16-331:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
 def sets.shake_128f.SigningKey.verifying_key
   (self : sets.shake_128f.SigningKey) :
   Result sets.shake_128f.VerifyingKey
   := do
-  let a ← sets.shake_128f.public_key self.bytes
+  let a ← sets.shake_128f.api.public_key self.bytes
   ok { bytes := a }
 
 /-- [slhdsa::sets::shake_128f::{slhdsa::sets::shake_128f::SigningKey}::ct_eq]:
-    Source: 'src/sets.rs', lines 309:16-311:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+    Source: 'src/sets.rs', lines 335:16-337:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
 def sets.shake_128f.SigningKey.ct_eq
   (self : sets.shake_128f.SigningKey) (other : sets.shake_128f.SigningKey) :
   Result Bool
   := do
-  sets.shake_128f.secret_keys_equal self.bytes other.bytes
+  sets.shake_128f.encoding.secret_keys_equal self.bytes other.bytes
 
 /-- [slhdsa::sets::shake_128f::{slhdsa::sets::shake_128f::SigningKey}::sign]:
-    Source: 'src/sets.rs', lines 316:16-318:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+    Source: 'src/sets.rs', lines 342:16-344:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
 def sets.shake_128f.SigningKey.sign
   (self : sets.shake_128f.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8)
   (addrnd : Array Std.U8 16#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
-  sets.shake_128f.sign m ctx self.bytes addrnd
+  sets.shake_128f.api.sign m ctx self.bytes addrnd
 
 /-- [slhdsa::sets::shake_128f::{slhdsa::sets::shake_128f::SigningKey}::sign_deterministic]:
-    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+    Source: 'src/sets.rs', lines 349:16-351:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
 def sets.shake_128f.SigningKey.sign_deterministic
   (self : sets.shake_128f.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
-  sets.shake_128f.sign_deterministic m ctx self.bytes
+  sets.shake_128f.api.sign_deterministic m ctx self.bytes
 
 /-- [slhdsa::sets::shake_128f::{slhdsa::sets::shake_128f::VerifyingKey}::from_bytes]:
-    Source: 'src/sets.rs', lines 331:16-336:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+    Source: 'src/sets.rs', lines 357:16-362:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
 def sets.shake_128f.VerifyingKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.shake_128f.VerifyingKey) := do
-  let o ← sets.shake_128f.public_key_from bytes
+  let o ← sets.shake_128f.encoding.public_key_from bytes
   match o with
   | none => ok none
   | some pk => ok (some { bytes := pk })
 
 /-- [slhdsa::sets::shake_128f::{slhdsa::sets::shake_128f::VerifyingKey}::as_bytes]:
-    Source: 'src/sets.rs', lines 340:16-342:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+    Source: 'src/sets.rs', lines 366:16-368:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
 def sets.shake_128f.VerifyingKey.as_bytes
   (self : sets.shake_128f.VerifyingKey) : Result (Array Std.U8 32#usize) := do
   ok self.bytes
 
 /-- [slhdsa::sets::shake_128f::{slhdsa::sets::shake_128f::VerifyingKey}::verify]:
-    Source: 'src/sets.rs', lines 347:16-349:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+    Source: 'src/sets.rs', lines 373:16-375:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 405:0-407:119
     Visibility: public -/
 def sets.shake_128f.VerifyingKey.verify
   (self : sets.shake_128f.VerifyingKey) (m : Slice Std.U8) (sig : Slice Std.U8)
   (ctx : Slice Std.U8) :
   Result Bool
   := do
-  sets.shake_128f.verify m sig ctx self.bytes
+  sets.shake_128f.api.verify m sig ctx self.bytes
 
-/-- [slhdsa::sets::shake_128f::params::N]
-    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+/-- Trait implementation: [slhdsa::sets::shake_192s::{impl slhdsa::params::sealed::Sealed for slhdsa::sets::shake_192s::Set}]
+    Source: 'src/sets.rs', lines 128:12-128:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119 -/
+@[reducible]
+def sets.shake_192s.Set.Insts.SlhdsaParamsSealedSealed : params.sealed.Sealed
+  sets.shake_192s.Set := {
+}
+
+/-- [slhdsa::sets::shake_192s::encoding::SPKI_PREFIX]
+    Source: 'src/sets.rs', lines 193:16-193:79; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.shake_128f.params.N : Std.Usize := 16#usize
+def sets.shake_192s.encoding.SPKI_PREFIX : Array Std.U8 18#usize :=
+  Array.make 18#usize [
+    48#u8, 64#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
+    3#u8, 4#u8, 3#u8, 28#u8, 3#u8, 49#u8, 0#u8
+    ]
 
-/-- [slhdsa::sets::shake_128f::params::SK_BYTES]
-    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+/-- [slhdsa::sets::shake_192s::params::N]
+    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.shake_128f.params.SK_BYTES : Result Std.Usize :=
-  4#usize * sets.shake_128f.params.N
+def sets.shake_192s.params.N : Std.Usize := 24#usize
 
-/-- [slhdsa::sets::shake_128f::params::PK_BYTES]
-    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+/-- [slhdsa::sets::shake_192s::params::PK_BYTES]
+    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.shake_128f.params.PK_BYTES : Result Std.Usize :=
-  2#usize * sets.shake_128f.params.N
+def sets.shake_192s.params.PK_BYTES : Result Std.Usize :=
+  2#usize * sets.shake_192s.params.N
 
-/-- [slhdsa::sets::shake_128f::params::SEED_BYTES]
-    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+/-- [slhdsa::sets::shake_192s::params::SPKI_BYTES]
+    Source: 'src/sets.rs', lines 70:16-70:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.shake_128f.params.SEED_BYTES : Result Std.Usize :=
-  3#usize * sets.shake_128f.params.N
-
-/-- [slhdsa::sets::shake_128f::params::SIG_BYTES]
-    Source: 'src/sets.rs', lines 66:16-68:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_128f.params.SIG_BYTES : Result Std.Usize := do
-  let i ← 1#u32 + sets.shake_128f.params.PARAMS.a
-  let i1 ← sets.shake_128f.params.PARAMS.k * i
-  let i2 ← lift (UScalar.cast .Usize i1)
-  let i3 ← i2 * sets.shake_128f.params.PARAMS.n
-  let i4 ← sets.shake_128f.params.PARAMS.n + i3
-  let i5 ← lift (UScalar.cast .Usize sets.shake_128f.params.PARAMS.d)
-  let i6 ← 2#usize * sets.shake_128f.params.PARAMS.n
-  let i7 ← i6 + params.LEN2
-  let i8 ← lift (UScalar.cast .Usize sets.shake_128f.params.PARAMS.hp)
-  let i9 ← i7 + i8
-  let i10 ← i5 * i9
-  let i11 ← i10 * sets.shake_128f.params.PARAMS.n
-  i4 + i11
-
-/-- [slhdsa::sets::shake_128f::params::PKCS8_BYTES]
-    Source: 'src/sets.rs', lines 71:16-71:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_128f.params.PKCS8_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.shake_128f.PKCS8_PREFIX)
+def sets.shake_192s.params.SPKI_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.shake_192s.encoding.SPKI_PREFIX)
   let i := Slice.len s
-  let i1 ← sets.shake_128f.params.SK_BYTES
+  let i1 ← sets.shake_192s.params.PK_BYTES
   i + i1
 
-/-- [slhdsa::sets::shake_128f::params::SPKI_BYTES]
-    Source: 'src/sets.rs', lines 72:16-72:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 390:0-392:119
+/-- [slhdsa::sets::shake_192s::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::shake_192s::Set}::SPKI_BYTES]
+    Source: 'src/sets.rs', lines 138:16-138:61; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.shake_128f.params.SPKI_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.shake_128f.SPKI_PREFIX)
+def
+  sets.shake_192s.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.SPKI_BYTES
+  : Result Std.Usize :=
+  sets.shake_192s.params.SPKI_BYTES
+
+/-- [slhdsa::sets::shake_192s::encoding::PKCS8_PREFIX]
+    Source: 'src/sets.rs', lines 191:16-191:78; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_192s.encoding.PKCS8_PREFIX : Array Std.U8 20#usize :=
+  Array.make 20#usize [
+    48#u8, 114#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8,
+    72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 28#u8, 4#u8, 96#u8
+    ]
+
+/-- [slhdsa::sets::shake_192s::params::SK_BYTES]
+    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_192s.params.SK_BYTES : Result Std.Usize :=
+  4#usize * sets.shake_192s.params.N
+
+/-- [slhdsa::sets::shake_192s::params::PKCS8_BYTES]
+    Source: 'src/sets.rs', lines 69:16-69:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_192s.params.PKCS8_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.shake_192s.encoding.PKCS8_PREFIX)
   let i := Slice.len s
-  let i1 ← sets.shake_128f.params.PK_BYTES
+  let i1 ← sets.shake_192s.params.SK_BYTES
   i + i1
+
+/-- [slhdsa::sets::shake_192s::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::shake_192s::Set}::PKCS8_BYTES]
+    Source: 'src/sets.rs', lines 137:16-137:63; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_192s.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.PKCS8_BYTES
+  : Result Std.Usize :=
+  sets.shake_192s.params.PKCS8_BYTES
+
+/-- [slhdsa::sets::shake_192s::params::PARAMS]
+    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_192s.params.PARAMS : params.Params := params.SHA2_192S
+
+/-- [slhdsa::sets::shake_192s::params::SIG_BYTES]
+    Source: 'src/sets.rs', lines 66:16-66:64; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_192s.params.SIG_BYTES : Result Std.Usize :=
+  params.Params.sig_bytes sets.shake_192s.params.PARAMS
+
+/-- [slhdsa::sets::shake_192s::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::shake_192s::Set}::SIG_BYTES]
+    Source: 'src/sets.rs', lines 136:16-136:59; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_192s.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.SIG_BYTES
+  : Result Std.Usize :=
+  sets.shake_192s.params.SIG_BYTES
+
+/-- [slhdsa::sets::shake_192s::params::SEED_BYTES]
+    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_192s.params.SEED_BYTES : Result Std.Usize :=
+  3#usize * sets.shake_192s.params.N
+
+/-- [slhdsa::sets::shake_192s::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::shake_192s::Set}::SEED_BYTES]
+    Source: 'src/sets.rs', lines 135:16-135:53; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_192s.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.SEED_BYTES
+  : Result Std.Usize :=
+  sets.shake_192s.params.SEED_BYTES
+
+/-- [slhdsa::sets::shake_192s::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::shake_192s::Set}::SK_BYTES]
+    Source: 'src/sets.rs', lines 134:16-134:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_192s.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.SK_BYTES
+  : Result Std.Usize :=
+  sets.shake_192s.params.SK_BYTES
+
+/-- [slhdsa::sets::shake_192s::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::shake_192s::Set}::PK_BYTES]
+    Source: 'src/sets.rs', lines 133:16-133:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_192s.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.PK_BYTES
+  : Result Std.Usize :=
+  sets.shake_192s.params.PK_BYTES
+
+/-- [slhdsa::sets::shake_192s::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::shake_192s::Set}::N]
+    Source: 'src/sets.rs', lines 132:16-132:35; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_192s.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.N
+  : Std.Usize :=
+  sets.shake_192s.params.N
+
+/-- [slhdsa::sets::shake_192s::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::shake_192s::Set}::PARAMS]
+    Source: 'src/sets.rs', lines 131:16-131:61; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_192s.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.PARAMS
+  : params.Params :=
+  sets.shake_192s.params.PARAMS
+
+/-- Trait implementation: [slhdsa::sets::shake_192s::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::shake_192s::Set}]
+    Source: 'src/sets.rs', lines 130:12-143:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119 -/
+@[reducible]
+def
+  sets.shake_192s.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824
+  : params.ParameterSet sets.shake_192s.Set (Array Std.U8 96#usize) (Array
+  Std.U8 48#usize) (Array Std.U8 72#usize) (Array Std.U8 24#usize) := {
+  PARAMS := ok
+    sets.shake_192s.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.PARAMS
+  N := ok
+    sets.shake_192s.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.N
+  PK_BYTES :=
+    sets.shake_192s.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.PK_BYTES
+  SK_BYTES :=
+    sets.shake_192s.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.SK_BYTES
+  SEED_BYTES :=
+    sets.shake_192s.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.SEED_BYTES
+  SIG_BYTES :=
+    sets.shake_192s.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.SIG_BYTES
+  PKCS8_BYTES :=
+    sets.shake_192s.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.PKCS8_BYTES
+  SPKI_BYTES :=
+    sets.shake_192s.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.SPKI_BYTES
+  sealedSealedInst := sets.shake_192s.Set.Insts.SlhdsaParamsSealedSealed
+}
 
 /-- [slhdsa::sets::shake_192s::{impl core::ops::drop::Drop for slhdsa::sets::shake_192s::SigningKey}::drop]:
-    Source: 'src/sets.rs', lines 258:16-260:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+    Source: 'src/sets.rs', lines 284:16-286:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
 def sets.shake_192s.SigningKey.Insts.CoreOpsDropDrop.drop
   (self : sets.shake_192s.SigningKey) : Result sets.shake_192s.SigningKey := do
@@ -10681,7 +11840,7 @@ def sets.shake_192s.SigningKey.Insts.CoreOpsDropDrop.drop
   ok { bytes := a }
 
 /-- Trait implementation: [slhdsa::sets::shake_192s::{impl core::ops::drop::Drop for slhdsa::sets::shake_192s::SigningKey}]
-    Source: 'src/sets.rs', lines 257:12-261:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119 -/
+    Source: 'src/sets.rs', lines 283:12-287:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119 -/
 @[reducible]
 def sets.shake_192s.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
   sets.shake_192s.SigningKey := {
@@ -10689,20 +11848,14 @@ def sets.shake_192s.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
 }
 
 /-- Trait implementation: [slhdsa::sets::shake_192s::{impl zeroize::ZeroizeOnDrop for slhdsa::sets::shake_192s::SigningKey}]
-    Source: 'src/sets.rs', lines 263:12-263:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119 -/
+    Source: 'src/sets.rs', lines 289:12-289:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119 -/
 @[reducible]
 def sets.shake_192s.SigningKey.Insts.ZeroizeZeroizeOnDrop :
   zeroize.ZeroizeOnDrop sets.shake_192s.SigningKey := {
 }
 
-/-- [slhdsa::sets::shake_192s::params::PARAMS]
-    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_192s.params.PARAMS : params.Params := params.SHA2_192S
-
 /-- [slhdsa::sets::shake_192s::slh_keygen_internal]:
-    Source: 'src/sets.rs', lines 82:12-91:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+    Source: 'src/sets.rs', lines 80:12-89:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
 def sets.shake_192s.slh_keygen_internal
   (sk_seed : Array Std.U8 24#usize) (sk_prf : Array Std.U8 24#usize)
@@ -10721,7 +11874,7 @@ def sets.shake_192s.slh_keygen_internal
   ok (sk1, pk1)
 
 /-- [slhdsa::sets::shake_192s::slh_sign_internal]:
-    Source: 'src/sets.rs', lines 102:12-104:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+    Source: 'src/sets.rs', lines 100:12-102:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
 def sets.shake_192s.slh_sign_internal
   (m : Slice Std.U8) (sk : Array Std.U8 96#usize)
@@ -10732,7 +11885,7 @@ def sets.shake_192s.slh_sign_internal
   shake.slh.slh_sign_internal sets.shake_192s.params.PARAMS m s addrnd
 
 /-- [slhdsa::sets::shake_192s::slh_verify_internal]:
-    Source: 'src/sets.rs', lines 110:12-112:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+    Source: 'src/sets.rs', lines 108:12-110:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
 def sets.shake_192s.slh_verify_internal
   (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Array Std.U8 48#usize) :
@@ -10742,7 +11895,7 @@ def sets.shake_192s.slh_verify_internal
   shake.slh.slh_verify_internal 24#usize sets.shake_192s.params.PARAMS m sig s
 
 /-- [slhdsa::sets::shake_192s::slh_sign]:
-    Source: 'src/sets.rs', lines 117:12-119:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+    Source: 'src/sets.rs', lines 115:12-117:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
 def sets.shake_192s.slh_sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 96#usize)
@@ -10753,7 +11906,7 @@ def sets.shake_192s.slh_sign
   shake.slh.slh_sign sets.shake_192s.params.PARAMS m ctx s addrnd
 
 /-- [slhdsa::sets::shake_192s::slh_verify]:
-    Source: 'src/sets.rs', lines 123:12-125:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+    Source: 'src/sets.rs', lines 121:12-123:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
 def sets.shake_192s.slh_verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -10763,10 +11916,10 @@ def sets.shake_192s.slh_verify
   let s ← lift (Array.to_slice pk)
   shake.slh.slh_verify 24#usize sets.shake_192s.params.PARAMS m sig ctx s
 
-/-- [slhdsa::sets::shake_192s::keygen]:
-    Source: 'src/sets.rs', lines 138:12-140:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+/-- [slhdsa::sets::shake_192s::api::keygen]:
+    Source: 'src/sets.rs', lines 154:16-156:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
-def sets.shake_192s.keygen
+def sets.shake_192s.api.keygen
   (seeds : Array Std.U8 72#usize) (sk : Array Std.U8 96#usize)
   (pk : Array Std.U8 48#usize) :
   Result ((Array Std.U8 96#usize) × (Array Std.U8 48#usize))
@@ -10775,58 +11928,66 @@ def sets.shake_192s.keygen
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
   let (s2, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
   let (s3, s4) ←
-    shake.api.keygen 24#usize sets.shake_192s.params.PARAMS s s1 s2
+    shake.api.keygen
+      params.SecurityParam24.Insts.SlhdsaParamsValidSecurityParam
+      sets.shake_192s.params.PARAMS s s1 s2
   let sk1 := to_slice_mut_back s3
   let pk1 := to_slice_mut_back1 s4
   ok (sk1, pk1)
 
-/-- [slhdsa::sets::shake_192s::public_key]:
-    Source: 'src/sets.rs', lines 145:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+/-- [slhdsa::sets::shake_192s::api::public_key]:
+    Source: 'src/sets.rs', lines 161:16-165:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
-def sets.shake_192s.public_key
+nonrec def sets.shake_192s.api.public_key
   (sk : Array Std.U8 96#usize) : Result (Array Std.U8 48#usize) := do
   let pk := Array.repeat 48#usize 0#u8
   let s ← lift (Array.to_slice sk)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let s2 ← api.public_key 24#usize s s1
+  let s2 ←
+    api.public_key params.SecurityParam24.Insts.SlhdsaParamsValidSecurityParam
+      s s1
   ok (to_slice_mut_back s2)
 
-/-- [slhdsa::sets::shake_192s::sign]:
-    Source: 'src/sets.rs', lines 153:12-155:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+/-- [slhdsa::sets::shake_192s::api::sign]:
+    Source: 'src/sets.rs', lines 169:16-171:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
-def sets.shake_192s.sign
+def sets.shake_192s.api.sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 96#usize)
   (addrnd : Array Std.U8 24#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
   let s ← lift (Array.to_slice sk)
-  shake.api.sign sets.shake_192s.params.PARAMS m ctx s addrnd
+  shake.api.sign params.SecurityParam24.Insts.SlhdsaParamsValidSecurityParam
+    sets.shake_192s.params.PARAMS m ctx s addrnd
 
-/-- [slhdsa::sets::shake_192s::sign_deterministic]:
-    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+/-- [slhdsa::sets::shake_192s::api::sign_deterministic]:
+    Source: 'src/sets.rs', lines 175:16-177:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
-def sets.shake_192s.sign_deterministic
+def sets.shake_192s.api.sign_deterministic
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 96#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
   let s ← lift (Array.to_slice sk)
-  shake.api.sign_deterministic 24#usize sets.shake_192s.params.PARAMS m ctx s
+  shake.api.sign_deterministic
+    params.SecurityParam24.Insts.SlhdsaParamsValidSecurityParam
+    sets.shake_192s.params.PARAMS m ctx s
 
-/-- [slhdsa::sets::shake_192s::verify]:
-    Source: 'src/sets.rs', lines 165:12-167:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+/-- [slhdsa::sets::shake_192s::api::verify]:
+    Source: 'src/sets.rs', lines 181:16-183:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
-def sets.shake_192s.verify
+def sets.shake_192s.api.verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
   (pk : Array Std.U8 48#usize) :
   Result Bool
   := do
   let s ← lift (Array.to_slice pk)
-  shake.api.verify 24#usize sets.shake_192s.params.PARAMS m sig ctx s
+  shake.api.verify params.SecurityParam24.Insts.SlhdsaParamsValidSecurityParam
+    sets.shake_192s.params.PARAMS m sig ctx s
 
-/-- [slhdsa::sets::shake_192s::secret_key_from]:
-    Source: 'src/sets.rs', lines 179:12-186:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+/-- [slhdsa::sets::shake_192s::encoding::secret_key_from]:
+    Source: 'src/sets.rs', lines 198:16-205:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
-def sets.shake_192s.secret_key_from
+nonrec def sets.shake_192s.encoding.secret_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 96#usize)) := do
   let sk := Array.repeat 96#usize 0#u8
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
@@ -10836,10 +11997,10 @@ def sets.shake_192s.secret_key_from
        ok (some sk1)
   else ok none
 
-/-- [slhdsa::sets::shake_192s::public_key_from]:
-    Source: 'src/sets.rs', lines 191:12-198:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+/-- [slhdsa::sets::shake_192s::encoding::public_key_from]:
+    Source: 'src/sets.rs', lines 210:16-217:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
-def sets.shake_192s.public_key_from
+nonrec def sets.shake_192s.encoding.public_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 48#usize)) := do
   let pk := Array.repeat 48#usize 0#u8
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
@@ -10849,86 +12010,67 @@ def sets.shake_192s.public_key_from
        ok (some pk1)
   else ok none
 
-/-- [slhdsa::sets::shake_192s::signature_len_ok]:
-    Source: 'src/sets.rs', lines 202:12-204:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+/-- [slhdsa::sets::shake_192s::encoding::signature_len_ok]:
+    Source: 'src/sets.rs', lines 221:16-223:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
-def sets.shake_192s.signature_len_ok (bytes : Slice Std.U8) : Result Bool := do
+nonrec def sets.shake_192s.encoding.signature_len_ok
+  (bytes : Slice Std.U8) : Result Bool := do
   encoding.signature_len_ok sets.shake_192s.params.PARAMS bytes
 
-/-- [slhdsa::sets::shake_192s::secret_keys_equal]:
-    Source: 'src/sets.rs', lines 208:12-210:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+/-- [slhdsa::sets::shake_192s::encoding::secret_keys_equal]:
+    Source: 'src/sets.rs', lines 227:16-229:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
-def sets.shake_192s.secret_keys_equal
+nonrec def sets.shake_192s.encoding.secret_keys_equal
   (a : Array Std.U8 96#usize) (b : Array Std.U8 96#usize) : Result Bool := do
   let s ← lift (Array.to_slice a)
   let s1 ← lift (Array.to_slice b)
   encoding.secret_keys_equal s s1
 
-/-- [slhdsa::sets::shake_192s::PKCS8_PREFIX]
-    Source: 'src/sets.rs', lines 170:12-170:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+/-- [slhdsa::sets::shake_192s::encoding::pkcs8_encode]:
+    Source: 'src/sets.rs', lines 232:16-234:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_192s.PKCS8_PREFIX : Array Std.U8 20#usize :=
-  Array.make 20#usize [
-    48#u8, 114#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8,
-    72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 28#u8, 4#u8, 96#u8
-    ]
-
-/-- [slhdsa::sets::shake_192s::pkcs8_encode]:
-    Source: 'src/sets.rs', lines 213:12-215:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
-    Visibility: public -/
-def sets.shake_192s.pkcs8_encode
+def sets.shake_192s.encoding.pkcs8_encode
   (sk : Array Std.U8 96#usize) (out : Array Std.U8 116#usize) :
   Result (Array Std.U8 116#usize)
   := do
-  let s ← lift (Array.to_slice sets.shake_192s.PKCS8_PREFIX)
+  let s ← lift (Array.to_slice sets.shake_192s.encoding.PKCS8_PREFIX)
   let s1 ← lift (Array.to_slice sk)
   let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
   let s3 ← encoding.der_encode s s1 s2
   ok (to_slice_mut_back s3)
 
-/-- [slhdsa::sets::shake_192s::pkcs8_decode]:
-    Source: 'src/sets.rs', lines 221:12-223:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+/-- [slhdsa::sets::shake_192s::encoding::pkcs8_decode]:
+    Source: 'src/sets.rs', lines 240:16-242:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
-def sets.shake_192s.pkcs8_decode
+def sets.shake_192s.encoding.pkcs8_decode
   (der : Slice Std.U8) (sk : Array Std.U8 96#usize) :
   Result (Bool × (Array Std.U8 96#usize))
   := do
-  let s ← lift (Array.to_slice sets.shake_192s.PKCS8_PREFIX)
+  let s ← lift (Array.to_slice sets.shake_192s.encoding.PKCS8_PREFIX)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
   let (b, s2) ← encoding.der_decode s der s1
   let sk1 := to_slice_mut_back s2
   ok (b, sk1)
 
-/-- [slhdsa::sets::shake_192s::SPKI_PREFIX]
-    Source: 'src/sets.rs', lines 172:12-172:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+/-- [slhdsa::sets::shake_192s::encoding::spki_encode]:
+    Source: 'src/sets.rs', lines 246:16-250:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_192s.SPKI_PREFIX : Array Std.U8 18#usize :=
-  Array.make 18#usize [
-    48#u8, 64#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
-    3#u8, 4#u8, 3#u8, 28#u8, 3#u8, 49#u8, 0#u8
-    ]
-
-/-- [slhdsa::sets::shake_192s::spki_encode]:
-    Source: 'src/sets.rs', lines 227:12-231:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
-    Visibility: public -/
-def sets.shake_192s.spki_encode
+def sets.shake_192s.encoding.spki_encode
   (pk : Array Std.U8 48#usize) : Result (Array Std.U8 66#usize) := do
   let out := Array.repeat 66#usize 0#u8
-  let s ← lift (Array.to_slice sets.shake_192s.SPKI_PREFIX)
+  let s ← lift (Array.to_slice sets.shake_192s.encoding.SPKI_PREFIX)
   let s1 ← lift (Array.to_slice pk)
   let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
   let s3 ← encoding.der_encode s s1 s2
   ok (to_slice_mut_back s3)
 
-/-- [slhdsa::sets::shake_192s::spki_decode]:
-    Source: 'src/sets.rs', lines 236:12-243:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+/-- [slhdsa::sets::shake_192s::encoding::spki_decode]:
+    Source: 'src/sets.rs', lines 255:16-262:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
-def sets.shake_192s.spki_decode
+def sets.shake_192s.encoding.spki_decode
   (der : Slice Std.U8) : Result (Option (Array Std.U8 48#usize)) := do
   let pk := Array.repeat 48#usize 0#u8
-  let s ← lift (Array.to_slice sets.shake_192s.SPKI_PREFIX)
+  let s ← lift (Array.to_slice sets.shake_192s.encoding.SPKI_PREFIX)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
   let (b, s2) ← encoding.der_decode s der s1
   if b
@@ -10937,7 +12079,7 @@ def sets.shake_192s.spki_decode
   else ok none
 
 /-- [slhdsa::sets::shake_192s::{slhdsa::sets::shake_192s::SigningKey}::generate]:
-    Source: 'src/sets.rs', lines 274:16-279:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+    Source: 'src/sets.rs', lines 300:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
 def sets.shake_192s.SigningKey.generate
   (seeds : Array Std.U8 72#usize) :
@@ -10945,11 +12087,11 @@ def sets.shake_192s.SigningKey.generate
   := do
   let a := Array.repeat 96#usize 0#u8
   let pk := Array.repeat 48#usize 0#u8
-  let (a1, pk1) ← sets.shake_192s.keygen seeds a pk
+  let (a1, pk1) ← sets.shake_192s.api.keygen seeds a pk
   ok ({ bytes := a1 }, { bytes := pk1 })
 
 /-- [slhdsa::sets::shake_192s::{slhdsa::sets::shake_192s::SigningKey}::from_bytes]:
-    Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+    Source: 'src/sets.rs', lines 311:16-319:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
 def sets.shake_192s.SigningKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.shake_192s.SigningKey) := do
@@ -10958,7 +12100,8 @@ def sets.shake_192s.SigningKey.from_bytes
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
   let (s1, _) ← lift (Array.to_slice_mut pk)
   let (b, s2, _) ←
-    shake.adapter.signing_key_from_checked 24#usize
+    shake.adapter.signing_key_from_checked
+      params.SecurityParam24.Insts.SlhdsaParamsValidSecurityParam
       sets.shake_192s.params.PARAMS bytes s s1
   if b
   then let a1 := to_slice_mut_back s2
@@ -10966,145 +12109,264 @@ def sets.shake_192s.SigningKey.from_bytes
   else ok none
 
 /-- [slhdsa::sets::shake_192s::{slhdsa::sets::shake_192s::SigningKey}::as_bytes]:
-    Source: 'src/sets.rs', lines 297:16-299:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
 def sets.shake_192s.SigningKey.as_bytes
   (self : sets.shake_192s.SigningKey) : Result (Array Std.U8 96#usize) := do
   ok self.bytes
 
 /-- [slhdsa::sets::shake_192s::{slhdsa::sets::shake_192s::SigningKey}::verifying_key]:
-    Source: 'src/sets.rs', lines 303:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+    Source: 'src/sets.rs', lines 329:16-331:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
 def sets.shake_192s.SigningKey.verifying_key
   (self : sets.shake_192s.SigningKey) :
   Result sets.shake_192s.VerifyingKey
   := do
-  let a ← sets.shake_192s.public_key self.bytes
+  let a ← sets.shake_192s.api.public_key self.bytes
   ok { bytes := a }
 
 /-- [slhdsa::sets::shake_192s::{slhdsa::sets::shake_192s::SigningKey}::ct_eq]:
-    Source: 'src/sets.rs', lines 309:16-311:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+    Source: 'src/sets.rs', lines 335:16-337:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
 def sets.shake_192s.SigningKey.ct_eq
   (self : sets.shake_192s.SigningKey) (other : sets.shake_192s.SigningKey) :
   Result Bool
   := do
-  sets.shake_192s.secret_keys_equal self.bytes other.bytes
+  sets.shake_192s.encoding.secret_keys_equal self.bytes other.bytes
 
 /-- [slhdsa::sets::shake_192s::{slhdsa::sets::shake_192s::SigningKey}::sign]:
-    Source: 'src/sets.rs', lines 316:16-318:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+    Source: 'src/sets.rs', lines 342:16-344:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
 def sets.shake_192s.SigningKey.sign
   (self : sets.shake_192s.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8)
   (addrnd : Array Std.U8 24#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
-  sets.shake_192s.sign m ctx self.bytes addrnd
+  sets.shake_192s.api.sign m ctx self.bytes addrnd
 
 /-- [slhdsa::sets::shake_192s::{slhdsa::sets::shake_192s::SigningKey}::sign_deterministic]:
-    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+    Source: 'src/sets.rs', lines 349:16-351:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
 def sets.shake_192s.SigningKey.sign_deterministic
   (self : sets.shake_192s.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
-  sets.shake_192s.sign_deterministic m ctx self.bytes
+  sets.shake_192s.api.sign_deterministic m ctx self.bytes
 
 /-- [slhdsa::sets::shake_192s::{slhdsa::sets::shake_192s::VerifyingKey}::from_bytes]:
-    Source: 'src/sets.rs', lines 331:16-336:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+    Source: 'src/sets.rs', lines 357:16-362:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
 def sets.shake_192s.VerifyingKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.shake_192s.VerifyingKey) := do
-  let o ← sets.shake_192s.public_key_from bytes
+  let o ← sets.shake_192s.encoding.public_key_from bytes
   match o with
   | none => ok none
   | some pk => ok (some { bytes := pk })
 
 /-- [slhdsa::sets::shake_192s::{slhdsa::sets::shake_192s::VerifyingKey}::as_bytes]:
-    Source: 'src/sets.rs', lines 340:16-342:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+    Source: 'src/sets.rs', lines 366:16-368:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
 def sets.shake_192s.VerifyingKey.as_bytes
   (self : sets.shake_192s.VerifyingKey) : Result (Array Std.U8 48#usize) := do
   ok self.bytes
 
 /-- [slhdsa::sets::shake_192s::{slhdsa::sets::shake_192s::VerifyingKey}::verify]:
-    Source: 'src/sets.rs', lines 347:16-349:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+    Source: 'src/sets.rs', lines 373:16-375:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 408:0-410:119
     Visibility: public -/
 def sets.shake_192s.VerifyingKey.verify
   (self : sets.shake_192s.VerifyingKey) (m : Slice Std.U8) (sig : Slice Std.U8)
   (ctx : Slice Std.U8) :
   Result Bool
   := do
-  sets.shake_192s.verify m sig ctx self.bytes
+  sets.shake_192s.api.verify m sig ctx self.bytes
 
-/-- [slhdsa::sets::shake_192s::params::N]
-    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+/-- Trait implementation: [slhdsa::sets::shake_192f::{impl slhdsa::params::sealed::Sealed for slhdsa::sets::shake_192f::Set}]
+    Source: 'src/sets.rs', lines 128:12-128:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119 -/
+@[reducible]
+def sets.shake_192f.Set.Insts.SlhdsaParamsSealedSealed : params.sealed.Sealed
+  sets.shake_192f.Set := {
+}
+
+/-- [slhdsa::sets::shake_192f::encoding::SPKI_PREFIX]
+    Source: 'src/sets.rs', lines 193:16-193:79; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.shake_192s.params.N : Std.Usize := 24#usize
+def sets.shake_192f.encoding.SPKI_PREFIX : Array Std.U8 18#usize :=
+  Array.make 18#usize [
+    48#u8, 64#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
+    3#u8, 4#u8, 3#u8, 29#u8, 3#u8, 49#u8, 0#u8
+    ]
 
-/-- [slhdsa::sets::shake_192s::params::SK_BYTES]
-    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+/-- [slhdsa::sets::shake_192f::params::N]
+    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.shake_192s.params.SK_BYTES : Result Std.Usize :=
-  4#usize * sets.shake_192s.params.N
+def sets.shake_192f.params.N : Std.Usize := 24#usize
 
-/-- [slhdsa::sets::shake_192s::params::PK_BYTES]
-    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+/-- [slhdsa::sets::shake_192f::params::PK_BYTES]
+    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.shake_192s.params.PK_BYTES : Result Std.Usize :=
-  2#usize * sets.shake_192s.params.N
+def sets.shake_192f.params.PK_BYTES : Result Std.Usize :=
+  2#usize * sets.shake_192f.params.N
 
-/-- [slhdsa::sets::shake_192s::params::SEED_BYTES]
-    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+/-- [slhdsa::sets::shake_192f::params::SPKI_BYTES]
+    Source: 'src/sets.rs', lines 70:16-70:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.shake_192s.params.SEED_BYTES : Result Std.Usize :=
-  3#usize * sets.shake_192s.params.N
-
-/-- [slhdsa::sets::shake_192s::params::SIG_BYTES]
-    Source: 'src/sets.rs', lines 66:16-68:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_192s.params.SIG_BYTES : Result Std.Usize := do
-  let i ← 1#u32 + sets.shake_192s.params.PARAMS.a
-  let i1 ← sets.shake_192s.params.PARAMS.k * i
-  let i2 ← lift (UScalar.cast .Usize i1)
-  let i3 ← i2 * sets.shake_192s.params.PARAMS.n
-  let i4 ← sets.shake_192s.params.PARAMS.n + i3
-  let i5 ← lift (UScalar.cast .Usize sets.shake_192s.params.PARAMS.d)
-  let i6 ← 2#usize * sets.shake_192s.params.PARAMS.n
-  let i7 ← i6 + params.LEN2
-  let i8 ← lift (UScalar.cast .Usize sets.shake_192s.params.PARAMS.hp)
-  let i9 ← i7 + i8
-  let i10 ← i5 * i9
-  let i11 ← i10 * sets.shake_192s.params.PARAMS.n
-  i4 + i11
-
-/-- [slhdsa::sets::shake_192s::params::PKCS8_BYTES]
-    Source: 'src/sets.rs', lines 71:16-71:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_192s.params.PKCS8_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.shake_192s.PKCS8_PREFIX)
+def sets.shake_192f.params.SPKI_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.shake_192f.encoding.SPKI_PREFIX)
   let i := Slice.len s
-  let i1 ← sets.shake_192s.params.SK_BYTES
+  let i1 ← sets.shake_192f.params.PK_BYTES
   i + i1
 
-/-- [slhdsa::sets::shake_192s::params::SPKI_BYTES]
-    Source: 'src/sets.rs', lines 72:16-72:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 393:0-395:119
+/-- [slhdsa::sets::shake_192f::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::shake_192f::Set}::SPKI_BYTES]
+    Source: 'src/sets.rs', lines 138:16-138:61; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.shake_192s.params.SPKI_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.shake_192s.SPKI_PREFIX)
+def
+  sets.shake_192f.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.SPKI_BYTES
+  : Result Std.Usize :=
+  sets.shake_192f.params.SPKI_BYTES
+
+/-- [slhdsa::sets::shake_192f::encoding::PKCS8_PREFIX]
+    Source: 'src/sets.rs', lines 191:16-191:78; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_192f.encoding.PKCS8_PREFIX : Array Std.U8 20#usize :=
+  Array.make 20#usize [
+    48#u8, 114#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8,
+    72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 29#u8, 4#u8, 96#u8
+    ]
+
+/-- [slhdsa::sets::shake_192f::params::SK_BYTES]
+    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_192f.params.SK_BYTES : Result Std.Usize :=
+  4#usize * sets.shake_192f.params.N
+
+/-- [slhdsa::sets::shake_192f::params::PKCS8_BYTES]
+    Source: 'src/sets.rs', lines 69:16-69:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_192f.params.PKCS8_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.shake_192f.encoding.PKCS8_PREFIX)
   let i := Slice.len s
-  let i1 ← sets.shake_192s.params.PK_BYTES
+  let i1 ← sets.shake_192f.params.SK_BYTES
   i + i1
+
+/-- [slhdsa::sets::shake_192f::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::shake_192f::Set}::PKCS8_BYTES]
+    Source: 'src/sets.rs', lines 137:16-137:63; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_192f.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.PKCS8_BYTES
+  : Result Std.Usize :=
+  sets.shake_192f.params.PKCS8_BYTES
+
+/-- [slhdsa::sets::shake_192f::params::PARAMS]
+    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_192f.params.PARAMS : params.Params := params.SHA2_192F
+
+/-- [slhdsa::sets::shake_192f::params::SIG_BYTES]
+    Source: 'src/sets.rs', lines 66:16-66:64; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_192f.params.SIG_BYTES : Result Std.Usize :=
+  params.Params.sig_bytes sets.shake_192f.params.PARAMS
+
+/-- [slhdsa::sets::shake_192f::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::shake_192f::Set}::SIG_BYTES]
+    Source: 'src/sets.rs', lines 136:16-136:59; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_192f.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.SIG_BYTES
+  : Result Std.Usize :=
+  sets.shake_192f.params.SIG_BYTES
+
+/-- [slhdsa::sets::shake_192f::params::SEED_BYTES]
+    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_192f.params.SEED_BYTES : Result Std.Usize :=
+  3#usize * sets.shake_192f.params.N
+
+/-- [slhdsa::sets::shake_192f::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::shake_192f::Set}::SEED_BYTES]
+    Source: 'src/sets.rs', lines 135:16-135:53; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_192f.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.SEED_BYTES
+  : Result Std.Usize :=
+  sets.shake_192f.params.SEED_BYTES
+
+/-- [slhdsa::sets::shake_192f::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::shake_192f::Set}::SK_BYTES]
+    Source: 'src/sets.rs', lines 134:16-134:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_192f.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.SK_BYTES
+  : Result Std.Usize :=
+  sets.shake_192f.params.SK_BYTES
+
+/-- [slhdsa::sets::shake_192f::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::shake_192f::Set}::PK_BYTES]
+    Source: 'src/sets.rs', lines 133:16-133:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_192f.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.PK_BYTES
+  : Result Std.Usize :=
+  sets.shake_192f.params.PK_BYTES
+
+/-- [slhdsa::sets::shake_192f::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::shake_192f::Set}::N]
+    Source: 'src/sets.rs', lines 132:16-132:35; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_192f.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.N
+  : Std.Usize :=
+  sets.shake_192f.params.N
+
+/-- [slhdsa::sets::shake_192f::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::shake_192f::Set}::PARAMS]
+    Source: 'src/sets.rs', lines 131:16-131:61; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_192f.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.PARAMS
+  : params.Params :=
+  sets.shake_192f.params.PARAMS
+
+/-- Trait implementation: [slhdsa::sets::shake_192f::{impl slhdsa::params::ParameterSet<[u8; 96usize], [u8; 48usize], [u8; 72usize], [u8; 24usize]> for slhdsa::sets::shake_192f::Set}]
+    Source: 'src/sets.rs', lines 130:12-143:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119 -/
+@[reducible]
+def
+  sets.shake_192f.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824
+  : params.ParameterSet sets.shake_192f.Set (Array Std.U8 96#usize) (Array
+  Std.U8 48#usize) (Array Std.U8 72#usize) (Array Std.U8 24#usize) := {
+  PARAMS := ok
+    sets.shake_192f.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.PARAMS
+  N := ok
+    sets.shake_192f.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.N
+  PK_BYTES :=
+    sets.shake_192f.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.PK_BYTES
+  SK_BYTES :=
+    sets.shake_192f.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.SK_BYTES
+  SEED_BYTES :=
+    sets.shake_192f.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.SEED_BYTES
+  SIG_BYTES :=
+    sets.shake_192f.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.SIG_BYTES
+  PKCS8_BYTES :=
+    sets.shake_192f.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.PKCS8_BYTES
+  SPKI_BYTES :=
+    sets.shake_192f.Set.Insts.SlhdsaParamsParameterSetArrayU896ArrayU848ArrayU872ArrayU824.SPKI_BYTES
+  sealedSealedInst := sets.shake_192f.Set.Insts.SlhdsaParamsSealedSealed
+}
 
 /-- [slhdsa::sets::shake_192f::{impl core::ops::drop::Drop for slhdsa::sets::shake_192f::SigningKey}::drop]:
-    Source: 'src/sets.rs', lines 258:16-260:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+    Source: 'src/sets.rs', lines 284:16-286:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
 def sets.shake_192f.SigningKey.Insts.CoreOpsDropDrop.drop
   (self : sets.shake_192f.SigningKey) : Result sets.shake_192f.SigningKey := do
@@ -11114,7 +12376,7 @@ def sets.shake_192f.SigningKey.Insts.CoreOpsDropDrop.drop
   ok { bytes := a }
 
 /-- Trait implementation: [slhdsa::sets::shake_192f::{impl core::ops::drop::Drop for slhdsa::sets::shake_192f::SigningKey}]
-    Source: 'src/sets.rs', lines 257:12-261:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119 -/
+    Source: 'src/sets.rs', lines 283:12-287:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119 -/
 @[reducible]
 def sets.shake_192f.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
   sets.shake_192f.SigningKey := {
@@ -11122,20 +12384,14 @@ def sets.shake_192f.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
 }
 
 /-- Trait implementation: [slhdsa::sets::shake_192f::{impl zeroize::ZeroizeOnDrop for slhdsa::sets::shake_192f::SigningKey}]
-    Source: 'src/sets.rs', lines 263:12-263:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119 -/
+    Source: 'src/sets.rs', lines 289:12-289:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119 -/
 @[reducible]
 def sets.shake_192f.SigningKey.Insts.ZeroizeZeroizeOnDrop :
   zeroize.ZeroizeOnDrop sets.shake_192f.SigningKey := {
 }
 
-/-- [slhdsa::sets::shake_192f::params::PARAMS]
-    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_192f.params.PARAMS : params.Params := params.SHA2_192F
-
 /-- [slhdsa::sets::shake_192f::slh_keygen_internal]:
-    Source: 'src/sets.rs', lines 82:12-91:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+    Source: 'src/sets.rs', lines 80:12-89:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
 def sets.shake_192f.slh_keygen_internal
   (sk_seed : Array Std.U8 24#usize) (sk_prf : Array Std.U8 24#usize)
@@ -11154,7 +12410,7 @@ def sets.shake_192f.slh_keygen_internal
   ok (sk1, pk1)
 
 /-- [slhdsa::sets::shake_192f::slh_sign_internal]:
-    Source: 'src/sets.rs', lines 102:12-104:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+    Source: 'src/sets.rs', lines 100:12-102:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
 def sets.shake_192f.slh_sign_internal
   (m : Slice Std.U8) (sk : Array Std.U8 96#usize)
@@ -11165,7 +12421,7 @@ def sets.shake_192f.slh_sign_internal
   shake.slh.slh_sign_internal sets.shake_192f.params.PARAMS m s addrnd
 
 /-- [slhdsa::sets::shake_192f::slh_verify_internal]:
-    Source: 'src/sets.rs', lines 110:12-112:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+    Source: 'src/sets.rs', lines 108:12-110:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
 def sets.shake_192f.slh_verify_internal
   (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Array Std.U8 48#usize) :
@@ -11175,7 +12431,7 @@ def sets.shake_192f.slh_verify_internal
   shake.slh.slh_verify_internal 24#usize sets.shake_192f.params.PARAMS m sig s
 
 /-- [slhdsa::sets::shake_192f::slh_sign]:
-    Source: 'src/sets.rs', lines 117:12-119:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+    Source: 'src/sets.rs', lines 115:12-117:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
 def sets.shake_192f.slh_sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 96#usize)
@@ -11186,7 +12442,7 @@ def sets.shake_192f.slh_sign
   shake.slh.slh_sign sets.shake_192f.params.PARAMS m ctx s addrnd
 
 /-- [slhdsa::sets::shake_192f::slh_verify]:
-    Source: 'src/sets.rs', lines 123:12-125:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+    Source: 'src/sets.rs', lines 121:12-123:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
 def sets.shake_192f.slh_verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -11196,10 +12452,10 @@ def sets.shake_192f.slh_verify
   let s ← lift (Array.to_slice pk)
   shake.slh.slh_verify 24#usize sets.shake_192f.params.PARAMS m sig ctx s
 
-/-- [slhdsa::sets::shake_192f::keygen]:
-    Source: 'src/sets.rs', lines 138:12-140:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+/-- [slhdsa::sets::shake_192f::api::keygen]:
+    Source: 'src/sets.rs', lines 154:16-156:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
-def sets.shake_192f.keygen
+def sets.shake_192f.api.keygen
   (seeds : Array Std.U8 72#usize) (sk : Array Std.U8 96#usize)
   (pk : Array Std.U8 48#usize) :
   Result ((Array Std.U8 96#usize) × (Array Std.U8 48#usize))
@@ -11208,58 +12464,66 @@ def sets.shake_192f.keygen
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
   let (s2, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
   let (s3, s4) ←
-    shake.api.keygen 24#usize sets.shake_192f.params.PARAMS s s1 s2
+    shake.api.keygen
+      params.SecurityParam24.Insts.SlhdsaParamsValidSecurityParam
+      sets.shake_192f.params.PARAMS s s1 s2
   let sk1 := to_slice_mut_back s3
   let pk1 := to_slice_mut_back1 s4
   ok (sk1, pk1)
 
-/-- [slhdsa::sets::shake_192f::public_key]:
-    Source: 'src/sets.rs', lines 145:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+/-- [slhdsa::sets::shake_192f::api::public_key]:
+    Source: 'src/sets.rs', lines 161:16-165:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
-def sets.shake_192f.public_key
+nonrec def sets.shake_192f.api.public_key
   (sk : Array Std.U8 96#usize) : Result (Array Std.U8 48#usize) := do
   let pk := Array.repeat 48#usize 0#u8
   let s ← lift (Array.to_slice sk)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let s2 ← api.public_key 24#usize s s1
+  let s2 ←
+    api.public_key params.SecurityParam24.Insts.SlhdsaParamsValidSecurityParam
+      s s1
   ok (to_slice_mut_back s2)
 
-/-- [slhdsa::sets::shake_192f::sign]:
-    Source: 'src/sets.rs', lines 153:12-155:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+/-- [slhdsa::sets::shake_192f::api::sign]:
+    Source: 'src/sets.rs', lines 169:16-171:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
-def sets.shake_192f.sign
+def sets.shake_192f.api.sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 96#usize)
   (addrnd : Array Std.U8 24#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
   let s ← lift (Array.to_slice sk)
-  shake.api.sign sets.shake_192f.params.PARAMS m ctx s addrnd
+  shake.api.sign params.SecurityParam24.Insts.SlhdsaParamsValidSecurityParam
+    sets.shake_192f.params.PARAMS m ctx s addrnd
 
-/-- [slhdsa::sets::shake_192f::sign_deterministic]:
-    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+/-- [slhdsa::sets::shake_192f::api::sign_deterministic]:
+    Source: 'src/sets.rs', lines 175:16-177:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
-def sets.shake_192f.sign_deterministic
+def sets.shake_192f.api.sign_deterministic
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 96#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
   let s ← lift (Array.to_slice sk)
-  shake.api.sign_deterministic 24#usize sets.shake_192f.params.PARAMS m ctx s
+  shake.api.sign_deterministic
+    params.SecurityParam24.Insts.SlhdsaParamsValidSecurityParam
+    sets.shake_192f.params.PARAMS m ctx s
 
-/-- [slhdsa::sets::shake_192f::verify]:
-    Source: 'src/sets.rs', lines 165:12-167:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+/-- [slhdsa::sets::shake_192f::api::verify]:
+    Source: 'src/sets.rs', lines 181:16-183:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
-def sets.shake_192f.verify
+def sets.shake_192f.api.verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
   (pk : Array Std.U8 48#usize) :
   Result Bool
   := do
   let s ← lift (Array.to_slice pk)
-  shake.api.verify 24#usize sets.shake_192f.params.PARAMS m sig ctx s
+  shake.api.verify params.SecurityParam24.Insts.SlhdsaParamsValidSecurityParam
+    sets.shake_192f.params.PARAMS m sig ctx s
 
-/-- [slhdsa::sets::shake_192f::secret_key_from]:
-    Source: 'src/sets.rs', lines 179:12-186:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+/-- [slhdsa::sets::shake_192f::encoding::secret_key_from]:
+    Source: 'src/sets.rs', lines 198:16-205:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
-def sets.shake_192f.secret_key_from
+nonrec def sets.shake_192f.encoding.secret_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 96#usize)) := do
   let sk := Array.repeat 96#usize 0#u8
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
@@ -11269,10 +12533,10 @@ def sets.shake_192f.secret_key_from
        ok (some sk1)
   else ok none
 
-/-- [slhdsa::sets::shake_192f::public_key_from]:
-    Source: 'src/sets.rs', lines 191:12-198:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+/-- [slhdsa::sets::shake_192f::encoding::public_key_from]:
+    Source: 'src/sets.rs', lines 210:16-217:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
-def sets.shake_192f.public_key_from
+nonrec def sets.shake_192f.encoding.public_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 48#usize)) := do
   let pk := Array.repeat 48#usize 0#u8
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
@@ -11282,86 +12546,67 @@ def sets.shake_192f.public_key_from
        ok (some pk1)
   else ok none
 
-/-- [slhdsa::sets::shake_192f::signature_len_ok]:
-    Source: 'src/sets.rs', lines 202:12-204:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+/-- [slhdsa::sets::shake_192f::encoding::signature_len_ok]:
+    Source: 'src/sets.rs', lines 221:16-223:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
-def sets.shake_192f.signature_len_ok (bytes : Slice Std.U8) : Result Bool := do
+nonrec def sets.shake_192f.encoding.signature_len_ok
+  (bytes : Slice Std.U8) : Result Bool := do
   encoding.signature_len_ok sets.shake_192f.params.PARAMS bytes
 
-/-- [slhdsa::sets::shake_192f::secret_keys_equal]:
-    Source: 'src/sets.rs', lines 208:12-210:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+/-- [slhdsa::sets::shake_192f::encoding::secret_keys_equal]:
+    Source: 'src/sets.rs', lines 227:16-229:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
-def sets.shake_192f.secret_keys_equal
+nonrec def sets.shake_192f.encoding.secret_keys_equal
   (a : Array Std.U8 96#usize) (b : Array Std.U8 96#usize) : Result Bool := do
   let s ← lift (Array.to_slice a)
   let s1 ← lift (Array.to_slice b)
   encoding.secret_keys_equal s s1
 
-/-- [slhdsa::sets::shake_192f::PKCS8_PREFIX]
-    Source: 'src/sets.rs', lines 170:12-170:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+/-- [slhdsa::sets::shake_192f::encoding::pkcs8_encode]:
+    Source: 'src/sets.rs', lines 232:16-234:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_192f.PKCS8_PREFIX : Array Std.U8 20#usize :=
-  Array.make 20#usize [
-    48#u8, 114#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8,
-    72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 29#u8, 4#u8, 96#u8
-    ]
-
-/-- [slhdsa::sets::shake_192f::pkcs8_encode]:
-    Source: 'src/sets.rs', lines 213:12-215:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
-    Visibility: public -/
-def sets.shake_192f.pkcs8_encode
+def sets.shake_192f.encoding.pkcs8_encode
   (sk : Array Std.U8 96#usize) (out : Array Std.U8 116#usize) :
   Result (Array Std.U8 116#usize)
   := do
-  let s ← lift (Array.to_slice sets.shake_192f.PKCS8_PREFIX)
+  let s ← lift (Array.to_slice sets.shake_192f.encoding.PKCS8_PREFIX)
   let s1 ← lift (Array.to_slice sk)
   let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
   let s3 ← encoding.der_encode s s1 s2
   ok (to_slice_mut_back s3)
 
-/-- [slhdsa::sets::shake_192f::pkcs8_decode]:
-    Source: 'src/sets.rs', lines 221:12-223:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+/-- [slhdsa::sets::shake_192f::encoding::pkcs8_decode]:
+    Source: 'src/sets.rs', lines 240:16-242:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
-def sets.shake_192f.pkcs8_decode
+def sets.shake_192f.encoding.pkcs8_decode
   (der : Slice Std.U8) (sk : Array Std.U8 96#usize) :
   Result (Bool × (Array Std.U8 96#usize))
   := do
-  let s ← lift (Array.to_slice sets.shake_192f.PKCS8_PREFIX)
+  let s ← lift (Array.to_slice sets.shake_192f.encoding.PKCS8_PREFIX)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
   let (b, s2) ← encoding.der_decode s der s1
   let sk1 := to_slice_mut_back s2
   ok (b, sk1)
 
-/-- [slhdsa::sets::shake_192f::SPKI_PREFIX]
-    Source: 'src/sets.rs', lines 172:12-172:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+/-- [slhdsa::sets::shake_192f::encoding::spki_encode]:
+    Source: 'src/sets.rs', lines 246:16-250:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_192f.SPKI_PREFIX : Array Std.U8 18#usize :=
-  Array.make 18#usize [
-    48#u8, 64#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
-    3#u8, 4#u8, 3#u8, 29#u8, 3#u8, 49#u8, 0#u8
-    ]
-
-/-- [slhdsa::sets::shake_192f::spki_encode]:
-    Source: 'src/sets.rs', lines 227:12-231:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
-    Visibility: public -/
-def sets.shake_192f.spki_encode
+def sets.shake_192f.encoding.spki_encode
   (pk : Array Std.U8 48#usize) : Result (Array Std.U8 66#usize) := do
   let out := Array.repeat 66#usize 0#u8
-  let s ← lift (Array.to_slice sets.shake_192f.SPKI_PREFIX)
+  let s ← lift (Array.to_slice sets.shake_192f.encoding.SPKI_PREFIX)
   let s1 ← lift (Array.to_slice pk)
   let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
   let s3 ← encoding.der_encode s s1 s2
   ok (to_slice_mut_back s3)
 
-/-- [slhdsa::sets::shake_192f::spki_decode]:
-    Source: 'src/sets.rs', lines 236:12-243:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+/-- [slhdsa::sets::shake_192f::encoding::spki_decode]:
+    Source: 'src/sets.rs', lines 255:16-262:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
-def sets.shake_192f.spki_decode
+def sets.shake_192f.encoding.spki_decode
   (der : Slice Std.U8) : Result (Option (Array Std.U8 48#usize)) := do
   let pk := Array.repeat 48#usize 0#u8
-  let s ← lift (Array.to_slice sets.shake_192f.SPKI_PREFIX)
+  let s ← lift (Array.to_slice sets.shake_192f.encoding.SPKI_PREFIX)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
   let (b, s2) ← encoding.der_decode s der s1
   if b
@@ -11370,7 +12615,7 @@ def sets.shake_192f.spki_decode
   else ok none
 
 /-- [slhdsa::sets::shake_192f::{slhdsa::sets::shake_192f::SigningKey}::generate]:
-    Source: 'src/sets.rs', lines 274:16-279:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+    Source: 'src/sets.rs', lines 300:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
 def sets.shake_192f.SigningKey.generate
   (seeds : Array Std.U8 72#usize) :
@@ -11378,11 +12623,11 @@ def sets.shake_192f.SigningKey.generate
   := do
   let a := Array.repeat 96#usize 0#u8
   let pk := Array.repeat 48#usize 0#u8
-  let (a1, pk1) ← sets.shake_192f.keygen seeds a pk
+  let (a1, pk1) ← sets.shake_192f.api.keygen seeds a pk
   ok ({ bytes := a1 }, { bytes := pk1 })
 
 /-- [slhdsa::sets::shake_192f::{slhdsa::sets::shake_192f::SigningKey}::from_bytes]:
-    Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+    Source: 'src/sets.rs', lines 311:16-319:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
 def sets.shake_192f.SigningKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.shake_192f.SigningKey) := do
@@ -11391,7 +12636,8 @@ def sets.shake_192f.SigningKey.from_bytes
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
   let (s1, _) ← lift (Array.to_slice_mut pk)
   let (b, s2, _) ←
-    shake.adapter.signing_key_from_checked 24#usize
+    shake.adapter.signing_key_from_checked
+      params.SecurityParam24.Insts.SlhdsaParamsValidSecurityParam
       sets.shake_192f.params.PARAMS bytes s s1
   if b
   then let a1 := to_slice_mut_back s2
@@ -11399,145 +12645,264 @@ def sets.shake_192f.SigningKey.from_bytes
   else ok none
 
 /-- [slhdsa::sets::shake_192f::{slhdsa::sets::shake_192f::SigningKey}::as_bytes]:
-    Source: 'src/sets.rs', lines 297:16-299:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
 def sets.shake_192f.SigningKey.as_bytes
   (self : sets.shake_192f.SigningKey) : Result (Array Std.U8 96#usize) := do
   ok self.bytes
 
 /-- [slhdsa::sets::shake_192f::{slhdsa::sets::shake_192f::SigningKey}::verifying_key]:
-    Source: 'src/sets.rs', lines 303:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+    Source: 'src/sets.rs', lines 329:16-331:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
 def sets.shake_192f.SigningKey.verifying_key
   (self : sets.shake_192f.SigningKey) :
   Result sets.shake_192f.VerifyingKey
   := do
-  let a ← sets.shake_192f.public_key self.bytes
+  let a ← sets.shake_192f.api.public_key self.bytes
   ok { bytes := a }
 
 /-- [slhdsa::sets::shake_192f::{slhdsa::sets::shake_192f::SigningKey}::ct_eq]:
-    Source: 'src/sets.rs', lines 309:16-311:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+    Source: 'src/sets.rs', lines 335:16-337:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
 def sets.shake_192f.SigningKey.ct_eq
   (self : sets.shake_192f.SigningKey) (other : sets.shake_192f.SigningKey) :
   Result Bool
   := do
-  sets.shake_192f.secret_keys_equal self.bytes other.bytes
+  sets.shake_192f.encoding.secret_keys_equal self.bytes other.bytes
 
 /-- [slhdsa::sets::shake_192f::{slhdsa::sets::shake_192f::SigningKey}::sign]:
-    Source: 'src/sets.rs', lines 316:16-318:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+    Source: 'src/sets.rs', lines 342:16-344:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
 def sets.shake_192f.SigningKey.sign
   (self : sets.shake_192f.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8)
   (addrnd : Array Std.U8 24#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
-  sets.shake_192f.sign m ctx self.bytes addrnd
+  sets.shake_192f.api.sign m ctx self.bytes addrnd
 
 /-- [slhdsa::sets::shake_192f::{slhdsa::sets::shake_192f::SigningKey}::sign_deterministic]:
-    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+    Source: 'src/sets.rs', lines 349:16-351:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
 def sets.shake_192f.SigningKey.sign_deterministic
   (self : sets.shake_192f.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
-  sets.shake_192f.sign_deterministic m ctx self.bytes
+  sets.shake_192f.api.sign_deterministic m ctx self.bytes
 
 /-- [slhdsa::sets::shake_192f::{slhdsa::sets::shake_192f::VerifyingKey}::from_bytes]:
-    Source: 'src/sets.rs', lines 331:16-336:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+    Source: 'src/sets.rs', lines 357:16-362:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
 def sets.shake_192f.VerifyingKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.shake_192f.VerifyingKey) := do
-  let o ← sets.shake_192f.public_key_from bytes
+  let o ← sets.shake_192f.encoding.public_key_from bytes
   match o with
   | none => ok none
   | some pk => ok (some { bytes := pk })
 
 /-- [slhdsa::sets::shake_192f::{slhdsa::sets::shake_192f::VerifyingKey}::as_bytes]:
-    Source: 'src/sets.rs', lines 340:16-342:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+    Source: 'src/sets.rs', lines 366:16-368:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
 def sets.shake_192f.VerifyingKey.as_bytes
   (self : sets.shake_192f.VerifyingKey) : Result (Array Std.U8 48#usize) := do
   ok self.bytes
 
 /-- [slhdsa::sets::shake_192f::{slhdsa::sets::shake_192f::VerifyingKey}::verify]:
-    Source: 'src/sets.rs', lines 347:16-349:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+    Source: 'src/sets.rs', lines 373:16-375:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 411:0-413:119
     Visibility: public -/
 def sets.shake_192f.VerifyingKey.verify
   (self : sets.shake_192f.VerifyingKey) (m : Slice Std.U8) (sig : Slice Std.U8)
   (ctx : Slice Std.U8) :
   Result Bool
   := do
-  sets.shake_192f.verify m sig ctx self.bytes
+  sets.shake_192f.api.verify m sig ctx self.bytes
 
-/-- [slhdsa::sets::shake_192f::params::N]
-    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+/-- Trait implementation: [slhdsa::sets::shake_256s::{impl slhdsa::params::sealed::Sealed for slhdsa::sets::shake_256s::Set}]
+    Source: 'src/sets.rs', lines 128:12-128:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119 -/
+@[reducible]
+def sets.shake_256s.Set.Insts.SlhdsaParamsSealedSealed : params.sealed.Sealed
+  sets.shake_256s.Set := {
+}
+
+/-- [slhdsa::sets::shake_256s::encoding::SPKI_PREFIX]
+    Source: 'src/sets.rs', lines 193:16-193:79; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.shake_192f.params.N : Std.Usize := 24#usize
+def sets.shake_256s.encoding.SPKI_PREFIX : Array Std.U8 18#usize :=
+  Array.make 18#usize [
+    48#u8, 80#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
+    3#u8, 4#u8, 3#u8, 30#u8, 3#u8, 65#u8, 0#u8
+    ]
 
-/-- [slhdsa::sets::shake_192f::params::SK_BYTES]
-    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+/-- [slhdsa::sets::shake_256s::params::N]
+    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.shake_192f.params.SK_BYTES : Result Std.Usize :=
-  4#usize * sets.shake_192f.params.N
+def sets.shake_256s.params.N : Std.Usize := 32#usize
 
-/-- [slhdsa::sets::shake_192f::params::PK_BYTES]
-    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+/-- [slhdsa::sets::shake_256s::params::PK_BYTES]
+    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.shake_192f.params.PK_BYTES : Result Std.Usize :=
-  2#usize * sets.shake_192f.params.N
+def sets.shake_256s.params.PK_BYTES : Result Std.Usize :=
+  2#usize * sets.shake_256s.params.N
 
-/-- [slhdsa::sets::shake_192f::params::SEED_BYTES]
-    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+/-- [slhdsa::sets::shake_256s::params::SPKI_BYTES]
+    Source: 'src/sets.rs', lines 70:16-70:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.shake_192f.params.SEED_BYTES : Result Std.Usize :=
-  3#usize * sets.shake_192f.params.N
-
-/-- [slhdsa::sets::shake_192f::params::SIG_BYTES]
-    Source: 'src/sets.rs', lines 66:16-68:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_192f.params.SIG_BYTES : Result Std.Usize := do
-  let i ← 1#u32 + sets.shake_192f.params.PARAMS.a
-  let i1 ← sets.shake_192f.params.PARAMS.k * i
-  let i2 ← lift (UScalar.cast .Usize i1)
-  let i3 ← i2 * sets.shake_192f.params.PARAMS.n
-  let i4 ← sets.shake_192f.params.PARAMS.n + i3
-  let i5 ← lift (UScalar.cast .Usize sets.shake_192f.params.PARAMS.d)
-  let i6 ← 2#usize * sets.shake_192f.params.PARAMS.n
-  let i7 ← i6 + params.LEN2
-  let i8 ← lift (UScalar.cast .Usize sets.shake_192f.params.PARAMS.hp)
-  let i9 ← i7 + i8
-  let i10 ← i5 * i9
-  let i11 ← i10 * sets.shake_192f.params.PARAMS.n
-  i4 + i11
-
-/-- [slhdsa::sets::shake_192f::params::PKCS8_BYTES]
-    Source: 'src/sets.rs', lines 71:16-71:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_192f.params.PKCS8_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.shake_192f.PKCS8_PREFIX)
+def sets.shake_256s.params.SPKI_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.shake_256s.encoding.SPKI_PREFIX)
   let i := Slice.len s
-  let i1 ← sets.shake_192f.params.SK_BYTES
+  let i1 ← sets.shake_256s.params.PK_BYTES
   i + i1
 
-/-- [slhdsa::sets::shake_192f::params::SPKI_BYTES]
-    Source: 'src/sets.rs', lines 72:16-72:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 396:0-398:119
+/-- [slhdsa::sets::shake_256s::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::shake_256s::Set}::SPKI_BYTES]
+    Source: 'src/sets.rs', lines 138:16-138:61; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.shake_192f.params.SPKI_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.shake_192f.SPKI_PREFIX)
+def
+  sets.shake_256s.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.SPKI_BYTES
+  : Result Std.Usize :=
+  sets.shake_256s.params.SPKI_BYTES
+
+/-- [slhdsa::sets::shake_256s::encoding::PKCS8_PREFIX]
+    Source: 'src/sets.rs', lines 191:16-191:78; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_256s.encoding.PKCS8_PREFIX : Array Std.U8 22#usize :=
+  Array.make 22#usize [
+    48#u8, 129#u8, 147#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8,
+    134#u8, 72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 30#u8, 4#u8, 129#u8, 128#u8
+    ]
+
+/-- [slhdsa::sets::shake_256s::params::SK_BYTES]
+    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_256s.params.SK_BYTES : Result Std.Usize :=
+  4#usize * sets.shake_256s.params.N
+
+/-- [slhdsa::sets::shake_256s::params::PKCS8_BYTES]
+    Source: 'src/sets.rs', lines 69:16-69:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_256s.params.PKCS8_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.shake_256s.encoding.PKCS8_PREFIX)
   let i := Slice.len s
-  let i1 ← sets.shake_192f.params.PK_BYTES
+  let i1 ← sets.shake_256s.params.SK_BYTES
   i + i1
+
+/-- [slhdsa::sets::shake_256s::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::shake_256s::Set}::PKCS8_BYTES]
+    Source: 'src/sets.rs', lines 137:16-137:63; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_256s.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.PKCS8_BYTES
+  : Result Std.Usize :=
+  sets.shake_256s.params.PKCS8_BYTES
+
+/-- [slhdsa::sets::shake_256s::params::PARAMS]
+    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_256s.params.PARAMS : params.Params := params.SHA2_256S
+
+/-- [slhdsa::sets::shake_256s::params::SIG_BYTES]
+    Source: 'src/sets.rs', lines 66:16-66:64; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_256s.params.SIG_BYTES : Result Std.Usize :=
+  params.Params.sig_bytes sets.shake_256s.params.PARAMS
+
+/-- [slhdsa::sets::shake_256s::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::shake_256s::Set}::SIG_BYTES]
+    Source: 'src/sets.rs', lines 136:16-136:59; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_256s.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.SIG_BYTES
+  : Result Std.Usize :=
+  sets.shake_256s.params.SIG_BYTES
+
+/-- [slhdsa::sets::shake_256s::params::SEED_BYTES]
+    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_256s.params.SEED_BYTES : Result Std.Usize :=
+  3#usize * sets.shake_256s.params.N
+
+/-- [slhdsa::sets::shake_256s::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::shake_256s::Set}::SEED_BYTES]
+    Source: 'src/sets.rs', lines 135:16-135:53; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_256s.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.SEED_BYTES
+  : Result Std.Usize :=
+  sets.shake_256s.params.SEED_BYTES
+
+/-- [slhdsa::sets::shake_256s::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::shake_256s::Set}::SK_BYTES]
+    Source: 'src/sets.rs', lines 134:16-134:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_256s.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.SK_BYTES
+  : Result Std.Usize :=
+  sets.shake_256s.params.SK_BYTES
+
+/-- [slhdsa::sets::shake_256s::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::shake_256s::Set}::PK_BYTES]
+    Source: 'src/sets.rs', lines 133:16-133:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_256s.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.PK_BYTES
+  : Result Std.Usize :=
+  sets.shake_256s.params.PK_BYTES
+
+/-- [slhdsa::sets::shake_256s::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::shake_256s::Set}::N]
+    Source: 'src/sets.rs', lines 132:16-132:35; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_256s.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.N
+  : Std.Usize :=
+  sets.shake_256s.params.N
+
+/-- [slhdsa::sets::shake_256s::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::shake_256s::Set}::PARAMS]
+    Source: 'src/sets.rs', lines 131:16-131:61; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_256s.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.PARAMS
+  : params.Params :=
+  sets.shake_256s.params.PARAMS
+
+/-- Trait implementation: [slhdsa::sets::shake_256s::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::shake_256s::Set}]
+    Source: 'src/sets.rs', lines 130:12-143:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119 -/
+@[reducible]
+def
+  sets.shake_256s.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832
+  : params.ParameterSet sets.shake_256s.Set (Array Std.U8 128#usize) (Array
+  Std.U8 64#usize) (Array Std.U8 96#usize) (Array Std.U8 32#usize) := {
+  PARAMS := ok
+    sets.shake_256s.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.PARAMS
+  N := ok
+    sets.shake_256s.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.N
+  PK_BYTES :=
+    sets.shake_256s.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.PK_BYTES
+  SK_BYTES :=
+    sets.shake_256s.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.SK_BYTES
+  SEED_BYTES :=
+    sets.shake_256s.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.SEED_BYTES
+  SIG_BYTES :=
+    sets.shake_256s.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.SIG_BYTES
+  PKCS8_BYTES :=
+    sets.shake_256s.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.PKCS8_BYTES
+  SPKI_BYTES :=
+    sets.shake_256s.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.SPKI_BYTES
+  sealedSealedInst := sets.shake_256s.Set.Insts.SlhdsaParamsSealedSealed
+}
 
 /-- [slhdsa::sets::shake_256s::{impl core::ops::drop::Drop for slhdsa::sets::shake_256s::SigningKey}::drop]:
-    Source: 'src/sets.rs', lines 258:16-260:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+    Source: 'src/sets.rs', lines 284:16-286:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
 def sets.shake_256s.SigningKey.Insts.CoreOpsDropDrop.drop
   (self : sets.shake_256s.SigningKey) : Result sets.shake_256s.SigningKey := do
@@ -11547,7 +12912,7 @@ def sets.shake_256s.SigningKey.Insts.CoreOpsDropDrop.drop
   ok { bytes := a }
 
 /-- Trait implementation: [slhdsa::sets::shake_256s::{impl core::ops::drop::Drop for slhdsa::sets::shake_256s::SigningKey}]
-    Source: 'src/sets.rs', lines 257:12-261:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119 -/
+    Source: 'src/sets.rs', lines 283:12-287:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119 -/
 @[reducible]
 def sets.shake_256s.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
   sets.shake_256s.SigningKey := {
@@ -11555,20 +12920,14 @@ def sets.shake_256s.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
 }
 
 /-- Trait implementation: [slhdsa::sets::shake_256s::{impl zeroize::ZeroizeOnDrop for slhdsa::sets::shake_256s::SigningKey}]
-    Source: 'src/sets.rs', lines 263:12-263:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119 -/
+    Source: 'src/sets.rs', lines 289:12-289:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119 -/
 @[reducible]
 def sets.shake_256s.SigningKey.Insts.ZeroizeZeroizeOnDrop :
   zeroize.ZeroizeOnDrop sets.shake_256s.SigningKey := {
 }
 
-/-- [slhdsa::sets::shake_256s::params::PARAMS]
-    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_256s.params.PARAMS : params.Params := params.SHA2_256S
-
 /-- [slhdsa::sets::shake_256s::slh_keygen_internal]:
-    Source: 'src/sets.rs', lines 82:12-91:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+    Source: 'src/sets.rs', lines 80:12-89:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
 def sets.shake_256s.slh_keygen_internal
   (sk_seed : Array Std.U8 32#usize) (sk_prf : Array Std.U8 32#usize)
@@ -11587,7 +12946,7 @@ def sets.shake_256s.slh_keygen_internal
   ok (sk1, pk1)
 
 /-- [slhdsa::sets::shake_256s::slh_sign_internal]:
-    Source: 'src/sets.rs', lines 102:12-104:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+    Source: 'src/sets.rs', lines 100:12-102:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
 def sets.shake_256s.slh_sign_internal
   (m : Slice Std.U8) (sk : Array Std.U8 128#usize)
@@ -11598,7 +12957,7 @@ def sets.shake_256s.slh_sign_internal
   shake.slh.slh_sign_internal sets.shake_256s.params.PARAMS m s addrnd
 
 /-- [slhdsa::sets::shake_256s::slh_verify_internal]:
-    Source: 'src/sets.rs', lines 110:12-112:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+    Source: 'src/sets.rs', lines 108:12-110:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
 def sets.shake_256s.slh_verify_internal
   (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Array Std.U8 64#usize) :
@@ -11608,7 +12967,7 @@ def sets.shake_256s.slh_verify_internal
   shake.slh.slh_verify_internal 32#usize sets.shake_256s.params.PARAMS m sig s
 
 /-- [slhdsa::sets::shake_256s::slh_sign]:
-    Source: 'src/sets.rs', lines 117:12-119:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+    Source: 'src/sets.rs', lines 115:12-117:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
 def sets.shake_256s.slh_sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 128#usize)
@@ -11619,7 +12978,7 @@ def sets.shake_256s.slh_sign
   shake.slh.slh_sign sets.shake_256s.params.PARAMS m ctx s addrnd
 
 /-- [slhdsa::sets::shake_256s::slh_verify]:
-    Source: 'src/sets.rs', lines 123:12-125:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+    Source: 'src/sets.rs', lines 121:12-123:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
 def sets.shake_256s.slh_verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -11629,10 +12988,10 @@ def sets.shake_256s.slh_verify
   let s ← lift (Array.to_slice pk)
   shake.slh.slh_verify 32#usize sets.shake_256s.params.PARAMS m sig ctx s
 
-/-- [slhdsa::sets::shake_256s::keygen]:
-    Source: 'src/sets.rs', lines 138:12-140:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+/-- [slhdsa::sets::shake_256s::api::keygen]:
+    Source: 'src/sets.rs', lines 154:16-156:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
-def sets.shake_256s.keygen
+def sets.shake_256s.api.keygen
   (seeds : Array Std.U8 96#usize) (sk : Array Std.U8 128#usize)
   (pk : Array Std.U8 64#usize) :
   Result ((Array Std.U8 128#usize) × (Array Std.U8 64#usize))
@@ -11641,58 +13000,66 @@ def sets.shake_256s.keygen
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
   let (s2, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
   let (s3, s4) ←
-    shake.api.keygen 32#usize sets.shake_256s.params.PARAMS s s1 s2
+    shake.api.keygen
+      params.SecurityParam32.Insts.SlhdsaParamsValidSecurityParam
+      sets.shake_256s.params.PARAMS s s1 s2
   let sk1 := to_slice_mut_back s3
   let pk1 := to_slice_mut_back1 s4
   ok (sk1, pk1)
 
-/-- [slhdsa::sets::shake_256s::public_key]:
-    Source: 'src/sets.rs', lines 145:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+/-- [slhdsa::sets::shake_256s::api::public_key]:
+    Source: 'src/sets.rs', lines 161:16-165:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
-def sets.shake_256s.public_key
+nonrec def sets.shake_256s.api.public_key
   (sk : Array Std.U8 128#usize) : Result (Array Std.U8 64#usize) := do
   let pk := Array.repeat 64#usize 0#u8
   let s ← lift (Array.to_slice sk)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let s2 ← api.public_key 32#usize s s1
+  let s2 ←
+    api.public_key params.SecurityParam32.Insts.SlhdsaParamsValidSecurityParam
+      s s1
   ok (to_slice_mut_back s2)
 
-/-- [slhdsa::sets::shake_256s::sign]:
-    Source: 'src/sets.rs', lines 153:12-155:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+/-- [slhdsa::sets::shake_256s::api::sign]:
+    Source: 'src/sets.rs', lines 169:16-171:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
-def sets.shake_256s.sign
+def sets.shake_256s.api.sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 128#usize)
   (addrnd : Array Std.U8 32#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
   let s ← lift (Array.to_slice sk)
-  shake.api.sign sets.shake_256s.params.PARAMS m ctx s addrnd
+  shake.api.sign params.SecurityParam32.Insts.SlhdsaParamsValidSecurityParam
+    sets.shake_256s.params.PARAMS m ctx s addrnd
 
-/-- [slhdsa::sets::shake_256s::sign_deterministic]:
-    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+/-- [slhdsa::sets::shake_256s::api::sign_deterministic]:
+    Source: 'src/sets.rs', lines 175:16-177:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
-def sets.shake_256s.sign_deterministic
+def sets.shake_256s.api.sign_deterministic
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 128#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
   let s ← lift (Array.to_slice sk)
-  shake.api.sign_deterministic 32#usize sets.shake_256s.params.PARAMS m ctx s
+  shake.api.sign_deterministic
+    params.SecurityParam32.Insts.SlhdsaParamsValidSecurityParam
+    sets.shake_256s.params.PARAMS m ctx s
 
-/-- [slhdsa::sets::shake_256s::verify]:
-    Source: 'src/sets.rs', lines 165:12-167:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+/-- [slhdsa::sets::shake_256s::api::verify]:
+    Source: 'src/sets.rs', lines 181:16-183:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
-def sets.shake_256s.verify
+def sets.shake_256s.api.verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
   (pk : Array Std.U8 64#usize) :
   Result Bool
   := do
   let s ← lift (Array.to_slice pk)
-  shake.api.verify 32#usize sets.shake_256s.params.PARAMS m sig ctx s
+  shake.api.verify params.SecurityParam32.Insts.SlhdsaParamsValidSecurityParam
+    sets.shake_256s.params.PARAMS m sig ctx s
 
-/-- [slhdsa::sets::shake_256s::secret_key_from]:
-    Source: 'src/sets.rs', lines 179:12-186:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+/-- [slhdsa::sets::shake_256s::encoding::secret_key_from]:
+    Source: 'src/sets.rs', lines 198:16-205:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
-def sets.shake_256s.secret_key_from
+nonrec def sets.shake_256s.encoding.secret_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 128#usize)) := do
   let sk := Array.repeat 128#usize 0#u8
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
@@ -11702,10 +13069,10 @@ def sets.shake_256s.secret_key_from
        ok (some sk1)
   else ok none
 
-/-- [slhdsa::sets::shake_256s::public_key_from]:
-    Source: 'src/sets.rs', lines 191:12-198:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+/-- [slhdsa::sets::shake_256s::encoding::public_key_from]:
+    Source: 'src/sets.rs', lines 210:16-217:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
-def sets.shake_256s.public_key_from
+nonrec def sets.shake_256s.encoding.public_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 64#usize)) := do
   let pk := Array.repeat 64#usize 0#u8
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
@@ -11715,86 +13082,67 @@ def sets.shake_256s.public_key_from
        ok (some pk1)
   else ok none
 
-/-- [slhdsa::sets::shake_256s::signature_len_ok]:
-    Source: 'src/sets.rs', lines 202:12-204:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+/-- [slhdsa::sets::shake_256s::encoding::signature_len_ok]:
+    Source: 'src/sets.rs', lines 221:16-223:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
-def sets.shake_256s.signature_len_ok (bytes : Slice Std.U8) : Result Bool := do
+nonrec def sets.shake_256s.encoding.signature_len_ok
+  (bytes : Slice Std.U8) : Result Bool := do
   encoding.signature_len_ok sets.shake_256s.params.PARAMS bytes
 
-/-- [slhdsa::sets::shake_256s::secret_keys_equal]:
-    Source: 'src/sets.rs', lines 208:12-210:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+/-- [slhdsa::sets::shake_256s::encoding::secret_keys_equal]:
+    Source: 'src/sets.rs', lines 227:16-229:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
-def sets.shake_256s.secret_keys_equal
+nonrec def sets.shake_256s.encoding.secret_keys_equal
   (a : Array Std.U8 128#usize) (b : Array Std.U8 128#usize) : Result Bool := do
   let s ← lift (Array.to_slice a)
   let s1 ← lift (Array.to_slice b)
   encoding.secret_keys_equal s s1
 
-/-- [slhdsa::sets::shake_256s::PKCS8_PREFIX]
-    Source: 'src/sets.rs', lines 170:12-170:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+/-- [slhdsa::sets::shake_256s::encoding::pkcs8_encode]:
+    Source: 'src/sets.rs', lines 232:16-234:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_256s.PKCS8_PREFIX : Array Std.U8 22#usize :=
-  Array.make 22#usize [
-    48#u8, 129#u8, 147#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8,
-    134#u8, 72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 30#u8, 4#u8, 129#u8, 128#u8
-    ]
-
-/-- [slhdsa::sets::shake_256s::pkcs8_encode]:
-    Source: 'src/sets.rs', lines 213:12-215:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
-    Visibility: public -/
-def sets.shake_256s.pkcs8_encode
+def sets.shake_256s.encoding.pkcs8_encode
   (sk : Array Std.U8 128#usize) (out : Array Std.U8 150#usize) :
   Result (Array Std.U8 150#usize)
   := do
-  let s ← lift (Array.to_slice sets.shake_256s.PKCS8_PREFIX)
+  let s ← lift (Array.to_slice sets.shake_256s.encoding.PKCS8_PREFIX)
   let s1 ← lift (Array.to_slice sk)
   let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
   let s3 ← encoding.der_encode s s1 s2
   ok (to_slice_mut_back s3)
 
-/-- [slhdsa::sets::shake_256s::pkcs8_decode]:
-    Source: 'src/sets.rs', lines 221:12-223:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+/-- [slhdsa::sets::shake_256s::encoding::pkcs8_decode]:
+    Source: 'src/sets.rs', lines 240:16-242:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
-def sets.shake_256s.pkcs8_decode
+def sets.shake_256s.encoding.pkcs8_decode
   (der : Slice Std.U8) (sk : Array Std.U8 128#usize) :
   Result (Bool × (Array Std.U8 128#usize))
   := do
-  let s ← lift (Array.to_slice sets.shake_256s.PKCS8_PREFIX)
+  let s ← lift (Array.to_slice sets.shake_256s.encoding.PKCS8_PREFIX)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
   let (b, s2) ← encoding.der_decode s der s1
   let sk1 := to_slice_mut_back s2
   ok (b, sk1)
 
-/-- [slhdsa::sets::shake_256s::SPKI_PREFIX]
-    Source: 'src/sets.rs', lines 172:12-172:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+/-- [slhdsa::sets::shake_256s::encoding::spki_encode]:
+    Source: 'src/sets.rs', lines 246:16-250:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_256s.SPKI_PREFIX : Array Std.U8 18#usize :=
-  Array.make 18#usize [
-    48#u8, 80#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
-    3#u8, 4#u8, 3#u8, 30#u8, 3#u8, 65#u8, 0#u8
-    ]
-
-/-- [slhdsa::sets::shake_256s::spki_encode]:
-    Source: 'src/sets.rs', lines 227:12-231:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
-    Visibility: public -/
-def sets.shake_256s.spki_encode
+def sets.shake_256s.encoding.spki_encode
   (pk : Array Std.U8 64#usize) : Result (Array Std.U8 82#usize) := do
   let out := Array.repeat 82#usize 0#u8
-  let s ← lift (Array.to_slice sets.shake_256s.SPKI_PREFIX)
+  let s ← lift (Array.to_slice sets.shake_256s.encoding.SPKI_PREFIX)
   let s1 ← lift (Array.to_slice pk)
   let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
   let s3 ← encoding.der_encode s s1 s2
   ok (to_slice_mut_back s3)
 
-/-- [slhdsa::sets::shake_256s::spki_decode]:
-    Source: 'src/sets.rs', lines 236:12-243:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+/-- [slhdsa::sets::shake_256s::encoding::spki_decode]:
+    Source: 'src/sets.rs', lines 255:16-262:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
-def sets.shake_256s.spki_decode
+def sets.shake_256s.encoding.spki_decode
   (der : Slice Std.U8) : Result (Option (Array Std.U8 64#usize)) := do
   let pk := Array.repeat 64#usize 0#u8
-  let s ← lift (Array.to_slice sets.shake_256s.SPKI_PREFIX)
+  let s ← lift (Array.to_slice sets.shake_256s.encoding.SPKI_PREFIX)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
   let (b, s2) ← encoding.der_decode s der s1
   if b
@@ -11803,7 +13151,7 @@ def sets.shake_256s.spki_decode
   else ok none
 
 /-- [slhdsa::sets::shake_256s::{slhdsa::sets::shake_256s::SigningKey}::generate]:
-    Source: 'src/sets.rs', lines 274:16-279:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+    Source: 'src/sets.rs', lines 300:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
 def sets.shake_256s.SigningKey.generate
   (seeds : Array Std.U8 96#usize) :
@@ -11811,11 +13159,11 @@ def sets.shake_256s.SigningKey.generate
   := do
   let a := Array.repeat 128#usize 0#u8
   let pk := Array.repeat 64#usize 0#u8
-  let (a1, pk1) ← sets.shake_256s.keygen seeds a pk
+  let (a1, pk1) ← sets.shake_256s.api.keygen seeds a pk
   ok ({ bytes := a1 }, { bytes := pk1 })
 
 /-- [slhdsa::sets::shake_256s::{slhdsa::sets::shake_256s::SigningKey}::from_bytes]:
-    Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+    Source: 'src/sets.rs', lines 311:16-319:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
 def sets.shake_256s.SigningKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.shake_256s.SigningKey) := do
@@ -11824,7 +13172,8 @@ def sets.shake_256s.SigningKey.from_bytes
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
   let (s1, _) ← lift (Array.to_slice_mut pk)
   let (b, s2, _) ←
-    shake.adapter.signing_key_from_checked 32#usize
+    shake.adapter.signing_key_from_checked
+      params.SecurityParam32.Insts.SlhdsaParamsValidSecurityParam
       sets.shake_256s.params.PARAMS bytes s s1
   if b
   then let a1 := to_slice_mut_back s2
@@ -11832,145 +13181,264 @@ def sets.shake_256s.SigningKey.from_bytes
   else ok none
 
 /-- [slhdsa::sets::shake_256s::{slhdsa::sets::shake_256s::SigningKey}::as_bytes]:
-    Source: 'src/sets.rs', lines 297:16-299:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
 def sets.shake_256s.SigningKey.as_bytes
   (self : sets.shake_256s.SigningKey) : Result (Array Std.U8 128#usize) := do
   ok self.bytes
 
 /-- [slhdsa::sets::shake_256s::{slhdsa::sets::shake_256s::SigningKey}::verifying_key]:
-    Source: 'src/sets.rs', lines 303:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+    Source: 'src/sets.rs', lines 329:16-331:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
 def sets.shake_256s.SigningKey.verifying_key
   (self : sets.shake_256s.SigningKey) :
   Result sets.shake_256s.VerifyingKey
   := do
-  let a ← sets.shake_256s.public_key self.bytes
+  let a ← sets.shake_256s.api.public_key self.bytes
   ok { bytes := a }
 
 /-- [slhdsa::sets::shake_256s::{slhdsa::sets::shake_256s::SigningKey}::ct_eq]:
-    Source: 'src/sets.rs', lines 309:16-311:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+    Source: 'src/sets.rs', lines 335:16-337:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
 def sets.shake_256s.SigningKey.ct_eq
   (self : sets.shake_256s.SigningKey) (other : sets.shake_256s.SigningKey) :
   Result Bool
   := do
-  sets.shake_256s.secret_keys_equal self.bytes other.bytes
+  sets.shake_256s.encoding.secret_keys_equal self.bytes other.bytes
 
 /-- [slhdsa::sets::shake_256s::{slhdsa::sets::shake_256s::SigningKey}::sign]:
-    Source: 'src/sets.rs', lines 316:16-318:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+    Source: 'src/sets.rs', lines 342:16-344:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
 def sets.shake_256s.SigningKey.sign
   (self : sets.shake_256s.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8)
   (addrnd : Array Std.U8 32#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
-  sets.shake_256s.sign m ctx self.bytes addrnd
+  sets.shake_256s.api.sign m ctx self.bytes addrnd
 
 /-- [slhdsa::sets::shake_256s::{slhdsa::sets::shake_256s::SigningKey}::sign_deterministic]:
-    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+    Source: 'src/sets.rs', lines 349:16-351:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
 def sets.shake_256s.SigningKey.sign_deterministic
   (self : sets.shake_256s.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
-  sets.shake_256s.sign_deterministic m ctx self.bytes
+  sets.shake_256s.api.sign_deterministic m ctx self.bytes
 
 /-- [slhdsa::sets::shake_256s::{slhdsa::sets::shake_256s::VerifyingKey}::from_bytes]:
-    Source: 'src/sets.rs', lines 331:16-336:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+    Source: 'src/sets.rs', lines 357:16-362:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
 def sets.shake_256s.VerifyingKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.shake_256s.VerifyingKey) := do
-  let o ← sets.shake_256s.public_key_from bytes
+  let o ← sets.shake_256s.encoding.public_key_from bytes
   match o with
   | none => ok none
   | some pk => ok (some { bytes := pk })
 
 /-- [slhdsa::sets::shake_256s::{slhdsa::sets::shake_256s::VerifyingKey}::as_bytes]:
-    Source: 'src/sets.rs', lines 340:16-342:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+    Source: 'src/sets.rs', lines 366:16-368:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
 def sets.shake_256s.VerifyingKey.as_bytes
   (self : sets.shake_256s.VerifyingKey) : Result (Array Std.U8 64#usize) := do
   ok self.bytes
 
 /-- [slhdsa::sets::shake_256s::{slhdsa::sets::shake_256s::VerifyingKey}::verify]:
-    Source: 'src/sets.rs', lines 347:16-349:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+    Source: 'src/sets.rs', lines 373:16-375:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 414:0-416:119
     Visibility: public -/
 def sets.shake_256s.VerifyingKey.verify
   (self : sets.shake_256s.VerifyingKey) (m : Slice Std.U8) (sig : Slice Std.U8)
   (ctx : Slice Std.U8) :
   Result Bool
   := do
-  sets.shake_256s.verify m sig ctx self.bytes
+  sets.shake_256s.api.verify m sig ctx self.bytes
 
-/-- [slhdsa::sets::shake_256s::params::N]
-    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+/-- Trait implementation: [slhdsa::sets::shake_256f::{impl slhdsa::params::sealed::Sealed for slhdsa::sets::shake_256f::Set}]
+    Source: 'src/sets.rs', lines 128:12-128:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119 -/
+@[reducible]
+def sets.shake_256f.Set.Insts.SlhdsaParamsSealedSealed : params.sealed.Sealed
+  sets.shake_256f.Set := {
+}
+
+/-- [slhdsa::sets::shake_256f::encoding::SPKI_PREFIX]
+    Source: 'src/sets.rs', lines 193:16-193:79; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.shake_256s.params.N : Std.Usize := 32#usize
+def sets.shake_256f.encoding.SPKI_PREFIX : Array Std.U8 18#usize :=
+  Array.make 18#usize [
+    48#u8, 80#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
+    3#u8, 4#u8, 3#u8, 31#u8, 3#u8, 65#u8, 0#u8
+    ]
 
-/-- [slhdsa::sets::shake_256s::params::SK_BYTES]
-    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+/-- [slhdsa::sets::shake_256f::params::N]
+    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.shake_256s.params.SK_BYTES : Result Std.Usize :=
-  4#usize * sets.shake_256s.params.N
+def sets.shake_256f.params.N : Std.Usize := 32#usize
 
-/-- [slhdsa::sets::shake_256s::params::PK_BYTES]
-    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+/-- [slhdsa::sets::shake_256f::params::PK_BYTES]
+    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.shake_256s.params.PK_BYTES : Result Std.Usize :=
-  2#usize * sets.shake_256s.params.N
+def sets.shake_256f.params.PK_BYTES : Result Std.Usize :=
+  2#usize * sets.shake_256f.params.N
 
-/-- [slhdsa::sets::shake_256s::params::SEED_BYTES]
-    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+/-- [slhdsa::sets::shake_256f::params::SPKI_BYTES]
+    Source: 'src/sets.rs', lines 70:16-70:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.shake_256s.params.SEED_BYTES : Result Std.Usize :=
-  3#usize * sets.shake_256s.params.N
-
-/-- [slhdsa::sets::shake_256s::params::SIG_BYTES]
-    Source: 'src/sets.rs', lines 66:16-68:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_256s.params.SIG_BYTES : Result Std.Usize := do
-  let i ← 1#u32 + sets.shake_256s.params.PARAMS.a
-  let i1 ← sets.shake_256s.params.PARAMS.k * i
-  let i2 ← lift (UScalar.cast .Usize i1)
-  let i3 ← i2 * sets.shake_256s.params.PARAMS.n
-  let i4 ← sets.shake_256s.params.PARAMS.n + i3
-  let i5 ← lift (UScalar.cast .Usize sets.shake_256s.params.PARAMS.d)
-  let i6 ← 2#usize * sets.shake_256s.params.PARAMS.n
-  let i7 ← i6 + params.LEN2
-  let i8 ← lift (UScalar.cast .Usize sets.shake_256s.params.PARAMS.hp)
-  let i9 ← i7 + i8
-  let i10 ← i5 * i9
-  let i11 ← i10 * sets.shake_256s.params.PARAMS.n
-  i4 + i11
-
-/-- [slhdsa::sets::shake_256s::params::PKCS8_BYTES]
-    Source: 'src/sets.rs', lines 71:16-71:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_256s.params.PKCS8_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.shake_256s.PKCS8_PREFIX)
+def sets.shake_256f.params.SPKI_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.shake_256f.encoding.SPKI_PREFIX)
   let i := Slice.len s
-  let i1 ← sets.shake_256s.params.SK_BYTES
+  let i1 ← sets.shake_256f.params.PK_BYTES
   i + i1
 
-/-- [slhdsa::sets::shake_256s::params::SPKI_BYTES]
-    Source: 'src/sets.rs', lines 72:16-72:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 399:0-401:119
+/-- [slhdsa::sets::shake_256f::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::shake_256f::Set}::SPKI_BYTES]
+    Source: 'src/sets.rs', lines 138:16-138:61; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
 @[global_simps, irreducible]
-def sets.shake_256s.params.SPKI_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.shake_256s.SPKI_PREFIX)
+def
+  sets.shake_256f.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.SPKI_BYTES
+  : Result Std.Usize :=
+  sets.shake_256f.params.SPKI_BYTES
+
+/-- [slhdsa::sets::shake_256f::encoding::PKCS8_PREFIX]
+    Source: 'src/sets.rs', lines 191:16-191:78; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_256f.encoding.PKCS8_PREFIX : Array Std.U8 22#usize :=
+  Array.make 22#usize [
+    48#u8, 129#u8, 147#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8,
+    134#u8, 72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 31#u8, 4#u8, 129#u8, 128#u8
+    ]
+
+/-- [slhdsa::sets::shake_256f::params::SK_BYTES]
+    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_256f.params.SK_BYTES : Result Std.Usize :=
+  4#usize * sets.shake_256f.params.N
+
+/-- [slhdsa::sets::shake_256f::params::PKCS8_BYTES]
+    Source: 'src/sets.rs', lines 69:16-69:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_256f.params.PKCS8_BYTES : Result Std.Usize := do
+  let s ← lift (Array.to_slice sets.shake_256f.encoding.PKCS8_PREFIX)
   let i := Slice.len s
-  let i1 ← sets.shake_256s.params.PK_BYTES
+  let i1 ← sets.shake_256f.params.SK_BYTES
   i + i1
+
+/-- [slhdsa::sets::shake_256f::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::shake_256f::Set}::PKCS8_BYTES]
+    Source: 'src/sets.rs', lines 137:16-137:63; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_256f.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.PKCS8_BYTES
+  : Result Std.Usize :=
+  sets.shake_256f.params.PKCS8_BYTES
+
+/-- [slhdsa::sets::shake_256f::params::PARAMS]
+    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_256f.params.PARAMS : params.Params := params.SHA2_256F
+
+/-- [slhdsa::sets::shake_256f::params::SIG_BYTES]
+    Source: 'src/sets.rs', lines 66:16-66:64; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_256f.params.SIG_BYTES : Result Std.Usize :=
+  params.Params.sig_bytes sets.shake_256f.params.PARAMS
+
+/-- [slhdsa::sets::shake_256f::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::shake_256f::Set}::SIG_BYTES]
+    Source: 'src/sets.rs', lines 136:16-136:59; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_256f.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.SIG_BYTES
+  : Result Std.Usize :=
+  sets.shake_256f.params.SIG_BYTES
+
+/-- [slhdsa::sets::shake_256f::params::SEED_BYTES]
+    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def sets.shake_256f.params.SEED_BYTES : Result Std.Usize :=
+  3#usize * sets.shake_256f.params.N
+
+/-- [slhdsa::sets::shake_256f::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::shake_256f::Set}::SEED_BYTES]
+    Source: 'src/sets.rs', lines 135:16-135:53; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_256f.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.SEED_BYTES
+  : Result Std.Usize :=
+  sets.shake_256f.params.SEED_BYTES
+
+/-- [slhdsa::sets::shake_256f::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::shake_256f::Set}::SK_BYTES]
+    Source: 'src/sets.rs', lines 134:16-134:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_256f.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.SK_BYTES
+  : Result Std.Usize :=
+  sets.shake_256f.params.SK_BYTES
+
+/-- [slhdsa::sets::shake_256f::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::shake_256f::Set}::PK_BYTES]
+    Source: 'src/sets.rs', lines 133:16-133:49; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_256f.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.PK_BYTES
+  : Result Std.Usize :=
+  sets.shake_256f.params.PK_BYTES
+
+/-- [slhdsa::sets::shake_256f::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::shake_256f::Set}::N]
+    Source: 'src/sets.rs', lines 132:16-132:35; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_256f.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.N
+  : Std.Usize :=
+  sets.shake_256f.params.N
+
+/-- [slhdsa::sets::shake_256f::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::shake_256f::Set}::PARAMS]
+    Source: 'src/sets.rs', lines 131:16-131:61; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
+    Visibility: public -/
+@[global_simps, irreducible]
+def
+  sets.shake_256f.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.PARAMS
+  : params.Params :=
+  sets.shake_256f.params.PARAMS
+
+/-- Trait implementation: [slhdsa::sets::shake_256f::{impl slhdsa::params::ParameterSet<[u8; 128usize], [u8; 64usize], [u8; 96usize], [u8; 32usize]> for slhdsa::sets::shake_256f::Set}]
+    Source: 'src/sets.rs', lines 130:12-143:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119 -/
+@[reducible]
+def
+  sets.shake_256f.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832
+  : params.ParameterSet sets.shake_256f.Set (Array Std.U8 128#usize) (Array
+  Std.U8 64#usize) (Array Std.U8 96#usize) (Array Std.U8 32#usize) := {
+  PARAMS := ok
+    sets.shake_256f.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.PARAMS
+  N := ok
+    sets.shake_256f.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.N
+  PK_BYTES :=
+    sets.shake_256f.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.PK_BYTES
+  SK_BYTES :=
+    sets.shake_256f.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.SK_BYTES
+  SEED_BYTES :=
+    sets.shake_256f.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.SEED_BYTES
+  SIG_BYTES :=
+    sets.shake_256f.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.SIG_BYTES
+  PKCS8_BYTES :=
+    sets.shake_256f.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.PKCS8_BYTES
+  SPKI_BYTES :=
+    sets.shake_256f.Set.Insts.SlhdsaParamsParameterSetArrayU8128ArrayU864ArrayU896ArrayU832.SPKI_BYTES
+  sealedSealedInst := sets.shake_256f.Set.Insts.SlhdsaParamsSealedSealed
+}
 
 /-- [slhdsa::sets::shake_256f::{impl core::ops::drop::Drop for slhdsa::sets::shake_256f::SigningKey}::drop]:
-    Source: 'src/sets.rs', lines 258:16-260:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Source: 'src/sets.rs', lines 284:16-286:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
 def sets.shake_256f.SigningKey.Insts.CoreOpsDropDrop.drop
   (self : sets.shake_256f.SigningKey) : Result sets.shake_256f.SigningKey := do
@@ -11980,7 +13448,7 @@ def sets.shake_256f.SigningKey.Insts.CoreOpsDropDrop.drop
   ok { bytes := a }
 
 /-- Trait implementation: [slhdsa::sets::shake_256f::{impl core::ops::drop::Drop for slhdsa::sets::shake_256f::SigningKey}]
-    Source: 'src/sets.rs', lines 257:12-261:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119 -/
+    Source: 'src/sets.rs', lines 283:12-287:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119 -/
 @[reducible]
 def sets.shake_256f.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
   sets.shake_256f.SigningKey := {
@@ -11988,20 +13456,14 @@ def sets.shake_256f.SigningKey.Insts.CoreOpsDropDrop : core.ops.drop.Drop
 }
 
 /-- Trait implementation: [slhdsa::sets::shake_256f::{impl zeroize::ZeroizeOnDrop for slhdsa::sets::shake_256f::SigningKey}]
-    Source: 'src/sets.rs', lines 263:12-263:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119 -/
+    Source: 'src/sets.rs', lines 289:12-289:57; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119 -/
 @[reducible]
 def sets.shake_256f.SigningKey.Insts.ZeroizeZeroizeOnDrop :
   zeroize.ZeroizeOnDrop sets.shake_256f.SigningKey := {
 }
 
-/-- [slhdsa::sets::shake_256f::params::PARAMS]
-    Source: 'src/sets.rs', lines 59:16-59:81; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_256f.params.PARAMS : params.Params := params.SHA2_256F
-
 /-- [slhdsa::sets::shake_256f::slh_keygen_internal]:
-    Source: 'src/sets.rs', lines 82:12-91:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Source: 'src/sets.rs', lines 80:12-89:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
 def sets.shake_256f.slh_keygen_internal
   (sk_seed : Array Std.U8 32#usize) (sk_prf : Array Std.U8 32#usize)
@@ -12020,7 +13482,7 @@ def sets.shake_256f.slh_keygen_internal
   ok (sk1, pk1)
 
 /-- [slhdsa::sets::shake_256f::slh_sign_internal]:
-    Source: 'src/sets.rs', lines 102:12-104:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Source: 'src/sets.rs', lines 100:12-102:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
 def sets.shake_256f.slh_sign_internal
   (m : Slice Std.U8) (sk : Array Std.U8 128#usize)
@@ -12031,7 +13493,7 @@ def sets.shake_256f.slh_sign_internal
   shake.slh.slh_sign_internal sets.shake_256f.params.PARAMS m s addrnd
 
 /-- [slhdsa::sets::shake_256f::slh_verify_internal]:
-    Source: 'src/sets.rs', lines 110:12-112:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Source: 'src/sets.rs', lines 108:12-110:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
 def sets.shake_256f.slh_verify_internal
   (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Array Std.U8 64#usize) :
@@ -12041,7 +13503,7 @@ def sets.shake_256f.slh_verify_internal
   shake.slh.slh_verify_internal 32#usize sets.shake_256f.params.PARAMS m sig s
 
 /-- [slhdsa::sets::shake_256f::slh_sign]:
-    Source: 'src/sets.rs', lines 117:12-119:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Source: 'src/sets.rs', lines 115:12-117:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
 def sets.shake_256f.slh_sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 128#usize)
@@ -12052,7 +13514,7 @@ def sets.shake_256f.slh_sign
   shake.slh.slh_sign sets.shake_256f.params.PARAMS m ctx s addrnd
 
 /-- [slhdsa::sets::shake_256f::slh_verify]:
-    Source: 'src/sets.rs', lines 123:12-125:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Source: 'src/sets.rs', lines 121:12-123:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
 def sets.shake_256f.slh_verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
@@ -12062,10 +13524,10 @@ def sets.shake_256f.slh_verify
   let s ← lift (Array.to_slice pk)
   shake.slh.slh_verify 32#usize sets.shake_256f.params.PARAMS m sig ctx s
 
-/-- [slhdsa::sets::shake_256f::keygen]:
-    Source: 'src/sets.rs', lines 138:12-140:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+/-- [slhdsa::sets::shake_256f::api::keygen]:
+    Source: 'src/sets.rs', lines 154:16-156:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
-def sets.shake_256f.keygen
+def sets.shake_256f.api.keygen
   (seeds : Array Std.U8 96#usize) (sk : Array Std.U8 128#usize)
   (pk : Array Std.U8 64#usize) :
   Result ((Array Std.U8 128#usize) × (Array Std.U8 64#usize))
@@ -12074,58 +13536,66 @@ def sets.shake_256f.keygen
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
   let (s2, to_slice_mut_back1) ← lift (Array.to_slice_mut pk)
   let (s3, s4) ←
-    shake.api.keygen 32#usize sets.shake_256f.params.PARAMS s s1 s2
+    shake.api.keygen
+      params.SecurityParam32.Insts.SlhdsaParamsValidSecurityParam
+      sets.shake_256f.params.PARAMS s s1 s2
   let sk1 := to_slice_mut_back s3
   let pk1 := to_slice_mut_back1 s4
   ok (sk1, pk1)
 
-/-- [slhdsa::sets::shake_256f::public_key]:
-    Source: 'src/sets.rs', lines 145:12-149:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+/-- [slhdsa::sets::shake_256f::api::public_key]:
+    Source: 'src/sets.rs', lines 161:16-165:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
-def sets.shake_256f.public_key
+nonrec def sets.shake_256f.api.public_key
   (sk : Array Std.U8 128#usize) : Result (Array Std.U8 64#usize) := do
   let pk := Array.repeat 64#usize 0#u8
   let s ← lift (Array.to_slice sk)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
-  let s2 ← api.public_key 32#usize s s1
+  let s2 ←
+    api.public_key params.SecurityParam32.Insts.SlhdsaParamsValidSecurityParam
+      s s1
   ok (to_slice_mut_back s2)
 
-/-- [slhdsa::sets::shake_256f::sign]:
-    Source: 'src/sets.rs', lines 153:12-155:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+/-- [slhdsa::sets::shake_256f::api::sign]:
+    Source: 'src/sets.rs', lines 169:16-171:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
-def sets.shake_256f.sign
+def sets.shake_256f.api.sign
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 128#usize)
   (addrnd : Array Std.U8 32#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
   let s ← lift (Array.to_slice sk)
-  shake.api.sign sets.shake_256f.params.PARAMS m ctx s addrnd
+  shake.api.sign params.SecurityParam32.Insts.SlhdsaParamsValidSecurityParam
+    sets.shake_256f.params.PARAMS m ctx s addrnd
 
-/-- [slhdsa::sets::shake_256f::sign_deterministic]:
-    Source: 'src/sets.rs', lines 159:12-161:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+/-- [slhdsa::sets::shake_256f::api::sign_deterministic]:
+    Source: 'src/sets.rs', lines 175:16-177:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
-def sets.shake_256f.sign_deterministic
+def sets.shake_256f.api.sign_deterministic
   (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Array Std.U8 128#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
   let s ← lift (Array.to_slice sk)
-  shake.api.sign_deterministic 32#usize sets.shake_256f.params.PARAMS m ctx s
+  shake.api.sign_deterministic
+    params.SecurityParam32.Insts.SlhdsaParamsValidSecurityParam
+    sets.shake_256f.params.PARAMS m ctx s
 
-/-- [slhdsa::sets::shake_256f::verify]:
-    Source: 'src/sets.rs', lines 165:12-167:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+/-- [slhdsa::sets::shake_256f::api::verify]:
+    Source: 'src/sets.rs', lines 181:16-183:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
-def sets.shake_256f.verify
+def sets.shake_256f.api.verify
   (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
   (pk : Array Std.U8 64#usize) :
   Result Bool
   := do
   let s ← lift (Array.to_slice pk)
-  shake.api.verify 32#usize sets.shake_256f.params.PARAMS m sig ctx s
+  shake.api.verify params.SecurityParam32.Insts.SlhdsaParamsValidSecurityParam
+    sets.shake_256f.params.PARAMS m sig ctx s
 
-/-- [slhdsa::sets::shake_256f::secret_key_from]:
-    Source: 'src/sets.rs', lines 179:12-186:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+/-- [slhdsa::sets::shake_256f::encoding::secret_key_from]:
+    Source: 'src/sets.rs', lines 198:16-205:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
-def sets.shake_256f.secret_key_from
+nonrec def sets.shake_256f.encoding.secret_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 128#usize)) := do
   let sk := Array.repeat 128#usize 0#u8
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
@@ -12135,10 +13605,10 @@ def sets.shake_256f.secret_key_from
        ok (some sk1)
   else ok none
 
-/-- [slhdsa::sets::shake_256f::public_key_from]:
-    Source: 'src/sets.rs', lines 191:12-198:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+/-- [slhdsa::sets::shake_256f::encoding::public_key_from]:
+    Source: 'src/sets.rs', lines 210:16-217:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
-def sets.shake_256f.public_key_from
+nonrec def sets.shake_256f.encoding.public_key_from
   (bytes : Slice Std.U8) : Result (Option (Array Std.U8 64#usize)) := do
   let pk := Array.repeat 64#usize 0#u8
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
@@ -12148,86 +13618,67 @@ def sets.shake_256f.public_key_from
        ok (some pk1)
   else ok none
 
-/-- [slhdsa::sets::shake_256f::signature_len_ok]:
-    Source: 'src/sets.rs', lines 202:12-204:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+/-- [slhdsa::sets::shake_256f::encoding::signature_len_ok]:
+    Source: 'src/sets.rs', lines 221:16-223:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
-def sets.shake_256f.signature_len_ok (bytes : Slice Std.U8) : Result Bool := do
+nonrec def sets.shake_256f.encoding.signature_len_ok
+  (bytes : Slice Std.U8) : Result Bool := do
   encoding.signature_len_ok sets.shake_256f.params.PARAMS bytes
 
-/-- [slhdsa::sets::shake_256f::secret_keys_equal]:
-    Source: 'src/sets.rs', lines 208:12-210:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+/-- [slhdsa::sets::shake_256f::encoding::secret_keys_equal]:
+    Source: 'src/sets.rs', lines 227:16-229:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
-def sets.shake_256f.secret_keys_equal
+nonrec def sets.shake_256f.encoding.secret_keys_equal
   (a : Array Std.U8 128#usize) (b : Array Std.U8 128#usize) : Result Bool := do
   let s ← lift (Array.to_slice a)
   let s1 ← lift (Array.to_slice b)
   encoding.secret_keys_equal s s1
 
-/-- [slhdsa::sets::shake_256f::PKCS8_PREFIX]
-    Source: 'src/sets.rs', lines 170:12-170:74; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+/-- [slhdsa::sets::shake_256f::encoding::pkcs8_encode]:
+    Source: 'src/sets.rs', lines 232:16-234:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_256f.PKCS8_PREFIX : Array Std.U8 22#usize :=
-  Array.make 22#usize [
-    48#u8, 129#u8, 147#u8, 2#u8, 1#u8, 0#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8,
-    134#u8, 72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 3#u8, 31#u8, 4#u8, 129#u8, 128#u8
-    ]
-
-/-- [slhdsa::sets::shake_256f::pkcs8_encode]:
-    Source: 'src/sets.rs', lines 213:12-215:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
-    Visibility: public -/
-def sets.shake_256f.pkcs8_encode
+def sets.shake_256f.encoding.pkcs8_encode
   (sk : Array Std.U8 128#usize) (out : Array Std.U8 150#usize) :
   Result (Array Std.U8 150#usize)
   := do
-  let s ← lift (Array.to_slice sets.shake_256f.PKCS8_PREFIX)
+  let s ← lift (Array.to_slice sets.shake_256f.encoding.PKCS8_PREFIX)
   let s1 ← lift (Array.to_slice sk)
   let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
   let s3 ← encoding.der_encode s s1 s2
   ok (to_slice_mut_back s3)
 
-/-- [slhdsa::sets::shake_256f::pkcs8_decode]:
-    Source: 'src/sets.rs', lines 221:12-223:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+/-- [slhdsa::sets::shake_256f::encoding::pkcs8_decode]:
+    Source: 'src/sets.rs', lines 240:16-242:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
-def sets.shake_256f.pkcs8_decode
+def sets.shake_256f.encoding.pkcs8_decode
   (der : Slice Std.U8) (sk : Array Std.U8 128#usize) :
   Result (Bool × (Array Std.U8 128#usize))
   := do
-  let s ← lift (Array.to_slice sets.shake_256f.PKCS8_PREFIX)
+  let s ← lift (Array.to_slice sets.shake_256f.encoding.PKCS8_PREFIX)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut sk)
   let (b, s2) ← encoding.der_decode s der s1
   let sk1 := to_slice_mut_back s2
   ok (b, sk1)
 
-/-- [slhdsa::sets::shake_256f::SPKI_PREFIX]
-    Source: 'src/sets.rs', lines 172:12-172:75; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+/-- [slhdsa::sets::shake_256f::encoding::spki_encode]:
+    Source: 'src/sets.rs', lines 246:16-250:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_256f.SPKI_PREFIX : Array Std.U8 18#usize :=
-  Array.make 18#usize [
-    48#u8, 80#u8, 48#u8, 11#u8, 6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8,
-    3#u8, 4#u8, 3#u8, 31#u8, 3#u8, 65#u8, 0#u8
-    ]
-
-/-- [slhdsa::sets::shake_256f::spki_encode]:
-    Source: 'src/sets.rs', lines 227:12-231:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
-    Visibility: public -/
-def sets.shake_256f.spki_encode
+def sets.shake_256f.encoding.spki_encode
   (pk : Array Std.U8 64#usize) : Result (Array Std.U8 82#usize) := do
   let out := Array.repeat 82#usize 0#u8
-  let s ← lift (Array.to_slice sets.shake_256f.SPKI_PREFIX)
+  let s ← lift (Array.to_slice sets.shake_256f.encoding.SPKI_PREFIX)
   let s1 ← lift (Array.to_slice pk)
   let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut out)
   let s3 ← encoding.der_encode s s1 s2
   ok (to_slice_mut_back s3)
 
-/-- [slhdsa::sets::shake_256f::spki_decode]:
-    Source: 'src/sets.rs', lines 236:12-243:13; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+/-- [slhdsa::sets::shake_256f::encoding::spki_decode]:
+    Source: 'src/sets.rs', lines 255:16-262:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
-def sets.shake_256f.spki_decode
+def sets.shake_256f.encoding.spki_decode
   (der : Slice Std.U8) : Result (Option (Array Std.U8 64#usize)) := do
   let pk := Array.repeat 64#usize 0#u8
-  let s ← lift (Array.to_slice sets.shake_256f.SPKI_PREFIX)
+  let s ← lift (Array.to_slice sets.shake_256f.encoding.SPKI_PREFIX)
   let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut pk)
   let (b, s2) ← encoding.der_decode s der s1
   if b
@@ -12236,7 +13687,7 @@ def sets.shake_256f.spki_decode
   else ok none
 
 /-- [slhdsa::sets::shake_256f::{slhdsa::sets::shake_256f::SigningKey}::generate]:
-    Source: 'src/sets.rs', lines 274:16-279:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Source: 'src/sets.rs', lines 300:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
 def sets.shake_256f.SigningKey.generate
   (seeds : Array Std.U8 96#usize) :
@@ -12244,11 +13695,11 @@ def sets.shake_256f.SigningKey.generate
   := do
   let a := Array.repeat 128#usize 0#u8
   let pk := Array.repeat 64#usize 0#u8
-  let (a1, pk1) ← sets.shake_256f.keygen seeds a pk
+  let (a1, pk1) ← sets.shake_256f.api.keygen seeds a pk
   ok ({ bytes := a1 }, { bytes := pk1 })
 
 /-- [slhdsa::sets::shake_256f::{slhdsa::sets::shake_256f::SigningKey}::from_bytes]:
-    Source: 'src/sets.rs', lines 285:16-293:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Source: 'src/sets.rs', lines 311:16-319:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
 def sets.shake_256f.SigningKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.shake_256f.SigningKey) := do
@@ -12257,7 +13708,8 @@ def sets.shake_256f.SigningKey.from_bytes
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut a)
   let (s1, _) ← lift (Array.to_slice_mut pk)
   let (b, s2, _) ←
-    shake.adapter.signing_key_from_checked 32#usize
+    shake.adapter.signing_key_from_checked
+      params.SecurityParam32.Insts.SlhdsaParamsValidSecurityParam
       sets.shake_256f.params.PARAMS bytes s s1
   if b
   then let a1 := to_slice_mut_back s2
@@ -12265,142 +13717,76 @@ def sets.shake_256f.SigningKey.from_bytes
   else ok none
 
 /-- [slhdsa::sets::shake_256f::{slhdsa::sets::shake_256f::SigningKey}::as_bytes]:
-    Source: 'src/sets.rs', lines 297:16-299:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
 def sets.shake_256f.SigningKey.as_bytes
   (self : sets.shake_256f.SigningKey) : Result (Array Std.U8 128#usize) := do
   ok self.bytes
 
 /-- [slhdsa::sets::shake_256f::{slhdsa::sets::shake_256f::SigningKey}::verifying_key]:
-    Source: 'src/sets.rs', lines 303:16-305:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Source: 'src/sets.rs', lines 329:16-331:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
 def sets.shake_256f.SigningKey.verifying_key
   (self : sets.shake_256f.SigningKey) :
   Result sets.shake_256f.VerifyingKey
   := do
-  let a ← sets.shake_256f.public_key self.bytes
+  let a ← sets.shake_256f.api.public_key self.bytes
   ok { bytes := a }
 
 /-- [slhdsa::sets::shake_256f::{slhdsa::sets::shake_256f::SigningKey}::ct_eq]:
-    Source: 'src/sets.rs', lines 309:16-311:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Source: 'src/sets.rs', lines 335:16-337:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
 def sets.shake_256f.SigningKey.ct_eq
   (self : sets.shake_256f.SigningKey) (other : sets.shake_256f.SigningKey) :
   Result Bool
   := do
-  sets.shake_256f.secret_keys_equal self.bytes other.bytes
+  sets.shake_256f.encoding.secret_keys_equal self.bytes other.bytes
 
 /-- [slhdsa::sets::shake_256f::{slhdsa::sets::shake_256f::SigningKey}::sign]:
-    Source: 'src/sets.rs', lines 316:16-318:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Source: 'src/sets.rs', lines 342:16-344:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
 def sets.shake_256f.SigningKey.sign
   (self : sets.shake_256f.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8)
   (addrnd : Array Std.U8 32#usize) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
-  sets.shake_256f.sign m ctx self.bytes addrnd
+  sets.shake_256f.api.sign m ctx self.bytes addrnd
 
 /-- [slhdsa::sets::shake_256f::{slhdsa::sets::shake_256f::SigningKey}::sign_deterministic]:
-    Source: 'src/sets.rs', lines 323:16-325:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Source: 'src/sets.rs', lines 349:16-351:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
 def sets.shake_256f.SigningKey.sign_deterministic
   (self : sets.shake_256f.SigningKey) (m : Slice Std.U8) (ctx : Slice Std.U8) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
-  sets.shake_256f.sign_deterministic m ctx self.bytes
+  sets.shake_256f.api.sign_deterministic m ctx self.bytes
 
 /-- [slhdsa::sets::shake_256f::{slhdsa::sets::shake_256f::VerifyingKey}::from_bytes]:
-    Source: 'src/sets.rs', lines 331:16-336:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Source: 'src/sets.rs', lines 357:16-362:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
 def sets.shake_256f.VerifyingKey.from_bytes
   (bytes : Slice Std.U8) : Result (Option sets.shake_256f.VerifyingKey) := do
-  let o ← sets.shake_256f.public_key_from bytes
+  let o ← sets.shake_256f.encoding.public_key_from bytes
   match o with
   | none => ok none
   | some pk => ok (some { bytes := pk })
 
 /-- [slhdsa::sets::shake_256f::{slhdsa::sets::shake_256f::VerifyingKey}::as_bytes]:
-    Source: 'src/sets.rs', lines 340:16-342:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Source: 'src/sets.rs', lines 366:16-368:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
 def sets.shake_256f.VerifyingKey.as_bytes
   (self : sets.shake_256f.VerifyingKey) : Result (Array Std.U8 64#usize) := do
   ok self.bytes
 
 /-- [slhdsa::sets::shake_256f::{slhdsa::sets::shake_256f::VerifyingKey}::verify]:
-    Source: 'src/sets.rs', lines 347:16-349:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
+    Source: 'src/sets.rs', lines 373:16-375:17; this code is generated from a macro invocation at: 'src/sets.rs', lines 417:0-419:119
     Visibility: public -/
 def sets.shake_256f.VerifyingKey.verify
   (self : sets.shake_256f.VerifyingKey) (m : Slice Std.U8) (sig : Slice Std.U8)
   (ctx : Slice Std.U8) :
   Result Bool
   := do
-  sets.shake_256f.verify m sig ctx self.bytes
-
-/-- [slhdsa::sets::shake_256f::params::N]
-    Source: 'src/sets.rs', lines 61:16-61:40; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_256f.params.N : Std.Usize := 32#usize
-
-/-- [slhdsa::sets::shake_256f::params::SK_BYTES]
-    Source: 'src/sets.rs', lines 63:16-63:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_256f.params.SK_BYTES : Result Std.Usize :=
-  4#usize * sets.shake_256f.params.N
-
-/-- [slhdsa::sets::shake_256f::params::PK_BYTES]
-    Source: 'src/sets.rs', lines 62:16-62:50; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_256f.params.PK_BYTES : Result Std.Usize :=
-  2#usize * sets.shake_256f.params.N
-
-/-- [slhdsa::sets::shake_256f::params::SEED_BYTES]
-    Source: 'src/sets.rs', lines 65:16-65:52; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_256f.params.SEED_BYTES : Result Std.Usize :=
-  3#usize * sets.shake_256f.params.N
-
-/-- [slhdsa::sets::shake_256f::params::SIG_BYTES]
-    Source: 'src/sets.rs', lines 66:16-68:111; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_256f.params.SIG_BYTES : Result Std.Usize := do
-  let i ← 1#u32 + sets.shake_256f.params.PARAMS.a
-  let i1 ← sets.shake_256f.params.PARAMS.k * i
-  let i2 ← lift (UScalar.cast .Usize i1)
-  let i3 ← i2 * sets.shake_256f.params.PARAMS.n
-  let i4 ← sets.shake_256f.params.PARAMS.n + i3
-  let i5 ← lift (UScalar.cast .Usize sets.shake_256f.params.PARAMS.d)
-  let i6 ← 2#usize * sets.shake_256f.params.PARAMS.n
-  let i7 ← i6 + params.LEN2
-  let i8 ← lift (UScalar.cast .Usize sets.shake_256f.params.PARAMS.hp)
-  let i9 ← i7 + i8
-  let i10 ← i5 * i9
-  let i11 ← i10 * sets.shake_256f.params.PARAMS.n
-  i4 + i11
-
-/-- [slhdsa::sets::shake_256f::params::PKCS8_BYTES]
-    Source: 'src/sets.rs', lines 71:16-71:84; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_256f.params.PKCS8_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.shake_256f.PKCS8_PREFIX)
-  let i := Slice.len s
-  let i1 ← sets.shake_256f.params.SK_BYTES
-  i + i1
-
-/-- [slhdsa::sets::shake_256f::params::SPKI_BYTES]
-    Source: 'src/sets.rs', lines 72:16-72:82; this code is generated from a macro invocation at: 'src/sets.rs', lines 402:0-404:119
-    Visibility: public -/
-@[global_simps, irreducible]
-def sets.shake_256f.params.SPKI_BYTES : Result Std.Usize := do
-  let s ← lift (Array.to_slice sets.shake_256f.SPKI_PREFIX)
-  let i := Slice.len s
-  let i1 ← sets.shake_256f.params.PK_BYTES
-  i + i1
+  sets.shake_256f.api.verify m sig ctx self.bytes
 
 /-- [slhdsa::sha256::hmac_sha256]: loop body 0:
     Source: 'src/sha256.rs', lines 198:4-203:5
@@ -12549,69 +13935,76 @@ def shake.xmss.climb
     auth first height seed adrs
 
 /-- [slhdsa::shake::adapter::sign_into]:
-    Source: 'src/shake/mod.rs', lines 244:4-254:5
+    Source: 'src/shake/mod.rs', lines 256:4-268:5
     Visibility: public -/
 def shake.adapter.sign_into
-  (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (ctx : Slice Std.U8)
-  (sk : Slice Std.U8) (has_addrnd : Bool) (addrnd : Slice Std.U8)
-  (sig : Slice Std.U8) :
+  {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
+  params.ValidSecurityParam (params.SecurityParam N)) (p : params.Params)
+  (m : Slice Std.U8) (ctx : Slice Std.U8) (sk : Slice Std.U8)
+  (addrnd : Option (Slice Std.U8)) (sig : Slice Std.U8) :
   Result (Bool × (Slice Std.U8))
   := do
   adapter.sign_into_with (family.Shake.Insts.SlhdsaFamilySlhPublicOps N) p m
-    ctx sk has_addrnd addrnd sig
+    ctx sk addrnd sig
 
 /-- [slhdsa::shake::adapter::sign_internal_into]:
-    Source: 'src/shake/mod.rs', lines 259:4-268:5
+    Source: 'src/shake/mod.rs', lines 273:4-284:5
     Visibility: public -/
 def shake.adapter.sign_internal_into
-  (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sk : Slice Std.U8)
-  (has_addrnd : Bool) (addrnd : Slice Std.U8) (sig : Slice Std.U8) :
+  {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
+  params.ValidSecurityParam (params.SecurityParam N)) (p : params.Params)
+  (m : Slice Std.U8) (sk : Slice Std.U8) (addrnd : Option (Slice Std.U8))
+  (sig : Slice Std.U8) :
   Result (Bool × (Slice Std.U8))
   := do
   adapter.sign_internal_into_with
-    (family.Shake.Insts.SlhdsaFamilySlhInternalOps N) p m sk has_addrnd addrnd
-    sig
+    (family.Shake.Insts.SlhdsaFamilySlhInternalOps N) p m sk addrnd sig
 
 /-- [slhdsa::shake::adapter::verify_internal]:
-    Source: 'src/shake/mod.rs', lines 273:4-275:5
+    Source: 'src/shake/mod.rs', lines 289:4-294:5
     Visibility: public -/
 def shake.adapter.verify_internal
-  (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
-  (pk : Slice Std.U8) :
+  {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
+  params.ValidSecurityParam (params.SecurityParam N)) (p : params.Params)
+  (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Slice Std.U8) :
   Result Bool
   := do
   adapter.verify_internal_with (family.Shake.Insts.SlhdsaFamilySlhInternalOps
     N) p m sig pk
 
 /-- [slhdsa::shake::adapter::keygen_into]:
-    Source: 'src/shake/mod.rs', lines 280:4-282:5
+    Source: 'src/shake/mod.rs', lines 299:4-304:5
     Visibility: public -/
 def shake.adapter.keygen_into
-  (N : Std.Usize) (p : params.Params) (seeds : Slice Std.U8)
-  (sk : Slice Std.U8) (pk : Slice Std.U8) :
+  {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
+  params.ValidSecurityParam (params.SecurityParam N)) (p : params.Params)
+  (seeds : Slice Std.U8) (sk : Slice Std.U8) (pk : Slice Std.U8) :
   Result (Bool × (Slice Std.U8) × (Slice Std.U8))
   := do
   adapter.keygen_into_with (family.Shake.Insts.SlhdsaFamilySlhInternalOps N) p
     seeds sk pk
 
 /-- [slhdsa::shake::adapter::keygen_seeds]:
-    Source: 'src/shake/mod.rs', lines 287:4-296:5
+    Source: 'src/shake/mod.rs', lines 309:4-321:5
     Visibility: public -/
 def shake.adapter.keygen_seeds
-  (N : Std.Usize) (p : params.Params) (sk_seed : Slice Std.U8)
-  (sk_prf : Slice Std.U8) (pk_seed : Slice Std.U8) (sk : Slice Std.U8)
-  (pk : Slice Std.U8) :
+  {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
+  params.ValidSecurityParam (params.SecurityParam N)) (p : params.Params)
+  (sk_seed : Slice Std.U8) (sk_prf : Slice Std.U8) (pk_seed : Slice Std.U8)
+  (sk : Slice Std.U8) (pk : Slice Std.U8) :
   Result (Bool × (Slice Std.U8) × (Slice Std.U8))
   := do
   adapter.keygen_seeds_with (family.Shake.Insts.SlhdsaFamilySlhInternalOps N) p
     sk_seed sk_prf pk_seed sk pk
 
 /-- [slhdsa::shake::adapter::verify]:
-    Source: 'src/shake/mod.rs', lines 300:4-302:5
+    Source: 'src/shake/mod.rs', lines 325:4-330:5
     Visibility: public -/
 def shake.adapter.verify
-  (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
-  (ctx : Slice Std.U8) (pk : Slice Std.U8) :
+  {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
+  params.ValidSecurityParam (params.SecurityParam N)) (p : params.Params)
+  (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
+  (pk : Slice Std.U8) :
   Result Bool
   := do
   adapter.verify_with (family.Shake.Insts.SlhdsaFamilySlhPublicOps N) p m sig

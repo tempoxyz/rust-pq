@@ -56,7 +56,7 @@ partial def elabDoElem (elem : Aeneas.Do.DoElem) (rest : List Aeneas.Do.DoElem) 
       #[(cond, thenSeq)] ++ econds.zip eseqs
     elabDoIfChain branches elseSeq rest
   | `(doElem| $expr:term)            => elabDoExpr expr rest
-  | `(doElem| match $d:term with $alts:matchAlt*) => elabDoMatchOption d alts rest
+  | `(doElem| match $d:term with $alts:matchAlt*) => elabDoMatch d alts rest
   | `(doElem| do $seq:doSeq) =>
     let innerElems ← getDoElems seq
     elabDoSeqCore (innerElems ++ rest)
@@ -175,11 +175,59 @@ partial def elabDoIfChain (branches : Array (TSyntax ``doIfCond × TSyntax ``doS
       return result
   elabMonadicAsDoElem elabAtType rest
 
-/-- The only `match` supported: on an `Option`, with one discriminant and exactly the two arms
-`| none => …` and `| some x => …` (or `| some _ => …`, in either order). It becomes `Leak.matchOpt d n (fun x => s)`,
-which emits whether `d` is `some`. Every other form is rejected. -/
-partial def elabDoMatchOption (d : Term) (alts : Array (TSyntax ``Term.matchAlt))
+/-- Supported `match` forms in `do` blocks:
+1. On an `Option` with one discriminant and exactly the two arms `| none => …` and `| some x => …`
+   (or `| some _ => …`, in either order). Becomes `Leak.matchOpt d n (fun x => s)`.
+2. On a `Nat` with one discriminant, one or more numeral literal arms `| k => …`, and a trailing
+   wildcard arm `| _ => …`. Becomes nested `Leak.cond (d = k) …`, emitting every branch outcome.
+Every other form is rejected. -/
+partial def elabDoMatch (d : Term) (alts : Array (TSyntax ``Term.matchAlt))
     (rest : List Aeneas.Do.DoElem) : ElabM Expr := do
+  let isNatLitMatch : Bool := Id.run do
+    if alts.size < 2 then return false
+    match alts[0]! with
+    | `(matchAltExpr| | $pats,* => $_) =>
+      let ps := pats.getElems
+      if ps.size != 1 then return false
+      match ps[0]! with
+      | `($_:num) => true
+      | _ => false
+    | _ => false
+  if isNatLitMatch then
+    let mut litArms : List (Nat × TSyntax ``doSeq) := []
+    let mut defaultSeq? : Option (TSyntax ``doSeq) := none
+    for idx in [:alts.size] do
+      let alt := alts[idx]!
+      let isLast := idx + 1 == alts.size
+      match alt with
+      | `(matchAltExpr| | $pats,* => $body) =>
+        let ps := pats.getElems
+        unless ps.size == 1 do throwError "Ct.Do: `match` with several discriminants{indentD alt}"
+        if isLast then
+          match ps[0]! with
+          | `(_) => defaultSeq? := some ⟨body.raw⟩
+          | _ => throwError "Ct.Do: numeric `match` must end with a `_` wildcard arm{indentD alt}"
+        else
+          match ps[0]! with
+          | `($n:num) => litArms := litArms ++ [(n.getNat, ⟨body.raw⟩)]
+          | _ => throwError "Ct.Do: numeric `match` only accepts numeral literal arms before `_`{indentD alt}"
+      | _ => throwError "Ct.Do: unexpected `match` arm syntax{indentD alt}"
+    let some defaultSeq := defaultSeq?
+      | throwError "Ct.Do: numeric `match` missing trailing `_` arm"
+    let elabAtType (ty : Expr) : ElabM Expr := do
+      let some α := ty.getAppArgs[0]?
+        | throwError "Ct.Do.elabDoMatch: expected monadic type, got{indentExpr ty}"
+      let natTy := Lean.mkConst ``Nat
+      let dE ← elabTermEnsuringType d natTy
+      synthesizeSyntheticMVarsNoPostponing
+      withReader (fun ctx => { ctx with expectedAlpha := α }) do
+        let mut result ← elabDoSeqCore (← getDoElems defaultSeq)
+        for (n, s) in litArms.reverse do
+          let thenExpr ← elabDoSeqCore (← getDoElems s)
+          let propExpr := mkApp3 (Lean.mkConst ``Eq [Level.succ Level.zero]) natTy dE (mkNatLit n)
+          result ← mkLeakCond propExpr thenExpr result
+        return result
+    return ← elabMonadicAsDoElem elabAtType rest
   let mut noneSeq? : Option (TSyntax ``doSeq) := none
   let mut someArm? : Option (Ident × TSyntax ``doSeq) := none
   for alt in alts do

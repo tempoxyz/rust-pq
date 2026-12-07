@@ -6,9 +6,9 @@ open Aeneas Aeneas.Std Result
 namespace slhdsa
 
 @[step]
-theorem api_keygen_spec {N : Usize} (p : params.Params) (hp : PN p N) (seeds sk pk : Slice U8)
+theorem api_keygen_spec {N : Usize} {vsp : params.ValidSecurityParam (params.SecurityParam N)} (p : params.Params) (hp : PN p N) (seeds sk pk : Slice U8)
     (hseeds : seeds.length = 3 * N.val) (hsk : sk.length = 4 * N.val) (hpk : pk.length = 2 * N.val) :
-    api.keygen N p seeds sk pk ⦃ r =>
+    api.keygen vsp p seeds sk pk ⦃ r =>
       (bytes r.1.val, bytes r.2.val) =
         Spec.slhKeygenInternal (paramsS p) (Spec.block (paramsS p) (bytes seeds.val) 0)
           (Spec.block (paramsS p) (bytes seeds.val) 1) (Spec.block (paramsS p) (bytes seeds.val) 2) ∧
@@ -24,9 +24,9 @@ theorem api_keygen_spec {N : Usize} (p : params.Params) (hp : PN p N) (seeds sk 
     bytes_block_N p hp seeds pk_seed 2 pk_seed_post]
 
 @[step]
-theorem api_public_key_spec {N : Usize} (p : params.Params) (hp : PN p N) (sk pk : Slice U8)
+theorem api_public_key_spec {N : Usize} {vsp : params.ValidSecurityParam (params.SecurityParam N)} (p : params.Params) (hp : PN p N) (sk pk : Slice U8)
     (hsk : sk.length = 4 * N.val) (hpk : pk.length = 2 * N.val) :
-    api.public_key N sk pk ⦃ r => bytes r.val = Spec.skPk (paramsS p) (bytes sk.val) ∧
+    api.public_key vsp sk pk ⦃ r => bytes r.val = Spec.skPk (paramsS p) (bytes sk.val) ∧
       r.length = 2 * N.val ⦄ := by
   have hN := hp.le32
   unfold api.public_key
@@ -46,18 +46,18 @@ theorem api_public_key_spec {N : Usize} (p : params.Params) (hp : PN p N) (sk pk
 
 /-- `api.sign` is the plain signer `slh_sign`. -/
 @[step]
-theorem api_sign_spec {N : Usize} (p : params.Params) (hp : PN p N) (m ctx sk : Slice U8)
+theorem api_sign_spec {N : Usize} {vsp : params.ValidSecurityParam (params.SecurityParam N)} (p : params.Params) (hp : PN p N) (m ctx sk : Slice U8)
     (addrnd : Array U8 N) (hsk : sk.length = 4 * N.val) (hm : Room m.length (msgSlack N.val + 257)) :
-    api.sign p m ctx sk addrnd ⦃ r =>
+    api.sign vsp p m ctx sk addrnd ⦃ r =>
       r.map (fun v => bytes v.val) =
         Spec.slhSign (paramsS p) (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ⦄ := by
   unfold api.sign
   exact slh_sign_spec p hp m ctx sk addrnd hsk hm
 
 @[step]
-theorem api_sign_deterministic_spec {N : Usize} (p : params.Params) (hp : PN p N) (m ctx sk : Slice U8)
+theorem api_sign_deterministic_spec {N : Usize} {vsp : params.ValidSecurityParam (params.SecurityParam N)} (p : params.Params) (hp : PN p N) (m ctx sk : Slice U8)
     (hsk : sk.length = 4 * N.val) (hm : Room m.length (msgSlack N.val + 257)) :
-    api.sign_deterministic N p m ctx sk ⦃ r =>
+    api.sign_deterministic vsp p m ctx sk ⦃ r =>
       r.map (fun v => bytes v.val) =
         Spec.slhSign (paramsS p) (bytes m.val) (bytes ctx.val) (bytes sk.val)
           (Spec.block (paramsS p) (bytes sk.val) 2) ⦄ := by
@@ -68,9 +68,9 @@ theorem api_sign_deterministic_spec {N : Usize} (p : params.Params) (hp : PN p N
   rw [hr, bytes_block_N p hp sk pk_seed 2 pk_seed_post]
 
 @[step]
-theorem api_verify_spec {N : Usize} (p : params.Params) (hp : PN p N) (m sig ctx pk : Slice U8)
+theorem api_verify_spec {N : Usize} {vsp : params.ValidSecurityParam (params.SecurityParam N)} (p : params.Params) (hp : PN p N) (m sig ctx pk : Slice U8)
     (hpk : pk.length = 2 * N.val) (hm : Room m.length (msgSlack N.val + 257)) :
-    api.verify N p m sig ctx pk ⦃ b =>
+    api.verify vsp p m sig ctx pk ⦃ b =>
       b = Spec.slhVerify (paramsS p) (bytes m.val) (bytes sig.val) (bytes ctx.val) (bytes pk.val) ⦄ := by
   unfold api.verify
   exact slh_verify_spec p hp m sig ctx pk hpk hm

@@ -505,20 +505,22 @@ theorem slh_sign_long_ctx {N : Usize} (p : slhdsa.params.Params) (m ctx sk : Sli
   rw [Leak.cond_eq_ok]
   exact ⟨[], by simp [hc'], by rw [ite_eq_left_of_eq_true _ _ (eq_true hc')]; rfl⟩
 
-theorem api_sign {N : Usize} (p : slhdsa.params.Params) (hp : slhdsa.PN p N)
+theorem api_sign {N : Usize} {vsp : slhdsa.params.ValidSecurityParam (slhdsa.params.SecurityParam N)}
+    (p : slhdsa.params.Params) (hp : slhdsa.PN p N)
     (m ctx sk : Slice U8) (hsk : sk.length = 4 * N.val) (addrnd : Std.Array U8 N) (pk : Slice U8)
     (hpk : pk.val = sk.val.drop (2 * N.val))
     (hm : slhdsa.Room m.length (slhdsa.msgSlack N.val + 257)) (sig : alloc.vec.Vec U8) (t : Trace)
-    (h : (api.sign p m ctx sk addrnd).run = .ok (some sig, t)) :
+    (h : (api.sign vsp p m ctx sk addrnd).run = .ok (some sig, t)) :
     (Sim.sign N p pk m ctx sig.deref).run = .ok ((), t) := by
   unfold api.sign at h
   exact slh_sign p hp m ctx sk hsk addrnd pk hpk hm sig t h
 
-theorem api_sign_deterministic {N : Usize} (p : slhdsa.params.Params) (hp : slhdsa.PN p N)
+theorem api_sign_deterministic {N : Usize} {vsp : slhdsa.params.ValidSecurityParam (slhdsa.params.SecurityParam N)}
+    (p : slhdsa.params.Params) (hp : slhdsa.PN p N)
     (m ctx sk : Slice U8) (hsk : sk.length = 4 * N.val) (pk : Slice U8)
     (hpk : pk.val = sk.val.drop (2 * N.val))
     (hm : slhdsa.Room m.length (slhdsa.msgSlack N.val + 257)) (sig : alloc.vec.Vec U8) (t : Trace)
-    (h : (api.sign_deterministic N p m ctx sk).run = .ok (some sig, t)) :
+    (h : (api.sign_deterministic vsp p m ctx sk).run = .ok (some sig, t)) :
     (Sim.signDeterministic N p pk m ctx sig.deref).run = .ok ((), t) := by
   unfold api.sign_deterministic at h
   inv h => ps hps
@@ -531,11 +533,12 @@ theorem api_sign_deterministic {N : Usize} (p : slhdsa.params.Params) (hp : slhd
 
 /-- The early exit of the two `api` signers: the trace is the simulator's (whatever signature
 it is given), which depends on nothing but the context length. -/
-theorem api_long_ctx {N : Usize} (p : slhdsa.params.Params) (hp : slhdsa.PN p N)
+theorem api_long_ctx {N : Usize} {vsp : slhdsa.params.ValidSecurityParam (slhdsa.params.SecurityParam N)}
+    (p : slhdsa.params.Params) (hp : slhdsa.PN p N)
     (m ctx sk : Slice U8) (hsk : sk.length = 4 * N.val) (addrnd : Std.Array U8 N) (pk : Slice U8)
     (hlen : (skOf pk).length = sk.length) (s : Slice U8) (hc : 255 < ctx.length) :
-    (∀ t, (api.sign p m ctx sk addrnd).run = .ok (none, t) ↔ t = [.branch true]) ∧
-    (∃ t, (api.sign_deterministic N p m ctx sk).run = .ok (none, t) ∧
+    (∀ t, (api.sign vsp p m ctx sk addrnd).run = .ok (none, t) ↔ t = [.branch true]) ∧
+    (∃ t, (api.sign_deterministic vsp p m ctx sk).run = .ok (none, t) ∧
       (Sim.signDeterministic N p pk m ctx s).run = .ok ((), t)) := by
   have h1 := slh_sign_long_ctx p m ctx sk addrnd hc
   have hc' : Slice.len ctx > 255#usize := len_gt.mpr hc

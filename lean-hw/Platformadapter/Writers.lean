@@ -74,28 +74,28 @@ local macro "set_writers " lemmaId:ident coreId:ident secret:ident publicHeader:
       writer_proof $coreId $secret $publicHeader $plen $vlen)
 
 set_writers sha2_128s_writers params.Sha2_128s.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856ArrayU816
-  _root_.slhdsa.sets.sha2_128s.PKCS8_PREFIX _root_.slhdsa.sets.sha2_128s.SPKI_PREFIX 84#usize 50#usize
+  _root_.slhdsa.sets.sha2_128s.encoding.PKCS8_PREFIX _root_.slhdsa.sets.sha2_128s.encoding.SPKI_PREFIX 84#usize 50#usize
 set_writers sha2_128f_writers params.Sha2_128f.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088ArrayU816
-  _root_.slhdsa.sets.sha2_128f.PKCS8_PREFIX _root_.slhdsa.sets.sha2_128f.SPKI_PREFIX 84#usize 50#usize
+  _root_.slhdsa.sets.sha2_128f.encoding.PKCS8_PREFIX _root_.slhdsa.sets.sha2_128f.encoding.SPKI_PREFIX 84#usize 50#usize
 set_writers sha2_192s_writers params.Sha2_192s.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224ArrayU824
-  _root_.slhdsa.sets.sha2_192s.PKCS8_PREFIX _root_.slhdsa.sets.sha2_192s.SPKI_PREFIX 116#usize 66#usize
+  _root_.slhdsa.sets.sha2_192s.encoding.PKCS8_PREFIX _root_.slhdsa.sets.sha2_192s.encoding.SPKI_PREFIX 116#usize 66#usize
 set_writers sha2_192f_writers params.Sha2_192f.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664ArrayU824
-  _root_.slhdsa.sets.sha2_192f.PKCS8_PREFIX _root_.slhdsa.sets.sha2_192f.SPKI_PREFIX 116#usize 66#usize
+  _root_.slhdsa.sets.sha2_192f.encoding.PKCS8_PREFIX _root_.slhdsa.sets.sha2_192f.encoding.SPKI_PREFIX 116#usize 66#usize
 set_writers sha2_256s_writers params.Sha2_256s.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792ArrayU832
-  _root_.slhdsa.sets.sha2_256s.PKCS8_PREFIX _root_.slhdsa.sets.sha2_256s.SPKI_PREFIX 150#usize 82#usize
+  _root_.slhdsa.sets.sha2_256s.encoding.PKCS8_PREFIX _root_.slhdsa.sets.sha2_256s.encoding.SPKI_PREFIX 150#usize 82#usize
 set_writers sha2_256f_writers params.Sha2_256f.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856ArrayU832
-  _root_.slhdsa.sets.sha2_256f.PKCS8_PREFIX _root_.slhdsa.sets.sha2_256f.SPKI_PREFIX 150#usize 82#usize
+  _root_.slhdsa.sets.sha2_256f.encoding.PKCS8_PREFIX _root_.slhdsa.sets.sha2_256f.encoding.SPKI_PREFIX 150#usize 82#usize
 set_writers shake_128s_writers params.Shake128s.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU87856ArrayU816
-  _root_.slhdsa.sets.shake_128s.PKCS8_PREFIX _root_.slhdsa.sets.shake_128s.SPKI_PREFIX 84#usize 50#usize
+  _root_.slhdsa.sets.shake_128s.encoding.PKCS8_PREFIX _root_.slhdsa.sets.shake_128s.encoding.SPKI_PREFIX 84#usize 50#usize
 set_writers shake_128f_writers params.Shake128f.Insts.Slh_dsaParamsCoreArrayU864ArrayU832ArrayU817088ArrayU816
-  _root_.slhdsa.sets.shake_128f.PKCS8_PREFIX _root_.slhdsa.sets.shake_128f.SPKI_PREFIX 84#usize 50#usize
+  _root_.slhdsa.sets.shake_128f.encoding.PKCS8_PREFIX _root_.slhdsa.sets.shake_128f.encoding.SPKI_PREFIX 84#usize 50#usize
 set_writers shake_192s_writers params.Shake192s.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU816224ArrayU824
-  _root_.slhdsa.sets.shake_192s.PKCS8_PREFIX _root_.slhdsa.sets.shake_192s.SPKI_PREFIX 116#usize 66#usize
+  _root_.slhdsa.sets.shake_192s.encoding.PKCS8_PREFIX _root_.slhdsa.sets.shake_192s.encoding.SPKI_PREFIX 116#usize 66#usize
 set_writers shake_192f_writers params.Shake192f.Insts.Slh_dsaParamsCoreArrayU896ArrayU848ArrayU835664ArrayU824
-  _root_.slhdsa.sets.shake_192f.PKCS8_PREFIX _root_.slhdsa.sets.shake_192f.SPKI_PREFIX 116#usize 66#usize
+  _root_.slhdsa.sets.shake_192f.encoding.PKCS8_PREFIX _root_.slhdsa.sets.shake_192f.encoding.SPKI_PREFIX 116#usize 66#usize
 set_writers shake_256s_writers params.Shake256s.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU829792ArrayU832
-  _root_.slhdsa.sets.shake_256s.PKCS8_PREFIX _root_.slhdsa.sets.shake_256s.SPKI_PREFIX 150#usize 82#usize
+  _root_.slhdsa.sets.shake_256s.encoding.PKCS8_PREFIX _root_.slhdsa.sets.shake_256s.encoding.SPKI_PREFIX 150#usize 82#usize
 set_writers shake_256f_writers params.Shake256f.Insts.Slh_dsaParamsCoreArrayU8128ArrayU864ArrayU849856ArrayU832
-  _root_.slhdsa.sets.shake_256f.PKCS8_PREFIX _root_.slhdsa.sets.shake_256f.SPKI_PREFIX 150#usize 82#usize
+  _root_.slhdsa.sets.shake_256f.encoding.PKCS8_PREFIX _root_.slhdsa.sets.shake_256f.encoding.SPKI_PREFIX 150#usize 82#usize
 
 end slh_dsa.PlatformExports

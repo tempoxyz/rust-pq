@@ -213,7 +213,7 @@ macro_rules! test_all_twelve {
                 // 2. TopTreeCache::new matches keygen_with_cache identically
                 let cache2 = c::new(&sk).expect("well-formed key");
                 assert_eq!(cache, cache2);
-                let expected_nodes = (1usize << (PARAMS.hp + 1)) - 1;
+                let expected_nodes = (1usize << (PARAMS.hp() + 1)) - 1;
                 assert_eq!(cache.top_tree_nodes(), expected_nodes);
                 assert_eq!(cache.memory_bytes(), expected_nodes * N);
                 assert_eq!(cache.layer_d2_cached_trees(), 0);
@@ -251,7 +251,7 @@ macro_rules! test_all_twelve {
                 if $precompute_d2 {
                     let mut d2_cache = cache.clone();
                     assert!(c::precompute_layer_d2(&mut d2_cache, &sk));
-                    assert_eq!(d2_cache.layer_d2_cached_trees(), 1usize << PARAMS.hp);
+                    assert_eq!(d2_cache.layer_d2_cached_trees(), 1usize << PARAMS.hp());
                     for i in 0..3u8 {
                         let m = [i; 48];
                         let sig_ref = base::api::sign_deterministic(&m, b"d2-pre", &sk).unwrap();

@@ -67,10 +67,14 @@ fn top_prefix(block: usize, max_total: u128) -> usize {
     usize::try_from(top).expect("below usize::MAX") & !(block - 1)
 }
 
-/// Prefix lengths (multiples of `block`) from 0 up to the largest that fits.
+/// Prefix lengths (multiples of `block`) from 0 up to the largest that fits, so none
+/// overflows `usize` with a message appended on 32-bit targets.
 fn prefix_lengths(block: usize, max_total: u128) -> Vec<usize> {
     let top = top_prefix(block, max_total);
-    let mut v = vec![0, block, 1 << 20, (u32::MAX as usize) & !(block - 1)];
+    let mut v: Vec<usize> = [0, block, 1 << 20, (u32::MAX as usize) & !(block - 1)]
+        .into_iter()
+        .filter(|&pre| pre <= top)
+        .collect();
     v.extend([(top / 2) & !(block - 1), top - block, top]);
     v
 }

@@ -130,6 +130,7 @@ pub(crate) fn slh_sign_internal_with<F: HtOps<N>, const N: usize>(
 }
 
 /// Generic Algorithm 20, `slh_verify_internal`, for hash family `F`.
+/// Returns `false` unless `pk` is `2 * N` bytes and `N == p.n`.
 #[must_use]
 pub(crate) fn slh_verify_internal_with<F: HtOps<N>, const N: usize>(
     p: &Params,
@@ -138,7 +139,7 @@ pub(crate) fn slh_verify_internal_with<F: HtOps<N>, const N: usize>(
     pk: &[u8],
 ) -> bool {
     let sig_bytes = p.sig_bytes();
-    if sig.len() != sig_bytes {
+    if N != p.n || pk.len() != 2 * N || sig.len() != sig_bytes {
         return false;
     }
     let fors_end = N + p.fors_sig_bytes();
@@ -192,7 +193,7 @@ pub(crate) fn slh_verify_with<F: SlhInternalOps<N>, const N: usize>(
     ctx: &[u8],
     pk: &[u8],
 ) -> bool {
-    if ctx.len() > 255 || sig.len() != p.sig_bytes() {
+    if ctx.len() > 255 || N != p.n || pk.len() != 2 * N || sig.len() != p.sig_bytes() {
         return false;
     }
     #[cfg(feature = "simd")]
@@ -274,7 +275,7 @@ pub(crate) fn shake_verify_ctx<const N: usize>(
     pk: &[u8],
 ) -> bool {
     let sig_bytes = p.sig_bytes();
-    if sig.len() != sig_bytes {
+    if N != p.n || pk.len() != 2 * N || sig.len() != sig_bytes {
         return false;
     }
     let fors_end = N + p.fors_sig_bytes();

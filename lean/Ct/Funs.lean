@@ -121,7 +121,7 @@ def adapter.randomizer
   | some r => util.block N r 0#usize
 
 /-- [slhdsa::slh::with_context]:
-    Source: 'src/slh.rs', lines 157:0-164:1 -/
+    Source: 'src/slh.rs', lines 158:0-165:1 -/
 def slh.with_context
   (m : Slice Std.U8) (ctx : Slice Std.U8) : Result (alloc.vec.Vec Std.U8) := do
   let mp ← alloc.vec.Vec.push (alloc.vec.Vec.new Std.U8) 0#u8
@@ -430,7 +430,7 @@ def adapter.signing_key_from_checked_with
           else ok (false, sk, pk)
 
 /-- [slhdsa::slh::slh_verify_with]:
-    Source: 'src/slh.rs', lines 188:0-204:1 -/
+    Source: 'src/slh.rs', lines 189:0-205:1 -/
 def slh.slh_verify_with
   {F : Type _} {N : Std.Usize} (familySlhInternalOpsInst :
   family.SlhInternalOps F N) (p : params.Params) (m : Slice Std.U8)
@@ -441,14 +441,22 @@ def slh.slh_verify_with
   if i > 255#usize
   then ok false
   else
-    let i1 := Slice.len sig
-    let i2 ← params.Params.sig_bytes p
-    if i1 != i2
+    if N != p.n
     then ok false
     else
-      let mp ← slh.with_context m ctx
-      let s := alloc.vec.Vec.deref mp
-      familySlhInternalOpsInst.slh_verify_internal p s sig pk
+      let i1 := Slice.len pk
+      let i2 ← 2#usize * N
+      if i1 != i2
+      then ok false
+      else
+        let i3 := Slice.len sig
+        let i4 ← params.Params.sig_bytes p
+        if i3 != i4
+        then ok false
+        else
+          let mp ← slh.with_context m ctx
+          let s := alloc.vec.Vec.deref mp
+          familySlhInternalOpsInst.slh_verify_internal p s sig pk
 
 /-- [slhdsa::util::to_int]: loop body 0:
     Source: 'src/util.rs', lines 43:4-46:5
@@ -597,7 +605,7 @@ def address.Adrs.new : Result address.Adrs := do
 @[global_simps, irreducible] def address.FORS_TREE : Std.U32 := 3#u32
 
 /-- [slhdsa::slh::slh_verify_internal_with]:
-    Source: 'src/slh.rs', lines 134:0-150:1 -/
+    Source: 'src/slh.rs', lines 135:0-151:1 -/
 def slh.slh_verify_internal_with
   {F : Type _} {Clause0_Clause0_Seed : Type _} {N : Std.Usize} (familyHtOpsInst
   : family.HtOps F Clause0_Clause0_Seed N) (p : params.Params)
@@ -605,38 +613,48 @@ def slh.slh_verify_internal_with
   Result Bool
   := do
   let sig_bytes ← params.Params.sig_bytes p
-  let i := Slice.len sig
-  if i != sig_bytes
+  if N != p.n
   then ok false
   else
-    let i1 ← params.Params.fors_sig_bytes p
-    let fors_end ← N + i1
-    let pk_seed ← util.block N pk 0#usize
-    let pk_root ← util.block N pk 1#usize
-    let r ← util.block N sig 0#usize
-    let digest ← familyHtOpsInst.FamilyInst.h_msg p r pk_seed pk_root m
-    let s := alloc.vec.Vec.deref digest
-    let idx_tree ← slh.digest_tree p s
-    let s1 := alloc.vec.Vec.deref digest
-    let idx_leaf ← slh.digest_leaf p s1
-    let a ← address.Adrs.new
-    let a1 ← address.Adrs.with_tree a idx_tree
-    let a2 ← address.Adrs.with_type a1 address.FORS_TREE
-    let adrs ← address.Adrs.with_keypair a2 idx_leaf
-    let seed ← familyHtOpsInst.FamilyInst.seed_ctx pk_seed
-    let s2 ←
-      core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
-        Std.U8) sig { start := N, «end» := fors_end }
-    let i2 ← params.Params.md_bytes p
-    let s3 ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)
-        digest { start := 0#usize, «end» := i2 }
-    let pk_fors ←
-      familyHtOpsInst.FamilyInst.fors_pk_from_sig p s2 s3 seed adrs
-    let s4 ←
-      core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
-        Std.U8) sig { start := fors_end, «end» := sig_bytes }
-    familyHtOpsInst.ht_verify p pk_fors s4 seed idx_tree idx_leaf pk_root
+    let i := Slice.len pk
+    let i1 ← 2#usize * N
+    if i != i1
+    then ok false
+    else
+      let i2 := Slice.len sig
+      if i2 != sig_bytes
+      then ok false
+      else
+        let i3 ← params.Params.fors_sig_bytes p
+        let fors_end ← N + i3
+        let pk_seed ← util.block N pk 0#usize
+        let pk_root ← util.block N pk 1#usize
+        let r ← util.block N sig 0#usize
+        let digest ← familyHtOpsInst.FamilyInst.h_msg p r pk_seed pk_root m
+        let s := alloc.vec.Vec.deref digest
+        let idx_tree ← slh.digest_tree p s
+        let s1 := alloc.vec.Vec.deref digest
+        let idx_leaf ← slh.digest_leaf p s1
+        let a ← address.Adrs.new
+        let a1 ← address.Adrs.with_tree a idx_tree
+        let a2 ← address.Adrs.with_type a1 address.FORS_TREE
+        let adrs ← address.Adrs.with_keypair a2 idx_leaf
+        let seed ← familyHtOpsInst.FamilyInst.seed_ctx pk_seed
+        let s2 ←
+          core.slice.index.Slice.index
+            (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) sig
+            { start := N, «end» := fors_end }
+        let i4 ← params.Params.md_bytes p
+        let s3 ←
+          alloc.vec.Vec.index (core.slice.index.SliceIndexRangeUsizeSlice
+            Std.U8) digest { start := 0#usize, «end» := i4 }
+        let pk_fors ←
+          familyHtOpsInst.FamilyInst.fors_pk_from_sig p s2 s3 seed adrs
+        let s4 ←
+          core.slice.index.Slice.index
+            (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) sig
+            { start := fors_end, «end» := sig_bytes }
+        familyHtOpsInst.ht_verify p pk_fors s4 seed idx_tree idx_leaf pk_root
 
 /-- [slhdsa::address::{slhdsa::address::Adrs}::with_layer]:
     Source: 'src/address.rs', lines 49:4-51:5
@@ -4924,7 +4942,7 @@ def family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN (N : Std.Usize) : family.HtOps
 }
 
 /-- [slhdsa::slh::slh_verify_internal]:
-    Source: 'src/slh.rs', lines 234:0-236:1
+    Source: 'src/slh.rs', lines 235:0-237:1
     Visibility: public -/
 def slh.slh_verify_internal
   (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
@@ -4985,7 +5003,7 @@ def slh.slh_sign_internal_with
   alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig1 s5
 
 /-- [slhdsa::slh::slh_sign_internal]:
-    Source: 'src/slh.rs', lines 228:0-230:1
+    Source: 'src/slh.rs', lines 229:0-231:1
     Visibility: public -/
 def slh.slh_sign_internal
   {N : Std.Usize} (p : params.Params) (m : Slice Std.U8) (sk : Slice Std.U8)
@@ -5047,7 +5065,7 @@ def slh.slh_keygen_internal_with
   ok (sk4, pk2)
 
 /-- [slhdsa::slh::slh_keygen_internal]:
-    Source: 'src/slh.rs', lines 213:0-222:1
+    Source: 'src/slh.rs', lines 214:0-223:1
     Visibility: public -/
 def slh.slh_keygen_internal
   {N : Std.Usize} (p : params.Params) (sk_seed : Array Std.U8 N)
@@ -5082,7 +5100,7 @@ def family.Sha2.Insts.SlhdsaFamilySlhInternalOps (N : Std.Usize) :
 }
 
 /-- [slhdsa::slh::slh_verify]:
-    Source: 'src/slh.rs', lines 247:0-249:1
+    Source: 'src/slh.rs', lines 248:0-250:1
     Visibility: public -/
 def slh.slh_verify
   (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
@@ -5444,7 +5462,7 @@ def api.keygen
   slh.slh_keygen_internal p sk_seed sk_prf pk_seed sk pk
 
 /-- [slhdsa::slh::slh_sign_with]:
-    Source: 'src/slh.rs', lines 168:0-184:1 -/
+    Source: 'src/slh.rs', lines 169:0-185:1 -/
 def slh.slh_sign_with
   {F : Type _} {N : Std.Usize} (familySlhInternalOpsInst :
   family.SlhInternalOps F N) (p : params.Params) (m : Slice Std.U8)
@@ -5461,7 +5479,7 @@ def slh.slh_sign_with
     ok (some v)
 
 /-- [slhdsa::slh::slh_sign]:
-    Source: 'src/slh.rs', lines 241:0-243:1
+    Source: 'src/slh.rs', lines 242:0-244:1
     Visibility: public -/
 def slh.slh_sign
   {N : Std.Usize} (p : params.Params) (m : Slice Std.U8) (ctx : Slice Std.U8)

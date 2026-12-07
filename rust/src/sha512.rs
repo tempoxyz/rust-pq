@@ -180,7 +180,8 @@ pub fn digest(state: &[u64; 8]) -> [u8; 64] {
 ///
 /// # Panics
 ///
-/// Panics if internal block offset indexing exceeds `msg.len()` (unreachable).
+/// Panics if `pre + msg.len()` overflows `usize`, or if the message length in bits
+/// does not fit the padding's length field.
 #[cfg(not(feature = "simd"))]
 #[must_use]
 pub fn sha512_from(state: &[u64; 8], pre: usize, msg: &[u8]) -> [u8; 64] {
@@ -190,7 +191,7 @@ pub fn sha512_from(state: &[u64; 8], pre: usize, msg: &[u8]) -> [u8; 64] {
         st = compress(&st, msg, off);
         off += 128;
     }
-    let p = pad(msg.get(off..msg.len()).expect("off <= msg.len()"), pre + off);
+    let p = pad(msg.get(off..msg.len()).expect("off <= msg.len()"), pre.checked_add(off).expect("SHA-512 message length fits in usize"));
     let mut o: usize = 0;
     while o < p.len() {
         st = compress(&st, &p, o);
@@ -447,14 +448,15 @@ pub fn compress(state: &[u64; 8], data: &[u8], off: usize) -> [u64; 8] {
 ///
 /// # Panics
 ///
-/// Panics if internal block offset indexing exceeds `msg.len()` (unreachable).
+/// Panics if `pre + msg.len()` overflows `usize`, or if the message length in bits
+/// does not fit the padding's length field.
 #[cfg(feature = "simd")]
 #[must_use]
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
 pub fn sha512_from(state: &[u64; 8], pre: usize, msg: &[u8]) -> [u8; 64] {
     let mut st = *state;
     let (blocks, tail) = msg.as_chunks::<128>();
-    let padded_prefix = pre + blocks.len() * 128;
+    let padded_prefix = pre.checked_add(blocks.len() * 128).expect("SHA-512 message length fits in usize");
     crate::backend::sha512_compress_blocks(&mut st, blocks);
     let padding = pad(tail, padded_prefix);
     let (final_blocks, remainder) = padding.as_chunks::<128>();

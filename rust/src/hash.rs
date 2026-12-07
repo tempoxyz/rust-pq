@@ -437,13 +437,20 @@ fn h_msg_inner512<const N: usize>(r: &[u8; N], pk_seed: &[u8; N], pk_root: &[u8;
     }
 }
 
+/// Longest mask MGF1-SHA-256 may produce: `2^32 * hLen` bytes (RFC 8017 B.2.1).
+pub const MGF1_SHA256_MAX_LEN: u64 = 32 << 32;
+/// Longest mask MGF1-SHA-512 may produce: `2^32 * hLen` bytes (RFC 8017 B.2.1).
+pub const MGF1_SHA512_MAX_LEN: u64 = 64 << 32;
+
 /// MGF1 with SHA-256 (RFC 8017 Appendix B.2.1): the first `len` bytes of
 /// `SHA-256(seed ‖ 0) ‖ SHA-256(seed ‖ 1) ‖ …` with 4-byte counters.
 #[must_use]
 /// # Panics
 ///
-/// Panics if `len` requires more than `2^32` hash blocks (RFC 8017).
+/// Panics if `len` exceeds `2^32 * 32` bytes (RFC 8017 B.2.1 step 1, "mask too long"),
+/// before hashing anything.
 pub fn mgf1_sha256(seed: &[u8], len: usize) -> Vec<u8> {
+    assert!(len as u64 <= MGF1_SHA256_MAX_LEN, "MGF1-SHA-256: mask too long");
     let mut t: Vec<u8> = Vec::new();
     let mut c: u32 = 0;
     while t.len() < len {
@@ -452,7 +459,9 @@ pub fn mgf1_sha256(seed: &[u8], len: usize) -> Vec<u8> {
         buf.extend_from_slice(&c.to_be_bytes());
         let d = sha256(&buf);
         t.extend_from_slice(&d);
-        c = c.checked_add(1).expect("MGF1 output length is under 2^32 blocks");
+        // The length bound makes counter 2^32 - 1 the last block, so this wraps
+        // only when the loop is about to exit.
+        c = c.wrapping_add(1);
     }
     let mut out: Vec<u8> = Vec::new();
     out.extend_from_slice(t.get(0..len).expect("t.len() >= len"));
@@ -463,8 +472,10 @@ pub fn mgf1_sha256(seed: &[u8], len: usize) -> Vec<u8> {
 #[must_use]
 /// # Panics
 ///
-/// Panics if `len` requires more than `2^32` hash blocks (RFC 8017).
+/// Panics if `len` exceeds `2^32 * 64` bytes (RFC 8017 B.2.1 step 1, "mask too long"),
+/// before hashing anything.
 pub fn mgf1_sha512(seed: &[u8], len: usize) -> Vec<u8> {
+    assert!(len as u64 <= MGF1_SHA512_MAX_LEN, "MGF1-SHA-512: mask too long");
     let mut t: Vec<u8> = Vec::new();
     let mut c: u32 = 0;
     while t.len() < len {
@@ -473,7 +484,9 @@ pub fn mgf1_sha512(seed: &[u8], len: usize) -> Vec<u8> {
         buf.extend_from_slice(&c.to_be_bytes());
         let d = sha512::sha512(&buf);
         t.extend_from_slice(&d);
-        c = c.checked_add(1).expect("MGF1 output length is under 2^32 blocks");
+        // The length bound makes counter 2^32 - 1 the last block, so this wraps
+        // only when the loop is about to exit.
+        c = c.wrapping_add(1);
     }
     let mut out: Vec<u8> = Vec::new();
     out.extend_from_slice(t.get(0..len).expect("t.len() >= len"));

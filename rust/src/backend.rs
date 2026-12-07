@@ -15,6 +15,10 @@ use crate::shake::hash::Seed as ShakeSeed;
 pub(crate) fn sha256_compress(state: &[u32; 8], data: &[u8], off: usize) -> [u32; 8] {
     #[cfg(all(target_arch = "x86_64", target_feature = "sse2"))]
     {
+        #[cfg(feature = "fuzz-dispatch")]
+        if !crate::caps::allow(crate::caps::BackendCaps::X86_SCALAR_STREAM) {
+            return crate::sha256::compress_portable(state, data, off);
+        }
         assert!(off <= data.len() && data.len() - off >= 64, "the block runs past the end of the data");
         let block: &[u8; 64] = data[off..off + 64].try_into().unwrap();
         let mut out = *state;
@@ -36,11 +40,25 @@ pub(crate) fn sha256_compress(state: &[u32; 8], data: &[u8], off: usize) -> [u32
 pub(crate) fn sha256_compress_blocks(state: &mut [u32; 8], blocks: &[[u8; 64]]) {
     #[cfg(all(target_arch = "x86_64", target_feature = "sse2"))]
     {
+        #[cfg(feature = "fuzz-dispatch")]
+        if !crate::caps::allow(crate::caps::BackendCaps::X86_SCALAR_STREAM) {
+            for block in blocks {
+                *state = crate::sha256::compress_portable(state, block, 0);
+            }
+            return;
+        }
         let rest = crate::sha256::stream::prefix(state, blocks);
         crate::sha256::stream::remainder(state, rest);
     }
     #[cfg(all(target_arch = "aarch64", target_endian = "little"))]
     {
+        #[cfg(feature = "fuzz-dispatch")]
+        if !crate::caps::allow(crate::caps::BackendCaps::ARM_PLATFORM_SHA2) {
+            for block in blocks {
+                *state = sha256_compress(state, block, 0);
+            }
+            return;
+        }
         sha2_platform::block_api::compress256(state, blocks);
     }
     #[cfg(not(any(all(target_arch = "x86_64", target_feature = "sse2"), all(target_arch = "aarch64", target_endian = "little"))))]
@@ -56,10 +74,24 @@ pub(crate) fn sha256_compress_blocks(state: &mut [u32; 8], blocks: &[[u8; 64]]) 
 pub(crate) fn sha256_compress_final(state: &mut [u32; 8], blocks: &[[u8; 64]]) {
     #[cfg(all(target_arch = "x86_64", target_feature = "sse2"))]
     {
+        #[cfg(feature = "fuzz-dispatch")]
+        if !crate::caps::allow(crate::caps::BackendCaps::X86_SCALAR_STREAM) {
+            for block in blocks {
+                *state = crate::sha256::compress_portable(state, block, 0);
+            }
+            return;
+        }
         crate::sha256::stream::remainder(state, blocks);
     }
     #[cfg(all(target_arch = "aarch64", target_endian = "little"))]
     {
+        #[cfg(feature = "fuzz-dispatch")]
+        if !crate::caps::allow(crate::caps::BackendCaps::ARM_PLATFORM_SHA2) {
+            for block in blocks {
+                *state = sha256_compress(state, block, 0);
+            }
+            return;
+        }
         sha2_platform::block_api::compress256(state, blocks);
     }
     #[cfg(not(any(all(target_arch = "x86_64", target_feature = "sse2"), all(target_arch = "aarch64", target_endian = "little"))))]
@@ -75,6 +107,17 @@ pub(crate) fn sha256_compress_final(state: &mut [u32; 8], blocks: &[[u8; 64]]) {
 pub(crate) fn sha512_compress(state: &[u64; 8], data: &[u8], off: usize) -> [u64; 8] {
     #[cfg(any(all(target_arch = "x86_64", target_feature = "sse2"), all(target_arch = "aarch64", target_endian = "little", not(target_vendor = "apple"))))]
     {
+        #[cfg(all(feature = "fuzz-dispatch", target_arch = "x86_64"))]
+        if !crate::caps::allow(crate::caps::BackendCaps::X86_SCALAR_STREAM) {
+            return crate::sha512::compress_portable(state, data, off);
+        }
+        #[cfg(all(feature = "fuzz-dispatch", not(target_arch = "x86_64")))]
+        if !crate::caps::allow(crate::caps::BackendCaps::ARM_PLATFORM_SHA2) {
+            if let Some(out) = crate::sha512::hw::compress(state, data, off) {
+                return out;
+            }
+            return crate::sha512::compress_portable(state, data, off);
+        }
         assert!(off <= data.len() && data.len() - off >= 128, "the block runs past the end of the data");
         let block: &[u8; 128] = data[off..off + 128].try_into().unwrap();
         let mut out = *state;
@@ -99,11 +142,25 @@ pub(crate) fn sha512_compress(state: &[u64; 8], data: &[u8], off: usize) -> [u64
 pub(crate) fn sha512_compress_blocks(state: &mut [u64; 8], blocks: &[[u8; 128]]) {
     #[cfg(all(target_arch = "x86_64", target_feature = "sse2"))]
     {
+        #[cfg(feature = "fuzz-dispatch")]
+        if !crate::caps::allow(crate::caps::BackendCaps::X86_SCALAR_STREAM) {
+            for block in blocks {
+                *state = crate::sha512::compress_portable(state, block, 0);
+            }
+            return;
+        }
         let rest = crate::sha512::stream::prefix(state, blocks);
         crate::sha512::stream::remainder(state, rest);
     }
     #[cfg(all(target_arch = "aarch64", target_endian = "little"))]
     {
+        #[cfg(feature = "fuzz-dispatch")]
+        if !crate::caps::allow(crate::caps::BackendCaps::ARM_PLATFORM_SHA2) {
+            for block in blocks {
+                *state = sha512_compress(state, block, 0);
+            }
+            return;
+        }
         sha2_platform::block_api::compress512(state, blocks);
     }
     #[cfg(not(any(all(target_arch = "x86_64", target_feature = "sse2"), all(target_arch = "aarch64", target_endian = "little"))))]
@@ -119,10 +176,24 @@ pub(crate) fn sha512_compress_blocks(state: &mut [u64; 8], blocks: &[[u8; 128]])
 pub(crate) fn sha512_compress_final(state: &mut [u64; 8], blocks: &[[u8; 128]]) {
     #[cfg(all(target_arch = "x86_64", target_feature = "sse2"))]
     {
+        #[cfg(feature = "fuzz-dispatch")]
+        if !crate::caps::allow(crate::caps::BackendCaps::X86_SCALAR_STREAM) {
+            for block in blocks {
+                *state = crate::sha512::compress_portable(state, block, 0);
+            }
+            return;
+        }
         crate::sha512::stream::remainder(state, blocks);
     }
     #[cfg(all(target_arch = "aarch64", target_endian = "little"))]
     {
+        #[cfg(feature = "fuzz-dispatch")]
+        if !crate::caps::allow(crate::caps::BackendCaps::ARM_PLATFORM_SHA2) {
+            for block in blocks {
+                *state = sha512_compress(state, block, 0);
+            }
+            return;
+        }
         sha2_platform::block_api::compress512(state, blocks);
     }
     #[cfg(not(any(all(target_arch = "x86_64", target_feature = "sse2"), all(target_arch = "aarch64", target_endian = "little"))))]
@@ -328,6 +399,10 @@ pub(crate) fn shake_permute(state: &mut [u64; 25]) -> bool {
     }
     #[cfg(all(target_arch = "aarch64", target_endian = "little", not(target_vendor = "apple")))]
     {
+        #[cfg(feature = "fuzz-dispatch")]
+        if !crate::caps::allow(crate::caps::BackendCaps::ARM_ORIENTED_KECCAK) {
+            return false;
+        }
         crate::shake256::oriented::permute(state);
         return true;
     }
@@ -353,6 +428,10 @@ pub(crate) fn shake_absorb_blocks(lanes: &mut [u64; 25], blocks: &[u8]) -> bool 
     }
     #[cfg(all(target_arch = "aarch64", target_endian = "little", not(target_vendor = "apple")))]
     {
+        #[cfg(feature = "fuzz-dispatch")]
+        if !crate::caps::allow(crate::caps::BackendCaps::ARM_ORIENTED_KECCAK) {
+            return false;
+        }
         crate::shake256::oriented::blocks(lanes, blocks);
         return true;
     }

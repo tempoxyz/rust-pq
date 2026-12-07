@@ -8,12 +8,34 @@ mod avx2;
 mod avx512;
 cpufeatures::new!(has_avx512, "avx512f", "avx512bw");
 
+#[cfg(feature = "fuzz-dispatch")]
+#[inline]
+pub(crate) fn raw_has_avx512() -> bool {
+    has_avx512::get()
+}
+
 #[inline]
 pub(crate) fn avx512_available() -> bool {
+    #[cfg(feature = "fuzz-dispatch")]
+    if !crate::caps::allow(crate::caps::BackendCaps::X86_AVX512) {
+        return false;
+    }
     has_avx512::get()
 }
 cpufeatures::new!(has_avx2, "avx2");
 cpufeatures::new!(sha_ni, "sha", "ssse3", "sse4.1");
+
+#[cfg(feature = "fuzz-dispatch")]
+#[inline]
+pub(crate) fn raw_has_avx2() -> bool {
+    has_avx2::get()
+}
+
+#[cfg(feature = "fuzz-dispatch")]
+#[inline]
+pub(crate) fn raw_has_sha_ni() -> bool {
+    sha_ni::get()
+}
 
 pub fn chain_blocks<const N: usize>(
     state: &[u32; 8],
@@ -24,13 +46,26 @@ pub fn chain_blocks<const N: usize>(
     if N > 32 || start.len() < blocks.len() || end.len() < blocks.len() {
         return crate::hash::chain_blocks_portable::<N>(state, blocks, start, end);
     }
-    if matches!(N, 16 | 24 | 32) && blocks.len() >= 8 && has_avx512::get() {
+    #[cfg(feature = "fuzz-dispatch")]
+    let allow_avx512 = crate::caps::allow(crate::caps::BackendCaps::X86_AVX512);
+    #[cfg(not(feature = "fuzz-dispatch"))]
+    let allow_avx512 = true;
+    #[cfg(feature = "fuzz-dispatch")]
+    let allow_sha_ni = crate::caps::allow(crate::caps::BackendCaps::X86_SHA_NI);
+    #[cfg(not(feature = "fuzz-dispatch"))]
+    let allow_sha_ni = true;
+    #[cfg(feature = "fuzz-dispatch")]
+    let allow_avx2 = crate::caps::allow(crate::caps::BackendCaps::X86_AVX2);
+    #[cfg(not(feature = "fuzz-dispatch"))]
+    let allow_avx2 = true;
+
+    if matches!(N, 16 | 24 | 32) && blocks.len() >= 8 && allow_avx512 && has_avx512::get() {
         // SAFETY: CPUID and the OS register-state check enable AVX-512F/BW.
         unsafe { avx512::chains::<N>(state, blocks, start, end) }
-    } else if sha_ni::get() {
+    } else if allow_sha_ni && sha_ni::get() {
         // SAFETY: the CPU supports SHA-NI, SSSE3 and SSE4.1.
         unsafe { chains::<N>(state, blocks, start, end) }
-    } else if has_avx2::get() {
+    } else if allow_avx2 && has_avx2::get() {
         // SAFETY: the CPU and OS support AVX2.
         unsafe { avx2::chains::<N>(state, blocks, start, end) }
     } else {

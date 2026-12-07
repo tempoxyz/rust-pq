@@ -118,3 +118,13 @@ pub use prehash::PreHash;
 pub use sets::{sha2_128f, sha2_128s, sha2_192f, sha2_192s, sha2_256f, sha2_256s};
 
 pub use sets::{shake_128f, shake_128s, shake_192f, shake_192s, shake_256f, shake_256s};
+
+/// Runtime CPU capability bitmask and thread-local isolation masking for
+/// differential fuzzing (`effective = detected & mask`).
+#[cfg(feature = "fuzz-dispatch")]
+pub mod caps;
+
+/// Alias for [`caps`]: runtime CPU capability bitmask and thread-local
+/// isolation masking for differential fuzzing (`effective = detected & mask`).
+#[cfg(feature = "fuzz-dispatch")]
+pub use caps as fuzz_dispatch;

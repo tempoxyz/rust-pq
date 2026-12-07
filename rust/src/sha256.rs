@@ -301,14 +301,14 @@ pub(crate) mod hw {
         /// (`-C target-feature=+sha2`), and `std` is not needed.
         #[inline]
         pub fn available() -> bool {
+            #[cfg(feature = "fuzz-dispatch")]
+            if !crate::caps::allow(crate::caps::BackendCaps::ARM_NEON.union(crate::caps::BackendCaps::ARM_SHA2)) {
+                return false;
+            }
             #[cfg(any(target_os = "none", all(target_feature = "neon", target_feature = "sha2")))]
-            {
-                cfg!(all(target_feature = "neon", target_feature = "sha2"))
-            }
+            { cfg!(all(target_feature = "neon", target_feature = "sha2")) }
             #[cfg(not(any(target_os = "none", all(target_feature = "neon", target_feature = "sha2"))))]
-            {
-                std::arch::is_aarch64_feature_detected!("neon") && std::arch::is_aarch64_feature_detected!("sha2")
-            }
+            { std::arch::is_aarch64_feature_detected!("neon") && std::arch::is_aarch64_feature_detected!("sha2") }
         }
 
         // SAFETY, for every function below: the caller has established that

@@ -469,6 +469,8 @@ pub(crate) fn wots_endpoints_4<const N: usize, const L: usize>(
     msgs: &mut [[u8; L]; 4],
 ) {
     debug_assert!(available());
+    // store_n writes every endpoint through a raw pointer: each row must hold them all.
+    assert!(22 + (2 * N + LEN2) * N <= L);
     // SAFETY: caller verified arm::available().
     unsafe { wots_endpoints_4_active::<N, L>(state, sk_seed, adrs, first, msgs) };
 }
@@ -553,6 +555,8 @@ pub(crate) fn wots_endpoints_2<const N: usize, const L: usize>(
     msgs: &mut [[u8; L]; 2],
 ) {
     debug_assert!(available());
+    // store_n writes every endpoint through a raw pointer: each row must hold them all.
+    assert!(22 + (2 * N + LEN2) * N <= L);
     // SAFETY: caller verified arm::available().
     unsafe { wots_endpoints_2_active::<N, L>(state, sk_seed, adrs, first, msgs) };
 }
@@ -636,6 +640,8 @@ pub(crate) fn wots_endpoints_1<const N: usize>(
     msg: &mut [u8],
 ) {
     debug_assert!(available());
+    // store_n writes every endpoint through a raw pointer: the buffer must hold them all.
+    assert!(msg.len() >= 22 + (2 * N + LEN2) * N);
     // SAFETY: caller verified arm::available().
     unsafe { wots_endpoints_1_active::<N>(state, sk_seed, adrs, msg) };
 }
@@ -1278,6 +1284,9 @@ pub(crate) fn wots_recover<const N: usize>(
     buf: &mut [u8],
 ) {
     debug_assert!(available());
+    // store_n writes each recovered chain value through a raw pointer: the buffer must
+    // hold the address and every value.
+    assert!(digits.len() <= LEN_MAX && buf.len() >= 22 + digits.len() * N);
     // SAFETY: caller verified arm::available().
     unsafe { wots_recover_active::<N>(state, adrs, sig, digits, buf) };
 }

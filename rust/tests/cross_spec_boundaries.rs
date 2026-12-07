@@ -158,11 +158,11 @@ fn mgf1_sha2_seed_and_output_structure_boundaries() {
     }
 }
 
-/// SHAKE256 (rate = 136 B) across absorb rate boundaries and all three
-/// structural squeeze branches: zero/sub-rate (`blocks == 0`), exact rate
-/// multiples (`rem == 0`), and multi-block with remainder (`rem != 0`).
+/// SHAKE256 (rate = 136 B) across absorb rate boundaries (including the
+/// `>= 2 * RATE` multi-block path) and squeeze lengths spanning zero/sub-rate,
+/// exact rate multiples, and multi-block outputs with remainder.
 #[test]
-fn shake256_absorb_and_squeeze_structure_branches() {
+fn shake256_absorb_and_squeeze_rate_boundaries() {
     const RATE: usize = 136;
     let in_lens = [
         0,

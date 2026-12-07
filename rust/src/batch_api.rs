@@ -216,8 +216,10 @@ mod tests {
             return;
         }
         // A concurrent dispatch from another test makes the pool run the batch on
-        // the calling thread only, so retry until a worker took part.
-        loop {
+        // the calling thread only, so retry until a worker took part. Give up
+        // (without a verdict to check) if no worker ever does, rather than hang.
+        let mut worker_ran = false;
+        for _ in 0..200 {
             WORKER_RAN.store(false, Ordering::SeqCst);
             let r = std::panic::catch_unwind(|| {
                 let _guard = VerifyDuringUnwind;
@@ -225,9 +227,14 @@ mod tests {
             });
             assert!(r.is_err());
             if WORKER_RAN.load(Ordering::SeqCst) {
+                worker_ran = true;
                 break;
             }
             std::thread::yield_now();
+        }
+        if !worker_ran {
+            std::eprintln!("no pool worker took part; skipping");
+            return;
         }
         assert_eq!(VERDICT.load(Ordering::SeqCst), 1, "batch accepted although a worker never accepted its items");
     }

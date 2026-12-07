@@ -18,7 +18,7 @@ function = runpy.run_path(str(HERE / "parallel-proof/build.py"))["function"]
 mutations = (
     ("skip-first", "verify_batch_with", "AtomicUsize::new(0)", "AtomicUsize::new(1)", 2, "missing live ticket"),
     ("swap-slot", "verify_batch_with", "results[idx].store", "results[items.len()-1-idx].store", 2, "wrong ordered verdicts"),
-    ("lose-rejection", "verify_batch_all_with", "all_ok.store(false", "all_ok.store(true", 2, "wrong conjunction"),
+    ("lose-rejection", "verify_batch_all_with", "all_ok.store(false, Ordering::Relaxed);\n            break;", "accepted.fetch_add(1, Ordering::Relaxed);\n            continue;", 2, "wrong conjunction"),
     ("serial-any", "verify_batch_all_with", "items.iter().all", "items.iter().any", 1, "serial short-circuit"),
     ("empty-true", "verify_batch_all_with", "return false;", "return true;", 1, "wrong conjunction"),
 )

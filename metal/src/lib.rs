@@ -687,9 +687,11 @@ impl MetalSigner {
         let sk_prf = block::<N>(seeds, 1);
         let pk_seed = block::<N>(seeds, 2);
         let mut res = self.keygen_internal_batch_family::<N>(family, p, &[(sk_seed, sk_prf, pk_seed)])?;
-        let (sk_out, pk_out) = res.pop().unwrap();
+        let (mut sk_out, pk_out) = res.pop().unwrap();
         sk.copy_from_slice(&sk_out);
         pk.copy_from_slice(&pk_out);
+        // sk_out holds SK.seed and SK.prf: wipe it before it is freed.
+        zeroize::Zeroize::zeroize(&mut sk_out);
         Ok(())
     }
 
@@ -1500,8 +1502,12 @@ macro_rules! metal_set {
                 sk_prf: &[u8; N],
                 pk_seed: &[u8; N],
             ) -> Result<([u8; SK_BYTES], [u8; PK_BYTES]), MetalError> {
-                let (sk, pk) = gpu.$kg_int::<N>(&PARAMS, sk_seed, sk_prf, pk_seed)?;
-                Ok((sk.try_into().unwrap(), pk.try_into().unwrap()))
+                let (mut sk, pk) = gpu.$kg_int::<N>(&PARAMS, sk_seed, sk_prf, pk_seed)?;
+                let mut out = [0u8; SK_BYTES];
+                out.copy_from_slice(&sk);
+                // sk holds SK.seed and SK.prf: wipe it before it is freed.
+                zeroize::Zeroize::zeroize(&mut sk);
+                Ok((out, pk.try_into().unwrap()))
             }
 
             pub fn keygen(

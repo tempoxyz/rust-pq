@@ -1219,7 +1219,7 @@ def sha512.compress
   sha512.compress_portable state data off
 
 /-- [slhdsa::sha512::sha512_from]: loop body 0:
-    Source: 'src/sha512.rs', lines 189:4-192:5
+    Source: 'src/sha512.rs', lines 190:4-193:5
     Visibility: public -/
 @[rust_loop_body]
 def sha512.sha512_from_loop0.body
@@ -1235,7 +1235,7 @@ def sha512.sha512_from_loop0.body
   else ok (done (st, off))
 
 /-- [slhdsa::sha512::sha512_from]: loop 0:
-    Source: 'src/sha512.rs', lines 189:4-192:5
+    Source: 'src/sha512.rs', lines 190:4-193:5
     Visibility: public -/
 @[rust_loop]
 def sha512.sha512_from_loop0
@@ -1247,7 +1247,7 @@ def sha512.sha512_from_loop0
     (st, off)
 
 /-- [slhdsa::sha512::sha512_from]: loop body 1:
-    Source: 'src/sha512.rs', lines 195:4-198:5
+    Source: 'src/sha512.rs', lines 196:4-199:5
     Visibility: public -/
 @[rust_loop_body]
 def sha512.sha512_from_loop1.body
@@ -1265,7 +1265,7 @@ def sha512.sha512_from_loop1.body
   else ok (done st)
 
 /-- [slhdsa::sha512::sha512_from]: loop 1:
-    Source: 'src/sha512.rs', lines 195:4-198:5
+    Source: 'src/sha512.rs', lines 196:4-199:5
     Visibility: public -/
 @[rust_loop]
 def sha512.sha512_from_loop1
@@ -1277,7 +1277,7 @@ def sha512.sha512_from_loop1
     (st, o)
 
 /-- [slhdsa::sha512::sha512_from]:
-    Source: 'src/sha512.rs', lines 186:0-200:1
+    Source: 'src/sha512.rs', lines 187:0-201:1
     Visibility: public -/
 def sha512.sha512_from
   (state : Array Std.U64 8#usize) (pre : Std.Usize) (msg : Slice Std.U8) :
@@ -1289,19 +1289,27 @@ def sha512.sha512_from
     core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)
       msg { start := off, «end» := i }
   let s ← core.option.Option.expect o (toStr "off <= msg.len()")
-  let i1 ← pre + off
+  let o1 ← lift (Usize.checked_add pre off)
+  let i1 ←
+    core.option.Option.expect o1 (toStr "SHA-512 message length fits in usize")
   let p ← sha512.pad s i1
   let st1 ← sha512.sha512_from_loop1 st p 0#usize
   sha512.digest st1
 
 /-- [slhdsa::sha512::sha512]:
-    Source: 'src/sha512.rs', lines 203:0-205:1
+    Source: 'src/sha512.rs', lines 204:0-206:1
     Visibility: public -/
 def sha512.sha512 (msg : Slice Std.U8) : Result (Array Std.U8 64#usize) := do
   sha512.sha512_from sha512.H0 0#usize msg
 
+/-- [slhdsa::hash::MGF1_SHA512_MAX_LEN]
+    Source: 'src/hash.rs', lines 443:0-443:46
+    Visibility: public -/
+@[global_simps, irreducible]
+def hash.MGF1_SHA512_MAX_LEN : Result Std.U64 := 64#u64 <<< 32#i32
+
 /-- [slhdsa::hash::mgf1_sha512]: loop body 0:
-    Source: 'src/hash.rs', lines 470:4-477:5
+    Source: 'src/hash.rs', lines 481:4-490:5
     Visibility: public -/
 @[rust_loop_body]
 def hash.mgf1_sha512_loop.body
@@ -1323,15 +1331,12 @@ def hash.mgf1_sha512_loop.body
     let d ← sha512.sha512 s1
     let s2 ← lift (Array.to_slice d)
     let t1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 t s2
-    let o ← lift (U32.checked_add c 1#u32)
-    let c1 ←
-      core.option.Option.expect o (toStr
-        "MGF1 output length is under 2^32 blocks")
+    let c1 ← lift (core.num.U32.wrapping_add c 1#u32)
     ok (cont (t1, c1))
   else ok (done t)
 
 /-- [slhdsa::hash::mgf1_sha512]: loop 0:
-    Source: 'src/hash.rs', lines 470:4-477:5
+    Source: 'src/hash.rs', lines 481:4-490:5
     Visibility: public -/
 @[rust_loop]
 def hash.mgf1_sha512_loop
@@ -1344,10 +1349,13 @@ def hash.mgf1_sha512_loop
     (t, c)
 
 /-- [slhdsa::hash::mgf1_sha512]:
-    Source: 'src/hash.rs', lines 467:0-481:1
+    Source: 'src/hash.rs', lines 477:0-494:1
     Visibility: public -/
 def hash.mgf1_sha512
   (seed : Slice Std.U8) (len : Std.Usize) : Result (alloc.vec.Vec Std.U8) := do
+  let i ← lift (UScalar.cast .U64 len)
+  let i1 ← hash.MGF1_SHA512_MAX_LEN
+  massert (decide (i <= i1))
   let t ← hash.mgf1_sha512_loop seed len (alloc.vec.Vec.new Std.U8) 0#u32
   let s := alloc.vec.Vec.deref t
   let o ←
@@ -1737,7 +1745,7 @@ def sha256.compress
   sha256.compress_portable state data off
 
 /-- [slhdsa::sha256::sha256_from]: loop body 0:
-    Source: 'src/sha256.rs', lines 170:4-173:5
+    Source: 'src/sha256.rs', lines 171:4-174:5
     Visibility: public -/
 @[rust_loop_body]
 def sha256.sha256_from_loop0.body
@@ -1753,7 +1761,7 @@ def sha256.sha256_from_loop0.body
   else ok (done (st, off))
 
 /-- [slhdsa::sha256::sha256_from]: loop 0:
-    Source: 'src/sha256.rs', lines 170:4-173:5
+    Source: 'src/sha256.rs', lines 171:4-174:5
     Visibility: public -/
 @[rust_loop]
 def sha256.sha256_from_loop0
@@ -1765,7 +1773,7 @@ def sha256.sha256_from_loop0
     (st, off)
 
 /-- [slhdsa::sha256::sha256_from]: loop body 1:
-    Source: 'src/sha256.rs', lines 176:4-179:5
+    Source: 'src/sha256.rs', lines 177:4-180:5
     Visibility: public -/
 @[rust_loop_body]
 def sha256.sha256_from_loop1.body
@@ -1783,7 +1791,7 @@ def sha256.sha256_from_loop1.body
   else ok (done st)
 
 /-- [slhdsa::sha256::sha256_from]: loop 1:
-    Source: 'src/sha256.rs', lines 176:4-179:5
+    Source: 'src/sha256.rs', lines 177:4-180:5
     Visibility: public -/
 @[rust_loop]
 def sha256.sha256_from_loop1
@@ -1795,7 +1803,7 @@ def sha256.sha256_from_loop1
     (st, o)
 
 /-- [slhdsa::sha256::sha256_from]:
-    Source: 'src/sha256.rs', lines 167:0-181:1
+    Source: 'src/sha256.rs', lines 168:0-182:1
     Visibility: public -/
 def sha256.sha256_from
   (state : Array Std.U32 8#usize) (pre : Std.Usize) (msg : Slice Std.U8) :
@@ -1807,19 +1815,27 @@ def sha256.sha256_from
     core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)
       msg { start := off, «end» := i }
   let s ← core.option.Option.expect o (toStr "off <= msg.len()")
-  let i1 ← pre + off
+  let o1 ← lift (Usize.checked_add pre off)
+  let i1 ←
+    core.option.Option.expect o1 (toStr "SHA-256 message length fits in usize")
   let p ← sha256.pad s i1
   let st1 ← sha256.sha256_from_loop1 st p 0#usize
   sha256.digest st1
 
 /-- [slhdsa::sha256::sha256]:
-    Source: 'src/sha256.rs', lines 184:0-186:1
+    Source: 'src/sha256.rs', lines 185:0-187:1
     Visibility: public -/
 def sha256.sha256 (msg : Slice Std.U8) : Result (Array Std.U8 32#usize) := do
   sha256.sha256_from sha256.H0 0#usize msg
 
+/-- [slhdsa::hash::MGF1_SHA256_MAX_LEN]
+    Source: 'src/hash.rs', lines 441:0-441:46
+    Visibility: public -/
+@[global_simps, irreducible]
+def hash.MGF1_SHA256_MAX_LEN : Result Std.U64 := 32#u64 <<< 32#i32
+
 /-- [slhdsa::hash::mgf1_sha256]: loop body 0:
-    Source: 'src/hash.rs', lines 449:4-456:5
+    Source: 'src/hash.rs', lines 456:4-465:5
     Visibility: public -/
 @[rust_loop_body]
 def hash.mgf1_sha256_loop.body
@@ -1841,15 +1857,12 @@ def hash.mgf1_sha256_loop.body
     let d ← sha256.sha256 s1
     let s2 ← lift (Array.to_slice d)
     let t1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 t s2
-    let o ← lift (U32.checked_add c 1#u32)
-    let c1 ←
-      core.option.Option.expect o (toStr
-        "MGF1 output length is under 2^32 blocks")
+    let c1 ← lift (core.num.U32.wrapping_add c 1#u32)
     ok (cont (t1, c1))
   else ok (done t)
 
 /-- [slhdsa::hash::mgf1_sha256]: loop 0:
-    Source: 'src/hash.rs', lines 449:4-456:5
+    Source: 'src/hash.rs', lines 456:4-465:5
     Visibility: public -/
 @[rust_loop]
 def hash.mgf1_sha256_loop
@@ -1862,10 +1875,13 @@ def hash.mgf1_sha256_loop
     (t, c)
 
 /-- [slhdsa::hash::mgf1_sha256]:
-    Source: 'src/hash.rs', lines 446:0-460:1
+    Source: 'src/hash.rs', lines 452:0-469:1
     Visibility: public -/
 def hash.mgf1_sha256
   (seed : Slice Std.U8) (len : Std.Usize) : Result (alloc.vec.Vec Std.U8) := do
+  let i ← lift (UScalar.cast .U64 len)
+  let i1 ← hash.MGF1_SHA256_MAX_LEN
+  massert (decide (i <= i1))
   let t ← hash.mgf1_sha256_loop seed len (alloc.vec.Vec.new Std.U8) 0#u32
   let s := alloc.vec.Vec.deref t
   let o ←
@@ -2041,7 +2057,7 @@ def hash.h_msg_inner256
     sha256.sha256 s3
 
 /-- [slhdsa::hash::h_msg]:
-    Source: 'src/hash.rs', lines 487:0-500:1
+    Source: 'src/hash.rs', lines 500:0-513:1
     Visibility: public -/
 def hash.h_msg
   {N : Std.Usize} (p : params.Params) (r : Array Std.U8 N)
@@ -13789,7 +13805,7 @@ def sets.shake_256f.VerifyingKey.verify
   sets.shake_256f.api.verify m sig ctx self.bytes
 
 /-- [slhdsa::sha256::hmac_sha256]: loop body 0:
-    Source: 'src/sha256.rs', lines 198:4-203:5
+    Source: 'src/sha256.rs', lines 199:4-204:5
     Visibility: public -/
 @[rust_loop_body]
 def sha256.hmac_sha256_loop.body
@@ -13819,7 +13835,7 @@ def sha256.hmac_sha256_loop.body
   else ok (done (inner, outer))
 
 /-- [slhdsa::sha256::hmac_sha256]: loop 0:
-    Source: 'src/sha256.rs', lines 198:4-203:5
+    Source: 'src/sha256.rs', lines 199:4-204:5
     Visibility: public -/
 @[rust_loop]
 def sha256.hmac_sha256_loop
@@ -13833,7 +13849,7 @@ def sha256.hmac_sha256_loop
     (inner, outer, i)
 
 /-- [slhdsa::sha256::hmac_sha256]:
-    Source: 'src/sha256.rs', lines 194:0-208:1
+    Source: 'src/sha256.rs', lines 195:0-209:1
     Visibility: public -/
 def sha256.hmac_sha256
   (key : Slice Std.U8) (msg : Slice Std.U8) :
@@ -13851,7 +13867,7 @@ def sha256.hmac_sha256
   sha256.sha256 s2
 
 /-- [slhdsa::sha512::hmac_sha512]: loop body 0:
-    Source: 'src/sha512.rs', lines 217:4-222:5
+    Source: 'src/sha512.rs', lines 218:4-223:5
     Visibility: public -/
 @[rust_loop_body]
 def sha512.hmac_sha512_loop.body
@@ -13881,7 +13897,7 @@ def sha512.hmac_sha512_loop.body
   else ok (done (inner, outer))
 
 /-- [slhdsa::sha512::hmac_sha512]: loop 0:
-    Source: 'src/sha512.rs', lines 217:4-222:5
+    Source: 'src/sha512.rs', lines 218:4-223:5
     Visibility: public -/
 @[rust_loop]
 def sha512.hmac_sha512_loop
@@ -13895,7 +13911,7 @@ def sha512.hmac_sha512_loop
     (inner, outer, i)
 
 /-- [slhdsa::sha512::hmac_sha512]:
-    Source: 'src/sha512.rs', lines 213:0-227:1
+    Source: 'src/sha512.rs', lines 214:0-228:1
     Visibility: public -/
 def sha512.hmac_sha512
   (key : Slice Std.U8) (msg : Slice Std.U8) :

@@ -159,19 +159,11 @@ pub(crate) fn pk_from_sig<const N: usize>(
 mod tests {
     use super::*;
     use crate::address::FORS_TREE;
-    use crate::hash::{seed_ctx, thash_pair, thash_short};
+    use crate::backend::portable;
+    use crate::hash::seed_ctx;
+    use proptest::prelude::*;
 
-    fn ref_fors_node<const N: usize>(sk_seed: &[u8; N], i: u32, z: u32, seed: &Seed<N>, adrs: Adrs) -> [u8; N] {
-        if z == 0 {
-            let sk = thash_short(seed, &adrs.with_type(FORS_PRF).with_keypair(adrs.keypair).with_word3(i), sk_seed);
-            thash_short(seed, &adrs.with_word2(0).with_word3(i), &sk)
-        } else {
-            let l = ref_fors_node(sk_seed, 2 * i, z - 1, seed, adrs);
-            let r = ref_fors_node(sk_seed, 2 * i + 1, z - 1, seed, adrs);
-            thash_pair(seed, &adrs.with_word2(z).with_word3(i), &l, &r)
-        }
-    }
-
+    /// The Arm subtree reduction equals the portable `fors_node` at every height it serves.
     fn check<const N: usize>() {
         if !arm_wide::available() {
             return;
@@ -180,7 +172,7 @@ mod tests {
         let seed = seed_ctx(&core::array::from_fn(|i| (i * 11 + 7) as u8));
         let adrs = Adrs::new().with_layer(0).with_tree(0xabcdef0123456789).with_type(FORS_TREE).with_keypair(42);
         for z in 0..=4 {
-            assert_eq!(subtree(&sk, 5, z, &seed, adrs), ref_fors_node(&sk, 5, z, &seed, adrs));
+            assert_eq!(subtree(&sk, 5, z, &seed, adrs), portable(|| fors_node(&sk, 5, z, &seed, adrs)));
         }
     }
 
@@ -191,33 +183,26 @@ mod tests {
         check::<32>();
     }
 
-    /// Stamps one `#[test]` per SHA2 hash size (`N` = 16, 24, 32, used by the
-    /// 128-, 192- and 256-bit SHA2 sets) for each listed generic check, in a
-    /// module named after the check. Checks are skipped on CPUs without the
-    /// SHA-256 instructions, where the portable code runs instead.
+    /// Stamps one module per SHA-2 hash size (`N` = 16, 24, 32, used by the 128-, 192-
+    /// and 256-bit SHA-2 sets) for each listed generic check. A check returns early on a
+    /// CPU without the SHA-256 instructions, where the Arm path is not taken.
     macro_rules! test_hash_sizes {
         ($($check:ident),+ $(,)?) => {$(
             mod $check {
                 #[test]
                 fn n16() {
-                    super::run(super::$check::<16>)
+                    super::$check::<16>()
                 }
                 #[test]
                 fn n24() {
-                    super::run(super::$check::<24>)
+                    super::$check::<24>()
                 }
                 #[test]
                 fn n32() {
-                    super::run(super::$check::<32>)
+                    super::$check::<32>()
                 }
             }
         )+};
-    }
-
-    fn run(check: fn()) {
-        if arm_wide::available() {
-            check()
-        }
     }
 
     test_hash_sizes!(node_matches_portable_for_every_type);
@@ -233,32 +218,72 @@ mod tests {
     /// for every value of the type byte, every height of a small subtree and
     /// whatever the caller's word2 and word3.
     fn node_matches_portable_for_every_type<const N: usize>() {
+        if !arm_wide::available() {
+            return;
+        }
         let sk: [u8; N] = core::array::from_fn(|i| (i * 29 + 1) as u8);
         let seed = seed_ctx(&core::array::from_fn(|i| (i * 13 + 3) as u8));
         let base = Adrs::new().with_layer(5).with_tree(0x0102_0304_0506_0708);
-        for typ in 0..=0xff {
-            let adrs = base.with_type(typ).with_keypair(42);
+        let addresses = (0..=0xff)
+            .map(|typ| base.with_type(typ).with_keypair(42))
+            .chain([FORS_TREE, 0, 1, 7, 0xff].into_iter().flat_map(|typ| {
+                WORDS.map(|w| base.with_type(typ).with_keypair(42).with_word2(w).with_word3(w))
+            }));
+        for adrs in addresses {
             for z in 0..=3 {
                 for i in [0, 3] {
                     assert_eq!(
                         fors_node(&sk, i, z, &seed, adrs),
-                        ref_fors_node(&sk, i, z, &seed, adrs),
-                        "type = {typ}, z = {z}, i = {i}"
-                    );
-                }
-            }
-        }
-        for typ in [FORS_TREE, 0, 1, 7, 0xff] {
-            for w in WORDS {
-                let adrs = base.with_type(typ).with_keypair(42).with_word2(w).with_word3(w);
-                for z in 0..=3 {
-                    assert_eq!(
-                        fors_node(&sk, 3, z, &seed, adrs),
-                        ref_fors_node(&sk, 3, z, &seed, adrs),
-                        "type = {typ}, word = {w:#x}, z = {z}"
+                        portable(|| fors_node(&sk, i, z, &seed, adrs)),
+                        "{:?}, z = {z}, i = {i}", adrs.compress()
                     );
                 }
             }
         }
     }
+
+    /// The address fields in order: layer, tree, type, key pair, word2, word3.
+    type AdrsFields = (u32, u64, u32, u32, u32, u32);
+
+    fn to_adrs((layer, tree, typ, keypair, word2, word3): AdrsFields) -> Adrs {
+        Adrs::new()
+            .with_layer(layer)
+            .with_tree(tree)
+            .with_type(typ)
+            .with_keypair(keypair)
+            .with_word2(word2)
+            .with_word3(word3)
+    }
+
+    /// For one hash size: the Arm FORS node equals the portable code at any address,
+    /// seed, node index and subtree height.
+    macro_rules! proptest_hash_size {
+        ($($module:ident => $n:literal),+ $(,)?) => {$(
+            mod $module {
+                use super::*;
+
+                proptest! {
+                    #![proptest_config(ProptestConfig::with_cases(64))]
+                    #[test]
+                    fn fors_node_matches_portable(
+                        fields in any::<AdrsFields>(),
+                        pk_seed in any::<[u8; $n]>(),
+                        sk in any::<[u8; $n]>(),
+                        z in 0u32..=4,
+                        i in 0u32..1024,
+                    ) {
+                        prop_assume!(arm_wide::available());
+                        let adrs = to_adrs(fields);
+                        let seed = seed_ctx(&pk_seed);
+                        prop_assert_eq!(
+                            fors_node::<$n>(&sk, i, z, &seed, adrs),
+                            portable(|| fors_node::<$n>(&sk, i, z, &seed, adrs))
+                        );
+                    }
+                }
+            }
+        )+};
+    }
+
+    proptest_hash_size!(arb16 => 16, arb24 => 24, arb32 => 32);
 }

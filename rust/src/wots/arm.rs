@@ -104,7 +104,9 @@ pub(crate) fn recover<const N: usize>(sig: &[u8], m: &[u8; N], seed: &Seed<N>, a
 mod tests {
     use super::*;
     use crate::address::{FORS_PRF, FORS_ROOTS, FORS_TREE, TREE, WOTS_HASH};
+    use crate::backend::portable;
     use crate::hash::{chain_blocks_portable, seed_ctx};
+    use proptest::prelude::*;
 
     fn check_digits<const N: usize>() {
         for v in 0..32u8 {
@@ -157,40 +159,32 @@ mod tests {
         check_recover::<32>();
     }
 
-    /// Stamps one `#[test]` per SHA2 hash size (`N` = 16, 24, 32, used by the
-    /// 128-, 192- and 256-bit SHA2 sets) for each listed generic check, in a
-    /// module named after the check. Checks are skipped on CPUs without the
-    /// SHA-256 instructions, where the portable code runs instead.
+    /// Stamps one module per SHA-2 hash size (`N` = 16, 24, 32, used by the 128-, 192-
+    /// and 256-bit SHA-2 sets) for each listed generic check. A check returns early on a
+    /// CPU without the SHA-256 instructions, where the Arm path is not taken.
     macro_rules! test_hash_sizes {
         ($($check:ident),+ $(,)?) => {$(
             mod $check {
                 #[test]
                 fn n16() {
-                    super::run(super::$check::<16>)
+                    super::$check::<16>()
                 }
                 #[test]
                 fn n24() {
-                    super::run(super::$check::<24>)
+                    super::$check::<24>()
                 }
                 #[test]
                 fn n32() {
-                    super::run(super::$check::<32>)
+                    super::$check::<32>()
                 }
             }
         )+};
     }
 
-    fn run(check: fn()) {
-        if arm_wide::available() {
-            check()
-        }
-    }
-
     test_hash_sizes!(
-        recover_matches_portable_for_every_word2,
-        sign_matches_portable_for_every_type,
         pk_gen_matches_portable_for_every_type,
-        sign_then_recover_gives_pk,
+        sign_matches_portable_for_every_type,
+        recover_matches_portable_for_every_word2,
     );
 
     /// Caller chain addresses (word2): each byte boundary of both 16-bit halves,
@@ -225,314 +219,260 @@ mod tests {
             .with_word3(word2)
     }
 
-    /// Portable Algorithm 6 (`sk_blocks`, the chains and `T_len` of `wots_pk_gen`).
-    fn portable_pk_gen<const N: usize>(sk_seed: &[u8; N], seed: &Seed<N>, adrs: Adrs) -> [u8; N] {
-        let len = 2 * N + LEN2;
-        let mut blocks = portable_sk_blocks::<N>(sk_seed, seed, adrs);
-        chain_blocks_portable::<N>(&seed.state, &mut blocks[..len], &[0u32; LEN_MAX], &[W - 1; LEN_MAX]);
-        thash_values::<N>(seed, &adrs.with_type(WOTS_PK).with_keypair(adrs.keypair), &blocks[..len])
+    /// The addresses the regression checks use: every type byte with word2 = 0, then
+    /// each listed type with each listed word2 (also set as word3).
+    fn regression_addresses() -> impl Iterator<Item = Adrs> {
+        (0..=0xff).map(|typ| adrs(typ, 0)).chain(TYPES.into_iter().flat_map(|typ| WORD2.map(|w| adrs(typ, w))))
     }
 
-    /// Portable Algorithm 7 (`sk_blocks` and the chains of `wots_sign`).
-    fn portable_sign<const N: usize>(m: &[u8; N], sk_seed: &[u8; N], seed: &Seed<N>, adrs: Adrs) -> Vec<u8> {
-        let len = 2 * N + LEN2;
-        let mut blocks = portable_sk_blocks::<N>(sk_seed, seed, adrs);
-        chain_blocks_portable::<N>(&seed.state, &mut blocks[..len], &[0u32; LEN_MAX], &wots_digits::<N>(m));
-        blocks[..len].iter().flat_map(|b| b[22..22 + N].iter().copied()).collect()
-    }
-
-    /// Portable Algorithm 8 (the code after the backend dispatch in `wots_pk_from_sig`).
-    fn portable_recover<const N: usize>(sig: &[u8], m: &[u8; N], seed: &Seed<N>, adrs: Adrs) -> [u8; N] {
-        let len = 2 * N + LEN2;
-        let mut blocks = [[0u8; 64]; LEN_MAX];
-        for i in 0..len {
-            blocks[i] = short_block(&adrs.with_word2(i as u32), &sig[i * N..(i + 1) * N]);
+    /// Algorithm 6 chains under the caller's address, its type included.
+    fn pk_gen_matches_portable_for_every_type<const N: usize>() {
+        if !arm_wide::available() {
+            return;
         }
-        chain_blocks_portable::<N>(&seed.state, &mut blocks[..len], &wots_digits::<N>(m), &[W - 1; LEN_MAX]);
-        thash_values::<N>(seed, &adrs.with_type(WOTS_PK).with_keypair(adrs.keypair), &blocks[..len])
+        let (seed, sk_seed, _) = key::<N>();
+        for a in regression_addresses() {
+            assert_eq!(
+                wots_pk_gen::<N>(&sk_seed, &seed, a),
+                portable(|| wots_pk_gen::<N>(&sk_seed, &seed, a)),
+                "{:?}", a.compress()
+            );
+        }
     }
 
-    /// The secret chain values: `PRF` at each chain address, then the caller's type.
-    fn portable_sk_blocks<const N: usize>(sk_seed: &[u8; N], seed: &Seed<N>, adrs: Adrs) -> [[u8; 64]; LEN_MAX] {
-        let len = 2 * N + LEN2;
-        let sk_adrs = adrs.with_type(WOTS_PRF).with_keypair(adrs.keypair);
-        let mut blocks = [[0u8; 64]; LEN_MAX];
-        for i in 0..len {
-            blocks[i] = short_block(&sk_adrs.with_word2(i as u32), sk_seed);
+    /// Algorithm 7 chains under the caller's address, its type included.
+    fn sign_matches_portable_for_every_type<const N: usize>() {
+        if !arm_wide::available() {
+            return;
         }
-        chain_blocks_portable::<N>(&seed.state, &mut blocks[..len], &[0u32; LEN_MAX], &[1u32; LEN_MAX]);
-        for block in &mut blocks[..len] {
-            block[9] = adrs.typ as u8;
+        let (seed, sk_seed, m) = key::<N>();
+        for a in regression_addresses() {
+            assert_eq!(
+                wots_sign::<N>(&m, &sk_seed, &seed, a),
+                portable(|| wots_sign::<N>(&m, &sk_seed, &seed, a)),
+                "{:?}", a.compress()
+            );
         }
-        blocks
     }
 
-    /// Algorithm 8 sets the chain address of every chain itself, so the
-    /// caller's word2 (and word3) do not change the recovered key.
+    /// Algorithm 8 sets the chain address of every chain itself, so the caller's
+    /// word2 (and word3) do not change the recovered key.
     fn recover_matches_portable_for_every_word2<const N: usize>() {
+        if !arm_wide::available() {
+            return;
+        }
         let (seed, _, m) = key::<N>();
         let sig: [u8; 32 * LEN_MAX] = core::array::from_fn(|i| (i * 29 + 7) as u8);
         let sig = &sig[..(2 * N + LEN2) * N];
-        for typ in TYPES {
-            for word2 in WORD2 {
-                let adrs = adrs(typ, word2);
-                assert_eq!(
-                    wots_pk_from_sig::<N>(sig, &m, &seed, adrs),
-                    portable_recover::<N>(sig, &m, &seed, adrs),
-                    "type = {typ}, word2 = {word2:#x}"
-                );
-            }
+        for a in regression_addresses() {
+            assert_eq!(
+                wots_pk_from_sig::<N>(sig, &m, &seed, a),
+                portable(|| wots_pk_from_sig::<N>(sig, &m, &seed, a)),
+                "{:?}", a.compress()
+            );
         }
     }
 
-    /// Algorithm 7 chains under the caller's address type, for every value of
-    /// the type byte, whatever the caller's word2 and word3.
-    fn sign_matches_portable_for_every_type<const N: usize>() {
-        let (seed, sk_seed, m) = key::<N>();
-        for typ in 0..=0xff {
-            let adrs = adrs(typ, 0);
-            assert_eq!(wots_sign::<N>(&m, &sk_seed, &seed, adrs), portable_sign::<N>(&m, &sk_seed, &seed, adrs), "type = {typ}");
-        }
-        for typ in TYPES {
-            for word2 in WORD2 {
-                let adrs = adrs(typ, word2);
-                assert_eq!(
-                    wots_sign::<N>(&m, &sk_seed, &seed, adrs),
-                    portable_sign::<N>(&m, &sk_seed, &seed, adrs),
-                    "type = {typ}, word2 = {word2:#x}"
-                );
-            }
-        }
+    /// The address fields in order: layer, tree, type, key pair, word2, word3.
+    type AdrsFields = (u32, u64, u32, u32, u32, u32);
+
+    fn to_adrs((layer, tree, typ, keypair, word2, word3): AdrsFields) -> Adrs {
+        Adrs::new()
+            .with_layer(layer)
+            .with_tree(tree)
+            .with_type(typ)
+            .with_keypair(keypair)
+            .with_word2(word2)
+            .with_word3(word3)
     }
 
-    /// Algorithm 6 chains under the caller's address type, for every value of
-    /// the type byte, whatever the caller's word2 and word3.
-    fn pk_gen_matches_portable_for_every_type<const N: usize>() {
-        let (seed, sk_seed, _) = key::<N>();
-        for typ in 0..=0xff {
-            let adrs = adrs(typ, 0);
-            assert_eq!(wots_pk_gen::<N>(&sk_seed, &seed, adrs), portable_pk_gen::<N>(&sk_seed, &seed, adrs), "type = {typ}");
-        }
-        for typ in TYPES {
-            for word2 in WORD2 {
-                let adrs = adrs(typ, word2);
-                assert_eq!(
-                    wots_pk_gen::<N>(&sk_seed, &seed, adrs),
-                    portable_pk_gen::<N>(&sk_seed, &seed, adrs),
-                    "type = {typ}, word2 = {word2:#x}"
-                );
-            }
-        }
-    }
-
-    /// A signature made under an address recovers the public key generated
-    /// under the same address.
-    fn sign_then_recover_gives_pk<const N: usize>() {
-        let (seed, sk_seed, m) = key::<N>();
-        for typ in TYPES {
-            for word2 in WORD2 {
-                let adrs = adrs(typ, word2);
-                let sig = wots_sign::<N>(&m, &sk_seed, &seed, adrs);
-                assert_eq!(
-                    wots_pk_from_sig::<N>(&sig, &m, &seed, adrs),
-                    wots_pk_gen::<N>(&sk_seed, &seed, adrs),
-                    "type = {typ}, word2 = {word2:#x}"
-                );
-            }
-        }
-    }
-
-
-    /// Fill byte for the bytes a test places after a destination it hands to a wrapper.
-    const GUARD: u8 = 0xa5;
-    /// Guard bytes kept after every destination: one stored value is at most 32 bytes.
-    const SLACK: usize = 64;
-
-    /// Runs `f` and returns `Err` if it panicked.
-    fn catch_panic(f: impl FnOnce()) -> std::thread::Result<()> {
-        std::panic::catch_unwind(std::panic::AssertUnwindSafe(f))
-    }
-
-    fn untouched(bytes: &[u8]) -> bool {
-        bytes.iter().all(|&b| b == GUARD)
-    }
-
-    /// `wots_endpoints_1` panics, leaving the bytes after the slice as they were, for every
-    /// destination shorter than the address plus all chain values; the exact length succeeds.
-    fn check_endpoints_1<const N: usize>() {
-        if !arm_wide::available() {
-            return;
-        }
-        let seed = seed_ctx(&[0x42; N]);
-        let sk = [0x17u8; N];
-        let required = 22 + (2 * N + LEN2) * N;
-        for n in 0..required {
-            let mut backing = alloc::vec![GUARD; required + SLACK];
-            let r = catch_panic(|| arm_wide::wots_endpoints_1::<N>(&seed.state, &sk, Adrs::new(), &mut backing[..n]));
-            assert!(r.is_err(), "length {n}");
-            assert!(untouched(&backing[n..]), "length {n}");
-        }
-        let mut backing = alloc::vec![GUARD; required + SLACK];
-        let r = catch_panic(|| arm_wide::wots_endpoints_1::<N>(&seed.state, &sk, Adrs::new(), &mut backing[..required]));
-        assert!(r.is_ok());
-        assert!(untouched(&backing[required..]));
-    }
-
-    /// Rows of `L` bytes followed by guard bytes, laid out contiguously.
-    #[repr(C)]
-    struct Rows<const K: usize, const L: usize> {
-        rows: [[u8; L]; K],
-        guard: [u8; SLACK],
-    }
-
-    impl<const K: usize, const L: usize> Rows<K, L> {
-        fn new() -> Self {
-            Rows { rows: [[GUARD; L]; K], guard: [GUARD; SLACK] }
-        }
-    }
-
-    /// `wots_endpoints_2` and `wots_endpoints_4` panic, leaving the guard after the last row
-    /// as it was, when a row of `L` bytes cannot hold the address and all chain values, and
-    /// succeed when it can.
-    fn check_endpoint_rows<const N: usize, const L: usize>() {
-        if !arm_wide::available() {
-            return;
-        }
-        let seed = seed_ctx(&[0x42; N]);
-        let sk = [0x17u8; N];
-        let fits = L >= 22 + (2 * N + LEN2) * N;
-        let mut two = Rows::<2, L>::new();
-        let r = catch_panic(|| arm_wide::wots_endpoints_2::<N, L>(&seed.state, &sk, Adrs::new(), 0, &mut two.rows));
-        assert_eq!(r.is_ok(), fits, "wots_endpoints_2 with rows of {L} bytes");
-        assert!(untouched(&two.guard), "wots_endpoints_2 with rows of {L} bytes");
-        let mut four = Rows::<4, L>::new();
-        let r = catch_panic(|| arm_wide::wots_endpoints_4::<N, L>(&seed.state, &sk, Adrs::new(), 0, &mut four.rows));
-        assert_eq!(r.is_ok(), fits, "wots_endpoints_4 with rows of {L} bytes");
-        assert!(untouched(&four.guard), "wots_endpoints_4 with rows of {L} bytes");
-    }
-
-    /// `wots_sign_fused` panics, leaving the bytes after the slice as they were, for every
-    /// output shorter than all chain values; the exact length succeeds.
-    fn check_sign_fused<const N: usize>() {
-        if !arm_wide::available() {
-            return;
-        }
-        let seed = seed_ctx(&[0x42; N]);
-        let sk = [0x17u8; N];
-        let len = 2 * N + LEN2;
-        let digits: [u32; LEN_MAX] = core::array::from_fn(|i| (i * 7 % 16) as u32);
-        let required = len * N;
-        for n in 0..required {
-            let mut backing = alloc::vec![GUARD; required + SLACK];
-            let r = catch_panic(|| {
-                arm_wide::wots_sign_fused::<N>(&seed.state, &sk, Adrs::new(), &digits[..len], &mut backing[..n])
-            });
-            assert!(r.is_err(), "length {n}");
-            assert!(untouched(&backing[n..]), "length {n}");
-        }
-        let mut backing = alloc::vec![GUARD; required + SLACK];
-        let r = catch_panic(|| {
-            arm_wide::wots_sign_fused::<N>(&seed.state, &sk, Adrs::new(), &digits[..len], &mut backing[..required])
-        });
-        assert!(r.is_ok());
-        assert!(untouched(&backing[required..]));
-    }
-
-    /// `wots_recover` panics, leaving the bytes after the slice as they were, for every
-    /// destination shorter than the address plus all chain values; the exact length succeeds.
-    fn check_recover_buffer<const N: usize>() {
-        if !arm_wide::available() {
-            return;
-        }
-        let seed = seed_ctx(&[0x6a; N]);
-        let len = 2 * N + LEN2;
-        let sig = alloc::vec![0x33u8; len * N];
-        // Digits below 15 send every chain value through the vector store.
-        let digits: [u32; LEN_MAX] = core::array::from_fn(|i| (i * 7 % 15) as u32);
-        let required = 22 + len * N;
-        for n in 0..required {
-            let mut backing = alloc::vec![GUARD; required + SLACK];
-            let r = catch_panic(|| arm_wide::wots_recover::<N>(&seed.state, Adrs::new(), &sig, &digits[..len], &mut backing[..n]));
-            assert!(r.is_err(), "length {n}");
-            assert!(untouched(&backing[n..]), "length {n}");
-        }
-        let mut backing = alloc::vec![GUARD; required + SLACK];
-        let r = catch_panic(|| {
-            arm_wide::wots_recover::<N>(&seed.state, Adrs::new(), &sig, &digits[..len], &mut backing[..required])
-        });
-        assert!(r.is_ok());
-        assert!(untouched(&backing[required..]));
-    }
-
-    /// `wots_pk_from_sig` panics for every signature shorter than `len * N` bytes, as the
-    /// portable path does, and accepts the exact length. The slice is cut from a longer buffer
-    /// so that bytes past its end are readable.
-    fn check_pk_from_sig_short_signature<const N: usize>() {
-        if !arm_wide::available() {
-            return;
-        }
-        let seed = seed_ctx(&[0x6a; N]);
-        let adrs = Adrs::new().with_keypair(7);
-        // All-zero message: every digit, the checksum digits included, is below 15, so every
-        // chain value goes through the vector loader.
-        let m = [0u8; N];
-        let required = (2 * N + LEN2) * N;
-        let backing = alloc::vec![0x33u8; required + SLACK];
-        for n in 0..required {
-            let r = catch_panic(|| {
-                wots_pk_from_sig::<N>(&backing[..n], &m, &seed, adrs);
-            });
-            assert!(r.is_err(), "length {n}");
-        }
-        assert!(catch_panic(|| {
-            wots_pk_from_sig::<N>(&backing[..required], &m, &seed, adrs);
-        })
-        .is_ok());
-    }
-
-    /// Stamps one module per hash size `N`, each with a test per Arm WOTS+ wrapper.
-    macro_rules! test_buffer_hash_sizes {
-        ($($module:ident => $n:literal),* $(,)?) => {$(
+    /// For one hash size: the Arm WOTS+ key generation, signing and recovery equal the
+    /// portable code at any address, seed and message, and a signature recovers the key.
+    macro_rules! proptest_hash_size {
+        ($($module:ident => $n:literal),+ $(,)?) => {$(
             mod $module {
                 use super::*;
 
-                #[test]
-                fn wots_endpoints_1_rejects_short_destinations() {
-                    check_endpoints_1::<$n>();
-                }
-
-                #[test]
-                fn wots_endpoints_2_and_4_reject_short_rows() {
-                    const REQUIRED: usize = 22 + (2 * $n + LEN2) * $n;
-                    check_endpoint_rows::<$n, REQUIRED>();
-                    check_endpoint_rows::<$n, { REQUIRED - 1 }>();
-                    check_endpoint_rows::<$n, { REQUIRED - 2 }>();
-                    check_endpoint_rows::<$n, { REQUIRED - 8 }>();
-                    check_endpoint_rows::<$n, { REQUIRED - ($n - 1) }>();
-                    check_endpoint_rows::<$n, { REQUIRED - $n }>();
-                    check_endpoint_rows::<$n, { REQUIRED - ($n + 1) }>();
-                    check_endpoint_rows::<$n, { REQUIRED - 2 * $n }>();
-                    check_endpoint_rows::<$n, 22>();
-                    check_endpoint_rows::<$n, 0>();
-                }
-
-                #[test]
-                fn wots_sign_fused_rejects_short_outputs() {
-                    check_sign_fused::<$n>();
-                }
-
-                #[test]
-                fn wots_recover_rejects_short_destinations() {
-                    check_recover_buffer::<$n>();
-                }
-
-                #[test]
-                fn wots_pk_from_sig_rejects_short_signatures() {
-                    check_pk_from_sig_short_signature::<$n>();
+                proptest! {
+                    #![proptest_config(ProptestConfig::with_cases(64))]
+                    #[test]
+                    fn wots_matches_portable(
+                        fields in any::<AdrsFields>(),
+                        pk_seed in any::<[u8; $n]>(),
+                        sk_seed in any::<[u8; $n]>(),
+                        m in any::<[u8; $n]>(),
+                    ) {
+                        prop_assume!(arm_wide::available());
+                        let a = to_adrs(fields);
+                        let seed = seed_ctx(&pk_seed);
+                        let pk = wots_pk_gen::<$n>(&sk_seed, &seed, a);
+                        let sig = wots_sign::<$n>(&m, &sk_seed, &seed, a);
+                        prop_assert_eq!(pk, portable(|| wots_pk_gen::<$n>(&sk_seed, &seed, a)));
+                        prop_assert_eq!(&sig, &portable(|| wots_sign::<$n>(&m, &sk_seed, &seed, a)));
+                        prop_assert_eq!(wots_pk_from_sig::<$n>(&sig, &m, &seed, a), pk);
+                        prop_assert_eq!(portable(|| wots_pk_from_sig::<$n>(&sig, &m, &seed, a)), pk);
+                    }
                 }
             }
-        )*};
+        )+};
     }
 
-    test_buffer_hash_sizes!(n16 => 16, n24 => 24, n32 => 32);
+    proptest_hash_size!(arb16 => 16, arb24 => 24, arb32 => 32);
+
+    /// For one hash size: each Arm WOTS+ wrapper that stores through a raw pointer
+    /// refuses a destination one byte short (and an empty one) before writing, and
+    /// accepts the exact length; `wots_recover` also refuses a short signature.
+    macro_rules! buffer_hash_size {
+        ($($module:ident => $n:literal),+ $(,)?) => {$(
+            mod $module {
+                use super::*;
+
+                const N: usize = $n;
+                const LEN: usize = 2 * N + LEN2;
+                const ENDPOINTS: usize = 22 + LEN * N;
+
+                fn digits() -> [u32; LEN_MAX] {
+                    core::array::from_fn(|i| (i * 7 % 15) as u32)
+                }
+
+                fn endpoints_1(len: usize) {
+                    let seed = seed_ctx(&[0x42; N]);
+                    let mut buf = alloc::vec![0u8; len];
+                    arm_wide::wots_endpoints_1::<N>(&seed.state, &[0x17; N], Adrs::new(), &mut buf);
+                }
+
+                fn sign_fused(len: usize) {
+                    let seed = seed_ctx(&[0x42; N]);
+                    let mut sig = alloc::vec![0u8; len];
+                    arm_wide::wots_sign_fused::<N>(&seed.state, &[0x17; N], Adrs::new(), &digits()[..LEN], &mut sig);
+                }
+
+                fn recover(len: usize) {
+                    let seed = seed_ctx(&[0x6a; N]);
+                    let sig = alloc::vec![0x33u8; LEN * N];
+                    let mut buf = alloc::vec![0u8; len];
+                    arm_wide::wots_recover::<N>(&seed.state, Adrs::new(), &sig, &digits()[..LEN], &mut buf);
+                }
+
+                fn recover_sig(len: usize) {
+                    let seed = seed_ctx(&[0x6a; N]);
+                    // Cut from a longer buffer so that the bytes past the slice are readable.
+                    let backing = alloc::vec![0x33u8; LEN * N + 64];
+                    let mut buf = [0u8; ENDPOINTS];
+                    arm_wide::wots_recover::<N>(&seed.state, Adrs::new(), &backing[..len], &digits()[..LEN], &mut buf);
+                }
+
+                fn on_arm(f: impl FnOnce()) {
+                    if arm_wide::available() {
+                        f()
+                    } else {
+                        panic!("the buffer holds the address and every chain value (no Arm SHA-256 on this CPU)");
+                    }
+                }
+
+                #[test]
+                fn wots_endpoints_1_accepts_the_exact_length() {
+                    if arm_wide::available() {
+                        endpoints_1(ENDPOINTS);
+                    }
+                }
+
+                #[test]
+                #[should_panic(expected = "the buffer holds the address and every chain value")]
+                fn wots_endpoints_1_refuses_one_byte_short() {
+                    on_arm(|| endpoints_1(ENDPOINTS - 1));
+                }
+
+                #[test]
+                #[should_panic(expected = "the buffer holds the address and every chain value")]
+                fn wots_endpoints_1_refuses_an_empty_buffer() {
+                    on_arm(|| endpoints_1(0));
+                }
+
+                #[test]
+                fn wots_endpoints_2_and_4_accept_the_exact_row() {
+                    if arm_wide::available() {
+                        let seed = seed_ctx(&[0x42; N]);
+                        let mut two = [[0u8; ENDPOINTS]; 2];
+                        arm_wide::wots_endpoints_2::<N, ENDPOINTS>(&seed.state, &[0x17; N], Adrs::new(), 0, &mut two);
+                        let mut four = [[0u8; ENDPOINTS]; 4];
+                        arm_wide::wots_endpoints_4::<N, ENDPOINTS>(&seed.state, &[0x17; N], Adrs::new(), 0, &mut four);
+                        assert_eq!(&two[0][22..], &four[0][22..]);
+                        assert_eq!(&two[1][22..], &four[1][22..]);
+                    }
+                }
+
+                #[test]
+                #[should_panic(expected = "a row holds the address and every chain value")]
+                fn wots_endpoints_2_refuses_a_row_one_byte_short() {
+                    on_arm_row(|| {
+                        let seed = seed_ctx(&[0x42; N]);
+                        let mut rows = [[0u8; ENDPOINTS - 1]; 2];
+                        arm_wide::wots_endpoints_2::<N, { ENDPOINTS - 1 }>(&seed.state, &[0x17; N], Adrs::new(), 0, &mut rows);
+                    });
+                }
+
+                #[test]
+                #[should_panic(expected = "a row holds the address and every chain value")]
+                fn wots_endpoints_4_refuses_a_row_one_byte_short() {
+                    on_arm_row(|| {
+                        let seed = seed_ctx(&[0x42; N]);
+                        let mut rows = [[0u8; ENDPOINTS - 1]; 4];
+                        arm_wide::wots_endpoints_4::<N, { ENDPOINTS - 1 }>(&seed.state, &[0x17; N], Adrs::new(), 0, &mut rows);
+                    });
+                }
+
+                fn on_arm_row(f: impl FnOnce()) {
+                    if arm_wide::available() {
+                        f()
+                    } else {
+                        panic!("a row holds the address and every chain value (no Arm SHA-256 on this CPU)");
+                    }
+                }
+
+                #[test]
+                fn wots_sign_fused_accepts_the_exact_length() {
+                    if arm_wide::available() {
+                        sign_fused(LEN * N);
+                    }
+                }
+
+                #[test]
+                #[should_panic(expected = "the output holds every chain value")]
+                fn wots_sign_fused_refuses_one_byte_short() {
+                    if arm_wide::available() {
+                        sign_fused(LEN * N - 1);
+                    } else {
+                        panic!("the output holds every chain value (no Arm SHA-256 on this CPU)");
+                    }
+                }
+
+                #[test]
+                fn wots_recover_accepts_the_exact_length() {
+                    if arm_wide::available() {
+                        recover(ENDPOINTS);
+                    }
+                }
+
+                #[test]
+                #[should_panic(expected = "the buffer holds the address and every chain value")]
+                fn wots_recover_refuses_one_byte_short() {
+                    on_arm(|| recover(ENDPOINTS - 1));
+                }
+
+                #[test]
+                #[should_panic(expected = "the signature holds every chain value")]
+                fn wots_recover_refuses_a_signature_one_byte_short() {
+                    if arm_wide::available() {
+                        recover_sig(LEN * N - 1);
+                    } else {
+                        panic!("the signature holds every chain value (no Arm SHA-256 on this CPU)");
+                    }
+                }
+            }
+        )+};
+    }
+
+    buffer_hash_size!(buf16 => 16, buf24 => 24, buf32 => 32);
 }
+

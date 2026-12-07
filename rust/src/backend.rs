@@ -197,12 +197,49 @@ pub(crate) fn chain_blocks<const N: usize>(
     }
 }
 
+// Set by `portable` to route the WOTS+ and FORS dispatch to the portable code.
+#[cfg(test)]
+std::thread_local! {
+    static FORCE_PORTABLE: core::cell::Cell<bool> = const { core::cell::Cell::new(false) };
+}
+
+/// Runs `f` with every WOTS+ and FORS dispatch function below returning `None`, so
+/// `wots_pk_gen`, `wots_sign`, `wots_pk_from_sig`, `fors_node` and `fors_pk_from_sig`
+/// run their portable bodies. Tests use it to make the crate's own portable code the
+/// oracle for a backend. Only the Arm backend tests use it so far.
+#[cfg(all(test, feature = "simd", target_arch = "aarch64", target_endian = "little"))]
+pub(crate) fn portable<R>(f: impl FnOnce() -> R) -> R {
+    struct Reset;
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            FORCE_PORTABLE.with(|c| c.set(false));
+        }
+    }
+    FORCE_PORTABLE.with(|c| c.set(true));
+    let _reset = Reset;
+    f()
+}
+
+#[cfg(test)]
+fn force_portable() -> bool {
+    FORCE_PORTABLE.with(core::cell::Cell::get)
+}
+
+#[cfg(not(test))]
+#[inline(always)]
+const fn force_portable() -> bool {
+    false
+}
+
 #[inline]
 pub(crate) fn sha2_wots_pk_gen<const N: usize>(
     sk_seed: &[u8; N],
     seed: &Sha2Seed<N>,
     adrs: Adrs,
 ) -> Option<[u8; N]> {
+    if force_portable() {
+        return None;
+    }
     #[cfg(all(target_arch = "aarch64", target_endian = "little"))]
     if matches!(N, 16 | 24 | 32) && crate::sha256::arm_wide::available() {
         return Some(crate::wots::arm::pk_gen(sk_seed, seed, adrs));
@@ -218,6 +255,9 @@ pub(crate) fn sha2_wots_sign<const N: usize>(
     seed: &Sha2Seed<N>,
     adrs: Adrs,
 ) -> Option<Vec<u8>> {
+    if force_portable() {
+        return None;
+    }
     #[cfg(all(target_arch = "aarch64", target_endian = "little"))]
     if matches!(N, 16 | 24 | 32) && crate::sha256::arm_wide::available() {
         return Some(crate::wots::arm::sign(m, sk_seed, seed, adrs));
@@ -233,6 +273,9 @@ pub(crate) fn sha2_wots_recover_arm<const N: usize>(
     seed: &Sha2Seed<N>,
     adrs: Adrs,
 ) -> Option<[u8; N]> {
+    if force_portable() {
+        return None;
+    }
     #[cfg(all(target_arch = "aarch64", target_endian = "little"))]
     if matches!(N, 16 | 24 | 32) && crate::sha256::arm_wide::available() {
         return Some(crate::wots::arm::recover(sig, m, seed, adrs));
@@ -248,6 +291,9 @@ pub(crate) fn sha2_wots_recover_x86<const N: usize>(
     sig: &[u8],
     digits: &[u32],
 ) -> Option<[u8; N]> {
+    if force_portable() {
+        return None;
+    }
     #[cfg(all(target_arch = "x86_64", target_feature = "sse2"))]
     if matches!(N, 16 | 24 | 32) && crate::sha256::x86::avx512_available() {
         return Some(crate::wots::wide::recover(seed, adrs, sig, digits));
@@ -284,6 +330,9 @@ pub(crate) fn sha2_fors_batch<const N: usize>(
     seed: &Sha2Seed<N>,
     adrs: Adrs,
 ) -> Option<[u8; N]> {
+    if force_portable() {
+        return None;
+    }
     #[cfg(all(target_arch = "x86_64", target_feature = "sse2"))]
     if z >= 3 && matches!(N, 16 | 24 | 32) && crate::sha256::x86::avx512_available() {
         return Some(crate::fors::wide::subtree(sk_seed, i, z, seed, adrs));
@@ -304,6 +353,9 @@ pub(crate) fn sha2_fors_pk_from_sig<const N: usize>(
     seed: &Sha2Seed<N>,
     adrs: Adrs,
 ) -> Option<[u8; N]> {
+    if force_portable() {
+        return None;
+    }
     #[cfg(all(target_arch = "aarch64", target_endian = "little"))]
     if matches!(N, 16 | 24 | 32) && crate::sha256::arm_wide::available() {
         return Some(crate::fors::arm::pk_from_sig(p, sig, md, seed, adrs));

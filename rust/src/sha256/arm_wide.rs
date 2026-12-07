@@ -9,7 +9,7 @@
 //! inside each block so LLVM never hoists all 16 `K` vectors and spills active
 //! schedule registers.
 use super::hw::arm::{self, V};
-use crate::address::{Adrs, FORS_PRF, FORS_TREE, WOTS_HASH, WOTS_PRF};
+use crate::address::{Adrs, FORS_PRF, WOTS_HASH, WOTS_PRF};
 use crate::params::{LEN2, LEN_MAX};
 use core::arch::aarch64::*;
 
@@ -460,7 +460,8 @@ fn run_wots2_15steps<const N: usize>(
 }
 
 /// Fused WOTS+ PRF + 15 chain steps for 4 consecutive keys (`first..first+4`),
-/// writing all `len` endpoints of key `k` into `msgs[k][22 + c * N ..]`.
+/// writing all `len` endpoints of key `k` into `msgs[k][22 + c * N ..]`. A row size `L`
+/// too small for the address and every chain value does not compile.
 pub(crate) fn wots_endpoints_4<const N: usize, const L: usize>(
     state: &[u32; 8],
     sk_seed: &[u8; N],
@@ -470,8 +471,10 @@ pub(crate) fn wots_endpoints_4<const N: usize, const L: usize>(
 ) {
     debug_assert!(available());
     // store_n writes every endpoint through a raw pointer: each row must hold them all.
-    assert!(22 + (2 * N + LEN2) * N <= L);
-    // SAFETY: caller verified arm::available().
+    // Not a const assertion: `xmss::arm` picks `L` by a run-time branch on `N`, so every
+    // `(N, L)` pair is instantiated, including those the branch never takes.
+    assert!(22 + (2 * N + LEN2) * N <= L, "a row holds the address and every chain value");
+    // SAFETY: caller verified arm::available(); the row size bounds every store_n.
     unsafe { wots_endpoints_4_active::<N, L>(state, sk_seed, adrs, first, msgs) };
 }
 
@@ -556,8 +559,10 @@ pub(crate) fn wots_endpoints_2<const N: usize, const L: usize>(
 ) {
     debug_assert!(available());
     // store_n writes every endpoint through a raw pointer: each row must hold them all.
-    assert!(22 + (2 * N + LEN2) * N <= L);
-    // SAFETY: caller verified arm::available().
+    // Not a const assertion: `xmss::arm` picks `L` by a run-time branch on `N`, so every
+    // `(N, L)` pair is instantiated, including those the branch never takes.
+    assert!(22 + (2 * N + LEN2) * N <= L, "a row holds the address and every chain value");
+    // SAFETY: caller verified arm::available(); the row size bounds every store_n.
     unsafe { wots_endpoints_2_active::<N, L>(state, sk_seed, adrs, first, msgs) };
 }
 
@@ -633,6 +638,10 @@ fn wots_endpoints_2_active<const N: usize, const L: usize>(
 
 /// Fused WOTS+ PRF + 15 chain steps for 1 key, writing all `len` endpoints
 /// directly into `msg[22 + c * N ..]`.
+///
+/// # Panics
+///
+/// If `msg` is shorter than `22 + (2 * N + LEN2) * N` bytes.
 pub(crate) fn wots_endpoints_1<const N: usize>(
     state: &[u32; 8],
     sk_seed: &[u8; N],
@@ -641,8 +650,8 @@ pub(crate) fn wots_endpoints_1<const N: usize>(
 ) {
     debug_assert!(available());
     // store_n writes every endpoint through a raw pointer: the buffer must hold them all.
-    assert!(msg.len() >= 22 + (2 * N + LEN2) * N);
-    // SAFETY: caller verified arm::available().
+    assert!(msg.len() >= 22 + (2 * N + LEN2) * N, "the buffer holds the address and every chain value");
+    // SAFETY: caller verified arm::available(); the assertion bounds every store_n.
     unsafe { wots_endpoints_1_active::<N>(state, sk_seed, adrs, msg) };
 }
 
@@ -1276,6 +1285,11 @@ fn sort_descending(weights: &[u32], order: &mut [u8; LEN_MAX]) -> usize {
 
 /// Sorted dynamic lane-refill 4-lane WOTS+ verification recovery.
 /// Writes all `len` recovered endpoints directly into `buf[22 + c * N ..]`.
+///
+/// # Panics
+///
+/// If `digits` has more than `LEN_MAX` entries, `buf` is shorter than
+/// `22 + digits.len() * N` bytes or `sig` is shorter than `digits.len() * N` bytes.
 pub(crate) fn wots_recover<const N: usize>(
     state: &[u32; 8],
     adrs: Adrs,
@@ -1286,8 +1300,10 @@ pub(crate) fn wots_recover<const N: usize>(
     debug_assert!(available());
     // store_n writes each recovered chain value through a raw pointer: the buffer must
     // hold the address and every value.
-    assert!(digits.len() <= LEN_MAX && buf.len() >= 22 + digits.len() * N);
-    // SAFETY: caller verified arm::available().
+    assert!(digits.len() <= LEN_MAX, "a WOTS+ key has at most LEN_MAX chains");
+    assert!(buf.len() >= 22 + digits.len() * N, "the buffer holds the address and every chain value");
+    assert!(sig.len() >= digits.len() * N, "the signature holds every chain value");
+    // SAFETY: caller verified arm::available(); the assertions bound every store_n and load_n.
     unsafe { wots_recover_active::<N>(state, adrs, sig, digits, buf) };
 }
 
@@ -1453,6 +1469,11 @@ fn wots_recover_active<const N: usize>(
 
 /// Fused + sorted dynamic lane-refill 4-lane WOTS+ signing.
 /// Runs PRF + `digits[c]` chain steps for all `len` chains directly into `sig`.
+///
+/// # Panics
+///
+/// If `digits` has more than `LEN_MAX` entries or `sig` is shorter than
+/// `digits.len() * N` bytes.
 pub(crate) fn wots_sign_fused<const N: usize>(
     state: &[u32; 8],
     sk_seed: &[u8; N],
@@ -1463,7 +1484,8 @@ pub(crate) fn wots_sign_fused<const N: usize>(
     debug_assert!(available());
     // store_n writes N bytes per chain through a raw pointer, so the output must hold
     // every chain value.
-    assert!(digits.len() <= LEN_MAX && sig.len() >= digits.len() * N);
+    assert!(digits.len() <= LEN_MAX, "a WOTS+ key has at most LEN_MAX chains");
+    assert!(sig.len() >= digits.len() * N, "the output holds every chain value");
     // SAFETY: caller verified arm::available(); the assertion bounds every store_n.
     unsafe { wots_sign_fused_active::<N>(state, sk_seed, adrs, digits, sig) };
 }

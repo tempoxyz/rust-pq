@@ -105,7 +105,7 @@ fn check_{name}() {{
     assert_eq!(md, &bytes[..p.md_bytes()]);
     let indices = {slh}::observed_indices(p, &bytes);
     assert_eq!((tree, leaf), indices);
-    let ours = slhdsa::util::base_2b(&bytes[..p.md_bytes()], p.a, p.k as usize);
+    let ours = slhdsa::util::base_2b(&bytes[..p.md_bytes()], p.a(), p.k() as usize);
     assert_eq!(ours.len(), digits.len());
     for i in 0..ours.len() {{
         assert_eq!(ours[i], u32::from(digits[i]));

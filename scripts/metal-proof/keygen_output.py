@@ -33,7 +33,7 @@ def host(lib, compact, body):
     if compact(body(lib,"fn keygen_family<")) != compact(wrapper):
         raise ValueError("changed keygen singleton seed or result copy")
     block = body((Path(__file__).resolve().parents[2]/"rust/src/util.rs").read_text(), "fn block<")
-    if compact(block) != compact("let mut out=[0u8;N];out.copy_from_slice(&s[i*N..i*N+N]);out"):
+    if compact(block) != compact('let lo=i*N;let mut out=[0u8;N];out.copy_from_slice(s.get(lo..lo+N).expect("block index is in bounds"));out'):
         raise ValueError("changed keygen seed block indexing")
     for prefix, family in (("","Sha2"),("shake_","Shake")):
         single = f"let mut res=self.{prefix}keygen_internal_batch::<N>(p,&[(*sk_seed,*sk_prf,*pk_seed)])?;Ok(res.pop().unwrap())"

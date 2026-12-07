@@ -186,7 +186,7 @@ def public_signing(lib):
             let mut out=[0u8;N];shake256(&input,&mut out);out""",
         "fnshake_h_msg<": """let mut input=Vec::with_capacity(3*N+msg.len());input.extend_from_slice(r);
             input.extend_from_slice(pk_seed);input.extend_from_slice(pk_root);input.extend_from_slice(msg);
-            let mut out=vec![0u8;p.m];shake256(&input,&mut out);out""",
+            let mut out=vec![0u8;p.m()];shake256(&input,&mut out);out""",
         "fnbuild_key_material<": """let seed=seed_ctx::<N>(pk_seed);let mut sk_words=[0u32;8];
             for i in 0..(N/4){sk_words[i]=u32::from_be_bytes([sk_seed[4*i],sk_seed[4*i+1],
             sk_seed[4*i+2],sk_seed[4*i+3],]);}KeyMaterial{sk_seed:sk_words,state256:seed.state,
@@ -245,28 +245,28 @@ def check_descriptors(pre, signing):
             raise ValueError("descriptor or parameter mismatch: " + fragment[:75])
 
     n = "total_trees" if signing else "count"
-    hp = "hp," if signing else "hp:p.hp,"
+    hp = "hp," if signing else "hp:p.hp(),"
     one(
         f"let xmss_params=XmssParams{{num_trees:{n} as u32,{hp}leaves_per_tree:leaves_per_tree as u32,wots_len:wots_len as u32,}};"
     )
     if not signing:
-        one("let leaves_per_tree=1usize<<p.hp;")
+        one("let leaves_per_tree=1usize<<p.hp();")
         one("let total_leaves=count*leaves_per_tree;let wots_len=p.len();")
         return
     one("""let pipes=self.pipelines::<N>(family)?;let sig_bytes=p.sig_bytes();
         let fors_sig_bytes=p.fors_sig_bytes();let xmss_sig_bytes=p.xmss_sig_bytes();
-        let wots_len=p.len();let d=p.d as usize;let hp=p.hp;let leaves_per_tree=1usize<<hp;""")
+        let wots_len=p.len();let d=p.d() as usize;let hp=p.hp();let leaves_per_tree=1usize<<hp;""")
     one("let total_trees=num_sigs*d;let total_xmss_leaves=total_trees*leaves_per_tree;")
-    one("let s1=if p.a<=8{p.a}else{7};let s2=p.a-s1;let subtrees_per_tree=1u32<<s2;")
+    one("let s1=if p.a()<=8{p.a()}else{7};let s2=p.a()-s1;let subtrees_per_tree=1u32<<s2;")
     one(
-        "let fors_params=ForsParams{num_sigs:num_sigs as u32,k:p.k,a:p.a,s1,s2,subtrees_per_tree,};"
+        "let fors_params=ForsParams{num_sigs:num_sigs as u32,k:p.k(),a:p.a(),s1,s2,subtrees_per_tree,};"
     )
     one(
-        "let wots_sign_params=WotsSignParams{num_layers:total_trees as u32,d:p.d,wots_len:wots_len as u32,};"
+        "let wots_sign_params=WotsSignParams{num_layers:total_trees as u32,d:p.d(),wots_len:wots_len as u32,};"
     )
     req = body(pre, "for(sig_idx,req)inrequests.iter().enumerate()")
     constructor = compact("""let idx_tree=digest_tree(p,&digest);let idx_leaf=digest_leaf(p,&digest);
-        let md=&digest[0..p.md_bytes()];let fors_idx_vec=base_2b(md,p.a,p.k as usize);
+        let md=&digest[0..p.md_bytes()];let fors_idx_vec=base_2b(md,p.a(),p.k() as usize);
         let sig_byte_off=(sig_idx*sig_bytes) as u32;
         let mut fjob=ForsJobDesc{idx_tree,key_idx,idx_leaf,sig_byte_off,_pad:0,indices:[0u32;36],};
         for(i,&idx)in fors_idx_vec.iter().enumerate(){fjob.indices[i]=idx;}
@@ -292,8 +292,8 @@ def allocations(init, signing):
             "chain_tips": "total_xmss_leaves*wots_len*N",
             "xmss_leaves": "total_xmss_leaves*N",
             "xmss_roots": "total_trees*N",
-            "fors_sub_roots": "num_sigs*(p.kasusize)*(subtrees_per_treeasusize)*N",
-            "fors_roots": "num_sigs*(p.kasusize)*N",
+            "fors_sub_roots": "num_sigs*(p.k()asusize)*(subtrees_per_treeasusize)*N",
+            "fors_roots": "num_sigs*(p.k()asusize)*N",
             "pk_fors": "num_sigs*N",
             "out_sigs": "num_sigs*sig_bytes",
         }
@@ -360,12 +360,12 @@ def geometry_sources(lib, params, sets):
     for formula, value in {
         "len": "2*self.n+LEN2",
         "xmss_sig_bytes": "(self.len()+self.hpasusize)*self.n",
-        "fors_sig_bytes": "(self.k*(1+self.a))asusize*self.n",
-        "sig_bytes": "self.n+self.fors_sig_bytes()+self.dasusize*self.xmss_sig_bytes()",
-        "md_bytes": "((self.k*self.a+7)/8)asusize",
+        "fors_sig_bytes": "(self.kasusize)*(self.aasusize+1)*self.n",
+        "sig_bytes": "self.n+self.fors_sig_bytes()+(self.dasusize)*self.xmss_sig_bytes()",
+        "md_bytes": "(self.kasusize*self.aasusize).div_ceil(8)",
         "tree_bits": "self.h-self.hp",
-        "tree_bytes": "((self.h-self.hp+7)/8)asusize",
-        "leaf_bytes": "((self.hp+7)/8)asusize",
+        "tree_bytes": "((self.h-self.hp)asusize).div_ceil(8)",
+        "leaf_bytes": "(self.hpasusize).div_ceil(8)",
     }.items():
         if body(params, f"fn{formula}(&self)") != value:
             raise ValueError(f"production parameter calculation {formula} changed")
@@ -378,7 +378,7 @@ def geometry_sources(lib, params, sets):
             raise ValueError(f"{name}: production geometry differs from trace")
     for proc, expected in {
         "digest_tree": "letlo=p.md_bytes();to_int(&digest[lo..lo+p.tree_bytes()])&(u64::MAX>>(64-p.tree_bits()))",
-        "digest_leaf": "letlo=p.md_bytes()+p.tree_bytes();(to_int(&digest[lo..lo+p.leaf_bytes()])&((1u64<<p.hp)-1))asu32",
+        "digest_leaf": "letlo=p.md_bytes()+p.tree_bytes();(to_int(&digest[lo..lo+p.leaf_bytes()])&((1u64<<p.hp())-1))asu32",
     }.items():
         if body(compact(lib), f"fn{proc}(") != expected:
             raise ValueError(f"{proc}: index prefix or mask changed")
@@ -472,7 +472,7 @@ def host_access(lib, signing, shake):
             init,
             "lettd_slice=trees_buf.as_mut_slice_of::<XmssTreeDesc>(count);"
             "for(i,td)intd_slice.iter_mut().enumerate(){*td=XmssTreeDesc{tree:0,key_idx:iasu32,"
-            "layer:p.d-1,target_leaf:u32::MAX,auth_byte_off:0,};}",
+            "layer:p.d()-1,target_leaf:u32::MAX,auth_byte_off:0,};}",
             [""],
         )
         suffix = "lanes" if shake else "words"

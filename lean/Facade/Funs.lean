@@ -46,7 +46,7 @@ def pkcs8.error.Error.Insts.CoreConvertFromError : core.convert.From
 }
 
 /-- Trait implementation: [slhdsa::params::{impl slhdsa::params::sealed::Sealed for slhdsa::params::SecurityParam<16usize>}]
-    Source: '/home/ubuntu/rust-pq/rust/src/params.rs', lines 47:0-47:41
+    Source: '../rust/src/params.rs', lines 47:0-47:41
     Name pattern: [slhdsa::params::sealed::Sealed<slhdsa::params::SecurityParam<16>>] -/
 @[reducible, rust_trait_impl
   "slhdsa::params::sealed::Sealed<slhdsa::params::SecurityParam<16>>"]
@@ -55,7 +55,7 @@ def slhdsa.params.SecurityParam16.Insts.SlhdsaParamsSealedSealed :
 }
 
 /-- Trait implementation: [slhdsa::params::{impl slhdsa::params::sealed::Sealed for slhdsa::params::SecurityParam<24usize>}]
-    Source: '/home/ubuntu/rust-pq/rust/src/params.rs', lines 48:0-48:41
+    Source: '../rust/src/params.rs', lines 48:0-48:41
     Name pattern: [slhdsa::params::sealed::Sealed<slhdsa::params::SecurityParam<24>>] -/
 @[reducible, rust_trait_impl
   "slhdsa::params::sealed::Sealed<slhdsa::params::SecurityParam<24>>"]
@@ -64,7 +64,7 @@ def slhdsa.params.SecurityParam24.Insts.SlhdsaParamsSealedSealed :
 }
 
 /-- Trait implementation: [slhdsa::params::{impl slhdsa::params::sealed::Sealed for slhdsa::params::SecurityParam<32usize>}]
-    Source: '/home/ubuntu/rust-pq/rust/src/params.rs', lines 49:0-49:41
+    Source: '../rust/src/params.rs', lines 49:0-49:41
     Name pattern: [slhdsa::params::sealed::Sealed<slhdsa::params::SecurityParam<32>>] -/
 @[reducible, rust_trait_impl
   "slhdsa::params::sealed::Sealed<slhdsa::params::SecurityParam<32>>"]
@@ -73,7 +73,7 @@ def slhdsa.params.SecurityParam32.Insts.SlhdsaParamsSealedSealed :
 }
 
 /-- Trait implementation: [slhdsa::params::{impl slhdsa::params::ValidSecurityParam for slhdsa::params::SecurityParam<16usize>}]
-    Source: '/home/ubuntu/rust-pq/rust/src/params.rs', lines 50:0-50:45
+    Source: '../rust/src/params.rs', lines 50:0-50:45
     Name pattern: [slhdsa::params::ValidSecurityParam<slhdsa::params::SecurityParam<16>>] -/
 @[reducible, rust_trait_impl
   "slhdsa::params::ValidSecurityParam<slhdsa::params::SecurityParam<16>>"]
@@ -84,7 +84,7 @@ def slhdsa.params.SecurityParam16.Insts.SlhdsaParamsValidSecurityParam :
 }
 
 /-- Trait implementation: [slhdsa::params::{impl slhdsa::params::ValidSecurityParam for slhdsa::params::SecurityParam<24usize>}]
-    Source: '/home/ubuntu/rust-pq/rust/src/params.rs', lines 51:0-51:45
+    Source: '../rust/src/params.rs', lines 51:0-51:45
     Name pattern: [slhdsa::params::ValidSecurityParam<slhdsa::params::SecurityParam<24>>] -/
 @[reducible, rust_trait_impl
   "slhdsa::params::ValidSecurityParam<slhdsa::params::SecurityParam<24>>"]
@@ -95,7 +95,7 @@ def slhdsa.params.SecurityParam24.Insts.SlhdsaParamsValidSecurityParam :
 }
 
 /-- Trait implementation: [slhdsa::params::{impl slhdsa::params::ValidSecurityParam for slhdsa::params::SecurityParam<32usize>}]
-    Source: '/home/ubuntu/rust-pq/rust/src/params.rs', lines 52:0-52:45
+    Source: '../rust/src/params.rs', lines 52:0-52:45
     Name pattern: [slhdsa::params::ValidSecurityParam<slhdsa::params::SecurityParam<32>>] -/
 @[reducible, rust_trait_impl
   "slhdsa::params::ValidSecurityParam<slhdsa::params::SecurityParam<32>>"]

@@ -407,9 +407,11 @@ verify_set!(shake_256f_tests, "shake-256f", shake_256f, shake_256f, shake_keygen
 
 #[test]
 fn rejects_nonstandard_geometry_before_dispatch() {
-    let mut p = slhdsa::params::SHA2_128F;
-    p.k += 1;
     let gpu = shared_gpu();
-    assert!(gpu.keygen_internal_batch::<16>(&p, &[]).is_err());
-    assert!(gpu.shake_sign_internal_batch::<16>(&p, &[]).is_err());
+    assert!(gpu
+        .keygen_internal_batch::<16>(&slhdsa::params::SHA2_192F, &[])
+        .is_err());
+    assert!(gpu
+        .shake_sign_internal_batch::<16>(&slhdsa::params::SHA2_256F, &[])
+        .is_err());
 }

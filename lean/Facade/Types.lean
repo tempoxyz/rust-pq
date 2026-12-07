@@ -204,14 +204,14 @@ structure rand_core.CryptoRng (Self : Type _) (Self_Clause1_Clause0_Error :
 def signature.error.Error := Unit
 
 /-- Trait declaration: [slhdsa::params::sealed::Sealed]
-    Source: '/home/ubuntu/rust-pq/rust/src/params.rs', lines 32:4-32:20
+    Source: '../rust/src/params.rs', lines 32:4-32:20
     Name pattern: [slhdsa::params::sealed::Sealed]
     Visibility: public -/
 @[rust_trait "slhdsa::params::sealed::Sealed"]
 structure slhdsa.params.sealed.Sealed (Self : Type _) where
 
 /-- Trait declaration: [slhdsa::params::ValidSecurityParam]
-    Source: '/home/ubuntu/rust-pq/rust/src/params.rs', lines 45:0-45:44
+    Source: '../rust/src/params.rs', lines 45:0-45:44
     Name pattern: [slhdsa::params::ValidSecurityParam]
     Visibility: public -/
 @[rust_trait "slhdsa::params::ValidSecurityParam"

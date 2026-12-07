@@ -23,7 +23,8 @@ def main():
     )
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
-        shake256 = (SRC / "shake256.rs").read_text()
+        shake256_full = (SRC / "shake256.rs").read_text()
+        shake256 = shake256_full[shake256_full.index("const RATE:"):]
         # Broadcast the portable FIPS permutation lane by lane. Production
         # packing, lane selection, sponge code, and signature assembly run as written.
         shim = """
@@ -41,7 +42,7 @@ pub mod parallel {
     }
 }
 """
-        root = "extern crate alloc;\nmod ctutils { pub trait CtEq { fn ct_eq(&self, other: &Self) -> Choice; } pub struct Choice(bool); impl Choice { pub fn to_bool(self) -> bool { self.0 } } impl CtEq for [u8] { fn ct_eq(&self, other: &Self) -> Choice { Choice(self == other) } } }\n"
+        root = "extern crate alloc;\nmod backend { use alloc::vec::Vec; use crate::{address::Adrs, params::Params}; pub fn shake_permute(_: &mut [u64; 25]) -> bool { false } pub fn shake_has_block_kernel() -> bool { false } pub fn shake_absorb_blocks(_: &mut [u64; 25], _: &[u8]) -> bool { false } pub fn shake_fors_node<const N: usize>(_: &[u8; N], _: u32, _: u32, _: &[u8; N], _: Adrs) -> Option<[u8; N]> { None } pub fn shake_fors_sign<const N: usize>(_: &Params, _: &[u32], _: &[u8; N], _: &[u8; N], _: Adrs) -> Option<Vec<u8>> { None } pub fn shake_fors_pk_from_sig<const N: usize>(_: &Params, _: &[u32], _: &[u8], _: &[u8; N], _: Adrs) -> Option<[u8; N]> { None } pub fn shake_wots_pk_gen<const N: usize>(_: &[u8; N], _: &[u8; N], _: Adrs) -> Option<[u8; N]> { None } pub fn shake_wots_sign<const N: usize>(_: &[u8; N], _: &[u8; N], _: Adrs, _: &[u32]) -> Option<Vec<u8>> { None } pub fn shake_wots_pk_from_sig<const N: usize>(_: &[u8], _: &[u8; N], _: Adrs, _: &[u32]) -> Option<[u8; N]> { None } }\nmod ctutils { pub trait CtEq { fn ct_eq(&self, other: &Self) -> Choice; } pub struct Choice(bool); impl Choice { pub fn to_bool(self) -> bool { self.0 } } impl CtEq for [u8] { fn ct_eq(&self, other: &Self) -> Choice { Choice(self == other) } } }\n"
         for name in ("address", "params"):
             root += module(name, SRC / (name + ".rs"))
         (folder / "util.rs").write_text((SRC / "util.rs").read_text().replace("ctutils::CtEq", "crate::ctutils::CtEq"))
@@ -50,6 +51,7 @@ pub mod parallel {
             root += module(name, SRC / "shake" / (name + ".rs"))
         xmss_src = (SRC / "xmss.rs").read_text()
         xmss_src = xmss_src.replace("use crate::family::{Family, Sha2, XmssNode};", "use crate::family::{Family, Shake as Sha2, XmssNode};")
+        xmss_src = xmss_src[: xmss_src.index('#[cfg(all(feature = "simd", target_arch = "x86_64"')]
         (folder / "xmss.rs").write_text(xmss_src)
         family_shim = """
 pub mod family {
@@ -62,6 +64,7 @@ pub mod family {
         fn wots_pk_gen(sk_seed: &[u8; N], seed: &Self::Seed, adrs: Adrs) -> [u8; N];
         fn wots_sign(m: &[u8; N], sk_seed: &[u8; N], seed: &Self::Seed, adrs: Adrs) -> Vec<u8>;
         fn wots_pk_from_sig(sig: &[u8], m: &[u8; N], seed: &Self::Seed, adrs: Adrs) -> [u8; N];
+        fn xmss_node_simd(_sk_seed: &[u8; N], _i: u32, _z: u32, _seed: &Self::Seed, _adrs: Adrs) -> Option<[u8; N]> { None }
     }
     pub trait XmssNode<const N: usize>: Family<N> {
         fn xmss_node(sk_seed: &[u8; N], i: u32, z: u32, seed: &Self::Seed, adrs: Adrs) -> [u8; N];
@@ -123,6 +126,8 @@ pub mod family {
                 [
                     "rustc",
                     "--edition=2021",
+                    "--cfg",
+                    'feature="simd"',
                     "-Awarnings",
                     "-O",
                     "-C",

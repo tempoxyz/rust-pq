@@ -26,6 +26,12 @@ trap 'rm -rf "$scratch"' EXIT
 "$root/.tools/aeneas/bin/aeneas" -backend lean -abort-on-error -no-progress-bar \
   -dest "$scratch" -split-files "$scratch/facade.llbc"
 for f in Types Funs; do
+  awk -v p="'$root/rust/" '{
+    while ((i = index($0, p)) > 0)
+      $0 = substr($0, 1, i - 1) "\047../rust/" substr($0, i + length(p))
+    print
+  }' "$scratch/$f.lean" > "$scratch/$f.norm.lean"
+  mv "$scratch/$f.norm.lean" "$scratch/$f.lean"
   case "${1:-}" in
     --regenerate|--extract) cp "$scratch/$f.lean" "lean/Facade/$f.lean" ;;
     "") cmp "$scratch/$f.lean" "lean/Facade/$f.lean" ;;

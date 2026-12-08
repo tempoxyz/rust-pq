@@ -1,0 +1,102 @@
+name: isa-tiers
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  x86-64-isa-tiers:
+    name: x86-64 ISA tiers (QEMU -cpu matrix + native AVX-512)
+    runs-on: depot-ubuntu-latest-16
+    timeout-minutes: 30
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Secure runner
+        uses: tempoxyz/gh-actions/actions/secure-runner@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        uses: tempoxyz/gh-actions/vendor/dtolnay/rust-toolchain@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+        with:
+          toolchain: stable
+
+      - name: Restore QEMU linux-user cache
+        id: qemu-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .tools/qemu-user
+          key: qemu-user-v9.0.4-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build-qemu-user.sh', 'scripts/qemu-patches/**') }}
+
+      - name: Build QEMU v9.0.4 linux-user
+        if: steps.qemu-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends meson ninja-build pkg-config libglib2.0-dev
+          ./scripts/build-qemu-user.sh
+
+      - name: Save QEMU linux-user cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.qemu-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .tools/qemu-user
+          key: qemu-user-v9.0.4-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build-qemu-user.sh', 'scripts/qemu-patches/**') }}
+
+      - name: Run tests across all 8 x86-64 ISA tiers
+        run: ./scripts/run-isa-tiers.sh x86_64
+
+  aarch64-isa-tiers:
+    name: AArch64 ISA tiers (QEMU -cpu matrix across all 5 SHA/NEON combinations)
+    runs-on: depot-ubuntu-latest-16
+    timeout-minutes: 30
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Secure runner
+        uses: tempoxyz/gh-actions/actions/secure-runner@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain (aarch64-unknown-linux-gnu target)
+        uses: tempoxyz/gh-actions/vendor/dtolnay/rust-toolchain@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+        with:
+          toolchain: stable
+          targets: aarch64-unknown-linux-gnu
+
+      - name: Install AArch64 cross-linker
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-aarch64-linux-gnu libc6-arm64-cross
+
+      - name: Restore QEMU linux-user cache
+        id: qemu-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .tools/qemu-user
+          key: qemu-user-v9.0.4-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build-qemu-user.sh', 'scripts/qemu-patches/**') }}
+
+      - name: Build QEMU v9.0.4 linux-user
+        if: steps.qemu-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y --no-install-recommends meson ninja-build pkg-config libglib2.0-dev
+          ./scripts/build-qemu-user.sh
+
+      - name: Run tests across all 5 AArch64 ISA tiers
+        run: ./scripts/run-isa-tiers.sh aarch64

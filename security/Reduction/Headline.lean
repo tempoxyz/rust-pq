@@ -39,7 +39,7 @@ i.e. `Reduction.bound` (phase 1) with (i) the PRF game on the secret-key address
 * `slhdsa_sha2_128s_*_final` — the instances at SLH-DSA-SHA2-128s, without hypothesis.
 
 **Adversaries.**  No adversary of the final bounds reaches the eager table `sampleTable` or a
-choice principle (`scratch/Final/FinalCheck.lean`).  The two PRF distinguishers differ between
+choice principle (`audit/FinalCheck.lean`).  The two PRF distinguishers differ between
 the EUF-CMA and the SUF-CMA theorem only in harness and output bit (`bPrfC`/`bPrfMsgL` versus
 `bPrfWC sufCheck`/`bPrfMsgWL sufCheck`); the other seven adversaries are the same.
 

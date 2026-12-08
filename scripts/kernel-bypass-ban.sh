@@ -12,7 +12,7 @@ import sys
 
 BANNED = re.compile(
     r"skipKernelTC|addDeclWithoutChecking|addDeclCore|ofReduceBool|ofReduceNat"
-    r"|implemented_by|@\[\s*extern|\bunsafe\b"
+    r"|implemented_by|@\[[^\]]*\bextern\b|attribute\s*\[[^\]]*\bextern\b|\bunsafe\b"
 )
 
 def strip_lean_comments(src: str) -> str:

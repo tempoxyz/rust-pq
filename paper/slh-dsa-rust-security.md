@@ -74,7 +74,7 @@ fixed SHA-2 or SHAKE256, a random oracle, an ideal compression function, or quan
      (`quantum/Integration/SlhDsaFixedPrimitiveWitness.lean`).
    - The quantum random-oracle bound of VCVio #1400, stated for the Rust SHAKE-128s functions
      (`tracking/vcvio-1400`).
-6. **Generic results staged for VCVio**, importing only VCVio and Mathlib (`security/Upstream`):
+6. **Generic results staged for VCVio**, importing only VCVio and Mathlib (staged separately for VCVio upstream):
    - multi-user strong unforgeability with and without adaptive corruptions;
    - transfer of SUF-CMA through partial message encodings and through key and signature
      encodings;
@@ -90,7 +90,7 @@ fixed SHA-2 or SHAKE256, a random oracle, an ideal compression function, or quan
 The twelve primitive advantages of the standard-model and quantum reductions are assumptions
 about the fixed hash functions; no theorem says they are small. Nothing transfers a
 random-oracle bound to SHA-2 or SHAKE256: that step is the random-oracle methodology. The games
-are single-key and pure mode (multi-user forms are in `security/Upstream` and the quantum
+are single-key and pure mode (multi-user forms are staged separately for VCVio upstream and the quantum
 workspace). No theorem bounds running time. Constant-time properties are treated separately
 (`lean/CT_STATUS.md`).
 

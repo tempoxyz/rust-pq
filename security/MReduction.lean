@@ -7,3 +7,4 @@ import MReduction.Resources
 import MReduction.Audit
 import MReduction.Check128s
 import MReduction.Shake
+import MReduction.ShakeOracle

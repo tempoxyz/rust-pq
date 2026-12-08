@@ -10,8 +10,8 @@ v=../../.tools/VCVio-1400
 echo "== 0. ../../.tools/VCVio-1400 is a clean checkout of vcvio.rev =="
 rev=$(tr -d '[:space:]' < vcvio.rev)
 head=$(git -C "$v" rev-parse HEAD 2>/dev/null || echo missing)
-dirty=$(git -C "$v" status --porcelain --untracked-files=no 2>/dev/null)
 if [ "$head" != "$rev" ]; then echo "FAIL: $v is at $head, vcvio.rev says $rev"; fail=1
+elif ! dirty=$(git -C "$v" status --porcelain --untracked-files=no 2>&1); then echo "FAIL: git status failed: $dirty"; fail=1
 elif [ -n "$dirty" ]; then echo "FAIL: $v has local changes"; fail=1
 else echo "clean checkout of $rev"; fi
 
@@ -29,8 +29,10 @@ import Tracking
 #print axioms SLHDSA.SHAKE128s.slhDsa_qrom_sufCma_27
 #print axioms ShakeSecurity.Fips205.rust_shake128s_qrom_sufCma_27
 EOL
-ax=$(lake env lean .lake/Ax.lean 2>&1)
+ax_rc=0
+ax=$(lake env lean .lake/Ax.lean 2>&1) || ax_rc=$?
 echo "$ax"
+[ "$ax_rc" = 0 ] || { echo "FAIL: lean axiom check exited $ax_rc"; fail=1; }
 n=$(echo "$ax" | grep -c "depends on axioms: \[propext, Classical.choice, Quot.sound\]")
 [ "$n" = 2 ] || { echo "FAIL: expected 2 headlines on [propext, Classical.choice, Quot.sound]"; fail=1; }
 

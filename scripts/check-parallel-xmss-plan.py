@@ -15,7 +15,13 @@ def extract(folder, target):
     path = crate/"src/slh/parallel.rs"
     code = path.read_text()
     sign = tickets["shared"]["shared"]["signer"].function(code, "sign")
-    target_line, = re.findall(r"let xmss_target: u32 = [^;]+;", sign)
+    targets = re.findall(r"let xmss_target: u32 = [^;]+;", sign)
+    if len(targets) == 1:
+        target_line = targets[0]
+    elif len(targets) == 2:
+        target_line = targets[0] if target.startswith("x86_64-") else targets[1]
+    else:
+        raise ValueError(f"unexpected xmss_target count: {len(targets)}")
     geometry = sign.split("for h in 0..p.hp {", 1)[1].split("xmss_meta.push", 1)[0]
     meta, = re.findall(r"xmss_meta.push\(XmssAuthMeta\s*\{([^}]+)\}\);", sign)
     fields, = re.findall(r"kind: WorkKind::XmssSubtree\s*\{([^}]+)\}", sign)

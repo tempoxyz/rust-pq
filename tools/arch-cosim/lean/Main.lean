@@ -209,6 +209,7 @@ private def evalOp (parts : List String) : Except String String :=
       .ok (f512 (mm512_ternarylogic_epi64 (BitVec.ofNat 8 (pNat imm)) (p512 a) (p512 b) (p512 c)))
   | ["_mm512_shuffle_epi8", a, b]         => .ok (f512 (mm512_shuffle_epi8 (p512 a) (p512 b)))
   | ["_mm512_permutexvar_epi64", idx, a]  => .ok (f512 (mm512_permutexvar_epi64 (p512 idx) (p512 a)))
+  | ["_mm512_permutex2var_epi32", a, idx, b] => .ok (f512 (mm512_permutex2var_epi32 (p512 a) (p512 idx) (p512 b)))
   | ["_mm512_unpacklo_epi32", a, b]       => .ok (f512 (mm512_unpacklo_epi32 (p512 a) (p512 b)))
   | ["_mm512_unpackhi_epi32", a, b]       => .ok (f512 (mm512_unpackhi_epi32 (p512 a) (p512 b)))
   | ["_mm512_unpacklo_epi64", a, b]       => .ok (f512 (mm512_unpacklo_epi64 (p512 a) (p512 b)))

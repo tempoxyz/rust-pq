@@ -79,7 +79,7 @@ jobs:
           fi
 
   cosim-x86:
-    name: x86-64 differential cosimulation (78 intrinsics)
+    name: x86-64 differential cosimulation (79 intrinsics)
     runs-on: depot-ubuntu-latest-16
     timeout-minutes: 20
     permissions:

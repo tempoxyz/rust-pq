@@ -335,6 +335,7 @@ unsafe fn eval_x86(parts: &[&str]) -> String {
         }
         ["_mm512_shuffle_epi8", a, b] => f512(_mm512_shuffle_epi8(p512(a), p512(b))),
         ["_mm512_permutexvar_epi64", idx, a] => f512(_mm512_permutexvar_epi64(p512(idx), p512(a))),
+        ["_mm512_permutex2var_epi32", a, idx, b] => f512(_mm512_permutex2var_epi32(p512(a), p512(idx), p512(b))),
         ["_mm512_unpacklo_epi32", a, b] => f512(_mm512_unpacklo_epi32(p512(a), p512(b))),
         ["_mm512_unpackhi_epi32", a, b] => f512(_mm512_unpackhi_epi32(p512(a), p512(b))),
         ["_mm512_unpacklo_epi64", a, b] => f512(_mm512_unpacklo_epi64(p512(a), p512(b))),

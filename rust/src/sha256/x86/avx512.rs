@@ -484,7 +484,7 @@ fn compress(initial: [__m512i; 8], state: [__m512i; 8], w: [__m512i; 16]) -> [__
 
 #[inline]
 #[target_feature(enable = "avx512f")]
-unsafe fn compress2(
+fn compress2(
     initial: [__m512i; 8],
     s0: [__m512i; 8],
     w0: [__m512i; 16],
@@ -496,13 +496,13 @@ unsafe fn compress2(
 
 #[inline]
 #[target_feature(enable = "avx512f")]
-unsafe fn compress_from5(initial: [__m512i; 8], state: [__m512i; 8], w: [__m512i; 16]) -> [__m512i; 8] {
+fn compress_from5(initial: [__m512i; 8], state: [__m512i; 8], w: [__m512i; 16]) -> [__m512i; 8] {
     compression_from5!(initial, state, w)
 }
 
 #[inline]
 #[target_feature(enable = "avx512f")]
-unsafe fn compress2_from5(
+fn compress2_from5(
     initial: [__m512i; 8],
     s0: [__m512i; 8],
     w0: [__m512i; 16],
@@ -513,7 +513,7 @@ unsafe fn compress2_from5(
 }
 
 #[target_feature(enable = "avx512f,avx512bw")]
-pub(super) unsafe fn fors_leaves<const N: usize>(
+pub(super) fn fors_leaves<const N: usize>(
     state: &[u32; 8],
     sk_seed: &[u8; N],
     adrs: crate::address::Adrs,
@@ -527,7 +527,7 @@ pub(super) unsafe fn fors_leaves<const N: usize>(
     );
     let base: [__m512i; 16] = core::array::from_fn(|i| {
         _mm512_set1_epi32(i32::from_be_bytes(
-            template[4 * i..4 * i + 4].try_into().unwrap(),
+            template[4 * i..4 * i + 4].try_into().expect("4-byte chunk of 64-byte block"),
         ))
     });
     let state = state.map(|x| _mm512_set1_epi32(x as i32));
@@ -634,7 +634,7 @@ pub(super) unsafe fn fors_leaves<const N: usize>(
 // 1..=height - 4 in transposed __m512i registers using 32-lane SHA-256 and 5-round
 // uniform ADRS prefixes, writing the remaining 16 nodes to out.
 #[target_feature(enable = "avx512f,avx512bw")]
-pub(super) unsafe fn fors_subtree_16(
+pub(super) fn fors_subtree_16(
     state: &[u32; 8],
     sk_seed: &[u8; 16],
     adrs: crate::address::Adrs,
@@ -770,7 +770,7 @@ pub(super) unsafe fn fors_subtree_16(
 
         #[inline]
         #[target_feature(enable = "avx512f,avx512bw")]
-        unsafe fn pack_children(
+        fn pack_children(
             pbase: [__m512i; 16],
             lanes: __m512i,
             even_idx: __m512i,
@@ -841,7 +841,7 @@ pub(super) unsafe fn fors_subtree_16(
 }
 
 #[target_feature(enable = "avx512f,avx512bw")]
-pub(super) unsafe fn fors_parents<const N: usize>(
+pub(super) fn fors_parents<const N: usize>(
     state: &[u32; 8],
     adrs: crate::address::Adrs,
     first: u32,
@@ -852,7 +852,7 @@ pub(super) unsafe fn fors_parents<const N: usize>(
     let template = crate::hash::pair_block(&adrs.with_word3(0), &[0u8; N], &[0u8; N]);
     let base: [__m512i; 16] = core::array::from_fn(|i| {
         _mm512_set1_epi32(i32::from_be_bytes(
-            template[4 * i..4 * i + 4].try_into().unwrap(),
+            template[4 * i..4 * i + 4].try_into().expect("4-byte chunk of 64-byte block"),
         ))
     });
     let state = state.map(|x| _mm512_set1_epi32(x as i32));
@@ -904,7 +904,7 @@ pub(super) unsafe fn fors_parents<const N: usize>(
 }
 
 #[target_feature(enable = "avx512f,avx512bw")]
-pub(super) unsafe fn key_digests<const N: usize, const L: usize>(
+pub(super) fn key_digests<const N: usize, const L: usize>(
     seed: &[u32; 8],
     inputs: &[[u8; L]],
     out: &mut [[u8; N]],
@@ -948,7 +948,7 @@ pub(super) unsafe fn key_digests<const N: usize, const L: usize>(
 }
 
 #[target_feature(enable = "avx512f,avx512bw")]
-pub(super) unsafe fn wots_endpoints<const N: usize, const L: usize>(
+pub(super) fn wots_endpoints<const N: usize, const L: usize>(
     state: &[u32; 8],
     sk_seed: &[u8; N],
     adrs: crate::address::Adrs,
@@ -959,7 +959,7 @@ pub(super) unsafe fn wots_endpoints<const N: usize, const L: usize>(
     let template = crate::hash::short_block(&adrs.with_type(WOTS_PRF), sk_seed);
     let base: [__m512i; 16] = core::array::from_fn(|i| {
         _mm512_set1_epi32(i32::from_be_bytes(
-            template[4 * i..4 * i + 4].try_into().unwrap(),
+            template[4 * i..4 * i + 4].try_into().expect("4-byte chunk of 64-byte block"),
         ))
     });
     let initial = state.map(|x| _mm512_set1_epi32(x as i32));
@@ -1157,7 +1157,7 @@ pub(super) fn recover<const N: usize>(
     let template = crate::hash::short_block(&adrs.with_word2(0).with_word3(0), &[0u8; N]);
     let mut w: [__m512i; 16] = core::array::from_fn(|i| {
         _mm512_set1_epi32(i32::from_be_bytes(
-            template[4 * i..4 * i + 4].try_into().unwrap(),
+            template[4 * i..4 * i + 4].try_into().expect("4-byte chunk of 64-byte block"),
         ))
     });
     let initial = state.map(|x| _mm512_set1_epi32(x as i32));

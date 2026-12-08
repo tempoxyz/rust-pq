@@ -13,8 +13,8 @@ theorem keygen_fips (seeds : Array U8 48#usize) (sk : Array U8 64#usize) (pk : A
         (Spec.block Spec.sha2_128s (bytes seeds.val) 0) (Spec.block Spec.sha2_128s (bytes seeds.val) 1)
         (Spec.block Spec.sha2_128s (bytes seeds.val) 2) ⦄ := by
   have hp : PN (paramsOf X86KeyRust.sets.sha2_128s.params.PARAMS) 16#usize := params_eq ▸ slhdsa.sha2_128s.pn
-  have eq : X86KeyRust.sets.sha2_128s.keygen seeds sk pk = sets.sha2_128s.keygen seeds sk pk := by
-    unfold X86KeyRust.sets.sha2_128s.keygen sets.sha2_128s.keygen
+  have eq : X86KeyRust.sets.sha2_128s.keygen seeds sk pk = sets.sha2_128s.api.keygen seeds sk pk := by
+    unfold X86KeyRust.sets.sha2_128s.keygen sets.sha2_128s.api.keygen
     simp only [keygen_eq _ hp,params_eq]
   rw [eq]
   exact slhdsa.sha2_128s.keygen_spec _ _ _
@@ -33,8 +33,8 @@ theorem keygen_fips (seeds : Array U8 48#usize) (sk : Array U8 64#usize) (pk : A
         (Spec.block Spec.sha2_128f (bytes seeds.val) 0) (Spec.block Spec.sha2_128f (bytes seeds.val) 1)
         (Spec.block Spec.sha2_128f (bytes seeds.val) 2) ⦄ := by
   have hp : PN (paramsOf X86KeyRust.sets.sha2_128f.params.PARAMS) 16#usize := params_eq ▸ slhdsa.sha2_128f.pn
-  have eq : X86KeyRust.sets.sha2_128f.keygen seeds sk pk = sets.sha2_128f.keygen seeds sk pk := by
-    unfold X86KeyRust.sets.sha2_128f.keygen sets.sha2_128f.keygen
+  have eq : X86KeyRust.sets.sha2_128f.keygen seeds sk pk = sets.sha2_128f.api.keygen seeds sk pk := by
+    unfold X86KeyRust.sets.sha2_128f.keygen sets.sha2_128f.api.keygen
     simp only [keygen_eq _ hp,params_eq]
   rw [eq]
   exact slhdsa.sha2_128f.keygen_spec _ _ _
@@ -53,8 +53,8 @@ theorem keygen_fips (seeds : Array U8 72#usize) (sk : Array U8 96#usize) (pk : A
         (Spec.block Spec.sha2_192s (bytes seeds.val) 0) (Spec.block Spec.sha2_192s (bytes seeds.val) 1)
         (Spec.block Spec.sha2_192s (bytes seeds.val) 2) ⦄ := by
   have hp : PN (paramsOf X86KeyRust.sets.sha2_192s.params.PARAMS) 24#usize := params_eq ▸ slhdsa.sha2_192s.pn
-  have eq : X86KeyRust.sets.sha2_192s.keygen seeds sk pk = sets.sha2_192s.keygen seeds sk pk := by
-    unfold X86KeyRust.sets.sha2_192s.keygen sets.sha2_192s.keygen
+  have eq : X86KeyRust.sets.sha2_192s.keygen seeds sk pk = sets.sha2_192s.api.keygen seeds sk pk := by
+    unfold X86KeyRust.sets.sha2_192s.keygen sets.sha2_192s.api.keygen
     simp only [keygen_eq _ hp,params_eq]
   rw [eq]
   exact slhdsa.sha2_192s.keygen_spec _ _ _
@@ -73,8 +73,8 @@ theorem keygen_fips (seeds : Array U8 72#usize) (sk : Array U8 96#usize) (pk : A
         (Spec.block Spec.sha2_192f (bytes seeds.val) 0) (Spec.block Spec.sha2_192f (bytes seeds.val) 1)
         (Spec.block Spec.sha2_192f (bytes seeds.val) 2) ⦄ := by
   have hp : PN (paramsOf X86KeyRust.sets.sha2_192f.params.PARAMS) 24#usize := params_eq ▸ slhdsa.sha2_192f.pn
-  have eq : X86KeyRust.sets.sha2_192f.keygen seeds sk pk = sets.sha2_192f.keygen seeds sk pk := by
-    unfold X86KeyRust.sets.sha2_192f.keygen sets.sha2_192f.keygen
+  have eq : X86KeyRust.sets.sha2_192f.keygen seeds sk pk = sets.sha2_192f.api.keygen seeds sk pk := by
+    unfold X86KeyRust.sets.sha2_192f.keygen sets.sha2_192f.api.keygen
     simp only [keygen_eq _ hp,params_eq]
   rw [eq]
   exact slhdsa.sha2_192f.keygen_spec _ _ _
@@ -93,8 +93,8 @@ theorem keygen_fips (seeds : Array U8 96#usize) (sk : Array U8 128#usize) (pk : 
         (Spec.block Spec.sha2_256s (bytes seeds.val) 0) (Spec.block Spec.sha2_256s (bytes seeds.val) 1)
         (Spec.block Spec.sha2_256s (bytes seeds.val) 2) ⦄ := by
   have hp : PN (paramsOf X86KeyRust.sets.sha2_256s.params.PARAMS) 32#usize := params_eq ▸ slhdsa.sha2_256s.pn
-  have eq : X86KeyRust.sets.sha2_256s.keygen seeds sk pk = sets.sha2_256s.keygen seeds sk pk := by
-    unfold X86KeyRust.sets.sha2_256s.keygen sets.sha2_256s.keygen
+  have eq : X86KeyRust.sets.sha2_256s.keygen seeds sk pk = sets.sha2_256s.api.keygen seeds sk pk := by
+    unfold X86KeyRust.sets.sha2_256s.keygen sets.sha2_256s.api.keygen
     simp only [keygen_eq _ hp,params_eq]
   rw [eq]
   exact slhdsa.sha2_256s.keygen_spec _ _ _
@@ -113,8 +113,8 @@ theorem keygen_fips (seeds : Array U8 96#usize) (sk : Array U8 128#usize) (pk : 
         (Spec.block Spec.sha2_256f (bytes seeds.val) 0) (Spec.block Spec.sha2_256f (bytes seeds.val) 1)
         (Spec.block Spec.sha2_256f (bytes seeds.val) 2) ⦄ := by
   have hp : PN (paramsOf X86KeyRust.sets.sha2_256f.params.PARAMS) 32#usize := params_eq ▸ slhdsa.sha2_256f.pn
-  have eq : X86KeyRust.sets.sha2_256f.keygen seeds sk pk = sets.sha2_256f.keygen seeds sk pk := by
-    unfold X86KeyRust.sets.sha2_256f.keygen sets.sha2_256f.keygen
+  have eq : X86KeyRust.sets.sha2_256f.keygen seeds sk pk = sets.sha2_256f.api.keygen seeds sk pk := by
+    unfold X86KeyRust.sets.sha2_256f.keygen sets.sha2_256f.api.keygen
     simp only [keygen_eq _ hp,params_eq]
   rw [eq]
   exact slhdsa.sha2_256f.keygen_spec _ _ _

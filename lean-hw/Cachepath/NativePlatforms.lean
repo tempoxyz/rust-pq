@@ -19,12 +19,15 @@ def RoundTrip [machine : Machine] [stream : Stream] (b : nativeShake.Backend) {N
     ctx.length ≤ 255 → Room m.length (msgSlack N.val+257) →
     (do let (c,secret,pub) ← keygen N slhdsa.cache.sha2_ops.build_xmss_tree
           (@nativeShake.build_xmss_tree b N) .Shake p seeds sk pk
-        let c ← if eager then (@cache.TopTreeCache.precompute_layer_d2 N
-          (@extractedBuilders N b) c p secret) else ok c
-        let sig ← @cache.sign_cached (@backend machine stream b Vector.single) N p m ctx secret rnd c
-        match sig with
+        match c with
         | none => ok false
-        | some signature => @verifyGenerated N .Shake (toSlhParams p) m signature.deref ctx pub) = ok true
+        | some c => do
+            let c ← if eager then (@cache.TopTreeCache.precompute_layer_d2 N
+              (@extractedBuilders N b) c p secret) else ok c
+            let sig ← @cache.sign_cached (@backend machine stream b Vector.single) N p m ctx secret rnd c
+            match sig with
+            | none => ok false
+            | some signature => @verifyGenerated N .Shake (toSlhParams p) m signature.deref ctx pub) = ok true
 
 private theorem roundTrip [machine : Machine] [stream : Stream] [StreamCorrect] [Vector.Leaves machine] {N : Usize}
     (p : CacheopsRust.params.Params) (hp : PN (toSlhParams p) N)

@@ -16,17 +16,17 @@ theorem batches_spec (p : Spec.Params) (pk : Spec.Bytes) (A : Spec.Adrs)
     (hp : Trace pre (fun _ => schedule (template A)) (laneState iv) 4)
     (hs : Digest.Stride stride 32) (bound : 2*count.val ≤ rows.length)
     (indices : first.val+count.val ≤ 2^32) (size : 32*count.val ≤ Usize.max) :
-    fors_parents_loop1 ⟨⟨0#usize,count⟩,16#usize⟩ first rows count base iv pre
+    fors_parents_loop0 ⟨⟨0#usize,count⟩,16#usize⟩ first rows count base iv pre
       (fun j => BitVec.ofNat 32 j.val) stride Store.control
       ⦃ r => Processed (expected p pk A first rows) rows r count.val ⦄ := by
-  unfold fors_parents_loop1
+  unfold fors_parents_loop0
   apply loop.spec_decr_nat (measure := fun q : Leaf.Iter × Rows => count.val-q.1.iter.start.val)
     (inv := fun q => q.1.iter.end = count ∧ q.1.step_by = 16#usize ∧ q.1.iter.start.val ≤ count.val ∧
       Processed (expected p pk A first rows) rows q.2 q.1.iter.start.val)
   · rintro ⟨it,buf⟩ ⟨he,hstep,hle,hproc⟩
     simp only at he hstep hle hproc
     have hlen := hproc.1
-    unfold fors_parents_loop1.body
+    unfold fors_parents_loop0.body
     by_cases hlt : it.iter.start.val < it.iter.end.val
     · have lt : it.iter.start.val < count.val := he ▸ hlt
       step with Leaf.next it hlt hstep as ⟨o,next,ho,hnxt,hend,hs'⟩

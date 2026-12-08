@@ -31,48 +31,58 @@ def wots.wots_pk_gen
       let i ← 2#usize * N
       let len ← i + params.LEN2
       let blocks ← wots.sk_blocks sk_seed seed adrs
-      let (s, index_mut_back) ←
-        core.array.Array.index_mut (core.ops.index.IndexMutSlice
-          (core.slice.index.SliceIndexRangeUsizeSlice (Array Std.U8 64#usize)))
-          blocks { start := 0#usize, «end» := len }
+      let (s, to_slice_mut_back) ← lift (Array.to_slice_mut blocks)
+      let (o, get_mut_back) ←
+        core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice (Array
+          Std.U8 64#usize)) s { start := 0#usize, «end» := len }
+      let (s1, expect_back) ←
+        core.option.Option.expect_mut o (toStr "len <= LEN_MAX")
       let a := Array.repeat 67#usize 0#u32
-      let s1 ← lift (Array.to_slice a)
+      let s2 ← lift (Array.to_slice a)
       let _ ← params.W - 1#u32
       let i1 ← lift (Std.U32.wrapping_sub params.W 1#u32)
       let a1 := Array.repeat 67#usize i1
-      let s2 ← lift (Array.to_slice a1)
-      let s3 ← hash.chain_blocks N seed.state s s1 s2
+      let s3 ← lift (Array.to_slice a1)
+      let s4 ← hash.chain_blocks N seed.state s1 s2 s3
       let a2 ← address.Adrs.with_type adrs address.WOTS_PK
       let pk_adrs ← address.Adrs.with_keypair a2 adrs.keypair
-      let blocks1 := index_mut_back s3
-      let s4 ←
-        core.array.Array.index (core.ops.index.IndexSlice
-          (core.slice.index.SliceIndexRangeUsizeSlice (Array Std.U8 64#usize)))
-          blocks1 { start := 0#usize, «end» := len }
-      hash.thash_values seed pk_adrs s4
+      let o1 := expect_back s4
+      let s5 := get_mut_back o1
+      let blocks1 := to_slice_mut_back s5
+      let s6 ← lift (Array.to_slice blocks1)
+      let o2 ←
+        core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice (Array
+          Std.U8 64#usize)) s6 { start := 0#usize, «end» := len }
+      let s7 ← core.option.Option.expect o2 (toStr "len <= LEN_MAX")
+      hash.thash_values seed pk_adrs s7
   else
     let i ← 2#usize * N
     let len ← i + params.LEN2
     let blocks ← wots.sk_blocks sk_seed seed adrs
-    let (s, index_mut_back) ←
-      core.array.Array.index_mut (core.ops.index.IndexMutSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice (Array Std.U8 64#usize)))
-        blocks { start := 0#usize, «end» := len }
+    let (s, to_slice_mut_back) ← lift (Array.to_slice_mut blocks)
+    let (o, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice (Array
+        Std.U8 64#usize)) s { start := 0#usize, «end» := len }
+    let (s1, expect_back) ←
+      core.option.Option.expect_mut o (toStr "len <= LEN_MAX")
     let a := Array.repeat 67#usize 0#u32
-    let s1 ← lift (Array.to_slice a)
+    let s2 ← lift (Array.to_slice a)
     let _ ← params.W - 1#u32
     let i1 ← lift (Std.U32.wrapping_sub params.W 1#u32)
     let a1 := Array.repeat 67#usize i1
-    let s2 ← lift (Array.to_slice a1)
-    let s3 ← hash.chain_blocks N seed.state s s1 s2
+    let s3 ← lift (Array.to_slice a1)
+    let s4 ← hash.chain_blocks N seed.state s1 s2 s3
     let a2 ← address.Adrs.with_type adrs address.WOTS_PK
     let pk_adrs ← address.Adrs.with_keypair a2 adrs.keypair
-    let blocks1 := index_mut_back s3
-    let s4 ←
-      core.array.Array.index (core.ops.index.IndexSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice (Array Std.U8 64#usize)))
-        blocks1 { start := 0#usize, «end» := len }
-    hash.thash_values seed pk_adrs s4
+    let o1 := expect_back s4
+    let s5 := get_mut_back o1
+    let blocks1 := to_slice_mut_back s5
+    let s6 ← lift (Array.to_slice blocks1)
+    let o2 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice (Array
+        Std.U8 64#usize)) s6 { start := 0#usize, «end» := len }
+    let s7 ← core.option.Option.expect o2 (toStr "len <= LEN_MAX")
+    hash.thash_values seed pk_adrs s7
 
 end
 

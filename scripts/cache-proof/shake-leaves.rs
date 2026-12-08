@@ -16,6 +16,7 @@ pub(super) fn compare<const N: usize>(p: &Params) {
 
     for accelerated in [false, true] {
         crate::shake256::parallel::ENABLED.store(accelerated, std::sync::atomic::Ordering::Relaxed);
+        assert_eq!(simd::available::<N>(), accelerated);
         assert_eq!(wots_sign(&msg, &sk, &pk, wa), wots);
         assert_eq!(xmss_sign(p, &msg, &sk, idx, &pk, base), xmss);
         assert_eq!(fors_sign(p, &md, &sk, &pk, fa), fors);

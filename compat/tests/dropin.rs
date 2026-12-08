@@ -2,6 +2,19 @@
 //! interface of RustCrypto's `slh-dsa`, is compiled twice, once against that
 //! crate and once against this one, and must produce the same bytes and the
 //! same accept/reject answers at every step, for all twelve pure SLH-DSA sets.
+#![allow(
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    clippy::as_conversions,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::too_many_lines,
+    reason = "test code: a panic is a failed test"
+)]
 
 mod common;
 
@@ -39,7 +52,7 @@ macro_rules! usage {
         pub fn run() -> Vec<(&'static str, Vec<u8>)> {
             let mut out: Vec<(&'static str, Vec<u8>)> = Vec::new();
             let mut rec = |name: &'static str, bytes: &[u8]| out.push((name, bytes.to_vec()));
-            let flag = |ok: bool| [ok as u8];
+            let flag = |ok: bool| [u8::from(ok)];
             let mut rng = TestRng(2026);
             let msg = b"Hello, world!".as_slice();
             let other = b"Goodbye, world!".as_slice();
@@ -169,12 +182,13 @@ macro_rules! usage {
             rec("sk short", &flag(SigningKey::<Set>::try_from(&sk_bytes[1..]).is_ok()));
             rec("sk from slice signs", &sk_from_slice.sign(msg).to_vec());
             rec("sk from slice vk", &sk_from_slice.verifying_key().to_bytes());
-            // A private key whose public half does not match is accepted as given.
             let mut odd = sk_bytes.clone();
             odd[4 * N - 1] ^= 1;
-            let odd_sk = SigningKey::<Set>::try_from(odd.as_slice()).unwrap();
-            rec("odd sk vk", &odd_sk.verifying_key().to_bytes());
-            rec("odd sk sign", &odd_sk.sign(msg).to_vec());
+            rec("odd sk accepted", &flag(SigningKey::<Set>::try_from(odd.as_slice()).is_ok()));
+            let mut odd_der = sk.to_pkcs8_der().unwrap().as_bytes().to_vec();
+            let last = odd_der.len() - 1;
+            odd_der[last] ^= 1;
+            rec("odd pkcs8 accepted", &flag(SigningKey::<Set>::from_pkcs8_der(&odd_der).is_ok()));
 
             // PKCS#8 and SubjectPublicKeyInfo.
             let sk_der = sk.to_pkcs8_der().unwrap();
@@ -262,6 +276,12 @@ const EXPECTED: [(&str, &str, usize); 12] = [
     ("Shake256f", "SLH-DSA-SHAKE-256f", 49856),
 ];
 
+/// Results where this crate deliberately differs from RustCrypto's: `(name,
+/// ours, theirs)`. Importing a private key checks that its `PK.root` is the
+/// root its seeds determine.
+const INTENDED_DIFFERENCES: [(&str, &[u8], &[u8]); 2] =
+    [("odd sk accepted", &[0], &[1]), ("odd pkcs8 accepted", &[0], &[1])];
+
 /// All twelve sets in one test, so that the total is pinned in one place.
 #[test]
 fn same_source_gives_the_same_bytes() {
@@ -273,6 +293,10 @@ fn same_source_gives_the_same_bytes() {
         assert_eq!(ours.len(), 88, "number of recorded results, {set}");
         for (a, b) in ours.iter().zip(theirs.iter()) {
             assert_eq!(a.0, b.0);
+            if let Some((_, want_ours, want_theirs)) = INTENDED_DIFFERENCES.iter().find(|d| d.0 == a.0) {
+                assert_eq!((&a.1[..], &b.1[..]), (*want_ours, *want_theirs), "`{}`, {set}", a.0);
+                continue;
+            }
             assert!(a.1 == b.1, "`{}` differs between this crate and RustCrypto's, {set}", a.0);
         }
         // The run is not vacuous: the answers that must be yes and no are so.

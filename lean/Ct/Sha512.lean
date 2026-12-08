@@ -34,36 +34,18 @@ theorem digest_loop_body (state state' : Array U64 8#usize) (out out' : Array U8
   unfold sha512.digest
   ct_steps
 
-theorem pad_loop0_body (p p' : alloc.vec.Vec U8) (h : p.length = p'.length) :
-    Rel (sha512.pad_loop0.body p) (sha512.pad_loop0.body p')
+theorem pad_loop_body (p p' : alloc.vec.Vec U8) (h : p.length = p'.length) :
+    Rel (sha512.pad_loop.body p) (sha512.pad_loop.body p')
       (CFRel (fun q q' => q.length = q'.length) (fun q q' => q.length = q'.length)) := by
-  unfold sha512.pad_loop0.body
+  unfold sha512.pad_loop.body
   simp only [(Facts.vec_len_congr h).symm]
   ct_steps
   all_goals (ct_facts; simp_all)
 
-@[ct_rel] theorem pad_loop0 (p p' : alloc.vec.Vec U8) (h : p.length = p'.length) :
-    Rel (sha512.pad_loop0 p) (sha512.pad_loop0 p') (fun q q' => q.length = q'.length) := by
-  unfold sha512.pad_loop0
-  exact Rel.loop (fun q q' => q.length = q'.length) (fun q q' hq => pad_loop0_body q q' hq) h
-
-theorem pad_loop1_body (bitlen : U128) (p p' : alloc.vec.Vec U8) (i : U32)
-    (h : p.length = p'.length) :
-    Rel (sha512.pad_loop1.body bitlen p i) (sha512.pad_loop1.body bitlen p' i)
-      (CFRel (fun q q' => q.1.length = q'.1.length ∧ q.2 = q'.2)
-        (fun q q' => q.length = q'.length)) := by
-  unfold sha512.pad_loop1.body
-  ct_steps
-  all_goals (ct_facts; simp_all)
-
-@[ct_rel] theorem pad_loop1 (p p' : alloc.vec.Vec U8) (bitlen : U128) (i : U32)
-    (h : p.length = p'.length) :
-    Rel (sha512.pad_loop1 p bitlen i) (sha512.pad_loop1 p' bitlen i)
-      (fun q q' => q.length = q'.length) := by
-  unfold sha512.pad_loop1
-  refine Rel.loop (fun q q' => q.1.length = q'.1.length ∧ q.2 = q'.2) ?_ ⟨h, rfl⟩
-  rintro ⟨a, j⟩ ⟨a', j'⟩ ⟨ha, (rfl : j = j')⟩
-  exact pad_loop1_body bitlen a a' j ha
+@[ct_rel] theorem pad_loop (p p' : alloc.vec.Vec U8) (h : p.length = p'.length) :
+    Rel (sha512.pad_loop p) (sha512.pad_loop p') (fun q q' => q.length = q'.length) := by
+  unfold sha512.pad_loop
+  exact Rel.loop (fun q q' => q.length = q'.length) (fun q q' hq => pad_loop_body q q' hq) h
 
 @[ct_rel] theorem pad (msg msg' : Slice U8) (pre : Usize) (h : msg.length = msg'.length) :
     Rel (sha512.pad msg pre) (sha512.pad msg' pre) (fun q q' => q.length = q'.length) := by

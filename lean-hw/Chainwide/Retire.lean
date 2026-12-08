@@ -80,7 +80,7 @@ theorem iteration_spec (N : Usize) (ends : Slice U32) (iv : Hash) (off : Usize) 
     (trace : Trace pre (fun j => Spec.SHA256.schedule (blocks j)) (laneState iv) 4)
     (message : ∀ k, k < 16 → ∀ j, addressWord (fun i => words.val[i]! j) (fixed j) (current j) k =
       Spec.SHA256.word (blocks j) (4*k)) :
-    ChainWideRust.sha256.x86.avx512.chains_loop0_loop1.body N ends iv off batch stop orig fixed
+    ChainWideRust.sha256.x86.avx512.chains_loop0_loop0.body N ends iv off batch stop orig fixed
       (fun _ => 0xffff) pre current active saved words ⦃ flow =>
         ∃ w hash finished,
           (∀ k, k < 16 → ∀ j, w.val[k]! j = Spec.SHA256.word (blocks j) (4*k)) ∧

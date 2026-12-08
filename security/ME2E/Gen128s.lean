@@ -140,24 +140,24 @@ theorem api_pure_securityG (optRand : PublicKeyCore prims.core → ProbComp prim
     ((∀ (seeds : Array U8 48#usize) (sk0 : Array U8 64#usize) (pk0 : Array U8 32#usize)
           (sk_seed sk_prf pk_seed : Array U8 16#usize),
         seeds.val = sk_seed.val ++ sk_prf.val ++ pk_seed.val →
-        ∃ sk pk, slhdsa.sets.sha2_128s.keygen seeds sk0 pk0 = ok (sk, pk) ∧
+        ∃ sk pk, slhdsa.sets.sha2_128s.api.keygen seeds sk0 pk0 = ok (sk, pk) ∧
           (wire pk.val, wire sk.val) =
             byteKeygen Sha2Set.s128s.vp Sha2Set.s128s.prims (codec Sha2Set.s128s) (node Sha2Set.s128s sk_seed) (node Sha2Set.s128s sk_prf) (node Sha2Set.s128s pk_seed)) ∧
       (∀ (m ctx : Slice U8) (sk : Array U8 64#usize) (addrnd : Array U8 16#usize),
         Room m.length 409 →
-        ∃ r, slhdsa.sets.sha2_128s.sign m ctx sk addrnd = ok r ∧
+        ∃ r, slhdsa.sets.sha2_128s.api.sign m ctx sk addrnd = ok r ∧
           r.map (fun v => wire v.val) =
             byteSignPure Sha2Set.s128s.vp Sha2Set.s128s.prims (codec Sha2Set.s128s) (wire m.val) (wire ctx.val) (wire sk.val)
               (node Sha2Set.s128s addrnd)) ∧
       (∀ (m ctx : Slice U8) (sk : Array U8 64#usize)
           (sk_seed sk_prf pk_seed pk_root : Array U8 16#usize),
         sk.val = sk_seed.val ++ sk_prf.val ++ pk_seed.val ++ pk_root.val → Room m.length 409 →
-        ∃ r, slhdsa.sets.sha2_128s.sign_deterministic m ctx sk = ok r ∧
+        ∃ r, slhdsa.sets.sha2_128s.api.sign_deterministic m ctx sk = ok r ∧
           r.map (fun v => wire v.val) =
             byteSignPure Sha2Set.s128s.vp Sha2Set.s128s.prims (codec Sha2Set.s128s) (wire m.val) (wire ctx.val) (wire sk.val)
               (node Sha2Set.s128s pk_seed)) ∧
       (∀ (m sig ctx : Slice U8) (pk : Array U8 32#usize), Room m.length 409 →
-        slhdsa.sets.sha2_128s.verify m sig ctx pk =
+        slhdsa.sets.sha2_128s.api.verify m sig ctx pk =
           ok (byteVerifyPure Sha2Set.s128s.vp Sha2Set.s128s.prims (codec Sha2Set.s128s) (wire m.val) (wire sig.val) (wire ctx.val)
             (wire pk.val)))) ∧
     (∀ S : SignatureAlg.StrongUnforgeableAdversary

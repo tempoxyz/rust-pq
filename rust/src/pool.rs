@@ -124,6 +124,9 @@ impl<'a> PoolGuard<'a> {
 }
 
 impl Drop for PoolGuard<'_> {
+    /// # Panics
+    ///
+    /// Panics if the internal pool mutex is poisoned.
     fn drop(&mut self) {
         let mut spins = 0u32;
         let failed = loop {
@@ -185,6 +188,9 @@ pub(crate) fn scrub_worker_stack() {
     scratch.zeroize();
 }
 
+/// # Panics
+///
+/// Panics if the internal pool mutex is poisoned.
 fn worker_once(pool: &Pool, slot: &WorkerSlot) {
     let mut spins = 0u32;
     loop {
@@ -392,6 +398,9 @@ mod tests {
         }
 
         impl Drop for DuringUnwind<'_> {
+            /// # Panics
+            ///
+            /// Panics if the internal pool mutex is poisoned.
             fn drop(&mut self) {
                 let caller = thread::current().id();
                 dispatch(self.pool, 1, false, &|| {
@@ -431,6 +440,9 @@ mod tests {
     fn panicking_payload_destructor_preserves_worker() {
         struct Payload;
         impl Drop for Payload {
+            /// # Panics
+            ///
+            /// Panics if the internal pool mutex is poisoned.
             fn drop(&mut self) {
                 panic!("payload destructor");
             }

@@ -8,6 +8,12 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 static BUILD_CALLS: AtomicUsize = AtomicUsize::new(0);
 static LAST_D2_HIT: AtomicUsize = AtomicUsize::new(0);
 
+pub struct SecurityParam<const N: usize>;
+pub trait ValidSecurityParam {}
+impl ValidSecurityParam for SecurityParam<16> {}
+impl ValidSecurityParam for SecurityParam<24> {}
+impl ValidSecurityParam for SecurityParam<32> {}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Params {
     pub n: usize,
@@ -290,7 +296,10 @@ fn msg_for_d2(target_d2: u64) -> [u8; 9] {
     m
 }
 
-fn check_param_set<const N: usize>(family: HashFamily, p: Params, precompute: bool) {
+fn check_param_set<const N: usize>(family: HashFamily, p: Params, precompute: bool)
+where
+    SecurityParam<N>: ValidSecurityParam,
+{
     let seeds: Vec<u8> = (0..3 * N).map(|i| (i as u8).wrapping_mul(37).wrapping_add(11)).collect();
     let mut sk = vec![0u8; 4 * N];
     let mut pk = vec![0u8; 2 * N];
@@ -298,14 +307,14 @@ fn check_param_set<const N: usize>(family: HashFamily, p: Params, precompute: bo
 
     // 1. keygen_with_cache builds exactly 1 tree (top tree) and matches TopTreeCache::new
     BUILD_CALLS.store(0, Ordering::Relaxed);
-    let cache = keygen_with_cache::<N>(family, &p, &seeds, &mut sk, &mut pk);
+    let cache = keygen_with_cache::<N>(family, &p, &seeds, &mut sk, &mut pk).unwrap();
     assert_eq!(BUILD_CALLS.load(Ordering::Relaxed), 1);
     assert!(cache.matches_key(&sk));
     assert_eq!(cache.pk_seed(), &pk[..N]);
     assert_eq!(cache.pk_root(), &pk[N..]);
 
-    let cache2 = TopTreeCache::<N>::new(family, &p, &sk);
-    assert_eq!(cache, cache2);
+    let cache2 = TopTreeCache::<N>::new(family, &p, &sk).unwrap();
+    assert!(cache == cache2);
 
     // 2. Key-mismatch rejection: wrong len, flipped pk_seed, flipped pk_root
     assert!(!cache.matches_key(&sk[..4 * N - 1]));

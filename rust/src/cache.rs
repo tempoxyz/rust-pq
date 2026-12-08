@@ -24,17 +24,10 @@
 use alloc::vec;
 use alloc::vec::Vec;
 use crate::address::{Adrs, FORS_TREE, TREE, WOTS_HASH};
-use crate::params::Params;
+use crate::params::{Params, SecurityParam, ValidSecurityParam};
 use crate::util::{block, bytes_eq, to_int};
 
-/// The underlying hash family of an SLH-DSA parameter set.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum HashFamily {
-    /// FIPS 205 §11.2 SHA-2 instantiation (SHA-256 / SHA-512).
-    Sha2,
-    /// FIPS 205 §11.1 SHAKE instantiation (SHAKE256).
-    Shake,
-}
+pub use crate::family::HashFamily;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct LayerD2Entry<const N: usize> {
@@ -60,7 +53,7 @@ fn find_cached_index<const N: usize>(entries: &[LayerD2Entry<N>], tree_index: u6
 /// Stores only public tree nodes and `PK.seed` — **never** `SK.seed` or `SK.prf`.
 /// Safe to share immutably across threads (`Send + Sync`) with zero synchronization
 /// overhead during [`TopTreeCache::sign`] / [`TopTreeCache::sign_deterministic`].
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct TopTreeCache<const N: usize> {
     family: HashFamily,
     hp: u32,
@@ -107,17 +100,24 @@ fn tree_root<const N: usize>(tree: &[[u8; N]]) -> [u8; N] {
 }
 
 /// The tree index encoded in the message digest: `h - h/d` bits (at most 64).
+///
+/// # Panics
+///
+/// Panics if `digest` has fewer than `p.md_bytes() + p.tree_bytes()` bytes.
 #[inline]
 fn digest_tree(p: &Params, digest: &[u8]) -> u64 {
-    let lo = p.md_bytes();
-    to_int(&digest[lo..lo + p.tree_bytes()]) & (u64::MAX >> (64 - p.tree_bits()))
+    to_int(digest.get(p.md_bytes()..p.md_bytes() + p.tree_bytes()).expect("digest covers tree bytes")) & (u64::MAX >> (64 - p.tree_bits()))
 }
 
 /// The leaf index encoded in the message digest: `h/d` bits.
+///
+/// # Panics
+///
+/// Panics if `digest` has fewer than `p.md_bytes() + p.tree_bytes() + p.leaf_bytes()` bytes or if `p.hp > 32`.
 #[inline]
 fn digest_leaf(p: &Params, digest: &[u8]) -> u32 {
     let lo = p.md_bytes() + p.tree_bytes();
-    (to_int(&digest[lo..lo + p.leaf_bytes()]) & ((1u64 << p.hp) - 1)) as u32
+    u32::try_from(to_int(digest.get(lo..lo + p.leaf_bytes()).expect("digest covers leaf bytes")) & ((1u64 << p.hp) - 1)).expect("the leaf index is below 2^hp <= 2^9")
 }
 
 /// Builds `M' = toByte(0, 1) || toByte(|ctx|, 1) || ctx || M` (Algorithms 22 and 24).
@@ -137,16 +137,16 @@ fn with_pure_context(m: &[u8], ctx: &[u8]) -> Vec<u8> {
 mod sha2_ops {
     use super::*;
     use crate::fors::{fors_pk_from_sig, fors_sign};
-    #[cfg(all(feature = "parallel", not(target_os = "none")))]
+    #[cfg(all(feature = "threads", not(target_os = "none")))]
     use crate::fors::{fors_node, fors_sk_gen};
     use crate::hash::{h_msg, prf_msg, seed_ctx};
-    #[cfg(all(feature = "parallel", not(target_os = "none")))]
+    #[cfg(all(feature = "threads", not(target_os = "none")))]
     use crate::hash::Seed;
-    #[cfg(all(feature = "parallel", not(target_os = "none")))]
+    #[cfg(all(feature = "threads", not(target_os = "none")))]
     use crate::util::base_2b;
     use crate::wots::{wots_pk_gen, wots_sign};
     use crate::xmss::{hash2, xmss_pk_from_sig, xmss_sign};
-    #[cfg(all(feature = "parallel", not(target_os = "none")))]
+    #[cfg(all(feature = "threads", not(target_os = "none")))]
     use crate::xmss::xmss_node;
     /// Zero-copy `PRF_msg` and `H_msg` for pure signing with long messages (`m.len() >= 1024`).
     pub(super) fn pure_digest<const N: usize>(
@@ -170,6 +170,7 @@ mod sha2_ops {
         (r, digest)
     }
 
+    #[cfg(any(feature = "hazmat", feature = "prehash"))]
     pub(super) fn internal_digest<const N: usize>(
         p: &Params,
         sk_prf: &[u8; N],
@@ -198,14 +199,14 @@ mod sha2_ops {
         let mut nodes = vec![[0u8; N]; total];
 
         // Compute all 2^hp WOTS+ leaf public keys.
-        #[cfg(all(feature = "parallel", not(target_os = "none")))]
+        #[cfg(all(feature = "threads", not(target_os = "none")))]
         let built_parallel = build_leaves_parallel(num_leaves, sk_seed, &seed, adrs, &mut nodes[..num_leaves]);
-        #[cfg(not(all(feature = "parallel", not(target_os = "none"))))]
+        #[cfg(not(all(feature = "threads", not(target_os = "none"))))]
         let built_parallel = false;
 
         if !built_parallel {
-            for i in 0..num_leaves {
-                nodes[i] = wots_pk_gen::<N>(
+            for (i, node) in nodes.iter_mut().enumerate().take(num_leaves) {
+                *node = wots_pk_gen::<N>(
                     sk_seed,
                     &seed,
                     adrs.with_type(WOTS_HASH).with_keypair(i as u32),
@@ -226,7 +227,10 @@ mod sha2_ops {
         nodes
     }
 
-    #[cfg(all(feature = "parallel", not(target_os = "none")))]
+    /// # Panics
+    ///
+    /// Panics if a unique leaf slot is written more than once (unreachable).
+    #[cfg(all(feature = "threads", not(target_os = "none")))]
     fn build_leaves_parallel<const N: usize>(
         num_leaves: usize,
         sk_seed: &[u8; N],
@@ -245,7 +249,7 @@ mod sha2_ops {
         }
         // Chunk into small contiguous slices so each worker writes disjoint memory cleanly.
         let chunk = (num_leaves / (workers * 4)).max(4);
-        let num_chunks = (num_leaves + chunk - 1) / chunk;
+        let num_chunks = num_leaves.div_ceil(chunk);
         let slots: Vec<std::sync::OnceLock<Vec<[u8; N]>>> =
             (0..num_chunks).map(|_| std::sync::OnceLock::new()).collect();
         let next = AtomicUsize::new(0);
@@ -293,7 +297,7 @@ mod sha2_ops {
         let seed = seed_ctx::<N>(pk_seed);
         let md = &digest[0..p.md_bytes()];
 
-        #[cfg(all(feature = "parallel", not(target_os = "none")))]
+        #[cfg(all(feature = "threads", not(target_os = "none")))]
         if let Some(sig) = sign_parallel(
             p,
             md,
@@ -358,7 +362,10 @@ mod sha2_ops {
         sig
     }
 
-    #[cfg(all(feature = "parallel", not(target_os = "none")))]
+    /// # Panics
+    ///
+    /// Panics if a unique parallel work slot is written more than once or read before completion (unreachable).
+    #[cfg(all(feature = "threads", not(target_os = "none")))]
     #[allow(clippy::too_many_arguments)]
     fn sign_parallel<const N: usize>(
         p: &Params,
@@ -425,7 +432,7 @@ mod sha2_ops {
                 weighted_jobs.push((weight, Job::ForsNode { height: h, node_idx, slot }));
             }
         }
-        weighted_jobs.sort_unstable_by(|a, b| b.0.cmp(&a.0));
+        weighted_jobs.sort_unstable_by_key(|t| core::cmp::Reverse(t.0));
         let jobs: Vec<Job> = weighted_jobs.into_iter().map(|(_, j)| j).collect();
 
         let xmss_slots: Vec<OnceLock<[u8; N]>> = (0..xmss_count).map(|_| OnceLock::new()).collect();
@@ -519,9 +526,12 @@ mod shake_ops {
     use crate::util::base_2b;
     use crate::wots::wots_digits;
 
-    #[cfg(any(
-        all(target_arch = "aarch64", target_endian = "little"),
-        all(target_arch = "x86_64", target_feature = "sse2")
+    #[cfg(all(
+        feature = "simd",
+        any(
+            all(target_arch = "aarch64", target_endian = "little"),
+            all(target_arch = "x86_64", target_feature = "sse2")
+        )
     ))]
     mod simd {
         use super::*;
@@ -539,8 +549,8 @@ mod shake_ops {
 
         fn header<const N: usize>(seed: &[u8; N], addresses: &[Adrs; WIDTH], size: usize) -> States {
             let mut s = [[0u64; WIDTH]; 25];
-            for i in 0..N / 8 {
-                s[i] = [word(seed, i); WIDTH];
+            for (i, lane_word) in s.iter_mut().enumerate().take(N / 8) {
+                *lane_word = [word(seed, i); WIDTH];
             }
             for lane in 0..WIDTH {
                 let addr = addresses[lane].full();
@@ -908,9 +918,9 @@ mod shake_ops {
                 }
                 for j in 0..p.a {
                     let siblings = fors_nodes(sk, seed, addr, indices.map(|i| (i >> j) ^ 1), j);
-                    for lane in 0..active {
+                    for (lane, sib) in siblings.iter().enumerate().take(active) {
                         let pos = (first + lane) * stride + (j as usize + 1) * N;
-                        sig[pos..pos + N].copy_from_slice(&siblings[lane]);
+                        sig[pos..pos + N].copy_from_slice(sib);
                     }
                 }
             }
@@ -918,7 +928,8 @@ mod shake_ops {
         }
 
         /// Computes one FORS height `j` across a SIMD group of up to `WIDTH` trees starting at `first`.
-        #[cfg(all(feature = "parallel", not(target_os = "none")))]
+        #[cfg(all(feature = "threads", not(target_os = "none")))]
+        #[allow(clippy::too_many_arguments, reason = "mirrors the scalar FORS level signature plus the SIMD group bounds")]
         pub(super) fn fors_group_level<const N: usize>(
             p: &Params,
             selections: &[u32],
@@ -937,7 +948,7 @@ mod shake_ops {
         }
 
         /// Computes FORS secret leaves across a SIMD group of up to `WIDTH` trees starting at `first`.
-        #[cfg(all(feature = "parallel", not(target_os = "none")))]
+        #[cfg(all(feature = "threads", not(target_os = "none")))]
         pub(super) fn fors_group_secrets<const N: usize>(
             p: &Params,
             selections: &[u32],
@@ -1072,6 +1083,7 @@ mod shake_ops {
         (r, d)
     }
 
+    #[cfg(any(feature = "hazmat", feature = "prehash"))]
     pub(super) fn internal_digest<const N: usize>(
         p: &Params,
         sk_prf: &[u8; N],
@@ -1096,11 +1108,14 @@ mod shake_ops {
         (r, d)
     }
 
+    /// # Panics
+    ///
+    /// Panics if `i` exceeds `u32::MAX` (unreachable for FIPS 205 chain counts).
     fn wots_secret<const N: usize>(sk: &[u8; N], seed: &[u8; N], adrs: Adrs, i: usize) -> [u8; N] {
         let a = adrs
             .with_type(WOTS_PRF)
             .with_keypair(adrs.keypair)
-            .with_word2(i as u32);
+            .with_word2(u32::try_from(i).expect("a WOTS+ key has at most 67 chains"));
         thash(seed, &a, sk)
     }
 
@@ -1140,9 +1155,12 @@ mod shake_ops {
         adrs: Adrs,
     ) -> Vec<u8> {
         let digits = wots_digits(msg);
-        #[cfg(any(
-            all(target_arch = "aarch64", target_endian = "little"),
-            all(target_arch = "x86_64", target_feature = "sse2")
+        #[cfg(all(
+            feature = "simd",
+            any(
+                all(target_arch = "aarch64", target_endian = "little"),
+                all(target_arch = "x86_64", target_feature = "sse2")
+            )
         ))]
         if simd::available::<N>() {
             return simd::wots_sign(sk, seed, adrs, &digits);
@@ -1168,9 +1186,12 @@ mod shake_ops {
         adrs: Adrs,
     ) -> [u8; N] {
         let digits = wots_digits(msg);
-        #[cfg(any(
-            all(target_arch = "aarch64", target_endian = "little"),
-            all(target_arch = "x86_64", target_feature = "sse2")
+        #[cfg(all(
+            feature = "simd",
+            any(
+                all(target_arch = "aarch64", target_endian = "little"),
+                all(target_arch = "x86_64", target_feature = "sse2")
+            )
         ))]
         if simd::available::<N>() {
             return simd::wots_pk_from_sig(sig, seed, adrs, &digits);
@@ -1189,6 +1210,9 @@ mod shake_ops {
         digest(pk)
     }
 
+    /// # Panics
+    ///
+    /// Panics if `height` overflows `u32` (unreachable for FIPS 205 parameters).
     fn climb<const N: usize>(
         mut node: [u8; N],
         mut index: u32,
@@ -1201,7 +1225,7 @@ mod shake_ops {
         for k in 0..height {
             let sibling = block::<N>(auth, first + k as usize);
             let parent = index >> 1;
-            let a = adrs.with_word2(k + 1).with_word3(parent);
+            let a = adrs.with_word2(k.checked_add(1).expect("tree height fits in u32")).with_word3(parent);
             node = if index & 1 == 0 {
                 thash_pair(seed, &a, &node, &sibling)
             } else {
@@ -1219,9 +1243,12 @@ mod shake_ops {
         seed: &[u8; N],
         adrs: Adrs,
     ) -> [u8; N] {
-        #[cfg(any(
-            all(target_arch = "aarch64", target_endian = "little"),
-            all(target_arch = "x86_64", target_feature = "sse2")
+        #[cfg(all(
+            feature = "simd",
+            any(
+                all(target_arch = "aarch64", target_endian = "little"),
+                all(target_arch = "x86_64", target_feature = "sse2")
+            )
         ))]
         if simd::available::<N>() {
             return simd::xmss_node(sk, i, z, seed, adrs);
@@ -1298,9 +1325,12 @@ mod shake_ops {
         adrs: Adrs,
     ) -> Vec<u8> {
         let indices = base_2b(md, p.a, p.k as usize);
-        #[cfg(any(
-            all(target_arch = "aarch64", target_endian = "little"),
-            all(target_arch = "x86_64", target_feature = "sse2")
+        #[cfg(all(
+            feature = "simd",
+            any(
+                all(target_arch = "aarch64", target_endian = "little"),
+                all(target_arch = "x86_64", target_feature = "sse2")
+            )
         ))]
         if simd::available::<N>() {
             return simd::fors_sign(p, &indices, sk, seed, adrs);
@@ -1326,9 +1356,12 @@ mod shake_ops {
         adrs: Adrs,
     ) -> [u8; N] {
         let indices = base_2b(md, p.a, p.k as usize);
-        #[cfg(any(
-            all(target_arch = "aarch64", target_endian = "little"),
-            all(target_arch = "x86_64", target_feature = "sse2")
+        #[cfg(all(
+            feature = "simd",
+            any(
+                all(target_arch = "aarch64", target_endian = "little"),
+                all(target_arch = "x86_64", target_feature = "sse2")
+            )
         ))]
         if simd::available::<N>() {
             return simd::fors_pk_from_sig(p, &indices, sig, seed, adrs);
@@ -1355,9 +1388,12 @@ mod shake_ops {
         start: usize,
         out: &mut [[u8; N]],
     ) {
-        #[cfg(any(
-            all(target_arch = "aarch64", target_endian = "little"),
-            all(target_arch = "x86_64", target_feature = "sse2")
+        #[cfg(all(
+            feature = "simd",
+            any(
+                all(target_arch = "aarch64", target_endian = "little"),
+                all(target_arch = "x86_64", target_feature = "sse2")
+            )
         ))]
         if simd::available::<N>() {
             simd::fill_xmss_leaves(sk_seed, pk_seed, adrs, start, out);
@@ -1385,9 +1421,9 @@ mod shake_ops {
         let total = tree_node_count(hp);
         let mut nodes = vec![[0u8; N]; total];
 
-        #[cfg(all(feature = "parallel", not(target_os = "none")))]
+        #[cfg(all(feature = "threads", not(target_os = "none")))]
         let built_parallel = build_leaves_parallel(num_leaves, sk_seed, pk_seed, adrs, &mut nodes[..num_leaves]);
-        #[cfg(not(all(feature = "parallel", not(target_os = "none"))))]
+        #[cfg(not(all(feature = "threads", not(target_os = "none"))))]
         let built_parallel = false;
 
         if !built_parallel {
@@ -1402,9 +1438,12 @@ mod shake_ops {
             let children = &children_slice[prev..prev + 2 * count];
             let parents = &mut parents_slice[..count];
 
-            #[cfg(any(
-                all(target_arch = "aarch64", target_endian = "little"),
-                all(target_arch = "x86_64", target_feature = "sse2")
+            #[cfg(all(
+                feature = "simd",
+                any(
+                    all(target_arch = "aarch64", target_endian = "little"),
+                    all(target_arch = "x86_64", target_feature = "sse2")
+                )
             ))]
             if simd::available::<N>() {
                 simd::hash_pairs(pk_seed, adrs, z, 0, children, parents);
@@ -1418,7 +1457,10 @@ mod shake_ops {
         nodes
     }
 
-    #[cfg(all(feature = "parallel", not(target_os = "none")))]
+    /// # Panics
+    ///
+    /// Panics if a unique leaf slot is written more than once (unreachable).
+    #[cfg(all(feature = "threads", not(target_os = "none")))]
     fn build_leaves_parallel<const N: usize>(
         num_leaves: usize,
         sk_seed: &[u8; N],
@@ -1436,7 +1478,7 @@ mod shake_ops {
             return false;
         }
         let chunk = (num_leaves / (workers * 4)).max(4);
-        let num_chunks = (num_leaves + chunk - 1) / chunk;
+        let num_chunks = num_leaves.div_ceil(chunk);
         let slots: Vec<std::sync::OnceLock<Vec<[u8; N]>>> =
             (0..num_chunks).map(|_| std::sync::OnceLock::new()).collect();
         let next = AtomicUsize::new(0);
@@ -1477,7 +1519,7 @@ mod shake_ops {
             .with_keypair(idx_leaf);
         let md = &digest[0..p.md_bytes()];
 
-        #[cfg(all(feature = "parallel", not(target_os = "none")))]
+        #[cfg(all(feature = "threads", not(target_os = "none")))]
         if let Some(sig) = sign_parallel(
             p,
             md,
@@ -1540,7 +1582,10 @@ mod shake_ops {
         sig
     }
 
-    #[cfg(all(feature = "parallel", not(target_os = "none")))]
+    /// # Panics
+    ///
+    /// Panics if a unique parallel work slot is written more than once or read before completion (unreachable).
+    #[cfg(all(feature = "threads", not(target_os = "none")))]
     #[allow(clippy::too_many_arguments)]
     fn sign_parallel<const N: usize>(
         p: &Params,
@@ -1576,18 +1621,24 @@ mod shake_ops {
         let xmss_count = active_layers * p.hp as usize;
         let fors_total_nodes = p.k as usize * fors_stride;
 
-        #[cfg(any(
-            all(target_arch = "aarch64", target_endian = "little"),
-            all(target_arch = "x86_64", target_feature = "sse2")
+        #[cfg(all(
+            feature = "simd",
+            any(
+                all(target_arch = "aarch64", target_endian = "little"),
+                all(target_arch = "x86_64", target_feature = "sse2")
+            )
         ))]
         let group_w = if simd::available::<N>() {
             crate::shake256::parallel::WIDTH
         } else {
             1
         };
-        #[cfg(not(any(
-            all(target_arch = "aarch64", target_endian = "little"),
-            all(target_arch = "x86_64", target_feature = "sse2")
+        #[cfg(not(all(
+            feature = "simd",
+            any(
+                all(target_arch = "aarch64", target_endian = "little"),
+                all(target_arch = "x86_64", target_feature = "sse2")
+            )
         )))]
         let group_w = 1usize;
 
@@ -1629,7 +1680,7 @@ mod shake_ops {
                 ));
             }
         }
-        weighted_jobs.sort_unstable_by(|a, b| b.0.cmp(&a.0));
+        weighted_jobs.sort_unstable_by_key(|t| core::cmp::Reverse(t.0));
         let jobs: Vec<Job> = weighted_jobs.into_iter().map(|(_, j)| j).collect();
 
         let xmss_slots: Vec<OnceLock<[u8; N]>> = (0..xmss_count).map(|_| OnceLock::new()).collect();
@@ -1648,9 +1699,12 @@ mod shake_ops {
                     xmss_slots[slot].set(val).expect("unique XMSS slot");
                 }
                 Job::ForsGroupLevel { first, active, height } => {
-                    #[cfg(any(
-                        all(target_arch = "aarch64", target_endian = "little"),
-                        all(target_arch = "x86_64", target_feature = "sse2")
+                    #[cfg(all(
+                        feature = "simd",
+                        any(
+                            all(target_arch = "aarch64", target_endian = "little"),
+                            all(target_arch = "x86_64", target_feature = "sse2")
+                        )
                     ))]
                     if simd::available::<N>() {
                         let vals = simd::fors_group_level(
@@ -1663,9 +1717,9 @@ mod shake_ops {
                             pk_seed,
                             fors_adrs,
                         );
-                        for lane in 0..active {
+                        for (lane, &val) in vals.iter().enumerate().take(active) {
                             let slot = (first + lane) * fors_stride + 1 + height as usize;
-                            fors_slots[slot].set(vals[lane]).expect("unique FORS slot");
+                            fors_slots[slot].set(val).expect("unique FORS slot");
                         }
                         continue;
                     }
@@ -1685,9 +1739,12 @@ mod shake_ops {
                     }
                 }
                 Job::ForsGroupSmall { first, active, small_end } => {
-                    #[cfg(any(
-                        all(target_arch = "aarch64", target_endian = "little"),
-                        all(target_arch = "x86_64", target_feature = "sse2")
+                    #[cfg(all(
+                        feature = "simd",
+                        any(
+                            all(target_arch = "aarch64", target_endian = "little"),
+                            all(target_arch = "x86_64", target_feature = "sse2")
+                        )
                     ))]
                     if simd::available::<N>() {
                         let secs = simd::fors_group_secrets(
@@ -1715,9 +1772,9 @@ mod shake_ops {
                                 pk_seed,
                                 fors_adrs,
                             );
-                            for lane in 0..active {
+                            for (lane, &val) in vals.iter().enumerate().take(active) {
                                 let slot = (first + lane) * fors_stride + 1 + h as usize;
-                                fors_slots[slot].set(vals[lane]).expect("unique FORS small slot");
+                                fors_slots[slot].set(val).expect("unique FORS small slot");
                             }
                         }
                         continue;
@@ -1798,12 +1855,14 @@ mod shake_ops {
 impl<const N: usize> TopTreeCache<N> {
     /// Precomputes the complete static top XMSS tree (layer `d - 1`) for `sk`.
     ///
-    /// Panics if `N != p.n`, `sk.len() != 4 * N`, or the computed root does not match
-    /// `PK.root` in `sk`.
+    /// `None` if `N != p.n`, `sk.len() != 4 * N`, or the computed root does not match
+    /// `PK.root` in `sk` (so a cache always belongs to a well-formed key).
     #[inline(never)]
-    pub fn new(family: HashFamily, p: &Params, sk: &[u8]) -> Self {
-        assert_eq!(N, p.n, "TopTreeCache: N must match p.n");
-        assert_eq!(sk.len(), 4 * N, "TopTreeCache: secret key must be 4*N bytes");
+    #[must_use]
+    pub fn new(family: HashFamily, p: &Params, sk: &[u8]) -> Option<Self> {
+        if N != p.n || sk.len() != 4 * N || p.d < 1 {
+            return None;
+        }
         let sk_seed = block::<N>(sk, 0);
         let pk_seed = block::<N>(sk, 2);
         let pk_root = block::<N>(sk, 3);
@@ -1812,11 +1871,10 @@ impl<const N: usize> TopTreeCache<N> {
             HashFamily::Shake => shake_ops::build_xmss_tree(p.hp, p.d - 1, 0, &sk_seed, &pk_seed),
         };
         let computed_root = tree_root(&top_tree);
-        assert!(
-            bytes_eq(&computed_root, &pk_root),
-            "TopTreeCache: secret key PK.root does not match computed top-tree root"
-        );
-        Self {
+        if !bytes_eq(&computed_root, &pk_root) {
+            return None;
+        }
+        Some(Self {
             family,
             hp: p.hp,
             d: p.d,
@@ -1824,18 +1882,20 @@ impl<const N: usize> TopTreeCache<N> {
             top_tree,
             layer_d2: Vec::new(),
             layer_d2_capacity: 0,
-        }
+        })
     }
 
     /// Precomputes the top XMSS tree for a SHA-2 parameter set.
     #[inline(never)]
-    pub fn new_sha2(p: &Params, sk: &[u8]) -> Self {
+    #[must_use]
+    pub fn new_sha2(p: &Params, sk: &[u8]) -> Option<Self> {
         Self::new(HashFamily::Sha2, p, sk)
     }
 
     /// Precomputes the top XMSS tree for a SHAKE parameter set.
     #[inline(never)]
-    pub fn new_shake(p: &Params, sk: &[u8]) -> Self {
+    #[must_use]
+    pub fn new_shake(p: &Params, sk: &[u8]) -> Option<Self> {
         Self::new(HashFamily::Shake, p, sk)
     }
 
@@ -1860,11 +1920,15 @@ impl<const N: usize> TopTreeCache<N> {
     ///
     /// Especially practical for fast (`-f`) parameter sets (`2^hp = 8` for 128f/192f,
     /// `16` for 256f; < 16 KiB total).
+    ///
+    /// Returns `false`, changing nothing, if `p` or `sk` is not the cache's.
     #[inline(never)]
-    pub fn precompute_layer_d2(&mut self, p: &Params, sk: &[u8]) {
-        self.assert_compatible(p, sk);
+    pub fn precompute_layer_d2(&mut self, p: &Params, sk: &[u8]) -> bool {
+        if !self.compatible(p, sk) {
+            return false;
+        }
         if p.d < 2 {
-            return;
+            return true;
         }
         let sk_seed = block::<N>(sk, 0);
         let pk_seed = block::<N>(sk, 2);
@@ -1888,6 +1952,7 @@ impl<const N: usize> TopTreeCache<N> {
         if self.layer_d2_capacity < count as usize {
             self.layer_d2_capacity = count as usize;
         }
+        true
     }
 
     /// The hash family this cache was built for.
@@ -1936,18 +2001,9 @@ impl<const N: usize> TopTreeCache<N> {
         nodes * N
     }
 
-    pub(crate) fn assert_family(&self, expected: HashFamily) {
-        assert_eq!(self.family, expected, "TopTreeCache: hash family mismatch");
-    }
-
-    fn assert_compatible(&self, p: &Params, sk: &[u8]) {
-        assert_eq!(N, p.n, "TopTreeCache: N must match p.n");
-        assert_eq!(self.hp, p.hp, "TopTreeCache: parameter set h' mismatch");
-        assert_eq!(self.d, p.d, "TopTreeCache: parameter set d mismatch");
-        assert!(
-            self.matches_key(sk),
-            "TopTreeCache: cache does not match the provided secret key"
-        );
+    /// Whether `p` is the cache's parameter set and `sk` its key.
+    fn compatible(&self, p: &Params, sk: &[u8]) -> bool {
+        N == p.n && self.hp == p.hp && self.d == p.d && self.matches_key(sk)
     }
 
     fn lookup_d2(&self, tree_d2: u64) -> Option<&[[u8; N]]> {
@@ -2016,15 +2072,36 @@ impl<const N: usize> TopTreeCache<N> {
 
     /// Algorithm 19 (`slh_sign_internal`) using this cache (immutable, thread-safe).
     /// Produces signatures 100% byte-for-byte identical to `slh_sign_internal`.
+    /// Feature `hazmat`: no context and no domain separation; use [`Self::sign`]
+    /// in applications.
+    ///
+    /// `None` if `p` or `sk` is not the cache's.
+    #[cfg(feature = "hazmat")]
     #[inline(never)]
+    #[must_use]
     pub fn sign_internal(
         &self,
         p: &Params,
         m: &[u8],
         sk: &[u8],
         addrnd: &[u8; N],
-    ) -> Vec<u8> {
-        self.assert_compatible(p, sk);
+    ) -> Option<Vec<u8>> {
+        self.sign_internal_raw(p, m, sk, addrnd)
+    }
+
+    #[cfg(any(feature = "hazmat", feature = "prehash"))]
+    #[inline(never)]
+    #[must_use]
+    pub(crate) fn sign_internal_raw(
+        &self,
+        p: &Params,
+        m: &[u8],
+        sk: &[u8],
+        addrnd: &[u8; N],
+    ) -> Option<Vec<u8>> {
+        if !self.compatible(p, sk) {
+            return None;
+        }
         let sk_seed = block::<N>(sk, 0);
         let sk_prf = block::<N>(sk, 1);
         let pk_seed = block::<N>(sk, 2);
@@ -2038,7 +2115,7 @@ impl<const N: usize> TopTreeCache<N> {
             }
         };
         let d2_hit = self.lookup_digest_layer(p, &digest);
-        match self.family {
+        let sig = match self.family {
             HashFamily::Sha2 => sha2_ops::sign_from_digest(
                 p,
                 &sk_seed,
@@ -2057,20 +2134,29 @@ impl<const N: usize> TopTreeCache<N> {
                 &self.top_tree,
                 d2_hit,
             ),
-        }
+        };
+        Some(sig)
     }
 
     /// Algorithm 19 (`slh_sign_internal`) using this cache, populating the dynamic
     /// layer `d - 2` MRU cache on misses when `layer_d2_capacity > 0`.
+    /// Feature `hazmat`: no context and no domain separation; use [`Self::sign_mut`]
+    /// in applications.
+    ///
+    /// `None` if `p` or `sk` is not the cache's.
+    #[cfg(feature = "hazmat")]
     #[inline(never)]
+    #[must_use]
     pub fn sign_internal_mut(
         &mut self,
         p: &Params,
         m: &[u8],
         sk: &[u8],
         addrnd: &[u8; N],
-    ) -> Vec<u8> {
-        self.assert_compatible(p, sk);
+    ) -> Option<Vec<u8>> {
+        if !self.compatible(p, sk) {
+            return None;
+        }
         let sk_seed = block::<N>(sk, 0);
         let sk_prf = block::<N>(sk, 1);
         let pk_seed = block::<N>(sk, 2);
@@ -2092,7 +2178,7 @@ impl<const N: usize> TopTreeCache<N> {
         } else {
             None
         };
-        match self.family {
+        let sig = match self.family {
             HashFamily::Sha2 => sha2_ops::sign_from_digest(
                 p,
                 &sk_seed,
@@ -2111,7 +2197,8 @@ impl<const N: usize> TopTreeCache<N> {
                 &self.top_tree,
                 d2_hit,
             ),
-        }
+        };
+        Some(sig)
     }
 
     /// Algorithm 22 (`slh_sign`, hedged pure signing) using this cache.
@@ -2128,7 +2215,9 @@ impl<const N: usize> TopTreeCache<N> {
         if ctx.len() > 255 {
             return None;
         }
-        self.assert_compatible(p, sk);
+        if !self.compatible(p, sk) {
+            return None;
+        }
         let sk_seed = block::<N>(sk, 0);
         let sk_prf = block::<N>(sk, 1);
         let pk_seed = block::<N>(sk, 2);
@@ -2174,7 +2263,7 @@ impl<const N: usize> TopTreeCache<N> {
         ctx: &[u8],
         sk: &[u8],
     ) -> Option<Vec<u8>> {
-        if ctx.len() > 255 {
+        if ctx.len() > 255 || !self.compatible(p, sk) {
             return None;
         }
         let pk_seed = block::<N>(sk, 2);
@@ -2195,7 +2284,9 @@ impl<const N: usize> TopTreeCache<N> {
         if ctx.len() > 255 {
             return None;
         }
-        self.assert_compatible(p, sk);
+        if !self.compatible(p, sk) {
+            return None;
+        }
         let sk_seed = block::<N>(sk, 0);
         let sk_prf = block::<N>(sk, 1);
         let pk_seed = block::<N>(sk, 2);
@@ -2249,7 +2340,7 @@ impl<const N: usize> TopTreeCache<N> {
         ctx: &[u8],
         sk: &[u8],
     ) -> Option<Vec<u8>> {
-        if ctx.len() > 255 {
+        if ctx.len() > 255 || !self.compatible(p, sk) {
             return None;
         }
         let pk_seed = block::<N>(sk, 2);
@@ -2263,18 +2354,23 @@ impl<const N: usize> TopTreeCache<N> {
 
 /// Algorithm 21 (`slh_keygen`) that simultaneously captures the top XMSS tree into a
 /// [`TopTreeCache`] at **zero extra hash cost** compared to uncached key generation.
+///
+/// `None`, writing nothing, if `N != p.n` or a buffer has the wrong length.
 #[inline(never)]
+#[must_use]
 pub fn keygen_with_cache<const N: usize>(
     family: HashFamily,
     p: &Params,
     seeds: &[u8],
     sk: &mut [u8],
     pk: &mut [u8],
-) -> TopTreeCache<N> {
-    assert_eq!(N, p.n, "keygen_with_cache: N must match p.n");
-    assert_eq!(seeds.len(), 3 * N, "keygen_with_cache: seeds must be 3*N bytes");
-    assert_eq!(sk.len(), 4 * N, "keygen_with_cache: sk must be 4*N bytes");
-    assert_eq!(pk.len(), 2 * N, "keygen_with_cache: pk must be 2*N bytes");
+) -> Option<TopTreeCache<N>>
+where
+    SecurityParam<N>: ValidSecurityParam,
+{
+    if N != p.n || p.d < 1 || seeds.len() != 3 * N || sk.len() != 4 * N || pk.len() != 2 * N {
+        return None;
+    }
     let sk_seed = block::<N>(seeds, 0);
     let sk_prf = block::<N>(seeds, 1);
     let pk_seed = block::<N>(seeds, 2);
@@ -2289,7 +2385,7 @@ pub fn keygen_with_cache<const N: usize>(
     sk[3 * N..4 * N].copy_from_slice(&pk_root);
     pk[0..N].copy_from_slice(&pk_seed);
     pk[N..2 * N].copy_from_slice(&pk_root);
-    TopTreeCache {
+    Some(TopTreeCache {
         family,
         hp: p.hp,
         d: p.d,
@@ -2297,10 +2393,11 @@ pub fn keygen_with_cache<const N: usize>(
         top_tree,
         layer_d2: Vec::new(),
         layer_d2_capacity: 0,
-    }
+    })
 }
 
 /// Hedged pure SLH-DSA signing using a precomputed [`TopTreeCache`].
+#[must_use]
 pub fn sign_cached<const N: usize>(
     p: &Params,
     m: &[u8],
@@ -2308,22 +2405,30 @@ pub fn sign_cached<const N: usize>(
     sk: &[u8],
     addrnd: &[u8; N],
     cache: &TopTreeCache<N>,
-) -> Option<Vec<u8>> {
+) -> Option<Vec<u8>>
+where
+    SecurityParam<N>: ValidSecurityParam,
+{
     cache.sign(p, m, ctx, sk, addrnd)
 }
 
 /// Deterministic pure SLH-DSA signing using a precomputed [`TopTreeCache`].
+#[must_use]
 pub fn sign_deterministic_cached<const N: usize>(
     p: &Params,
     m: &[u8],
     ctx: &[u8],
     sk: &[u8],
     cache: &TopTreeCache<N>,
-) -> Option<Vec<u8>> {
+) -> Option<Vec<u8>>
+where
+    SecurityParam<N>: ValidSecurityParam,
+{
     cache.sign_deterministic(p, m, ctx, sk)
 }
 
 /// Hedged pure SLH-DSA signing with dynamic layer `d - 2` MRU caching.
+#[must_use]
 pub fn sign_cached_mut<const N: usize>(
     p: &Params,
     m: &[u8],
@@ -2331,18 +2436,25 @@ pub fn sign_cached_mut<const N: usize>(
     sk: &[u8],
     addrnd: &[u8; N],
     cache: &mut TopTreeCache<N>,
-) -> Option<Vec<u8>> {
+) -> Option<Vec<u8>>
+where
+    SecurityParam<N>: ValidSecurityParam,
+{
     cache.sign_mut(p, m, ctx, sk, addrnd)
 }
 
 /// Deterministic pure SLH-DSA signing with dynamic layer `d - 2` MRU caching.
+#[must_use]
 pub fn sign_deterministic_cached_mut<const N: usize>(
     p: &Params,
     m: &[u8],
     ctx: &[u8],
     sk: &[u8],
     cache: &mut TopTreeCache<N>,
-) -> Option<Vec<u8>> {
+) -> Option<Vec<u8>>
+where
+    SecurityParam<N>: ValidSecurityParam,
+{
     cache.sign_deterministic_mut(p, m, ctx, sk)
 }
 
@@ -2357,45 +2469,56 @@ macro_rules! cache_set {
             use alloc::vec::Vec;
             use super::{HashFamily, TopTreeCache};
             use crate::$name::params::{N, PARAMS, PK_BYTES, SEED_BYTES, SK_BYTES};
+            use crate::$name::{SigningKey, VerifyingKey};
 
             /// Fixed-width top-tree cache for this parameter set.
             pub type Cache = TopTreeCache<N>;
 
-            /// Precomputes the top XMSS tree (layer `d - 1`) for `sk`.
+            /// Precomputes the top XMSS tree (layer `d - 1`) for `sk`. `None` if `PK.root`
+            /// in `sk` is not the root the rest of the key determines.
             #[inline(never)]
-            pub fn new(sk: &[u8; SK_BYTES]) -> Cache {
+            #[must_use]
+            pub fn new(sk: &[u8; SK_BYTES]) -> Option<Cache> {
                 TopTreeCache::new($family, &PARAMS, sk)
             }
 
             /// Generates `(sk, pk)` and its [`Cache`] in a single top-tree pass.
             #[inline(never)]
+            #[must_use]
             pub fn keygen_with_cache(
                 seeds: &[u8; SEED_BYTES],
                 sk: &mut [u8; SK_BYTES],
                 pk: &mut [u8; PK_BYTES],
-            ) -> Cache {
+            ) -> Option<Cache> {
                 super::keygen_with_cache::<N>($family, &PARAMS, seeds, sk, pk)
             }
 
-            /// Precomputes all `2^h'` subtrees at layer `d - 2` into `cache`.
+            /// Precomputes all `2^h'` subtrees at layer `d - 2` into `cache`. `false`,
+            /// changing nothing, if `cache` does not belong to `sk` and this set.
             #[inline(never)]
-            pub fn precompute_layer_d2(cache: &mut Cache, sk: &[u8; SK_BYTES]) {
-                cache.assert_family($family);
-                cache.precompute_layer_d2(&PARAMS, sk);
+            pub fn precompute_layer_d2(cache: &mut Cache, sk: &[u8; SK_BYTES]) -> bool {
+                cache.family() == $family && cache.precompute_layer_d2(&PARAMS, sk)
             }
 
-            /// Algorithm 19 (`slh_sign_internal`) using `cache`.
+            /// Algorithm 19 (`slh_sign_internal`) using `cache`. Feature `hazmat`: no
+            /// context and no domain separation; for test vectors only.
+            #[cfg(feature = "hazmat")]
+            #[must_use]
             pub fn sign_internal_cached(
                 m: &[u8],
                 sk: &[u8; SK_BYTES],
                 addrnd: &[u8; N],
                 cache: &Cache,
-            ) -> Vec<u8> {
-                cache.assert_family($family);
+            ) -> Option<Vec<u8>> {
+                if cache.family() != $family {
+                    return None;
+                }
                 cache.sign_internal(&PARAMS, m, sk, addrnd)
             }
 
-            /// Algorithm 22 (`slh_sign`, hedged) using `cache`.
+            /// Algorithm 22 (`slh_sign`, hedged) using `cache`. `None` if `ctx` is longer
+            /// than 255 bytes or `cache` does not belong to `sk` and this set.
+            #[must_use]
             pub fn sign_cached(
                 m: &[u8],
                 ctx: &[u8],
@@ -2403,22 +2526,28 @@ macro_rules! cache_set {
                 addrnd: &[u8; N],
                 cache: &Cache,
             ) -> Option<Vec<u8>> {
-                cache.assert_family($family);
+                if cache.family() != $family {
+                    return None;
+                }
                 cache.sign(&PARAMS, m, ctx, sk, addrnd)
             }
 
             /// Algorithm 22 (`slh_sign`, deterministic) using `cache`.
+            #[must_use]
             pub fn sign_deterministic_cached(
                 m: &[u8],
                 ctx: &[u8],
                 sk: &[u8; SK_BYTES],
                 cache: &Cache,
             ) -> Option<Vec<u8>> {
-                cache.assert_family($family);
+                if cache.family() != $family {
+                    return None;
+                }
                 cache.sign_deterministic(&PARAMS, m, ctx, sk)
             }
 
             /// Algorithm 22 (`slh_sign`, hedged) with dynamic layer `d - 2` MRU caching.
+            #[must_use]
             pub fn sign_cached_mut(
                 m: &[u8],
                 ctx: &[u8],
@@ -2426,19 +2555,101 @@ macro_rules! cache_set {
                 addrnd: &[u8; N],
                 cache: &mut Cache,
             ) -> Option<Vec<u8>> {
-                cache.assert_family($family);
+                if cache.family() != $family {
+                    return None;
+                }
                 cache.sign_mut(&PARAMS, m, ctx, sk, addrnd)
             }
 
             /// Algorithm 22 (`slh_sign`, deterministic) with dynamic layer `d - 2` MRU caching.
+            #[must_use]
             pub fn sign_deterministic_cached_mut(
                 m: &[u8],
                 ctx: &[u8],
                 sk: &[u8; SK_BYTES],
                 cache: &mut Cache,
             ) -> Option<Vec<u8>> {
-                cache.assert_family($family);
+                if cache.family() != $family {
+                    return None;
+                }
                 cache.sign_deterministic_mut(&PARAMS, m, ctx, sk)
+            }
+
+            /// A private key together with its top-tree cache, so that the two cannot be
+            /// mismatched. The private key is wiped when this is dropped.
+            pub struct CachedSigner {
+                sk: [u8; SK_BYTES],
+                cache: Cache,
+            }
+
+            impl CachedSigner {
+                /// Builds the cache for `sk` (about the cost of key generation).
+                #[must_use]
+                pub fn new(sk: &SigningKey) -> Option<CachedSigner> {
+                    let cache = new(sk.as_bytes())?;
+                    Some(CachedSigner { sk: *sk.as_bytes(), cache })
+                }
+
+                /// Algorithm 21 from `SK.seed ‖ SK.prf ‖ PK.seed`, capturing the cache.
+                #[must_use]
+                pub fn generate(seeds: &[u8; SEED_BYTES]) -> Option<(CachedSigner, VerifyingKey)> {
+                    let mut sk = [0u8; SK_BYTES];
+                    let mut pk = [0u8; PK_BYTES];
+                    let Some(cache) = keygen_with_cache(seeds, &mut sk, &mut pk) else {
+                        zeroize::Zeroize::zeroize(&mut sk);
+                        return None;
+                    };
+                    let signer = CachedSigner { sk, cache };
+                    zeroize::Zeroize::zeroize(&mut sk);
+                    let vk = VerifyingKey::from_bytes(&pk)?;
+                    Some((signer, vk))
+                }
+
+                /// Also cache all layer `d - 2` subtrees.
+                pub fn precompute_layer_d2(&mut self) {
+                    let _ = self.cache.precompute_layer_d2(&PARAMS, &self.sk);
+                }
+
+                /// The public key.
+                #[must_use]
+                pub fn verifying_key(&self) -> VerifyingKey {
+                    let mut pk = [0u8; PK_BYTES];
+                    pk.copy_from_slice(&self.sk[2 * N..4 * N]);
+                    VerifyingKey::from_bytes(&pk).unwrap_or_else(|| unreachable!())
+                }
+
+                /// Algorithm 22, hedged. `None` if `ctx` is longer than 255 bytes.
+                #[must_use]
+                pub fn sign(&self, m: &[u8], ctx: &[u8], addrnd: &[u8; N]) -> Option<Vec<u8>> {
+                    self.cache.sign(&PARAMS, m, ctx, &self.sk, addrnd)
+                }
+
+                /// Algorithm 22, deterministic. `None` if `ctx` is longer than 255 bytes.
+                #[must_use]
+                pub fn sign_deterministic(&self, m: &[u8], ctx: &[u8]) -> Option<Vec<u8>> {
+                    self.cache.sign_deterministic(&PARAMS, m, ctx, &self.sk)
+                }
+
+                /// The cache (public tree nodes only).
+                #[must_use]
+                pub fn cache(&self) -> &Cache {
+                    &self.cache
+                }
+            }
+
+            impl Drop for CachedSigner {
+                fn drop(&mut self) {
+                    zeroize::Zeroize::zeroize(&mut self.sk);
+                }
+            }
+
+            impl zeroize::ZeroizeOnDrop for CachedSigner {}
+
+            /// Does not print the private key.
+            impl core::fmt::Debug for CachedSigner {
+                fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+                    f.debug_struct("CachedSigner").finish_non_exhaustive()
+                }
             }
         }
     };
@@ -2470,4 +2681,17 @@ fn lookup_cached_index<const N: usize>(entries: &[LayerD2Entry<N>], tree_d2: u64
         return Some(idx);
     }
     find_cached_index(entries, tree_d2)
+}
+
+/// A summary: the tree nodes are public, but there are thousands of them.
+impl<const N: usize> core::fmt::Debug for TopTreeCache<N> {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("TopTreeCache")
+            .field("family", &self.family)
+            .field("hp", &self.hp)
+            .field("d", &self.d)
+            .field("top_tree_nodes", &self.top_tree.len())
+            .field("layer_d2_cached_trees", &self.layer_d2.len())
+            .finish_non_exhaustive()
+    }
 }

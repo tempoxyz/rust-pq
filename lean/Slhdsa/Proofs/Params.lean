@@ -1,4 +1,4 @@
-import Slhdsa.Proofs.Basic
+import Slhdsa.Proofs.SafeOps
 open Aeneas Aeneas.Std Result
 
 /-! Parameter sets: the derived quantities, and the six instances. -/
@@ -105,6 +105,10 @@ theorem md_bytes_spec (p : params.Params) (hv : (paramsS p).Valid) :
   have hn32 : p.n.val ≤ 32 := by omega
   simp only [Spec.Params.mdBytes, paramsS_k, paramsS_a]
   step*
+  rw [r_post, Nat.ceilDiv_eq_add_pred_div, i2_post, i_post, i1_post]
+  have h1 : (UScalar.cast UScalarTy.Usize p.k).val = p.k.val := by scalar_tac
+  have h2 : (UScalar.cast UScalarTy.Usize p.a).val = p.a.val := by scalar_tac
+  rw [h1, h2]; exact ⟨rfl, rfl⟩
 
 @[step]
 theorem tree_bits_spec (p : params.Params) (hv : (paramsS p).Valid) :
@@ -125,9 +129,9 @@ theorem tree_bytes_spec (p : params.Params) (hv : (paramsS p).Valid) :
   have hn32 : p.n.val ≤ 32 := by omega
   simp only [Spec.Params.treeBytes, paramsS_h, paramsS_d, h_div_d p hv]
   step*
-  have : (UScalar.cast UScalarTy.Usize i2).val = i2.val := by
-    rw [UScalar.cast_val_eq]; apply Nat.mod_eq_of_lt; scalar_tac
-  scalar_tac
+  rw [r_post, Nat.ceilDiv_eq_add_pred_div, i1_post]
+  have h1 : (UScalar.cast UScalarTy.Usize i).val = p.h.val - p.hp.val := by scalar_tac
+  rw [h1]; omega
 
 @[step]
 theorem leaf_bytes_spec (p : params.Params) (hv : (paramsS p).Valid) :
@@ -138,9 +142,9 @@ theorem leaf_bytes_spec (p : params.Params) (hv : (paramsS p).Valid) :
   have hn32 : p.n.val ≤ 32 := by omega
   simp only [Spec.Params.leafBytes, paramsS_h, paramsS_d, h_div_d p hv]
   step*
-  have : (UScalar.cast UScalarTy.Usize i1).val = i1.val := by
-    rw [UScalar.cast_val_eq]; apply Nat.mod_eq_of_lt; scalar_tac
-  scalar_tac
+  rw [r_post, Nat.ceilDiv_eq_add_pred_div, i_post]
+  have h1 : (UScalar.cast UScalarTy.Usize p.hp).val = p.hp.val := by scalar_tac
+  rw [h1]; omega
 
 @[step]
 theorem xmss_sig_bytes_spec (p : params.Params) (hv : (paramsS p).Valid) :
@@ -151,8 +155,6 @@ theorem xmss_sig_bytes_spec (p : params.Params) (hv : (paramsS p).Valid) :
   have hn32 : p.n.val ≤ 32 := by omega
   simp only [Spec.Params.xmssSigBytes, len_eq p hv, paramsS_hp, paramsS_n]
   let* ⟨ i, i_post, i_post' ⟩ ← len_spec
-  have hc : (UScalar.cast UScalarTy.Usize p.hp).val = p.hp.val := by
-    rw [UScalar.cast_val_eq]; apply Nat.mod_eq_of_lt; scalar_tac
   let* ⟨ i1, i1_post ⟩ ← UScalar.cast_inBounds_spec
   let* ⟨ i2, i2_post ⟩ ← Usize.add_spec
   have hm : i2.val * p.n.val ≤ 76 * 32 := Nat.mul_le_mul (by scalar_tac) hn32
@@ -167,15 +169,14 @@ theorem fors_sig_bytes_spec (p : params.Params) (hv : (paramsS p).Valid) :
   obtain ⟨hn, hd2, hd, hp1, hp, hh, ht, ha1, ha, hk1, hk, hhp, hka, hka1⟩ := valid_bounds p hv
   have hn32 : p.n.val ≤ 32 := by omega
   simp only [Spec.Params.forsSigBytes, paramsS_a, paramsS_k, paramsS_n]
-  let* ⟨ i, i_post ⟩ ← U32.add_spec
-  have hi1 : p.k.val * i.val ≤ 525 := by rw [i_post]; exact hka1
-  let* ⟨ i1, i1_post ⟩ ← U32.mul_spec
-  have hc : (UScalar.cast UScalarTy.Usize i1).val = i1.val := by
-    rw [UScalar.cast_val_eq]; apply Nat.mod_eq_of_lt; scalar_tac
-  let* ⟨ i2, i2_post ⟩ ← UScalar.cast_inBounds_spec
-  have hm : i2.val * p.n.val ≤ 525 * 32 := Nat.mul_le_mul (by scalar_tac) hn32
+  let* ⟨ i, i_post ⟩ ← UScalar.cast_inBounds_spec
+  let* ⟨ i1, i1_post ⟩ ← UScalar.cast_inBounds_spec
+  let* ⟨ i2, i2_post ⟩ ← Usize.add_spec
+  have hi3 : i.val * i2.val ≤ 525 := by rw [i_post, i2_post, i1_post, Nat.add_comm]; exact hka1
+  let* ⟨ i3, i3_post ⟩ ← Usize.mul_spec
+  have hm : i3.val * p.n.val ≤ 525 * 32 := Nat.mul_le_mul (by scalar_tac) hn32
   let* ⟨ r, r_post ⟩ ← Usize.mul_spec
-  simp [r_post, i2_post, i1_post, i_post]
+  simp [r_post, i3_post, i2_post, i1_post, i_post, Nat.add_comm]
 
 @[step]
 theorem sig_bytes_spec (p : params.Params) (hv : (paramsS p).Valid) :

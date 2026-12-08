@@ -68,7 +68,7 @@ theorem params_eq : slhdsa_leak.sets.sha2_{S}.params.PARAMS = slhdsa.sets.sha2_{
 
 /-- What `pk = public_key sk` says about the bytes. -/
 theorem pk_val {sk : Std.Array U8 {SK}#usize} {pk : Std.Array U8 {PK}#usize}
-    (h : slhdsa.sets.sha2_{S}.public_key sk = .ok pk) :
+    (h : slhdsa.sets.sha2_{S}.api.public_key sk = .ok pk) :
     pk.to_slice.val = sk.to_slice.val.drop (2 * ({N}#usize : Usize).val) := by
   obtain ⟨v, hv, hp⟩ := slhdsa.spec_imp_exists (slhdsa.sha2_{S}.public_key_spec sk)
   rw [hv] at h
@@ -124,22 +124,22 @@ theorem keygen_internal_trace (sk_seed sk_prf pk_seed sk_seed' sk_prf' pk_seed' 
 previous contents of the output buffers. -/
 theorem keygen_ct (seeds seeds' : Std.Array U8 {SEED}#usize) (sk sk' : Std.Array U8 {SK}#usize)
     (pk pk' : Std.Array U8 {PK}#usize) :
-    Rel (slhdsa_leak.sets.sha2_{S}.keygen seeds sk pk) (slhdsa_leak.sets.sha2_{S}.keygen seeds' sk' pk')
+    Rel (slhdsa_leak.sets.sha2_{S}.api.keygen seeds sk pk) (slhdsa_leak.sets.sha2_{S}.api.keygen seeds' sk' pk')
       (fun _ _ => True) := by
-  unfold slhdsa_leak.sets.sha2_{S}.keygen
+  unfold slhdsa_leak.sets.sha2_{S}.api.keygen
   ct_steps
 
 theorem keygen_trace (seeds seeds' : Std.Array U8 {SEED}#usize) (sk sk' : Std.Array U8 {SK}#usize)
     (pk pk' : Std.Array U8 {PK}#usize) :
-    ∃ r r' t, slhdsa.sets.sha2_{S}.keygen seeds sk pk = .ok r ∧
-      slhdsa.sets.sha2_{S}.keygen seeds' sk' pk' = .ok r' ∧
-      (slhdsa_leak.sets.sha2_{S}.keygen seeds sk pk).run = .ok (r, t) ∧
-      (slhdsa_leak.sets.sha2_{S}.keygen seeds' sk' pk').run = .ok (r', t) := by
+    ∃ r r' t, slhdsa.sets.sha2_{S}.api.keygen seeds sk pk = .ok r ∧
+      slhdsa.sets.sha2_{S}.api.keygen seeds' sk' pk' = .ok r' ∧
+      (slhdsa_leak.sets.sha2_{S}.api.keygen seeds sk pk).run = .ok (r, t) ∧
+      (slhdsa_leak.sets.sha2_{S}.api.keygen seeds' sk' pk').run = .ok (r', t) := by
   obtain ⟨r, h, -⟩ := slhdsa.spec_imp_exists (slhdsa.sha2_{S}.keygen_spec seeds sk pk)
   obtain ⟨r', h', -⟩ := slhdsa.spec_imp_exists (slhdsa.sha2_{S}.keygen_spec seeds' sk' pk')
   obtain ⟨t, h1, h2, -⟩ := (keygen_ct seeds seeds' sk sk' pk pk').same_trace
-    ((slhdsa_leak.sets.sha2_{S}.keygen.erase_eq _ _ _).trans h)
-    ((slhdsa_leak.sets.sha2_{S}.keygen.erase_eq _ _ _).trans h')
+    ((slhdsa_leak.sets.sha2_{S}.api.keygen.erase_eq _ _ _).trans h)
+    ((slhdsa_leak.sets.sha2_{S}.api.keygen.erase_eq _ _ _).trans h')
   exact ⟨r, r', t, h, h', h1, h2⟩
 
 /-! ## (S) Signing: the trace is the simulator's -/
@@ -147,22 +147,22 @@ theorem keygen_trace (seeds seeds' : Std.Array U8 {SEED}#usize) (sk sk' : Std.Ar
 /-- `sign` (hedged, plain `slh_sign`). -/
 theorem sign_simulated (m ctx : Slice U8) (sk : Std.Array U8 {SK}#usize)
     (addrnd : Std.Array U8 {N}#usize) (pk : Std.Array U8 {PK}#usize)
-    (hpk : slhdsa.sets.sha2_{S}.public_key sk = .ok pk) (hm : slhdsa.Room m.length {SLP})
+    (hpk : slhdsa.sets.sha2_{S}.api.public_key sk = .ok pk) (hm : slhdsa.Room m.length {SLP})
     (sig : alloc.vec.Vec U8) (t : Trace)
-    (h : (slhdsa_leak.sets.sha2_{S}.sign m ctx sk addrnd).run = .ok (some sig, t)) :
+    (h : (slhdsa_leak.sets.sha2_{S}.api.sign m ctx sk addrnd).run = .ok (some sig, t)) :
     (slhdsa_leak.Sim.sha2_{S}.sign pk m ctx sig.deref).run = .ok ((), t) := by
-  unfold slhdsa_leak.sets.sha2_{S}.sign at h
+  unfold slhdsa_leak.sets.sha2_{S}.api.sign at h
   simp only [Leak.pure_bind, params_eq] at h
   exact Ct.Sign.api_sign _ slhdsa.sha2_{S}.pn m ctx _ (sk_len sk) addrnd _ (pk_val hpk)
     (room m hm) sig t h
 
 /-- `sign_deterministic`. -/
 theorem sign_deterministic_simulated (m ctx : Slice U8) (sk : Std.Array U8 {SK}#usize)
-    (pk : Std.Array U8 {PK}#usize) (hpk : slhdsa.sets.sha2_{S}.public_key sk = .ok pk)
+    (pk : Std.Array U8 {PK}#usize) (hpk : slhdsa.sets.sha2_{S}.api.public_key sk = .ok pk)
     (hm : slhdsa.Room m.length {SLP}) (sig : alloc.vec.Vec U8) (t : Trace)
-    (h : (slhdsa_leak.sets.sha2_{S}.sign_deterministic m ctx sk).run = .ok (some sig, t)) :
+    (h : (slhdsa_leak.sets.sha2_{S}.api.sign_deterministic m ctx sk).run = .ok (some sig, t)) :
     (slhdsa_leak.Sim.sha2_{S}.signDeterministic pk m ctx sig.deref).run = .ok ((), t) := by
-  unfold slhdsa_leak.sets.sha2_{S}.sign_deterministic at h
+  unfold slhdsa_leak.sets.sha2_{S}.api.sign_deterministic at h
   simp only [Leak.pure_bind, params_eq] at h
   exact Ct.Sign.api_sign_deterministic _ slhdsa.sha2_{S}.pn m ctx _ (sk_len sk) _ (pk_val hpk)
     (room m hm) sig t h
@@ -170,7 +170,7 @@ theorem sign_deterministic_simulated (m ctx : Slice U8) (sk : Std.Array U8 {SK}#
 /-- `slh_sign` (Algorithm 22). -/
 theorem slh_sign_simulated (m ctx : Slice U8) (sk : Std.Array U8 {SK}#usize)
     (addrnd : Std.Array U8 {N}#usize) (pk : Std.Array U8 {PK}#usize)
-    (hpk : slhdsa.sets.sha2_{S}.public_key sk = .ok pk) (hm : slhdsa.Room m.length {SLP})
+    (hpk : slhdsa.sets.sha2_{S}.api.public_key sk = .ok pk) (hm : slhdsa.Room m.length {SLP})
     (sig : alloc.vec.Vec U8) (t : Trace)
     (h : (slhdsa_leak.sets.sha2_{S}.slh_sign m ctx sk addrnd).run = .ok (some sig, t)) :
     (slhdsa_leak.Sim.sha2_{S}.sign pk m ctx sig.deref).run = .ok ((), t) := by
@@ -182,7 +182,7 @@ theorem slh_sign_simulated (m ctx : Slice U8) (sk : Std.Array U8 {SK}#usize)
 /-- `slh_sign_internal` (Algorithm 19). -/
 theorem slh_sign_internal_simulated (m : Slice U8) (sk : Std.Array U8 {SK}#usize)
     (addrnd : Std.Array U8 {N}#usize) (pk : Std.Array U8 {PK}#usize)
-    (hpk : slhdsa.sets.sha2_{S}.public_key sk = .ok pk) (hm : slhdsa.Room m.length {SL})
+    (hpk : slhdsa.sets.sha2_{S}.api.public_key sk = .ok pk) (hm : slhdsa.Room m.length {SL})
     (sig : alloc.vec.Vec U8) (t : Trace)
     (h : (slhdsa_leak.sets.sha2_{S}.slh_sign_internal m sk addrnd).run = .ok (sig, t)) :
     (slhdsa_leak.Sim.sha2_{S}.signInternal pk m sig.deref).run = .ok ((), t) := by
@@ -198,12 +198,12 @@ theorem sign_long_context (m ctx : Slice U8) (sk : Std.Array U8 {SK}#usize)
     (addrnd : Std.Array U8 {N}#usize) (pk : Std.Array U8 {PK}#usize) (s : Slice U8)
     (hc : 255 < ctx.length) :
     (slhdsa_leak.sets.sha2_{S}.slh_sign m ctx sk addrnd).run = .ok (none, [.branch true]) ∧
-    (∀ t, (slhdsa_leak.sets.sha2_{S}.sign m ctx sk addrnd).run = .ok (none, t) ↔ t = [.branch true]) ∧
-    (∃ t, (slhdsa_leak.sets.sha2_{S}.sign_deterministic m ctx sk).run = .ok (none, t) ∧
+    (∀ t, (slhdsa_leak.sets.sha2_{S}.api.sign m ctx sk addrnd).run = .ok (none, t) ↔ t = [.branch true]) ∧
+    (∃ t, (slhdsa_leak.sets.sha2_{S}.api.sign_deterministic m ctx sk).run = .ok (none, t) ∧
       (slhdsa_leak.Sim.sha2_{S}.signDeterministic pk m ctx s).run = .ok ((), t)) := by
   unfold slhdsa_leak.sets.sha2_{S}.slh_sign
-    slhdsa_leak.sets.sha2_{S}.sign
-    slhdsa_leak.sets.sha2_{S}.sign_deterministic
+    slhdsa_leak.sets.sha2_{S}.api.sign
+    slhdsa_leak.sets.sha2_{S}.api.sign_deterministic
   simp only [Leak.pure_bind, params_eq]
   exact ⟨Ct.Sign.slh_sign_long_ctx _ m ctx _ addrnd hc,
     Ct.Sign.api_long_ctx _ slhdsa.sha2_{S}.pn m ctx _ (sk_len sk) addrnd _ (skOf_len sk pk) s hc⟩
@@ -213,11 +213,11 @@ return the same signature (for the same message and context) have the same trace
 secret seeds and the randomness. -/
 theorem sign_two_runs (m ctx : Slice U8) (sk sk' : Std.Array U8 {SK}#usize)
     (addrnd addrnd' : Std.Array U8 {N}#usize) (pk : Std.Array U8 {PK}#usize)
-    (hpk : slhdsa.sets.sha2_{S}.public_key sk = .ok pk)
-    (hpk' : slhdsa.sets.sha2_{S}.public_key sk' = .ok pk)
+    (hpk : slhdsa.sets.sha2_{S}.api.public_key sk = .ok pk)
+    (hpk' : slhdsa.sets.sha2_{S}.api.public_key sk' = .ok pk)
     (hm : slhdsa.Room m.length {SLP}) (sig : alloc.vec.Vec U8) (t t' : Trace)
-    (h : (slhdsa_leak.sets.sha2_{S}.sign m ctx sk addrnd).run = .ok (some sig, t))
-    (h' : (slhdsa_leak.sets.sha2_{S}.sign m ctx sk' addrnd').run = .ok (some sig, t')) : t = t' := by
+    (h : (slhdsa_leak.sets.sha2_{S}.api.sign m ctx sk addrnd).run = .ok (some sig, t))
+    (h' : (slhdsa_leak.sets.sha2_{S}.api.sign m ctx sk' addrnd').run = .ok (some sig, t')) : t = t' := by
   have e := sign_simulated m ctx sk addrnd pk hpk hm sig t h
   have e' := sign_simulated m ctx sk' addrnd' pk hpk' hm sig t' h'
   rw [e] at e'
@@ -227,7 +227,7 @@ theorem sign_two_runs (m ctx : Slice U8) (sk sk' : Std.Array U8 {SK}#usize)
 /-! ## (V) Verification: everything is public -/
 
 theorem verify_ct (m sig ctx : Slice U8) (pk : Std.Array U8 {PK}#usize) :
-    Rel (slhdsa_leak.sets.sha2_{S}.verify m sig ctx pk) (slhdsa_leak.sets.sha2_{S}.verify m sig ctx pk)
+    Rel (slhdsa_leak.sets.sha2_{S}.api.verify m sig ctx pk) (slhdsa_leak.sets.sha2_{S}.api.verify m sig ctx pk)
       (fun a b => a = b) :=
   (Rel.refl _).mono fun _ _ h => h.1
 
@@ -240,51 +240,51 @@ theorems (`Slhdsa/EncodingTheorems.lean`). -/
 
 /-- Comparing two private keys: the same trace whatever the four keys. -/
 theorem secret_keys_equal_ct (a b a' b' : Std.Array U8 {SK}#usize) :
-    Rel (slhdsa_leak.sets.sha2_{S}.secret_keys_equal a b)
-      (slhdsa_leak.sets.sha2_{S}.secret_keys_equal a' b') (fun _ _ => True) := by
-  unfold slhdsa_leak.sets.sha2_{S}.secret_keys_equal
+    Rel (slhdsa_leak.sets.sha2_{S}.encoding.secret_keys_equal a b)
+      (slhdsa_leak.sets.sha2_{S}.encoding.secret_keys_equal a' b') (fun _ _ => True) := by
+  unfold slhdsa_leak.sets.sha2_{S}.encoding.secret_keys_equal
   ct_steps
 
 /-- PKCS#8 encoding: the same trace whatever the keys and the previous buffer contents. -/
 theorem pkcs8_encode_ct (sk sk' : Std.Array U8 {SK}#usize) (out out' : Std.Array U8 {P8B}#usize) :
-    Rel (slhdsa_leak.sets.sha2_{S}.pkcs8_encode sk out)
-      (slhdsa_leak.sets.sha2_{S}.pkcs8_encode sk' out') (fun _ _ => True) := by
-  unfold slhdsa_leak.sets.sha2_{S}.pkcs8_encode
+    Rel (slhdsa_leak.sets.sha2_{S}.encoding.pkcs8_encode sk out)
+      (slhdsa_leak.sets.sha2_{S}.encoding.pkcs8_encode sk' out') (fun _ _ => True) := by
+  unfold slhdsa_leak.sets.sha2_{S}.encoding.pkcs8_encode
   ct_steps
 
 /-- SPKI encoding: the same trace whatever the keys. -/
 theorem spki_encode_ct (pk pk' : Std.Array U8 {PK}#usize) :
-    Rel (slhdsa_leak.sets.sha2_{S}.spki_encode pk) (slhdsa_leak.sets.sha2_{S}.spki_encode pk')
+    Rel (slhdsa_leak.sets.sha2_{S}.encoding.spki_encode pk) (slhdsa_leak.sets.sha2_{S}.encoding.spki_encode pk')
       (fun _ _ => True) := by
-  unfold slhdsa_leak.sets.sha2_{S}.spki_encode
+  unfold slhdsa_leak.sets.sha2_{S}.encoding.spki_encode
   ct_steps
 
 /-- Keys and signatures from bytes: the trace is determined by the input's length. -/
 theorem secret_key_from_ct (b b' : Slice U8) (h : b.length = b'.length) :
-    Rel (slhdsa_leak.sets.sha2_{S}.secret_key_from b)
-      (slhdsa_leak.sets.sha2_{S}.secret_key_from b') (fun _ _ => True) := by
-  unfold slhdsa_leak.sets.sha2_{S}.secret_key_from
+    Rel (slhdsa_leak.sets.sha2_{S}.encoding.secret_key_from b)
+      (slhdsa_leak.sets.sha2_{S}.encoding.secret_key_from b') (fun _ _ => True) := by
+  unfold slhdsa_leak.sets.sha2_{S}.encoding.secret_key_from
   ct_steps
 
 theorem public_key_from_ct (b b' : Slice U8) (h : b.length = b'.length) :
-    Rel (slhdsa_leak.sets.sha2_{S}.public_key_from b)
-      (slhdsa_leak.sets.sha2_{S}.public_key_from b') (fun _ _ => True) := by
-  unfold slhdsa_leak.sets.sha2_{S}.public_key_from
+    Rel (slhdsa_leak.sets.sha2_{S}.encoding.public_key_from b)
+      (slhdsa_leak.sets.sha2_{S}.encoding.public_key_from b') (fun _ _ => True) := by
+  unfold slhdsa_leak.sets.sha2_{S}.encoding.public_key_from
   ct_steps
 
 theorem signature_len_ok_ct (b b' : Slice U8) (h : b.length = b'.length) :
-    Rel (slhdsa_leak.sets.sha2_{S}.signature_len_ok b)
-      (slhdsa_leak.sets.sha2_{S}.signature_len_ok b') (fun _ _ => True) := by
-  unfold slhdsa_leak.sets.sha2_{S}.signature_len_ok
+    Rel (slhdsa_leak.sets.sha2_{S}.encoding.signature_len_ok b)
+      (slhdsa_leak.sets.sha2_{S}.encoding.signature_len_ok b') (fun _ _ => True) := by
+  unfold slhdsa_leak.sets.sha2_{S}.encoding.signature_len_ok
   ct_steps
 
 /-- PKCS#8 decoding: on inputs of equal length whose first {P8} bytes agree, the same trace,
 whatever the remaining bytes and the previous buffer contents. -/
 theorem pkcs8_decode_ct (der der' : Slice U8) (sk sk' : Std.Array U8 {SK}#usize)
     (h : der.length = der'.length) (hp : der.val.take {P8} = der'.val.take {P8}) :
-    Rel (slhdsa_leak.sets.sha2_{S}.pkcs8_decode der sk)
-      (slhdsa_leak.sets.sha2_{S}.pkcs8_decode der' sk') (fun _ _ => True) := by
-  unfold slhdsa_leak.sets.sha2_{S}.pkcs8_decode
+    Rel (slhdsa_leak.sets.sha2_{S}.encoding.pkcs8_decode der sk)
+      (slhdsa_leak.sets.sha2_{S}.encoding.pkcs8_decode der' sk') (fun _ _ => True) := by
+  unfold slhdsa_leak.sets.sha2_{S}.encoding.pkcs8_decode
   ct_steps
   all_goals first | ct_side | skip
   simp only [Leak.erase_pure, Result.ok.injEq] at *
@@ -296,9 +296,9 @@ theorem pkcs8_decode_ct (der der' : Slice U8) (sk sk' : Std.Array U8 {SK}#usize)
 whatever the remaining bytes. -/
 theorem spki_decode_ct (der der' : Slice U8) (h : der.length = der'.length)
     (hp : der.val.take 18 = der'.val.take 18) :
-    Rel (slhdsa_leak.sets.sha2_{S}.spki_decode der) (slhdsa_leak.sets.sha2_{S}.spki_decode der')
+    Rel (slhdsa_leak.sets.sha2_{S}.encoding.spki_decode der) (slhdsa_leak.sets.sha2_{S}.encoding.spki_decode der')
       (fun _ _ => True) := by
-  unfold slhdsa_leak.sets.sha2_{S}.spki_decode
+  unfold slhdsa_leak.sets.sha2_{S}.encoding.spki_decode
   ct_steps
   all_goals first | ct_side | skip
   simp only [Leak.erase_pure, Result.ok.injEq] at *
@@ -309,12 +309,12 @@ theorem spki_decode_ct (der der' : Slice U8) (h : der.length = der'.length)
 /-- And they return: comparing keys returns whether they are equal, with one trace for all
 pairs of keys. -/
 theorem secret_keys_equal_trace (a b a' b' : Std.Array U8 {SK}#usize) :
-    ∃ t, (slhdsa_leak.sets.sha2_{S}.secret_keys_equal a b).run = .ok (decide (a = b), t) ∧
-      (slhdsa_leak.sets.sha2_{S}.secret_keys_equal a' b').run = .ok (decide (a' = b'), t) := by
+    ∃ t, (slhdsa_leak.sets.sha2_{S}.encoding.secret_keys_equal a b).run = .ok (decide (a = b), t) ∧
+      (slhdsa_leak.sets.sha2_{S}.encoding.secret_keys_equal a' b').run = .ok (decide (a' = b'), t) := by
   obtain ⟨t, h1, h2, -⟩ := (secret_keys_equal_ct a b a' b').same_trace
-    ((slhdsa_leak.sets.sha2_{S}.secret_keys_equal.erase_eq _ _).trans
+    ((slhdsa_leak.sets.sha2_{S}.encoding.secret_keys_equal.erase_eq _ _).trans
       (slhdsa.sha2_{S}.secret_keys_equal_correct a b))
-    ((slhdsa_leak.sets.sha2_{S}.secret_keys_equal.erase_eq _ _).trans
+    ((slhdsa_leak.sets.sha2_{S}.encoding.secret_keys_equal.erase_eq _ _).trans
       (slhdsa.sha2_{S}.secret_keys_equal_correct a' b'))
   exact ⟨t, h1, h2⟩
 
@@ -322,29 +322,29 @@ theorem secret_keys_equal_trace (a b a' b' : Std.Array U8 {SK}#usize) :
 length and first {P8} bytes. -/
 theorem pkcs8_decode_trace (der der' : Slice U8) (sk sk' : Std.Array U8 {SK}#usize)
     (h : der.length = der'.length) (hp : der.val.take {P8} = der'.val.take {P8}) :
-    ∃ r r' t, slhdsa.sets.sha2_{S}.pkcs8_decode der sk = .ok r ∧
-      slhdsa.sets.sha2_{S}.pkcs8_decode der' sk' = .ok r' ∧
-      (slhdsa_leak.sets.sha2_{S}.pkcs8_decode der sk).run = .ok (r, t) ∧
-      (slhdsa_leak.sets.sha2_{S}.pkcs8_decode der' sk').run = .ok (r', t) := by
+    ∃ r r' t, slhdsa.sets.sha2_{S}.encoding.pkcs8_decode der sk = .ok r ∧
+      slhdsa.sets.sha2_{S}.encoding.pkcs8_decode der' sk' = .ok r' ∧
+      (slhdsa_leak.sets.sha2_{S}.encoding.pkcs8_decode der sk).run = .ok (r, t) ∧
+      (slhdsa_leak.sets.sha2_{S}.encoding.pkcs8_decode der' sk').run = .ok (r', t) := by
   obtain ⟨r, hr, -⟩ := slhdsa.sha2_{S}.pkcs8_decode_correct der sk
   obtain ⟨r', hr', -⟩ := slhdsa.sha2_{S}.pkcs8_decode_correct der' sk'
   obtain ⟨t, h1, h2, -⟩ := (pkcs8_decode_ct der der' sk sk' h hp).same_trace
-    ((slhdsa_leak.sets.sha2_{S}.pkcs8_decode.erase_eq _ _).trans hr)
-    ((slhdsa_leak.sets.sha2_{S}.pkcs8_decode.erase_eq _ _).trans hr')
+    ((slhdsa_leak.sets.sha2_{S}.encoding.pkcs8_decode.erase_eq _ _).trans hr)
+    ((slhdsa_leak.sets.sha2_{S}.encoding.pkcs8_decode.erase_eq _ _).trans hr')
   exact ⟨r, r', t, hr, hr', h1, h2⟩
 
 /-- SPKI decoding: the same, with 18 bytes. -/
 theorem spki_decode_trace (der der' : Slice U8) (h : der.length = der'.length)
     (hp : der.val.take 18 = der'.val.take 18) :
-    ∃ r r' t, slhdsa.sets.sha2_{S}.spki_decode der = .ok r ∧
-      slhdsa.sets.sha2_{S}.spki_decode der' = .ok r' ∧
-      (slhdsa_leak.sets.sha2_{S}.spki_decode der).run = .ok (r, t) ∧
-      (slhdsa_leak.sets.sha2_{S}.spki_decode der').run = .ok (r', t) := by
+    ∃ r r' t, slhdsa.sets.sha2_{S}.encoding.spki_decode der = .ok r ∧
+      slhdsa.sets.sha2_{S}.encoding.spki_decode der' = .ok r' ∧
+      (slhdsa_leak.sets.sha2_{S}.encoding.spki_decode der).run = .ok (r, t) ∧
+      (slhdsa_leak.sets.sha2_{S}.encoding.spki_decode der').run = .ok (r', t) := by
   obtain ⟨r, hr, -⟩ := slhdsa.sha2_{S}.spki_decode_correct der
   obtain ⟨r', hr', -⟩ := slhdsa.sha2_{S}.spki_decode_correct der'
   obtain ⟨t, h1, h2, -⟩ := (spki_decode_ct der der' h hp).same_trace
-    ((slhdsa_leak.sets.sha2_{S}.spki_decode.erase_eq _).trans hr)
-    ((slhdsa_leak.sets.sha2_{S}.spki_decode.erase_eq _).trans hr')
+    ((slhdsa_leak.sets.sha2_{S}.encoding.spki_decode.erase_eq _).trans hr)
+    ((slhdsa_leak.sets.sha2_{S}.encoding.spki_decode.erase_eq _).trans hr')
   exact ⟨r, r', t, hr, hr', h1, h2⟩
 
 end Ct.Theorems.sha2_{S}

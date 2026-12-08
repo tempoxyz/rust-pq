@@ -25,7 +25,7 @@ theorem permute_fips (s : Array U64 25#usize) :
   cases h : GatherRust.avx512Available with
   | false =>
     simpa [shake256.permute, sha256.x86.avx512_available, GatherRust.sha256.x86.avx512_available,
-      h, step_simps, KeccakScalarRust.shake256.permute, shake256.permute_loop] using
+      h, step_simps, KeccakScalarRust.shake256.permute, KeccakScalarRust.backend.shake_permute, shake256.permute_loop] using
       PlatformShake.scalar_permute s
   | true =>
     simp only [shake256.permute, sha256.x86.avx512_available, GatherRust.sha256.x86.avx512_available,

@@ -91,51 +91,51 @@ theorem agree {S K V N : Usize} {family s slack kg sign det check}
   exact congrArg (fun signed => some ((bytes sk.val,bytes pk.val),signed,true)) sigBytes.symm
 
 theorem sha2_128s : Agreement .sha2 .s128 409
-    sets.sha2_128s.keygen sets.sha2_128s.sign sets.sha2_128s.sign_deterministic sets.sha2_128s.verify :=
+    sets.sha2_128s.api.keygen sets.sha2_128s.api.sign sets.sha2_128s.api.sign_deterministic sets.sha2_128s.api.verify :=
   agree sha2_128s_session (by right; decide) (by decide) (by decide)
 
 theorem sha2_128f : Agreement .sha2 .f128 409
-    sets.sha2_128f.keygen sets.sha2_128f.sign sets.sha2_128f.sign_deterministic sets.sha2_128f.verify :=
+    sets.sha2_128f.api.keygen sets.sha2_128f.api.sign sets.sha2_128f.api.sign_deterministic sets.sha2_128f.api.verify :=
   agree sha2_128f_session (by right; decide) (by decide) (by decide)
 
 theorem sha2_192s : Agreement .sha2 .s192 561
-    sets.sha2_192s.keygen sets.sha2_192s.sign sets.sha2_192s.sign_deterministic sets.sha2_192s.verify :=
+    sets.sha2_192s.api.keygen sets.sha2_192s.api.sign sets.sha2_192s.api.sign_deterministic sets.sha2_192s.api.verify :=
   agree sha2_192s_session (by right; decide) (by decide) (by decide)
 
 theorem sha2_192f : Agreement .sha2 .f192 561
-    sets.sha2_192f.keygen sets.sha2_192f.sign sets.sha2_192f.sign_deterministic sets.sha2_192f.verify :=
+    sets.sha2_192f.api.keygen sets.sha2_192f.api.sign sets.sha2_192f.api.sign_deterministic sets.sha2_192f.api.verify :=
   agree sha2_192f_session (by right; decide) (by decide) (by decide)
 
 theorem sha2_256s : Agreement .sha2 .s256 561
-    sets.sha2_256s.keygen sets.sha2_256s.sign sets.sha2_256s.sign_deterministic sets.sha2_256s.verify :=
+    sets.sha2_256s.api.keygen sets.sha2_256s.api.sign sets.sha2_256s.api.sign_deterministic sets.sha2_256s.api.verify :=
   agree sha2_256s_session (by right; decide) (by decide) (by decide)
 
 theorem sha2_256f : Agreement .sha2 .f256 561
-    sets.sha2_256f.keygen sets.sha2_256f.sign sets.sha2_256f.sign_deterministic sets.sha2_256f.verify :=
+    sets.sha2_256f.api.keygen sets.sha2_256f.api.sign sets.sha2_256f.api.sign_deterministic sets.sha2_256f.api.verify :=
   agree sha2_256f_session (by right; decide) (by decide) (by decide)
 
 theorem shake_128s : Agreement .shake .s128 409
-    sets.shake_128s.keygen sets.shake_128s.sign sets.shake_128s.sign_deterministic sets.shake_128s.verify :=
+    sets.shake_128s.api.keygen sets.shake_128s.api.sign sets.shake_128s.api.sign_deterministic sets.shake_128s.api.verify :=
   agree shake_128s_session (by left; decide) (by decide) (by decide)
 
 theorem shake_128f : Agreement .shake .f128 409
-    sets.shake_128f.keygen sets.shake_128f.sign sets.shake_128f.sign_deterministic sets.shake_128f.verify :=
+    sets.shake_128f.api.keygen sets.shake_128f.api.sign sets.shake_128f.api.sign_deterministic sets.shake_128f.api.verify :=
   agree shake_128f_session (by left; decide) (by decide) (by decide)
 
 theorem shake_192s : Agreement .shake .s192 561
-    sets.shake_192s.keygen sets.shake_192s.sign sets.shake_192s.sign_deterministic sets.shake_192s.verify :=
+    sets.shake_192s.api.keygen sets.shake_192s.api.sign sets.shake_192s.api.sign_deterministic sets.shake_192s.api.verify :=
   agree shake_192s_session (by left; decide) (by decide) (by decide)
 
 theorem shake_192f : Agreement .shake .f192 561
-    sets.shake_192f.keygen sets.shake_192f.sign sets.shake_192f.sign_deterministic sets.shake_192f.verify :=
+    sets.shake_192f.api.keygen sets.shake_192f.api.sign sets.shake_192f.api.sign_deterministic sets.shake_192f.api.verify :=
   agree shake_192f_session (by left; decide) (by decide) (by decide)
 
 theorem shake_256s : Agreement .shake .s256 561
-    sets.shake_256s.keygen sets.shake_256s.sign sets.shake_256s.sign_deterministic sets.shake_256s.verify :=
+    sets.shake_256s.api.keygen sets.shake_256s.api.sign sets.shake_256s.api.sign_deterministic sets.shake_256s.api.verify :=
   agree shake_256s_session (by left; decide) (by decide) (by decide)
 
 theorem shake_256f : Agreement .shake .f256 561
-    sets.shake_256f.keygen sets.shake_256f.sign sets.shake_256f.sign_deterministic sets.shake_256f.verify :=
+    sets.shake_256f.api.keygen sets.shake_256f.api.sign sets.shake_256f.api.sign_deterministic sets.shake_256f.api.verify :=
   agree shake_256f_session (by left; decide) (by decide) (by decide)
 
 run_cmd

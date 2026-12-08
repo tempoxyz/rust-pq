@@ -83,7 +83,8 @@ theorem adrs_compress_spec (a : address.Adrs) :
   unfold address.Adrs.compress
   step*
   rw [compress_eq]
-  simp [bytes, adrsS, setWidth_shr64, setWidth_shr32, *]
+  subst_vars
+  simp [bytes, adrsS, *, slhdsa.toBEBytes_getElem_ofNat]
 
 /-- Appending a slice of bytes to a vector of bytes. -/
 @[local step]
@@ -155,6 +156,29 @@ theorem setSlice_rep {α} (l : List α) (k : Nat) (x : α) (h : l.length ≤ k) 
 theorem bytes_replicate (k : Nat) (x : U8) : bytes (List.replicate k x) = List.replicate k x.bv := by
   simp [bytes]
 
+
+attribute [local step] slice_get_mut_usize_spec
+
+private theorem from_slice_get_mut_range {K : Usize} (blk : Array U8 K) (s : Slice U8)
+    (to_back : Slice U8 → Array U8 K) (get_back : Option (Slice U8) → Slice U8)
+    (exp_back : Slice U8 → Option (Slice U8)) (a b : Nat) (s' src : Slice U8)
+    (hs : s.val = blk.val) (htb : to_back = Array.from_slice blk)
+    (hexp : exp_back = some) (hs' : s' = src)
+    (hgb : ∀ t : Slice U8, t.length = b - a → get_back (some t) = Slice.from (s.val.setSlice! a t.val) (by simp))
+    (hlen : src.length = b - a) :
+    (to_back (get_back (exp_back s'))).val = blk.val.setSlice! a src.val := by
+  have ht : s'.length = b - a := by rw [hs', hlen]
+  rw [hexp, hgb s' ht, htb, Array.from_slice_val _ _ (by simp [Slice.length, hs]), Slice.from_val, hs, hs']
+
+private theorem from_slice_get_mut_usize {K : Usize} (blk : Array U8 K) (s : Slice U8)
+    (to_back : Slice U8 → Array U8 K) (get_back : Option U8 → Slice U8)
+    (exp_back : U8 → Option U8) (i : Usize) (v : U8)
+    (hs : s.val = blk.val) (htb : to_back = Array.from_slice blk)
+    (hexp : exp_back = some)
+    (hgb : ∀ x : U8, (get_back (some x)).val = s.val.set i.val x ∧ (get_back (some x)).length = s.length) :
+    (to_back (get_back (exp_back v))).val = blk.val.set i.val v := by
+  rw [hexp, htb, Array.from_slice_val _ _ (by have h := (hgb v).2; simp only [Slice.length, hs] at h ⊢; simpa using h), (hgb v).1, hs]
+
 @[step]
 theorem seed_ctx_spec {N : Usize} (hN : NOk N) (pk : Array U8 N) :
     hash.seed_ctx pk ⦃ r => r.pk_seed = pk ∧ SeedOk r ⦄ := by
@@ -163,16 +187,22 @@ theorem seed_ctx_spec {N : Usize} (hN : NOk N) (pk : Array U8 N) :
   have hpl : pk.val.length = N.val := by simp
   step*
   · refine ⟨?_, fun _ => ?_⟩
-    · rw [state_post, s3_post, Array.val_to_slice, s_post2, s2_post, s1_post, Array.val_to_slice,
+    · have hblk := from_slice_get_mut_range _ _ _ _ _ _ _ _ _ s_post to_slice_mut_back_post
+        expect_back_post s3_post o_post1 (by simp [Slice.length, s2_post, hpl])
+      rw [state_post, s5_post, Array.val_to_slice, hblk, s2_post, Array.val_to_slice,
         H0_eq, Array.repeat_val, setSlice_rep _ _ _ (by simp; omega), hpl, List.drop_zero,
         List.take_of_length_le (by simp; omega)]
       simp [bytes_replicate]
-    · rw [state5121_post, s7_post, Array.val_to_slice, s4_post2, s6_post, s5_post,
-        Array.val_to_slice, S512.H0_eq, Array.repeat_val, setSlice_rep _ _ _ (by simp; omega), hpl,
+    · have hblk := from_slice_get_mut_range _ _ _ _ _ _ _ _ _ s6_post to_slice_mut_back1_post
+        expect_back1_post s9_post o2_post1 (by simp [Slice.length, s8_post, hpl])
+      rw [state5121_post, s11_post, Array.val_to_slice, hblk, s8_post, Array.val_to_slice,
+        S512.H0_eq, Array.repeat_val, setSlice_rep _ _ _ (by simp; omega), hpl,
         List.drop_zero, List.take_of_length_le (by simp; omega)]
       simp [bytes_replicate]
   · refine ⟨?_, fun h => ?_⟩
-    · rw [state_post, s3_post, Array.val_to_slice, s_post2, s2_post, s1_post, Array.val_to_slice,
+    · have hblk := from_slice_get_mut_range _ _ _ _ _ _ _ _ _ s_post to_slice_mut_back_post
+        expect_back_post s3_post o_post1 (by simp [Slice.length, s2_post, hpl])
+      rw [state_post, s5_post, Array.val_to_slice, hblk, s2_post, Array.val_to_slice,
         H0_eq, Array.repeat_val, setSlice_rep _ _ _ (by simp; omega), hpl, List.drop_zero,
         List.take_of_length_le (by simp; omega)]
       simp [bytes_replicate]
@@ -213,76 +243,101 @@ theorem setSlice!_mid {α} (A B C s : List α) (i : Nat) (hi : i = A.length)
   subst hi
   simp [List.setSlice!, hs]
 
+/-- The 16-bit big-endian bit length of a message of `b` bytes. -/
+@[step]
+theorem bit_len_spec (b : Usize) (h : 8 * b.val < 65536) :
+    hash.bit_len b ⦃ r => r.val[0]!.bv = BitVec.ofNat 8 ((8 * b.val) >>> 8) ∧
+      r.val[1]!.bv = BitVec.ofNat 8 (8 * b.val) ⦄ := by
+  unfold hash.bit_len
+  step as ⟨o, r, ho_eq, hr_val⟩
+  step as ⟨i, hi⟩
+  have hi_val : i.val = b.val * 8 := by rw [hi, hr_val]
+  have hle : i.val ≤ UScalar.max .U16 := by scalar_tac
+  simp only [core.convert.num.ptr_try_from_impls.TryFromU16Usize.try_from,
+    tryFromUScalar_ok .U16 _ hle, result_expect_Ok, bind_ok]
+  have hc : (UScalar.cast .U16 i).bv.toNat = 8 * b.val := by
+    have := cast_val_of_le .U16 _ hle
+    simp only [UScalar.val] at this
+    rw [this, ← UScalar.val, hi_val]; ring
+  have hl : (UScalar.cast .U16 i).bv.toBEBytes.length = 2 := by
+    simp [BitVec.toBEBytes_length]
+  simp only [WP.spec_ok, core.num.U16.to_be_bytes, Array.from_val]
+  rw [List.getElem!_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem (by rw [hl]; omega),
+    List.getElem!_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem (by rw [hl]; omega)]
+  simp only [Option.map_some, Option.getD_some]
+  rw [toBEBytes_getElem_ofNat, toBEBytes_getElem_ofNat, hc]
+  simp
+
 @[step]
 theorem short_block_spec (adrs : address.Adrs) (m : Slice U8) (hm : m.length ≤ 33) :
     hash.short_block adrs m ⦃ r =>
       bytes r.val = padFrom 64 ((adrsS adrs).compress ++ bytes m.val) ⦄ := by
   unfold hash.short_block
   simp only [global_simps]
+  have hL : m.val.length ≤ 33 := hm
   step*
-  · scalar_tac
-  · rcases System.Platform.numBits_eq with h | h <;> simp [h]
-  · have hL : m.val.length ≤ 33 := hm
-    have ha : a.val.length = 22 := by simp
-    -- the block, step by step
-    have hb1 : (index_mut_back s2).val = [] ++ a.val ++ List.replicate 42 0#u8 := by
-      rw [s_post2, s2_post, s1_post, Array.val_to_slice]
-      rw [show (Array.repeat 64#usize 0#u8).val = [] ++ List.replicate 22 0#u8 ++ List.replicate 42 0#u8
-        by simp [List.replicate_add]]
-      exact setSlice!_mid _ _ _ _ _ rfl (by simp)
-    have hb2 : (index_mut_back1 s4).val = a.val ++ m.val ++ List.replicate (42 - m.val.length) 0#u8 := by
-      rw [s3_post2, s4_post, hb1, List.nil_append,
-        show List.replicate 42 0#u8 = List.replicate m.val.length 0#u8 ++
-          List.replicate (42 - m.val.length) 0#u8 by rw [← List.replicate_add]; congr 1; omega]
-      rw [← List.append_assoc]
-      exact setSlice!_mid _ _ _ _ _ (by simp) (by simp)
-    have hi : i.val = (a.val ++ m.val).length := by simp [i_post]
-    have hb3 : blk3.val = a.val ++ m.val ++ [128#u8] ++ List.replicate (39 - m.val.length) 0#u8 ++
-        0#u8 :: [0#u8] := by
-      rw [blk3_post, Array.set_val_eq, hb2,
-        show 42 - m.val.length = (39 - m.val.length + 2) + 1 by omega, List.replicate_succ,
-        set_mid _ _ _ _ _ hi]
-      simp [List.replicate_add]
-    have hb4 : blk4.val = a.val ++ m.val ++ [128#u8] ++ List.replicate (39 - m.val.length) 0#u8 ++
-        i3 :: [0#u8] := by
-      rw [blk4_post, Array.set_val_eq, hb3, set_mid _ _ _ _ _ (by simp; omega)]
-    have hb5 : r.val = a.val ++ m.val ++ [128#u8] ++ List.replicate (39 - m.val.length) 0#u8 ++
-        [i3, i4] := by
-      rw [r_post, Array.set_val_eq, hb4,
-        show (a.val ++ m.val ++ [128#u8] ++ List.replicate (39 - m.val.length) 0#u8 ++ [i3, 0#u8]) =
-          (a.val ++ m.val ++ [128#u8] ++ List.replicate (39 - m.val.length) 0#u8 ++ [i3]) ++ 0#u8 :: []
-          by simp,
-        set_mid _ _ _ _ _ (by simp; omega)]
-      simp
-    have hbits : bits.val = 8 * (86 + m.val.length) := by
-      rw [bits_post, i1_post]; simp; ring
-    rw [padFrom_short _ _ (by rw [← a_post]; simp) (by simp; omega), hb5, ← a_post]
-    have h3 : i3.bv = BitVec.ofNat 8 ((8 * (86 + m.val.length)) >>> 8) := by
-      rw [i3_post]; exact (cast_u8_bv i2).trans (by rw [i2_post, hbits])
-    have h4 : i4.bv = BitVec.ofNat 8 (8 * (86 + m.val.length)) := by
-      rw [i4_post]; exact (cast_u8_bv bits).trans (by rw [hbits])
-    have h39 : 39 - m.val.length = (33 - m.val.length) + 6 := by omega
-    simp [bytes, h3, h4, h39, List.replicate_add]
+  · simp [Slice.length, List.slice, *]; omega
+  have ha : a.val.length = 22 := by simp
+  have hb1 : (index_mut_back s2).val = [] ++ a.val ++ List.replicate 42 0#u8 := by
+    rw [s_post2, s2_post, s1_post, Array.val_to_slice]
+    rw [show (Array.repeat 64#usize 0#u8).val = [] ++ List.replicate 22 0#u8 ++ List.replicate 42 0#u8
+      by simp [List.replicate_add]]
+    exact setSlice!_mid _ _ _ _ _ rfl (by simp)
+  have hb2 : (to_slice_mut_back (get_mut_back (expect_back s5))).val =
+      a.val ++ m.val ++ List.replicate (42 - m.val.length) 0#u8 := by
+    have hgm := from_slice_get_mut_range _ _ _ _ _ _ _ _ _ s3_post to_slice_mut_back_post
+      expect_back_post s5_post o_post1 (by simp [Slice.length, i_post])
+    rw [hgm, hb1, List.nil_append,
+      show List.replicate 42 0#u8 = List.replicate m.val.length 0#u8 ++
+        List.replicate (42 - m.val.length) 0#u8 by rw [← List.replicate_add]; congr 1; omega]
+    rw [← List.append_assoc]
+    exact setSlice!_mid _ _ _ _ _ (by simp) (by simp)
+  have hi : i1.val = (a.val ++ m.val).length := by simp [i1_post, Slice.length]; omega
+  have hb3 : (to_slice_mut_back1 (get_mut_back1 (expect_back1 128#u8))).val = a.val ++ m.val ++ [128#u8] ++
+      List.replicate (39 - m.val.length) 0#u8 ++ 0#u8 :: [0#u8] := by
+    have hgm := from_slice_get_mut_usize _ _ _ _ _ _ 128#u8 s7_post to_slice_mut_back1_post
+      expect_back1_post o2_post1
+    rw [hgm, hb2,
+      show 42 - m.val.length = (39 - m.val.length + 2) + 1 by omega, List.replicate_succ,
+      set_mid _ _ _ _ _ hi]
+    simp [List.replicate_add]
+  have hb4 : blk4.val = a.val ++ m.val ++ [128#u8] ++ List.replicate (39 - m.val.length) 0#u8 ++
+      i3 :: [0#u8] := by
+    rw [blk4_post, Array.set_val_eq, hb3, set_mid _ _ _ _ _ (by simp; omega)]
+  have hb5 : r.val = a.val ++ m.val ++ [128#u8] ++ List.replicate (39 - m.val.length) 0#u8 ++
+      [i3, i4] := by
+    rw [r_post, Array.set_val_eq, hb4,
+      show a.val ++ m.val ++ [128#u8] ++ List.replicate (39 - m.val.length) 0#u8 ++ i3 :: [0#u8] =
+        (a.val ++ m.val ++ [128#u8] ++ List.replicate (39 - m.val.length) 0#u8 ++ [i3]) ++ 0#u8 :: []
+        by simp [List.append_assoc],
+      set_mid _ _ _ _ _ (by simp; omega)]
+    simp [List.append_assoc]
+  have hi2 : i2.val = 86 + m.val.length := by simp [i2_post, Slice.length]; omega
+  have h6 : i3.bv = BitVec.ofNat 8 ((8 * (86 + m.val.length)) >>> 8) := by
+    rw [i3_post, ← getElem!_eq _ _ (by simp), bits_post, hi2]
+  have h7 : i4.bv = BitVec.ofNat 8 (8 * (86 + m.val.length)) := by
+    rw [i4_post, ← getElem!_eq _ _ (by simp), bits_post1, hi2]
+  have h39 : 39 - m.val.length = (33 - m.val.length) + 6 := by omega
+  rw [padFrom_short _ _ (by rw [← a_post]; simp) (by simp; omega), hb5, ← a_post]
+  simp [bytes, h6, h7, h39, List.replicate_add]
 
 @[step]
 theorem trunc_spec (N : Usize) (hN : N.val ≤ 32) (st : Array U32 8#usize) :
     hash.trunc N st ⦃ r => bytes r.val = (ser (wv st.val)).take N.val ⦄ := by
   unfold hash.trunc
   step*
-  have hv : (Array.from_slice (Array.repeat N 0#u8) s1).val = s1.val :=
-    Array.from_slice_val _ _ (by scalar_tac)
-  rw [to_slice_mut_back_post, s2_post, hv, s1_post, ← d_post]
-  simp [List.slice]
+  rw [to_slice_mut_back_post, Array.from_slice_val _ _ (by simp [s3_post, s2_post, s1_post, s_post, Slice.length, List.slice]; omega),
+    s3_post, s2_post, Slice.from_val, s1_post, Array.val_to_slice, ← d_post]
+  simp [List.slice, bytes, List.map_take]
 
 @[step]
 theorem trunc512_spec (N : Usize) (hN : N.val ≤ 64) (st : Array U64 8#usize) :
     hash.trunc512 N st ⦃ r => bytes r.val = (S512.ser (S512.wv st.val)).take N.val ⦄ := by
   unfold hash.trunc512
   step*
-  have hv : (Array.from_slice (Array.repeat N 0#u8) s1).val = s1.val :=
-    Array.from_slice_val _ _ (by scalar_tac)
-  rw [to_slice_mut_back_post, s2_post, hv, s1_post, ← d_post]
-  simp [List.slice]
+  rw [to_slice_mut_back_post, Array.from_slice_val _ _ (by simp [s3_post, s2_post, s1_post, s_post, Slice.length, List.slice]; omega),
+    s3_post, s2_post, Slice.from_val, s1_post, Array.val_to_slice, ← d_post]
+  simp [List.slice, bytes, List.map_take]
 
 /-- The SHA-256 tweakable hash, continuing from the compressed first block. -/
 theorem th256_eq (n : Nat) (pk : Spec.Bytes) (hpk : pk.length = n) (hn : n ≤ 64) (a : Spec.Adrs)
@@ -415,24 +470,33 @@ theorem pair_block_spec (adrs : address.Adrs) (l r : Array U8 16#usize) :
       bytes b.val = padFrom 64 ((adrsS adrs).compress ++ (bytes l.val ++ bytes r.val)) ⦄ := by
   unfold hash.pair_block
   step*
-  · rcases System.Platform.numBits_eq with h | h <;> simp [h]
-  · have hb3 : (index_mut_back2 s8).val = a.val ++ l.val ++ r.val ++ List.replicate 10 0#u8 := by
-      rw [s6_post2, s8_post, s7_post, Array.val_to_slice, s3_post2, s5_post, s4_post,
-        Array.val_to_slice, s_post2, s2_post, s1_post, Array.val_to_slice, Array.repeat_val,
-        build3 _ _ _ _ _ _ _ (by simp) (by simp [i_post]) (by simp)]
-      simp
-    have hfin : b.val = (a.val ++ l.val ++ r.val) ++ 128#u8 :: (List.replicate 7 0#u8 ++ [i6, i7]) := by
-      rw [b_post, blk5_post, blk4_post]
-      simp only [Array.set_val_eq]
-      rw [hb3, show List.replicate 10 0#u8 = List.replicate (7 + 3) 0#u8 from rfl]
-      exact set3_tail _ 7 0#u8 _ _ _ _ _ _ (by simp [i3_post, i1_post]) (by simp) (by simp)
-    have hbits : bits.val = 8 * (86 + 32) := by rw [bits_post, i4_post, i1_post]
-    have h6 : i6.bv = BitVec.ofNat 8 ((8 * (86 + 32)) >>> 8) := by
-      rw [i6_post, cast_u8_usize, i5_post, hbits]
-    have h7 : i7.bv = BitVec.ofNat 8 (8 * (86 + 32)) := by
-      rw [i7_post, cast_u8_usize, hbits]
-    rw [hfin, padFrom_short' _ _ (adrs_compress_length _) (by simp), ← a_post]
-    simp [bytes, h6, h7]
+  have hb1 : (index_mut_back s2).val = (Array.repeat 64#usize 0#u8).val.setSlice! 0 a.val := by
+    rw [s_post2, s2_post, s1_post, Array.val_to_slice]
+  have hb2 : (to_slice_mut_back (get_mut_back (expect_back s6))).val = (index_mut_back s2).val.setSlice! 22 l.val := by
+    have hgm := from_slice_get_mut_range _ _ _ _ _ _ _ _ _ s3_post to_slice_mut_back_post
+      expect_back_post s6_post o_post1 (by simp [Slice.length, s5_post, i_post])
+    rw [hgm, s5_post, Array.val_to_slice]
+  have hb3 : (to_slice_mut_back1 (get_mut_back1 (expect_back1 s11))).val = a.val ++ l.val ++ r.val ++ List.replicate 10 0#u8 := by
+    have hgm := from_slice_get_mut_range _ _ _ _ _ _ _ _ _ s8_post to_slice_mut_back1_post
+      expect_back1_post s11_post o2_post1 (by simp [Slice.length, s10_post, i1_post, i2_post, i3_post])
+    rw [hgm, s10_post, Array.val_to_slice, hb2, hb1, Array.repeat_val,
+      build3 _ _ _ _ _ _ _ (by simp) (by simp [i1_post]) (by simp)]
+    simp
+  have hb4 : (to_slice_mut_back2 (get_mut_back2 (expect_back2 128#u8))).val =
+      (to_slice_mut_back1 (get_mut_back1 (expect_back1 s11))).val.set i4.val 128#u8 := by
+    exact from_slice_get_mut_usize _ _ _ _ _ _ _ s13_post to_slice_mut_back2_post
+      expect_back2_post o4_post1
+  have hfin : b.val = (a.val ++ l.val ++ r.val) ++ 128#u8 :: (List.replicate 7 0#u8 ++ [i6, i7]) := by
+    rw [b_post, Array.set_val_eq, blk5_post, Array.set_val_eq, hb4, hb3,
+      show List.replicate 10 0#u8 = List.replicate (7 + 3) 0#u8 from rfl]
+    exact set3_tail _ 7 0#u8 _ _ _ _ _ _ (by simp [i4_post, i2_post]) (by simp) (by simp)
+  have hi5 : i5.val = 86 + 32 := by simp [i5_post, i2_post]
+  have h6 : i6.bv = BitVec.ofNat 8 ((8 * (86 + 32)) >>> 8) := by
+    rw [i6_post, ← getElem!_eq _ _ (by simp), bits_post, hi5]
+  have h7 : i7.bv = BitVec.ofNat 8 (8 * (86 + 32)) := by
+    rw [i7_post, ← getElem!_eq _ _ (by simp), bits_post1, hi5]
+  rw [hfin, padFrom_short' _ _ (adrs_compress_length _) (by simp), ← a_post]
+  simp [bytes, h6, h7]
 
 theorem hashFrom512_one (st : List Spec.SHA512.Word) (P : Spec.Bytes) (hP : P.length = 128) :
     S512.hashFrom st P = Spec.SHA512.compress st P := by
@@ -475,32 +539,49 @@ theorem thash_pair_spec {N : Usize} (P : Spec.Params) [family : Fact (P.family =
     have hn16 : N.val ≠ 16 := fun h => h16 (by scalar_tac)
     step*
     all_goals try (rcases System.Platform.numBits_eq with h | h <;> simp [h]; done)
-    all_goals try (simp only [Slice.length, s4_post, Array.val_to_slice] at s3_post1 ⊢; scalar_tac)
-    all_goals try (simp only [Slice.length, s7_post, Array.val_to_slice] at s6_post1 ⊢; scalar_tac)
+    all_goals try (simp [Slice.length, List.slice, *]; omega; done)
+    step*
+    all_goals try (simp [Slice.length, List.slice, *]; omega; done)
+    step*
+    all_goals try (simp [Slice.length, *]; omega; done)
+    step*
+    all_goals try (simp [Slice.length, *]; omega; done)
+    step*
+    · simp [Slice.length, s15_post]
     have hl : l.val.length = N.val := by simp
     have hr : r.val.length = N.val := by simp
-    have hb3 : (index_mut_back2 s8).val = a.val ++ l.val ++ r.val ++
+    have hb1 : (index_mut_back s2).val = (Array.repeat 128#usize 0#u8).val.setSlice! 0 a.val := by
+      rw [s_post2, s2_post, s1_post, Array.val_to_slice]
+    have hb2 : (to_slice_mut_back (get_mut_back (expect_back s6))).val = (index_mut_back s2).val.setSlice! 22 l.val := by
+      have hgm := from_slice_get_mut_range _ _ _ _ _ _ _ _ _ s3_post to_slice_mut_back_post
+        expect_back_post s6_post o_post1 (by simp [Slice.length, s5_post, i_post])
+      rw [hgm, s5_post, Array.val_to_slice]
+    have hb3 : (to_slice_mut_back1 (get_mut_back1 (expect_back1 s11))).val = a.val ++ l.val ++ r.val ++
         List.replicate (128 - 22 - N.val - N.val) 0#u8 := by
-      rw [s6_post2, s8_post, s7_post, Array.val_to_slice, s3_post2, s5_post, s4_post,
-        Array.val_to_slice, s_post2, s2_post, s1_post, Array.val_to_slice, Array.repeat_val,
-        build3 _ _ _ _ _ _ _ (by simp) (by simp [i_post]) (by simp; omega)]
+      have hgm := from_slice_get_mut_range _ _ _ _ _ _ _ _ _ s8_post to_slice_mut_back1_post
+        expect_back1_post s11_post o2_post1 (by simp [Slice.length, s10_post, i1_post, i2_post, i3_post]; omega)
+      rw [hgm, s10_post, Array.val_to_slice, hb2, hb1, Array.repeat_val,
+        build3 _ _ _ _ _ _ _ (by simp) (by simp [i1_post]; omega) (by simp; omega)]
       simp [hl]
+    have hb4 : (to_slice_mut_back2 (get_mut_back2 (expect_back2 128#u8))).val =
+        (to_slice_mut_back1 (get_mut_back1 (expect_back1 s11))).val.set i4.val 128#u8 := by
+      exact from_slice_get_mut_usize _ _ _ _ _ _ _ s13_post to_slice_mut_back2_post
+        expect_back2_post o4_post1
     have hfin : blk6.val = (a.val ++ l.val ++ r.val) ++ 128#u8 ::
         (List.replicate (103 - 2 * N.val) 0#u8 ++ [i6, i7]) := by
-      rw [blk6_post, blk5_post, blk4_post]
-      simp only [Array.set_val_eq]
-      rw [hb3, show 128 - 22 - N.val - N.val = (103 - 2 * N.val) + 3 by omega]
-      exact set3_tail _ _ 0#u8 _ _ _ _ _ _ (by simp [i3_post, i1_post, hl, hr]; omega)
+      rw [blk6_post, Array.set_val_eq, blk5_post, Array.set_val_eq, hb4, hb3,
+        show 128 - 22 - N.val - N.val = (103 - 2 * N.val) + 3 by omega]
+      exact set3_tail _ _ 0#u8 _ _ _ _ _ _ (by simp [i4_post, i2_post, hl, hr]; omega)
         (by simp [hl, hr]; omega) (by simp [hl, hr]; omega)
-    have hbits : bits.val = 8 * (150 + 2 * N.val) := by rw [bits_post, i4_post, i1_post]; ring
+    have hi5 : i5.val = 150 + 2 * N.val := by simp [i5_post, i2_post]; omega
     have h6 : i6.bv = BitVec.ofNat 8 ((8 * (150 + 2 * N.val)) >>> 8) := by
-      rw [i6_post, cast_u8_usize, i5_post, hbits]
+      rw [i6_post, ← getElem!_eq _ _ (by simp), bits_post, hi5]
     have h7 : i7.bv = BitVec.ofNat 8 (8 * (150 + 2 * N.val)) := by
-      rw [i7_post, cast_u8_usize, hbits]
+      rw [i7_post, ← getElem!_eq _ _ (by simp), bits_post1, hi5]
     have hblk : bytes blk6.val = S512.padFrom 128 ((adrsS adrs).compress ++ (bytes l.val ++ bytes r.val)) := by
       rw [hfin, padFrom512_short _ _ (adrs_compress_length _) (by simp; omega), ← a_post]
       simp [bytes, h6, h7, hl, hr, two_mul]
-    rw [s9_post, Array.val_to_slice, List.drop_zero,
+    rw [s15_post, Array.val_to_slice, List.drop_zero,
       List.take_of_length_le (show (bytes blk6.val).length ≤ 128 by simp)] at st_post
     have := th512_one N.val (bytes seed.pk_seed.val) (by simp) (by omega) (adrsS adrs)
       (bytes l.val ++ bytes r.val) (by simp; omega)
@@ -530,18 +611,16 @@ theorem thash_spec {N : Usize} (P : Spec.Params) [family : Fact (P.family = .sha
     let* ⟨ d, d_post ⟩ ← sha256_from_spec
     · simp only [Room, vec_deref_length]; scalar_tac
     step*
-    have hv : (Array.from_slice (Array.repeat N 0#u8) s3).val = s3.val :=
-      Array.from_slice_val _ _ (by scalar_tac)
-    simp only [to_slice_mut_back_post, s4_post, hv, s3_post, List.slice]
+    rw [to_slice_mut_back_post, Array.from_slice_val _ _ (by simp [s5_post, s4_post, s2_post, s3_post, Slice.length, List.slice]; omega), s5_post, s4_post, Slice.from_val, s3_post, Array.val_to_slice]
+    simp only [List.slice]
     rw [T_eq_H, H_eq, if_pos (by omega), hPN, th256_eq _ _ (by simp) (by omega), ← hs.1, ← hbuf]
     simp [d_post, vec_deref_val]
   · rename_i h16
     have hn : N.val ≠ 16 := fun h => h16 (by scalar_tac)
     let* ⟨ d, d_post ⟩ ← S512.sha512_from_spec
     step*
-    have hv : (Array.from_slice (Array.repeat N 0#u8) s3).val = s3.val :=
-      Array.from_slice_val _ _ (by scalar_tac)
-    simp only [to_slice_mut_back_post, s4_post, hv, s3_post, List.slice]
+    rw [to_slice_mut_back_post, Array.from_slice_val _ _ (by simp [s5_post, s4_post, s2_post, s3_post, Slice.length, List.slice]; omega), s5_post, s4_post, Slice.from_val, s3_post, Array.val_to_slice]
+    simp only [List.slice]
     rw [T_eq_H, H_eq, if_neg (by omega), hPN, th512_eq _ _ (by simp) (by omega), ← hs.2 hn, ← hbuf]
     simp [d_post, vec_deref_val]
 
@@ -735,11 +814,10 @@ theorem value_spec (N : Usize) (hN : N.val ≤ 32) (block : Array U8 64#usize) :
     hash.value N block ⦃ r => bytes r.val = ((bytes block.val).drop 22).take N.val ⦄ := by
   unfold hash.value
   step*
-  · simp only [Slice.length, s_post, Array.repeat_val, List.length_replicate]; scalar_tac
-  · have hv : (Array.from_slice (Array.repeat N 0#u8) s1).val = s1.val :=
-      Array.from_slice_val _ _ (by scalar_tac)
-    rw [to_slice_mut_back_post, s2_post, hv, s1_post]
-    simp [List.slice, bytes, i_post]
+  · simp [Slice.length, List.slice, s_post, s2_post, s1_post, i_post]; omega
+  · rw [to_slice_mut_back_post, Array.from_slice_val _ _ (by simp [s3_post, s2_post, s_post, s1_post, i_post, Slice.length, List.slice]; omega),
+      s3_post, s2_post, Slice.from_val, s1_post, Array.val_to_slice, i_post]
+    simp [List.slice, bytes, List.map_take, List.map_drop]
 
 theorem set4_eq {α} (l : List α) (h : 22 ≤ l.length) (a b c d : α) :
     (((l.set 18 a).set 19 b).set 20 c).set 21 d = l.take 18 ++ [a, b, c, d] ++ l.drop 22 := by
@@ -760,83 +838,65 @@ theorem bytes_setSlice (l s : List U8) (i : Nat) (h : i + s.length ≤ l.length)
   simp [List.setSlice!, hm]
 
 theorem cast_u8_bv32 (x : U32) : U8.bv (UScalar.cast .U8 x) = BitVec.ofNat 8 x.val := cast_u8_bv x
-theorem chain_blocks_inner_spec (N : Usize) (hN : N.val ≤ 32) (state : Array U32 8#usize) (blocks0 : Slice (Array U8 64#usize))
-    («end» : Slice U32) (i : Usize) (s0 : Nat)
-    (hi : i.val < blocks0.length) (he : i.val < «end».length)
-    (blocks : Slice (Array U8 64#usize)) (t : U32)
-    (hlen : blocks.length = blocks0.length)
-    (hother : ∀ j, j ≠ i.val → blocks.val[j]! = blocks0.val[j]!)
-    (hst : s0 ≤ t.val) (hte : t.val ≤ («end».val[i.val]!).val ∨ t.val = s0)
-    (hcur : bytes (blocks.val[i.val]!).val =
-      runBlock N.val (wv state.val) (bytes (blocks0.val[i.val]!).val) s0 t.val) :
-    hash.chain_blocks_portable_loop0_loop0 N state blocks «end» i t ⦃ r =>
-      r.length = blocks0.length ∧ (∀ j, j ≠ i.val → r.val[j]! = blocks0.val[j]!) ∧
-      bytes (r.val[i.val]!).val =
-        runBlock N.val (wv state.val) (bytes (blocks0.val[i.val]!).val) s0 («end».val[i.val]!).val ⦄ := by
+theorem chain_blocks_inner_spec (N : Usize) (hN : N.val ≤ 32) (state : Array U32 8#usize)
+    (stop : U32) (B0 : Spec.Bytes) (s0 : Nat) (blk : Array U8 64#usize) (t : U32)
+    (hst : s0 ≤ t.val) (hte : t.val ≤ stop.val ∨ t.val = s0)
+    (hcur : bytes blk.val = runBlock N.val (wv state.val) B0 s0 t.val) :
+    hash.chain_blocks_portable_loop0_loop0 N state blk t stop ⦃ r =>
+      bytes r.val = runBlock N.val (wv state.val) B0 s0 stop.val ⦄ := by
   unfold hash.chain_blocks_portable_loop0_loop0
   apply loop.spec_decr_nat
-    (measure := fun (p : Slice (Array U8 64#usize) × U32) => («end».val[i.val]!).val - p.2.val)
-    (inv := fun p => p.1.length = blocks0.length ∧ (∀ j, j ≠ i.val → p.1.val[j]! = blocks0.val[j]!) ∧
-      s0 ≤ p.2.val ∧ (p.2.val ≤ («end».val[i.val]!).val ∨ p.2.val = s0) ∧
-      bytes (p.1.val[i.val]!).val =
-        runBlock N.val (wv state.val) (bytes (blocks0.val[i.val]!).val) s0 p.2.val)
-  · rintro ⟨blocks, t⟩ ⟨h1, h2, h3, h4, h5⟩
+    (measure := fun (p : Array U8 64#usize × U32) => stop.val - p.2.val)
+    (inv := fun p => s0 ≤ p.2.val ∧ (p.2.val ≤ stop.val ∨ p.2.val = s0) ∧
+      bytes p.1.val = runBlock N.val (wv state.val) B0 s0 p.2.val)
+  · rintro ⟨blk, t⟩ ⟨h3, h4, h5⟩
     simp only [hash.chain_blocks_portable_loop0_loop0.body]
-    simp only at h1 h2 h3 h4 h5
-    step*
-    all_goals try (simp [*]; done)
-    all_goals try (simp only [Slice.length, s2_post, Array.val_to_slice] at s1_post1 ⊢; scalar_tac)
-    · have hil : i.val < blocks.val.length := by scalar_tac
-      have htlt : t.val < («end».val[i.val]!).val := by
-        rw [getElem!_eq _ _ (by scalar_tac), ← i1_post]; scalar_tac
-      have e2 : a2 = a1 := by simp [a2_post, index_mut_back_post]
-      have e4 : a4 = a3 := by simp [a4_post, index_mut_back1_post]
-      have e6 : a6 = a5 := by simp [a6_post, index_mut_back2_post]
-      have e8 : a8 = a7 := by simp [a8_post, index_mut_back3_post]
-      have e9 : a9 = a7 := by simp [a9_post, index_mut_back3_post]
-      have h7 : bytes a7.val = (bytes (blocks.val[i.val]).val).take 18 ++ Spec.toByte t.val 4 ++
-          (bytes (blocks.val[i.val]).val).drop 22 := by
-        rw [a7_post, e6, a5_post, e4, a3_post, e2, a1_post, a_post]
+    simp only at h3 h4 h5
+    split
+    · rename_i hlt
+      have htlt : t.val < stop.val := by scalar_tac
+      step*
+      all_goals try (simp [Slice.length, List.slice, *]; omega; done)
+      step*
+      have hu' : bytes tb.val = Spec.toByte t.val 4 := by
+        have hu := u32_to_be_bytes_bytes t
+        simp only [core.num.U32.to_be_bytes, Array.from_val] at hu
+        rw [tb_post, hu]
+      have hb (k : Nat) (hk : k < 4) :
+          (tb.val[k]'(by simp; omega)).bv = (Spec.toByte t.val 4)[k]! := by
+        rw [← hu', bytes_getElem! _ _ (by simp; omega)]
+      have h7 : bytes blk4.val = (bytes blk.val).take 18 ++ Spec.toByte t.val 4 ++
+          (bytes blk.val).drop 22 := by
+        rw [blk4_post, blk3_post, blk2_post, blk1_post]
         simp only [Array.set_val_eq, bytes_set, show (18#usize).val = 18 from rfl,
           show (19#usize).val = 19 from rfl, show (20#usize).val = 20 from rfl,
           show (21#usize).val = 21 from rfl]
-        rw [set4_eq _ (by simp), toByte4_eq, i8_post, i7_post, i5_post, i3_post, cast_u8_bv32, cast_u8_bv32,
-          cast_u8_bv32, cast_u8_bv32, i6_post, i4_post, i2_post]
-      have hst' : wv st.val = Spec.SHA256.compress (wv state.val) (bytes a7.val) := by
-        rw [st_post, s_post, e8, Array.val_to_slice, List.drop_zero,
+        rw [set4_eq _ (by simp), i_post, i1_post, i2_post, i3_post, hb 0 (by omega),
+          hb 1 (by omega), hb 2 (by omega), hb 3 (by omega)]
+        simp [toByte4_eq]
+      have hst' : wv st.val = Spec.SHA256.compress (wv state.val) (bytes blk4.val) := by
+        rw [st_post, s_post, Array.val_to_slice, List.drop_zero,
           List.take_of_length_le (by simp)]
-      have hfin : bytes (index_mut_back5 s3).val = stepBlock N.val (wv state.val) (bytes (blocks.val[i.val]).val) t.val := by
-        rw [s1_post2, s3_post, s2_post, e9, Array.val_to_slice]
+      have hfin : bytes (to_slice_mut_back (get_mut_back (expect_back s4))).val =
+          stepBlock N.val (wv state.val) (bytes blk.val) t.val := by
+        have hgm := from_slice_get_mut_range _ _ _ _ _ _ _ _ _ s1_post to_slice_mut_back_post
+          expect_back_post s4_post o_post1 (by simp [Slice.length, s3_post, i4_post])
+        rw [hgm, s3_post, Array.val_to_slice]
         unfold stepBlock
         simp only []
-        rw [← h7]
-        rw [bytes_setSlice _ _ _ (by simp; omega), d_post, hst']
+        rw [← h7, bytes_setSlice _ _ _ (by simp; omega), a_post, hst']
         simp
-      refine ⟨by simp [index_mut_back4_post, index_mut_back3_post, index_mut_back2_post,
-          index_mut_back1_post, index_mut_back_post, h1], ?_, by omega, ?_, ?_, ?_⟩
-      · intro j hj
-        simp only [index_mut_back4_post, index_mut_back3_post, index_mut_back2_post,
-          index_mut_back1_post, index_mut_back_post, Slice.set_val_eq]
-        rw [getElem!_set_ne' _ _ _ _ (Ne.symm hj), getElem!_set_ne' _ _ _ _ (Ne.symm hj),
-          getElem!_set_ne' _ _ _ _ (Ne.symm hj), getElem!_set_ne' _ _ _ _ (Ne.symm hj),
-          getElem!_set_ne' _ _ _ _ (Ne.symm hj)]
-        exact h2 j hj
+      refine ⟨by omega, ?_, ?_, by omega⟩
       · left; rw [t1_post]; omega
-      · have hl' : i.val < (index_mut_back3 a7).val.length := by
-          simp only [index_mut_back3_post, index_mut_back2_post, index_mut_back1_post,
-            index_mut_back_post, Slice.set_val_eq, List.length_set]; exact hil
-        rw [index_mut_back4_post, Slice.set_val_eq, getElem!_set_self' _ _ _ hl', hfin, t1_post,
-          show t.val + 1 = s0 + ((t.val - s0) + 1) by omega, runBlock_succ,
-          show s0 + (t.val - s0) = t.val by omega, ← h5, getElem!_eq _ _ hil]
-      · rw [t1_post]; omega
-    · have hge : («end».val[i.val]!).val ≤ t.val := by
-        rw [getElem!_eq _ _ (by scalar_tac), ← i1_post]; scalar_tac
-      refine ⟨h1, h2, ?_⟩
+      · rw [hfin, t1_post, show t.val + 1 = s0 + ((t.val - s0) + 1) by omega, runBlock_succ,
+          show s0 + (t.val - s0) = t.val by omega, ← h5]
+    · simp only [WP.spec_ok]
+      have hge : stop.val ≤ t.val := by scalar_tac
       rw [h5]
       rcases h4 with h4 | h4
-      · rw [show t.val = («end».val[i.val]!).val by omega]
+      · rw [show t.val = stop.val by omega]
       · rw [h4, runBlock_le _ _ _ _ _ (by omega), runBlock_le _ _ _ _ _ (by omega)]
-  · exact ⟨hlen, hother, hst, hte, hcur⟩
+  · exact ⟨hst, hte, hcur⟩
 
 theorem chain_blocks_loop0_spec (N : Usize) (hN : N.val ≤ 32) (state : Array U32 8#usize) (blocks0 : Slice (Array U8 64#usize))
     (start «end» : Slice U32)
@@ -859,26 +919,38 @@ theorem chain_blocks_loop0_spec (N : Usize) (hN : N.val ≤ 32) (state : Array U
   · rintro ⟨blocks, i⟩ ⟨h1, h2, h3, h4⟩
     simp only [hash.chain_blocks_portable_loop0.body]
     simp only at h1 h2 h3 h4
-    simp only [step_simps]
-    spec_split
-    · let* ⟨ t, t_post ⟩ ← Slice.index_usize_spec
+    split
+    · rename_i hlt
       have hib : i.val < blocks0.length := by scalar_tac
-      let* ⟨ b1, b1_len, b1_other, b1_cur ⟩ ← chain_blocks_inner_spec N hN state blocks «end» i t.val
-        (by scalar_tac) (by scalar_tac) blocks t rfl (fun _ _ => rfl) (le_refl _) (Or.inr rfl)
-        (by simp [runBlock])
-      let* ⟨ i2, i2_post ⟩ ← Usize.add_spec
-      have hts : t.val = (start.val[i.val]!).val := by
-        rw [t_post, getElem!_eq _ _ (by scalar_tac)]
-      refine ⟨by scalar_tac, by scalar_tac, ?_, ?_, by scalar_tac⟩
+      have hil : i.val < blocks.val.length := by scalar_tac
+      step with slice_get_usize_spec blocks i (by omega) as ⟨ob, hob⟩
+      step with option_expect_some_spec _ _ hob as ⟨blk, blk_post⟩
+      step with slice_get_usize_spec start i (by scalar_tac) as ⟨ot, hot⟩
+      step with option_expect_some_spec _ _ hot as ⟨t, t_post⟩
+      step with slice_get_usize_spec «end» i (by scalar_tac) as ⟨oe, hoe⟩
+      step with option_expect_some_spec _ _ hoe as ⟨stop, stop_post⟩
+      have hts : t.val = (start.val[i.val]!).val := by rw [t_post, getElem!_eq _ _ (by scalar_tac)]
+      have hes : stop.val = («end».val[i.val]!).val := by
+        rw [stop_post, getElem!_eq _ _ (by scalar_tac)]
+      have hblk : blk = blocks0.val[i.val]! := by
+        rw [blk_post, ← getElem!_eq _ _ hil, h4 _ (le_refl _)]
+      step with chain_blocks_inner_spec N hN state stop (bytes (blocks0.val[i.val]!).val) t.val blk t
+        (le_refl _) (Or.inr rfl) (by rw [runBlock_le _ _ _ _ _ (le_refl _), hblk]) as ⟨b1, b1_post⟩
+      step*
+      have hv : (get_mut_back (expect_back b1)).val = blocks.val.set i.val b1 := by
+        rw [expect_back_post, (o3_post1 b1).1]
+      have hvl : (get_mut_back (expect_back b1)).length = blocks0.length := by
+        rw [expect_back_post, (o3_post1 b1).2, h2]
+      refine ⟨by omega, hvl, ?_, ?_, by omega⟩
       · intro j hj
-        rw [i2_post] at hj
-        rcases Nat.lt_succ_iff_lt_or_eq.mp hj with hj | hj
-        · rw [b1_other j (by omega)]; exact h3 j hj
+        rw [hv]
+        rcases Nat.lt_succ_iff_lt_or_eq.mp (show j < i.val + 1 by omega) with hj | hj
+        · rw [getElem!_set_ne' _ _ _ _ (by omega)]; exact h3 j hj
         · subst hj
-          rw [b1_cur, hts, h4 _ (le_refl _)]
+          rw [getElem!_set_self' _ _ _ hil, b1_post, hts, hes]
       · intro j hj
-        rw [b1_other j (by scalar_tac)]; exact h4 j (by scalar_tac)
-    · simp only [step_simps]
+        rw [hv, getElem!_set_ne' _ _ _ _ (by omega)]; exact h4 j (by omega)
+    · simp only [WP.spec_ok]
       have hib : i.val = blocks0.length := by scalar_tac
       exact ⟨h2, fun j hj => h3 j (by omega)⟩
   · exact ⟨hi, hlen, hdone, hrest⟩
@@ -891,6 +963,9 @@ theorem chain_blocks_portable_spec (N : Usize) (hN : N.val ≤ 32) (state : Arra
       r.length = blocks.length ∧ ∀ i, i < blocks.length → bytes (r.val[i]!).val =
         runBlock N.val (wv state.val) (bytes (blocks.val[i]!).val) (start.val[i]!).val («end».val[i]!).val ⦄ := by
   unfold hash.chain_blocks_portable
+  have hc1 : Slice.len blocks ≤ Slice.len start := by scalar_tac
+  have hc2 : Slice.len blocks ≤ Slice.len «end» := by scalar_tac
+  simp only [massert, ge_iff_le, hc1, hc2, decide_true, ↓reduceIte, bind_ok]
   exact chain_blocks_loop0_spec N hN state blocks start «end» hs he blocks 0#usize (by simp) rfl
     (fun j hj => by simp at hj) (fun _ _ => rfl)
 
@@ -982,16 +1057,18 @@ theorem thash_values_loop0_spec (N : Usize) (hN : NOk N) (blocks : Slice (Array 
       refine ⟨by scalar_tac, ?_, by scalar_tac⟩
       have hF := flatMap_blkVal_length N.val (by omega) blocks.val i.val
       have hlen : (C ++ (List.range i.val).flatMap (fun (j : Nat) => blkVal N.val blocks.val[j]!)).length =
-          i3.val := by simp only [List.length_append, hC, hF, i3_post, i2_post]
-      have hs1 : bytes s1.val = blkVal N.val blocks.val[i.val]! := by
-        rw [s1_post, a_post, getElem!_eq _ _ (by scalar_tac)]
-        simp [blkVal, List.slice, i6_post]
-      have hs1len : s1.val.length = N.val := by scalar_tac
+          off_v.val := by simp only [List.length_append, hC, hF, off_v_post, i2_post]; omega
+      have hs2 : bytes s2.val = blkVal N.val blocks.val[i.val]! := by
+        rw [s2_post, Array.val_to_slice, a1_post, a_post, getElem!_eq _ _ (by scalar_tac)]
+        rfl
+      have hs2len : s2.val.length = N.val := by simp [s2_post]
       have hbl : buf.val.length = 640 := by simp
-      have hsl : i3.val + s1.val.length ≤ buf.val.length := by
-        rw [hs1len, hbl, i3_post, i2_post]; omega
-      rw [s_post2, s2_post, bytes_setSlice _ _ _ hsl, h2, hs1len, hs1,
-        List.take_left' hlen, ← List.drop_drop, List.drop_left' hlen, i7_post,
+      have hsl : off_v.val + s2.val.length ≤ buf.val.length := by
+        rw [hs2len, hbl, off_v_post, i2_post]; omega
+      have hgm := from_slice_get_mut_range _ _ _ _ _ _ _ _ _ s_post to_slice_mut_back_post
+        expect_back_post s3_post o_post1 (by simp [Slice.length, s2_post, i3_post])
+      rw [hgm, bytes_setSlice _ _ _ hsl, h2, hs2len, hs2,
+        List.take_left' hlen, ← List.drop_drop, List.drop_left' hlen, i4_post,
         List.range_succ, List.flatMap_append, List.drop_replicate]
       simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, List.append_assoc]
       congr 3
@@ -1032,16 +1109,18 @@ theorem thash_values_loop2_spec (N : Usize) (hN : NOk N) (blocks : Slice (Array 
       refine ⟨by scalar_tac, ?_, by scalar_tac⟩
       have hF := flatMap_blkVal_length N.val (by omega) blocks.val i.val
       have hlen : (C ++ (List.range i.val).flatMap (fun (j : Nat) => blkVal N.val blocks.val[j]!)).length =
-          i3.val := by simp only [List.length_append, hC, hF, i3_post, i2_post]
-      have hs1 : bytes s1.val = blkVal N.val blocks.val[i.val]! := by
-        rw [s1_post, a_post, getElem!_eq _ _ (by scalar_tac)]
-        simp [blkVal, List.slice, i6_post]
-      have hs1len : s1.val.length = N.val := by scalar_tac
+          off_v.val := by simp only [List.length_append, hC, hF, off_v_post, i2_post]; omega
+      have hs2 : bytes s2.val = blkVal N.val blocks.val[i.val]! := by
+        rw [s2_post, Array.val_to_slice, a1_post, a_post, getElem!_eq _ _ (by scalar_tac)]
+        rfl
+      have hs2len : s2.val.length = N.val := by simp [s2_post]
       have hbl : buf.val.length = 2304 := by simp
-      have hsl : i3.val + s1.val.length ≤ buf.val.length := by
-        rw [hs1len, hbl, i3_post, i2_post]; omega
-      rw [s_post2, s2_post, bytes_setSlice _ _ _ hsl, h2, hs1len, hs1,
-        List.take_left' hlen, ← List.drop_drop, List.drop_left' hlen, i7_post,
+      have hsl : off_v.val + s2.val.length ≤ buf.val.length := by
+        rw [hs2len, hbl, off_v_post, i2_post]; omega
+      have hgm := from_slice_get_mut_range _ _ _ _ _ _ _ _ _ s_post to_slice_mut_back_post
+        expect_back_post s3_post o_post1 (by simp [Slice.length, s2_post, i3_post])
+      rw [hgm, bytes_setSlice _ _ _ hsl, h2, hs2len, hs2,
+        List.take_left' hlen, ← List.drop_drop, List.drop_left' hlen, i4_post,
         List.range_succ, List.flatMap_append, List.drop_replicate]
       simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, List.append_assoc]
       congr 3
@@ -1158,11 +1237,11 @@ theorem thash_values_spec {N : Usize} (P : Spec.Params) [family : Fact (P.family
   have hL := len_cases hN
   have hM := flatMap_blkVal_length N.val (by omega) blocks.val blocks.length
   have hbl : blocks.len.val = 2 * N.val + 3 := by simp [hb]
-  let* ⟨ i1, i1_post ⟩ ← Usize.mul_spec
-  · rw [hbl]; rcases hL with ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> scalar_tac
-  let* ⟨ mlen, mlen_post ⟩ ← Usize.add_spec
-  · rw [i1_post, hbl]; rcases hL with ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> scalar_tac
-  have hmlen : mlen.val = 22 + N.val * blocks.length := by rw [mlen_post, i1_post, hbl, hb]
+  step as ⟨i1, i1_post⟩
+  all_goals try (rw [hbl]; rcases hL with ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> scalar_tac; done)
+  step as ⟨mlen, mlen_post⟩
+  all_goals try (rw [i1_post, hbl]; rcases hL with ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> scalar_tac; done)
+  have hmlen : mlen.val = 22 + N.val * blocks.length := by rw [mlen_post, i1_post, hbl, hb]; ring
   split
   · rename_i h16
     have hn : N.val = 16 := by scalar_tac
@@ -1178,24 +1257,32 @@ theorem thash_values_spec {N : Usize} (P : Spec.Params) [family : Fact (P.family
       (by rw [hb1, show (0#usize).val = 0 from rfl]
           simp only [List.range_zero, List.flatMap_nil, List.append_nil, Nat.mul_zero, Nat.sub_zero])
     step*
-    · rcases System.Platform.numBits_eq with h | h <;> simp [h]
-    · have htot : total.val = 640 := by
-        rw [total_post, i4_post, i3_post, i2_post, hml]
-      have hbits : bits.val = 8 * (64 + 582) := by rw [bits_post, i5_post, hml]
-      have hP : (bytes a1.val).take total.val =
+    all_goals try (simp only [Slice.length, *] at *; omega)
+    have htot : total.val = 640 := by
+      rw [total_post, i3_post, i2_post, hml]
+    have hgm0 := from_slice_get_mut_usize _ _ _ _ _ _ 128#u8 s3_post to_slice_mut_back_post expect_back_post o_post1
+    have hgm1 := from_slice_get_mut_usize _ _ _ _ _ _ i5 s5_post to_slice_mut_back1_post expect_back1_post o2_post1
+    have hgm2 := from_slice_get_mut_usize _ _ _ _ _ _ i7 s7_post to_slice_mut_back2_post expect_back2_post o4_post1
+    have hbuf : bytes (to_slice_mut_back2 (get_mut_back2 (expect_back2 i7))).val =
+        (((bytes buf2.val).set mlen.val 0x80#8).set i6.val i5.bv).set i8.val i7.bv := by
+      rw [hgm2, hgm1, hgm0]
+      simp only [bytes_set]; rfl
+    have hi4 : i4.val = 64 + 582 := by rw [i4_post, hml]
+    have h6 : i5.bv = BitVec.ofNat 8 ((8 * (64 + 582)) >>> 8) := by
+      rw [i5_post, ← getElem!_eq _ _ (by simp), bits_post, hi4]
+    have h7 : i7.bv = BitVec.ofNat 8 (8 * (64 + 582)) := by
+      rw [i7_post, ← getElem!_eq _ _ (by simp), bits_post1, hi4]
+    · have hP : (bytes (to_slice_mut_back2 (get_mut_back2 (expect_back2 i7))).val).take total.val =
           padFrom 64 ((adrsS adrs).compress ++
             (List.range blocks.length).flatMap fun (j : Nat) => blkVal N.val blocks.val[j]!) := by
         have hX : ((adrsS adrs).compress ++
             (List.range blocks.length).flatMap fun (j : Nat) => blkVal N.val blocks.val[j]!).length = 582 := by
           rw [List.length_append, adrs_compress_length, hM, hb, hn]
         rw [← padbuf64 _ 640 total.val (by rw [hX, htot]) (by omega) (by rw [hX]; omega)]
-        rw [a1_post, buf4_post, buf3_post]
-        simp only [Array.set_val_eq, bytes_set]
-        rw [buf2_post, hX, hml, i7_post, i9_post, htot, i8_post, i10_post, cast_u8_usize, cast_u8_usize,
-          i6_post, hbits]
+        rw [hbuf, buf2_post, hX, hml, i6_post, i8_post, htot, h6, h7]
         congr 4
         all_goals (try simp only [hb, hn])
-      let* ⟨ st, st_post ⟩ ← thash_values_loop1_spec a1 total (wv seed.state.val) seed.state 0#usize
+      let* ⟨ st, st_post ⟩ ← thash_values_loop1_spec (to_slice_mut_back2 (get_mut_back2 (expect_back2 i7))) total (wv seed.state.val) seed.state 0#usize
         (by rw [htot]) (by rw [htot]) (by simp) (by simp) (by simp)
       let* ⟨ r, r_post ⟩ ← trunc_spec
       rw [r_post, st_post, hP, T_eq_H, H_eq, if_pos (by omega), hPN, th256_eq _ _ (by simp) (by omega),
@@ -1216,27 +1303,35 @@ theorem thash_values_spec {N : Usize} (P : Spec.Params) [family : Fact (P.family
       (by rw [hb1, show (0#usize).val = 0 from rfl]
           simp only [List.range_zero, List.flatMap_nil, List.append_nil, Nat.mul_zero, Nat.sub_zero])
     step*
-    · rcases System.Platform.numBits_eq with h | h <;> simp [h]
-    · have htot : total.val = (mlen.val + 17 + 127) / 128 * 128 := by
-        rw [total_post, i4_post, i3_post, i2_post]
-      have htle : total.val ≤ 2304 := by
+    all_goals try (simp only [Slice.length, *] at *; omega)
+    have htot : total.val = (mlen.val + 17 + 127) / 128 * 128 := by
+      rw [total_post, i3_post, i2_post]
+    have hgm0 := from_slice_get_mut_usize _ _ _ _ _ _ 128#u8 s3_post to_slice_mut_back_post expect_back_post o_post1
+    have hgm1 := from_slice_get_mut_usize _ _ _ _ _ _ i5 s5_post to_slice_mut_back1_post expect_back1_post o2_post1
+    have hgm2 := from_slice_get_mut_usize _ _ _ _ _ _ i7 s7_post to_slice_mut_back2_post expect_back2_post o4_post1
+    have hbuf : bytes (to_slice_mut_back2 (get_mut_back2 (expect_back2 i7))).val =
+        (((bytes buf2.val).set mlen.val 0x80#8).set i6.val i5.bv).set i8.val i7.bv := by
+      rw [hgm2, hgm1, hgm0]
+      simp only [bytes_set]; rfl
+    have hi4 : i4.val = 128 + mlen.val := by rw [i4_post]; ring
+    have h6 : i5.bv = BitVec.ofNat 8 ((8 * (128 + mlen.val)) >>> 8) := by
+      rw [i5_post, ← getElem!_eq _ _ (by simp), bits_post, hi4]
+    have h7 : i7.bv = BitVec.ofNat 8 (8 * (128 + mlen.val)) := by
+      rw [i7_post, ← getElem!_eq _ _ (by simp), bits_post1, hi4]
+    · have htle : total.val ≤ 2304 := by
         rw [htot, hmlen, hb]; rcases hL with ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> omega
-      have hbits : bits.val = 8 * (128 + mlen.val) := by rw [bits_post, i5_post]; ring
       have hX : ((adrsS adrs).compress ++
           (List.range blocks.length).flatMap fun (j : Nat) => blkVal N.val blocks.val[j]!).length =
           mlen.val := by
         rw [List.length_append, adrs_compress_length, hM, hmlen]
-      have hP : (bytes a1.val).take total.val =
+      have hP : (bytes (to_slice_mut_back2 (get_mut_back2 (expect_back2 i7))).val).take total.val =
           S512.padFrom 128 ((adrsS adrs).compress ++
             (List.range blocks.length).flatMap fun (j : Nat) => blkVal N.val blocks.val[j]!) := by
         rw [← padbuf128 _ 2304 total.val (by rw [hX, htot]) htle (by rw [hX]; omega)]
-        rw [a1_post, buf4_post, buf3_post]
-        simp only [Array.set_val_eq, bytes_set]
-        rw [buf2_post, hX, i7_post, i9_post, i8_post, i10_post, cast_u8_usize, cast_u8_usize,
-          i6_post, hbits]
+        rw [hbuf, buf2_post, hX, i6_post, i8_post, h6, h7]
         congr 4
         all_goals (try (congr 2; rw [hmlen]; omega))
-      let* ⟨ st, st_post ⟩ ← thash_values_loop3_spec a1 total (S512.wv seed.state512.val)
+      let* ⟨ st, st_post ⟩ ← thash_values_loop3_spec (to_slice_mut_back2 (get_mut_back2 (expect_back2 i7))) total (S512.wv seed.state512.val)
         seed.state512 0#usize (by rw [htot]; omega) htle (by simp) (by simp) (by simp)
       let* ⟨ r, r_post ⟩ ← trunc512_spec
       rw [r_post, st_post, hP, T_eq_H, H_eq, if_neg (by omega), hPN,

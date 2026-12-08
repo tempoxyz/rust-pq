@@ -22,7 +22,7 @@ def item (family : Spec.HashFamily) {N : Std.Usize} (c : params.Params) (tupled_
   let i := Slice.len tupled_args.pk
   let i1 ← 2#usize * N
   if i = i1 then
-    Suite.verify family N c tupled_args.msg tupled_args.sig tupled_args.ctx tupled_args.pk
+    Suite.verify family (N := N) ⟨{}⟩ c tupled_args.msg tupled_args.sig tupled_args.ctx tupled_args.pk
   else ok false
 
 def verdict (family : Spec.HashFamily) (p : params.Params) (i : Item) :=
@@ -39,7 +39,7 @@ theorem item_spec (family : Spec.HashFamily) {N : Usize} (p : params.Params) (hp
   by_cases fit : i.pk.len=n
   · have size : i.pk.length=2*N.val := by change i.pk.len.val=_; rw [fit,vs]
     simp only [fit,ite_true,size,decide_true,Bool.true_and]
-    obtain ⟨b,returned,rfl⟩ := spec_imp_exists (Suite.api_verify_spec family p hp i.msg i.sig i.ctx i.pk size room)
+    obtain ⟨b,returned,rfl⟩ := spec_imp_exists (Suite.api_verify_spec family (vsp := ⟨{}⟩) p hp i.msg i.sig i.ctx i.pk size room)
     exact returned
   · have size : i.pk.length≠2*N.val := by
       intro eq

@@ -26,7 +26,7 @@ noncomputable section
 namespace ChainNiRust
 
 /-- [slhdsa::sha256::x86::chains]: loop body 1:
-    Source: 'src/sha256/x86.rs', lines 70:8-76:9 -/
+    Source: 'src/sha256/x86.rs', lines 72:8-78:9 -/
 @[rust_loop_body]
 def sha256.x86.chains_loop0_loop0.body
   (N : Std.Usize) (initial : Array core.core_arch.x86.__m128i 2#usize)
@@ -97,7 +97,7 @@ def sha256.x86.chains_loop0_loop0.body
     ok (cont (iter1, s12))
 
 /-- [slhdsa::sha256::x86::chains]: loop 1:
-    Source: 'src/sha256/x86.rs', lines 70:8-76:9 -/
+    Source: 'src/sha256/x86.rs', lines 72:8-78:9 -/
 @[rust_loop]
 def sha256.x86.chains_loop0_loop0
   (N : Std.Usize) (iter : core.ops.range.Range Std.U32)
@@ -111,7 +111,7 @@ def sha256.x86.chains_loop0_loop0
     (iter, pair)
 
 /-- [slhdsa::sha256::x86::chains]: loop body 0:
-    Source: 'src/sha256/x86.rs', lines 62:4-81:5 -/
+    Source: 'src/sha256/x86.rs', lines 64:4-83:5 -/
 @[rust_loop_body]
 def sha256.x86.chains_loop0.body
   (N : Std.Usize) (state : Array Std.U32 8#usize) (start : Slice Std.U32)
@@ -174,7 +174,7 @@ def sha256.x86.chains_loop0.body
            ok (cont (iter1, blocks1))
 
 /-- [slhdsa::sha256::x86::chains]: loop 0:
-    Source: 'src/sha256/x86.rs', lines 62:4-81:5 -/
+    Source: 'src/sha256/x86.rs', lines 64:4-83:5 -/
 @[rust_loop]
 def sha256.x86.chains_loop0
   (N : Std.Usize) (iter : core.ops.range.Range Std.Usize)
@@ -189,7 +189,7 @@ def sha256.x86.chains_loop0
     (iter, blocks)
 
 /-- [slhdsa::sha256::x86::chains]:
-    Source: 'src/sha256/x86.rs', lines 42:0-91:1 -/
+    Source: 'src/sha256/x86.rs', lines 44:0-93:1 -/
 def sha256.x86.chains
   (N : Std.Usize) (state : Array Std.U32 8#usize)
   (blocks : Slice (Array Std.U8 64#usize)) (start : Slice Std.U32)

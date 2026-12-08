@@ -12,8 +12,8 @@
 //! frame when they return, where the caller can overwrite it.
 
 use alloc::vec::Vec;
-use crate::params::Params;
-use super::slh::{slh_keygen_internal, slh_sign, slh_verify};
+use crate::params::{Params, SecurityParam, ValidSecurityParam};
+use crate::slh::{slh_keygen_internal, slh_sign, slh_verify};
 use crate::util::block;
 
 /// Algorithm 21, `slh_keygen`, given its random bytes: `seeds` is
@@ -21,7 +21,10 @@ use crate::util::block;
 /// order the standard draws them. Writes the private key (4n bytes) to `sk`
 /// and the public key (2n bytes) to `pk`.
 #[inline(never)]
-pub fn keygen<const N: usize>(p: &Params, seeds: &[u8], sk: &mut [u8], pk: &mut [u8]) {
+pub fn keygen<const N: usize>(p: &Params, seeds: &[u8], sk: &mut [u8], pk: &mut [u8])
+where
+    SecurityParam<N>: ValidSecurityParam,
+{
     let sk_seed = block::<N>(seeds, 0);
     let sk_prf = block::<N>(seeds, 1);
     let pk_seed = block::<N>(seeds, 2);
@@ -30,25 +33,44 @@ pub fn keygen<const N: usize>(p: &Params, seeds: &[u8], sk: &mut [u8], pk: &mut 
 
 /// The public key held in a private key: its last two blocks,
 /// `PK.seed ‖ PK.root`, written to `pk` (2n bytes).
+///
+/// # Panics
+///
+/// If `sk.len() < 4 * N` or `pk.len() != 2 * N`.
 #[inline]
-pub fn public_key<const N: usize>(sk: &[u8], pk: &mut [u8]) {
-    pk.copy_from_slice(&sk[2 * N..4 * N]);
+pub fn public_key<const N: usize>(sk: &[u8], pk: &mut [u8])
+where
+    SecurityParam<N>: ValidSecurityParam,
+{
+    pk.copy_from_slice(sk.get(2 * N..4 * N).expect("sk holds 4*N bytes"));
 }
 
 /// Algorithm 22, `slh_sign`, hedged: `addrnd` is `n` fresh random bytes.
 /// `None` if `ctx` is longer than 255 bytes.
-pub fn sign<const N: usize>(p: &Params, m: &[u8], ctx: &[u8], sk: &[u8], addrnd: &[u8; N]) -> Option<Vec<u8>> {
+#[must_use]
+pub fn sign<const N: usize>(p: &Params, m: &[u8], ctx: &[u8], sk: &[u8], addrnd: &[u8; N]) -> Option<Vec<u8>>
+where
+    SecurityParam<N>: ValidSecurityParam,
+{
     slh_sign::<N>(p, m, ctx, sk, addrnd)
 }
 
 /// Algorithm 22, `slh_sign`, deterministic variant: `PK.seed` takes the place
 /// of the random bytes.
-pub fn sign_deterministic<const N: usize>(p: &Params, m: &[u8], ctx: &[u8], sk: &[u8]) -> Option<Vec<u8>> {
+#[must_use]
+pub fn sign_deterministic<const N: usize>(p: &Params, m: &[u8], ctx: &[u8], sk: &[u8]) -> Option<Vec<u8>>
+where
+    SecurityParam<N>: ValidSecurityParam,
+{
     let pk_seed = block::<N>(sk, 2);
     slh_sign::<N>(p, m, ctx, sk, &pk_seed)
 }
 
 /// Algorithm 24, `slh_verify`.
-pub fn verify<const N: usize>(p: &Params, m: &[u8], sig: &[u8], ctx: &[u8], pk: &[u8]) -> bool {
+#[must_use]
+pub fn verify<const N: usize>(p: &Params, m: &[u8], sig: &[u8], ctx: &[u8], pk: &[u8]) -> bool
+where
+    SecurityParam<N>: ValidSecurityParam,
+{
     slh_verify::<N>(p, m, sig, ctx, pk)
 }

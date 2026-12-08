@@ -1,9 +1,10 @@
+#![allow(clippy::pedantic, clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, reason = "test code")]
 //! Property-based tests for `slhdsa-compat`: round-trips, context limits,
 //! tamper rejection, and differential parity with upstream `slh-dsa`.
 
 use proptest::prelude::*;
 use slh_dsa::signature::Keypair;
-use slh_dsa::{Sha2_128f, Shake128f, Signature, SigningKey, VerifyingKey};
+use slh_dsa::{ParameterSet, Sha2_128f, Sha2_192f, Sha2_256f, Shake128f, Signature, SigningKey, VerifyingKey};
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(8))]
@@ -103,5 +104,129 @@ proptest! {
         let vk_dec = VerifyingKey::<Sha2_128f>::from_public_key_der(vk_der.as_bytes()).unwrap();
         let (vk_dec_b, vk_b) = (vk_dec.to_bytes(), vk.to_bytes());
         prop_assert_eq!(vk_dec_b.as_slice(), vk_b.as_slice());
+    }
+}
+
+fn check_wrong_lengths<P: ParameterSet>(
+    sk_len: usize,
+    vk_len: usize,
+    sig_len: usize,
+    bad_sk: &[u8],
+    bad_vk: &[u8],
+    bad_sig: &[u8],
+) -> Result<(), TestCaseError> {
+    use pkcs8::der::asn1::{BitStringRef, OctetStringRef};
+    use pkcs8::der::Encode;
+    use pkcs8::spki::{self, AlgorithmIdentifierRef};
+    use pkcs8::{DecodePrivateKey, DecodePublicKey, KeyError, PrivateKeyInfoRef, SubjectPublicKeyInfoRef};
+
+    let alg = AlgorithmIdentifierRef {
+        oid: <P as ParameterSet>::ALGORITHM_OID,
+        parameters: None,
+    };
+
+    if bad_sk.len() != sk_len {
+        prop_assert!(SigningKey::<P>::try_from(bad_sk).is_err());
+        let der = PrivateKeyInfoRef::new(alg, OctetStringRef::new(bad_sk).unwrap())
+            .to_der()
+            .unwrap();
+        prop_assert!(matches!(
+            SigningKey::<P>::from_pkcs8_der(&der),
+            Err(pkcs8::Error::KeyMalformed(KeyError::Invalid))
+        ));
+    }
+
+    if bad_vk.len() != vk_len {
+        prop_assert!(VerifyingKey::<P>::try_from(bad_vk).is_err());
+        let der = SubjectPublicKeyInfoRef {
+            algorithm: alg,
+            subject_public_key: BitStringRef::from_bytes(bad_vk).unwrap(),
+        }
+        .to_der()
+        .unwrap();
+        prop_assert!(matches!(
+            VerifyingKey::<P>::from_public_key_der(&der),
+            Err(spki::Error::KeyMalformed)
+        ));
+    }
+
+    if bad_sig.len() != sig_len {
+        prop_assert!(Signature::<P>::try_from(bad_sig).is_err());
+    }
+    Ok(())
+}
+
+fn check_arbitrary_alg_params<P: ParameterSet>(
+    sk_bytes: &[u8],
+    vk_bytes: &[u8],
+    param_payload: &[u8],
+) -> Result<(), TestCaseError> {
+    use pkcs8::der::asn1::{AnyRef, BitStringRef, OctetStringRef};
+    use pkcs8::der::{Encode, ErrorKind, Tag};
+    use pkcs8::spki::{self, AlgorithmIdentifierRef};
+    use pkcs8::{DecodePrivateKey, DecodePublicKey, PrivateKeyInfoRef, SubjectPublicKeyInfoRef};
+
+    let octets = OctetStringRef::new(param_payload).unwrap();
+    let alg = AlgorithmIdentifierRef {
+        oid: <P as ParameterSet>::ALGORITHM_OID,
+        parameters: Some(AnyRef::from(octets)),
+    };
+
+    let spki = SubjectPublicKeyInfoRef {
+        algorithm: alg,
+        subject_public_key: BitStringRef::from_bytes(vk_bytes).unwrap(),
+    };
+    let spki_der = spki.to_der().unwrap();
+    for res in [
+        VerifyingKey::<P>::try_from(spki),
+        VerifyingKey::<P>::from_public_key_der(&spki_der),
+    ] {
+        match res {
+            Err(spki::Error::Asn1(e)) => {
+                prop_assert_eq!(e.kind(), ErrorKind::Value { tag: Tag::Sequence });
+            }
+            other => prop_assert!(false, "expected spki Asn1(Value {{ Sequence }}), got {other:?}"),
+        }
+    }
+
+    let pkcs8 = PrivateKeyInfoRef::new(alg, OctetStringRef::new(sk_bytes).unwrap());
+    let pkcs8_der = pkcs8.to_der().unwrap();
+    prop_assert!(matches!(
+        SigningKey::<P>::try_from(pkcs8),
+        Err(pkcs8::Error::ParametersMalformed)
+    ));
+    prop_assert!(matches!(
+        SigningKey::<P>::from_pkcs8_der(&pkcs8_der),
+        Err(pkcs8::Error::ParametersMalformed)
+    ));
+    Ok(())
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(32))]
+
+    #[test]
+    fn wrong_lengths_rejected_across_security_levels(
+        bad_sk in prop::collection::vec(any::<u8>(), 0..=160),
+        bad_vk in prop::collection::vec(any::<u8>(), 0..=80),
+        bad_sig in prop::collection::vec(any::<u8>(), 0..=512),
+    ) {
+        check_wrong_lengths::<Sha2_128f>(64, 32, 17088, &bad_sk, &bad_vk, &bad_sig)?;
+        check_wrong_lengths::<Sha2_192f>(96, 48, 35664, &bad_sk, &bad_vk, &bad_sig)?;
+        check_wrong_lengths::<Sha2_256f>(128, 64, 49856, &bad_sk, &bad_vk, &bad_sig)?;
+        check_wrong_lengths::<Shake128f>(64, 32, 17088, &bad_sk, &bad_vk, &bad_sig)?;
+    }
+
+    #[test]
+    fn arbitrary_algorithm_parameters_rejected_across_security_levels(
+        sk_128 in prop::collection::vec(any::<u8>(), 64..=64),
+        sk_192 in prop::collection::vec(any::<u8>(), 96..=96),
+        sk_256 in prop::collection::vec(any::<u8>(), 128..=128),
+        param_payload in prop::collection::vec(any::<u8>(), 0..=64),
+    ) {
+        check_arbitrary_alg_params::<Sha2_128f>(&sk_128, &sk_128[32..], &param_payload)?;
+        check_arbitrary_alg_params::<Sha2_192f>(&sk_192, &sk_192[48..], &param_payload)?;
+        check_arbitrary_alg_params::<Sha2_256f>(&sk_256, &sk_256[64..], &param_payload)?;
+        check_arbitrary_alg_params::<Shake128f>(&sk_128, &sk_128[32..], &param_payload)?;
     }
 }

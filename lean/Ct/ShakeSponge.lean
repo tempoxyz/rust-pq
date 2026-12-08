@@ -1,3 +1,4 @@
+import Ct.Util
 import Ct.ShakePermutation
 
 /-! Public sponge positions and buffer lengths suffice to determine the SHAKE256 trace. -/
@@ -48,9 +49,9 @@ macro "sponge_steps" : tactic => `(tactic|
   unfold shake256.Sponge.finish_loop.body
   simp only [(Facts.slice_len_congr hl).symm]
   sponge_steps
-  all_goals try (simp_all; done)
-  simp only [CFRel_cont_cont, and_true]
-  exact (update_length (by assumption)).trans (hl.trans (update_length (by assumption)).symm)
+  all_goals first
+    | (simp_all; done)
+    | (ct_facts; ct_facts_get; simp_all)
 
 @[ct_rel] theorem finish (a b : slhdsa.shake256.Sponge) (o o' : Slice U8)
     (hp : a.pos = b.pos) (ho : o.length = o'.length) :
@@ -62,6 +63,7 @@ macro "sponge_steps" : tactic => `(tactic|
   subst q
   unfold shake256.Sponge.finish
   ct_steps
+  all_goals simp
 
 theorem xof (m m' o o' : Slice U8) (hm : m.length = m'.length) (ho : o.length = o'.length) :
     Rel (shake256.shake256 m o) (shake256.shake256 m' o')

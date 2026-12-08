@@ -43,66 +43,99 @@ abbrev const_oid.db.generated.fips205.ID_SLH_DSA_SHAKE_192_F := Result.ok (slhOi
 abbrev const_oid.db.generated.fips205.ID_SLH_DSA_SHAKE_256_S := Result.ok (slhOid 30#u8)
 abbrev const_oid.db.generated.fips205.ID_SLH_DSA_SHAKE_256_F := Result.ok (slhOid 31#u8)
 
-/-- Functional effect of overwriting a value in the zeroize crate. -/
-def zeroize.Zeroize.Blanket.zeroize {Z : Type} (z : zeroize.DefaultIsZeroes Z) (_ : Z) :
-    Result Z := z.coredefaultDefaultInst.default
-
-def Slice.Insts.ZeroizeZeroize.zeroize {Z : Type} (z : zeroize.DefaultIsZeroes Z)
-    (s : Slice Z) : Result (Slice Z) := do
-  let value ← z.coredefaultDefaultInst.default
-  ok (Slice.from (List.replicate s.val.length value) (by simpa using s.property))
-
-def Array.Insts.ZeroizeZeroize.zeroize {Z : Type} {N : Usize} (z : zeroize.Zeroize Z)
-    (a : Std.Array Z N) : Result (Std.Array Z N) := do
-  let xs ← List.mapM_with_length z.zeroize a.val
-  ok (Std.Array.from xs.val (xs.property.trans a.property))
-
 abbrev slhdsa.sets.sha2_128s.params.N := Result.ok _root_.slhdsa.sets.sha2_128s.params.N
 abbrev slhdsa.sets.sha2_128s.params.PARAMS := Result.ok _root_.slhdsa.sets.sha2_128s.params.PARAMS
-abbrev slhdsa.sets.sha2_128s.PKCS8_PREFIX := Result.ok _root_.slhdsa.sets.sha2_128s.PKCS8_PREFIX
-abbrev slhdsa.sets.sha2_128s.SPKI_PREFIX := Result.ok _root_.slhdsa.sets.sha2_128s.SPKI_PREFIX
+abbrev slhdsa.sets.sha2_128s.encoding.PKCS8_PREFIX := Result.ok _root_.slhdsa.sets.sha2_128s.encoding.PKCS8_PREFIX
+abbrev slhdsa.sets.sha2_128s.encoding.SPKI_PREFIX := Result.ok _root_.slhdsa.sets.sha2_128s.encoding.SPKI_PREFIX
 abbrev slhdsa.sets.sha2_128f.params.N := Result.ok _root_.slhdsa.sets.sha2_128f.params.N
 abbrev slhdsa.sets.sha2_128f.params.PARAMS := Result.ok _root_.slhdsa.sets.sha2_128f.params.PARAMS
-abbrev slhdsa.sets.sha2_128f.PKCS8_PREFIX := Result.ok _root_.slhdsa.sets.sha2_128f.PKCS8_PREFIX
-abbrev slhdsa.sets.sha2_128f.SPKI_PREFIX := Result.ok _root_.slhdsa.sets.sha2_128f.SPKI_PREFIX
+abbrev slhdsa.sets.sha2_128f.encoding.PKCS8_PREFIX := Result.ok _root_.slhdsa.sets.sha2_128f.encoding.PKCS8_PREFIX
+abbrev slhdsa.sets.sha2_128f.encoding.SPKI_PREFIX := Result.ok _root_.slhdsa.sets.sha2_128f.encoding.SPKI_PREFIX
 abbrev slhdsa.sets.sha2_192s.params.N := Result.ok _root_.slhdsa.sets.sha2_192s.params.N
 abbrev slhdsa.sets.sha2_192s.params.PARAMS := Result.ok _root_.slhdsa.sets.sha2_192s.params.PARAMS
-abbrev slhdsa.sets.sha2_192s.PKCS8_PREFIX := Result.ok _root_.slhdsa.sets.sha2_192s.PKCS8_PREFIX
-abbrev slhdsa.sets.sha2_192s.SPKI_PREFIX := Result.ok _root_.slhdsa.sets.sha2_192s.SPKI_PREFIX
+abbrev slhdsa.sets.sha2_192s.encoding.PKCS8_PREFIX := Result.ok _root_.slhdsa.sets.sha2_192s.encoding.PKCS8_PREFIX
+abbrev slhdsa.sets.sha2_192s.encoding.SPKI_PREFIX := Result.ok _root_.slhdsa.sets.sha2_192s.encoding.SPKI_PREFIX
 abbrev slhdsa.sets.sha2_192f.params.N := Result.ok _root_.slhdsa.sets.sha2_192f.params.N
 abbrev slhdsa.sets.sha2_192f.params.PARAMS := Result.ok _root_.slhdsa.sets.sha2_192f.params.PARAMS
-abbrev slhdsa.sets.sha2_192f.PKCS8_PREFIX := Result.ok _root_.slhdsa.sets.sha2_192f.PKCS8_PREFIX
-abbrev slhdsa.sets.sha2_192f.SPKI_PREFIX := Result.ok _root_.slhdsa.sets.sha2_192f.SPKI_PREFIX
+abbrev slhdsa.sets.sha2_192f.encoding.PKCS8_PREFIX := Result.ok _root_.slhdsa.sets.sha2_192f.encoding.PKCS8_PREFIX
+abbrev slhdsa.sets.sha2_192f.encoding.SPKI_PREFIX := Result.ok _root_.slhdsa.sets.sha2_192f.encoding.SPKI_PREFIX
 abbrev slhdsa.sets.sha2_256s.params.N := Result.ok _root_.slhdsa.sets.sha2_256s.params.N
 abbrev slhdsa.sets.sha2_256s.params.PARAMS := Result.ok _root_.slhdsa.sets.sha2_256s.params.PARAMS
-abbrev slhdsa.sets.sha2_256s.PKCS8_PREFIX := Result.ok _root_.slhdsa.sets.sha2_256s.PKCS8_PREFIX
-abbrev slhdsa.sets.sha2_256s.SPKI_PREFIX := Result.ok _root_.slhdsa.sets.sha2_256s.SPKI_PREFIX
+abbrev slhdsa.sets.sha2_256s.encoding.PKCS8_PREFIX := Result.ok _root_.slhdsa.sets.sha2_256s.encoding.PKCS8_PREFIX
+abbrev slhdsa.sets.sha2_256s.encoding.SPKI_PREFIX := Result.ok _root_.slhdsa.sets.sha2_256s.encoding.SPKI_PREFIX
 abbrev slhdsa.sets.sha2_256f.params.N := Result.ok _root_.slhdsa.sets.sha2_256f.params.N
 abbrev slhdsa.sets.sha2_256f.params.PARAMS := Result.ok _root_.slhdsa.sets.sha2_256f.params.PARAMS
-abbrev slhdsa.sets.sha2_256f.PKCS8_PREFIX := Result.ok _root_.slhdsa.sets.sha2_256f.PKCS8_PREFIX
-abbrev slhdsa.sets.sha2_256f.SPKI_PREFIX := Result.ok _root_.slhdsa.sets.sha2_256f.SPKI_PREFIX
+abbrev slhdsa.sets.sha2_256f.encoding.PKCS8_PREFIX := Result.ok _root_.slhdsa.sets.sha2_256f.encoding.PKCS8_PREFIX
+abbrev slhdsa.sets.sha2_256f.encoding.SPKI_PREFIX := Result.ok _root_.slhdsa.sets.sha2_256f.encoding.SPKI_PREFIX
 abbrev slhdsa.sets.shake_128s.params.N := Result.ok _root_.slhdsa.sets.shake_128s.params.N
 abbrev slhdsa.sets.shake_128s.params.PARAMS := Result.ok _root_.slhdsa.sets.shake_128s.params.PARAMS
-abbrev slhdsa.sets.shake_128s.PKCS8_PREFIX := Result.ok _root_.slhdsa.sets.shake_128s.PKCS8_PREFIX
-abbrev slhdsa.sets.shake_128s.SPKI_PREFIX := Result.ok _root_.slhdsa.sets.shake_128s.SPKI_PREFIX
+abbrev slhdsa.sets.shake_128s.encoding.PKCS8_PREFIX := Result.ok _root_.slhdsa.sets.shake_128s.encoding.PKCS8_PREFIX
+abbrev slhdsa.sets.shake_128s.encoding.SPKI_PREFIX := Result.ok _root_.slhdsa.sets.shake_128s.encoding.SPKI_PREFIX
 abbrev slhdsa.sets.shake_128f.params.N := Result.ok _root_.slhdsa.sets.shake_128f.params.N
 abbrev slhdsa.sets.shake_128f.params.PARAMS := Result.ok _root_.slhdsa.sets.shake_128f.params.PARAMS
-abbrev slhdsa.sets.shake_128f.PKCS8_PREFIX := Result.ok _root_.slhdsa.sets.shake_128f.PKCS8_PREFIX
-abbrev slhdsa.sets.shake_128f.SPKI_PREFIX := Result.ok _root_.slhdsa.sets.shake_128f.SPKI_PREFIX
+abbrev slhdsa.sets.shake_128f.encoding.PKCS8_PREFIX := Result.ok _root_.slhdsa.sets.shake_128f.encoding.PKCS8_PREFIX
+abbrev slhdsa.sets.shake_128f.encoding.SPKI_PREFIX := Result.ok _root_.slhdsa.sets.shake_128f.encoding.SPKI_PREFIX
 abbrev slhdsa.sets.shake_192s.params.N := Result.ok _root_.slhdsa.sets.shake_192s.params.N
 abbrev slhdsa.sets.shake_192s.params.PARAMS := Result.ok _root_.slhdsa.sets.shake_192s.params.PARAMS
-abbrev slhdsa.sets.shake_192s.PKCS8_PREFIX := Result.ok _root_.slhdsa.sets.shake_192s.PKCS8_PREFIX
-abbrev slhdsa.sets.shake_192s.SPKI_PREFIX := Result.ok _root_.slhdsa.sets.shake_192s.SPKI_PREFIX
+abbrev slhdsa.sets.shake_192s.encoding.PKCS8_PREFIX := Result.ok _root_.slhdsa.sets.shake_192s.encoding.PKCS8_PREFIX
+abbrev slhdsa.sets.shake_192s.encoding.SPKI_PREFIX := Result.ok _root_.slhdsa.sets.shake_192s.encoding.SPKI_PREFIX
 abbrev slhdsa.sets.shake_192f.params.N := Result.ok _root_.slhdsa.sets.shake_192f.params.N
 abbrev slhdsa.sets.shake_192f.params.PARAMS := Result.ok _root_.slhdsa.sets.shake_192f.params.PARAMS
-abbrev slhdsa.sets.shake_192f.PKCS8_PREFIX := Result.ok _root_.slhdsa.sets.shake_192f.PKCS8_PREFIX
-abbrev slhdsa.sets.shake_192f.SPKI_PREFIX := Result.ok _root_.slhdsa.sets.shake_192f.SPKI_PREFIX
+abbrev slhdsa.sets.shake_192f.encoding.PKCS8_PREFIX := Result.ok _root_.slhdsa.sets.shake_192f.encoding.PKCS8_PREFIX
+abbrev slhdsa.sets.shake_192f.encoding.SPKI_PREFIX := Result.ok _root_.slhdsa.sets.shake_192f.encoding.SPKI_PREFIX
 abbrev slhdsa.sets.shake_256s.params.N := Result.ok _root_.slhdsa.sets.shake_256s.params.N
 abbrev slhdsa.sets.shake_256s.params.PARAMS := Result.ok _root_.slhdsa.sets.shake_256s.params.PARAMS
-abbrev slhdsa.sets.shake_256s.PKCS8_PREFIX := Result.ok _root_.slhdsa.sets.shake_256s.PKCS8_PREFIX
-abbrev slhdsa.sets.shake_256s.SPKI_PREFIX := Result.ok _root_.slhdsa.sets.shake_256s.SPKI_PREFIX
+abbrev slhdsa.sets.shake_256s.encoding.PKCS8_PREFIX := Result.ok _root_.slhdsa.sets.shake_256s.encoding.PKCS8_PREFIX
+abbrev slhdsa.sets.shake_256s.encoding.SPKI_PREFIX := Result.ok _root_.slhdsa.sets.shake_256s.encoding.SPKI_PREFIX
 abbrev slhdsa.sets.shake_256f.params.N := Result.ok _root_.slhdsa.sets.shake_256f.params.N
 abbrev slhdsa.sets.shake_256f.params.PARAMS := Result.ok _root_.slhdsa.sets.shake_256f.params.PARAMS
-abbrev slhdsa.sets.shake_256f.PKCS8_PREFIX := Result.ok _root_.slhdsa.sets.shake_256f.PKCS8_PREFIX
-abbrev slhdsa.sets.shake_256f.SPKI_PREFIX := Result.ok _root_.slhdsa.sets.shake_256f.SPKI_PREFIX
+abbrev slhdsa.sets.shake_256f.encoding.PKCS8_PREFIX := Result.ok _root_.slhdsa.sets.shake_256f.encoding.PKCS8_PREFIX
+abbrev slhdsa.sets.shake_256f.encoding.SPKI_PREFIX := Result.ok _root_.slhdsa.sets.shake_256f.encoding.SPKI_PREFIX
+
+abbrev slhdsa.adapter.sign_into {N : Usize}
+    (_ : slhdsa.params.ValidSecurityParam (_root_.slhdsa.params.SecurityParam N)) :=
+  @_root_.slhdsa.adapter.sign_into N ⟨⟨⟩⟩
+abbrev slhdsa.adapter.sign_internal_into {N : Usize}
+    (_ : slhdsa.params.ValidSecurityParam (_root_.slhdsa.params.SecurityParam N)) :=
+  @_root_.slhdsa.adapter.sign_internal_into N ⟨⟨⟩⟩
+abbrev slhdsa.adapter.verify {N : Usize}
+    (_ : slhdsa.params.ValidSecurityParam (_root_.slhdsa.params.SecurityParam N)) :=
+  @_root_.slhdsa.adapter.verify N ⟨⟨⟩⟩
+abbrev slhdsa.adapter.verify_internal {N : Usize}
+    (_ : slhdsa.params.ValidSecurityParam (_root_.slhdsa.params.SecurityParam N)) :=
+  @_root_.slhdsa.adapter.verify_internal N ⟨⟨⟩⟩
+abbrev slhdsa.adapter.keygen_into {N : Usize}
+    (_ : slhdsa.params.ValidSecurityParam (_root_.slhdsa.params.SecurityParam N)) :=
+  @_root_.slhdsa.adapter.keygen_into N ⟨⟨⟩⟩
+abbrev slhdsa.adapter.keygen_seeds {N : Usize}
+    (_ : slhdsa.params.ValidSecurityParam (_root_.slhdsa.params.SecurityParam N)) :=
+  @_root_.slhdsa.adapter.keygen_seeds N ⟨⟨⟩⟩
+abbrev slhdsa.adapter.signing_key_from {N : Usize}
+    (_ : slhdsa.params.ValidSecurityParam (_root_.slhdsa.params.SecurityParam N)) :=
+  @_root_.slhdsa.adapter.signing_key_from N ⟨⟨⟩⟩
+abbrev slhdsa.adapter.signing_key_from_checked {N : Usize}
+    (_ : slhdsa.params.ValidSecurityParam (_root_.slhdsa.params.SecurityParam N)) :=
+  @_root_.slhdsa.adapter.signing_key_from_checked N ⟨⟨⟩⟩
+abbrev slhdsa.shake.adapter.sign_into {N : Usize}
+    (_ : slhdsa.params.ValidSecurityParam (_root_.slhdsa.params.SecurityParam N)) :=
+  @_root_.slhdsa.shake.adapter.sign_into N ⟨⟨⟩⟩
+abbrev slhdsa.shake.adapter.sign_internal_into {N : Usize}
+    (_ : slhdsa.params.ValidSecurityParam (_root_.slhdsa.params.SecurityParam N)) :=
+  @_root_.slhdsa.shake.adapter.sign_internal_into N ⟨⟨⟩⟩
+abbrev slhdsa.shake.adapter.verify {N : Usize}
+    (_ : slhdsa.params.ValidSecurityParam (_root_.slhdsa.params.SecurityParam N)) :=
+  @_root_.slhdsa.shake.adapter.verify N ⟨⟨⟩⟩
+abbrev slhdsa.shake.adapter.verify_internal {N : Usize}
+    (_ : slhdsa.params.ValidSecurityParam (_root_.slhdsa.params.SecurityParam N)) :=
+  @_root_.slhdsa.shake.adapter.verify_internal N ⟨⟨⟩⟩
+abbrev slhdsa.shake.adapter.keygen_into {N : Usize}
+    (_ : slhdsa.params.ValidSecurityParam (_root_.slhdsa.params.SecurityParam N)) :=
+  @_root_.slhdsa.shake.adapter.keygen_into N ⟨⟨⟩⟩
+abbrev slhdsa.shake.adapter.keygen_seeds {N : Usize}
+    (_ : slhdsa.params.ValidSecurityParam (_root_.slhdsa.params.SecurityParam N)) :=
+  @_root_.slhdsa.shake.adapter.keygen_seeds N ⟨⟨⟩⟩
+abbrev slhdsa.shake.adapter.signing_key_from_checked {N : Usize}
+    (_ : slhdsa.params.ValidSecurityParam (_root_.slhdsa.params.SecurityParam N)) :=
+  @_root_.slhdsa.shake.adapter.signing_key_from_checked N ⟨⟨⟩⟩
+
 end slh_dsa

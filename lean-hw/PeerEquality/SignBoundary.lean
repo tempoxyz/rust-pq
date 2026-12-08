@@ -30,7 +30,7 @@ theorem sha2_sign_layer (set : RcSlhSha2.StandardSet) (route : RcSlhSha2.Routing
     (suite : RcSlhSha2.params set = paramsS p)
     (hinv : (bytes sig.val,bytes root.val,tree.val,leaf.val) =
       liveSignPrefix ((Providers.sha2 set RcSlhSha2.nativeAlgorithms).xmss (paramsS p)) (paramsS p) m0 (bytes sk.val) (bytes seed.pk_seed.val) t0 l0 j.val) :
-    ht.ht_sign_loop.body p sk seed sig root tree leaf j ⦃ r =>
+    ht.ht_sign_with_loop.body (family.Sha2.Insts.SlhdsaFamilyXmssOpsSeedN N) p sk seed sig root tree leaf j ⦃ r =>
       match r with
       | .cont (sig1,root1,tree1,leaf1,j1) =>
         j1.val = j.val + 1 ∧ leaf1.val < 2 ^ p.hp.val ∧
@@ -48,7 +48,7 @@ theorem sha2_sign_layer (set : RcSlhSha2.StandardSet) (route : RcSlhSha2.Routing
   have hxsb := ht_xs_le p hp
   generalize hX : (2 * N.val + 3 + p.hp.val) * N.val = X at *
   have active : j < p.d := by scalar_tac
-  simp only [ht.ht_sign_loop.body, active, ite_true]
+  simp only [ht.ht_sign_with_loop.body, family.Sha2.Insts.SlhdsaFamilyXmssOpsSeedN, family.Sha2.Insts.SlhdsaFamilyXmssOpsSeedN.xmss_sign, family.Sha2.Insts.SlhdsaFamilyXmssOpsSeedN.xmss_pk_from_sig, active, ite_true]
   have hb1 : X * j.val ≤ 2432 * 22 := Nat.mul_le_mul hxsb (by omega)
   step
   step
@@ -63,17 +63,18 @@ theorem sha2_sign_layer (set : RcSlhSha2.StandardSet) (route : RcSlhSha2.Routing
   step as ⟨i, i_post, i_bv⟩
   have h2 : i.val = 2 ^ p.hp.val := ht_shl_val i p.hp hhp i_post
   have hpos : 0 < 2 ^ p.hp.val := by positivity
-  step as ⟨i1, i1_post⟩
+  step as ⟨ i1, i1_post ⟩
   step as ⟨i2, i2_post⟩
-  step as ⟨leaf1, leaf1_post⟩
-  step as ⟨tree1, tree1_post, tree1_bv⟩
-  step as ⟨j1, j1_post⟩
-  have h5 : leaf1.val = tree.val % 2 ^ p.hp.val := by
-    rw [leaf1_post]
-    exact ht_leaf_val tree i1 i2 p.hp hhp (by omega) i2_post
+  rw [core.convert.num.TryFromU32U64.try_from.eq_def,
+    tryFromUScalar_ok .U32 i2 (by simpa using ht_leaf_bound tree i1 i2 p.hp.val hhp (by omega) i2_post)]
+  simp only [bind_ok, result_expect_Ok]
+  step as ⟨ tree1, tree1_post, tree1_bv ⟩
+  step as ⟨ j1, j1_post ⟩
+  have h5 : (UScalar.cast UScalarTy.U32 i2).val = tree.val % 2 ^ p.hp.val :=
+    ht_leaf_val tree i1 i2 p.hp hhp (by omega) i2_post
   have ha : adrsS adrs = { Spec.Adrs.zero with layer := j.val, tree := tree.val } := by
     simp [adrsS, adrs_post, a1_post, a_post, Spec.Adrs.zero]
-  refine ⟨j1_post, ?_, ?_, ?_⟩
+  refine ⟨by scalar_tac, ?_, ?_, ?_⟩
   · rw [h5]; exact Nat.mod_lt _ hpos
   · simp only [sig1_len, vec_deref_length, hlen, s1_len, j1_post]; ring
   rw [j1_post, List.range_succ, List.foldl_append, ← hinv]
@@ -88,7 +89,7 @@ theorem shake_sign_layer (impl : PeerShake.Backend.Implementation) {N : Usize} (
     (hlen : sig.length = (2 * N.val + 3 + p.hp.val) * N.val * j.val)
     (hinv : (bytes sig.val,bytes root.val,tree.val,leaf.val) =
       liveSignPrefix ((Providers.nativeShake impl (Shake.params p)).xmss (Shake.params p)) (Shake.params p) m0 (bytes sk.val) (bytes seed.val) t0 l0 j.val) :
-    shake.ht.ht_sign_loop.body p sk seed sig root tree leaf j ⦃ r =>
+    ht.ht_sign_with_loop.body (family.Shake.Insts.SlhdsaFamilyXmssOpsArrayU8NN N) p sk seed sig root tree leaf j ⦃ r =>
       match r with
       | .cont (sig1,root1,tree1,leaf1,j1) =>
         j1.val = j.val + 1 ∧ leaf1.val < 2 ^ p.hp.val ∧
@@ -106,7 +107,7 @@ theorem shake_sign_layer (impl : PeerShake.Backend.Implementation) {N : Usize} (
   have hxsb := ht_xs_le p hp
   generalize hX : (2 * N.val + 3 + p.hp.val) * N.val = X at *
   have active : j < p.d := by scalar_tac
-  simp only [shake.ht.ht_sign_loop.body, active, ite_true]
+  simp only [ht.ht_sign_with_loop.body, family.Shake.Insts.SlhdsaFamilyXmssOpsArrayU8NN, family.Shake.Insts.SlhdsaFamilyXmssOpsArrayU8NN.xmss_sign, family.Shake.Insts.SlhdsaFamilyXmssOpsArrayU8NN.xmss_pk_from_sig, active, ite_true]
   have hb1 : X * j.val ≤ 2432 * 22 := Nat.mul_le_mul hxsb (by omega)
   step
   step
@@ -121,17 +122,18 @@ theorem shake_sign_layer (impl : PeerShake.Backend.Implementation) {N : Usize} (
   step as ⟨i, i_post, i_bv⟩
   have h2 : i.val = 2 ^ p.hp.val := ht_shl_val i p.hp hhp i_post
   have hpos : 0 < 2 ^ p.hp.val := by positivity
-  step as ⟨i1, i1_post⟩
+  step as ⟨ i1, i1_post ⟩
   step as ⟨i2, i2_post⟩
-  step as ⟨leaf1, leaf1_post⟩
-  step as ⟨tree1, tree1_post, tree1_bv⟩
-  step as ⟨j1, j1_post⟩
-  have h5 : leaf1.val = tree.val % 2 ^ p.hp.val := by
-    rw [leaf1_post]
-    exact ht_leaf_val tree i1 i2 p.hp hhp (by omega) i2_post
+  rw [core.convert.num.TryFromU32U64.try_from.eq_def,
+    tryFromUScalar_ok .U32 i2 (by simpa using ht_leaf_bound tree i1 i2 p.hp.val hhp (by omega) i2_post)]
+  simp only [bind_ok, result_expect_Ok]
+  step as ⟨ tree1, tree1_post, tree1_bv ⟩
+  step as ⟨ j1, j1_post ⟩
+  have h5 : (UScalar.cast UScalarTy.U32 i2).val = tree.val % 2 ^ p.hp.val :=
+    ht_leaf_val tree i1 i2 p.hp hhp (by omega) i2_post
   have ha : adrsS adrs = { Spec.Adrs.zero with layer := j.val, tree := tree.val } := by
     simp [adrsS, adrs_post, a1_post, a_post, Spec.Adrs.zero]
-  refine ⟨j1_post, ?_, ?_, ?_⟩
+  refine ⟨by scalar_tac, ?_, ?_, ?_⟩
   · rw [h5]; exact Nat.mod_lt _ hpos
   · simp only [sig1_len, vec_deref_length, hlen, s1_len, j1_post]; ring
   rw [j1_post, List.range_succ, List.foldl_append, ← hinv]

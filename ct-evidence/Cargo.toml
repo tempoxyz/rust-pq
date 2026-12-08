@@ -9,7 +9,7 @@ publish = false
 [workspace]
 
 [dependencies]
-slhdsa = { path = "../rust" }
+slhdsa = { path = "../rust", features = ["hazmat"] }
 rustc-demangle = "0.1"
 
 [features]

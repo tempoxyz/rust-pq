@@ -32,7 +32,7 @@ theorem batch_loop_spec (N : Usize) (ends : Slice U32) (iv : Hash) (off : Usize)
     (input : ∀ k < 16, ∀ j, base.val[k]! j = inputWord orig b k j)
     (hfixed : ∀ j, fixed j = (base.val[4]! j &&& 0xffff0000))
     (trace : Trace pre (fun j => schedule (Leaf.blockOf (lanes base j))) (laneState iv) 4) :
-    chains_loop0_loop1 N ends iv off b start stop orig orig saved base fixed (fun _ => 0xffff) pre
+    chains_loop0_loop0 N ends iv off b start stop orig orig saved base fixed (fun _ => 0xffff) pre
       ⦃ out => BatchResult N iv b out start stop ⦄ := by
   let p := laneModel N.val iv b start
   have pos k (set : orig.bv.getLsbD k = true) : 0 < ends.val[off.val+k]!.val := by

@@ -5,7 +5,7 @@ SETS = [('128s',16,'SHA2_128S',7856),('128f',16,'SHA2_128F',17088),('192s',24,'S
         ('192f',24,'SHA2_192F',35664),('256s',32,'SHA2_256S',29792),('256f',32,'SHA2_256F',49856)]
 only = sys.argv[1:] 
 def prefix_bytes(S, name):
-    m = re.search(r'def sets\.sha2_%s\.%s : Array Std\.U8 (\d+)#usize :=\s*Array\.make \d+#usize \[(.*?)\]' % (S,name), FUNS, re.S)
+    m = re.search(r'def sets\.sha2_%s\.encoding\.%s : Array Std\.U8 (\d+)#usize :=\s*Array\.make \d+#usize \[(.*?)\]' % (S,name), FUNS, re.S)
     L = int(m.group(1)); bs = [int(x.strip()[:-3]) for x in m.group(2).replace('\n',' ').split(',')]
     assert len(bs)==L
     return L, bs
@@ -101,11 +101,11 @@ theorem slh_verify_spec (m sig ctx : Slice U8) (pk : Array U8 {PK}#usize) (hm : 
 
 @[step]
 theorem keygen_spec (seeds : Array U8 {SEED}#usize) (sk : Array U8 {SK}#usize) (pk : Array U8 {PK}#usize) :
-    sets.sha2_{S}.keygen seeds sk pk ⦃ r =>
+    sets.sha2_{S}.api.keygen seeds sk pk ⦃ r =>
       (bytes r.1.val, bytes r.2.val) =
         Spec.slhKeygenInternal Spec.sha2_{S} (Spec.block Spec.sha2_{S} (bytes seeds.val) 0)
           (Spec.block Spec.sha2_{S} (bytes seeds.val) 1) (Spec.block Spec.sha2_{S} (bytes seeds.val) 2) ⦄ := by
-  unfold sets.sha2_{S}.keygen
+  unfold sets.sha2_{S}.api.keygen
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   let* ⟨ s1, back, s1_post, back_post ⟩ ← Array.to_slice_mut_spec
   let* ⟨ s2, back1, s2_post, back1_post ⟩ ← Array.to_slice_mut_spec
@@ -116,8 +116,8 @@ theorem keygen_spec (seeds : Array U8 {SEED}#usize) (sk : Array U8 {SK}#usize) (
 
 @[step]
 theorem public_key_spec (sk : Array U8 {SK}#usize) :
-    sets.sha2_{S}.public_key sk ⦃ r => bytes r.val = Spec.skPk Spec.sha2_{S} (bytes sk.val) ⦄ := by
-  unfold sets.sha2_{S}.public_key
+    sets.sha2_{S}.api.public_key sk ⦃ r => bytes r.val = Spec.skPk Spec.sha2_{S} (bytes sk.val) ⦄ := by
+  unfold sets.sha2_{S}.api.public_key
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   let* ⟨ s1, back, s1_post, back_post ⟩ ← Array.to_slice_mut_spec
   let* ⟨ s2, h1, h2 ⟩ ← api_public_key_spec _ pn s s1 (by simp [Slice.length, s_post])
@@ -127,10 +127,10 @@ theorem public_key_spec (sk : Array U8 {SK}#usize) :
 @[step]
 theorem sign_spec (m ctx : Slice U8) (sk : Array U8 {SK}#usize) (addrnd : Array U8 {N}#usize)
     (hm : Room m.length {SLP}) :
-    sets.sha2_{S}.sign m ctx sk addrnd ⦃ r =>
+    sets.sha2_{S}.api.sign m ctx sk addrnd ⦃ r =>
       r.map (fun v => bytes v.val) =
         Spec.slhSign Spec.sha2_{S} (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ⦄ := by
-  unfold sets.sha2_{S}.sign
+  unfold sets.sha2_{S}.api.sign
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   apply WP.spec_mono (api_sign_spec _ pn m ctx s addrnd (by simp [s_post]) (by rw [slack]; exact hm))
   intro r h1
@@ -138,11 +138,11 @@ theorem sign_spec (m ctx : Slice U8) (sk : Array U8 {SK}#usize) (addrnd : Array 
 
 @[step]
 theorem sign_deterministic_spec (m ctx : Slice U8) (sk : Array U8 {SK}#usize) (hm : Room m.length {SLP}) :
-    sets.sha2_{S}.sign_deterministic m ctx sk ⦃ r =>
+    sets.sha2_{S}.api.sign_deterministic m ctx sk ⦃ r =>
       r.map (fun v => bytes v.val) =
         Spec.slhSign Spec.sha2_{S} (bytes m.val) (bytes ctx.val) (bytes sk.val)
           (Spec.block Spec.sha2_{S} (bytes sk.val) 2) ⦄ := by
-  unfold sets.sha2_{S}.sign_deterministic
+  unfold sets.sha2_{S}.api.sign_deterministic
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   apply WP.spec_mono (api_sign_deterministic_spec _ pn m ctx s (by simp [s_post]) (by rw [slack]; exact hm))
   intro r h1
@@ -150,9 +150,9 @@ theorem sign_deterministic_spec (m ctx : Slice U8) (sk : Array U8 {SK}#usize) (h
 
 @[step]
 theorem verify_spec (m sig ctx : Slice U8) (pk : Array U8 {PK}#usize) (hm : Room m.length {SLP}) :
-    sets.sha2_{S}.verify m sig ctx pk ⦃ b =>
+    sets.sha2_{S}.api.verify m sig ctx pk ⦃ b =>
       b = Spec.slhVerify Spec.sha2_{S} (bytes m.val) (bytes sig.val) (bytes ctx.val) (bytes pk.val) ⦄ := by
-  unfold sets.sha2_{S}.verify
+  unfold sets.sha2_{S}.api.verify
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   apply WP.spec_mono (api_verify_spec _ pn m sig ctx s (by simp [s_post]) (by rw [slack]; exact hm))
   intro r h1
@@ -160,19 +160,19 @@ theorem verify_spec (m sig ctx : Slice U8) (pk : Array U8 {PK}#usize) (hm : Room
 
 /-! ### Encodings -/
 
-theorem pkcs8_prefix_val : sets.sha2_{S}.PKCS8_PREFIX.val =
+theorem pkcs8_prefix_val : sets.sha2_{S}.encoding.PKCS8_PREFIX.val =
     {PKCS8LIT} := by
-  simp [sets.sha2_{S}.PKCS8_PREFIX]
+  simp [sets.sha2_{S}.encoding.PKCS8_PREFIX]
 
-theorem spki_prefix_val : sets.sha2_{S}.SPKI_PREFIX.val =
+theorem spki_prefix_val : sets.sha2_{S}.encoding.SPKI_PREFIX.val =
     {SPKILIT} := by
-  simp [sets.sha2_{S}.SPKI_PREFIX]
+  simp [sets.sha2_{S}.encoding.SPKI_PREFIX]
 
 @[step]
 theorem secret_key_from_spec (b : Slice U8) :
-    sets.sha2_{S}.secret_key_from b ⦃ r =>
+    sets.sha2_{S}.encoding.secret_key_from b ⦃ r =>
       r.map (·.val) = if b.length = {SK} then some b.val else none ⦄ := by
-  unfold sets.sha2_{S}.secret_key_from
+  unfold sets.sha2_{S}.encoding.secret_key_from
   let* ⟨ s, back, s_post, back_post ⟩ ← Array.to_slice_mut_spec
   let* ⟨ bk, s1, h1, h2, h3 ⟩ ← enc_secret_key_from_spec
   have hs : s.length = {SK} := by simp [Slice.length, s_post]
@@ -187,9 +187,9 @@ theorem secret_key_from_spec (b : Slice U8) :
 
 @[step]
 theorem public_key_from_spec (b : Slice U8) :
-    sets.sha2_{S}.public_key_from b ⦃ r =>
+    sets.sha2_{S}.encoding.public_key_from b ⦃ r =>
       r.map (·.val) = if b.length = {PK} then some b.val else none ⦄ := by
-  unfold sets.sha2_{S}.public_key_from
+  unfold sets.sha2_{S}.encoding.public_key_from
   let* ⟨ s, back, s_post, back_post ⟩ ← Array.to_slice_mut_spec
   let* ⟨ bk, s1, h1, h2, h3 ⟩ ← enc_public_key_from_spec
   have hs : s.length = {PK} := by simp [Slice.length, s_post]
@@ -203,16 +203,16 @@ theorem public_key_from_spec (b : Slice U8) :
     simp [hb]
 
 theorem signature_len_ok_eq (b : Slice U8) :
-    sets.sha2_{S}.signature_len_ok b = ok (decide (b.length = {SIG})) := by
-  unfold sets.sha2_{S}.signature_len_ok
+    sets.sha2_{S}.encoding.signature_len_ok b = ok (decide (b.length = {SIG})) := by
+  unfold sets.sha2_{S}.encoding.signature_len_ok
   obtain ⟨r, h, hr⟩ := spec_imp_exists (enc_signature_len_ok_spec _ pn.valid b)
   rw [h, hr, hP]
   rfl
 
 @[step]
 theorem secret_keys_equal_spec (a b : Array U8 {SK}#usize) :
-    sets.sha2_{S}.secret_keys_equal a b ⦃ r => r = decide (a = b) ⦄ := by
-  unfold sets.sha2_{S}.secret_keys_equal
+    sets.sha2_{S}.encoding.secret_keys_equal a b ⦃ r => r = decide (a = b) ⦄ := by
+  unfold sets.sha2_{S}.encoding.secret_keys_equal
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   let* ⟨ s1, s1_post ⟩ ← Array.to_slice.step_spec
   let* ⟨ r, r_post ⟩ ← enc_secret_keys_equal_spec s s1 (by simp [s_post, s1_post])
@@ -224,8 +224,8 @@ theorem secret_keys_equal_spec (a b : Array U8 {SK}#usize) :
 
 @[step]
 theorem pkcs8_encode_spec (sk : Array U8 {SK}#usize) (out : Array U8 {PKCS8}#usize) :
-    sets.sha2_{S}.pkcs8_encode sk out ⦃ r => r.val = sets.sha2_{S}.PKCS8_PREFIX.val ++ sk.val ⦄ := by
-  unfold sets.sha2_{S}.pkcs8_encode
+    sets.sha2_{S}.encoding.pkcs8_encode sk out ⦃ r => r.val = sets.sha2_{S}.encoding.PKCS8_PREFIX.val ++ sk.val ⦄ := by
+  unfold sets.sha2_{S}.encoding.pkcs8_encode
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   let* ⟨ s1, s1_post ⟩ ← Array.to_slice.step_spec
   let* ⟨ s2, back, s2_post, back_post ⟩ ← Array.to_slice_mut_spec
@@ -235,11 +235,11 @@ theorem pkcs8_encode_spec (sk : Array U8 {SK}#usize) (out : Array U8 {PKCS8}#usi
 
 @[step]
 theorem pkcs8_decode_spec (der : Slice U8) (sk : Array U8 {SK}#usize) :
-    sets.sha2_{S}.pkcs8_decode der sk ⦃ r =>
-      (r.1 = true → der.val = sets.sha2_{S}.PKCS8_PREFIX.val ++ r.2.val) ∧
+    sets.sha2_{S}.encoding.pkcs8_decode der sk ⦃ r =>
+      (r.1 = true → der.val = sets.sha2_{S}.encoding.PKCS8_PREFIX.val ++ r.2.val) ∧
       (r.1 = false → r.2 = sk ∧
-        ∀ key : Array U8 {SK}#usize, der.val ≠ sets.sha2_{S}.PKCS8_PREFIX.val ++ key.val) ⦄ := by
-  unfold sets.sha2_{S}.pkcs8_decode
+        ∀ key : Array U8 {SK}#usize, der.val ≠ sets.sha2_{S}.encoding.PKCS8_PREFIX.val ++ key.val) ⦄ := by
+  unfold sets.sha2_{S}.encoding.pkcs8_decode
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   let* ⟨ s1, back, s1_post, back_post ⟩ ← Array.to_slice_mut_spec
   let* ⟨ bk, s2, h1, h2 ⟩ ← enc_der_decode_spec s der s1 (by simp [Slice.length, s_post, s1_post]; scalar_tac)
@@ -255,8 +255,8 @@ theorem pkcs8_decode_spec (der : Slice U8) (sk : Array U8 {SK}#usize) :
 
 @[step]
 theorem spki_encode_spec (pk : Array U8 {PK}#usize) :
-    sets.sha2_{S}.spki_encode pk ⦃ r => r.val = sets.sha2_{S}.SPKI_PREFIX.val ++ pk.val ⦄ := by
-  unfold sets.sha2_{S}.spki_encode
+    sets.sha2_{S}.encoding.spki_encode pk ⦃ r => r.val = sets.sha2_{S}.encoding.SPKI_PREFIX.val ++ pk.val ⦄ := by
+  unfold sets.sha2_{S}.encoding.spki_encode
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   let* ⟨ s1, s1_post ⟩ ← Array.to_slice.step_spec
   let* ⟨ s2, back, s2_post, back_post ⟩ ← Array.to_slice_mut_spec
@@ -266,10 +266,10 @@ theorem spki_encode_spec (pk : Array U8 {PK}#usize) :
 
 @[step]
 theorem spki_decode_spec (der : Slice U8) :
-    sets.sha2_{S}.spki_decode der ⦃ r =>
-      (∀ key, r = some key → der.val = sets.sha2_{S}.SPKI_PREFIX.val ++ key.val) ∧
-      (r = none → ∀ key : Array U8 {PK}#usize, der.val ≠ sets.sha2_{S}.SPKI_PREFIX.val ++ key.val) ⦄ := by
-  unfold sets.sha2_{S}.spki_decode
+    sets.sha2_{S}.encoding.spki_decode der ⦃ r =>
+      (∀ key, r = some key → der.val = sets.sha2_{S}.encoding.SPKI_PREFIX.val ++ key.val) ∧
+      (r = none → ∀ key : Array U8 {PK}#usize, der.val ≠ sets.sha2_{S}.encoding.SPKI_PREFIX.val ++ key.val) ⦄ := by
+  unfold sets.sha2_{S}.encoding.spki_decode
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   let* ⟨ s1, back, s1_post, back_post ⟩ ← Array.to_slice_mut_spec
   let* ⟨ bk, s2, h1, h2 ⟩ ← enc_der_decode_spec s der s1 (by simp [Slice.length, s_post, s1_post]; scalar_tac)

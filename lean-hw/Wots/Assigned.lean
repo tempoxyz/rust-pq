@@ -13,9 +13,15 @@ def loadAssigned (N : Usize) (indices starts : LaneArray) (counter src : Reg) (a
   let n ← _mm512_set1_epi32 (UScalar.hcast .I32 N)
   let offsets ← _mm512_mullo_epi32 idx n
   let limit ← N / 4#usize
-  let h ← recover_loop5_loop1 src ⟨0#usize,limit⟩ sig swap hash assigned offsets
+  let (s2, index_mut_back) ←
+    core.array.Array.index_mut (core.ops.index.IndexMutSlice
+      (core.slice.index.SliceIndexRangeToUsizeSlice Reg)) hash { «end» := limit }
+  let (iter, into_iter_back) ←
+    core.slice.MutSlice.Insts.CoreIterTraitsCollectIntoIteratorMutIterMut.into_iter s2
+  let (im, back) ← recover_loop4_loop1 src iter (fun im1 => im1) sig swap assigned offsets 0#usize
   let chainWord ← _mm512_slli_epi32 16#u32 idx
   let words ← Array.update w 4#usize chainWord
+  let h := index_mut_back (into_iter_back (back im))
   ok (idx,counters,h,words)
 
 private theorem stride (index : BitVec 32) (N : Usize) (hi : index.toNat < 67) (hn : N.val ≤ 32) :
@@ -58,12 +64,37 @@ theorem load_assigned_spec (N : Usize) (indices starts : LaneArray) (counter src
     unfold base
     rw [hidx,stride _ _ (by omega) (by omega),Nat.mul_comm (indices.val[j.val]!.bv.toNat)]
     exact ⟨rfl,by omega⟩
-  step with signature_words sig src _ assigned limit hash base (by omega) (by omega) safe as ⟨h,hh⟩
+  step as ⟨im_pair, hs2, hs2_len, him_back⟩
+  all_goals try (simp; omega; done)
+  rcases im_pair with ⟨s2, im_back⟩
+  dsimp only at hs2 hs2_len him_back
+  simp only [core.slice.MutSlice.Insts.CoreIterTraitsCollectIntoIteratorMutIterMut.into_iter, bind_ok]
+  step with signature_words sig src _ assigned s2 base (by omega) (by omega)
+    (fun j e => by obtain ⟨o, b⟩ := safe j e; exact ⟨o, by omega⟩) as ⟨im_sig, hbl, hbk⟩
+  rcases im_sig with ⟨im, back⟩
+  dsimp only at hbl hbk
   simp only [_mm512_slli_epi32,LeafRust.core.core_arch.x86.avx512f._mm512_slli_epi32,bind_ok]
   step as ⟨words,hw⟩
   refine ⟨hidx,fun j => ?_,?_,?_⟩
   · simp only [enabled,hds]; rfl
-  · simpa only [hl,base] using hh
+  · intro k hk j
+    have hres := him_back (back im).slice
+    have hlen_bi : (back im).slice.val.length = limit.val := by
+      simpa [Slice.length] using hbl.trans hs2_len
+    rw [hres]
+    by_cases hkl : k < N.val / 4
+    · have hk' : k < s2.length := by omega
+      have hset : (hash.val.setSlice! 0 (back im).slice.val)[k]! = (back im).slice.val[k]! := by
+        rw [List.getElem!_setSlice!_middle _ _ _ _ ⟨by omega, by omega, by simp; omega⟩]
+        simp
+      rw [hset, hbk k hk' j]
+      by_cases e : enabled assigned j = true
+      · simp only [hkl, e, and_self, ite_true]
+      · simp only [hkl, e, and_false, ite_false, hs2, List.slice, Nat.sub_zero, List.drop_zero,
+          List.getElem!_eq_getElem?_getD, List.getElem?_take_of_lt (by omega : k < limit.val),
+          Bool.false_eq_true, true_and]
+    · rw [List.getElem!_setSlice!_same _ _ _ _ (Or.inr (by omega))]
+      simp only [hkl, false_and, ite_false]
   · intro k hk j
     rw [hw,Array.set_val_eq,show (4#usize).val=4 by rfl]
     by_cases e : k=4

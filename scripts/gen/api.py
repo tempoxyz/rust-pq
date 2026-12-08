@@ -38,12 +38,12 @@ for a,b in [('slh.slh_verify_internal','sets.sha2_{S}.slh_verify_internal'),
             ('slh.slh_sign_internal ','sets.sha2_{S}.slh_sign_internal '),
             ('slh.slh_sign ','sets.sha2_{S}.slh_sign '),
             ('slh.slh_verify ','sets.sha2_{S}.slh_verify '),
-            ('api.sign_deterministic ','sets.sha2_{S}.sign_deterministic '),
-            ('api.public_key','sets.sha2_{S}.public_key'),
-            ('api.verify,','sets.sha2_{S}.verify,'),
-            ('api.verify ','sets.sha2_{S}.verify '),
-            ('api.keygen','sets.sha2_{S}.keygen'),
-            ('api.sign ','sets.sha2_{S}.sign ')]:
+            ('api.sign_deterministic ','sets.sha2_{S}.api.sign_deterministic '),
+            ('api.public_key','sets.sha2_{S}.api.public_key'),
+            ('api.verify,','sets.sha2_{S}.api.verify,'),
+            ('api.verify ','sets.sha2_{S}.api.verify '),
+            ('api.keygen','sets.sha2_{S}.api.keygen'),
+            ('api.sign ','sets.sha2_{S}.api.sign ')]:
     t = t.replace(a,b)
 # spec functions with parameter
 for f in ['slhSignInternal','slhSign','slhVerifyInternal','slhVerify',
@@ -97,8 +97,8 @@ theorem bytes_lengthN (x : Array U8 {N}#usize) : (bytes x.val).length = Spec.sha
   simp [Spec.sha2_{S}]
 
 theorem verify_eq (m sig ctx : Slice U8) (pk : Array U8 {PK}#usize) :
-    sets.sha2_{S}.verify m sig ctx pk = sets.sha2_{S}.slh_verify m sig ctx pk := by
-  unfold sets.sha2_{S}.verify sets.sha2_{S}.slh_verify api.verify; rfl
+    sets.sha2_{S}.api.verify m sig ctx pk = sets.sha2_{S}.slh_verify m sig ctx pk := by
+  unfold sets.sha2_{S}.api.verify sets.sha2_{S}.slh_verify api.verify; rfl
 
 theorem blockSeed_length (seeds : Array U8 {SEED}#usize) (i : Nat) (hi : i < 3) :
     (Spec.block Spec.sha2_{S} (bytes seeds.val) i).length = Spec.sha2_{S}.n := by

@@ -20,7 +20,7 @@ mutations = (
     ("swap-slot", "verify_batch_with", "results[idx].store", "results[items.len()-1-idx].store", 2, "wrong ordered verdicts"),
     ("lose-rejection", "verify_batch_all_with", "all_ok.store(false", "all_ok.store(true", 2, "wrong conjunction"),
     ("serial-any", "verify_batch_all_with", "items.iter().all", "items.iter().any", 1, "serial short-circuit"),
-    ("empty-false", "verify_batch_all_with", "return true;", "return false;", 1, "wrong conjunction"),
+    ("empty-true", "verify_batch_all_with", "return false;", "return true;", 1, "wrong conjunction"),
 )
 
 

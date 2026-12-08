@@ -68,13 +68,16 @@ def htBody {N : Std.Usize} (p : params.Params) (sigHt : Slice Std.U8) (seed : ha
     let adrs ← address.Adrs.with_tree a1 tree
     let s ← xmss.xmss_sign p node (zeroN N) leaf seed adrs
     let s1 := chunk sigHt acc.length s.length
-    let root1 ← ht.next_message p j leaf s1 node seed adrs
+    let root1 ← ht.next_message_with (family.Sha2.Insts.SlhdsaFamilyXmssOpsSeedN N) p j leaf s1 node seed adrs
     let s2 := alloc.vec.Vec.deref s
     let acc1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 acc s2
     let i ← 1#u64 <<< p.hp
     let i1 ← i - 1#u64
     let i2 ← lift (tree &&& i1)
-    let leaf1 ← lift (UScalar.cast .U32 i2)
+    let r ← core.convert.num.TryFromU32U64.try_from i2
+    let leaf1 ←
+      core.result.Result.expect core.num.error.DebugTryFromIntError r (toStr
+        "the leaf index is below 2^hp <= 2^9")
     let tree1 ← tree >>> p.hp
     let j1 ← j + 1#u32
     ok (cont (acc1, root1, tree1, leaf1, j1))
@@ -154,13 +157,14 @@ macro "inv " h:ident " => " x:ident hx:ident : tactic =>
 theorem ht_sign_loop_post {N : Usize} (p : slhdsa.params.Params) (sk : Std.Array U8 N)
     (seed : slhdsa.hash.Seed N) (sig : alloc.vec.Vec U8) (root : Std.Array U8 N) (tree : U64)
     (leaf j : U32) (b : alloc.vec.Vec U8) (t : Trace)
-    (h : (ht.ht_sign_loop p sk seed sig root tree leaf j).run = .ok (b, t)) :
+    (h : (ht.ht_sign_with_loop (family.Sha2.Insts.SlhdsaFamilyXmssOpsSeedN N) p sk seed sig root tree leaf j).run = .ok (b, t)) :
     ∃ rest, b.val = sig.val ++ rest := by
-  unfold ht.ht_sign_loop at h
+  unfold ht.ht_sign_with_loop at h
   refine loop_post (P := fun (x : alloc.vec.Vec U8 × Std.Array U8 N × U64 × U32 × U32)
     (b : alloc.vec.Vec U8) => ∃ rest, b.val = x.1.val ++ rest) ?_ _ b t h
   rintro ⟨sig, root, tree, leaf, j⟩ c t₁ h
-  unfold ht.ht_sign_loop.body at h
+  unfold ht.ht_sign_with_loop.body at h
+  dsimp only [family.Sha2.Insts.SlhdsaFamilyXmssOpsSeedN, family.Sha2.Insts.SlhdsaFamilyXmssOpsSeedN.xmss_sign, family.Sha2.Insts.SlhdsaFamilyXmssOpsSeedN.xmss_pk_from_sig] at h
   rw [Leak.cond_eq_ok] at h
   obtain ⟨t', -, h⟩ := h
   split at h
@@ -171,6 +175,8 @@ theorem ht_sign_loop_post {N : Usize} (p : slhdsa.params.Params) (sk : Std.Array
     inv h => sig1 hsig1
     inv h => i hi
     inv h => i1 hi1
+    inv h => r hr1
+    inv h => l hl1
     inv h => tree1 htree1
     inv h => j1 hj1
     obtain ⟨rfl, -⟩ := Leak.pure_eq_ok.mp h
@@ -203,14 +209,14 @@ theorem ht_sign_loop_sim {N : Usize} (p : slhdsa.params.Params) (hp : slhdsa.PN 
     (sk : Std.Array U8 N) (seed : slhdsa.hash.Seed N)
     (hseed : slhdsa.SeedOk seed) (final : alloc.vec.Vec U8) :
     ∀ sig root tree leaf j t,
-      (ht.ht_sign_loop p sk seed sig root tree leaf j).run = .ok (final, t) →
+      (ht.ht_sign_with_loop (family.Sha2.Insts.SlhdsaFamilyXmssOpsSeedN N) p sk seed sig root tree leaf j).run = .ok (final, t) →
       ∀ acc, acc.length = sig.length → leaf.val < 2 ^ p.hp.val →
       ∃ b', (Leak.loop (fun (q : alloc.vec.Vec U8 × Std.Array U8 N × U64 × U32 × U32) =>
           match q with
           | (acc, node, tree, leaf, j) => htBody p final.deref seed acc node tree leaf j)
           (acc, root, tree, leaf, j)).run = .ok (b', t) ∧ b'.length = final.length := by
   intro sig root tree leaf j t h acc hacc hl
-  unfold ht.ht_sign_loop at h
+  unfold ht.ht_sign_with_loop at h
   have := loop_sim (body' := fun (q : alloc.vec.Vec U8 × Std.Array U8 N × U64 × U32 × U32) =>
           match q with
           | (acc, node, tree, leaf, j) => htBody p final.deref seed acc node tree leaf j)
@@ -222,7 +228,8 @@ theorem ht_sign_loop_sim {N : Usize} (p : slhdsa.params.Params) (hp : slhdsa.PN 
   simp only [Prod.mk.injEq] at heq hlen hl
   obtain ⟨rfl, rfl, rfl, rfl⟩ := heq
   simp only at hb ⊢
-  unfold ht.ht_sign_loop.body at hb
+  unfold ht.ht_sign_with_loop.body at hb
+  dsimp only [family.Sha2.Insts.SlhdsaFamilyXmssOpsSeedN, family.Sha2.Insts.SlhdsaFamilyXmssOpsSeedN.xmss_sign, family.Sha2.Insts.SlhdsaFamilyXmssOpsSeedN.xmss_pk_from_sig] at hb
   unfold htBody
   rw [Leak.cond_eq_ok] at hb
   obtain ⟨t', rfl, hb⟩ := hb
@@ -235,12 +242,14 @@ theorem ht_sign_loop_sim {N : Usize} (p : slhdsa.params.Params) (hp : slhdsa.PN 
     inv hb => sig1 hsig1
     inv hb => i hi
     inv hb => i1 hi1
+    inv hb => r hr1
+    inv hb => l hl1
     inv hb => tree1 htree1
     inv hb => j1 hj1
     obtain ⟨rfl, rfl⟩ := Leak.pure_eq_ok.mp hb
     obtain ⟨t₂, hrest⟩ := hcont _ rfl
     obtain ⟨rest, hfinal⟩ := ht_sign_loop_post p sk seed _ _ _ _ _ _ _
-      (by unfold ht.ht_sign_loop; exact hrest)
+      (by unfold ht.ht_sign_with_loop; exact hrest)
     have hsig1v := (SignFacts.extend_run hsig1).1
     obtain ⟨s', hs', hss', -⟩ := SignFacts.sim_of_spec
       (Ct.Xmss.xmss_sign p root sk (zeroN N) leaf seed seed _) hs
@@ -255,15 +264,16 @@ theorem ht_sign_loop_sim {N : Usize} (p : slhdsa.params.Params) (hp : slhdsa.PN 
       simp [alloc.vec.Vec.deref, hfinal, hsig1v]
     obtain ⟨acc1, hacc1, hacc1v⟩ := SignFacts.extend_sim hsig1 hlen
       (show s.deref.length = s'.deref.length by simp [alloc.vec.Vec.deref, hss'])
-    refine ⟨.cont (acc1, root1, tree1, UScalar.cast UScalarTy.U32 (tree &&& i1), j1), ?_, ?_⟩
+    refine ⟨.cont (acc1, root1, tree1, l, j1), ?_, ?_⟩
     · rw [Leak.cond_eq_ok]
       refine ⟨_, rfl, ?_⟩
       rw [ite_eq_left_of_eq_true _ _ (eq_true hj)]
-      simp only [Leak.run_bind, hs', hch, hr, hacc1, hi, hi1, htree1, hj1, bind_ok, Leak.run_pure]
+      simp only [Leak.run_bind, hs', hch, hr, hacc1, hi, hi1, hr1, hl1, htree1, hj1, bind_ok,
+        Leak.run_pure, Leak.pure_bind]
     · refine ⟨?_, rfl, ?_⟩
       · simp [alloc.vec.Vec.length, hacc1v, hsig1v, hlen, alloc.vec.Vec.deref, hss']
-      · exact SignFacts.leaf_bound p (hp_le hp) tree i i1 (Leak.prim_eq_ok.mp hi).1
-          (Leak.prim_eq_ok.mp hi1).1
+      · exact SignFacts.leaf_bound' p (hp_le hp) tree i i1 r (Leak.prim_eq_ok.mp hi).1
+          (Leak.prim_eq_ok.mp hi1).1 (Leak.prim_eq_ok.mp hr1).1 l (Leak.prim_eq_ok.mp hl1).1
   · rename_i hj
     obtain ⟨rfl, rfl⟩ := Leak.pure_eq_ok.mp hb
     refine ⟨.done acc, ?_, ?_⟩
@@ -305,7 +315,7 @@ theorem sk_block_sim {N : Usize} (sk pk : Slice U8) (hlen : (skOf pk).length = s
     ∃ r', (util.block N (skOf pk) i).run = .ok (r', t) ∧
       r'.val = ((skOf pk).val.drop (i.val * N.val)).take N.val := by
   obtain ⟨r', t', h', hv⟩ := SignFacts.block_run_ok N (skOf pk) i (by rw [hlen]; exact hi)
-  obtain ⟨rfl, -⟩ := (Ct.Wots.block N sk (skOf pk) i hlen.symm) r t r' t' h h'
+  obtain ⟨rfl, -⟩ := (Ct.Util.block N sk (skOf pk) i hlen.symm) r t r' t' h h'
   exact ⟨r', h', hv⟩
 
 theorem digest_facts {N : Usize} (p : slhdsa.params.Params) (hp : slhdsa.PN p N)
@@ -339,7 +349,11 @@ theorem sign_internal {N : Usize} (p : slhdsa.params.Params) (hp : slhdsa.PN p N
     (sig : alloc.vec.Vec U8) (t : Trace)
     (h : (slh.slh_sign_internal p m sk addrnd).run = .ok (sig, t)) :
     (signInternal N p pk m sig.deref).run = .ok ((), t) := by
-  unfold slh.slh_sign_internal at h
+  unfold slh.slh_sign_internal slh.slh_sign_internal_with at h
+  dsimp only [family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN, family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN.ht_sign,
+    family.Sha2.Insts.SlhdsaFamilyFamilySeedN, family.Sha2.Insts.SlhdsaFamilyFamilySeedN.prf_msg,
+    family.Sha2.Insts.SlhdsaFamilyFamilySeedN.h_msg, family.Sha2.Insts.SlhdsaFamilyFamilySeedN.seed_ctx,
+    family.Sha2.Insts.SlhdsaFamilyFamilySeedN.fors_sign, family.Sha2.Insts.SlhdsaFamilyFamilySeedN.fors_pk_from_sig] at h
   simp only [address.Adrs.new, address.Adrs.with_tree, address.Adrs.with_type,
     address.Adrs.with_keypair, Leak.pure_bind] at h
   inv h => sk_seed h1
@@ -460,7 +474,8 @@ theorem slh_sign {N : Usize} (p : slhdsa.params.Params) (hp : slhdsa.PN p N)
     (hm : slhdsa.Room m.length (slhdsa.msgSlack N.val + 257)) (sig : alloc.vec.Vec U8) (t : Trace)
     (h : (slh.slh_sign p m ctx sk addrnd).run = .ok (some sig, t)) :
     (Sim.sign N p pk m ctx sig.deref).run = .ok ((), t) := by
-  unfold slh.slh_sign at h
+  unfold slh.slh_sign slh.slh_sign_with at h
+  dsimp only [family.Sha2.Insts.SlhdsaFamilySlhInternalOps, family.Sha2.Insts.SlhdsaFamilySlhInternalOps.slh_sign_internal] at h
   rw [Leak.cond_eq_ok] at h
   obtain ⟨t', rfl, h⟩ := h
   split at h
@@ -485,24 +500,27 @@ theorem slh_sign_long_ctx {N : Usize} (p : slhdsa.params.Params) (m ctx sk : Sli
     (addrnd : Std.Array U8 N) (hc : 255 < ctx.length) :
     (slh.slh_sign p m ctx sk addrnd).run = .ok (none, [.branch true]) := by
   have hc' : Slice.len ctx > 255#usize := len_gt.mpr hc
-  unfold slh.slh_sign
+  unfold slh.slh_sign slh.slh_sign_with
+  dsimp only [family.Sha2.Insts.SlhdsaFamilySlhInternalOps, family.Sha2.Insts.SlhdsaFamilySlhInternalOps.slh_sign_internal]
   rw [Leak.cond_eq_ok]
   exact ⟨[], by simp [hc'], by rw [ite_eq_left_of_eq_true _ _ (eq_true hc')]; rfl⟩
 
-theorem api_sign {N : Usize} (p : slhdsa.params.Params) (hp : slhdsa.PN p N)
+theorem api_sign {N : Usize} {vsp : slhdsa.params.ValidSecurityParam (slhdsa.params.SecurityParam N)}
+    (p : slhdsa.params.Params) (hp : slhdsa.PN p N)
     (m ctx sk : Slice U8) (hsk : sk.length = 4 * N.val) (addrnd : Std.Array U8 N) (pk : Slice U8)
     (hpk : pk.val = sk.val.drop (2 * N.val))
     (hm : slhdsa.Room m.length (slhdsa.msgSlack N.val + 257)) (sig : alloc.vec.Vec U8) (t : Trace)
-    (h : (api.sign p m ctx sk addrnd).run = .ok (some sig, t)) :
+    (h : (api.sign vsp p m ctx sk addrnd).run = .ok (some sig, t)) :
     (Sim.sign N p pk m ctx sig.deref).run = .ok ((), t) := by
   unfold api.sign at h
   exact slh_sign p hp m ctx sk hsk addrnd pk hpk hm sig t h
 
-theorem api_sign_deterministic {N : Usize} (p : slhdsa.params.Params) (hp : slhdsa.PN p N)
+theorem api_sign_deterministic {N : Usize} {vsp : slhdsa.params.ValidSecurityParam (slhdsa.params.SecurityParam N)}
+    (p : slhdsa.params.Params) (hp : slhdsa.PN p N)
     (m ctx sk : Slice U8) (hsk : sk.length = 4 * N.val) (pk : Slice U8)
     (hpk : pk.val = sk.val.drop (2 * N.val))
     (hm : slhdsa.Room m.length (slhdsa.msgSlack N.val + 257)) (sig : alloc.vec.Vec U8) (t : Trace)
-    (h : (api.sign_deterministic N p m ctx sk).run = .ok (some sig, t)) :
+    (h : (api.sign_deterministic vsp p m ctx sk).run = .ok (some sig, t)) :
     (Sim.signDeterministic N p pk m ctx sig.deref).run = .ok ((), t) := by
   unfold api.sign_deterministic at h
   inv h => ps hps
@@ -515,11 +533,12 @@ theorem api_sign_deterministic {N : Usize} (p : slhdsa.params.Params) (hp : slhd
 
 /-- The early exit of the two `api` signers: the trace is the simulator's (whatever signature
 it is given), which depends on nothing but the context length. -/
-theorem api_long_ctx {N : Usize} (p : slhdsa.params.Params) (hp : slhdsa.PN p N)
+theorem api_long_ctx {N : Usize} {vsp : slhdsa.params.ValidSecurityParam (slhdsa.params.SecurityParam N)}
+    (p : slhdsa.params.Params) (hp : slhdsa.PN p N)
     (m ctx sk : Slice U8) (hsk : sk.length = 4 * N.val) (addrnd : Std.Array U8 N) (pk : Slice U8)
     (hlen : (skOf pk).length = sk.length) (s : Slice U8) (hc : 255 < ctx.length) :
-    (∀ t, (api.sign p m ctx sk addrnd).run = .ok (none, t) ↔ t = [.branch true]) ∧
-    (∃ t, (api.sign_deterministic N p m ctx sk).run = .ok (none, t) ∧
+    (∀ t, (api.sign vsp p m ctx sk addrnd).run = .ok (none, t) ↔ t = [.branch true]) ∧
+    (∃ t, (api.sign_deterministic vsp p m ctx sk).run = .ok (none, t) ∧
       (Sim.signDeterministic N p pk m ctx s).run = .ok ((), t)) := by
   have h1 := slh_sign_long_ctx p m ctx sk addrnd hc
   have hc' : Slice.len ctx > 255#usize := len_gt.mpr hc

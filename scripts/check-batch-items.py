@@ -40,13 +40,15 @@ def check(pkg):
             (callback,) = (d for d in calls if d.startswith("def " + closure + ".call "))
             body = callback.split(":= do", 1)[1]
             callee = ("shake." if family == "shake" else "") + "api.verify"
-            if tokens(body) != tokens(expected.replace("Suite.verify family", callee)):
+            vsp = "paramsValidSecurityParamSecurityParamInst"
+            if tokens(body) != tokens(expected.replace("Suite.verify family (N := N) ⟨{}⟩", f"{callee} {vsp}")):
                 raise ValueError(f"incorrect key check or verifier arguments in {generic}")
             (caller,) = (d for d in calls if d.startswith("def " + generic + " "))
             worker = "batch_api.verify_batch_" + tag + "with"
-            if tokens(caller.split(":= do")[1]) != tokens(f"{worker} ({closure} N) items p"):
+            if tokens(caller.split(":= do")[1]) != tokens(f"{worker} ({closure} {vsp}) items p"):
                 raise ValueError(f"incorrect scheduler or closure in {generic}")
-            if not any(tokens("call := " + closure + ".call }") == tokens(d)[-len(tokens("call := " + closure + ".call }")):]
+            call_tail = tokens(f"call := {closure}.call {vsp} }}")
+            if not any(call_tail == tokens(d)[-len(call_tail):]
                        for d in calls if d.startswith("def " + closure + " ")):
                 raise ValueError(f"incorrect Fn.call instance in {generic}")
             for shape in shapes:
@@ -54,7 +56,8 @@ def check(pkg):
                 entry = "batch_api.verify_" + tag + set_name
                 (named,) = (d for d in calls if d.startswith("def " + entry + " "))
                 argument = f"sets.{set_name}.params.PARAMS"
-                if tokens(named.split(":= do")[1]) != tokens(f"{generic} {int(shape[:3])//8}#usize {argument} items"):
+                inst = f"params.SecurityParam{int(shape[:3])//8}.Insts.SlhdsaParamsValidSecurityParam"
+                if tokens(named.split(":= do")[1]) != tokens(f"{generic} {inst} {argument} items"):
                     raise ValueError(f"incorrect width or parameter at {entry}")
                 if not any(d == f"def {argument} : params.Params := params.SHA2_{shape.upper()}" for d in calls):
                     raise ValueError(f"incorrect parameter value at {entry}")

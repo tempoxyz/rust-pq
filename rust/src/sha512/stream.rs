@@ -42,7 +42,7 @@ fn round(v: [u64; 8], wk: u64) -> [u64; 8] {
 }
 
 cpufeatures::new!(dedicated, "sha");
-pub(super) fn prefix<'a>(state: &mut [u64; 8], blocks: &'a [[u8; 128]]) -> &'a [[u8; 128]] {
+pub(crate) fn prefix<'a>(state: &mut [u64; 8], blocks: &'a [[u8; 128]]) -> &'a [[u8; 128]] {
     if FORCE_SOFT || blocks.len() < 8 || !available::get() {
         return blocks;
     }
@@ -134,7 +134,7 @@ cpufeatures::new!(hardware_backend, "avx2");
 #[allow(unexpected_cfgs)]
 const FORCE_SOFT: bool = cfg!(any(sha2_backend = "soft", sha2_512_backend = "soft"));
 
-pub(super) fn remainder(state: &mut [u64; 8], blocks: &[[u8; 128]]) {
+pub(crate) fn remainder(state: &mut [u64; 8], blocks: &[[u8; 128]]) {
     if FORCE_SOFT {
         scalar(state, blocks);
     } else if has_bmi2::get() && !dedicated::get() {

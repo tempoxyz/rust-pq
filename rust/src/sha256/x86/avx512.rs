@@ -2,30 +2,37 @@
 //! steps. Only the counter and the truncated digest change between steps.
 use core::arch::x86_64::*;
 
-// Called only by AVX-512F kernels. Forced inlining keeps each schedule slot constant.
-#[inline(always)]
-unsafe fn compression_step<const I: usize>(state: &mut [__m512i; 8], w: &mut [__m512i; 16]) {
-    unsafe {
-        if I >= 16 {
-            let x = w[(I + 1) % 16];
-            let y = w[(I + 14) % 16];
-            let s0 = _mm512_ternarylogic_epi32::<0x96>(
-                _mm512_ror_epi32::<7>(x),
-                _mm512_ror_epi32::<18>(x),
-                _mm512_srli_epi32::<3>(x),
-            );
-            let s1 = _mm512_ternarylogic_epi32::<0x96>(
-                _mm512_ror_epi32::<17>(y),
-                _mm512_ror_epi32::<19>(y),
-                _mm512_srli_epi32::<10>(y),
-            );
-            w[I % 16] = _mm512_add_epi32(
-                _mm512_add_epi32(w[I % 16], w[(I + 9) % 16]),
-                _mm512_add_epi32(s0, s1),
-            );
-        }
-        *state = round(*state, w[I % 16], super::super::K[I]);
+#[inline]
+#[target_feature(enable = "avx512f")]
+fn load_i32x16(w: [i32; 16]) -> __m512i {
+    _mm512_setr_epi32(
+        w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8], w[9], w[10], w[11], w[12], w[13],
+        w[14], w[15],
+    )
+}
+
+#[inline]
+#[target_feature(enable = "avx512f")]
+fn compression_step<const I: usize>(state: &mut [__m512i; 8], w: &mut [__m512i; 16]) {
+    if I >= 16 {
+        let x = w[(I + 1) % 16];
+        let y = w[(I + 14) % 16];
+        let s0 = _mm512_ternarylogic_epi32::<0x96>(
+            _mm512_ror_epi32::<7>(x),
+            _mm512_ror_epi32::<18>(x),
+            _mm512_srli_epi32::<3>(x),
+        );
+        let s1 = _mm512_ternarylogic_epi32::<0x96>(
+            _mm512_ror_epi32::<17>(y),
+            _mm512_ror_epi32::<19>(y),
+            _mm512_srli_epi32::<10>(y),
+        );
+        w[I % 16] = _mm512_add_epi32(
+            _mm512_add_epi32(w[I % 16], w[(I + 9) % 16]),
+            _mm512_add_epi32(s0, s1),
+        );
     }
+    *state = round(*state, w[I % 16], super::super::K[I]);
 }
 
 // Expand within the chain loop so the compiler can specialize digest truncation.
@@ -39,8 +46,7 @@ macro_rules! compression {
         macro_rules! step {
             ($i:expr) => {{
                 const I: usize = $i;
-                // SAFETY: all expansion sites run under AVX-512F.
-                unsafe { compression_step::<I>(&mut state, &mut w) };
+                compression_step::<I>(&mut state, &mut w);
             }};
         }
         macro_rules! four {
@@ -109,12 +115,14 @@ pub(super) fn chains<const N: usize>(
             continue;
         }
         let mask = (u16::MAX >> (16 - batch.len())) as __mmask16;
-        let ptr = batch.as_ptr().cast::<u8>();
-        // SAFETY: each enabled lane addresses a distinct 64-byte block. For
-        // the counters the caller checked that both slices cover all blocks.
-        let mut counter =
-            unsafe { _mm512_maskz_loadu_epi32(mask, start.as_ptr().add(offset).cast()) };
-        let ends = unsafe { _mm512_maskz_loadu_epi32(mask, end.as_ptr().add(offset).cast()) };
+        let mut start_arr = [0i32; 16];
+        let mut end_arr = [0i32; 16];
+        for lane in 0..len {
+            start_arr[lane] = start[offset + lane] as i32;
+            end_arr[lane] = end[offset + lane] as i32;
+        }
+        let mut counter = load_i32x16(start_arr);
+        let ends = load_i32x16(end_arr);
         let mut active = _mm512_cmplt_epu32_mask(counter, ends) & mask;
         if active == 0 {
             continue;
@@ -122,7 +130,9 @@ pub(super) fn chains<const N: usize>(
         // Each active lane contributes exactly its final digest to the output.
         let original = active;
         let mut saved = [_mm512_setzero_si512(); 8];
+        let ptr = batch.as_ptr().cast::<u8>();
         let mut words: [__m512i; 16] = core::array::from_fn(|i| {
+            // SAFETY: each enabled lane in `active` addresses a distinct 64-byte block in `batch`.
             let v = unsafe {
                 _mm512_mask_i32gather_epi32::<4>(
                     _mm512_setzero_si512(),
@@ -246,8 +256,11 @@ fn write_finished<const N: usize>(
         let mut lanes = mask;
         while lanes != 0 {
             let lane = lanes.trailing_zeros() as usize;
-            batch[lane][22 + offset..22 + offset + width]
-                .copy_from_slice(&rows[lane % 4][lane / 4][..width]);
+            let [lo, hi] = rows[lane % 4][lane / 4];
+            batch[lane][22 + offset..22 + offset + 8].copy_from_slice(&lo.to_ne_bytes());
+            if width == 16 {
+                batch[lane][22 + offset + 8..22 + offset + 16].copy_from_slice(&hi.to_ne_bytes());
+            }
             lanes &= lanes - 1;
         }
     }
@@ -399,9 +412,9 @@ pub(super) fn fors_parents<const N: usize>(
         w[4] = _mm512_or_si512(w[4], _mm512_srli_epi32::<16>(indices));
         let mut high = _mm512_slli_epi32::<16>(indices);
         for k in 0..8 {
-            // SAFETY: the input contains two 16-byte nodes per active lane.
-            let ptr = unsafe { values.as_ptr().cast::<u8>().add(32 * j + 4 * k) };
+            // SAFETY: `values` holds at least `2 * count` 16-byte nodes, so each active lane reads in bounds.
             let input = unsafe {
+                let ptr = values.as_ptr().cast::<u8>().add(32 * j + 4 * k);
                 _mm512_mask_i32gather_epi32::<4>(_mm512_setzero_si512(), mask, children, ptr.cast())
             };
             let word = _mm512_shuffle_epi8(input, swap);
@@ -428,6 +441,7 @@ pub(super) fn key_digests<const N: usize, const L: usize>(
         0x0c0d0e0f, 0x08090a0b, 0x04050607, 0x00010203,
     ));
     for off in (0..L).step_by(64) {
+        // SAFETY: `mask` enables only lanes `0..inputs.len()` and `off + 4 * i + 4 <= L`.
         let words = core::array::from_fn(|i| unsafe {
             _mm512_shuffle_epi8(
                 _mm512_mask_i32gather_epi32::<4>(
@@ -590,8 +604,7 @@ pub(super) fn recover<const N: usize>(
     ));
     let mut indices = [0i32; 16];
     let mut starts = [0i32; 16];
-    let mut idx = _mm512_setzero_si512();
-    let mut counter = idx;
+    let mut counter = _mm512_setzero_si512();
     let mut active = 0u16;
     let mut next = 0;
     let mut hash = [_mm512_setzero_si512(); 8];
@@ -608,15 +621,12 @@ pub(super) fn recover<const N: usize>(
             assigned |= 1 << lane;
         }
         if assigned != 0 {
-            // Both arrays contain exactly 16 initialized 32-bit lanes.
-            idx = unsafe { _mm512_loadu_si512(indices.as_ptr().cast()) };
-            counter = _mm512_mask_mov_epi32(counter, assigned, unsafe {
-                _mm512_loadu_si512(starts.as_ptr().cast())
-            });
+            let idx = load_i32x16(indices);
+            counter = _mm512_mask_mov_epi32(counter, assigned, load_i32x16(starts));
             let off = _mm512_mullo_epi32(idx, _mm512_set1_epi32(N as i32));
             let mut off_j = 0usize;
             for slot in &mut hash[..N / 4] {
-                // Only newly assigned lanes read a signature element.
+                // SAFETY: only newly assigned lanes read within `sig[..len * N]`.
                 let input = unsafe {
                     _mm512_mask_i32gather_epi32::<1>(
                         _mm512_setzero_si512(),
@@ -661,6 +671,7 @@ pub(super) fn recover<const N: usize>(
     }
 }
 
+#[inline]
 #[target_feature(enable = "avx512f,avx512bw")]
 fn write_words<const N: usize>(state: &[__m512i; 8], out: &mut [[u8; N]]) {
     let swap = _mm512_broadcast_i32x4(_mm_set_epi32(
@@ -672,14 +683,18 @@ fn write_words<const N: usize>(state: &[__m512i; 8], out: &mut [[u8; N]]) {
         let rows = transpose_rows(a, b, c, d);
         let width = (N - offset).min(16);
         for (j, row) in out.iter_mut().enumerate() {
-            row[offset..offset + width].copy_from_slice(&rows[j % 4][j / 4][..width]);
+            let [lo, hi] = rows[j % 4][j / 4];
+            row[offset..offset + 8].copy_from_slice(&lo.to_ne_bytes());
+            if width == 16 {
+                row[offset + 8..offset + 16].copy_from_slice(&hi.to_ne_bytes());
+            }
         }
     }
 }
 
 #[inline]
 #[target_feature(enable = "avx512f,avx512bw")]
-fn transpose_rows(a: __m512i, b: __m512i, c: __m512i, d: __m512i) -> [[[u8; 16]; 4]; 4] {
+fn transpose_rows(a: __m512i, b: __m512i, c: __m512i, d: __m512i) -> [[[u64; 2]; 4]; 4] {
     let ab0 = _mm512_unpacklo_epi32(a, b);
     let ab1 = _mm512_unpackhi_epi32(a, b);
     let cd0 = _mm512_unpacklo_epi32(c, d);
@@ -690,8 +705,32 @@ fn transpose_rows(a: __m512i, b: __m512i, c: __m512i, d: __m512i) -> [[[u8; 16];
         _mm512_unpacklo_epi64(ab1, cd1),
         _mm512_unpackhi_epi64(ab1, cd1),
     ];
-    // Each group holds four 16-byte rows. The first group holds lanes
-    // 0, 4, 8 and 12, the second lanes 1, 5, 9 and 13, and so on.
-    // SAFETY: both layouts contain the same 256 bytes with no padding.
-    unsafe { core::mem::transmute(groups) }
+    // Each group holds four 16-byte rows as [lo_u64, hi_u64]. The first group
+    // holds lanes 0, 4, 8 and 12, the second lanes 1, 5, 9 and 13, and so on.
+    macro_rules! lane2 {
+        ($q:expr) => {{
+            let q = $q;
+            [
+                _mm_extract_epi64::<0>(q) as u64,
+                _mm_extract_epi64::<1>(q) as u64,
+            ]
+        }};
+    }
+    macro_rules! group4 {
+        ($v:expr) => {{
+            let v = $v;
+            [
+                lane2!(_mm512_extracti32x4_epi32::<0>(v)),
+                lane2!(_mm512_extracti32x4_epi32::<1>(v)),
+                lane2!(_mm512_extracti32x4_epi32::<2>(v)),
+                lane2!(_mm512_extracti32x4_epi32::<3>(v)),
+            ]
+        }};
+    }
+    [
+        group4!(groups[0]),
+        group4!(groups[1]),
+        group4!(groups[2]),
+        group4!(groups[3]),
+    ]
 }

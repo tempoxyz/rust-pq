@@ -76,8 +76,20 @@ fn schedule_word(w: &mut [core::arch::x86_64::__m512i; 16], i: usize) -> [u64; 8
         );
     }
     let wk = _mm512_add_epi64(w[i % 16], _mm512_set1_epi64(super::K[i] as i64));
-    // SAFETY: the row and the vector have identical size and x86 lane order.
-    unsafe { core::mem::transmute(wk) }
+    let q0 = _mm512_extracti32x4_epi32::<0>(wk);
+    let q1 = _mm512_extracti32x4_epi32::<1>(wk);
+    let q2 = _mm512_extracti32x4_epi32::<2>(wk);
+    let q3 = _mm512_extracti32x4_epi32::<3>(wk);
+    [
+        _mm_extract_epi64::<0>(q0) as u64,
+        _mm_extract_epi64::<1>(q0) as u64,
+        _mm_extract_epi64::<0>(q1) as u64,
+        _mm_extract_epi64::<1>(q1) as u64,
+        _mm_extract_epi64::<0>(q2) as u64,
+        _mm_extract_epi64::<1>(q2) as u64,
+        _mm_extract_epi64::<0>(q3) as u64,
+        _mm_extract_epi64::<1>(q3) as u64,
+    ]
 }
 
 #[inline]
@@ -99,17 +111,21 @@ fn schedule_table(mut w: [core::arch::x86_64::__m512i; 16]) -> [[u64; 8]; 80] {
 #[target_feature(enable = "avx512f,avx512bw,bmi2")]
 fn prescheduled(state: &mut [u64; 8], groups: &[[[u8; 128]; 8]]) {
     use core::arch::x86_64::*;
-    let offsets = _mm256_set_epi32(112, 96, 80, 64, 48, 32, 16, 0);
-    let swap = _mm512_broadcast_i32x4(_mm_set_epi32(
-        0x08090a0b, 0x0c0d0e0f, 0x00010203, 0x04050607,
-    ));
     for blocks in groups {
-        // Each gather reads the same word from every complete block in this group.
-        let w: [__m512i; 16] = core::array::from_fn(|i| unsafe {
-            let ptr = blocks.as_ptr().cast::<u8>();
-            _mm512_shuffle_epi8(
-                _mm512_i32gather_epi64::<8>(offsets, ptr.add(i * 8).cast()),
-                swap,
+        let w: [__m512i; 16] = core::array::from_fn(|i| {
+            let word = |lane: usize| {
+                let b = &blocks[lane][8 * i..8 * i + 8];
+                u64::from_be_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]) as i64
+            };
+            _mm512_setr_epi64(
+                word(0),
+                word(1),
+                word(2),
+                word(3),
+                word(4),
+                word(5),
+                word(6),
+                word(7),
             )
         });
         let ordered = schedule_table(w);

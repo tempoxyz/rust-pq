@@ -275,8 +275,8 @@ pub(crate) mod hw {
     macro_rules! kernel {
         ($($item:item)*) => {
             $(
-                #[cfg_attr(target_feature = "sha2", inline(always))]
-                #[cfg_attr(not(target_feature = "sha2"), inline, target_feature(enable = "neon,sha2"))]
+                #[inline]
+                #[target_feature(enable = "neon,sha2")]
                 $item
             )*
         };
@@ -286,7 +286,6 @@ pub(crate) mod hw {
     /// else. This is the only code Aeneas does not translate; the proofs take
     /// the meaning of these functions from the definitions in
     /// `lean-hw/Slhdsa/FunsExternal.lean`.
-    #[allow(unused_unsafe)]
     pub(crate) mod arm {
         use core::arch::aarch64::*;
 
@@ -311,102 +310,103 @@ pub(crate) mod hw {
             }
         }
 
-        // SAFETY, for every function below: the caller has established that
-        // the CPU has `neon` and `sha2` (see `kernel!`). The functions that
-        // touch memory check their bounds first, and NEON loads and stores
-        // have no alignment requirement.
         kernel! {
             /// `[0, 0, 0, 0]`.
             pub fn zero() -> V {
-                unsafe { vdupq_n_u32(0) }
+                vdupq_n_u32(0)
             }
 
             /// `[a, b, 0, 0]`.
             pub fn pair(a: u32, b: u32) -> V {
-                unsafe { vsetq_lane_u32(b, vsetq_lane_u32(a, vdupq_n_u32(0), 0), 1) }
+                vsetq_lane_u32::<1>(b, vsetq_lane_u32::<0>(a, vdupq_n_u32(0)))
             }
 
             /// The words `w[at..at + 4]`.
             pub fn load_words(w: &[u32], at: usize) -> V {
-                assert!(w.len() >= 4 && at <= w.len() - 4);
-                unsafe { vld1q_u32(w.as_ptr().add(at)) }
+                let s = &w[at..at + 4];
+                let v = vsetq_lane_u32::<1>(s[1], vsetq_lane_u32::<0>(s[0], vdupq_n_u32(0)));
+                vsetq_lane_u32::<3>(s[3], vsetq_lane_u32::<2>(s[2], v))
             }
 
             /// The words of `a` followed by the words of `e`.
             pub fn store_words(a: V, e: V) -> [u32; 8] {
-                let mut out = [0u32; 8];
-                unsafe {
-                    vst1q_u32(out.as_mut_ptr(), a);
-                    vst1q_u32(out.as_mut_ptr().add(4), e);
-                }
-                out
+                [
+                    vgetq_lane_u32::<0>(a), vgetq_lane_u32::<1>(a),
+                    vgetq_lane_u32::<2>(a), vgetq_lane_u32::<3>(a),
+                    vgetq_lane_u32::<0>(e), vgetq_lane_u32::<1>(e),
+                    vgetq_lane_u32::<2>(e), vgetq_lane_u32::<3>(e),
+                ]
             }
 
             /// The bytes `b[at..at + 16]` as four big-endian words.
             pub fn load_be(b: &[u8], at: usize) -> V {
-                assert!(b.len() >= 16 && at <= b.len() - 16);
-                unsafe { vreinterpretq_u32_u8(vrev32q_u8(vld1q_u8(b.as_ptr().add(at)))) }
+                let s = &b[at..at + 16];
+                let lo = u64::from_ne_bytes([s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7]]);
+                let hi = u64::from_ne_bytes([s[8], s[9], s[10], s[11], s[12], s[13], s[14], s[15]]);
+                vreinterpretq_u32_u8(vrev32q_u8(vreinterpretq_u8_u64(vsetq_lane_u64::<1>(hi, vsetq_lane_u64::<0>(lo, vdupq_n_u64(0))))))
             }
 
             /// Four words as sixteen big-endian bytes into `b[at..at + 16]`.
             pub fn store_be(b: &mut [u8], at: usize, v: V) {
-                assert!(b.len() >= 16 && at <= b.len() - 16);
-                unsafe { vst1q_u8(b.as_mut_ptr().add(at), vrev32q_u8(vreinterpretq_u8_u32(v))) }
+                let u = vreinterpretq_u64_u8(vrev32q_u8(vreinterpretq_u8_u32(v)));
+                let dst = &mut b[at..at + 16];
+                dst[..8].copy_from_slice(&vgetq_lane_u64::<0>(u).to_ne_bytes());
+                dst[8..16].copy_from_slice(&vgetq_lane_u64::<1>(u).to_ne_bytes());
             }
 
             /// Word-wise sum modulo 2^32.
             pub fn add(a: V, b: V) -> V {
-                unsafe { vaddq_u32(a, b) }
+                vaddq_u32(a, b)
             }
 
             /// Bitwise or.
             pub fn or(a: V, b: V) -> V {
-                unsafe { vorrq_u32(a, b) }
+                vorrq_u32(a, b)
             }
 
             /// Bitwise and.
             pub fn and(a: V, b: V) -> V {
-                unsafe { vandq_u32(a, b) }
+                vandq_u32(a, b)
             }
 
             /// Every word shifted right by 16 bits.
             pub fn shr16(a: V) -> V {
-                unsafe { vshrq_n_u32(a, 16) }
+                vshrq_n_u32::<16>(a)
             }
 
             /// Every word shifted left by 16 bits.
             pub fn shl16(a: V) -> V {
-                unsafe { vshlq_n_u32(a, 16) }
+                vshlq_n_u32::<16>(a)
             }
 
             /// `[a[2], a[3], b[0], b[1]]`.
             pub fn ext2(a: V, b: V) -> V {
-                unsafe { vextq_u32(a, b, 2) }
+                vextq_u32::<2>(a, b)
             }
 
             /// `[a[3], b[0], b[1], b[2]]`.
             pub fn ext3(a: V, b: V) -> V {
-                unsafe { vextq_u32(a, b, 3) }
+                vextq_u32::<3>(a, b)
             }
 
             /// `SHA256H`: the first four working variables after four rounds.
             pub fn sha256h(abcd: V, efgh: V, wk: V) -> V {
-                unsafe { vsha256hq_u32(abcd, efgh, wk) }
+                vsha256hq_u32(abcd, efgh, wk)
             }
 
             /// `SHA256H2`: the last four working variables after four rounds.
             pub fn sha256h2(efgh: V, abcd: V, wk: V) -> V {
-                unsafe { vsha256h2q_u32(efgh, abcd, wk) }
+                vsha256h2q_u32(efgh, abcd, wk)
             }
 
             /// `SHA256SU0`: the first half of four new schedule words.
             pub fn sha256su0(w0_3: V, w4_7: V) -> V {
-                unsafe { vsha256su0q_u32(w0_3, w4_7) }
+                vsha256su0q_u32(w0_3, w4_7)
             }
 
             /// `SHA256SU1`: the second half of four new schedule words.
             pub fn sha256su1(tw0_3: V, w8_11: V, w12_15: V) -> V {
-                unsafe { vsha256su1q_u32(tw0_3, w8_11, w12_15) }
+                vsha256su1q_u32(tw0_3, w8_11, w12_15)
             }
         }
     }
@@ -803,7 +803,7 @@ pub(crate) mod hw {
     /// the lanes are staggered: lane `l` runs `15·l/L` steps behind lane 0,
     /// and no two lanes are between hashes at the same time.
     #[inline]
-    #[cfg_attr(not(target_feature = "sha2"), target_feature(enable = "neon,sha2"))]
+    #[target_feature(enable = "neon,sha2")]
     fn run<const N: usize, const L: usize>(state: &[u32; 8], slots: &mut [Slot; 4], steps: u32) {
         let abcd0 = arm::load_words(state, 0);
         let efgh0 = arm::load_words(state, 4);
@@ -892,24 +892,24 @@ pub(crate) mod hw {
         }
 
         use crate::sha512::hw::arm as a5;
-        fn v2(w: [u64; 2]) -> a5::V {
-            unsafe { core::mem::transmute(w) }
-        }
-        fn w2(v: a5::V) -> [u64; 2] {
-            unsafe { core::mem::transmute(v) }
-        }
+        use core::arch::aarch64::{vdupq_n_u32, vdupq_n_u64, vgetq_lane_u32, vgetq_lane_u64, vsetq_lane_u32, vsetq_lane_u64};
+        #[target_feature(enable = "neon")]
+        fn v2(w: [u64; 2]) -> a5::V { vsetq_lane_u64::<1>(w[1], vdupq_n_u64(w[0])) }
+        #[target_feature(enable = "neon")]
+        fn w2(v: a5::V) -> [u64; 2] { [vgetq_lane_u64::<0>(v), vgetq_lane_u64::<1>(v)] }
         fn words64(ws: &[u64]) -> String {
             ws.iter().map(|x| format!("{x:016x}")).collect::<Vec<_>>().join(",")
         }
 
         // The vector type is four `u32` in lane order; these two do not go
         // through the wrappers under test.
+        #[target_feature(enable = "neon")]
         fn v(w: [u32; 4]) -> V {
-            unsafe { core::mem::transmute(w) }
+            let x = vsetq_lane_u32::<1>(w[1], vdupq_n_u32(w[0]));
+            vsetq_lane_u32::<3>(w[3], vsetq_lane_u32::<2>(w[2], x))
         }
-        fn w(v: V) -> [u32; 4] {
-            unsafe { core::mem::transmute(v) }
-        }
+        #[target_feature(enable = "neon")]
+        fn w(v: V) -> [u32; 4] { [vgetq_lane_u32::<0>(v), vgetq_lane_u32::<1>(v), vgetq_lane_u32::<2>(v), vgetq_lane_u32::<3>(v)] }
         fn words(ws: &[u32]) -> String {
             ws.iter().map(|x| format!("{x:08x}")).collect::<Vec<_>>().join(",")
         }

@@ -22,9 +22,8 @@ pub(crate) fn available() -> bool {
 macro_rules! kernel {
     ($($item:item)*) => {
         $(
-            #[cfg_attr(target_feature = "sha2", inline(always))]
-            #[cfg_attr(not(target_feature = "sha2"), inline, target_feature(enable = "neon,sha2"))]
-            #[allow(unused_unsafe)]
+            #[inline]
+            #[target_feature(enable = "neon,sha2")]
             $item
         )*
     };
@@ -40,31 +39,44 @@ struct Head {
 }
 
 kernel! {
-    unsafe fn load_n<const N: usize>(src: &[u8]) -> (V, V) {
-        let x = arm::load_be(src, 0);
+    fn store4(v: V) -> [u32; 4] {
+        [
+            vgetq_lane_u32::<0>(v),
+            vgetq_lane_u32::<1>(v),
+            vgetq_lane_u32::<2>(v),
+            vgetq_lane_u32::<3>(v),
+        ]
+    }
+
+    fn load_n<const N: usize>(src: &[u8]) -> (V, V) {
+        let s = &src[..N];
+        let x = arm::load_be(s, 0);
         let xb = if N == 16 {
             vdupq_n_u32(0)
         } else if N == 24 {
-            let lo = vld1_u8(src.as_ptr().add(16));
-            vreinterpretq_u32_u8(vrev32q_u8(vcombine_u8(lo, vdup_n_u8(0))))
+            let w0 = u32::from_ne_bytes([s[16], s[17], s[18], s[19]]);
+            let w1 = u32::from_ne_bytes([s[20], s[21], s[22], s[23]]);
+            let v = vsetq_lane_u32::<1>(w1, vsetq_lane_u32::<0>(w0, vdupq_n_u32(0)));
+            vreinterpretq_u32_u8(vrev32q_u8(vreinterpretq_u8_u32(v)))
         } else {
-            arm::load_be(src, 16)
+            arm::load_be(s, 16)
         };
         (x, xb)
     }
 
-    unsafe fn store_n<const N: usize>(dst: &mut [u8], x: V, xb: V) {
-        vst1q_u8(dst.as_mut_ptr(), vrev32q_u8(vreinterpretq_u8_u32(x)));
+    fn store_n<const N: usize>(dst: &mut [u8], x: V, xb: V) {
+        let d = &mut dst[..N];
+        arm::store_be(d, 0, x);
         if N == 24 {
-            let b = vrev32q_u8(vreinterpretq_u8_u32(xb));
-            vst1_u8(dst.as_mut_ptr().add(16), vget_low_u8(b));
+            let b = vreinterpretq_u64_u8(vrev32q_u8(vreinterpretq_u8_u32(xb)));
+            d[16..24].copy_from_slice(&vgetq_lane_u64::<0>(b).to_ne_bytes());
         } else if N == 32 {
-            vst1q_u8(dst.as_mut_ptr().add(16), vrev32q_u8(vreinterpretq_u8_u32(xb)));
+            arm::store_be(d, 16, xb);
         }
     }
 
     /// Build `[0, 0, 0, 0, 0, word2_lo16, t_hi, t_lo]` as `uint16x8_t`.
-    unsafe fn make_hdr(word2: u32, t: u32) -> uint16x8_t {
+    fn make_hdr(word2: u32, t: u32) -> uint16x8_t {
         let hi: u64 = ((word2 as u64 & 0xffff) << 16)
             | (((t >> 16) as u64) << 32)
             | (((t & 0xffff) as u64) << 48);
@@ -72,7 +84,7 @@ kernel! {
     }
 
     /// Precompute `(m0, a1, e1)` for an address's first 16 bytes (rounds 0..3).
-    unsafe fn make_head(state: &[u32; 8], adrs: Adrs) -> Head {
+    fn make_head(state: &[u32; 8], adrs: Adrs) -> Head {
         let abcd0 = arm::load_words(state, 0);
         let efgh0 = arm::load_words(state, 4);
         let bytes = adrs.compress();
@@ -80,16 +92,12 @@ kernel! {
         let w = vaddq_u32(m0, arm::load_words(&super::K, 0));
         let a1 = vsha256hq_u32(abcd0, efgh0, w);
         let e1 = vsha256h2q_u32(efgh0, abcd0, w);
-        let mut h = Head { m0: [0; 4], a1: [0; 4], e1: [0; 4] };
-        vst1q_u32(h.m0.as_mut_ptr(), m0);
-        vst1q_u32(h.a1.as_mut_ptr(), a1);
-        vst1q_u32(h.e1.as_mut_ptr(), e1);
-        h
+        Head { m0: store4(m0), a1: store4(a1), e1: store4(e1) }
     }
 
     /// Pack `(hdr, x, xb)` into SHA-256 schedule vectors `(m1, m2, m3)` for a
     /// `short_block` of length `N` (16, 24, or 32) or a `pair_block` (N=32).
-    unsafe fn pack_short<const N: usize>(hdr: uint16x8_t, x: V, xb: V) -> (V, V, V) {
+    fn pack_short<const N: usize>(hdr: uint16x8_t, x: V, xb: V) -> (V, V, V) {
         let xr = vrev32q_u16(vreinterpretq_u16_u32(x));
         let m1 = vreinterpretq_u32_u16(vrev32q_u16(vextq_u16::<5>(hdr, xr)));
         if N == 16 {
@@ -112,13 +120,13 @@ kernel! {
     }
 
     /// Execute one 4-round step `I` (0..=15) across `L` lanes in lockstep.
-    unsafe fn step_lanes<const L: usize, const I: usize, const NEED_EFGH: bool>(
+    fn step_lanes<const L: usize, const I: usize, const NEED_EFGH: bool>(
         abcd: &mut [V; L],
         efgh: &mut [V; L],
         m: &mut [[V; 4]; L],
-        k_ptr: *const u32,
+        k_table: &[u32; 64],
     ) {
-        let k = vld1q_u32(k_ptr.add(4 * I));
+        let k = arm::load_words(k_table, 4 * I);
         let mut l = 0;
         while l < L {
             let w = vaddq_u32(m[l][I % 4], k);
@@ -138,7 +146,7 @@ kernel! {
     /// Run rounds 4..63 (steps 1..=15) on `L` lanes with deferred `W16..W19`
     /// so step 1 starts immediately after packing without waiting on `sha256su`.
     #[allow(clippy::too_many_arguments, reason = "8-argument kernel signature lifted verbatim by scripts/check-arm-sha256-wide.py")]
-    unsafe fn finish_from_r4<const L: usize, const NEED_EFGH: bool>(
+    fn finish_from_r4<const L: usize, const NEED_EFGH: bool>(
         state: &[u32; 8],
         a1: [V; L],
         e1: [V; L],
@@ -146,13 +154,13 @@ kernel! {
         m1: [V; L],
         m2: [V; L],
         m3: [V; L],
-        k_ptr: *const u32,
+        k_table: &[u32; 64],
     ) -> ([V; L], [V; L]) {
         let mut abcd = a1;
         let mut efgh = e1;
         let z = vdupq_n_u32(0);
         let mut m = [[z; 4]; L];
-        let k1 = vld1q_u32(k_ptr.add(4));
+        let k1 = arm::load_words(k_table, 4);
         let mut l = 0;
         while l < L {
             let w = vaddq_u32(m1[l], k1);
@@ -164,20 +172,20 @@ kernel! {
             m[l] = [w16, w20, m2[l], m3[l]];
             l += 1;
         }
-        step_lanes::<L, 2, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_ptr);
-        step_lanes::<L, 3, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_ptr);
-        step_lanes::<L, 4, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_ptr);
-        step_lanes::<L, 5, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_ptr);
-        step_lanes::<L, 6, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_ptr);
-        step_lanes::<L, 7, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_ptr);
-        step_lanes::<L, 8, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_ptr);
-        step_lanes::<L, 9, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_ptr);
-        step_lanes::<L, 10, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_ptr);
-        step_lanes::<L, 11, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_ptr);
-        step_lanes::<L, 12, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_ptr);
-        step_lanes::<L, 13, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_ptr);
-        step_lanes::<L, 14, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_ptr);
-        step_lanes::<L, 15, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_ptr);
+        step_lanes::<L, 2, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<L, 3, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<L, 4, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<L, 5, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<L, 6, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<L, 7, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<L, 8, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<L, 9, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<L, 10, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<L, 11, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<L, 12, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<L, 13, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<L, 14, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<L, 15, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
         let abcd0 = arm::load_words(state, 0);
         let efgh0 = if NEED_EFGH { arm::load_words(state, 4) } else { z };
         let mut l = 0;
@@ -192,59 +200,113 @@ kernel! {
     }
 
     /// Run all 64 rounds (steps 0..=15) on `L` lanes from per-lane states.
-    unsafe fn compress_block_lanes<const L: usize, const NEED_EFGH: bool>(
+    fn compress_block_lanes<const L: usize, const NEED_EFGH: bool>(
         abcd: &mut [V; L],
         efgh: &mut [V; L],
         m: &mut [[V; 4]; L],
-        k_ptr: *const u32,
+        k_table: &[u32; 64],
     ) {
-        step_lanes::<L, 0, NEED_EFGH>(abcd, efgh, m, k_ptr);
-        step_lanes::<L, 1, NEED_EFGH>(abcd, efgh, m, k_ptr);
-        step_lanes::<L, 2, NEED_EFGH>(abcd, efgh, m, k_ptr);
-        step_lanes::<L, 3, NEED_EFGH>(abcd, efgh, m, k_ptr);
-        step_lanes::<L, 4, NEED_EFGH>(abcd, efgh, m, k_ptr);
-        step_lanes::<L, 5, NEED_EFGH>(abcd, efgh, m, k_ptr);
-        step_lanes::<L, 6, NEED_EFGH>(abcd, efgh, m, k_ptr);
-        step_lanes::<L, 7, NEED_EFGH>(abcd, efgh, m, k_ptr);
-        step_lanes::<L, 8, NEED_EFGH>(abcd, efgh, m, k_ptr);
-        step_lanes::<L, 9, NEED_EFGH>(abcd, efgh, m, k_ptr);
-        step_lanes::<L, 10, NEED_EFGH>(abcd, efgh, m, k_ptr);
-        step_lanes::<L, 11, NEED_EFGH>(abcd, efgh, m, k_ptr);
-        step_lanes::<L, 12, NEED_EFGH>(abcd, efgh, m, k_ptr);
-        step_lanes::<L, 13, NEED_EFGH>(abcd, efgh, m, k_ptr);
-        step_lanes::<L, 14, NEED_EFGH>(abcd, efgh, m, k_ptr);
-        step_lanes::<L, 15, NEED_EFGH>(abcd, efgh, m, k_ptr);
+        step_lanes::<L, 0, NEED_EFGH>(abcd, efgh, m, k_table);
+        step_lanes::<L, 1, NEED_EFGH>(abcd, efgh, m, k_table);
+        step_lanes::<L, 2, NEED_EFGH>(abcd, efgh, m, k_table);
+        step_lanes::<L, 3, NEED_EFGH>(abcd, efgh, m, k_table);
+        step_lanes::<L, 4, NEED_EFGH>(abcd, efgh, m, k_table);
+        step_lanes::<L, 5, NEED_EFGH>(abcd, efgh, m, k_table);
+        step_lanes::<L, 6, NEED_EFGH>(abcd, efgh, m, k_table);
+        step_lanes::<L, 7, NEED_EFGH>(abcd, efgh, m, k_table);
+        step_lanes::<L, 8, NEED_EFGH>(abcd, efgh, m, k_table);
+        step_lanes::<L, 9, NEED_EFGH>(abcd, efgh, m, k_table);
+        step_lanes::<L, 10, NEED_EFGH>(abcd, efgh, m, k_table);
+        step_lanes::<L, 11, NEED_EFGH>(abcd, efgh, m, k_table);
+        step_lanes::<L, 12, NEED_EFGH>(abcd, efgh, m, k_table);
+        step_lanes::<L, 13, NEED_EFGH>(abcd, efgh, m, k_table);
+        step_lanes::<L, 14, NEED_EFGH>(abcd, efgh, m, k_table);
+        step_lanes::<L, 15, NEED_EFGH>(abcd, efgh, m, k_table);
     }
 
     /// Load `L` lane heads from memory.
-    unsafe fn load_heads<const L: usize>(heads: &[Head; L]) -> ([V; L], [V; L], [V; L]) {
+    fn load_heads<const L: usize>(heads: &[Head; L]) -> ([V; L], [V; L], [V; L]) {
         let z = vdupq_n_u32(0);
         let mut m0 = [z; L];
         let mut a1 = [z; L];
         let mut e1 = [z; L];
         let mut l = 0;
         while l < L {
-            m0[l] = vld1q_u32(heads[l].m0.as_ptr());
-            a1[l] = vld1q_u32(heads[l].a1.as_ptr());
-            e1[l] = vld1q_u32(heads[l].e1.as_ptr());
+            m0[l] = arm::load_words(&heads[l].m0, 0);
+            a1[l] = arm::load_words(&heads[l].a1, 0);
+            e1[l] = arm::load_words(&heads[l].e1, 0);
             l += 1;
         }
         (m0, a1, e1)
     }
 
     /// Load a single shared head for all `L` lanes.
-    unsafe fn load_shared_head<const L: usize>(head: &Head) -> ([V; L], [V; L], [V; L]) {
-        let m0 = vld1q_u32(head.m0.as_ptr());
-        let a1 = vld1q_u32(head.a1.as_ptr());
-        let e1 = vld1q_u32(head.e1.as_ptr());
+    fn load_shared_head<const L: usize>(head: &Head) -> ([V; L], [V; L], [V; L]) {
+        let m0 = arm::load_words(&head.m0, 0);
+        let a1 = arm::load_words(&head.a1, 0);
+        let e1 = arm::load_words(&head.e1, 0);
         ([m0; L], [a1; L], [e1; L])
     }
+}
+
+/// Inline expansion of `finish_from_r4` so hot `#[inline(never)]` 4-lane cores
+/// never incur an out-of-line call boundary on targets where `#[target_feature]`
+/// prohibits `#[inline(always)]`.
+macro_rules! finish_from_r4_inline {
+    ($l_const:expr, $need_efgh:expr, $state:expr, $a1:expr, $e1:expr, $m0:expr, $m1:expr, $m2:expr, $m3:expr, $k_table:expr) => {{
+        let state: &[u32; 8] = $state;
+        let k_table: &[u32; 64] = $k_table;
+        let mut abcd: [V; $l_const] = $a1;
+        let mut efgh: [V; $l_const] = $e1;
+        let m0: [V; $l_const] = $m0;
+        let m1: [V; $l_const] = $m1;
+        let m2: [V; $l_const] = $m2;
+        let m3: [V; $l_const] = $m3;
+        let z = vdupq_n_u32(0);
+        let mut m = [[z; 4]; $l_const];
+        let k1 = arm::load_words(k_table, 4);
+        let mut l = 0;
+        while l < $l_const {
+            let w = vaddq_u32(m1[l], k1);
+            let prev = abcd[l];
+            abcd[l] = vsha256hq_u32(prev, efgh[l], w);
+            efgh[l] = vsha256h2q_u32(efgh[l], prev, w);
+            let w16 = vsha256su1q_u32(vsha256su0q_u32(m0[l], m1[l]), m2[l], m3[l]);
+            let w20 = vsha256su1q_u32(vsha256su0q_u32(m1[l], m2[l]), m3[l], w16);
+            m[l] = [w16, w20, m2[l], m3[l]];
+            l += 1;
+        }
+        step_lanes::<$l_const, 2, $need_efgh>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<$l_const, 3, $need_efgh>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<$l_const, 4, $need_efgh>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<$l_const, 5, $need_efgh>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<$l_const, 6, $need_efgh>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<$l_const, 7, $need_efgh>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<$l_const, 8, $need_efgh>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<$l_const, 9, $need_efgh>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<$l_const, 10, $need_efgh>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<$l_const, 11, $need_efgh>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<$l_const, 12, $need_efgh>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<$l_const, 13, $need_efgh>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<$l_const, 14, $need_efgh>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<$l_const, 15, $need_efgh>(&mut abcd, &mut efgh, &mut m, k_table);
+        let abcd0 = arm::load_words(state, 0);
+        let efgh0 = if $need_efgh { arm::load_words(state, 4) } else { z };
+        let mut l = 0;
+        while l < $l_const {
+            abcd[l] = vaddq_u32(abcd[l], abcd0);
+            if $need_efgh {
+                efgh[l] = vaddq_u32(efgh[l], efgh0);
+            }
+            l += 1;
+        }
+        (abcd, efgh)
+    }};
 }
 
 /// Out-of-line 4-lane rounds-4..63 core with distinct per-lane heads.
 #[inline(never)]
 #[target_feature(enable = "neon,sha2")]
-#[allow(unused_unsafe)]
 fn step4_distinct_heads<const N: usize>(
     state: &[u32; 8],
     heads: &[Head; 4],
@@ -252,22 +314,22 @@ fn step4_distinct_heads<const N: usize>(
     x: &mut [V; 4],
     xb: &mut [V; 4],
 ) {
-    let k_ptr = core::hint::black_box(super::K.as_ptr());
-    let (m0, a1, e1) = unsafe { load_heads::<4>(heads) };
+    let k_table = core::hint::black_box(&super::K);
+    let (m0, a1, e1) = load_heads::<4>(heads);
     let z = vdupq_n_u32(0);
     let mut m1 = [z; 4];
     let mut m2 = [z; 4];
     let mut m3 = [z; 4];
     for l in 0..4 {
-        let (a, b, d) = unsafe { pack_short::<N>(hdrs[l], x[l], xb[l]) };
+        let (a, b, d) = pack_short::<N>(hdrs[l], x[l], xb[l]);
         m1[l] = a;
         m2[l] = b;
         m3[l] = d;
     }
     let (nx, nxb) = if N == 16 {
-        unsafe { finish_from_r4::<4, false>(state, a1, e1, m0, m1, m2, m3, k_ptr) }
+        finish_from_r4_inline!(4, false, state, a1, e1, m0, m1, m2, m3, k_table)
     } else {
-        unsafe { finish_from_r4::<4, true>(state, a1, e1, m0, m1, m2, m3, k_ptr) }
+        finish_from_r4_inline!(4, true, state, a1, e1, m0, m1, m2, m3, k_table)
     };
     *x = nx;
     *xb = nxb;
@@ -277,7 +339,6 @@ fn step4_distinct_heads<const N: usize>(
 /// loads instead of 12).
 #[inline(never)]
 #[target_feature(enable = "neon,sha2")]
-#[allow(unused_unsafe)]
 fn step4_shared_head<const N: usize>(
     state: &[u32; 8],
     head: &Head,
@@ -285,22 +346,22 @@ fn step4_shared_head<const N: usize>(
     x: &mut [V; 4],
     xb: &mut [V; 4],
 ) {
-    let k_ptr = core::hint::black_box(super::K.as_ptr());
-    let (m0, a1, e1) = unsafe { load_shared_head::<4>(head) };
+    let k_table = core::hint::black_box(&super::K);
+    let (m0, a1, e1) = load_shared_head::<4>(head);
     let z = vdupq_n_u32(0);
     let mut m1 = [z; 4];
     let mut m2 = [z; 4];
     let mut m3 = [z; 4];
     for l in 0..4 {
-        let (a, b, d) = unsafe { pack_short::<N>(hdrs[l], x[l], xb[l]) };
+        let (a, b, d) = pack_short::<N>(hdrs[l], x[l], xb[l]);
         m1[l] = a;
         m2[l] = b;
         m3[l] = d;
     }
     let (nx, nxb) = if N == 16 {
-        unsafe { finish_from_r4::<4, false>(state, a1, e1, m0, m1, m2, m3, k_ptr) }
+        finish_from_r4_inline!(4, false, state, a1, e1, m0, m1, m2, m3, k_table)
     } else {
-        unsafe { finish_from_r4::<4, true>(state, a1, e1, m0, m1, m2, m3, k_ptr) }
+        finish_from_r4_inline!(4, true, state, a1, e1, m0, m1, m2, m3, k_table)
     };
     *x = nx;
     *xb = nxb;
@@ -311,7 +372,6 @@ fn step4_shared_head<const N: usize>(
 /// `wots_endpoints_1` with 15 steps).
 #[inline(never)]
 #[target_feature(enable = "neon,sha2")]
-#[allow(unused_unsafe)]
 fn run_shared4_steps<const N: usize>(
     state: &[u32; 8],
     head: &Head,
@@ -330,23 +390,23 @@ fn run_shared4_steps<const N: usize>(
     let z = vdupq_n_u32(0);
     let mut s = 0u32;
     while s < steps {
-        let k_ptr = core::hint::black_box(super::K.as_ptr());
+        let k_table = core::hint::black_box(&super::K);
         let mut m1 = [z; 4];
         let mut m2 = [z; 4];
         let mut m3 = [z; 4];
-        let (a0, b0, d0) = unsafe { pack_short::<N>(make_hdr(chains[0], t0), lx[0], lxb[0]) };
-        let (a1, b1, d1) = unsafe { pack_short::<N>(make_hdr(chains[1], t1), lx[1], lxb[1]) };
-        let (a2, b2, d2) = unsafe { pack_short::<N>(make_hdr(chains[2], t2), lx[2], lxb[2]) };
-        let (a3, b3, d3) = unsafe { pack_short::<N>(make_hdr(chains[3], t3), lx[3], lxb[3]) };
+        let (a0, b0, d0) = pack_short::<N>(make_hdr(chains[0], t0), lx[0], lxb[0]);
+        let (a1, b1, d1) = pack_short::<N>(make_hdr(chains[1], t1), lx[1], lxb[1]);
+        let (a2, b2, d2) = pack_short::<N>(make_hdr(chains[2], t2), lx[2], lxb[2]);
+        let (a3, b3, d3) = pack_short::<N>(make_hdr(chains[3], t3), lx[3], lxb[3]);
         m1[0] = a0; m2[0] = b0; m3[0] = d0;
         m1[1] = a1; m2[1] = b1; m3[1] = d1;
         m1[2] = a2; m2[2] = b2; m3[2] = d2;
         m1[3] = a3; m2[3] = b3; m3[3] = d3;
-        let (m0, ha1, he1) = unsafe { load_shared_head::<4>(head) };
+        let (m0, ha1, he1) = load_shared_head::<4>(head);
         (lx, lxb) = if N == 16 {
-            unsafe { finish_from_r4::<4, false>(state, ha1, he1, m0, m1, m2, m3, k_ptr) }
+            finish_from_r4_inline!(4, false, state, ha1, he1, m0, m1, m2, m3, k_table)
         } else {
-            unsafe { finish_from_r4::<4, true>(state, ha1, he1, m0, m1, m2, m3, k_ptr) }
+            finish_from_r4_inline!(4, true, state, ha1, he1, m0, m1, m2, m3, k_table)
         };
         t0 += 1;
         t1 += 1;
@@ -363,7 +423,6 @@ fn run_shared4_steps<const N: usize>(
 /// `hash_heads` to minimize peak NEON register pressure.
 #[inline(never)]
 #[target_feature(enable = "neon,sha2")]
-#[allow(unused_unsafe)]
 fn run_wots4_15steps<const N: usize>(
     state: &[u32; 8],
     hash_heads: &[Head; 4],
@@ -376,22 +435,22 @@ fn run_wots4_15steps<const N: usize>(
     let z = vdupq_n_u32(0);
     let mut t = 0u32;
     while t < 15 {
-        let k_ptr = core::hint::black_box(super::K.as_ptr());
-        let hdr = unsafe { make_hdr(chain, t) };
+        let k_table = core::hint::black_box(&super::K);
+        let hdr = make_hdr(chain, t);
         let mut m1 = [z; 4];
         let mut m2 = [z; 4];
         let mut m3 = [z; 4];
         for l in 0..4 {
-            let (a, b, d) = unsafe { pack_short::<N>(hdr, lx[l], lxb[l]) };
+            let (a, b, d) = pack_short::<N>(hdr, lx[l], lxb[l]);
             m1[l] = a;
             m2[l] = b;
             m3[l] = d;
         }
-        let (m0, a1, e1) = unsafe { load_heads::<4>(hash_heads) };
+        let (m0, a1, e1) = load_heads::<4>(hash_heads);
         (lx, lxb) = if N == 16 {
-            unsafe { finish_from_r4::<4, false>(state, a1, e1, m0, m1, m2, m3, k_ptr) }
+            finish_from_r4_inline!(4, false, state, a1, e1, m0, m1, m2, m3, k_table)
         } else {
-            unsafe { finish_from_r4::<4, true>(state, a1, e1, m0, m1, m2, m3, k_ptr) }
+            finish_from_r4_inline!(4, true, state, a1, e1, m0, m1, m2, m3, k_table)
         };
         t += 1;
     }
@@ -402,28 +461,26 @@ fn run_wots4_15steps<const N: usize>(
 /// Single-pack 4-key WOTS PRF step (identical `m1, m2, m3` across all 4 keys).
 #[inline(never)]
 #[target_feature(enable = "neon,sha2")]
-#[allow(unused_unsafe)]
 fn step4_wots_prf<const N: usize>(
     state: &[u32; 8],
     prf_heads: &[Head; 4],
     sk_seed: &[u8; N],
     chain: u32,
 ) -> ([V; 4], [V; 4]) {
-    let k_ptr = core::hint::black_box(super::K.as_ptr());
-    let (sk_x, sk_xb) = unsafe { load_n::<N>(sk_seed) };
-    let (m1p, m2p, m3p) = unsafe { pack_short::<N>(make_hdr(chain, 0), sk_x, sk_xb) };
-    let (m0, a1, e1) = unsafe { load_heads::<4>(prf_heads) };
+    let k_table = core::hint::black_box(&super::K);
+    let (sk_x, sk_xb) = load_n::<N>(sk_seed);
+    let (m1p, m2p, m3p) = pack_short::<N>(make_hdr(chain, 0), sk_x, sk_xb);
+    let (m0, a1, e1) = load_heads::<4>(prf_heads);
     if N == 16 {
-        unsafe { finish_from_r4::<4, false>(state, a1, e1, m0, [m1p; 4], [m2p; 4], [m3p; 4], k_ptr) }
+        finish_from_r4_inline!(4, false, state, a1, e1, m0, [m1p; 4], [m2p; 4], [m3p; 4], k_table)
     } else {
-        unsafe { finish_from_r4::<4, true>(state, a1, e1, m0, [m1p; 4], [m2p; 4], [m3p; 4], k_ptr) }
+        finish_from_r4_inline!(4, true, state, a1, e1, m0, [m1p; 4], [m2p; 4], [m3p; 4], k_table)
     }
 }
 
 /// Run 15 WOTS chain steps for 2 keys × 2 chains `(c, c+1)` completely in registers.
 #[inline(never)]
 #[target_feature(enable = "neon,sha2")]
-#[allow(unused_unsafe)]
 fn run_wots2_15steps<const N: usize>(
     state: &[u32; 8],
     hash_heads: &[Head; 4],
@@ -436,21 +493,21 @@ fn run_wots2_15steps<const N: usize>(
     let z = vdupq_n_u32(0);
     let mut t = 0u32;
     while t < 15 {
-        let k_ptr = core::hint::black_box(super::K.as_ptr());
-        let h0 = unsafe { make_hdr(c, t) };
-        let h1 = unsafe { make_hdr(c + 1, t) };
-        let (a0, b0, d0) = unsafe { pack_short::<N>(h0, lx[0], lxb[0]) };
-        let (a1, b1, d1) = unsafe { pack_short::<N>(h1, lx[1], lxb[1]) };
-        let (a2, b2, d2) = unsafe { pack_short::<N>(h0, lx[2], lxb[2]) };
-        let (a3, b3, d3) = unsafe { pack_short::<N>(h1, lx[3], lxb[3]) };
+        let k_table = core::hint::black_box(&super::K);
+        let h0 = make_hdr(c, t);
+        let h1 = make_hdr(c + 1, t);
+        let (a0, b0, d0) = pack_short::<N>(h0, lx[0], lxb[0]);
+        let (a1, b1, d1) = pack_short::<N>(h1, lx[1], lxb[1]);
+        let (a2, b2, d2) = pack_short::<N>(h0, lx[2], lxb[2]);
+        let (a3, b3, d3) = pack_short::<N>(h1, lx[3], lxb[3]);
         let m1 = [a0, a1, a2, a3];
         let m2 = [b0, b1, b2, b3];
         let m3 = [d0, d1, d2, d3];
-        let (m0, ha1, he1) = unsafe { load_heads::<4>(hash_heads) };
+        let (m0, ha1, he1) = load_heads::<4>(hash_heads);
         (lx, lxb) = if N == 16 {
-            unsafe { finish_from_r4::<4, false>(state, ha1, he1, m0, m1, m2, m3, k_ptr) }
+            finish_from_r4_inline!(4, false, state, ha1, he1, m0, m1, m2, m3, k_table)
         } else {
-            unsafe { finish_from_r4::<4, true>(state, ha1, he1, m0, m1, m2, m3, k_ptr) }
+            finish_from_r4_inline!(4, true, state, ha1, he1, m0, m1, m2, m3, k_table)
         };
         let _ = z;
         t += 1;
@@ -474,7 +531,6 @@ pub(crate) fn wots_endpoints_4<const N: usize, const L: usize>(
 }
 
 #[target_feature(enable = "neon,sha2")]
-#[allow(unused_unsafe)]
 fn wots_endpoints_4_active<const N: usize, const L: usize>(
     state: &[u32; 8],
     sk_seed: &[u8; N],
@@ -485,18 +541,18 @@ fn wots_endpoints_4_active<const N: usize, const L: usize>(
     let prf_base = adrs.with_type(WOTS_PRF);
     let hash_base = adrs.with_type(WOTS_HASH);
     let prf_heads = [
-        unsafe { make_head(state, prf_base.with_keypair(first)) },
-        unsafe { make_head(state, prf_base.with_keypair(first + 1)) },
-        unsafe { make_head(state, prf_base.with_keypair(first + 2)) },
-        unsafe { make_head(state, prf_base.with_keypair(first + 3)) },
+        make_head(state, prf_base.with_keypair(first)),
+        make_head(state, prf_base.with_keypair(first + 1)),
+        make_head(state, prf_base.with_keypair(first + 2)),
+        make_head(state, prf_base.with_keypair(first + 3)),
     ];
     let hash_heads = [
-        unsafe { make_head(state, hash_base.with_keypair(first)) },
-        unsafe { make_head(state, hash_base.with_keypair(first + 1)) },
-        unsafe { make_head(state, hash_base.with_keypair(first + 2)) },
-        unsafe { make_head(state, hash_base.with_keypair(first + 3)) },
+        make_head(state, hash_base.with_keypair(first)),
+        make_head(state, hash_base.with_keypair(first + 1)),
+        make_head(state, hash_base.with_keypair(first + 2)),
+        make_head(state, hash_base.with_keypair(first + 3)),
     ];
-    let (sk_x, sk_xb) = unsafe { load_n::<N>(sk_seed) };
+    let (sk_x, sk_xb) = load_n::<N>(sk_seed);
     let len = 2 * N + LEN2; // 35, 51, 67
     let main_end = len & !3; // 32, 48, 64
 
@@ -508,10 +564,10 @@ fn wots_endpoints_4_active<const N: usize, const L: usize>(
             let mut x = [sk_x; 4];
             let mut xb = [sk_xb; 4];
             let hdrs = [
-                unsafe { make_hdr(c as u32, 0) },
-                unsafe { make_hdr((c + 1) as u32, 0) },
-                unsafe { make_hdr((c + 2) as u32, 0) },
-                unsafe { make_hdr((c + 3) as u32, 0) },
+                make_hdr(c as u32, 0),
+                make_hdr((c + 1) as u32, 0),
+                make_hdr((c + 2) as u32, 0),
+                make_hdr((c + 3) as u32, 0),
             ];
             step4_shared_head::<N>(state, &prf_heads[k], &hdrs, &mut x, &mut xb);
             run_shared4_steps::<N>(
@@ -524,7 +580,7 @@ fn wots_endpoints_4_active<const N: usize, const L: usize>(
                 &mut xb,
             );
             for l in 0..4 {
-                unsafe { store_n::<N>(&mut msgs[k][22 + (c + l) * N..], x[l], xb[l]) };
+                store_n::<N>(&mut msgs[k][22 + (c + l) * N..], x[l], xb[l]);
             }
             c += 4;
         }
@@ -537,7 +593,7 @@ fn wots_endpoints_4_active<const N: usize, const L: usize>(
         run_wots4_15steps::<N>(state, &hash_heads, c as u32, &mut x, &mut xb);
         let off = 22 + c * N;
         for l in 0..4 {
-            unsafe { store_n::<N>(&mut msgs[l][off..], x[l], xb[l]) };
+            store_n::<N>(&mut msgs[l][off..], x[l], xb[l]);
         }
         c += 1;
     }
@@ -558,7 +614,6 @@ pub(crate) fn wots_endpoints_2<const N: usize, const L: usize>(
 }
 
 #[target_feature(enable = "neon,sha2")]
-#[allow(unused_unsafe)]
 fn wots_endpoints_2_active<const N: usize, const L: usize>(
     state: &[u32; 8],
     sk_seed: &[u8; N],
@@ -568,63 +623,59 @@ fn wots_endpoints_2_active<const N: usize, const L: usize>(
 ) {
     let prf_base = adrs.with_type(WOTS_PRF);
     let hash_base = adrs.with_type(WOTS_HASH);
-    let p0 = unsafe { make_head(state, prf_base.with_keypair(first)) };
-    let p1 = unsafe { make_head(state, prf_base.with_keypair(first + 1)) };
-    let h0 = unsafe { make_head(state, hash_base.with_keypair(first)) };
-    let h1 = unsafe { make_head(state, hash_base.with_keypair(first + 1)) };
+    let p0 = make_head(state, prf_base.with_keypair(first));
+    let p1 = make_head(state, prf_base.with_keypair(first + 1));
+    let h0 = make_head(state, hash_base.with_keypair(first));
+    let h1 = make_head(state, hash_base.with_keypair(first + 1));
     let prf_heads = [p0, p0, p1, p1];
     let hash_heads = [h0, h0, h1, h1];
-    let (sk_x, sk_xb) = unsafe { load_n::<N>(sk_seed) };
+    let (sk_x, sk_xb) = load_n::<N>(sk_seed);
     let len = 2 * N + LEN2; // 35, 51, 67
     let mut c = 0usize;
     while c + 1 < len {
         let mut x = [sk_x; 4];
         let mut xb = [sk_xb; 4];
         let hdrs = [
-            unsafe { make_hdr(c as u32, 0) },
-            unsafe { make_hdr((c + 1) as u32, 0) },
-            unsafe { make_hdr(c as u32, 0) },
-            unsafe { make_hdr((c + 1) as u32, 0) },
+            make_hdr(c as u32, 0),
+            make_hdr((c + 1) as u32, 0),
+            make_hdr(c as u32, 0),
+            make_hdr((c + 1) as u32, 0),
         ];
         step4_distinct_heads::<N>(state, &prf_heads, &hdrs, &mut x, &mut xb);
         run_wots2_15steps::<N>(state, &hash_heads, c as u32, &mut x, &mut xb);
-        unsafe {
-            store_n::<N>(&mut msgs[0][22 + c * N..], x[0], xb[0]);
-            store_n::<N>(&mut msgs[0][22 + (c + 1) * N..], x[1], xb[1]);
-            store_n::<N>(&mut msgs[1][22 + c * N..], x[2], xb[2]);
-            store_n::<N>(&mut msgs[1][22 + (c + 1) * N..], x[3], xb[3]);
-        }
+                store_n::<N>(&mut msgs[0][22 + c * N..], x[0], xb[0]);
+        store_n::<N>(&mut msgs[0][22 + (c + 1) * N..], x[1], xb[1]);
+        store_n::<N>(&mut msgs[1][22 + c * N..], x[2], xb[2]);
+        store_n::<N>(&mut msgs[1][22 + (c + 1) * N..], x[3], xb[3]);
         c += 2;
     }
     // Final chain `len - 1` across the 2 keys in 2-way.
-    let hdr0 = unsafe { make_hdr((len - 1) as u32, 0) };
-    let (m1p, m2p, m3p) = unsafe { pack_short::<N>(hdr0, sk_x, sk_xb) };
-    let (m0p, a1p, e1p) = unsafe { load_heads::<2>(&[p0, p1]) };
-    let k_ptr0 = core::hint::black_box(super::K.as_ptr());
+    let hdr0 = make_hdr((len - 1) as u32, 0);
+    let (m1p, m2p, m3p) = pack_short::<N>(hdr0, sk_x, sk_xb);
+    let (m0p, a1p, e1p) = load_heads::<2>(&[p0, p1]);
+    let k_table0 = core::hint::black_box(&super::K);
     let (mut x, mut xb) = if N == 16 {
-        unsafe { finish_from_r4::<2, false>(state, a1p, e1p, m0p, [m1p; 2], [m2p; 2], [m3p; 2], k_ptr0) }
+        finish_from_r4::<2, false>(state, a1p, e1p, m0p, [m1p; 2], [m2p; 2], [m3p; 2], k_table0)
     } else {
-        unsafe { finish_from_r4::<2, true>(state, a1p, e1p, m0p, [m1p; 2], [m2p; 2], [m3p; 2], k_ptr0) }
+        finish_from_r4::<2, true>(state, a1p, e1p, m0p, [m1p; 2], [m2p; 2], [m3p; 2], k_table0)
     };
     let mut t = 0u32;
     while t < 15 {
-        let k_ptr = core::hint::black_box(super::K.as_ptr());
-        let hdr = unsafe { make_hdr((len - 1) as u32, t) };
-        let (a0, b0, d0) = unsafe { pack_short::<N>(hdr, x[0], xb[0]) };
-        let (a1, b1, d1) = unsafe { pack_short::<N>(hdr, x[1], xb[1]) };
-        let (m0, a1h, e1h) = unsafe { load_heads::<2>(&[h0, h1]) };
+        let k_table = core::hint::black_box(&super::K);
+        let hdr = make_hdr((len - 1) as u32, t);
+        let (a0, b0, d0) = pack_short::<N>(hdr, x[0], xb[0]);
+        let (a1, b1, d1) = pack_short::<N>(hdr, x[1], xb[1]);
+        let (m0, a1h, e1h) = load_heads::<2>(&[h0, h1]);
         (x, xb) = if N == 16 {
-            unsafe { finish_from_r4::<2, false>(state, a1h, e1h, m0, [a0, a1], [b0, b1], [d0, d1], k_ptr) }
+            finish_from_r4::<2, false>(state, a1h, e1h, m0, [a0, a1], [b0, b1], [d0, d1], k_table)
         } else {
-            unsafe { finish_from_r4::<2, true>(state, a1h, e1h, m0, [a0, a1], [b0, b1], [d0, d1], k_ptr) }
+            finish_from_r4::<2, true>(state, a1h, e1h, m0, [a0, a1], [b0, b1], [d0, d1], k_table)
         };
         t += 1;
     }
     let off = 22 + (len - 1) * N;
-    unsafe {
         store_n::<N>(&mut msgs[0][off..], x[0], xb[0]);
-        store_n::<N>(&mut msgs[1][off..], x[1], xb[1]);
-    }
+    store_n::<N>(&mut msgs[1][off..], x[1], xb[1]);
 }
 
 /// Fused WOTS+ PRF + 15 chain steps for 1 key, writing all `len` endpoints
@@ -641,7 +692,6 @@ pub(crate) fn wots_endpoints_1<const N: usize>(
 }
 
 #[target_feature(enable = "neon,sha2")]
-#[allow(unused_unsafe)]
 fn wots_endpoints_1_active<const N: usize>(
     state: &[u32; 8],
     sk_seed: &[u8; N],
@@ -650,19 +700,19 @@ fn wots_endpoints_1_active<const N: usize>(
 ) {
     let prf_adrs = adrs.with_type(WOTS_PRF).with_keypair(adrs.keypair);
     let hash_adrs = adrs.with_type(WOTS_HASH).with_keypair(adrs.keypair);
-    let p_head = unsafe { make_head(state, prf_adrs) };
-    let h_head = unsafe { make_head(state, hash_adrs) };
-    let (sk_x, sk_xb) = unsafe { load_n::<N>(sk_seed) };
+    let p_head = make_head(state, prf_adrs);
+    let h_head = make_head(state, hash_adrs);
+    let (sk_x, sk_xb) = load_n::<N>(sk_seed);
     let len = 2 * N + LEN2; // 35, 51, 67 -> len % 4 == 3
     let mut c = 0usize;
     while c + 4 <= len {
         let mut x = [sk_x; 4];
         let mut xb = [sk_xb; 4];
         let hdrs = [
-            unsafe { make_hdr(c as u32, 0) },
-            unsafe { make_hdr((c + 1) as u32, 0) },
-            unsafe { make_hdr((c + 2) as u32, 0) },
-            unsafe { make_hdr((c + 3) as u32, 0) },
+            make_hdr(c as u32, 0),
+            make_hdr((c + 1) as u32, 0),
+            make_hdr((c + 2) as u32, 0),
+            make_hdr((c + 3) as u32, 0),
         ];
         step4_shared_head::<N>(state, &p_head, &hdrs, &mut x, &mut xb);
         run_shared4_steps::<N>(
@@ -675,7 +725,7 @@ fn wots_endpoints_1_active<const N: usize>(
             &mut xb,
         );
         for l in 0..4 {
-            unsafe { store_n::<N>(&mut msg[22 + (c + l) * N..], x[l], xb[l]) };
+            store_n::<N>(&mut msg[22 + (c + l) * N..], x[l], xb[l]);
         }
         c += 4;
     }
@@ -686,40 +736,40 @@ fn wots_endpoints_1_active<const N: usize>(
     let mut m2p = [z; 3];
     let mut m3p = [z; 3];
     for l in 0..3 {
-        let (a, b, d) = unsafe { pack_short::<N>(make_hdr((c + l) as u32, 0), sk_x, sk_xb) };
+        let (a, b, d) = pack_short::<N>(make_hdr((c + l) as u32, 0), sk_x, sk_xb);
         m1p[l] = a;
         m2p[l] = b;
         m3p[l] = d;
     }
-    let (m0p, a1p, e1p) = unsafe { load_shared_head::<3>(&p_head) };
-    let k_ptr0 = core::hint::black_box(super::K.as_ptr());
+    let (m0p, a1p, e1p) = load_shared_head::<3>(&p_head);
+    let k_table0 = core::hint::black_box(&super::K);
     let (mut x, mut xb) = if N == 16 {
-        unsafe { finish_from_r4::<3, false>(state, a1p, e1p, m0p, m1p, m2p, m3p, k_ptr0) }
+        finish_from_r4::<3, false>(state, a1p, e1p, m0p, m1p, m2p, m3p, k_table0)
     } else {
-        unsafe { finish_from_r4::<3, true>(state, a1p, e1p, m0p, m1p, m2p, m3p, k_ptr0) }
+        finish_from_r4::<3, true>(state, a1p, e1p, m0p, m1p, m2p, m3p, k_table0)
     };
     let mut t = 0u32;
     while t < 15 {
-        let k_ptr = core::hint::black_box(super::K.as_ptr());
+        let k_table = core::hint::black_box(&super::K);
         let mut m1 = [z; 3];
         let mut m2 = [z; 3];
         let mut m3 = [z; 3];
         for l in 0..3 {
-            let (a, b, d) = unsafe { pack_short::<N>(make_hdr((c + l) as u32, t), x[l], xb[l]) };
+            let (a, b, d) = pack_short::<N>(make_hdr((c + l) as u32, t), x[l], xb[l]);
             m1[l] = a;
             m2[l] = b;
             m3[l] = d;
         }
-        let (m0, a1, e1) = unsafe { load_shared_head::<3>(&h_head) };
+        let (m0, a1, e1) = load_shared_head::<3>(&h_head);
         (x, xb) = if N == 16 {
-            unsafe { finish_from_r4::<3, false>(state, a1, e1, m0, m1, m2, m3, k_ptr) }
+            finish_from_r4::<3, false>(state, a1, e1, m0, m1, m2, m3, k_table)
         } else {
-            unsafe { finish_from_r4::<3, true>(state, a1, e1, m0, m1, m2, m3, k_ptr) }
+            finish_from_r4::<3, true>(state, a1, e1, m0, m1, m2, m3, k_table)
         };
         t += 1;
     }
     for l in 0..3 {
-        unsafe { store_n::<N>(&mut msg[22 + (c + l) * N..], x[l], xb[l]) };
+        store_n::<N>(&mut msg[22 + (c + l) * N..], x[l], xb[l]);
     }
 }
 
@@ -755,41 +805,40 @@ pub(crate) fn compress_multi_1(state: &[u32; 8], msg: &[u8]) -> [u8; 16] {
 }
 
 #[target_feature(enable = "neon,sha2")]
-#[allow(unused_unsafe)]
 fn compress_multi_1_active(state: &[u32; 8], msg: &[u8]) -> [u8; 16] {
     let mut abcd_acc = arm::load_words(state, 0);
     let mut efgh_acc = arm::load_words(state, 4);
     let len = msg.len();
     let mut off = 0usize;
     while off < len {
-        let k_ptr = core::hint::black_box(super::K.as_ptr());
+        let k_table = core::hint::black_box(&super::K);
         let mut abcd = [abcd_acc];
         let mut efgh = [efgh_acc];
+        let blk = &msg[off..off + 64];
         let mut m = [[
-            arm::load_be(msg, off),
-            arm::load_be(msg, off + 16),
-            arm::load_be(msg, off + 32),
-            arm::load_be(msg, off + 48),
+            arm::load_be(blk, 0),
+            arm::load_be(blk, 16),
+            arm::load_be(blk, 32),
+            arm::load_be(blk, 48),
         ]];
-        unsafe { compress_block_lanes::<1, true>(&mut abcd, &mut efgh, &mut m, k_ptr) };
+        compress_block_lanes::<1, true>(&mut abcd, &mut efgh, &mut m, k_table);
         abcd_acc = vaddq_u32(abcd_acc, abcd[0]);
         efgh_acc = vaddq_u32(efgh_acc, efgh[0]);
         off += 64;
     }
     let mut out = [0u8; 16];
-    unsafe { vst1q_u8(out.as_mut_ptr(), vrev32q_u8(vreinterpretq_u8_u32(abcd_acc))) };
+    arm::store_be(&mut out, 0, abcd_acc);
     out
 }
 
 #[inline(never)]
 #[target_feature(enable = "neon,sha2")]
-#[allow(unused_unsafe)]
 fn compress_block_lanes_in_place<const K_LANES: usize, const L: usize>(
     acc: &mut [[u32; 8]; K_LANES],
     msgs: &[[u8; L]; K_LANES],
     off: usize,
 ) {
-    let k_ptr = core::hint::black_box(super::K.as_ptr());
+    let k_table = core::hint::black_box(&super::K);
     let z = vdupq_n_u32(0);
     let mut abcd = [z; K_LANES];
     let mut efgh = [z; K_LANES];
@@ -797,25 +846,23 @@ fn compress_block_lanes_in_place<const K_LANES: usize, const L: usize>(
     for l in 0..K_LANES {
         abcd[l] = arm::load_words(&acc[l], 0);
         efgh[l] = arm::load_words(&acc[l], 4);
+        let blk = &msgs[l][off..off + 64];
         m[l] = [
-            arm::load_be(&msgs[l], off),
-            arm::load_be(&msgs[l], off + 16),
-            arm::load_be(&msgs[l], off + 32),
-            arm::load_be(&msgs[l], off + 48),
+            arm::load_be(blk, 0),
+            arm::load_be(blk, 16),
+            arm::load_be(blk, 32),
+            arm::load_be(blk, 48),
         ];
     }
-    unsafe { compress_block_lanes::<K_LANES, true>(&mut abcd, &mut efgh, &mut m, k_ptr) };
+    compress_block_lanes::<K_LANES, true>(&mut abcd, &mut efgh, &mut m, k_table);
     for l in 0..K_LANES {
-        unsafe {
-            let ptr = acc[l].as_mut_ptr();
-            vst1q_u32(ptr, vaddq_u32(vld1q_u32(ptr), abcd[l]));
-            vst1q_u32(ptr.add(4), vaddq_u32(vld1q_u32(ptr.add(4)), efgh[l]));
-        }
+        let a = vaddq_u32(arm::load_words(&acc[l], 0), abcd[l]);
+        let e = vaddq_u32(arm::load_words(&acc[l], 4), efgh[l]);
+        acc[l] = arm::store_words(a, e);
     }
 }
 
 #[target_feature(enable = "neon,sha2")]
-#[allow(unused_unsafe)]
 fn compress_multi_lanes<const K_LANES: usize, const L: usize>(
     state: &[u32; 8],
     msgs: &[[u8; L]; K_LANES],
@@ -829,7 +876,7 @@ fn compress_multi_lanes<const K_LANES: usize, const L: usize>(
     }
     for l in 0..K_LANES {
         let d = arm::load_words(&acc[l], 0);
-        unsafe { vst1q_u8(out[l].as_mut_ptr(), vrev32q_u8(vreinterpretq_u8_u32(d))) };
+        arm::store_be(&mut out[l], 0, d);
     }
 }
 
@@ -848,7 +895,6 @@ pub(crate) fn parents_16(
 }
 
 #[target_feature(enable = "neon,sha2")]
-#[allow(unused_unsafe)]
 fn parents_16_active(
     state: &[u32; 8],
     adrs: Adrs,
@@ -856,7 +902,7 @@ fn parents_16_active(
     vals: &mut [[u8; 16]],
     count: usize,
 ) {
-    let head = unsafe { make_head(state, adrs) };
+    let head = make_head(state, adrs);
     let word2 = adrs.word2;
     let z = vdupq_n_u32(0);
 
@@ -864,50 +910,50 @@ fn parents_16_active(
     while j + 4 <= count {
         let mut x = [z; 4];
         let mut xb = [z; 4];
-        let mut hdrs = [unsafe { make_hdr(0, 0) }; 4];
+        let mut hdrs = [make_hdr(0, 0); 4];
         for l in 0..4 {
             let i = j + l;
-            hdrs[l] = unsafe { make_hdr(word2, first + i as u32) };
+            hdrs[l] = make_hdr(word2, first + i as u32);
             x[l] = arm::load_be(&vals[2 * i], 0);
             xb[l] = arm::load_be(&vals[2 * i + 1], 0);
         }
         // pair_block for N=16 has the exact 32-byte payload layout of short_block<32>.
         step4_shared_head::<32>(state, &head, &hdrs, &mut x, &mut xb);
         for l in 0..4 {
-            unsafe { vst1q_u8(vals[j + l].as_mut_ptr(), vrev32q_u8(vreinterpretq_u8_u32(x[l]))) };
+            arm::store_be(&mut vals[j + l], 0, x[l]);
         }
         j += 4;
     }
-    let k_ptr = core::hint::black_box(super::K.as_ptr());
+    let k_table = core::hint::black_box(&super::K);
     while j + 2 <= count {
         let mut m1 = [z; 2];
         let mut m2 = [z; 2];
         let mut m3 = [z; 2];
         for l in 0..2 {
             let i = j + l;
-            let hdr = unsafe { make_hdr(word2, first + i as u32) };
+            let hdr = make_hdr(word2, first + i as u32);
             let left = arm::load_be(&vals[2 * i], 0);
             let right = arm::load_be(&vals[2 * i + 1], 0);
-            let (a, b, d) = unsafe { pack_short::<32>(hdr, left, right) };
+            let (a, b, d) = pack_short::<32>(hdr, left, right);
             m1[l] = a;
             m2[l] = b;
             m3[l] = d;
         }
-        let (m0, a1, e1) = unsafe { load_shared_head::<2>(&head) };
-        let (x, _) = unsafe { finish_from_r4::<2, false>(state, a1, e1, m0, m1, m2, m3, k_ptr) };
+        let (m0, a1, e1) = load_shared_head::<2>(&head);
+        let (x, _) = finish_from_r4::<2, false>(state, a1, e1, m0, m1, m2, m3, k_table);
         for l in 0..2 {
-            unsafe { vst1q_u8(vals[j + l].as_mut_ptr(), vrev32q_u8(vreinterpretq_u8_u32(x[l]))) };
+            arm::store_be(&mut vals[j + l], 0, x[l]);
         }
         j += 2;
     }
     if j < count {
-        let hdr = unsafe { make_hdr(word2, first + j as u32) };
+        let hdr = make_hdr(word2, first + j as u32);
         let left = arm::load_be(&vals[2 * j], 0);
         let right = arm::load_be(&vals[2 * j + 1], 0);
-        let (a, b, d) = unsafe { pack_short::<32>(hdr, left, right) };
-        let (m0, a1, e1) = unsafe { load_shared_head::<1>(&head) };
-        let (x, _) = unsafe { finish_from_r4::<1, false>(state, a1, e1, m0, [a], [b], [d], k_ptr) };
-        unsafe { vst1q_u8(vals[j].as_mut_ptr(), vrev32q_u8(vreinterpretq_u8_u32(x[0]))) };
+        let (a, b, d) = pack_short::<32>(hdr, left, right);
+        let (m0, a1, e1) = load_shared_head::<1>(&head);
+        let (x, _) = finish_from_r4::<1, false>(state, a1, e1, m0, [a], [b], [d], k_table);
+        arm::store_be(&mut vals[j], 0, x[0]);
     }
 }
 
@@ -926,7 +972,6 @@ pub(crate) fn fors_leaves<const N: usize>(
 }
 
 #[target_feature(enable = "neon,sha2")]
-#[allow(unused_unsafe)]
 fn fors_leaves_active<const N: usize>(
     state: &[u32; 8],
     sk_seed: &[u8; N],
@@ -936,73 +981,71 @@ fn fors_leaves_active<const N: usize>(
 ) {
     let prf_adrs = adrs.with_type(FORS_PRF).with_keypair(adrs.keypair);
     let tree_adrs = adrs.with_type(FORS_TREE).with_keypair(adrs.keypair);
-    let p_head = unsafe { make_head(state, prf_adrs) };
-    let t_head = unsafe { make_head(state, tree_adrs) };
-    let (sk_x, sk_xb) = unsafe { load_n::<N>(sk_seed) };
+    let p_head = make_head(state, prf_adrs);
+    let t_head = make_head(state, tree_adrs);
+    let (sk_x, sk_xb) = load_n::<N>(sk_seed);
 
     let n = out.len();
     let mut j = 0usize;
     while j + 4 <= n {
         let base_idx = first_idx + j as u32;
         let hdrs = [
-            unsafe { make_hdr(0, base_idx) },
-            unsafe { make_hdr(0, base_idx + 1) },
-            unsafe { make_hdr(0, base_idx + 2) },
-            unsafe { make_hdr(0, base_idx + 3) },
+            make_hdr(0, base_idx),
+            make_hdr(0, base_idx + 1),
+            make_hdr(0, base_idx + 2),
+            make_hdr(0, base_idx + 3),
         ];
         let mut x = [sk_x; 4];
         let mut xb = [sk_xb; 4];
         step4_shared_head::<N>(state, &p_head, &hdrs, &mut x, &mut xb);
         step4_shared_head::<N>(state, &t_head, &hdrs, &mut x, &mut xb);
         for l in 0..4 {
-            unsafe { store_n::<N>(&mut out[j + l], x[l], xb[l]) };
+            store_n::<N>(&mut out[j + l], x[l], xb[l]);
         }
         j += 4;
     }
     if j < n {
-        let k_ptr = core::hint::black_box(super::K.as_ptr());
+        let k_table = core::hint::black_box(&super::K);
         while j + 2 <= n {
-            let h0 = unsafe { make_hdr(0, first_idx + j as u32) };
-            let h1 = unsafe { make_hdr(0, first_idx + (j + 1) as u32) };
-            let (p0a, p0b, p0c) = unsafe { pack_short::<N>(h0, sk_x, sk_xb) };
-            let (p1a, p1b, p1c) = unsafe { pack_short::<N>(h1, sk_x, sk_xb) };
-            let (m0p, a1p, e1p) = unsafe { load_shared_head::<2>(&p_head) };
+            let h0 = make_hdr(0, first_idx + j as u32);
+            let h1 = make_hdr(0, first_idx + (j + 1) as u32);
+            let (p0a, p0b, p0c) = pack_short::<N>(h0, sk_x, sk_xb);
+            let (p1a, p1b, p1c) = pack_short::<N>(h1, sk_x, sk_xb);
+            let (m0p, a1p, e1p) = load_shared_head::<2>(&p_head);
             let (x, xb) = if N == 16 {
-                unsafe { finish_from_r4::<2, false>(state, a1p, e1p, m0p, [p0a, p1a], [p0b, p1b], [p0c, p1c], k_ptr) }
+                finish_from_r4::<2, false>(state, a1p, e1p, m0p, [p0a, p1a], [p0b, p1b], [p0c, p1c], k_table)
             } else {
-                unsafe { finish_from_r4::<2, true>(state, a1p, e1p, m0p, [p0a, p1a], [p0b, p1b], [p0c, p1c], k_ptr) }
+                finish_from_r4::<2, true>(state, a1p, e1p, m0p, [p0a, p1a], [p0b, p1b], [p0c, p1c], k_table)
             };
-            let (a0, b0, d0) = unsafe { pack_short::<N>(h0, x[0], xb[0]) };
-            let (a1, b1, d1) = unsafe { pack_short::<N>(h1, x[1], xb[1]) };
-            let (m0t, a1t, e1t) = unsafe { load_shared_head::<2>(&t_head) };
+            let (a0, b0, d0) = pack_short::<N>(h0, x[0], xb[0]);
+            let (a1, b1, d1) = pack_short::<N>(h1, x[1], xb[1]);
+            let (m0t, a1t, e1t) = load_shared_head::<2>(&t_head);
             let (lx, lxb) = if N == 16 {
-                unsafe { finish_from_r4::<2, false>(state, a1t, e1t, m0t, [a0, a1], [b0, b1], [d0, d1], k_ptr) }
+                finish_from_r4::<2, false>(state, a1t, e1t, m0t, [a0, a1], [b0, b1], [d0, d1], k_table)
             } else {
-                unsafe { finish_from_r4::<2, true>(state, a1t, e1t, m0t, [a0, a1], [b0, b1], [d0, d1], k_ptr) }
+                finish_from_r4::<2, true>(state, a1t, e1t, m0t, [a0, a1], [b0, b1], [d0, d1], k_table)
             };
-            unsafe {
-                store_n::<N>(&mut out[j], lx[0], lxb[0]);
-                store_n::<N>(&mut out[j + 1], lx[1], lxb[1]);
-            }
+                        store_n::<N>(&mut out[j], lx[0], lxb[0]);
+            store_n::<N>(&mut out[j + 1], lx[1], lxb[1]);
             j += 2;
         }
         if j < n {
-            let h0 = unsafe { make_hdr(0, first_idx + j as u32) };
-            let (p0a, p0b, p0c) = unsafe { pack_short::<N>(h0, sk_x, sk_xb) };
-            let (m0p, a1p, e1p) = unsafe { load_shared_head::<1>(&p_head) };
+            let h0 = make_hdr(0, first_idx + j as u32);
+            let (p0a, p0b, p0c) = pack_short::<N>(h0, sk_x, sk_xb);
+            let (m0p, a1p, e1p) = load_shared_head::<1>(&p_head);
             let (x, xb) = if N == 16 {
-                unsafe { finish_from_r4::<1, false>(state, a1p, e1p, m0p, [p0a], [p0b], [p0c], k_ptr) }
+                finish_from_r4::<1, false>(state, a1p, e1p, m0p, [p0a], [p0b], [p0c], k_table)
             } else {
-                unsafe { finish_from_r4::<1, true>(state, a1p, e1p, m0p, [p0a], [p0b], [p0c], k_ptr) }
+                finish_from_r4::<1, true>(state, a1p, e1p, m0p, [p0a], [p0b], [p0c], k_table)
             };
-            let (a0, b0, d0) = unsafe { pack_short::<N>(h0, x[0], xb[0]) };
-            let (m0t, a1t, e1t) = unsafe { load_shared_head::<1>(&t_head) };
+            let (a0, b0, d0) = pack_short::<N>(h0, x[0], xb[0]);
+            let (m0t, a1t, e1t) = load_shared_head::<1>(&t_head);
             let (lx, lxb) = if N == 16 {
-                unsafe { finish_from_r4::<1, false>(state, a1t, e1t, m0t, [a0], [b0], [d0], k_ptr) }
+                finish_from_r4::<1, false>(state, a1t, e1t, m0t, [a0], [b0], [d0], k_table)
             } else {
-                unsafe { finish_from_r4::<1, true>(state, a1t, e1t, m0t, [a0], [b0], [d0], k_ptr) }
+                finish_from_r4::<1, true>(state, a1t, e1t, m0t, [a0], [b0], [d0], k_table)
             };
-            unsafe { store_n::<N>(&mut out[j], lx[0], lxb[0]) };
+            store_n::<N>(&mut out[j], lx[0], lxb[0]);
         }
     }
 }
@@ -1023,7 +1066,6 @@ pub(crate) fn fors_verify_leaves<const N: usize>(
 }
 
 #[target_feature(enable = "neon,sha2")]
-#[allow(unused_unsafe)]
 fn fors_verify_leaves_active<const N: usize>(
     state: &[u32; 8],
     adrs: Adrs,
@@ -1032,7 +1074,7 @@ fn fors_verify_leaves_active<const N: usize>(
     vals: &mut [[u8; N]],
     height: usize,
 ) {
-    let head = unsafe { make_head(state, adrs.with_word2(0)) };
+    let head = make_head(state, adrs.with_word2(0));
     let stride = N * (height + 1);
     let z = vdupq_n_u32(0);
     let k = vals.len();
@@ -1040,44 +1082,44 @@ fn fors_verify_leaves_active<const N: usize>(
     while i + 4 <= k {
         let mut x = [z; 4];
         let mut xb = [z; 4];
-        let mut hdrs = [unsafe { make_hdr(0, 0) }; 4];
+        let mut hdrs = [make_hdr(0, 0); 4];
         for l in 0..4 {
             let idx = i + l;
-            let (sx, sxb) = unsafe { load_n::<N>(&sig[idx * stride..]) };
+            let (sx, sxb) = load_n::<N>(&sig[idx * stride..]);
             x[l] = sx;
             xb[l] = sxb;
-            hdrs[l] = unsafe { make_hdr(0, indices[idx]) };
+            hdrs[l] = make_hdr(0, indices[idx]);
         }
         step4_shared_head::<N>(state, &head, &hdrs, &mut x, &mut xb);
         for l in 0..4 {
-            unsafe { store_n::<N>(&mut vals[i + l], x[l], xb[l]) };
+            store_n::<N>(&mut vals[i + l], x[l], xb[l]);
         }
         i += 4;
     }
     let rem = k - i;
     if rem > 0 {
-        let k_ptr = core::hint::black_box(super::K.as_ptr());
+        let k_table = core::hint::black_box(&super::K);
         if rem == 3 {
             let mut m1 = [z; 3];
             let mut m2 = [z; 3];
             let mut m3 = [z; 3];
             for l in 0..3 {
                 let idx = i + l;
-                let (sx, sxb) = unsafe { load_n::<N>(&sig[idx * stride..]) };
-                let hdr = unsafe { make_hdr(0, indices[idx]) };
-                let (a, b, d) = unsafe { pack_short::<N>(hdr, sx, sxb) };
+                let (sx, sxb) = load_n::<N>(&sig[idx * stride..]);
+                let hdr = make_hdr(0, indices[idx]);
+                let (a, b, d) = pack_short::<N>(hdr, sx, sxb);
                 m1[l] = a;
                 m2[l] = b;
                 m3[l] = d;
             }
-            let (m0, a1, e1) = unsafe { load_shared_head::<3>(&head) };
+            let (m0, a1, e1) = load_shared_head::<3>(&head);
             let (x, xb) = if N == 16 {
-                unsafe { finish_from_r4::<3, false>(state, a1, e1, m0, m1, m2, m3, k_ptr) }
+                finish_from_r4::<3, false>(state, a1, e1, m0, m1, m2, m3, k_table)
             } else {
-                unsafe { finish_from_r4::<3, true>(state, a1, e1, m0, m1, m2, m3, k_ptr) }
+                finish_from_r4::<3, true>(state, a1, e1, m0, m1, m2, m3, k_table)
             };
             for l in 0..3 {
-                unsafe { store_n::<N>(&mut vals[i + l], x[l], xb[l]) };
+                store_n::<N>(&mut vals[i + l], x[l], xb[l]);
             }
         } else if rem == 2 {
             let mut m1 = [z; 2];
@@ -1085,33 +1127,33 @@ fn fors_verify_leaves_active<const N: usize>(
             let mut m3 = [z; 2];
             for l in 0..2 {
                 let idx = i + l;
-                let (sx, sxb) = unsafe { load_n::<N>(&sig[idx * stride..]) };
-                let hdr = unsafe { make_hdr(0, indices[idx]) };
-                let (a, b, d) = unsafe { pack_short::<N>(hdr, sx, sxb) };
+                let (sx, sxb) = load_n::<N>(&sig[idx * stride..]);
+                let hdr = make_hdr(0, indices[idx]);
+                let (a, b, d) = pack_short::<N>(hdr, sx, sxb);
                 m1[l] = a;
                 m2[l] = b;
                 m3[l] = d;
             }
-            let (m0, a1, e1) = unsafe { load_shared_head::<2>(&head) };
+            let (m0, a1, e1) = load_shared_head::<2>(&head);
             let (x, xb) = if N == 16 {
-                unsafe { finish_from_r4::<2, false>(state, a1, e1, m0, m1, m2, m3, k_ptr) }
+                finish_from_r4::<2, false>(state, a1, e1, m0, m1, m2, m3, k_table)
             } else {
-                unsafe { finish_from_r4::<2, true>(state, a1, e1, m0, m1, m2, m3, k_ptr) }
+                finish_from_r4::<2, true>(state, a1, e1, m0, m1, m2, m3, k_table)
             };
             for l in 0..2 {
-                unsafe { store_n::<N>(&mut vals[i + l], x[l], xb[l]) };
+                store_n::<N>(&mut vals[i + l], x[l], xb[l]);
             }
         } else {
-            let (sx, sxb) = unsafe { load_n::<N>(&sig[i * stride..]) };
-            let hdr = unsafe { make_hdr(0, indices[i]) };
-            let (a, b, d) = unsafe { pack_short::<N>(hdr, sx, sxb) };
-            let (m0, a1, e1) = unsafe { load_shared_head::<1>(&head) };
+            let (sx, sxb) = load_n::<N>(&sig[i * stride..]);
+            let hdr = make_hdr(0, indices[i]);
+            let (a, b, d) = pack_short::<N>(hdr, sx, sxb);
+            let (m0, a1, e1) = load_shared_head::<1>(&head);
             let (x, xb) = if N == 16 {
-                unsafe { finish_from_r4::<1, false>(state, a1, e1, m0, [a], [b], [d], k_ptr) }
+                finish_from_r4::<1, false>(state, a1, e1, m0, [a], [b], [d], k_table)
             } else {
-                unsafe { finish_from_r4::<1, true>(state, a1, e1, m0, [a], [b], [d], k_ptr) }
+                finish_from_r4::<1, true>(state, a1, e1, m0, [a], [b], [d], k_table)
             };
-            unsafe { store_n::<N>(&mut vals[i], x[0], xb[0]) };
+            store_n::<N>(&mut vals[i], x[0], xb[0]);
         }
     }
 }
@@ -1132,7 +1174,6 @@ pub(crate) fn fors_path_level_16(
 }
 
 #[target_feature(enable = "neon,sha2")]
-#[allow(unused_unsafe)]
 fn fors_path_level_16_active(
     state: &[u32; 8],
     adrs: Adrs,
@@ -1143,7 +1184,7 @@ fn fors_path_level_16_active(
     level_offset: usize,
 ) {
     let word2 = (level_offset + 1) as u32;
-    let head = unsafe { make_head(state, adrs.with_word2(word2)) };
+    let head = make_head(state, adrs.with_word2(word2));
     let stride = 16 * (height + 1);
     let sib_off = 16 * (1 + level_offset);
     let z = vdupq_n_u32(0);
@@ -1152,7 +1193,7 @@ fn fors_path_level_16_active(
     while i + 4 <= k {
         let mut x = [z; 4];
         let mut xb = [z; 4];
-        let mut hdrs = [unsafe { make_hdr(0, 0) }; 4];
+        let mut hdrs = [make_hdr(0, 0); 4];
         for l in 0..4 {
             let idx = i + l;
             let pos = indices[idx];
@@ -1163,17 +1204,17 @@ fn fors_path_level_16_active(
             let (left, right) = if pos & 1 == 0 { (node, sib) } else { (sib, node) };
             x[l] = left;
             xb[l] = right;
-            hdrs[l] = unsafe { make_hdr(word2, parent) };
+            hdrs[l] = make_hdr(word2, parent);
         }
         step4_shared_head::<32>(state, &head, &hdrs, &mut x, &mut xb);
         for l in 0..4 {
-            unsafe { vst1q_u8(vals[i + l].as_mut_ptr(), vrev32q_u8(vreinterpretq_u8_u32(x[l]))) };
+            arm::store_be(&mut vals[i + l], 0, x[l]);
         }
         i += 4;
     }
     let rem = k - i;
     if rem > 0 {
-        let k_ptr = core::hint::black_box(super::K.as_ptr());
+        let k_table = core::hint::black_box(&super::K);
         if rem == 3 {
             let mut m1 = [z; 3];
             let mut m2 = [z; 3];
@@ -1186,16 +1227,16 @@ fn fors_path_level_16_active(
                 let node = arm::load_be(&vals[idx], 0);
                 let sib = arm::load_be(&sig[idx * stride + sib_off..], 0);
                 let (left, right) = if pos & 1 == 0 { (node, sib) } else { (sib, node) };
-                let hdr = unsafe { make_hdr(word2, parent) };
-                let (a, b, d) = unsafe { pack_short::<32>(hdr, left, right) };
+                let hdr = make_hdr(word2, parent);
+                let (a, b, d) = pack_short::<32>(hdr, left, right);
                 m1[l] = a;
                 m2[l] = b;
                 m3[l] = d;
             }
-            let (m0, a1, e1) = unsafe { load_shared_head::<3>(&head) };
-            let (x, _) = unsafe { finish_from_r4::<3, false>(state, a1, e1, m0, m1, m2, m3, k_ptr) };
+            let (m0, a1, e1) = load_shared_head::<3>(&head);
+            let (x, _) = finish_from_r4::<3, false>(state, a1, e1, m0, m1, m2, m3, k_table);
             for l in 0..3 {
-                unsafe { vst1q_u8(vals[i + l].as_mut_ptr(), vrev32q_u8(vreinterpretq_u8_u32(x[l]))) };
+                arm::store_be(&mut vals[i + l], 0, x[l]);
             }
         } else if rem == 2 {
             let mut m1 = [z; 2];
@@ -1209,16 +1250,16 @@ fn fors_path_level_16_active(
                 let node = arm::load_be(&vals[idx], 0);
                 let sib = arm::load_be(&sig[idx * stride + sib_off..], 0);
                 let (left, right) = if pos & 1 == 0 { (node, sib) } else { (sib, node) };
-                let hdr = unsafe { make_hdr(word2, parent) };
-                let (a, b, d) = unsafe { pack_short::<32>(hdr, left, right) };
+                let hdr = make_hdr(word2, parent);
+                let (a, b, d) = pack_short::<32>(hdr, left, right);
                 m1[l] = a;
                 m2[l] = b;
                 m3[l] = d;
             }
-            let (m0, a1, e1) = unsafe { load_shared_head::<2>(&head) };
-            let (x, _) = unsafe { finish_from_r4::<2, false>(state, a1, e1, m0, m1, m2, m3, k_ptr) };
+            let (m0, a1, e1) = load_shared_head::<2>(&head);
+            let (x, _) = finish_from_r4::<2, false>(state, a1, e1, m0, m1, m2, m3, k_table);
             for l in 0..2 {
-                unsafe { vst1q_u8(vals[i + l].as_mut_ptr(), vrev32q_u8(vreinterpretq_u8_u32(x[l]))) };
+                arm::store_be(&mut vals[i + l], 0, x[l]);
             }
         } else {
             let pos = indices[i];
@@ -1227,11 +1268,11 @@ fn fors_path_level_16_active(
             let node = arm::load_be(&vals[i], 0);
             let sib = arm::load_be(&sig[i * stride + sib_off..], 0);
             let (left, right) = if pos & 1 == 0 { (node, sib) } else { (sib, node) };
-            let hdr = unsafe { make_hdr(word2, parent) };
-            let (a, b, d) = unsafe { pack_short::<32>(hdr, left, right) };
-            let (m0, a1, e1) = unsafe { load_shared_head::<1>(&head) };
-            let (x, _) = unsafe { finish_from_r4::<1, false>(state, a1, e1, m0, [a], [b], [d], k_ptr) };
-            unsafe { vst1q_u8(vals[i].as_mut_ptr(), vrev32q_u8(vreinterpretq_u8_u32(x[0]))) };
+            let hdr = make_hdr(word2, parent);
+            let (a, b, d) = pack_short::<32>(hdr, left, right);
+            let (m0, a1, e1) = load_shared_head::<1>(&head);
+            let (x, _) = finish_from_r4::<1, false>(state, a1, e1, m0, [a], [b], [d], k_table);
+            arm::store_be(&mut vals[i], 0, x[0]);
         }
     }
 }
@@ -1279,7 +1320,6 @@ pub(crate) fn wots_recover<const N: usize>(
 }
 
 #[target_feature(enable = "neon,sha2")]
-#[allow(unused_unsafe)]
 fn wots_recover_active<const N: usize>(
     state: &[u32; 8],
     adrs: Adrs,
@@ -1303,7 +1343,7 @@ fn wots_recover_active<const N: usize>(
         return;
     }
 
-    let head = unsafe { make_head(state, adrs) };
+    let head = make_head(state, adrs);
     let z = vdupq_n_u32(0);
 
     let mut x = [z; 4];
@@ -1317,7 +1357,7 @@ fn wots_recover_active<const N: usize>(
     while active < 4 && next < total {
         let c = order[next] as usize;
         next += 1;
-        let (vx, vxb) = unsafe { load_n::<N>(&sig[c * N..]) };
+        let (vx, vxb) = load_n::<N>(&sig[c * N..]);
         x[active] = vx;
         xb[active] = vxb;
         chain[active] = c;
@@ -1343,11 +1383,11 @@ fn wots_recover_active<const N: usize>(
             left[l] -= min_left;
             if left[l] == 0 {
                 let c = chain[l];
-                unsafe { store_n::<N>(&mut buf[22 + c * N..], x[l], xb[l]) };
+                store_n::<N>(&mut buf[22 + c * N..], x[l], xb[l]);
                 if next < total {
                     let nc = order[next] as usize;
                     next += 1;
-                    let (vx, vxb) = unsafe { load_n::<N>(&sig[nc * N..]) };
+                    let (vx, vxb) = load_n::<N>(&sig[nc * N..]);
                     x[l] = vx;
                     xb[l] = vxb;
                     chain[l] = nc;
@@ -1373,45 +1413,45 @@ fn wots_recover_active<const N: usize>(
     }
 
     while active > 0 {
-        let k_ptr = core::hint::black_box(super::K.as_ptr());
+        let k_table = core::hint::black_box(&super::K);
         if active == 3 {
             let mut m1 = [z; 3];
             let mut m2 = [z; 3];
             let mut m3 = [z; 3];
             for l in 0..3 {
-                let (a, b, d) = unsafe { pack_short::<N>(make_hdr(chain[l] as u32, cur_t[l]), x[l], xb[l]) };
+                let (a, b, d) = pack_short::<N>(make_hdr(chain[l] as u32, cur_t[l]), x[l], xb[l]);
                 m1[l] = a;
                 m2[l] = b;
                 m3[l] = d;
             }
-            let (m0, a1, e1) = unsafe { load_shared_head::<3>(&head) };
+            let (m0, a1, e1) = load_shared_head::<3>(&head);
             let (nx, nxb) = if N == 16 {
-                unsafe { finish_from_r4::<3, false>(state, a1, e1, m0, m1, m2, m3, k_ptr) }
+                finish_from_r4::<3, false>(state, a1, e1, m0, m1, m2, m3, k_table)
             } else {
-                unsafe { finish_from_r4::<3, true>(state, a1, e1, m0, m1, m2, m3, k_ptr) }
+                finish_from_r4::<3, true>(state, a1, e1, m0, m1, m2, m3, k_table)
             };
             x[..3].copy_from_slice(&nx);
             xb[..3].copy_from_slice(&nxb);
         } else if active == 2 {
-            let (a0, b0, d0) = unsafe { pack_short::<N>(make_hdr(chain[0] as u32, cur_t[0]), x[0], xb[0]) };
-            let (a1p, b1p, d1p) = unsafe { pack_short::<N>(make_hdr(chain[1] as u32, cur_t[1]), x[1], xb[1]) };
-            let (m0, a1, e1) = unsafe { load_shared_head::<2>(&head) };
+            let (a0, b0, d0) = pack_short::<N>(make_hdr(chain[0] as u32, cur_t[0]), x[0], xb[0]);
+            let (a1p, b1p, d1p) = pack_short::<N>(make_hdr(chain[1] as u32, cur_t[1]), x[1], xb[1]);
+            let (m0, a1, e1) = load_shared_head::<2>(&head);
             let (nx, nxb) = if N == 16 {
-                unsafe { finish_from_r4::<2, false>(state, a1, e1, m0, [a0, a1p], [b0, b1p], [d0, d1p], k_ptr) }
+                finish_from_r4::<2, false>(state, a1, e1, m0, [a0, a1p], [b0, b1p], [d0, d1p], k_table)
             } else {
-                unsafe { finish_from_r4::<2, true>(state, a1, e1, m0, [a0, a1p], [b0, b1p], [d0, d1p], k_ptr) }
+                finish_from_r4::<2, true>(state, a1, e1, m0, [a0, a1p], [b0, b1p], [d0, d1p], k_table)
             };
             x[0] = nx[0];
             xb[0] = nxb[0];
             x[1] = nx[1];
             xb[1] = nxb[1];
         } else {
-            let (a0, b0, d0) = unsafe { pack_short::<N>(make_hdr(chain[0] as u32, cur_t[0]), x[0], xb[0]) };
-            let (m0, a1, e1) = unsafe { load_shared_head::<1>(&head) };
+            let (a0, b0, d0) = pack_short::<N>(make_hdr(chain[0] as u32, cur_t[0]), x[0], xb[0]);
+            let (m0, a1, e1) = load_shared_head::<1>(&head);
             let (nx, nxb) = if N == 16 {
-                unsafe { finish_from_r4::<1, false>(state, a1, e1, m0, [a0], [b0], [d0], k_ptr) }
+                finish_from_r4::<1, false>(state, a1, e1, m0, [a0], [b0], [d0], k_table)
             } else {
-                unsafe { finish_from_r4::<1, true>(state, a1, e1, m0, [a0], [b0], [d0], k_ptr) }
+                finish_from_r4::<1, true>(state, a1, e1, m0, [a0], [b0], [d0], k_table)
             };
             x[0] = nx[0];
             xb[0] = nxb[0];
@@ -1422,7 +1462,7 @@ fn wots_recover_active<const N: usize>(
             left[l] -= 1;
             if left[l] == 0 {
                 let c = chain[l];
-                unsafe { store_n::<N>(&mut buf[22 + c * N..], x[l], xb[l]) };
+                store_n::<N>(&mut buf[22 + c * N..], x[l], xb[l]);
             } else {
                 x[k] = x[l];
                 xb[k] = xb[l];
@@ -1451,7 +1491,6 @@ pub(crate) fn wots_sign_fused<const N: usize>(
 }
 
 #[target_feature(enable = "neon,sha2")]
-#[allow(unused_unsafe)]
 fn wots_sign_fused_active<const N: usize>(
     state: &[u32; 8],
     sk_seed: &[u8; N],
@@ -1479,9 +1518,9 @@ fn wots_sign_fused_active<const N: usize>(
         offsets[d as usize] = pos + 1;
     }
 
-    let (sk_x, sk_xb) = unsafe { load_n::<N>(sk_seed) };
-    let prf_head = unsafe { make_head(state, adrs.with_type(WOTS_PRF).with_keypair(adrs.keypair)) };
-    let hash_head = unsafe { make_head(state, adrs.with_type(WOTS_HASH).with_keypair(adrs.keypair)) };
+    let (sk_x, sk_xb) = load_n::<N>(sk_seed);
+    let prf_head = make_head(state, adrs.with_type(WOTS_PRF).with_keypair(adrs.keypair));
+    let hash_head = make_head(state, adrs.with_type(WOTS_HASH).with_keypair(adrs.keypair));
     let z = vdupq_n_u32(0);
 
     let mut x = [z; 4];
@@ -1524,7 +1563,7 @@ fn wots_sign_fused_active<const N: usize>(
                 left[l] -= min_left;
                 if left[l] == 0 {
                     let c = chain[l];
-                    unsafe { store_n::<N>(&mut sig[c * N..], x[l], xb[l]) };
+                    store_n::<N>(&mut sig[c * N..], x[l], xb[l]);
                     if next < len {
                         let nc = order[next] as usize;
                         next += 1;
@@ -1540,17 +1579,17 @@ fn wots_sign_fused_active<const N: usize>(
             }
         } else {
             let hdrs = [
-                unsafe { make_hdr(chain[0] as u32, cur_t[0]) },
-                unsafe { make_hdr(chain[1] as u32, cur_t[1]) },
-                unsafe { make_hdr(chain[2] as u32, cur_t[2]) },
-                unsafe { make_hdr(chain[3] as u32, cur_t[3]) },
+                make_hdr(chain[0] as u32, cur_t[0]),
+                make_hdr(chain[1] as u32, cur_t[1]),
+                make_hdr(chain[2] as u32, cur_t[2]),
+                make_hdr(chain[3] as u32, cur_t[3]),
             ];
             step4_distinct_heads::<N>(state, &heads, &hdrs, &mut x, &mut xb);
             for l in 0..4 {
                 left[l] -= 1;
                 if left[l] == 0 {
                     let c = chain[l];
-                    unsafe { store_n::<N>(&mut sig[c * N..], x[l], xb[l]) };
+                    store_n::<N>(&mut sig[c * N..], x[l], xb[l]);
                     if next < len {
                         let nc = order[next] as usize;
                         next += 1;
@@ -1589,45 +1628,45 @@ fn wots_sign_fused_active<const N: usize>(
     }
 
     while active > 0 {
-        let k_ptr = core::hint::black_box(super::K.as_ptr());
+        let k_table = core::hint::black_box(&super::K);
         if active == 3 {
             let mut m1 = [z; 3];
             let mut m2 = [z; 3];
             let mut m3 = [z; 3];
             for l in 0..3 {
-                let (a, b, d) = unsafe { pack_short::<N>(make_hdr(chain[l] as u32, cur_t[l]), x[l], xb[l]) };
+                let (a, b, d) = pack_short::<N>(make_hdr(chain[l] as u32, cur_t[l]), x[l], xb[l]);
                 m1[l] = a;
                 m2[l] = b;
                 m3[l] = d;
             }
-            let (m0, a1, e1) = unsafe { load_heads::<3>(&[heads[0], heads[1], heads[2]]) };
+            let (m0, a1, e1) = load_heads::<3>(&[heads[0], heads[1], heads[2]]);
             let (nx, nxb) = if N == 16 {
-                unsafe { finish_from_r4::<3, false>(state, a1, e1, m0, m1, m2, m3, k_ptr) }
+                finish_from_r4::<3, false>(state, a1, e1, m0, m1, m2, m3, k_table)
             } else {
-                unsafe { finish_from_r4::<3, true>(state, a1, e1, m0, m1, m2, m3, k_ptr) }
+                finish_from_r4::<3, true>(state, a1, e1, m0, m1, m2, m3, k_table)
             };
             x[..3].copy_from_slice(&nx);
             xb[..3].copy_from_slice(&nxb);
         } else if active == 2 {
-            let (a0, b0, d0) = unsafe { pack_short::<N>(make_hdr(chain[0] as u32, cur_t[0]), x[0], xb[0]) };
-            let (a1p, b1p, d1p) = unsafe { pack_short::<N>(make_hdr(chain[1] as u32, cur_t[1]), x[1], xb[1]) };
-            let (m0, a1, e1) = unsafe { load_heads::<2>(&[heads[0], heads[1]]) };
+            let (a0, b0, d0) = pack_short::<N>(make_hdr(chain[0] as u32, cur_t[0]), x[0], xb[0]);
+            let (a1p, b1p, d1p) = pack_short::<N>(make_hdr(chain[1] as u32, cur_t[1]), x[1], xb[1]);
+            let (m0, a1, e1) = load_heads::<2>(&[heads[0], heads[1]]);
             let (nx, nxb) = if N == 16 {
-                unsafe { finish_from_r4::<2, false>(state, a1, e1, m0, [a0, a1p], [b0, b1p], [d0, d1p], k_ptr) }
+                finish_from_r4::<2, false>(state, a1, e1, m0, [a0, a1p], [b0, b1p], [d0, d1p], k_table)
             } else {
-                unsafe { finish_from_r4::<2, true>(state, a1, e1, m0, [a0, a1p], [b0, b1p], [d0, d1p], k_ptr) }
+                finish_from_r4::<2, true>(state, a1, e1, m0, [a0, a1p], [b0, b1p], [d0, d1p], k_table)
             };
             x[0] = nx[0];
             xb[0] = nxb[0];
             x[1] = nx[1];
             xb[1] = nxb[1];
         } else {
-            let (a0, b0, d0) = unsafe { pack_short::<N>(make_hdr(chain[0] as u32, cur_t[0]), x[0], xb[0]) };
-            let (m0, a1, e1) = unsafe { load_heads::<1>(&[heads[0]]) };
+            let (a0, b0, d0) = pack_short::<N>(make_hdr(chain[0] as u32, cur_t[0]), x[0], xb[0]);
+            let (m0, a1, e1) = load_heads::<1>(&[heads[0]]);
             let (nx, nxb) = if N == 16 {
-                unsafe { finish_from_r4::<1, false>(state, a1, e1, m0, [a0], [b0], [d0], k_ptr) }
+                finish_from_r4::<1, false>(state, a1, e1, m0, [a0], [b0], [d0], k_table)
             } else {
-                unsafe { finish_from_r4::<1, true>(state, a1, e1, m0, [a0], [b0], [d0], k_ptr) }
+                finish_from_r4::<1, true>(state, a1, e1, m0, [a0], [b0], [d0], k_table)
             };
             x[0] = nx[0];
             xb[0] = nxb[0];
@@ -1637,7 +1676,7 @@ fn wots_sign_fused_active<const N: usize>(
             left[l] -= 1;
             if left[l] == 0 {
                 let c = chain[l];
-                unsafe { store_n::<N>(&mut sig[c * N..], x[l], xb[l]) };
+                store_n::<N>(&mut sig[c * N..], x[l], xb[l]);
             } else {
                 if is_prf[l] {
                     is_prf[l] = false;

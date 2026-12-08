@@ -15,7 +15,7 @@ macro_rules! round_function {
     ($feature:literal) => {
         #[inline]
         #[target_feature(enable = $feature)]
-        unsafe fn round(mut a: [V; 25], rc: u64) -> [V; 25] {
+        fn round(mut a: [V; 25], rc: u64) -> [V; 25] {
             let c = [
                 xor3!(a[0], a[5], xor3!(a[10], a[15], a[20])),
                 xor3!(a[1], a[6], xor3!(a[11], a[16], a[21])),
@@ -83,13 +83,39 @@ macro_rules! permutation {
     ($feature:literal) => {
         round_function!($feature);
         #[target_feature(enable = $feature)]
-        pub(super) unsafe fn permute(words: &mut States) {
-            // Register conversions preserve lane order and cover exactly one word per state.
-            let mut a: [V; 25] = unsafe { core::mem::transmute(*words) };
+        pub(super) fn permute(words: &mut States) {
+            let mut a: [V; 25] = core::array::from_fn(|i| {
+                let w = words[i];
+                _mm512_setr_epi64(
+                    w[0] as i64,
+                    w[1] as i64,
+                    w[2] as i64,
+                    w[3] as i64,
+                    w[4] as i64,
+                    w[5] as i64,
+                    w[6] as i64,
+                    w[7] as i64,
+                )
+            });
             for &rc in &RC {
-                a = unsafe { round(a, rc) };
+                a = round(a, rc);
             }
-            *words = unsafe { core::mem::transmute::<[V; 25], States>(a) };
+            for i in 0..25 {
+                let q0 = _mm512_extracti32x4_epi32::<0>(a[i]);
+                let q1 = _mm512_extracti32x4_epi32::<1>(a[i]);
+                let q2 = _mm512_extracti32x4_epi32::<2>(a[i]);
+                let q3 = _mm512_extracti32x4_epi32::<3>(a[i]);
+                words[i] = [
+                    _mm_extract_epi64::<0>(q0) as u64,
+                    _mm_extract_epi64::<1>(q0) as u64,
+                    _mm_extract_epi64::<0>(q1) as u64,
+                    _mm_extract_epi64::<1>(q1) as u64,
+                    _mm_extract_epi64::<0>(q2) as u64,
+                    _mm_extract_epi64::<1>(q2) as u64,
+                    _mm_extract_epi64::<0>(q3) as u64,
+                    _mm_extract_epi64::<1>(q3) as u64,
+                ];
+            }
         }
     };
 }
@@ -166,7 +192,7 @@ mod sha3 {
     /// simultaneous scalar rounds do not trigger vector register spills.
     #[inline]
     #[target_feature(enable = "neon,sha3")]
-    unsafe fn round_inplace(mut a: [V; 25], rc: u64) -> [V; 25] {
+    fn round_inplace(mut a: [V; 25], rc: u64) -> [V; 25] {
         let c = [
             veor3q_u64(a[0], a[5], veor3q_u64(a[10], a[15], a[20])),
             veor3q_u64(a[1], a[6], veor3q_u64(a[11], a[16], a[21])),
@@ -289,37 +315,42 @@ mod sha3 {
 
     #[inline]
     #[target_feature(enable = "neon,sha3")]
-    unsafe fn load_pair(words: &States, off: usize) -> [V; 25] {
-        core::array::from_fn(|i| unsafe { vld1q_u64(words[i].as_ptr().add(off)) })
+    fn load_pair(words: &States, off: usize) -> [V; 25] {
+        core::array::from_fn(|i| {
+            let s = &words[i][off..off + 2];
+            vsetq_lane_u64::<1>(s[1], vsetq_lane_u64::<0>(s[0], vdupq_n_u64(0)))
+        })
     }
 
     #[inline]
     #[target_feature(enable = "neon,sha3")]
-    unsafe fn store_pair(words: &mut States, off: usize, a: &[V; 25]) {
+    fn store_pair(words: &mut States, off: usize, a: &[V; 25]) {
         for i in 0..25 {
-            unsafe { vst1q_u64(words[i].as_mut_ptr().add(off), a[i]) };
+            let dst = &mut words[i][off..off + 2];
+            dst[0] = vgetq_lane_u64::<0>(a[i]);
+            dst[1] = vgetq_lane_u64::<1>(a[i]);
         }
     }
 
     #[target_feature(enable = "neon,sha3")]
-    unsafe fn permute_pair(words: &mut States, off: usize) {
-        let mut a = unsafe { load_pair(words, off) };
+    fn permute_pair(words: &mut States, off: usize) {
+        let mut a = load_pair(words, off);
         for &rc in &RC {
-            a = unsafe { round(a, rc) };
+            a = round(a, rc);
         }
-        unsafe { store_pair(words, off, &a) };
+        store_pair(words, off, &a);
     }
 
     /// 3-way hybrid: 2 lanes on NEON SHA3 + 1 lane on scalar ALUs.
     #[target_feature(enable = "neon,sha3")]
-    unsafe fn permute3(words: &mut States, off: usize) {
-        let mut v = unsafe { load_pair(words, off) };
+    fn permute3(words: &mut States, off: usize) {
+        let mut v = load_pair(words, off);
         let mut s: [u64; 25] = core::array::from_fn(|i| words[i][off + 2]);
         for &rc in &RC {
-            v = unsafe { round_inplace(v, rc) };
+            v = round_inplace(v, rc);
             round_scalar(&mut s, rc);
         }
-        unsafe { store_pair(words, off, &v) };
+        store_pair(words, off, &v);
         for i in 0..25 {
             words[i][off + 2] = s[i];
         }
@@ -327,22 +358,22 @@ mod sha3 {
 
     /// 5-way hybrid: 2x2 lanes on NEON SHA3 + 1 lane on scalar ALUs (2:1 round cadence).
     #[target_feature(enable = "neon,sha3")]
-    unsafe fn permute5(words: &mut States, off: usize) {
-        let mut a0 = unsafe { load_pair(words, off) };
+    fn permute5(words: &mut States, off: usize) {
+        let mut a0 = load_pair(words, off);
         let mut s: [u64; 25] = core::array::from_fn(|i| words[i][off + 4]);
         for k in 0..12 {
-            a0 = unsafe { round_inplace(a0, RC[2 * k]) };
-            a0 = unsafe { round_inplace(a0, RC[2 * k + 1]) };
+            a0 = round_inplace(a0, RC[2 * k]);
+            a0 = round_inplace(a0, RC[2 * k + 1]);
             round_scalar(&mut s, RC[k]);
         }
-        unsafe { store_pair(words, off, &a0) };
-        let mut a1 = unsafe { load_pair(words, off + 2) };
+        store_pair(words, off, &a0);
+        let mut a1 = load_pair(words, off + 2);
         for k in 0..12 {
-            a1 = unsafe { round_inplace(a1, RC[2 * k]) };
-            a1 = unsafe { round_inplace(a1, RC[2 * k + 1]) };
+            a1 = round_inplace(a1, RC[2 * k]);
+            a1 = round_inplace(a1, RC[2 * k + 1]);
             round_scalar(&mut s, RC[12 + k]);
         }
-        unsafe { store_pair(words, off + 2, &a1) };
+        store_pair(words, off + 2, &a1);
         for i in 0..25 {
             words[i][off + 4] = s[i];
         }
@@ -350,24 +381,24 @@ mod sha3 {
 
     /// 8-way hybrid: 3x2 lanes on NEON SHA3 + 2 lanes on scalar ALUs (3:2 round cadence).
     #[target_feature(enable = "neon,sha3")]
-    pub(super) unsafe fn permute(words: &mut States) {
-        let mut a0 = unsafe { load_pair(words, 0) };
+    pub(super) fn permute(words: &mut States) {
+        let mut a0 = load_pair(words, 0);
         let mut s: [u64; 25] = core::array::from_fn(|i| words[i][6]);
         for k in 0..8 {
-            a0 = unsafe { round_inplace(a0, RC[3 * k]) };
-            a0 = unsafe { round_inplace(a0, RC[3 * k + 1]) };
+            a0 = round_inplace(a0, RC[3 * k]);
+            a0 = round_inplace(a0, RC[3 * k + 1]);
             round_scalar(&mut s, RC[2 * k]);
-            a0 = unsafe { round_inplace(a0, RC[3 * k + 2]) };
+            a0 = round_inplace(a0, RC[3 * k + 2]);
             round_scalar(&mut s, RC[2 * k + 1]);
         }
-        unsafe { store_pair(words, 0, &a0) };
+        store_pair(words, 0, &a0);
 
-        let mut a1 = unsafe { load_pair(words, 2) };
+        let mut a1 = load_pair(words, 2);
         for k in 0..4 {
-            a1 = unsafe { round_inplace(a1, RC[3 * k]) };
-            a1 = unsafe { round_inplace(a1, RC[3 * k + 1]) };
+            a1 = round_inplace(a1, RC[3 * k]);
+            a1 = round_inplace(a1, RC[3 * k + 1]);
             round_scalar(&mut s, RC[16 + 2 * k]);
-            a1 = unsafe { round_inplace(a1, RC[3 * k + 2]) };
+            a1 = round_inplace(a1, RC[3 * k + 2]);
             round_scalar(&mut s, RC[16 + 2 * k + 1]);
         }
         for i in 0..25 {
@@ -375,56 +406,56 @@ mod sha3 {
         }
         s = core::array::from_fn(|i| words[i][7]);
         for k in 0..4 {
-            a1 = unsafe { round_inplace(a1, RC[12 + 3 * k]) };
-            a1 = unsafe { round_inplace(a1, RC[12 + 3 * k + 1]) };
+            a1 = round_inplace(a1, RC[12 + 3 * k]);
+            a1 = round_inplace(a1, RC[12 + 3 * k + 1]);
             round_scalar(&mut s, RC[2 * k]);
-            a1 = unsafe { round_inplace(a1, RC[12 + 3 * k + 2]) };
+            a1 = round_inplace(a1, RC[12 + 3 * k + 2]);
             round_scalar(&mut s, RC[2 * k + 1]);
         }
-        unsafe { store_pair(words, 2, &a1) };
+        store_pair(words, 2, &a1);
 
-        let mut a2 = unsafe { load_pair(words, 4) };
+        let mut a2 = load_pair(words, 4);
         for k in 0..8 {
-            a2 = unsafe { round_inplace(a2, RC[3 * k]) };
-            a2 = unsafe { round_inplace(a2, RC[3 * k + 1]) };
+            a2 = round_inplace(a2, RC[3 * k]);
+            a2 = round_inplace(a2, RC[3 * k + 1]);
             round_scalar(&mut s, RC[8 + 2 * k]);
-            a2 = unsafe { round_inplace(a2, RC[3 * k + 2]) };
+            a2 = round_inplace(a2, RC[3 * k + 2]);
             round_scalar(&mut s, RC[8 + 2 * k + 1]);
         }
-        unsafe { store_pair(words, 4, &a2) };
+        store_pair(words, 4, &a2);
         for i in 0..25 {
             words[i][7] = s[i];
         }
     }
 
     #[target_feature(enable = "neon,sha3")]
-    pub(super) unsafe fn permute_active(words: &mut States, active: usize) {
+    pub(super) fn permute_active(words: &mut States, active: usize) {
         match active {
             0 => {}
-            1 | 2 => unsafe { permute_pair(words, 0) },
-            3 => unsafe { permute3(words, 0) },
-            4 => unsafe {
+            1 | 2 => permute_pair(words, 0),
+            3 => permute3(words, 0),
+            4 => {
                 permute_pair(words, 0);
                 permute_pair(words, 2);
-            },
-            5 => unsafe { permute5(words, 0) },
-            6 => unsafe {
+            }
+            5 => permute5(words, 0),
+            6 => {
                 permute3(words, 0);
                 permute3(words, 3);
-            },
-            7 => unsafe {
+            }
+            7 => {
                 permute5(words, 0);
                 permute_pair(words, 5);
-            },
-            _ => unsafe { permute(words) },
+            }
+            _ => permute(words),
         }
     }
 
     #[target_feature(enable = "neon,sha3")]
-    pub(super) unsafe fn single(state: &mut [u64; 25]) {
+    pub(super) fn single(state: &mut [u64; 25]) {
         let mut a = state.map(|word| vdupq_n_u64(word));
         for &rc in &RC {
-            a = unsafe { round(a, rc) };
+            a = round(a, rc);
         }
         for i in 0..25 {
             state[i] = vgetq_lane_u64::<0>(a[i]);
@@ -434,7 +465,7 @@ mod sha3 {
     // Keep all 25 words in SHA3 vector registers across consecutive rate blocks.
     // The two vector lanes carry duplicates of this one sequential sponge.
     #[target_feature(enable = "neon,sha3")]
-    pub(super) unsafe fn blocks(state: &mut [u64; 25], input: &[u8]) {
+    pub(super) fn blocks(state: &mut [u64; 25], input: &[u8]) {
         let mut a = state.map(|word| vdupq_n_u64(word));
         for block in input.as_chunks::<{ super::super::RATE }>().0 {
             macro_rules! absorb_word {
@@ -461,7 +492,7 @@ mod sha3 {
             absorb_word!(15);
             absorb_word!(16);
             for &rc in &RC {
-                a = unsafe { round(a, rc) };
+                a = round(a, rc);
             }
         }
         for i in 0..25 {
@@ -504,24 +535,28 @@ mod neon {
     round_function!("neon");
 
     #[target_feature(enable = "neon")]
-    pub(super) unsafe fn permute_active(words: &mut States, active: usize) {
+    pub(super) fn permute_active(words: &mut States, active: usize) {
         let pairs = active.min(WIDTH).div_ceil(2);
         for p in 0..pairs {
             let off = 2 * p;
-            let mut a: [V; 25] =
-                core::array::from_fn(|i| unsafe { vld1q_u64(words[i].as_ptr().add(off)) });
+            let mut a: [V; 25] = core::array::from_fn(|i| {
+                let s = &words[i][off..off + 2];
+                vsetq_lane_u64::<1>(s[1], vsetq_lane_u64::<0>(s[0], vdupq_n_u64(0)))
+            });
             for &rc in &RC {
-                a = unsafe { round(a, rc) };
+                a = round(a, rc);
             }
             for i in 0..25 {
-                unsafe { vst1q_u64(words[i].as_mut_ptr().add(off), a[i]) };
+                let dst = &mut words[i][off..off + 2];
+                dst[0] = vgetq_lane_u64::<0>(a[i]);
+                dst[1] = vgetq_lane_u64::<1>(a[i]);
             }
         }
     }
 
     #[target_feature(enable = "neon")]
-    pub(super) unsafe fn permute(words: &mut States) {
-        unsafe { permute_active(words, WIDTH) }
+    pub(super) fn permute(words: &mut States) {
+        permute_active(words, WIDTH)
     }
 }
 
@@ -536,7 +571,7 @@ mod mixed {
     }
     #[inline]
     #[target_feature(enable = "neon")]
-    unsafe fn xor3(a: V, b: V, c: V) -> V {
+    fn xor3(a: V, b: V, c: V) -> V {
         V {
             pair: veorq_u64(a.pair, veorq_u64(b.pair, c.pair)),
             scalar: a.scalar ^ b.scalar ^ c.scalar,
@@ -549,7 +584,7 @@ mod mixed {
     }
     #[inline]
     #[target_feature(enable = "neon")]
-    unsafe fn theta(a: V, b: V) -> V {
+    fn theta(a: V, b: V) -> V {
         V {
             pair: veorq_u64(a.pair, vsriq_n_u64::<63>(vshlq_n_u64::<1>(b.pair), b.pair)),
             scalar: a.scalar ^ b.scalar.rotate_left(1),
@@ -557,28 +592,26 @@ mod mixed {
     }
     macro_rules! theta {
         ($a:expr, $b:expr) => {
-            unsafe { theta($a, $b) }
+            theta($a, $b)
         };
     }
     #[inline]
     #[target_feature(enable = "neon")]
-    unsafe fn rho<const R: i32, const S: i32>(a: V, d: V) -> V {
-        {
-            let x = veorq_u64(a.pair, d.pair);
-            V {
-                pair: vsriq_n_u64::<S>(vshlq_n_u64::<R>(x), x),
-                scalar: (a.scalar ^ d.scalar).rotate_left(R as u32),
-            }
+    fn rho<const R: i32, const S: i32>(a: V, d: V) -> V {
+        let x = veorq_u64(a.pair, d.pair);
+        V {
+            pair: vsriq_n_u64::<S>(vshlq_n_u64::<R>(x), x),
+            scalar: (a.scalar ^ d.scalar).rotate_left(R as u32),
         }
     }
     macro_rules! rho {
         ($a:expr, $d:expr, $r:literal) => {
-            unsafe { rho::<$r, { 64 - $r }>($a, $d) }
+            rho::<$r, { 64 - $r }>($a, $d)
         };
     }
     #[inline]
     #[target_feature(enable = "neon")]
-    unsafe fn chi(a: V, b: V, c: V) -> V {
+    fn chi(a: V, b: V, c: V) -> V {
         V {
             pair: veorq_u64(a.pair, vbicq_u64(c.pair, b.pair)),
             scalar: a.scalar ^ (!b.scalar & c.scalar),
@@ -586,12 +619,12 @@ mod mixed {
     }
     macro_rules! chi {
         ($a:expr, $b:expr, $c:expr) => {
-            unsafe { chi($a, $b, $c) }
+            chi($a, $b, $c)
         };
     }
     #[inline]
     #[target_feature(enable = "neon")]
-    unsafe fn iota(a: V, rc: u64) -> V {
+    fn iota(a: V, rc: u64) -> V {
         V {
             pair: veorq_u64(a.pair, vdupq_n_u64(rc)),
             scalar: a.scalar ^ rc,
@@ -599,20 +632,20 @@ mod mixed {
     }
     macro_rules! iota {
         ($a:expr, $rc:expr) => {
-            unsafe { iota($a, $rc) }
+            iota($a, $rc)
         };
     }
     round_function!("neon");
 
     #[target_feature(enable = "neon")]
-    pub(super) unsafe fn permute(words: &mut States) {
+    pub(super) fn permute(words: &mut States) {
         // Run the third independent state on integer ALUs alongside two NEON lanes.
         let mut a = core::array::from_fn(|i| V {
             pair: vcombine_u64(vcreate_u64(words[i][0]), vcreate_u64(words[i][1])),
             scalar: words[i][2],
         });
         for &rc in &RC {
-            a = unsafe { round(a, rc) };
+            a = round(a, rc);
         }
         for i in 0..25 {
             words[i] = [

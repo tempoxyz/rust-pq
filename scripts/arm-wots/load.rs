@@ -1,4 +1,4 @@
-#![allow(unused_unsafe)]
+#![allow(unused_unsafe, dead_code)]
 // Input offsets and the known-zero byte have disjoint codes.
 type V = [u8; 16];
 fn vrev32q_u8(x: V) -> V {
@@ -23,6 +23,26 @@ fn vdup_n_u8(x: u8) -> [u8; 8] {
 fn vdupq_n_u32(x: u32) -> V {
     assert_eq!(x, 0);
     [255; 16]
+}
+fn vdupq_n_u64(x: u64) -> V {
+    assert_eq!(x, 0);
+    [255; 16]
+}
+fn vreinterpretq_u8_u32(x: V) -> V {
+    x
+}
+fn vreinterpretq_u8_u64(x: V) -> V {
+    x
+}
+fn vsetq_lane_u64<const LANE: i32>(w: u64, mut v: V) -> V {
+    let off = LANE as usize * 8;
+    v[off..off + 8].copy_from_slice(&w.to_ne_bytes());
+    v
+}
+fn vsetq_lane_u32<const LANE: i32>(w: u32, mut v: V) -> V {
+    let off = LANE as usize * 4;
+    v[off..off + 4].copy_from_slice(&w.to_ne_bytes());
+    v
 }
 // PRODUCTION
 fn run<const N: usize>() {

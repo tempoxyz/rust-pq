@@ -33,7 +33,7 @@ def endpoints(directory):
     ]
     body = "\n".join(helpers).replace("super::K", "K")
     body = re.sub(
-        r"vld1q_u32\(((?:heads\[l\]|head)\.(?:m0|a1|e1))\.as_ptr\(\)\)", r"\1", body
+        r"arm::load_words\(&((?:heads\[l\]|head)\.(?:m0|a1|e1)), 0\)", r"\1", body
     )
     body = body.replace("first: u32", "first: Keypair").replace(
         "msgs: &mut [[u8; L]", "msgs: &mut [[Cell; L]"

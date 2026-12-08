@@ -62,13 +62,13 @@ fn pair(a: [V; 25], rc: u64, kind: &'static str) -> [V; 25] {
     }
     result
 }
-unsafe fn round_sha3(a: [V; 25], rc: u64) -> [V; 25] {
+fn round_sha3(a: [V; 25], rc: u64) -> [V; 25] {
     pair(a, rc, "sha3")
 }
-unsafe fn round_neon(a: [V; 25], rc: u64) -> [V; 25] {
+fn round_neon(a: [V; 25], rc: u64) -> [V; 25] {
     pair(a, rc, "neon")
 }
-unsafe fn round_inplace(a: [V; 25], rc: u64) -> [V; 25] {
+fn round_inplace(a: [V; 25], rc: u64) -> [V; 25] {
     pair(a, rc, "inplace")
 }
 

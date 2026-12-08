@@ -15,24 +15,9 @@ const ROT: [[u64; 5]; 5] = [
 
 #[inline]
 #[target_feature(enable = "avx512f")]
-fn load_u64x8(lanes: [u64; 8]) -> V {
-    _mm512_setr_epi64(
-        lanes[0] as i64,
-        lanes[1] as i64,
-        lanes[2] as i64,
-        lanes[3] as i64,
-        lanes[4] as i64,
-        lanes[5] as i64,
-        lanes[6] as i64,
-        lanes[7] as i64,
-    )
-}
-
-#[inline]
-#[target_feature(enable = "avx512f")]
 fn indices<const BASE: usize, const STEP: usize>() -> V {
     let lanes: [u64; 8] = core::array::from_fn(|i| ((BASE + i * STEP) % 5) as u64);
-    load_u64x8(lanes)
+    unsafe { core::mem::transmute(lanes) }
 }
 
 #[inline]
@@ -65,7 +50,9 @@ fn rho<const DIAG: bool, const I: usize>(x: V, d: V) -> V {
             0
         }
     });
-    _mm512_rolv_epi64(_mm512_xor_si512(x, d), load_u64x8(rotations))
+    _mm512_rolv_epi64(_mm512_xor_si512(x, d), unsafe {
+        core::mem::transmute::<[u64; 8], __m512i>(rotations)
+    })
 }
 
 #[inline]
@@ -126,9 +113,7 @@ fn odd(a: Grid, rc: u64) -> Grid {
 
 #[inline]
 #[target_feature(enable = "avx512f")]
-fn write_row(state: &mut [u64; 25], y: usize, row: V) {
-    assert!(y < 5);
-    // SAFETY: y < 5 ensures 5 * y + 5 <= 25, so the 5-lane mask (0b1_1111) stays within `state`.
+unsafe fn write_row(state: &mut [u64; 25], y: usize, row: V) {
     unsafe { _mm512_mask_storeu_epi64(state.as_mut_ptr().add(5 * y).cast(), 31, row) }
 }
 
@@ -157,7 +142,7 @@ fn absorb(s: &mut [u64; 25], blocks: &[u8]) {
         }
     }
     for (y, &row) in a.iter().enumerate() {
-        write_row(s, y, row);
+        unsafe { write_row(s, y, row) }
     }
 }
 

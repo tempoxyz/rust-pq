@@ -1,4 +1,4 @@
-#![allow(unused_unsafe)]
+#![allow(unused_unsafe, dead_code)]
 use std::cell::RefCell;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum V {
@@ -22,6 +22,25 @@ mod arm {
             assert_eq!(bytes[off + j], first + j);
         }
         V::Bytes(first)
+    }
+    pub fn store_words(a: V, e: V) -> [u32; 8] {
+        let V::Acc(sa, 0) = a else {
+            panic!("bad feed-forward store")
+        };
+        let V::Acc(se, 4) = e else {
+            panic!("bad feed-forward store")
+        };
+        assert_eq!(sa, se);
+        std::array::from_fn(|j| sa * 8 + j as u32)
+    }
+    pub fn store_be(out: &mut [u32; 16], off: usize, v: V) {
+        assert_eq!(off, 0);
+        let V::Acc(s, 0) = v else {
+            panic!("bad digest store")
+        };
+        for j in 0..16 {
+            out[j] = s * 16 + j as u32;
+        }
     }
 }
 unsafe fn vld1q_u32(ptr: *const u32) -> V {
@@ -80,10 +99,10 @@ fn compress_block_lanes<const G: usize, const HIGH: bool>(
     a: &mut [V; G],
     e: &mut [V; G],
     m: &mut [[V; 4]; G],
-    ptr: *const u32,
+    ptr: &[u32; 64],
 ) {
     assert!(HIGH);
-    assert_eq!(ptr, K.as_ptr());
+    assert_eq!(ptr.as_ptr(), K.as_ptr());
     for j in 0..G {
         let V::Acc(old, 0) = a[j] else {
             panic!("bad input state")

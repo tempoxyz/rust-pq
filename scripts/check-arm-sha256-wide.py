@@ -88,9 +88,11 @@ def extract_kernel_block(src: str) -> str:
     block = src[start:end]
     # Unwrap `kernel! { ... }` macro so the functions compile directly in our symbolic harness.
     block = block.replace("kernel! {", "", 1)
-    # Remove the matching closing `}` of `kernel! {` at the end
-    idx = block.rfind("}")
-    block = block[:idx] + block[idx + 1 :]
+    # Remove the matching closing `}` of `kernel! {` right before `finish_from_r4`
+    marker = "\n}\n\n/// Run rounds 4..63"
+    if marker not in block:
+        raise ValueError("could not locate closing brace of kernel! macro")
+    block = block.replace(marker, "\n\n/// Run rounds 4..63", 1)
     block = block.replace("super::K", "SHA256_K")
     return block
 
@@ -109,11 +111,14 @@ def check_symbolic_kernel_ast(scratch: Path) -> None:
         raise ValueError("could not extract Head struct")
 
     def get_fn(name: str) -> str:
-        s = kblock.index(f"unsafe fn {name}")
-        # Find closing brace at 4-space indent
-        e = kblock.index("\n    }", s) + 6
+        s = kblock.index(f"fn {name}")
+        line_start = kblock.rfind("\n", 0, s) + 1
+        indent = kblock[line_start:s]
+        close = "\n" + indent + "}"
+        e = kblock.index(close, s) + len(close)
         return kblock[s:e]
 
+    store4_fn = get_fn("store4")
     make_head_fn = get_fn("make_head")
     step_lanes_fn = get_fn("step_lanes")
     finish_fn = get_fn("finish_from_r4")
@@ -190,6 +195,9 @@ mod arm {{
     pub fn load_words(s: &[u32], off: usize) -> V {{
         if s.len() == 64 {{
             intern(Expr::ConstK(off))
+        }} else if s.len() == 4 {{
+            assert_eq!(off, 0);
+            V(s[0])
         }} else {{
             assert!(off == 0 || off == 4);
             intern(Expr::State(off))
@@ -201,7 +209,7 @@ mod arm {{
     }}
 }}
 
-unsafe fn vdupq_n_u32(x: u32) -> V {{ assert_eq!(x, 0); intern(Expr::Zero) }}
+fn vdupq_n_u32(x: u32) -> V {{ assert_eq!(x, 0); intern(Expr::Zero) }}
 unsafe fn vld1q_u32(ptr: *const u32) -> V {{
     let tag = *ptr;
     let is_k = *ptr.add(1) == tag.wrapping_add(1) && *ptr.add(2) == tag.wrapping_add(2) && *ptr.add(3) == tag.wrapping_add(3);
@@ -217,13 +225,15 @@ unsafe fn vst1q_u32(ptr: *mut u32, v: V) {{
     *ptr.add(2) = 0xcafe_babe;
     *ptr.add(3) = 0x1234_5678;
 }}
-unsafe fn vaddq_u32(a: V, b: V) -> V {{ intern(Expr::Add(a.0 as usize, b.0 as usize)) }}
-unsafe fn vsha256hq_u32(d: V, n: V, m: V) -> V {{ intern(Expr::Sha256H(d.0 as usize, n.0 as usize, m.0 as usize)) }}
-unsafe fn vsha256h2q_u32(d: V, n: V, m: V) -> V {{ intern(Expr::Sha256H2(d.0 as usize, n.0 as usize, m.0 as usize)) }}
-unsafe fn vsha256su0q_u32(d: V, n: V) -> V {{ intern(Expr::Sha256Su0(d.0 as usize, n.0 as usize)) }}
-unsafe fn vsha256su1q_u32(d: V, n: V, m: V) -> V {{ intern(Expr::Sha256Su1(d.0 as usize, n.0 as usize, m.0 as usize)) }}
+fn vgetq_lane_u32<const LANE: i32>(v: V) -> u32 {{ if LANE == 0 {{ v.0 }} else {{ 0xdead_beef }} }}
+fn vaddq_u32(a: V, b: V) -> V {{ intern(Expr::Add(a.0 as usize, b.0 as usize)) }}
+fn vsha256hq_u32(d: V, n: V, m: V) -> V {{ intern(Expr::Sha256H(d.0 as usize, n.0 as usize, m.0 as usize)) }}
+fn vsha256h2q_u32(d: V, n: V, m: V) -> V {{ intern(Expr::Sha256H2(d.0 as usize, n.0 as usize, m.0 as usize)) }}
+fn vsha256su0q_u32(d: V, n: V) -> V {{ intern(Expr::Sha256Su0(d.0 as usize, n.0 as usize)) }}
+fn vsha256su1q_u32(d: V, n: V, m: V) -> V {{ intern(Expr::Sha256Su1(d.0 as usize, n.0 as usize, m.0 as usize)) }}
 
 {m_head.group(0)}
+{store4_fn}
 {make_head_fn}
 {step_lanes_fn}
 {finish_fn}
@@ -301,7 +311,7 @@ fn check_finish<const L: usize, const NEED_EFGH: bool>() {{
     let m1: [V; L] = core::array::from_fn(|l| intern(Expr::Block(l, 1)));
     let m2: [V; L] = core::array::from_fn(|l| intern(Expr::Block(l, 2)));
     let m3: [V; L] = core::array::from_fn(|l| intern(Expr::Block(l, 3)));
-    let (out_a, out_e) = unsafe {{ finish_from_r4::<L, NEED_EFGH>(&st, a1, e1, m0, m1, m2, m3, SHA256_K.as_ptr()) }};
+    let (out_a, out_e) = unsafe {{ finish_from_r4::<L, NEED_EFGH>(&st, a1, e1, m0, m1, m2, m3, &SHA256_K) }};
     for l in 0..L {{
         let (exp_a, exp_e) = lean_finish_from_r4(NEED_EFGH, l);
         assert_eq!(out_a[l], exp_a, "finish_from_r4<{{L}},{{NEED_EFGH}}> abcd AST mismatch on lane {{l}}");
@@ -320,7 +330,7 @@ fn check_compress<const L: usize, const NEED_EFGH: bool>() {{
         intern(Expr::Block(l, 2)),
         intern(Expr::Block(l, 3)),
     ]);
-    unsafe {{ compress_block_lanes::<L, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, SHA256_K.as_ptr()) }};
+    unsafe {{ compress_block_lanes::<L, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, &SHA256_K) }};
     for l in 0..L {{
         let (exp_a, exp_e) = lean_compress_block(NEED_EFGH, l);
         assert_eq!(abcd[l], exp_a, "compress_block_lanes<{{L}},{{NEED_EFGH}}> abcd AST mismatch on lane {{l}}");
@@ -412,11 +422,11 @@ def check_full_caller_replay(scratch: Path) -> None:
         "for lane in 0..L { record_block_words(state, m0[lane], m1[lane], m2[lane], m3[lane]); }\n        let mut abcd = a1;",
         1,
     )
-    if "step_lanes::<L, 0, NEED_EFGH>(abcd, efgh, m, k_ptr);" not in arm_wide_src:
+    if "step_lanes::<L, 0, NEED_EFGH>(abcd, efgh, m, k_table);" not in arm_wide_src:
         raise ValueError("unexpected compress_block_lanes body in arm_wide.rs")
     arm_wide_src = arm_wide_src.replace(
-        "step_lanes::<L, 0, NEED_EFGH>(abcd, efgh, m, k_ptr);",
-        "for lane in 0..L { let st = [abcd[lane].0[0], abcd[lane].0[1], abcd[lane].0[2], abcd[lane].0[3], efgh[lane].0[0], efgh[lane].0[1], efgh[lane].0[2], efgh[lane].0[3]]; record_block_words(&st, m[lane][0], m[lane][1], m[lane][2], m[lane][3]); }\n        step_lanes::<L, 0, NEED_EFGH>(abcd, efgh, m, k_ptr);",
+        "step_lanes::<L, 0, NEED_EFGH>(abcd, efgh, m, k_table);",
+        "for lane in 0..L { let st = [abcd[lane].0[0], abcd[lane].0[1], abcd[lane].0[2], abcd[lane].0[3], efgh[lane].0[0], efgh[lane].0[1], efgh[lane].0[2], efgh[lane].0[3]]; record_block_words(&st, m[lane][0], m[lane][1], m[lane][2], m[lane][3]); }\n        step_lanes::<L, 0, NEED_EFGH>(abcd, efgh, m, k_table);",
         1,
     )
 
@@ -433,8 +443,8 @@ def check_full_caller_replay(scratch: Path) -> None:
     if "group!(0);" not in paired_src:
         raise ValueError("unexpected rounds_lanes / compress_multi_1_active body in paired.rs")
     paired_src = paired_src.replace(
-        "macro_rules! step {\n        ($i:expr) => {{",
-        "for lane in 0..K_LANES { record_block512_words(&lanes[lane].state, &lanes[lane].schedule); }\n    macro_rules! step {\n        ($i:expr) => {{",
+        "macro_rules! step {\n            ($i:expr) => {{",
+        "for lane in 0..K_LANES { record_block512_words(&lanes[lane].state, &lanes[lane].schedule); }\n        macro_rules! step {\n            ($i:expr) => {{",
         1,
     )
     paired_src = paired_src.replace(
@@ -603,6 +613,21 @@ pub mod neon_ops {{
         uint8x16_t(out)
     }}
 
+    pub fn vreinterpretq_u64_u8(v: uint8x16_t) -> uint64x2_t {{
+        uint64x2_t([
+            u64::from_le_bytes(v.0[0..8].try_into().unwrap()),
+            u64::from_le_bytes(v.0[8..16].try_into().unwrap()),
+        ])
+    }}
+
+    pub fn vgetq_lane_u32<const LANE: i32>(v: uint32x4_t) -> u32 {{
+        v.0[LANE as usize]
+    }}
+
+    pub fn vgetq_lane_u64<const LANE: i32>(v: uint64x2_t) -> u64 {{
+        v.0[LANE as usize]
+    }}
+
     pub fn vrev32q_u8(v: uint8x16_t) -> uint8x16_t {{
         let mut out = [0u8; 16];
         for g in 0..4 {{
@@ -728,6 +753,14 @@ pub mod sha256 {{
                     u32::from_be_bytes(b[off + 12..off + 16].try_into().unwrap()),
                 ])
             }}
+            pub fn store_words(a: V, e: V) -> [u32; 8] {{
+                [a.0[0], a.0[1], a.0[2], a.0[3], e.0[0], e.0[1], e.0[2], e.0[3]]
+            }}
+            pub fn store_be(b: &mut [u8], off: usize, v: V) {{
+                for i in 0..4 {{
+                    b[off + 4 * i..off + 4 * i + 4].copy_from_slice(&v.0[i].to_be_bytes());
+                }}
+            }}
         }}
     }}
 
@@ -795,6 +828,9 @@ pub mod sha512 {{
             pub type V = uint64x2_t;
             pub fn available() -> bool {{ true }}
             pub fn load_words(w: &[u64], at: usize) -> V {{ uint64x2_t([w[at], w[at + 1]]) }}
+            pub fn store_words(a: V, b: V) -> [u64; 4] {{
+                [a.0[0], a.0[1], b.0[0], b.0[1]]
+            }}
             pub fn load_be(b: &[u8], off: usize) -> V {{
                 uint64x2_t([
                     u64::from_be_bytes(b[off..off + 8].try_into().unwrap()),

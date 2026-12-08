@@ -143,62 +143,6 @@ kernel! {
         }
     }
 
-    /// Run rounds 4..63 (steps 1..=15) on `L` lanes with deferred `W16..W19`
-    /// so step 1 starts immediately after packing without waiting on `sha256su`.
-    #[allow(clippy::too_many_arguments, reason = "8-argument kernel signature lifted verbatim by scripts/check-arm-sha256-wide.py")]
-    fn finish_from_r4<const L: usize, const NEED_EFGH: bool>(
-        state: &[u32; 8],
-        a1: [V; L],
-        e1: [V; L],
-        m0: [V; L],
-        m1: [V; L],
-        m2: [V; L],
-        m3: [V; L],
-        k_table: &[u32; 64],
-    ) -> ([V; L], [V; L]) {
-        let mut abcd = a1;
-        let mut efgh = e1;
-        let z = vdupq_n_u32(0);
-        let mut m = [[z; 4]; L];
-        let k1 = arm::load_words(k_table, 4);
-        let mut l = 0;
-        while l < L {
-            let w = vaddq_u32(m1[l], k1);
-            let prev = abcd[l];
-            abcd[l] = vsha256hq_u32(prev, efgh[l], w);
-            efgh[l] = vsha256h2q_u32(efgh[l], prev, w);
-            let w16 = vsha256su1q_u32(vsha256su0q_u32(m0[l], m1[l]), m2[l], m3[l]);
-            let w20 = vsha256su1q_u32(vsha256su0q_u32(m1[l], m2[l]), m3[l], w16);
-            m[l] = [w16, w20, m2[l], m3[l]];
-            l += 1;
-        }
-        step_lanes::<L, 2, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
-        step_lanes::<L, 3, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
-        step_lanes::<L, 4, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
-        step_lanes::<L, 5, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
-        step_lanes::<L, 6, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
-        step_lanes::<L, 7, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
-        step_lanes::<L, 8, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
-        step_lanes::<L, 9, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
-        step_lanes::<L, 10, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
-        step_lanes::<L, 11, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
-        step_lanes::<L, 12, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
-        step_lanes::<L, 13, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
-        step_lanes::<L, 14, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
-        step_lanes::<L, 15, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
-        let abcd0 = arm::load_words(state, 0);
-        let efgh0 = if NEED_EFGH { arm::load_words(state, 4) } else { z };
-        let mut l = 0;
-        while l < L {
-            abcd[l] = vaddq_u32(abcd[l], abcd0);
-            if NEED_EFGH {
-                efgh[l] = vaddq_u32(efgh[l], efgh0);
-            }
-            l += 1;
-        }
-        (abcd, efgh)
-    }
-
     /// Run all 64 rounds (steps 0..=15) on `L` lanes from per-lane states.
     fn compress_block_lanes<const L: usize, const NEED_EFGH: bool>(
         abcd: &mut [V; L],
@@ -249,24 +193,33 @@ kernel! {
     }
 }
 
-/// Inline expansion of `finish_from_r4` so hot `#[inline(never)]` 4-lane cores
-/// never incur an out-of-line call boundary on targets where `#[target_feature]`
-/// prohibits `#[inline(always)]`.
-macro_rules! finish_from_r4_inline {
-    ($l_const:expr, $need_efgh:expr, $state:expr, $a1:expr, $e1:expr, $m0:expr, $m1:expr, $m2:expr, $m3:expr, $k_table:expr) => {{
-        let state: &[u32; 8] = $state;
-        let k_table: &[u32; 64] = $k_table;
-        let mut abcd: [V; $l_const] = $a1;
-        let mut efgh: [V; $l_const] = $e1;
-        let m0: [V; $l_const] = $m0;
-        let m1: [V; $l_const] = $m1;
-        let m2: [V; $l_const] = $m2;
-        let m3: [V; $l_const] = $m3;
+/// Run rounds 4..63 (steps 1..=15) on `L` lanes with deferred `W16..W19`
+/// so step 1 starts immediately after packing without waiting on `sha256su`.
+#[cfg_attr(target_feature = "sha2", inline(always))]
+#[cfg_attr(not(target_feature = "sha2"), inline, target_feature(enable = "neon,sha2"))]
+#[allow(unused_unsafe)]
+#[allow(clippy::too_many_arguments, reason = "8-argument kernel signature lifted verbatim by scripts/check-arm-sha256-wide.py")]
+fn finish_from_r4<const L: usize, const NEED_EFGH: bool>(
+    state: &[u32; 8],
+    a1: [V; L],
+    e1: [V; L],
+    m0: [V; L],
+    m1: [V; L],
+    m2: [V; L],
+    m3: [V; L],
+    k_table: &[u32; 64],
+) -> ([V; L], [V; L]) {
+    // SAFETY: When `target_feature = "sha2"` is enabled statically, `#[inline(always)]`
+    // cannot be paired with `#[target_feature]`; NEON and SHA2 are both guaranteed by the
+    // target configuration (and on baseline targets the `cfg_attr` supplies `target_feature`).
+    unsafe {
+        let mut abcd = a1;
+        let mut efgh = e1;
         let z = vdupq_n_u32(0);
-        let mut m = [[z; 4]; $l_const];
+        let mut m = [[z; 4]; L];
         let k1 = arm::load_words(k_table, 4);
         let mut l = 0;
-        while l < $l_const {
+        while l < L {
             let w = vaddq_u32(m1[l], k1);
             let prev = abcd[l];
             abcd[l] = vsha256hq_u32(prev, efgh[l], w);
@@ -276,32 +229,32 @@ macro_rules! finish_from_r4_inline {
             m[l] = [w16, w20, m2[l], m3[l]];
             l += 1;
         }
-        step_lanes::<$l_const, 2, $need_efgh>(&mut abcd, &mut efgh, &mut m, k_table);
-        step_lanes::<$l_const, 3, $need_efgh>(&mut abcd, &mut efgh, &mut m, k_table);
-        step_lanes::<$l_const, 4, $need_efgh>(&mut abcd, &mut efgh, &mut m, k_table);
-        step_lanes::<$l_const, 5, $need_efgh>(&mut abcd, &mut efgh, &mut m, k_table);
-        step_lanes::<$l_const, 6, $need_efgh>(&mut abcd, &mut efgh, &mut m, k_table);
-        step_lanes::<$l_const, 7, $need_efgh>(&mut abcd, &mut efgh, &mut m, k_table);
-        step_lanes::<$l_const, 8, $need_efgh>(&mut abcd, &mut efgh, &mut m, k_table);
-        step_lanes::<$l_const, 9, $need_efgh>(&mut abcd, &mut efgh, &mut m, k_table);
-        step_lanes::<$l_const, 10, $need_efgh>(&mut abcd, &mut efgh, &mut m, k_table);
-        step_lanes::<$l_const, 11, $need_efgh>(&mut abcd, &mut efgh, &mut m, k_table);
-        step_lanes::<$l_const, 12, $need_efgh>(&mut abcd, &mut efgh, &mut m, k_table);
-        step_lanes::<$l_const, 13, $need_efgh>(&mut abcd, &mut efgh, &mut m, k_table);
-        step_lanes::<$l_const, 14, $need_efgh>(&mut abcd, &mut efgh, &mut m, k_table);
-        step_lanes::<$l_const, 15, $need_efgh>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<L, 2, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<L, 3, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<L, 4, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<L, 5, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<L, 6, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<L, 7, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<L, 8, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<L, 9, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<L, 10, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<L, 11, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<L, 12, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<L, 13, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<L, 14, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
+        step_lanes::<L, 15, NEED_EFGH>(&mut abcd, &mut efgh, &mut m, k_table);
         let abcd0 = arm::load_words(state, 0);
-        let efgh0 = if $need_efgh { arm::load_words(state, 4) } else { z };
+        let efgh0 = if NEED_EFGH { arm::load_words(state, 4) } else { z };
         let mut l = 0;
-        while l < $l_const {
+        while l < L {
             abcd[l] = vaddq_u32(abcd[l], abcd0);
-            if $need_efgh {
+            if NEED_EFGH {
                 efgh[l] = vaddq_u32(efgh[l], efgh0);
             }
             l += 1;
         }
         (abcd, efgh)
-    }};
+    }
 }
 
 /// Out-of-line 4-lane rounds-4..63 core with distinct per-lane heads.
@@ -327,9 +280,9 @@ fn step4_distinct_heads<const N: usize>(
         m3[l] = d;
     }
     let (nx, nxb) = if N == 16 {
-        finish_from_r4_inline!(4, false, state, a1, e1, m0, m1, m2, m3, k_table)
+        finish_from_r4::<4, false>(state, a1, e1, m0, m1, m2, m3, k_table)
     } else {
-        finish_from_r4_inline!(4, true, state, a1, e1, m0, m1, m2, m3, k_table)
+        finish_from_r4::<4, true>(state, a1, e1, m0, m1, m2, m3, k_table)
     };
     *x = nx;
     *xb = nxb;
@@ -359,9 +312,9 @@ fn step4_shared_head<const N: usize>(
         m3[l] = d;
     }
     let (nx, nxb) = if N == 16 {
-        finish_from_r4_inline!(4, false, state, a1, e1, m0, m1, m2, m3, k_table)
+        finish_from_r4::<4, false>(state, a1, e1, m0, m1, m2, m3, k_table)
     } else {
-        finish_from_r4_inline!(4, true, state, a1, e1, m0, m1, m2, m3, k_table)
+        finish_from_r4::<4, true>(state, a1, e1, m0, m1, m2, m3, k_table)
     };
     *x = nx;
     *xb = nxb;
@@ -404,9 +357,9 @@ fn run_shared4_steps<const N: usize>(
         m1[3] = a3; m2[3] = b3; m3[3] = d3;
         let (m0, ha1, he1) = load_shared_head::<4>(head);
         (lx, lxb) = if N == 16 {
-            finish_from_r4_inline!(4, false, state, ha1, he1, m0, m1, m2, m3, k_table)
+            finish_from_r4::<4, false>(state, ha1, he1, m0, m1, m2, m3, k_table)
         } else {
-            finish_from_r4_inline!(4, true, state, ha1, he1, m0, m1, m2, m3, k_table)
+            finish_from_r4::<4, true>(state, ha1, he1, m0, m1, m2, m3, k_table)
         };
         t0 += 1;
         t1 += 1;
@@ -448,9 +401,9 @@ fn run_wots4_15steps<const N: usize>(
         }
         let (m0, a1, e1) = load_heads::<4>(hash_heads);
         (lx, lxb) = if N == 16 {
-            finish_from_r4_inline!(4, false, state, a1, e1, m0, m1, m2, m3, k_table)
+            finish_from_r4::<4, false>(state, a1, e1, m0, m1, m2, m3, k_table)
         } else {
-            finish_from_r4_inline!(4, true, state, a1, e1, m0, m1, m2, m3, k_table)
+            finish_from_r4::<4, true>(state, a1, e1, m0, m1, m2, m3, k_table)
         };
         t += 1;
     }
@@ -472,9 +425,9 @@ fn step4_wots_prf<const N: usize>(
     let (m1p, m2p, m3p) = pack_short::<N>(make_hdr(chain, 0), sk_x, sk_xb);
     let (m0, a1, e1) = load_heads::<4>(prf_heads);
     if N == 16 {
-        finish_from_r4_inline!(4, false, state, a1, e1, m0, [m1p; 4], [m2p; 4], [m3p; 4], k_table)
+        finish_from_r4::<4, false>(state, a1, e1, m0, [m1p; 4], [m2p; 4], [m3p; 4], k_table)
     } else {
-        finish_from_r4_inline!(4, true, state, a1, e1, m0, [m1p; 4], [m2p; 4], [m3p; 4], k_table)
+        finish_from_r4::<4, true>(state, a1, e1, m0, [m1p; 4], [m2p; 4], [m3p; 4], k_table)
     }
 }
 
@@ -505,9 +458,9 @@ fn run_wots2_15steps<const N: usize>(
         let m3 = [d0, d1, d2, d3];
         let (m0, ha1, he1) = load_heads::<4>(hash_heads);
         (lx, lxb) = if N == 16 {
-            finish_from_r4_inline!(4, false, state, ha1, he1, m0, m1, m2, m3, k_table)
+            finish_from_r4::<4, false>(state, ha1, he1, m0, m1, m2, m3, k_table)
         } else {
-            finish_from_r4_inline!(4, true, state, ha1, he1, m0, m1, m2, m3, k_table)
+            finish_from_r4::<4, true>(state, ha1, he1, m0, m1, m2, m3, k_table)
         };
         let _ = z;
         t += 1;
@@ -643,7 +596,7 @@ fn wots_endpoints_2_active<const N: usize, const L: usize>(
         ];
         step4_distinct_heads::<N>(state, &prf_heads, &hdrs, &mut x, &mut xb);
         run_wots2_15steps::<N>(state, &hash_heads, c as u32, &mut x, &mut xb);
-                store_n::<N>(&mut msgs[0][22 + c * N..], x[0], xb[0]);
+        store_n::<N>(&mut msgs[0][22 + c * N..], x[0], xb[0]);
         store_n::<N>(&mut msgs[0][22 + (c + 1) * N..], x[1], xb[1]);
         store_n::<N>(&mut msgs[1][22 + c * N..], x[2], xb[2]);
         store_n::<N>(&mut msgs[1][22 + (c + 1) * N..], x[3], xb[3]);
@@ -674,7 +627,7 @@ fn wots_endpoints_2_active<const N: usize, const L: usize>(
         t += 1;
     }
     let off = 22 + (len - 1) * N;
-        store_n::<N>(&mut msgs[0][off..], x[0], xb[0]);
+    store_n::<N>(&mut msgs[0][off..], x[0], xb[0]);
     store_n::<N>(&mut msgs[1][off..], x[1], xb[1]);
 }
 
@@ -1025,7 +978,7 @@ fn fors_leaves_active<const N: usize>(
             } else {
                 finish_from_r4::<2, true>(state, a1t, e1t, m0t, [a0, a1], [b0, b1], [d0, d1], k_table)
             };
-                        store_n::<N>(&mut out[j], lx[0], lxb[0]);
+            store_n::<N>(&mut out[j], lx[0], lxb[0]);
             store_n::<N>(&mut out[j + 1], lx[1], lxb[1]);
             j += 2;
         }

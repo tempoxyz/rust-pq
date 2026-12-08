@@ -65,7 +65,7 @@ impl Store<'_> {
         }
     }
 }
-unsafe fn store_n<const N: usize>(dst: Address<'_>, x: Reg, xb: Reg) {
+fn store_n<const N: usize>(dst: Address<'_>, x: Reg, xb: Reg) {
     assert_eq!(dst.off.stride, N);
     dst.events.push((dst.off.chain, dst.off.stride, x.0, xb.0));
 }

@@ -32,7 +32,7 @@ def native_routes(tmp,src):
     tail=tail[tail.index("        if active == 3"):]
     bulk=rust[ rust.index("        run_shared4_steps::<N>("): ].split("        for l in 0..4",1)[0]
     helpers=[rust_function(src,n).replace("super::K","K") for n in ("load_shared_head","run_shared4_steps")]
-    helpers[0]=re.sub(r"vld1q_u32\((head\.(?:m0|a1|e1))\.as_ptr\(\)\)",r"\1",helpers[0])
+    helpers[0]=re.sub(r"arm::load_words\(&(head\.(?:m0|a1|e1)), 0\)",r"\1",helpers[0])
     probe=(here/"arm-wots/hash-routes.rs").read_text().replace("// PRODUCTION","\n".join(helpers))
     probe=probe.replace("let hash_head = Head","let head = Head")
     probe=probe.replace("// TAIL_HASH",tail).replace("// SHARED_HASH","let min_left=steps;"+bulk)
@@ -77,11 +77,11 @@ def native_control(tmp, src):
     setup = rust.split("let mut order =", 1)[1].split("run_shared4_steps", 1)[0]
     guard(setup, """
         [0u8; LEN_MAX]; let total=sort_descending(&rem_weights[..len],&mut order);
-        if total==0 {return;} let head=unsafe {make_head(state,adrs)}; let z=vdupq_n_u32(0);
+        if total==0 {return;} let head=make_head(state,adrs); let z=vdupq_n_u32(0);
         let mut x=[z;4]; let mut xb=[z;4]; let mut chain=[0usize;4]; let mut cur_t=[0u32;4]; let mut left=[0u32;4];
         let mut active=0usize; let mut next=0usize;
         while active<4 && next<total {let c=order[next] as usize; next+=1;
-          let(vx,vxb)=unsafe{load_n::<N>(&sig[c*N..])};x[active]=vx;xb[active]=vxb;
+          let(vx,vxb)=load_n::<N>(&sig[c*N..]);x[active]=vx;xb[active]=vxb;
           chain[active]=c;cur_t[active]=digits[c];left[active]=15-digits[c];active+=1;}
         while active==4 {let min_left=left[0].min(left[1]).min(left[2]).min(left[3]);""")
     shell = rust_function(src, "wots_recover").split("{", 1)[1]
@@ -92,10 +92,10 @@ def native_control(tmp, src):
     if not hot.endswith("\n    }") or not tail.endswith("\n    }\n}"):
         raise ValueError("unexpected recovery outer loop structure")
     fresh = """
-        let nc=order[next] as usize; next+=1; let(vx,vxb)=unsafe{load_n::<N>(&sig[nc*N..])};
+        let nc=order[next] as usize; next+=1; let(vx,vxb)=load_n::<N>(&sig[nc*N..]);
         x[l]=vx;xb[l]=vxb;chain[l]=nc;cur_t[l]=digits[nc];left[l]=15-digits[nc];
     """
-    store = "let c=chain[l];unsafe{store_n::<N>(&mut buf[22+c*N..],x[l],xb[l])};"
+    store = "let c=chain[l];store_n::<N>(&mut buf[22+c*N..],x[l],xb[l]);"
     compact = "x[k]=x[l];xb[k]=xb[l];chain[k]=chain[l];cur_t[k]=cur_t[l];left[k]=left[l];k+=1;"
     guard(hot, "for l in 0..4 {cur_t[l]+=min_left;left[l]-=min_left;if left[l]==0 {"+store+
           "if next<total {"+fresh+"}}} if left[0]==0 || left[1]==0 || left[2]==0 || left[3]==0 {"+
@@ -103,7 +103,7 @@ def native_control(tmp, src):
     guard(tail, "let mut k=0;for l in 0..active{cur_t[l]+=1;left[l]-=1;if left[l]==0{"+
           store+"}else{"+compact+"}}active=k;}}")
     guard(rust.split("while active > 0 {")[1].split("if active == 3",1)[0],
-          "let k_ptr=core::hint::black_box(super::K.as_ptr());")
+          "let k_table=core::hint::black_box(&super::K);")
     code=(here/"arm-wots/recovery-control.rs").read_text().replace("// HOT",hot[:-5]).replace("// TAIL",tail[:-7])
     path=tmp/"control.rs"
     path.write_text(code)

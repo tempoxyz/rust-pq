@@ -58,9 +58,7 @@ def generate():
     if body.count("arm::load_be(&sig[") != 4:
         raise ValueError("expected four signature sibling loads")
     body = body.replace("arm::load_be(&sig[", "load_sibling(&sig[")
-    stores = r"vst1q_u8\(([^,]+), vrev32q_u8\(vreinterpretq_u8_u32\((x\[[^\]]+\])\)\)\)"
-    body, n = re.subn(stores, r"store_be(\1, \2)", body)
-    if n != 4:
+    if body.count("arm::store_be(&mut vals[") != 4:
         raise ValueError("expected four exact big-endian NEON digest store sequences")
     program = (HERE / "arm-fors/lanes.rs").read_text().replace("// PRODUCTION", body)
     for n, k, a in GEOMETRY:

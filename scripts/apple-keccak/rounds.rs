@@ -92,9 +92,9 @@ fn main() {
     round_scalar(&mut scalar, c);
     for state in [
         scalar,
-        unsafe { round_inplace(a, c) },
-        unsafe { round(a, c) },
-        unsafe { neon::round(a, c) },
+        round_inplace(a, c),
+        round(a, c),
+        neon::round(a, c),
     ] {
         for w in state {
             println!("{}", w.expr());

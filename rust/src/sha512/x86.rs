@@ -2,25 +2,6 @@
 use core::arch::x86_64::*;
 
 #[inline]
-#[target_feature(enable = "avx512f")]
-fn store_u64x8(v: __m512i) -> [u64; 8] {
-    let q0 = _mm512_extracti32x4_epi32::<0>(v);
-    let q1 = _mm512_extracti32x4_epi32::<1>(v);
-    let q2 = _mm512_extracti32x4_epi32::<2>(v);
-    let q3 = _mm512_extracti32x4_epi32::<3>(v);
-    [
-        _mm_extract_epi64::<0>(q0) as u64,
-        _mm_extract_epi64::<1>(q0) as u64,
-        _mm_extract_epi64::<0>(q1) as u64,
-        _mm_extract_epi64::<1>(q1) as u64,
-        _mm_extract_epi64::<0>(q2) as u64,
-        _mm_extract_epi64::<1>(q2) as u64,
-        _mm_extract_epi64::<0>(q3) as u64,
-        _mm_extract_epi64::<1>(q3) as u64,
-    ]
-}
-
-#[inline]
 #[target_feature(enable = "avx512f,avx512bw")]
 pub(super) fn compress_parents<const N: usize>(
     state: &[u64; 8],
@@ -29,24 +10,16 @@ pub(super) fn compress_parents<const N: usize>(
 ) {
     let initial = state.map(|x| _mm512_set1_epi64(x as i64));
     let w: [__m512i; 16] = core::array::from_fn(|i| {
-        let word = |l: usize| {
-            let b = &blocks[l][8 * i..8 * i + 8];
-            u64::from_be_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]) as i64
-        };
-        _mm512_setr_epi64(
-            word(0),
-            word(1),
-            word(2),
-            word(3),
-            word(4),
-            word(5),
-            word(6),
-            word(7),
-        )
+        let lanes: [u64; 8] = core::array::from_fn(|l| {
+            u64::from_be_bytes(blocks[l][8 * i..8 * i + 8].try_into().unwrap())
+        });
+        // SAFETY: a vector contains eight native-endian u64 lanes.
+        unsafe { core::mem::transmute(lanes) }
     });
     let digest = compress(initial, w);
     for i in 0..N / 8 {
-        let lanes = store_u64x8(digest[i]);
+        // SAFETY: all bit patterns are valid for the eight u64 words.
+        let lanes: [u64; 8] = unsafe { core::mem::transmute(digest[i]) };
         for (lane, x) in lanes.into_iter().enumerate() {
             output[lane][8 * i..8 * i + 8].copy_from_slice(&x.to_be_bytes());
         }
@@ -176,23 +149,31 @@ fn digest_groups<const N: usize, const L: usize>(
     inputs: &[[u8; L]],
     out: &mut [[u8; N]],
 ) {
+    let mask = u8::MAX >> (8 - inputs.len());
     let mut state = seed.map(|x| _mm512_set1_epi64(x as i64));
+    let lanes = _mm256_set_epi32(7, 6, 5, 4, 3, 2, 1, 0);
+    let stride = _mm256_mullo_epi32(lanes, _mm256_set1_epi32((L / 8) as i32));
+    let swap = _mm512_broadcast_i32x4(_mm_set_epi32(
+        0x08090a0b, 0x0c0d0e0f, 0x00010203, 0x04050607,
+    ));
     for off in (0..L).step_by(128) {
-        let words = core::array::from_fn(|i| {
-            let mut lanes = [0i64; 8];
-            for (lane, block) in inputs.iter().enumerate() {
-                let b = &block[off + 8 * i..off + 8 * i + 8];
-                lanes[lane] =
-                    u64::from_be_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]) as i64;
-            }
-            _mm512_setr_epi64(
-                lanes[0], lanes[1], lanes[2], lanes[3], lanes[4], lanes[5], lanes[6], lanes[7],
+        // Each active lane reads one word from its own complete message block.
+        let words = core::array::from_fn(|i| unsafe {
+            _mm512_shuffle_epi8(
+                _mm512_mask_i32gather_epi64::<8>(
+                    _mm512_setzero_si512(),
+                    mask,
+                    stride,
+                    inputs.as_ptr().cast::<u8>().add(off + 8 * i).cast(),
+                ),
+                swap,
             )
         });
         state = compress(state, words);
     }
     for i in 0..N / 8 {
-        let words = store_u64x8(state[i]);
+        // SAFETY: a vector and eight native-endian words have the same bit representation.
+        let words: [u64; 8] = unsafe { core::mem::transmute(state[i]) };
         for lane in 0..out.len() {
             out[lane][8 * i..8 * i + 8].copy_from_slice(&words[lane].to_be_bytes());
         }

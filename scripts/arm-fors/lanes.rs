@@ -35,11 +35,10 @@ mod arm {
     pub fn load_be(s: &[u8], i: usize) -> super::V {
         std::convert::TryInto::try_into(&s[i..i + 16]).unwrap()
     }
-}
-// A register here contains its big-endian bytes; the complete NEON store sequence
-// is one cut, and its three actual operations are source-checked by the generator.
-unsafe fn store_be(dst: *mut u8, bytes: V) {
-    std::ptr::copy_nonoverlapping(bytes.as_ptr(), dst, 16);
+    pub fn store_be(dst: &mut [u8; 16], off: usize, bytes: super::V) {
+        assert_eq!(off, 0);
+        *dst = bytes;
+    }
 }
 fn tag(a: u32, b: u32, c: u32) -> V {
     let mut r = [0; 16];
@@ -100,10 +99,10 @@ fn finish_from_r4<const L: usize, const HIGH: bool>(
     m1: [V; L],
     m2: [V; L],
     m3: [V; L],
-    kp: *const u32,
+    kp: &[u32; 64],
 ) -> ([V; L], [V; L]) {
     let p = unsafe { &mut *PROBE };
-    assert_eq!(kp, K.as_ptr());
+    assert_eq!(kp.as_ptr(), K.as_ptr());
     assert_eq!(st, p.state);
     let mut lo = [[0; 16]; L];
     let mut hi = [[0; 16]; L];

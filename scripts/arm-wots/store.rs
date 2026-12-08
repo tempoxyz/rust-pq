@@ -1,3 +1,4 @@
+#![allow(unused_unsafe, dead_code)]
 // Each byte of each register is an independent symbol in little-endian memory order.
 type V = [u8; 16];
 fn vreinterpretq_u8_u32(x: V) -> V {
@@ -14,6 +15,18 @@ fn vst1q_u8(dst: &mut [u8], x: V) {
 }
 fn vst1_u8(dst: &mut [u8], x: [u8; 8]) {
     dst[..8].copy_from_slice(&x);
+}
+fn vreinterpretq_u64_u8(x: V) -> [u8; 16] {
+    x
+}
+fn vgetq_lane_u64<const LANE: i32>(x: [u8; 16]) -> u64 {
+    assert_eq!(LANE, 0);
+    u64::from_ne_bytes(x[..8].try_into().unwrap())
+}
+mod arm {
+    pub fn store_be(dst: &mut [u8], off: usize, x: super::V) {
+        dst[off..off + 16].copy_from_slice(&super::vrev32q_u8(x));
+    }
 }
 // PRODUCTION
 fn run<const N: usize>() {

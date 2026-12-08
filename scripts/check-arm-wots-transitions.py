@@ -75,7 +75,7 @@ def hash_program(tmp, source):
     # vld1q_u32 loads one whole four-word Head component. The symbolic register
     # represents that component and cannot be used for arithmetic.
     for i in (0,1):
-        parts[i] = re.sub(r"vld1q_u32\((head(?:s\[l\])?\.(?:m0|a1|e1))\.as_ptr\(\)\)", r"\1", parts[i])
+        parts[i] = re.sub(r"arm::load_words\(&(head(?:s\[l\])?\.(?:m0|a1|e1)), 0\)", r"\1", parts[i])
     signer = source.split("fn wots_sign_fused_active",1)[1]
     tail = signer.split("    while active > 0 {",1)[1].split("        let mut k = 0;",1)[0]
     tail = tail[tail.index("        if active == 3"):]
@@ -122,9 +122,8 @@ def hashes : Array HashTrace := #["""]
 
 
 def store_program(tmp, source):
-    fn = source[source.index("unsafe fn store_n<"):]
+    fn = source[source.index("fn store_n<"):]
     fn = fn[:fn.index("\n    }")+6]
-    fn = fn.replace("dst.as_mut_ptr().add(16)", "&mut dst[16..]").replace("dst.as_mut_ptr()", "dst")
     body = (HERE/"arm-wots/store.rs").read_text().replace("// PRODUCTION",fn)
     (tmp/"store.rs").write_text(body)
     subprocess.run(["rustc","--edition=2021",tmp/"store.rs","-o",tmp/"store"],check=True)
@@ -140,7 +139,7 @@ def store_program(tmp, source):
 
 def pack_program(tmp, source):
     def function(name):
-        text = source[source.index("unsafe fn " + name):]
+        text = source[source.index("fn " + name):]
         return text[:text.index("\n    }")+6]
     hdr = function("make_hdr(").replace("word2: u32, t: u32", "word2: S, t: S")
     # Both modeled arguments are zero-extended u32 values in a 64-bit symbolic register.
@@ -200,11 +199,10 @@ def refill_program(tmp, source):
 
 
 def load_program(tmp, source):
-    load = source[source.index("unsafe fn load_n<"):]
-    load = load[:load.index("\n    }")+6].replace("src.as_ptr().add(16)", "&src[16..]")
+    load = source[source.index("fn load_n<"):]
+    load = load[:load.index("\n    }")+6]
     arm = (ROOT/"rust/src/sha256.rs").read_text().split("pub fn load_be(b:",1)[1]
     arm = "pub fn load_be(b:" + arm.split("\n            }",1)[0] + "\n}"
-    arm = arm.replace("b.as_ptr().add(at)","&b[at..]")
     body = (HERE/"arm-wots/load.rs").read_text().replace("// PRODUCTION","mod arm {use super::*;"+arm+"}\n"+load)
     (tmp/"load.rs").write_text(body)
     subprocess.run(["rustc","--edition=2021",tmp/"load.rs","-o",tmp/"load"],check=True)
@@ -239,7 +237,7 @@ def check_control(source):
     compact = mixed.split("        if left[0] == 0 ||",1)[1].split("\n    }",1)
     same(compact[1], "")
     prefix = tail.split("        if active == 3",1)[0]
-    same(prefix, "let k_ptr = core::hint::black_box(super::K.as_ptr());")
+    same(prefix, "let k_table = core::hint::black_box(&super::K);")
     same(tail.split("        let mut k = 0;",1)[1].split("\n    }",1)[1], "")
 
 
@@ -247,9 +245,9 @@ def initial_program(_tmp, source):
     """Translate the initial-fill assignments. Distinct register halves must share a digest."""
     signer = source.split("fn wots_sign_fused_active", 1)[1]
     header, fill = signer.split("    let (sk_x, sk_xb)", 1)[1].split("    while active == 4 {", 1)[0].split("    while ", 1)
-    expected = """= unsafe { load_n::<N>(sk_seed) };
-        let prf_head = unsafe { make_head(state, adrs.with_type(WOTS_PRF).with_keypair(adrs.keypair)) };
-        let hash_head = unsafe { make_head(state, adrs.with_type(WOTS_HASH).with_keypair(adrs.keypair)) };
+    expected = """= load_n::<N>(sk_seed);
+        let prf_head = make_head(state, adrs.with_type(WOTS_PRF).with_keypair(adrs.keypair));
+        let hash_head = make_head(state, adrs.with_type(WOTS_HASH).with_keypair(adrs.keypair));
         let z = vdupq_n_u32(0);
         let mut x = [z; 4]; let mut xb = [z; 4]; let mut heads = [prf_head; 4];
         let mut chain = [0usize; 4]; let mut cur_t = [0u32; 4]; let mut left = [0u32; 4];

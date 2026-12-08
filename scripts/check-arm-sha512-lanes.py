@@ -16,17 +16,16 @@ ROOT, LEAN = facade["ROOT"], facade["LEAN"]
 
 def schedule(folder):
     src = (ROOT / "rust/src/sha512/paired.rs").read_text()
-    start = src.index("unsafe fn rounds_lanes")
+    start = src.index("fn rounds_lanes")
     rounds = src[start : src.index("\n}", start) + 2]
     # Replace the pointer load with checked indexing into an array of constant
     # word positions. The extracted lane body consumes two words per call.
-    load = "vld1q_u64(k_ptr.add(2 * $i))"
+    load = "arm::load_words(k_table, 2 * $i)"
     if rounds.count(load) != 1:
         raise ValueError("review the paired round-constant load")
-    rounds = rounds.replace("k_ptr: *const u64", "k_ptr: &[u64; 80]").replace(
-        load, "&k_ptr[2*$i..2*$i+2]"
-    )
+    rounds = rounds.replace(load, "&k_table[2*$i..2*$i+2]")
     probe = """
+#![allow(unused_unsafe)]
 struct Lane { state: (usize,usize), schedule:(usize,usize) }
 fn lane_step<const I:usize>(s:&mut (usize,usize), w:&mut (usize,usize), k:&[u64]) {
     assert_eq!(s,w);

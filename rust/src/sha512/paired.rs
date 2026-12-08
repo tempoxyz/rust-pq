@@ -28,15 +28,19 @@ struct Lane {
     schedule: [arm::V; 8],
 }
 
-macro_rules! rounds_lanes_inline {
-    ($k_lanes:expr, $lanes:expr, $k_table:expr) => {{
-        let lanes: &mut [Lane; $k_lanes] = $lanes;
-        let k_table: &[u64; 80] = $k_table;
+#[cfg_attr(target_feature = "sha3", inline(always))]
+#[cfg_attr(not(target_feature = "sha3"), inline, target_feature(enable = "neon,sha3"))]
+#[allow(unused_unsafe)]
+fn rounds_lanes<const K_LANES: usize>(lanes: &mut [Lane; K_LANES], k_table: &[u64; 80]) {
+    // SAFETY: When `target_feature = "sha3"` is enabled statically, `#[inline(always)]`
+    // cannot be paired with `#[target_feature]`; NEON and SHA3 are both guaranteed by the
+    // target configuration (and on baseline targets the `cfg_attr` supplies `target_feature`).
+    unsafe {
         macro_rules! step {
             ($i:expr) => {{
                 let k = arm::load_words(k_table, 2 * $i);
                 let mut l = 0;
-                while l < $k_lanes {
+                while l < K_LANES {
                     lane_step::<{ $i }>(&mut lanes[l].state, &mut lanes[l].schedule, k);
                     l += 1;
                 }
@@ -60,7 +64,7 @@ macro_rules! rounds_lanes_inline {
         group!(28);
         group!(32);
         group!(36);
-    }};
+    }
 }
 
 /// Out-of-line K-lane single-block SHA-512 compression updating `acc` in place.
@@ -83,7 +87,7 @@ fn compress_block_lanes_in_place<const K_LANES: usize, const L: usize>(
         ],
         schedule: load_block(&msgs[l], off),
     });
-    rounds_lanes_inline!(K_LANES, &mut lanes, k_table);
+    rounds_lanes::<K_LANES>(&mut lanes, k_table);
     for l in 0..K_LANES {
         add_store_state(&mut acc[l], &lanes[l].state);
     }
@@ -107,7 +111,7 @@ pub(super) fn compress_parents<const N: usize>(
         Lane { state: initial, schedule: load_block(&blocks[0], 0) },
         Lane { state: initial, schedule: load_block(&blocks[1], 0) },
     ];
-    rounds_lanes_inline!(2, &mut lanes, k_table);
+    rounds_lanes::<2>(&mut lanes, k_table);
     let initial0 = arm::load_words(state, 0);
     let initial1 = arm::load_words(state, 2);
     store_trunc::<N>(arm::add(initial0, lanes[0].state[0]), arm::add(initial1, lanes[0].state[1]), &mut out[0]);
@@ -261,7 +265,7 @@ fn compress_parents_4_active<const N: usize>(
         Lane { state: initial, schedule: load_block(&blocks[2], 0) },
         Lane { state: initial, schedule: load_block(&blocks[3], 0) },
     ];
-    rounds_lanes_inline!(4, &mut lanes, k_table);
+    rounds_lanes::<4>(&mut lanes, k_table);
     let initial0 = arm::load_words(state, 0);
     let initial1 = arm::load_words(state, 2);
     for l in 0..4 {

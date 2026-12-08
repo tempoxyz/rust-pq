@@ -12,6 +12,12 @@ mod arm {
         assert_eq!(offset, 0);
         [u32::from_be_bytes(input[..4].try_into().unwrap()), 0, 0, 0]
     }
+    pub fn store_be(dst: &mut [u8; 16], offset: usize, v: super::V) {
+        assert_eq!(offset, 0);
+        for (j, word) in v.iter().enumerate() {
+            dst[j * 4..j * 4 + 4].copy_from_slice(&word.to_be_bytes());
+        }
+    }
 }
 fn vdupq_n_u32(v: u32) -> V { [v; 4] }
 fn make_hdr(height: u32, index: u32) -> V { [height, index, 0, 0] }
@@ -28,7 +34,7 @@ fn pack_short<const N: usize>(header: V, left: V, right: V) -> (V, V, V) {
 }
 fn finish_from_r4<const LANES: usize, const BOTH: bool>(
     state: &[u32; 8], a: u32, e: u32, height: u32, header: [V; LANES],
-    left: [V; LANES], right: [V; LANES], _constants: *const u32,
+    left: [V; LANES], right: [V; LANES], _constants: &[u32; 64],
 ) -> ([V; LANES], [V; LANES]) {
     assert_eq!((a, e, *state), (19, 21, [17; 8]));
     let out = std::array::from_fn(|i| {

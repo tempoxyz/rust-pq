@@ -58,9 +58,9 @@ fn finish_from_r4<const L: usize, const HIGH: bool>(
     m1: [V; L],
     m2: [V; L],
     m3: [V; L],
-    k: *const u32,
+    k: &[u32; 64],
 ) -> ([V; L], [V; L]) {
-    assert_eq!(k, K.as_ptr());
+    assert_eq!(k.as_ptr(), K.as_ptr());
     assert_eq!(st, &STATE);
     let ids: [usize; L] = std::array::from_fn(|i| {
         let V::Head(h, 0) = m0[i] else {
@@ -107,7 +107,7 @@ fn lift<const N: usize>(active: usize, steps: u32, shared: bool) {
     CALLS.with_borrow_mut(|cs| cs.clear());
     let z = V::Zero;
     let state = &STATE;
-    let k_ptr = K.as_ptr();
+    let k_table = &K;
     let heads: [Head; 4] = std::array::from_fn(|i| Head {
         m0: V::Head(i, 0),
         a1: V::Head(i, 1),

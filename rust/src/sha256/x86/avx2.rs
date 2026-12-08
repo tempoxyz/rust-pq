@@ -28,19 +28,8 @@ pub(super) fn chains<const N: usize>(
                 }
             }
             let hash = compress8(initial, batch);
-            let digest: [[u32; 8]; 8] = core::array::from_fn(|i| {
-                let v = hash[i];
-                [
-                    _mm256_extract_epi32::<0>(v) as u32,
-                    _mm256_extract_epi32::<1>(v) as u32,
-                    _mm256_extract_epi32::<2>(v) as u32,
-                    _mm256_extract_epi32::<3>(v) as u32,
-                    _mm256_extract_epi32::<4>(v) as u32,
-                    _mm256_extract_epi32::<5>(v) as u32,
-                    _mm256_extract_epi32::<6>(v) as u32,
-                    _mm256_extract_epi32::<7>(v) as u32,
-                ]
-            });
+            // SAFETY: each AVX2 register contains eight native-endian u32 lanes.
+            let digest: [[u32; 8]; 8] = unsafe { core::mem::transmute(hash) };
             for lane in 0..8 {
                 if step < lengths[lane] {
                     for (word, lanes) in digest.iter().take(N.div_ceil(4).min(8)).enumerate() {

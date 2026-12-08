@@ -1,4 +1,4 @@
-#![allow(unused_unsafe)]
+#![allow(unused_unsafe, dead_code)]
 // Symbolic state identities force a feed-forward with the same lane and old accumulator.
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 enum V {
@@ -20,16 +20,21 @@ mod arm {
         assert!(i + 16 <= buf.len());
         V::Input(buf[i])
     }
+    pub fn store_be(out: &mut [u8; 16], off: usize, v: V) {
+        assert_eq!(off, 0);
+        BLOCKS.with_borrow(|b| assert_eq!(v, V::Acc(b.len(), 0)));
+        *out = [97; 16];
+    }
 }
 fn compress_block_lanes<const L: usize, const HIGH: bool>(
     a: &mut [V; L],
     e: &mut [V; L],
     m: &mut [[V; 4]; L],
-    k: *const u32,
+    k: &[u32; 64],
 ) {
     assert_eq!(L, 1);
     assert!(HIGH);
-    assert_eq!(k, K.as_ptr());
+    assert_eq!(k.as_ptr(), K.as_ptr());
     BLOCKS.with_borrow_mut(|b| {
         let s = b.len();
         assert_eq!((a[0], e[0]), (V::Acc(s, 0), V::Acc(s, 1)));

@@ -19,7 +19,7 @@ def check_leaves(tmp):
     body = "\n".join(keygen["function"](rust, name) for name in helpers)
     body = body.replace("super::K", "K").replace("first_idx: u32", "first_idx: Base")
     body = body.replace("out: &mut [[u8; N]]", "out: &mut [[usize; N]]")
-    body = re.sub(r"vld1q_u32\((head\.(?:m0|a1|e1))\.as_ptr\(\)\)", r"\1", body)
+    body = re.sub(r"arm::load_words\(&(head\.(?:m0|a1|e1)), 0\)", r"\1", body)
     machine = (here / "arm-wots/hash-routes.rs").read_text().split("// PRODUCTION", 1)[0]
     machine = machine.replace("fn make_hdr(c: u32, t: u32)", "fn make_hdr(c: u32, t: Base)")
     machine = machine.replace("    (c, t)\n", "    (c, t.0)\n")

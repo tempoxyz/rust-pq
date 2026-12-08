@@ -120,7 +120,7 @@ def native_multi(scratch):
     body = helpers["function"](src, "compress_multi_1_active").replace(
         "msg: &[u8]", "msg: &[usize]"
     )
-    body = body.replace("out.as_mut_ptr()", "&mut out").replace("super::K", "K")
+    body = body.replace("super::K", "K")
     template = (root / "scripts/arm-keygen/multi.rs").read_text()
     if template.count("(0..640)") != 1:
         raise ValueError("unknown input to symbolic register tracer")

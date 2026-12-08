@@ -84,38 +84,12 @@ macro_rules! permutation {
         round_function!($feature);
         #[target_feature(enable = $feature)]
         pub(super) fn permute(words: &mut States) {
-            let mut a: [V; 25] = core::array::from_fn(|i| {
-                let w = words[i];
-                _mm512_setr_epi64(
-                    w[0] as i64,
-                    w[1] as i64,
-                    w[2] as i64,
-                    w[3] as i64,
-                    w[4] as i64,
-                    w[5] as i64,
-                    w[6] as i64,
-                    w[7] as i64,
-                )
-            });
+            // Register conversions preserve lane order and cover exactly one word per state.
+            let mut a: [V; 25] = unsafe { core::mem::transmute(*words) };
             for &rc in &RC {
                 a = round(a, rc);
             }
-            for i in 0..25 {
-                let q0 = _mm512_extracti32x4_epi32::<0>(a[i]);
-                let q1 = _mm512_extracti32x4_epi32::<1>(a[i]);
-                let q2 = _mm512_extracti32x4_epi32::<2>(a[i]);
-                let q3 = _mm512_extracti32x4_epi32::<3>(a[i]);
-                words[i] = [
-                    _mm_extract_epi64::<0>(q0) as u64,
-                    _mm_extract_epi64::<1>(q0) as u64,
-                    _mm_extract_epi64::<0>(q1) as u64,
-                    _mm_extract_epi64::<1>(q1) as u64,
-                    _mm_extract_epi64::<0>(q2) as u64,
-                    _mm_extract_epi64::<1>(q2) as u64,
-                    _mm_extract_epi64::<0>(q3) as u64,
-                    _mm_extract_epi64::<1>(q3) as u64,
-                ];
-            }
+            *words = unsafe { core::mem::transmute::<[V; 25], States>(a) };
         }
     };
 }
@@ -316,19 +290,14 @@ mod sha3 {
     #[inline]
     #[target_feature(enable = "neon,sha3")]
     fn load_pair(words: &States, off: usize) -> [V; 25] {
-        core::array::from_fn(|i| {
-            let s = &words[i][off..off + 2];
-            vsetq_lane_u64::<1>(s[1], vsetq_lane_u64::<0>(s[0], vdupq_n_u64(0)))
-        })
+        core::array::from_fn(|i| unsafe { vld1q_u64(words[i].as_ptr().add(off)) })
     }
 
     #[inline]
     #[target_feature(enable = "neon,sha3")]
     fn store_pair(words: &mut States, off: usize, a: &[V; 25]) {
         for i in 0..25 {
-            let dst = &mut words[i][off..off + 2];
-            dst[0] = vgetq_lane_u64::<0>(a[i]);
-            dst[1] = vgetq_lane_u64::<1>(a[i]);
+            unsafe { vst1q_u64(words[i].as_mut_ptr().add(off), a[i]) };
         }
     }
 
@@ -539,17 +508,13 @@ mod neon {
         let pairs = active.min(WIDTH).div_ceil(2);
         for p in 0..pairs {
             let off = 2 * p;
-            let mut a: [V; 25] = core::array::from_fn(|i| {
-                let s = &words[i][off..off + 2];
-                vsetq_lane_u64::<1>(s[1], vsetq_lane_u64::<0>(s[0], vdupq_n_u64(0)))
-            });
+            let mut a: [V; 25] =
+                core::array::from_fn(|i| unsafe { vld1q_u64(words[i].as_ptr().add(off)) });
             for &rc in &RC {
                 a = round(a, rc);
             }
             for i in 0..25 {
-                let dst = &mut words[i][off..off + 2];
-                dst[0] = vgetq_lane_u64::<0>(a[i]);
-                dst[1] = vgetq_lane_u64::<1>(a[i]);
+                unsafe { vst1q_u64(words[i].as_mut_ptr().add(off), a[i]) };
             }
         }
     }

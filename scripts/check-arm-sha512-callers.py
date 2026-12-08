@@ -78,10 +78,10 @@ def check_symbolic_neon_store_and_load(folder: Path) -> None:
     add_store_fn = extract_fn("add_store_state")
 
     # Verify the exact NEON instructions used in production store_trunc & add_store_state
-    for token in ("vrev64q_u8", "vreinterpretq_u8_u64", "vst1q_u8", "vst1_u8", "vget_low_u8"):
+    for token in ("vrev64q_u8", "vreinterpretq_u8_u64", "vreinterpretq_u64_u8", "vgetq_lane_u64"):
         if token not in store_fn:
             raise ValueError(f"expected NEON intrinsic {token} in store_trunc")
-    for token in ("vld1q_u64", "vst1q_u64", "arm::add"):
+    for token in ("arm::load_words", "arm::store_words", "arm::add"):
         if token not in add_store_fn:
             raise ValueError(f"expected NEON intrinsic {token} in add_store_state")
 
@@ -111,6 +111,12 @@ mod arm {{
     pub fn add(a: V, b: V) -> V {{
         U64x2([a.0[0].wrapping_add(b.0[0]), a.0[1].wrapping_add(b.0[1])])
     }}
+    pub fn load_words(w: &[u64], at: usize) -> V {{
+        U64x2([w[at], w[at + 1]])
+    }}
+    pub fn store_words(a: V, b: V) -> [u64; 4] {{
+        [a.0[0], a.0[1], b.0[0], b.0[1]]
+    }}
     pub fn load_be(b: &[u8], off: usize) -> V {{
         let w0 = u64::from_be_bytes(b[off..off + 8].try_into().unwrap());
         let w1 = u64::from_be_bytes(b[off + 8..off + 16].try_into().unwrap());
@@ -118,14 +124,25 @@ mod arm {{
     }}
 }}
 
-unsafe fn vreinterpretq_u8_u64(v: U64x2) -> U8x16 {{
+fn vreinterpretq_u64_u8(v: U8x16) -> U64x2 {{
+    U64x2([
+        u64::from_le_bytes(v.0[0..8].try_into().unwrap()),
+        u64::from_le_bytes(v.0[8..16].try_into().unwrap()),
+    ])
+}}
+
+fn vgetq_lane_u64<const LANE: i32>(v: U64x2) -> u64 {{
+    v.0[LANE as usize]
+}}
+
+fn vreinterpretq_u8_u64(v: U64x2) -> U8x16 {{
     let mut out = [0u8; 16];
     out[0..8].copy_from_slice(&v.0[0].to_le_bytes());
     out[8..16].copy_from_slice(&v.0[1].to_le_bytes());
     U8x16(out)
 }}
 
-unsafe fn vrev64q_u8(v: U8x16) -> U8x16 {{
+fn vrev64q_u8(v: U8x16) -> U8x16 {{
     let mut out = [0u8; 16];
     for i in 0..8 {{
         out[i] = v.0[7 - i];
@@ -134,7 +151,7 @@ unsafe fn vrev64q_u8(v: U8x16) -> U8x16 {{
     U8x16(out)
 }}
 
-unsafe fn vget_low_u8(v: U8x16) -> U8x8 {{
+fn vget_low_u8(v: U8x16) -> U8x8 {{
     let mut out = [0u8; 8];
     out.copy_from_slice(&v.0[0..8]);
     U8x8(out)
@@ -291,6 +308,10 @@ mod arm {{
         U64x2([w[at], w[at + 1]])
     }}
 
+    pub fn store_words(a: V, b: V) -> [u64; 4] {{
+        [a.0[0], a.0[1], b.0[0], b.0[1]]
+    }}
+
     pub fn load_be(b: &[u8], off: usize) -> V {{
         let w0 = u64::from_be_bytes(b[off..off + 8].try_into().unwrap());
         let w1 = u64::from_be_bytes(b[off + 8..off + 16].try_into().unwrap());
@@ -349,6 +370,13 @@ mod arm {{
 }}
 
 fn vdupq_n_u64(x: u64) -> U64x2 {{ U64x2([x, x]) }}
+fn vreinterpretq_u64_u8(v: U8x16) -> U64x2 {{
+    U64x2([
+        u64::from_le_bytes(v.0[0..8].try_into().unwrap()),
+        u64::from_le_bytes(v.0[8..16].try_into().unwrap()),
+    ])
+}}
+fn vgetq_lane_u64<const LANE: i32>(v: U64x2) -> u64 {{ v.0[LANE as usize] }}
 fn vld1q_u64(ptr: *const u64) -> U64x2 {{ unsafe {{ U64x2([*ptr, *ptr.add(1)]) }} }}
 fn vst1q_u64(ptr: *mut u64, v: U64x2) {{ unsafe {{ *ptr = v.0[0]; *ptr.add(1) = v.0[1]; }} }}
 fn vreinterpretq_u8_u64(v: U64x2) -> U8x16 {{

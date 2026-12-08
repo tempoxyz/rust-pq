@@ -27,7 +27,7 @@ def endpoints(source, directory):
         for n in ("load_shared_head", "step4_shared_head", "run_shared4_steps")
     ]
     helpers[0] = re.sub(
-        r"vld1q_u32\((head\.(?:m0|a1|e1))\.as_ptr\(\)\)", r"\1", helpers[0]
+        r"arm::load_words\(&(head\.(?:m0|a1|e1)), 0\)", r"\1", helpers[0]
     )
     native = function(source, "wots_endpoints_1_active").replace(
         "msg: &mut [u8]", "msg: &mut [usize]"
@@ -163,7 +163,7 @@ def multi(source, directory):
     native = function(source, "compress_multi_1_active").replace(
         "msg: &[u8]", "msg: &[usize]"
     )
-    native = native.replace("out.as_mut_ptr()", "&mut out").replace("super::K", "K")
+    native = native.replace("super::K", "K")
     probe = directory / "multi.rs"
     probe.write_text(
         (HERE / "arm-keygen/multi.rs").read_text().replace("// PRODUCTION", native)
@@ -239,7 +239,7 @@ def check_guards(source):
         ),
         (
             "compress_multi_1",
-            "debug_assert!(available()&&!msg.is_empty()&&msg.len()%64==0);unsafe{compress_multi_1_active(state,msg)}",
+            "debug_assert!(available()&&!msg.is_empty()&&msg.len().is_multiple_of(64));unsafe{compress_multi_1_active(state,msg)}",
         ),
     ]:
         code = function(source, name).split("{", 1)[1].rsplit("}", 1)[0]

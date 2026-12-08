@@ -16,11 +16,11 @@ def lift_rounds(source):
     macro = source[source.index("macro_rules! round_function"):source.index('\n#[cfg(target_arch = "x86_64")]\nmacro_rules! permutation')]
     sha3 = source.split("mod sha3 {", 1)[1]
     operators = sha3[sha3.index("    macro_rules! xor3"):sha3.index('    round_function!')]
-    rounds = sha3[sha3.index('    unsafe fn round_inplace'):sha3.index('    unsafe fn load_pair')]
+    rounds = sha3[sha3.index('    fn round_inplace'):sha3.index('    fn load_pair')]
     rounds = rounds[:rounds.rfind('    #[inline]')]
     neon = source.split("mod neon {", 1)[1]
     neon_ops = neon[neon.index("    macro_rules! xor3"):neon.index('    round_function!')]
-    neon_round = 'mod neon { use super::*;\n' + neon_ops + macro.replace("unsafe fn round(", "pub(super) unsafe fn round(") + 'round_function!("neon"); }'
+    neon_round = 'mod neon { use super::*;\n' + neon_ops + macro.replace("fn round(", "pub(super) fn round(") + 'round_function!("neon"); }'
     code = neon_round + macro + operators + '\nround_function!("neon,sha3");\n' + rounds
     code = re.sub(r'#\[target_feature\(enable = (?:\$feature|"neon,sha3")\)\]', '', code)
     return re.sub(r'\bu64\b', 'Word', code)
@@ -47,9 +47,9 @@ def check_schedule(tmp, source):
     if not re.search(r'#\[cfg\(all\(target_arch = "aarch64", target_vendor = "apple"\)\)\]\s*pub\(crate\) const WIDTH: usize = 8;', source) or "type States = [[u64; WIDTH]; 25];" not in source:
         raise ValueError("review the Apple production state layout")
     sha3 = source.split("mod sha3 {", 1)[1]
-    sha3 = sha3[sha3.index("    unsafe fn load_pair"):sha3.index("    pub(super) unsafe fn single")]
-    neon = source.split("mod neon {", 1)[1].split("    pub(super) unsafe fn permute_active", 1)[1]
-    neon = "    pub(super) unsafe fn permute_active" + neon.split("\n}", 1)[0]
+    sha3 = sha3[sha3.index("    fn load_pair"):sha3.index("    pub(super) fn single")]
+    neon = source.split("mod neon {", 1)[1].split("    pub(super) fn permute_active", 1)[1]
+    neon = "    pub(super) fn permute_active" + neon.split("\n}", 1)[0]
     def module(name, body):
         body = re.sub(r'#\[target_feature\(enable = "[^"]+"\)\]', '', body)
         body = body.replace("[u64; 25]", "[Word; 25]")
@@ -61,7 +61,8 @@ def check_schedule(tmp, source):
     rc = re.search(r"const RC: \[u64; 24\] = \[(.*?)\];",
                    (ROOT/"rust/src/shake256.rs").read_text(), re.S)
     probe = (HERE/"schedule.rs").read_text().replace("// ROUND_CONSTANTS", rc[0])
-    dispatch = source[source.index("pub(crate) fn available()"):source.index("pub(super) fn single(state:")]
+    dispatch_start = source.index("pub(crate) fn available()")
+    dispatch = source[dispatch_start:source.index("pub(crate) fn single(state:", dispatch_start)]
     dispatch = dispatch[:dispatch.rindex("#[cfg")]
     for original in ("target_arch", "target_vendor", "target_feature"):
         dispatch = dispatch.replace(original, "lift_" + original)

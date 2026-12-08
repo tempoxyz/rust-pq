@@ -30,11 +30,11 @@ impl PartialOrd<i32> for Count {
         Some(if self.positive {std::cmp::Ordering::Greater} else {std::cmp::Ordering::Equal})
     }
 }
-unsafe fn load_n<const N:usize>(src: &[u32]) -> (u32,u32) {
+fn load_n<const N:usize>(src: &[u32]) -> (u32,u32) {
     assert!(src.len()>=N);
     (src[0],src[N-1])
 }
-unsafe fn store_n<const N:usize>(buf: &mut [u32], lo: u32, hi: u32) {
+fn store_n<const N:usize>(buf: &mut [u32], lo: u32, hi: u32) {
     // A source range mismatch is visible in the traces, including its offset,
     // stride, lane order and high-register provenance.
     assert!(buf.len()>=N);

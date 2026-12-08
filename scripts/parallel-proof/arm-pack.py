@@ -29,9 +29,9 @@ use core::arch::aarch64::*;
 type V = uint32x4_t;
 mod arm { use super::*;
 """
-    source += function(core, "pub fn load_be(b:", 12) + "\n}\n"
+    source += '#[target_feature(enable = "neon")]\n' + function(core, "pub fn load_be(b:", 12) + '\n#[target_feature(enable = "neon")]\n' + function(core, "pub fn store_be(b:", 12) + "\n}\n"
     for name in ("load_n", "store_n", "make_hdr", "pack_short"):
-        source += function(wide, "unsafe fn " + name, 4) + "\n"
+        source += '#[target_feature(enable = "neon")]\n' + function(wide, "fn " + name, 4) + "\n"
     for n in (16, 24, 32):
         source += f"""
 #[no_mangle] pub unsafe extern "C" fn pack{n}(out:*mut u32, copy:&mut [u8;{n}],

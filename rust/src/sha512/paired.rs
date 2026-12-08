@@ -3,10 +3,9 @@ use super::hw::arm;
 use core::arch::aarch64::*;
 
 /// Two SHA-512 rounds in one lane.
-#[cfg_attr(target_feature = "sha3", inline(always))]
-#[cfg_attr(not(target_feature = "sha3"), inline, target_feature(enable = "neon,sha3"))]
-#[allow(unused_unsafe)]
-unsafe fn lane_step<const I: usize>(v: &mut [arm::V; 4], w: &mut [arm::V; 8], k: arm::V) {
+#[inline]
+#[target_feature(enable = "neon,sha3")]
+fn lane_step<const I: usize>(v: &mut [arm::V; 4], w: &mut [arm::V; 8], k: arm::V) {
     let [ab, cd, ef, gh] = *v;
     let wk = arm::add(w[I % 8], k);
     let t = arm::sha512h(
@@ -29,38 +28,39 @@ struct Lane {
     schedule: [arm::V; 8],
 }
 
-#[cfg_attr(target_feature = "sha3", inline(always))]
-#[cfg_attr(not(target_feature = "sha3"), inline, target_feature(enable = "neon,sha3"))]
-#[allow(unused_unsafe)]
-unsafe fn rounds_lanes<const K_LANES: usize>(lanes: &mut [Lane; K_LANES], k_ptr: *const u64) {
-    macro_rules! step {
-        ($i:expr) => {{
-            let k = vld1q_u64(k_ptr.add(2 * $i));
-            let mut l = 0;
-            while l < K_LANES {
-                lane_step::<{ $i }>(&mut lanes[l].state, &mut lanes[l].schedule, k);
-                l += 1;
-            }
-        }};
-    }
-    macro_rules! group {
-        ($i:expr) => {
-            step!($i);
-            step!($i + 1);
-            step!($i + 2);
-            step!($i + 3);
-        };
-    }
-    group!(0);
-    group!(4);
-    group!(8);
-    group!(12);
-    group!(16);
-    group!(20);
-    group!(24);
-    group!(28);
-    group!(32);
-    group!(36);
+macro_rules! rounds_lanes_inline {
+    ($k_lanes:expr, $lanes:expr, $k_table:expr) => {{
+        let lanes: &mut [Lane; $k_lanes] = $lanes;
+        let k_table: &[u64; 80] = $k_table;
+        macro_rules! step {
+            ($i:expr) => {{
+                let k = arm::load_words(k_table, 2 * $i);
+                let mut l = 0;
+                while l < $k_lanes {
+                    lane_step::<{ $i }>(&mut lanes[l].state, &mut lanes[l].schedule, k);
+                    l += 1;
+                }
+            }};
+        }
+        macro_rules! group {
+            ($i:expr) => {
+                step!($i);
+                step!($i + 1);
+                step!($i + 2);
+                step!($i + 3);
+            };
+        }
+        group!(0);
+        group!(4);
+        group!(8);
+        group!(12);
+        group!(16);
+        group!(20);
+        group!(24);
+        group!(28);
+        group!(32);
+        group!(36);
+    }};
 }
 
 /// Out-of-line K-lane single-block SHA-512 compression updating `acc` in place.
@@ -68,14 +68,12 @@ unsafe fn rounds_lanes<const K_LANES: usize>(lanes: &mut [Lane; K_LANES], k_ptr:
 /// hoisting all 40 `K` vectors and spilling active schedule registers.
 #[inline(never)]
 #[target_feature(enable = "neon,sha3")]
-#[allow(unused_unsafe)]
 fn compress_block_lanes_in_place<const K_LANES: usize, const L: usize>(
     acc: &mut [[u64; 8]; K_LANES],
     msgs: &[[u8; L]; K_LANES],
     off: usize,
 ) {
-    let k_ptr = core::hint::black_box(super::K.as_ptr());
-    let z = vdupq_n_u64(0);
+    let k_table = core::hint::black_box(&super::K);
     let mut lanes = core::array::from_fn::<Lane, K_LANES, _>(|l| Lane {
         state: [
             arm::load_words(&acc[l], 0),
@@ -85,9 +83,7 @@ fn compress_block_lanes_in_place<const K_LANES: usize, const L: usize>(
         ],
         schedule: load_block(&msgs[l], off),
     });
-    let _ = z;
-    // SAFETY: target_feature enables neon,sha3.
-    unsafe { rounds_lanes::<K_LANES>(&mut lanes, k_ptr) };
+    rounds_lanes_inline!(K_LANES, &mut lanes, k_table);
     for l in 0..K_LANES {
         add_store_state(&mut acc[l], &lanes[l].state);
     }
@@ -95,13 +91,12 @@ fn compress_block_lanes_in_place<const K_LANES: usize, const L: usize>(
 
 #[inline(never)]
 #[target_feature(enable = "neon,sha3")]
-#[allow(unused_unsafe)]
 pub(super) fn compress_parents<const N: usize>(
     state: &[u64; 8],
     blocks: &[[u8; 128]; 2],
     out: &mut [[u8; N]],
 ) {
-    let k_ptr = core::hint::black_box(super::K.as_ptr());
+    let k_table = core::hint::black_box(&super::K);
     let initial = [
         arm::load_words(state, 0),
         arm::load_words(state, 2),
@@ -112,8 +107,7 @@ pub(super) fn compress_parents<const N: usize>(
         Lane { state: initial, schedule: load_block(&blocks[0], 0) },
         Lane { state: initial, schedule: load_block(&blocks[1], 0) },
     ];
-    // SAFETY: target_feature enables neon,sha3.
-    unsafe { rounds_lanes::<2>(&mut lanes, k_ptr) };
+    rounds_lanes_inline!(2, &mut lanes, k_table);
     let initial0 = arm::load_words(state, 0);
     let initial1 = arm::load_words(state, 2);
     store_trunc::<N>(arm::add(initial0, lanes[0].state[0]), arm::add(initial1, lanes[0].state[1]), &mut out[0]);
@@ -146,7 +140,6 @@ pub(crate) fn parents_batch<const N: usize>(
 }
 
 #[target_feature(enable = "neon,sha3")]
-#[allow(unused_unsafe)]
 fn parents_batch_active<const N: usize>(
     state: &[u64; 8],
     adrs: crate::address::Adrs,
@@ -204,7 +197,6 @@ pub(crate) fn path_parents_batch<const N: usize>(
 }
 
 #[target_feature(enable = "neon,sha3")]
-#[allow(unused_unsafe)]
 fn path_parents_batch_active<const N: usize>(
     state: &[u64; 8],
     adrs: crate::address::Adrs,
@@ -251,13 +243,12 @@ fn path_parents_batch_active<const N: usize>(
 
 #[inline(never)]
 #[target_feature(enable = "neon,sha3")]
-#[allow(unused_unsafe)]
 fn compress_parents_4_active<const N: usize>(
     state: &[u64; 8],
     blocks: &[[u8; 128]; 4],
     out: &mut [[u8; N]],
 ) {
-    let k_ptr = core::hint::black_box(super::K.as_ptr());
+    let k_table = core::hint::black_box(&super::K);
     let initial = [
         arm::load_words(state, 0),
         arm::load_words(state, 2),
@@ -270,8 +261,7 @@ fn compress_parents_4_active<const N: usize>(
         Lane { state: initial, schedule: load_block(&blocks[2], 0) },
         Lane { state: initial, schedule: load_block(&blocks[3], 0) },
     ];
-    // SAFETY: target_feature enables neon,sha3.
-    unsafe { rounds_lanes::<4>(&mut lanes, k_ptr) };
+    rounds_lanes_inline!(4, &mut lanes, k_table);
     let initial0 = arm::load_words(state, 0);
     let initial1 = arm::load_words(state, 2);
     for l in 0..4 {
@@ -314,7 +304,6 @@ pub(crate) fn compress_multi_2<const N: usize, const L: usize>(
 }
 
 #[target_feature(enable = "neon,sha3")]
-#[allow(unused_unsafe)]
 fn compress_multi_lanes<const K_LANES: usize, const N: usize, const L: usize>(
     state: &[u64; 8],
     msgs: &[[u8; L]; K_LANES],
@@ -342,7 +331,6 @@ pub(crate) fn compress_multi_1<const N: usize>(state: &[u64; 8], msg: &[u8]) -> 
 }
 
 #[target_feature(enable = "neon,sha3")]
-#[allow(unused_unsafe)]
 fn compress_multi_1_active<const N: usize>(state: &[u64; 8], msg: &[u8]) -> [u8; N] {
     let mut acc = [
         arm::load_words(state, 0),
@@ -353,13 +341,12 @@ fn compress_multi_1_active<const N: usize>(state: &[u64; 8], msg: &[u8]) -> [u8;
     let len = msg.len();
     let mut off = 0;
     while off < len {
-        let k_ptr = core::hint::black_box(super::K.as_ptr());
+        let k_table = core::hint::black_box(&super::K);
         let mut v = acc;
         let mut w = load_block(msg, off);
         macro_rules! step {
             ($i:expr) => {
-                // SAFETY: target_feature enables neon,sha3.
-                unsafe { lane_step::<{ $i }>(&mut v, &mut w, vld1q_u64(k_ptr.add(2 * $i))) };
+                lane_step::<{ $i }>(&mut v, &mut w, arm::load_words(k_table, 2 * $i));
             };
         }
         macro_rules! group {
@@ -391,48 +378,47 @@ fn compress_multi_1_active<const N: usize>(state: &[u64; 8], msg: &[u8]) -> [u8;
     out
 }
 
-#[cfg_attr(target_feature = "sha3", inline(always))]
-#[cfg_attr(not(target_feature = "sha3"), inline, target_feature(enable = "neon,sha3"))]
-#[allow(unused_unsafe)]
+#[inline]
+#[target_feature(enable = "neon,sha3")]
 fn add_store_state(acc: &mut [u64; 8], delta: &[arm::V; 4]) {
-    unsafe {
-        let ptr = acc.as_mut_ptr();
-        vst1q_u64(ptr, arm::add(vld1q_u64(ptr), delta[0]));
-        vst1q_u64(ptr.add(2), arm::add(vld1q_u64(ptr.add(2)), delta[1]));
-        vst1q_u64(ptr.add(4), arm::add(vld1q_u64(ptr.add(4)), delta[2]));
-        vst1q_u64(ptr.add(6), arm::add(vld1q_u64(ptr.add(6)), delta[3]));
-    }
+    let lo = arm::store_words(
+        arm::add(arm::load_words(acc, 0), delta[0]),
+        arm::add(arm::load_words(acc, 2), delta[1]),
+    );
+    let hi = arm::store_words(
+        arm::add(arm::load_words(acc, 4), delta[2]),
+        arm::add(arm::load_words(acc, 6), delta[3]),
+    );
+    acc[..4].copy_from_slice(&lo);
+    acc[4..].copy_from_slice(&hi);
 }
 
-#[cfg_attr(target_feature = "sha3", inline(always))]
-#[cfg_attr(not(target_feature = "sha3"), inline, target_feature(enable = "neon,sha3"))]
-#[allow(unused_unsafe)]
+#[inline]
+#[target_feature(enable = "neon,sha3")]
 fn store_trunc<const N: usize>(ab: arm::V, cd: arm::V, out: &mut [u8; N]) {
-    unsafe {
-        let ab_be = vrev64q_u8(vreinterpretq_u8_u64(ab));
-        let cd_be = vrev64q_u8(vreinterpretq_u8_u64(cd));
-        vst1q_u8(out.as_mut_ptr(), ab_be);
-        if N == 24 {
-            vst1_u8(out.as_mut_ptr().add(16), vget_low_u8(cd_be));
-        } else {
-            vst1q_u8(out.as_mut_ptr().add(16), cd_be);
-        }
+    let ab_be = vreinterpretq_u64_u8(vrev64q_u8(vreinterpretq_u8_u64(ab)));
+    let cd_be = vreinterpretq_u64_u8(vrev64q_u8(vreinterpretq_u8_u64(cd)));
+    out[0..8].copy_from_slice(&vgetq_lane_u64::<0>(ab_be).to_ne_bytes());
+    out[8..16].copy_from_slice(&vgetq_lane_u64::<1>(ab_be).to_ne_bytes());
+    out[16..24].copy_from_slice(&vgetq_lane_u64::<0>(cd_be).to_ne_bytes());
+    if N == 32 {
+        out[24..32].copy_from_slice(&vgetq_lane_u64::<1>(cd_be).to_ne_bytes());
     }
 }
 
-#[cfg_attr(target_feature = "sha3", inline(always))]
-#[cfg_attr(not(target_feature = "sha3"), inline, target_feature(enable = "neon,sha3"))]
-#[allow(unused_unsafe)]
+#[inline]
+#[target_feature(enable = "neon,sha3")]
 fn load_block(block: &[u8], off: usize) -> [arm::V; 8] {
+    let b = &block[off..off + 128];
     [
-        arm::load_be(block, off),
-        arm::load_be(block, off + 16),
-        arm::load_be(block, off + 32),
-        arm::load_be(block, off + 48),
-        arm::load_be(block, off + 64),
-        arm::load_be(block, off + 80),
-        arm::load_be(block, off + 96),
-        arm::load_be(block, off + 112),
+        arm::load_be(b, 0),
+        arm::load_be(b, 16),
+        arm::load_be(b, 32),
+        arm::load_be(b, 48),
+        arm::load_be(b, 64),
+        arm::load_be(b, 80),
+        arm::load_be(b, 96),
+        arm::load_be(b, 112),
     ]
 }
 

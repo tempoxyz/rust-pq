@@ -111,8 +111,7 @@ fn compress_pair(initial: [__m128i; 2], left: &[u8; 64], right: &[u8; 64]) -> [[
     };
     macro_rules! group {
         ($r:literal) => {{
-            // SAFETY: the enclosing function enables SHA-NI, SSSE3 and SSE4.1.
-            unsafe { pair_group::<$r>(&mut a, &mut b) };
+            pair_group::<$r>(&mut a, &mut b);
         }};
     }
     group!(0);
@@ -139,38 +138,36 @@ struct ShaLane {
     words: [__m128i; 4],
 }
 
-#[inline(always)]
-unsafe fn pair_group<const R: usize>(a: &mut ShaLane, b: &mut ShaLane) {
-    unsafe {
-        let k = _mm_set_epi32(
-            super::K[4 * R + 3] as i32,
-            super::K[4 * R + 2] as i32,
-            super::K[4 * R + 1] as i32,
-            super::K[4 * R] as i32,
-        );
-        lane_group::<R>(a, k);
-        lane_group::<R>(b, k);
-    }
+#[inline]
+#[target_feature(enable = "sha,ssse3,sse4.1")]
+fn pair_group<const R: usize>(a: &mut ShaLane, b: &mut ShaLane) {
+    let k = _mm_set_epi32(
+        super::K[4 * R + 3] as i32,
+        super::K[4 * R + 2] as i32,
+        super::K[4 * R + 1] as i32,
+        super::K[4 * R] as i32,
+    );
+    lane_group::<R>(a, k);
+    lane_group::<R>(b, k);
 }
 
-#[inline(always)]
-unsafe fn lane_group<const R: usize>(lane: &mut ShaLane, k: __m128i) {
-    unsafe {
-        let i = R % 4;
-        let w = &mut lane.words;
-        if R >= 4 {
-            let sum = _mm_sha256msg1_epu32(w[i], w[(i + 1) % 4]);
-            let cross = _mm_alignr_epi8::<4>(w[(i + 3) % 4], w[(i + 2) % 4]);
-            w[i] = _mm_sha256msg2_epu32(_mm_add_epi32(sum, cross), w[(i + 3) % 4]);
-        }
-        let wk = _mm_add_epi32(w[i], k);
-        let [abef, cdgh] = lane.work;
-        let cdgh = _mm_sha256rnds2_epu32(cdgh, abef, wk);
-        lane.work = [
-            _mm_sha256rnds2_epu32(abef, cdgh, _mm_shuffle_epi32::<0x0e>(wk)),
-            cdgh,
-        ];
+#[inline]
+#[target_feature(enable = "sha,ssse3,sse4.1")]
+fn lane_group<const R: usize>(lane: &mut ShaLane, k: __m128i) {
+    let i = R % 4;
+    let w = &mut lane.words;
+    if R >= 4 {
+        let sum = _mm_sha256msg1_epu32(w[i], w[(i + 1) % 4]);
+        let cross = _mm_alignr_epi8::<4>(w[(i + 3) % 4], w[(i + 2) % 4]);
+        w[i] = _mm_sha256msg2_epu32(_mm_add_epi32(sum, cross), w[(i + 3) % 4]);
     }
+    let wk = _mm_add_epi32(w[i], k);
+    let [abef, cdgh] = lane.work;
+    let cdgh = _mm_sha256rnds2_epu32(cdgh, abef, wk);
+    lane.work = [
+        _mm_sha256rnds2_epu32(abef, cdgh, _mm_shuffle_epi32::<0x0e>(wk)),
+        cdgh,
+    ];
 }
 
 #[inline]

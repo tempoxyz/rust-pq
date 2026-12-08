@@ -271,8 +271,8 @@ pub(crate) mod hw {
     macro_rules! kernel {
         ($($item:item)*) => {
             $(
-                #[cfg_attr(target_feature = "sha3", inline(always))]
-                #[cfg_attr(not(target_feature = "sha3"), inline, target_feature(enable = "neon,sha3"))]
+                #[inline]
+                #[target_feature(enable = "neon,sha3")]
                 $item
             )*
         };
@@ -282,7 +282,6 @@ pub(crate) mod hw {
     /// else. This is the only code of this module Aeneas does not translate;
     /// the proofs take the meaning of these functions from the definitions in
     /// `lean-hw/Slhdsa/FunsExternal.lean`.
-    #[allow(unused_unsafe)]
     pub(crate) mod arm {
         use core::arch::aarch64::*;
 
@@ -303,61 +302,61 @@ pub(crate) mod hw {
             }
         }
 
-        // SAFETY, for every function below: the caller has established that
-        // the CPU has `neon` and `sha3` (see `kernel!`). The functions that
-        // touch memory check their bounds first, and NEON loads and stores
-        // have no alignment requirement.
         kernel! {
             /// The words `w[at..at + 2]`.
             pub fn load_words(w: &[u64], at: usize) -> V {
-                assert!(w.len() >= 2 && at <= w.len() - 2);
-                unsafe { vld1q_u64(w.as_ptr().add(at)) }
+                let s = &w[at..at + 2];
+                let v = vsetq_lane_u64::<0>(s[0], vdupq_n_u64(0));
+                vsetq_lane_u64::<1>(s[1], v)
             }
 
             /// The words of `a` followed by the words of `b`.
             pub fn store_words(a: V, b: V) -> [u64; 4] {
-                let mut out = [0u64; 4];
-                unsafe {
-                    vst1q_u64(out.as_mut_ptr(), a);
-                    vst1q_u64(out.as_mut_ptr().add(2), b);
-                }
-                out
+                [
+                    vgetq_lane_u64::<0>(a),
+                    vgetq_lane_u64::<1>(a),
+                    vgetq_lane_u64::<0>(b),
+                    vgetq_lane_u64::<1>(b),
+                ]
             }
 
             /// The bytes `b[at..at + 16]` as two big-endian words.
             pub fn load_be(b: &[u8], at: usize) -> V {
-                assert!(b.len() >= 16 && at <= b.len() - 16);
-                unsafe { vreinterpretq_u64_u8(vrev64q_u8(vld1q_u8(b.as_ptr().add(at)))) }
+                let s = &b[at..at + 16];
+                let lo = u64::from_ne_bytes([s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7]]);
+                let hi = u64::from_ne_bytes([s[8], s[9], s[10], s[11], s[12], s[13], s[14], s[15]]);
+                let v = vsetq_lane_u64::<1>(hi, vsetq_lane_u64::<0>(lo, vdupq_n_u64(0)));
+                vreinterpretq_u64_u8(vrev64q_u8(vreinterpretq_u8_u64(v)))
             }
 
             /// Word-wise sum modulo 2^64.
             pub fn add(a: V, b: V) -> V {
-                unsafe { vaddq_u64(a, b) }
+                vaddq_u64(a, b)
             }
 
             /// `[a[1], b[0]]`.
             pub fn ext1(a: V, b: V) -> V {
-                unsafe { vextq_u64(a, b, 1) }
+                vextq_u64::<1>(a, b)
             }
 
             /// `SHA512H`: the sums of two rounds that reach `e`.
             pub fn sha512h(sum: V, fg: V, de: V) -> V {
-                unsafe { vsha512hq_u64(sum, fg, de) }
+                vsha512hq_u64(sum, fg, de)
             }
 
             /// `SHA512H2`: the two new values of `a`.
             pub fn sha512h2(t: V, cd: V, ab: V) -> V {
-                unsafe { vsha512h2q_u64(t, cd, ab) }
+                vsha512h2q_u64(t, cd, ab)
             }
 
             /// `SHA512SU0`: the first part of two new schedule words.
             pub fn sha512su0(w0_1: V, w2_3: V) -> V {
-                unsafe { vsha512su0q_u64(w0_1, w2_3) }
+                vsha512su0q_u64(w0_1, w2_3)
             }
 
             /// `SHA512SU1`: two new schedule words.
             pub fn sha512su1(s: V, w14_15: V, w9_10: V) -> V {
-                unsafe { vsha512su1q_u64(s, w14_15, w9_10) }
+                vsha512su1q_u64(s, w14_15, w9_10)
             }
         }
     }

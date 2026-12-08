@@ -76,24 +76,39 @@ fn expand<const I: usize>(
         );
     }
     let wk = _mm256_add_epi32(w[I % 16], _mm256_set1_epi32(super::K[I] as i32));
-    // SAFETY: the row and vector have the same size and x86 lane order.
-    (w, unsafe { core::mem::transmute::<__m256i, [u32; 8]>(wk) })
+    (
+        w,
+        [
+            _mm256_extract_epi32::<0>(wk) as u32,
+            _mm256_extract_epi32::<1>(wk) as u32,
+            _mm256_extract_epi32::<2>(wk) as u32,
+            _mm256_extract_epi32::<3>(wk) as u32,
+            _mm256_extract_epi32::<4>(wk) as u32,
+            _mm256_extract_epi32::<5>(wk) as u32,
+            _mm256_extract_epi32::<6>(wk) as u32,
+            _mm256_extract_epi32::<7>(wk) as u32,
+        ],
+    )
 }
 
 #[target_feature(enable = "avx512f,avx512bw,avx512vl,avx2,bmi2")]
 fn schedule(blocks: &[[u8; 64]; 8]) -> [[u32; 8]; 64] {
     use core::arch::x86_64::*;
-    let offsets = _mm256_set_epi32(112, 96, 80, 64, 48, 32, 16, 0);
-    let swap = _mm256_broadcastsi128_si256(_mm_set_epi32(
-        0x0c0d0e0f, 0x08090a0b, 0x04050607, 0x00010203,
-    ));
     let mut ordered = [[0u32; 8]; 64];
-    // Each gather reads the same word from every complete block in this group.
-    let mut w: [__m256i; 16] = core::array::from_fn(|i| unsafe {
-        let ptr = blocks.as_ptr().cast::<u8>();
-        _mm256_shuffle_epi8(
-            _mm256_i32gather_epi32::<4>(ptr.add(i * 4).cast(), offsets),
-            swap,
+    let mut w: [__m256i; 16] = core::array::from_fn(|i| {
+        let word = |lane: usize| {
+            let b = &blocks[lane][4 * i..4 * i + 4];
+            u32::from_be_bytes([b[0], b[1], b[2], b[3]]) as i32
+        };
+        _mm256_setr_epi32(
+            word(0),
+            word(1),
+            word(2),
+            word(3),
+            word(4),
+            word(5),
+            word(6),
+            word(7),
         )
     });
     macro_rules! put {

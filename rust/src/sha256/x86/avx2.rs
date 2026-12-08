@@ -28,8 +28,19 @@ pub(super) fn chains<const N: usize>(
                 }
             }
             let hash = compress8(initial, batch);
-            // SAFETY: each AVX2 register contains eight native-endian u32 lanes.
-            let digest: [[u32; 8]; 8] = unsafe { core::mem::transmute(hash) };
+            let digest: [[u32; 8]; 8] = core::array::from_fn(|i| {
+                let v = hash[i];
+                [
+                    _mm256_extract_epi32::<0>(v) as u32,
+                    _mm256_extract_epi32::<1>(v) as u32,
+                    _mm256_extract_epi32::<2>(v) as u32,
+                    _mm256_extract_epi32::<3>(v) as u32,
+                    _mm256_extract_epi32::<4>(v) as u32,
+                    _mm256_extract_epi32::<5>(v) as u32,
+                    _mm256_extract_epi32::<6>(v) as u32,
+                    _mm256_extract_epi32::<7>(v) as u32,
+                ]
+            });
             for lane in 0..8 {
                 if step < lengths[lane] {
                     for (word, lanes) in digest.iter().take(N.div_ceil(4).min(8)).enumerate() {
@@ -79,8 +90,7 @@ fn compress_words(initial: [__m256i; 8], mut w: [__m256i; 16]) -> [__m256i; 8] {
     let mut state = initial;
     let mut i = 0;
     while i < 64 {
-        // SAFETY: the caller has AVX2 enabled.
-        unsafe { compression_step(i, &mut state, &mut w) };
+        compression_step(i, &mut state, &mut w);
         i += 1;
     }
     let [a, b, c, d, e, f, g, h] = state;
@@ -97,55 +107,54 @@ fn compress_words(initial: [__m256i; 8], mut w: [__m256i; 16]) -> [__m256i; 8] {
 }
 
 // Called from the AVX2 kernel with round indices in 0..64.
-#[inline(always)]
-unsafe fn compression_step(i: usize, state: &mut [__m256i; 8], w: &mut [__m256i; 16]) {
-    unsafe {
-        macro_rules! ror {
-            ($x:expr, $n:literal) => {
-                _mm256_or_si256(
-                    _mm256_srli_epi32::<$n>($x),
-                    _mm256_slli_epi32::<{ 32 - $n }>($x),
-                )
-            };
-        }
-        let [a, b, c, d, e, f, g, h] = *state;
-        let k = super::super::K[i];
-        let slot = i % 16;
-        if i >= 16 {
-            let x = w[(i + 1) % 16];
-            let y = w[(i + 14) % 16];
-            let s0 = _mm256_xor_si256(
-                _mm256_xor_si256(ror!(x, 7), ror!(x, 18)),
-                _mm256_srli_epi32::<3>(x),
-            );
-            let s1 = _mm256_xor_si256(
-                _mm256_xor_si256(ror!(y, 17), ror!(y, 19)),
-                _mm256_srli_epi32::<10>(y),
-            );
-            w[slot] = _mm256_add_epi32(
-                _mm256_add_epi32(s0, s1),
-                _mm256_add_epi32(w[slot], w[(i + 9) % 16]),
-            );
-        }
-        let sum1 = _mm256_xor_si256(_mm256_xor_si256(ror!(e, 6), ror!(e, 11)), ror!(e, 25));
-        let ch = _mm256_xor_si256(_mm256_and_si256(e, f), _mm256_andnot_si256(e, g));
-        let wk = _mm256_add_epi32(w[slot], _mm256_set1_epi32(k as i32));
-        let t1 = _mm256_add_epi32(_mm256_add_epi32(h, sum1), _mm256_add_epi32(ch, wk));
-        let sum0 = _mm256_xor_si256(_mm256_xor_si256(ror!(a, 2), ror!(a, 13)), ror!(a, 22));
-        let maj = _mm256_xor_si256(
-            _mm256_and_si256(a, b),
-            _mm256_and_si256(c, _mm256_xor_si256(a, b)),
-        );
-        let t2 = _mm256_add_epi32(sum0, maj);
-        *state = [
-            _mm256_add_epi32(t1, t2),
-            a,
-            b,
-            c,
-            _mm256_add_epi32(d, t1),
-            e,
-            f,
-            g,
-        ];
+#[inline]
+#[target_feature(enable = "avx2")]
+fn compression_step(i: usize, state: &mut [__m256i; 8], w: &mut [__m256i; 16]) {
+    macro_rules! ror {
+        ($x:expr, $n:literal) => {
+            _mm256_or_si256(
+                _mm256_srli_epi32::<$n>($x),
+                _mm256_slli_epi32::<{ 32 - $n }>($x),
+            )
+        };
     }
+    let [a, b, c, d, e, f, g, h] = *state;
+    let k = super::super::K[i];
+    let slot = i % 16;
+    if i >= 16 {
+        let x = w[(i + 1) % 16];
+        let y = w[(i + 14) % 16];
+        let s0 = _mm256_xor_si256(
+            _mm256_xor_si256(ror!(x, 7), ror!(x, 18)),
+            _mm256_srli_epi32::<3>(x),
+        );
+        let s1 = _mm256_xor_si256(
+            _mm256_xor_si256(ror!(y, 17), ror!(y, 19)),
+            _mm256_srli_epi32::<10>(y),
+        );
+        w[slot] = _mm256_add_epi32(
+            _mm256_add_epi32(s0, s1),
+            _mm256_add_epi32(w[slot], w[(i + 9) % 16]),
+        );
+    }
+    let sum1 = _mm256_xor_si256(_mm256_xor_si256(ror!(e, 6), ror!(e, 11)), ror!(e, 25));
+    let ch = _mm256_xor_si256(_mm256_and_si256(e, f), _mm256_andnot_si256(e, g));
+    let wk = _mm256_add_epi32(w[slot], _mm256_set1_epi32(k as i32));
+    let t1 = _mm256_add_epi32(_mm256_add_epi32(h, sum1), _mm256_add_epi32(ch, wk));
+    let sum0 = _mm256_xor_si256(_mm256_xor_si256(ror!(a, 2), ror!(a, 13)), ror!(a, 22));
+    let maj = _mm256_xor_si256(
+        _mm256_and_si256(a, b),
+        _mm256_and_si256(c, _mm256_xor_si256(a, b)),
+    );
+    let t2 = _mm256_add_epi32(sum0, maj);
+    *state = [
+        _mm256_add_epi32(t1, t2),
+        a,
+        b,
+        c,
+        _mm256_add_epi32(d, t1),
+        e,
+        f,
+        g,
+    ];
 }

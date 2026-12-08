@@ -47,8 +47,10 @@ for name in wanted:
 
 if [ "$ARCH" = "x86_64" ]; then
   QEMU="$QEMU_DIR/qemu-x86_64"
-  mapfile -t RUST_BINS < <(collect_bins rust "${RUST_TESTS[*]}" --features parallel)
-  mapfile -t COMPAT_BINS < <(collect_bins compat "${COMPAT_TESTS[*]}" --features platform-sha2)
+  rust_bins_out="$(collect_bins rust "${RUST_TESTS[*]}" --features parallel)"
+  mapfile -t RUST_BINS <<< "$rust_bins_out"
+  compat_bins_out="$(collect_bins compat "${COMPAT_TESTS[*]}" --features platform-sha2)"
+  mapfile -t COMPAT_BINS <<< "$compat_bins_out"
   TIERS=(
     "portable|qemu64"
     "sse41|qemu64,+ssse3,+sse4.1"
@@ -63,8 +65,10 @@ if [ "$ARCH" = "x86_64" ]; then
 elif [ "$ARCH" = "aarch64" ]; then
   QEMU="$QEMU_DIR/qemu-aarch64"
   export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER="${CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER:-aarch64-linux-gnu-gcc}"
-  mapfile -t RUST_BINS < <(collect_bins rust "${RUST_TESTS[*]}" --target aarch64-unknown-linux-gnu --features parallel)
-  mapfile -t COMPAT_BINS < <(collect_bins compat "${COMPAT_TESTS[*]}" --target aarch64-unknown-linux-gnu --features platform-sha2)
+  rust_bins_out="$(collect_bins rust "${RUST_TESTS[*]}" --target aarch64-unknown-linux-gnu --features parallel)"
+  mapfile -t RUST_BINS <<< "$rust_bins_out"
+  compat_bins_out="$(collect_bins compat "${COMPAT_TESTS[*]}" --target aarch64-unknown-linux-gnu --features platform-sha2)"
+  mapfile -t COMPAT_BINS <<< "$compat_bins_out"
   TIERS=(
     "neon-only|max,x-sha2=0,x-sha3=off"
     "sha256-only|max,x-sha2=1,x-sha3=off"
@@ -107,6 +111,9 @@ run_tier() {
   if [ "$rc" -ne 0 ]; then
     t1=$(date +%s)
     echo "FAILED ${ARCH} tier: ${tier} (cpu=${cpu}, exit=${rc}) after $((t1-t0))s" >&2
+    if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+      echo "::error title=ISA tier ${ARCH}/${tier} failed::cpu=${cpu} exit=${rc}"
+    fi
     tail -n 60 "$log" >&2
     return "$rc"
   fi

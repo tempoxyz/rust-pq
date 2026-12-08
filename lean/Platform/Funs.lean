@@ -26,7 +26,7 @@ noncomputable section
 namespace PlatformRust
 
 /-- [slhdsa::sha256::K]
-    Source: 'src/sha256.rs', lines 7:0-16:2 -/
+    Source: 'src/sha256.rs', lines 8:0-17:2 -/
 @[global_simps, irreducible]
 def sha256.K : Array Std.U32 64#usize :=
   Array.make 64#usize [
@@ -576,7 +576,7 @@ def sha256.x86.avx512.compress.I_58 : Result Std.Usize := 60#usize + 2#usize
 def sha256.x86.avx512.compress.I_59 : Result Std.Usize := 60#usize + 3#usize
 
 /-- [slhdsa::sha512::K]
-    Source: 'src/sha512.rs', lines 9:0-30:2 -/
+    Source: 'src/sha512.rs', lines 10:0-31:2 -/
 @[global_simps, irreducible]
 def sha512.K : Array Std.U64 80#usize :=
   Array.make 80#usize [

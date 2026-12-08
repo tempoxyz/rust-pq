@@ -82,12 +82,13 @@ theorem keygen_internal_trace {N : Usize} (p : slhdsa.params.Params) (hp : slhds
     ((slhdsa_leak.slh.slh_keygen_internal.erase_eq _ _ _ _ _ _).trans h')
   exact ⟨_, _, t, h, h', h1, h2⟩
 
-theorem keygen_ct (N : Usize) (p : slhdsa.params.Params) (seeds seeds' sk sk' pk pk' : Slice U8)
+theorem keygen_ct (N : Usize) {vsp : slhdsa.params.ValidSecurityParam (slhdsa.params.SecurityParam N)}
+    (p : slhdsa.params.Params) (seeds seeds' sk sk' pk pk' : Slice U8)
     (h1 : seeds.length = seeds'.length) (h2 : sk.length = sk'.length)
     (h3 : pk.length = pk'.length) :
-    Rel (slhdsa_leak.api.keygen N p seeds sk pk) (slhdsa_leak.api.keygen N p seeds' sk' pk')
+    Rel (slhdsa_leak.api.keygen vsp p seeds sk pk) (slhdsa_leak.api.keygen vsp p seeds' sk' pk')
       (fun _ _ => True) :=
-  (Ct.Slh.keygen N p _ _ _ _ _ _ h1 h2 h3).mono fun _ _ _ => trivial
+  (Ct.Slh.keygen N (vsp := vsp) p _ _ _ _ _ _ h1 h2 h3).mono fun _ _ _ => trivial
 
 end generic
 

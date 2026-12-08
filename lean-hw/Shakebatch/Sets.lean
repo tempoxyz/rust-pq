@@ -66,11 +66,11 @@ theorem slh_verify_spec (m sig ctx : Slice U8) (pk : Array U8 32#usize) (hm : Sh
 
 @[step]
 theorem keygen_spec (seeds : Array U8 48#usize) (sk : Array U8 64#usize) (pk : Array U8 32#usize) :
-    sets.shake_128s.keygen seeds sk pk ⦃ r =>
+    sets.shake_128s.api.keygen seeds sk pk ⦃ r =>
       (bytes r.1.val, bytes r.2.val) =
         Spec.slhKeygenInternal Spec.shake_128s (Spec.block Spec.shake_128s (bytes seeds.val) 0)
           (Spec.block Spec.shake_128s (bytes seeds.val) 1) (Spec.block Spec.shake_128s (bytes seeds.val) 2) ⦄ := by
-  unfold sets.shake_128s.keygen
+  unfold sets.shake_128s.api.keygen
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   let* ⟨ s1, back, s1_post, back_post ⟩ ← Array.to_slice_mut_spec
   let* ⟨ s2, back1, s2_post, back1_post ⟩ ← Array.to_slice_mut_spec
@@ -81,8 +81,8 @@ theorem keygen_spec (seeds : Array U8 48#usize) (sk : Array U8 64#usize) (pk : A
 
 @[step]
 theorem public_key_spec (sk : Array U8 64#usize) :
-    sets.shake_128s.public_key sk ⦃ r => bytes r.val = Spec.skPk Spec.shake_128s (bytes sk.val) ⦄ := by
-  unfold sets.shake_128s.public_key
+    sets.shake_128s.api.public_key sk ⦃ r => bytes r.val = Spec.skPk Spec.shake_128s (bytes sk.val) ⦄ := by
+  unfold sets.shake_128s.api.public_key
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   let* ⟨ s1, back, s1_post, back_post ⟩ ← Array.to_slice_mut_spec
   let* ⟨ s2, h1, h2 ⟩ ← Shake.api_public_key_spec _ pn s s1 (by simp [Slice.length, s_post])
@@ -92,10 +92,10 @@ theorem public_key_spec (sk : Array U8 64#usize) :
 
 @[step]
 theorem sign_spec (m ctx : Slice U8) (sk : Array U8 64#usize) (addrnd : Array U8 16#usize) (hm : Shake.ContextFits m ctx) :
-    sets.shake_128s.sign m ctx sk addrnd ⦃ r =>
+    sets.shake_128s.api.sign m ctx sk addrnd ⦃ r =>
       r.map (fun v => bytes v.val) =
         Spec.slhSign Spec.shake_128s (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ⦄ := by
-  unfold sets.shake_128s.sign
+  unfold sets.shake_128s.api.sign
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   apply WP.spec_mono (Shake.sign_full _ pn m ctx s addrnd (by simp [s_post]) hm)
   intro r h1
@@ -103,11 +103,11 @@ theorem sign_spec (m ctx : Slice U8) (sk : Array U8 64#usize) (addrnd : Array U8
 
 @[step]
 theorem sign_deterministic_spec (m ctx : Slice U8) (sk : Array U8 64#usize) (hm : Shake.ContextFits m ctx) :
-    sets.shake_128s.sign_deterministic m ctx sk ⦃ r =>
+    sets.shake_128s.api.sign_deterministic m ctx sk ⦃ r =>
       r.map (fun v => bytes v.val) =
         Spec.slhSign Spec.shake_128s (bytes m.val) (bytes ctx.val) (bytes sk.val)
           (Spec.block Spec.shake_128s (bytes sk.val) 2) ⦄ := by
-  unfold sets.shake_128s.sign_deterministic
+  unfold sets.shake_128s.api.sign_deterministic
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   apply WP.spec_mono (Shake.deterministic_full _ pn m ctx s (by simp [s_post]) hm)
   intro r h1
@@ -115,9 +115,9 @@ theorem sign_deterministic_spec (m ctx : Slice U8) (sk : Array U8 64#usize) (hm 
 
 @[step]
 theorem verify_spec (m sig ctx : Slice U8) (pk : Array U8 32#usize) (hm : Shake.ContextFits m ctx) :
-    sets.shake_128s.verify m sig ctx pk ⦃ b =>
+    sets.shake_128s.api.verify m sig ctx pk ⦃ b =>
       b = Spec.slhVerify Spec.shake_128s (bytes m.val) (bytes sig.val) (bytes ctx.val) (bytes pk.val) ⦄ := by
-  unfold sets.shake_128s.verify
+  unfold sets.shake_128s.api.verify
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   apply WP.spec_mono (Shake.verify_full _ pn m sig ctx s (by simp [s_post]) hm)
   intro r h1
@@ -186,11 +186,11 @@ theorem slh_verify_spec (m sig ctx : Slice U8) (pk : Array U8 32#usize) (hm : Sh
 
 @[step]
 theorem keygen_spec (seeds : Array U8 48#usize) (sk : Array U8 64#usize) (pk : Array U8 32#usize) :
-    sets.shake_128f.keygen seeds sk pk ⦃ r =>
+    sets.shake_128f.api.keygen seeds sk pk ⦃ r =>
       (bytes r.1.val, bytes r.2.val) =
         Spec.slhKeygenInternal Spec.shake_128f (Spec.block Spec.shake_128f (bytes seeds.val) 0)
           (Spec.block Spec.shake_128f (bytes seeds.val) 1) (Spec.block Spec.shake_128f (bytes seeds.val) 2) ⦄ := by
-  unfold sets.shake_128f.keygen
+  unfold sets.shake_128f.api.keygen
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   let* ⟨ s1, back, s1_post, back_post ⟩ ← Array.to_slice_mut_spec
   let* ⟨ s2, back1, s2_post, back1_post ⟩ ← Array.to_slice_mut_spec
@@ -201,8 +201,8 @@ theorem keygen_spec (seeds : Array U8 48#usize) (sk : Array U8 64#usize) (pk : A
 
 @[step]
 theorem public_key_spec (sk : Array U8 64#usize) :
-    sets.shake_128f.public_key sk ⦃ r => bytes r.val = Spec.skPk Spec.shake_128f (bytes sk.val) ⦄ := by
-  unfold sets.shake_128f.public_key
+    sets.shake_128f.api.public_key sk ⦃ r => bytes r.val = Spec.skPk Spec.shake_128f (bytes sk.val) ⦄ := by
+  unfold sets.shake_128f.api.public_key
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   let* ⟨ s1, back, s1_post, back_post ⟩ ← Array.to_slice_mut_spec
   let* ⟨ s2, h1, h2 ⟩ ← Shake.api_public_key_spec _ pn s s1 (by simp [Slice.length, s_post])
@@ -212,10 +212,10 @@ theorem public_key_spec (sk : Array U8 64#usize) :
 
 @[step]
 theorem sign_spec (m ctx : Slice U8) (sk : Array U8 64#usize) (addrnd : Array U8 16#usize) (hm : Shake.ContextFits m ctx) :
-    sets.shake_128f.sign m ctx sk addrnd ⦃ r =>
+    sets.shake_128f.api.sign m ctx sk addrnd ⦃ r =>
       r.map (fun v => bytes v.val) =
         Spec.slhSign Spec.shake_128f (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ⦄ := by
-  unfold sets.shake_128f.sign
+  unfold sets.shake_128f.api.sign
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   apply WP.spec_mono (Shake.sign_full _ pn m ctx s addrnd (by simp [s_post]) hm)
   intro r h1
@@ -223,11 +223,11 @@ theorem sign_spec (m ctx : Slice U8) (sk : Array U8 64#usize) (addrnd : Array U8
 
 @[step]
 theorem sign_deterministic_spec (m ctx : Slice U8) (sk : Array U8 64#usize) (hm : Shake.ContextFits m ctx) :
-    sets.shake_128f.sign_deterministic m ctx sk ⦃ r =>
+    sets.shake_128f.api.sign_deterministic m ctx sk ⦃ r =>
       r.map (fun v => bytes v.val) =
         Spec.slhSign Spec.shake_128f (bytes m.val) (bytes ctx.val) (bytes sk.val)
           (Spec.block Spec.shake_128f (bytes sk.val) 2) ⦄ := by
-  unfold sets.shake_128f.sign_deterministic
+  unfold sets.shake_128f.api.sign_deterministic
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   apply WP.spec_mono (Shake.deterministic_full _ pn m ctx s (by simp [s_post]) hm)
   intro r h1
@@ -235,9 +235,9 @@ theorem sign_deterministic_spec (m ctx : Slice U8) (sk : Array U8 64#usize) (hm 
 
 @[step]
 theorem verify_spec (m sig ctx : Slice U8) (pk : Array U8 32#usize) (hm : Shake.ContextFits m ctx) :
-    sets.shake_128f.verify m sig ctx pk ⦃ b =>
+    sets.shake_128f.api.verify m sig ctx pk ⦃ b =>
       b = Spec.slhVerify Spec.shake_128f (bytes m.val) (bytes sig.val) (bytes ctx.val) (bytes pk.val) ⦄ := by
-  unfold sets.shake_128f.verify
+  unfold sets.shake_128f.api.verify
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   apply WP.spec_mono (Shake.verify_full _ pn m sig ctx s (by simp [s_post]) hm)
   intro r h1
@@ -306,11 +306,11 @@ theorem slh_verify_spec (m sig ctx : Slice U8) (pk : Array U8 48#usize) (hm : Sh
 
 @[step]
 theorem keygen_spec (seeds : Array U8 72#usize) (sk : Array U8 96#usize) (pk : Array U8 48#usize) :
-    sets.shake_192s.keygen seeds sk pk ⦃ r =>
+    sets.shake_192s.api.keygen seeds sk pk ⦃ r =>
       (bytes r.1.val, bytes r.2.val) =
         Spec.slhKeygenInternal Spec.shake_192s (Spec.block Spec.shake_192s (bytes seeds.val) 0)
           (Spec.block Spec.shake_192s (bytes seeds.val) 1) (Spec.block Spec.shake_192s (bytes seeds.val) 2) ⦄ := by
-  unfold sets.shake_192s.keygen
+  unfold sets.shake_192s.api.keygen
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   let* ⟨ s1, back, s1_post, back_post ⟩ ← Array.to_slice_mut_spec
   let* ⟨ s2, back1, s2_post, back1_post ⟩ ← Array.to_slice_mut_spec
@@ -321,8 +321,8 @@ theorem keygen_spec (seeds : Array U8 72#usize) (sk : Array U8 96#usize) (pk : A
 
 @[step]
 theorem public_key_spec (sk : Array U8 96#usize) :
-    sets.shake_192s.public_key sk ⦃ r => bytes r.val = Spec.skPk Spec.shake_192s (bytes sk.val) ⦄ := by
-  unfold sets.shake_192s.public_key
+    sets.shake_192s.api.public_key sk ⦃ r => bytes r.val = Spec.skPk Spec.shake_192s (bytes sk.val) ⦄ := by
+  unfold sets.shake_192s.api.public_key
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   let* ⟨ s1, back, s1_post, back_post ⟩ ← Array.to_slice_mut_spec
   let* ⟨ s2, h1, h2 ⟩ ← Shake.api_public_key_spec _ pn s s1 (by simp [Slice.length, s_post])
@@ -332,10 +332,10 @@ theorem public_key_spec (sk : Array U8 96#usize) :
 
 @[step]
 theorem sign_spec (m ctx : Slice U8) (sk : Array U8 96#usize) (addrnd : Array U8 24#usize) (hm : Shake.ContextFits m ctx) :
-    sets.shake_192s.sign m ctx sk addrnd ⦃ r =>
+    sets.shake_192s.api.sign m ctx sk addrnd ⦃ r =>
       r.map (fun v => bytes v.val) =
         Spec.slhSign Spec.shake_192s (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ⦄ := by
-  unfold sets.shake_192s.sign
+  unfold sets.shake_192s.api.sign
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   apply WP.spec_mono (Shake.sign_full _ pn m ctx s addrnd (by simp [s_post]) hm)
   intro r h1
@@ -343,11 +343,11 @@ theorem sign_spec (m ctx : Slice U8) (sk : Array U8 96#usize) (addrnd : Array U8
 
 @[step]
 theorem sign_deterministic_spec (m ctx : Slice U8) (sk : Array U8 96#usize) (hm : Shake.ContextFits m ctx) :
-    sets.shake_192s.sign_deterministic m ctx sk ⦃ r =>
+    sets.shake_192s.api.sign_deterministic m ctx sk ⦃ r =>
       r.map (fun v => bytes v.val) =
         Spec.slhSign Spec.shake_192s (bytes m.val) (bytes ctx.val) (bytes sk.val)
           (Spec.block Spec.shake_192s (bytes sk.val) 2) ⦄ := by
-  unfold sets.shake_192s.sign_deterministic
+  unfold sets.shake_192s.api.sign_deterministic
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   apply WP.spec_mono (Shake.deterministic_full _ pn m ctx s (by simp [s_post]) hm)
   intro r h1
@@ -355,9 +355,9 @@ theorem sign_deterministic_spec (m ctx : Slice U8) (sk : Array U8 96#usize) (hm 
 
 @[step]
 theorem verify_spec (m sig ctx : Slice U8) (pk : Array U8 48#usize) (hm : Shake.ContextFits m ctx) :
-    sets.shake_192s.verify m sig ctx pk ⦃ b =>
+    sets.shake_192s.api.verify m sig ctx pk ⦃ b =>
       b = Spec.slhVerify Spec.shake_192s (bytes m.val) (bytes sig.val) (bytes ctx.val) (bytes pk.val) ⦄ := by
-  unfold sets.shake_192s.verify
+  unfold sets.shake_192s.api.verify
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   apply WP.spec_mono (Shake.verify_full _ pn m sig ctx s (by simp [s_post]) hm)
   intro r h1
@@ -426,11 +426,11 @@ theorem slh_verify_spec (m sig ctx : Slice U8) (pk : Array U8 48#usize) (hm : Sh
 
 @[step]
 theorem keygen_spec (seeds : Array U8 72#usize) (sk : Array U8 96#usize) (pk : Array U8 48#usize) :
-    sets.shake_192f.keygen seeds sk pk ⦃ r =>
+    sets.shake_192f.api.keygen seeds sk pk ⦃ r =>
       (bytes r.1.val, bytes r.2.val) =
         Spec.slhKeygenInternal Spec.shake_192f (Spec.block Spec.shake_192f (bytes seeds.val) 0)
           (Spec.block Spec.shake_192f (bytes seeds.val) 1) (Spec.block Spec.shake_192f (bytes seeds.val) 2) ⦄ := by
-  unfold sets.shake_192f.keygen
+  unfold sets.shake_192f.api.keygen
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   let* ⟨ s1, back, s1_post, back_post ⟩ ← Array.to_slice_mut_spec
   let* ⟨ s2, back1, s2_post, back1_post ⟩ ← Array.to_slice_mut_spec
@@ -441,8 +441,8 @@ theorem keygen_spec (seeds : Array U8 72#usize) (sk : Array U8 96#usize) (pk : A
 
 @[step]
 theorem public_key_spec (sk : Array U8 96#usize) :
-    sets.shake_192f.public_key sk ⦃ r => bytes r.val = Spec.skPk Spec.shake_192f (bytes sk.val) ⦄ := by
-  unfold sets.shake_192f.public_key
+    sets.shake_192f.api.public_key sk ⦃ r => bytes r.val = Spec.skPk Spec.shake_192f (bytes sk.val) ⦄ := by
+  unfold sets.shake_192f.api.public_key
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   let* ⟨ s1, back, s1_post, back_post ⟩ ← Array.to_slice_mut_spec
   let* ⟨ s2, h1, h2 ⟩ ← Shake.api_public_key_spec _ pn s s1 (by simp [Slice.length, s_post])
@@ -452,10 +452,10 @@ theorem public_key_spec (sk : Array U8 96#usize) :
 
 @[step]
 theorem sign_spec (m ctx : Slice U8) (sk : Array U8 96#usize) (addrnd : Array U8 24#usize) (hm : Shake.ContextFits m ctx) :
-    sets.shake_192f.sign m ctx sk addrnd ⦃ r =>
+    sets.shake_192f.api.sign m ctx sk addrnd ⦃ r =>
       r.map (fun v => bytes v.val) =
         Spec.slhSign Spec.shake_192f (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ⦄ := by
-  unfold sets.shake_192f.sign
+  unfold sets.shake_192f.api.sign
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   apply WP.spec_mono (Shake.sign_full _ pn m ctx s addrnd (by simp [s_post]) hm)
   intro r h1
@@ -463,11 +463,11 @@ theorem sign_spec (m ctx : Slice U8) (sk : Array U8 96#usize) (addrnd : Array U8
 
 @[step]
 theorem sign_deterministic_spec (m ctx : Slice U8) (sk : Array U8 96#usize) (hm : Shake.ContextFits m ctx) :
-    sets.shake_192f.sign_deterministic m ctx sk ⦃ r =>
+    sets.shake_192f.api.sign_deterministic m ctx sk ⦃ r =>
       r.map (fun v => bytes v.val) =
         Spec.slhSign Spec.shake_192f (bytes m.val) (bytes ctx.val) (bytes sk.val)
           (Spec.block Spec.shake_192f (bytes sk.val) 2) ⦄ := by
-  unfold sets.shake_192f.sign_deterministic
+  unfold sets.shake_192f.api.sign_deterministic
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   apply WP.spec_mono (Shake.deterministic_full _ pn m ctx s (by simp [s_post]) hm)
   intro r h1
@@ -475,9 +475,9 @@ theorem sign_deterministic_spec (m ctx : Slice U8) (sk : Array U8 96#usize) (hm 
 
 @[step]
 theorem verify_spec (m sig ctx : Slice U8) (pk : Array U8 48#usize) (hm : Shake.ContextFits m ctx) :
-    sets.shake_192f.verify m sig ctx pk ⦃ b =>
+    sets.shake_192f.api.verify m sig ctx pk ⦃ b =>
       b = Spec.slhVerify Spec.shake_192f (bytes m.val) (bytes sig.val) (bytes ctx.val) (bytes pk.val) ⦄ := by
-  unfold sets.shake_192f.verify
+  unfold sets.shake_192f.api.verify
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   apply WP.spec_mono (Shake.verify_full _ pn m sig ctx s (by simp [s_post]) hm)
   intro r h1
@@ -546,11 +546,11 @@ theorem slh_verify_spec (m sig ctx : Slice U8) (pk : Array U8 64#usize) (hm : Sh
 
 @[step]
 theorem keygen_spec (seeds : Array U8 96#usize) (sk : Array U8 128#usize) (pk : Array U8 64#usize) :
-    sets.shake_256s.keygen seeds sk pk ⦃ r =>
+    sets.shake_256s.api.keygen seeds sk pk ⦃ r =>
       (bytes r.1.val, bytes r.2.val) =
         Spec.slhKeygenInternal Spec.shake_256s (Spec.block Spec.shake_256s (bytes seeds.val) 0)
           (Spec.block Spec.shake_256s (bytes seeds.val) 1) (Spec.block Spec.shake_256s (bytes seeds.val) 2) ⦄ := by
-  unfold sets.shake_256s.keygen
+  unfold sets.shake_256s.api.keygen
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   let* ⟨ s1, back, s1_post, back_post ⟩ ← Array.to_slice_mut_spec
   let* ⟨ s2, back1, s2_post, back1_post ⟩ ← Array.to_slice_mut_spec
@@ -561,8 +561,8 @@ theorem keygen_spec (seeds : Array U8 96#usize) (sk : Array U8 128#usize) (pk : 
 
 @[step]
 theorem public_key_spec (sk : Array U8 128#usize) :
-    sets.shake_256s.public_key sk ⦃ r => bytes r.val = Spec.skPk Spec.shake_256s (bytes sk.val) ⦄ := by
-  unfold sets.shake_256s.public_key
+    sets.shake_256s.api.public_key sk ⦃ r => bytes r.val = Spec.skPk Spec.shake_256s (bytes sk.val) ⦄ := by
+  unfold sets.shake_256s.api.public_key
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   let* ⟨ s1, back, s1_post, back_post ⟩ ← Array.to_slice_mut_spec
   let* ⟨ s2, h1, h2 ⟩ ← Shake.api_public_key_spec _ pn s s1 (by simp [Slice.length, s_post])
@@ -572,10 +572,10 @@ theorem public_key_spec (sk : Array U8 128#usize) :
 
 @[step]
 theorem sign_spec (m ctx : Slice U8) (sk : Array U8 128#usize) (addrnd : Array U8 32#usize) (hm : Shake.ContextFits m ctx) :
-    sets.shake_256s.sign m ctx sk addrnd ⦃ r =>
+    sets.shake_256s.api.sign m ctx sk addrnd ⦃ r =>
       r.map (fun v => bytes v.val) =
         Spec.slhSign Spec.shake_256s (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ⦄ := by
-  unfold sets.shake_256s.sign
+  unfold sets.shake_256s.api.sign
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   apply WP.spec_mono (Shake.sign_full _ pn m ctx s addrnd (by simp [s_post]) hm)
   intro r h1
@@ -583,11 +583,11 @@ theorem sign_spec (m ctx : Slice U8) (sk : Array U8 128#usize) (addrnd : Array U
 
 @[step]
 theorem sign_deterministic_spec (m ctx : Slice U8) (sk : Array U8 128#usize) (hm : Shake.ContextFits m ctx) :
-    sets.shake_256s.sign_deterministic m ctx sk ⦃ r =>
+    sets.shake_256s.api.sign_deterministic m ctx sk ⦃ r =>
       r.map (fun v => bytes v.val) =
         Spec.slhSign Spec.shake_256s (bytes m.val) (bytes ctx.val) (bytes sk.val)
           (Spec.block Spec.shake_256s (bytes sk.val) 2) ⦄ := by
-  unfold sets.shake_256s.sign_deterministic
+  unfold sets.shake_256s.api.sign_deterministic
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   apply WP.spec_mono (Shake.deterministic_full _ pn m ctx s (by simp [s_post]) hm)
   intro r h1
@@ -595,9 +595,9 @@ theorem sign_deterministic_spec (m ctx : Slice U8) (sk : Array U8 128#usize) (hm
 
 @[step]
 theorem verify_spec (m sig ctx : Slice U8) (pk : Array U8 64#usize) (hm : Shake.ContextFits m ctx) :
-    sets.shake_256s.verify m sig ctx pk ⦃ b =>
+    sets.shake_256s.api.verify m sig ctx pk ⦃ b =>
       b = Spec.slhVerify Spec.shake_256s (bytes m.val) (bytes sig.val) (bytes ctx.val) (bytes pk.val) ⦄ := by
-  unfold sets.shake_256s.verify
+  unfold sets.shake_256s.api.verify
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   apply WP.spec_mono (Shake.verify_full _ pn m sig ctx s (by simp [s_post]) hm)
   intro r h1
@@ -666,11 +666,11 @@ theorem slh_verify_spec (m sig ctx : Slice U8) (pk : Array U8 64#usize) (hm : Sh
 
 @[step]
 theorem keygen_spec (seeds : Array U8 96#usize) (sk : Array U8 128#usize) (pk : Array U8 64#usize) :
-    sets.shake_256f.keygen seeds sk pk ⦃ r =>
+    sets.shake_256f.api.keygen seeds sk pk ⦃ r =>
       (bytes r.1.val, bytes r.2.val) =
         Spec.slhKeygenInternal Spec.shake_256f (Spec.block Spec.shake_256f (bytes seeds.val) 0)
           (Spec.block Spec.shake_256f (bytes seeds.val) 1) (Spec.block Spec.shake_256f (bytes seeds.val) 2) ⦄ := by
-  unfold sets.shake_256f.keygen
+  unfold sets.shake_256f.api.keygen
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   let* ⟨ s1, back, s1_post, back_post ⟩ ← Array.to_slice_mut_spec
   let* ⟨ s2, back1, s2_post, back1_post ⟩ ← Array.to_slice_mut_spec
@@ -681,8 +681,8 @@ theorem keygen_spec (seeds : Array U8 96#usize) (sk : Array U8 128#usize) (pk : 
 
 @[step]
 theorem public_key_spec (sk : Array U8 128#usize) :
-    sets.shake_256f.public_key sk ⦃ r => bytes r.val = Spec.skPk Spec.shake_256f (bytes sk.val) ⦄ := by
-  unfold sets.shake_256f.public_key
+    sets.shake_256f.api.public_key sk ⦃ r => bytes r.val = Spec.skPk Spec.shake_256f (bytes sk.val) ⦄ := by
+  unfold sets.shake_256f.api.public_key
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   let* ⟨ s1, back, s1_post, back_post ⟩ ← Array.to_slice_mut_spec
   let* ⟨ s2, h1, h2 ⟩ ← Shake.api_public_key_spec _ pn s s1 (by simp [Slice.length, s_post])
@@ -692,10 +692,10 @@ theorem public_key_spec (sk : Array U8 128#usize) :
 
 @[step]
 theorem sign_spec (m ctx : Slice U8) (sk : Array U8 128#usize) (addrnd : Array U8 32#usize) (hm : Shake.ContextFits m ctx) :
-    sets.shake_256f.sign m ctx sk addrnd ⦃ r =>
+    sets.shake_256f.api.sign m ctx sk addrnd ⦃ r =>
       r.map (fun v => bytes v.val) =
         Spec.slhSign Spec.shake_256f (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes addrnd.val) ⦄ := by
-  unfold sets.shake_256f.sign
+  unfold sets.shake_256f.api.sign
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   apply WP.spec_mono (Shake.sign_full _ pn m ctx s addrnd (by simp [s_post]) hm)
   intro r h1
@@ -703,11 +703,11 @@ theorem sign_spec (m ctx : Slice U8) (sk : Array U8 128#usize) (addrnd : Array U
 
 @[step]
 theorem sign_deterministic_spec (m ctx : Slice U8) (sk : Array U8 128#usize) (hm : Shake.ContextFits m ctx) :
-    sets.shake_256f.sign_deterministic m ctx sk ⦃ r =>
+    sets.shake_256f.api.sign_deterministic m ctx sk ⦃ r =>
       r.map (fun v => bytes v.val) =
         Spec.slhSign Spec.shake_256f (bytes m.val) (bytes ctx.val) (bytes sk.val)
           (Spec.block Spec.shake_256f (bytes sk.val) 2) ⦄ := by
-  unfold sets.shake_256f.sign_deterministic
+  unfold sets.shake_256f.api.sign_deterministic
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   apply WP.spec_mono (Shake.deterministic_full _ pn m ctx s (by simp [s_post]) hm)
   intro r h1
@@ -715,9 +715,9 @@ theorem sign_deterministic_spec (m ctx : Slice U8) (sk : Array U8 128#usize) (hm
 
 @[step]
 theorem verify_spec (m sig ctx : Slice U8) (pk : Array U8 64#usize) (hm : Shake.ContextFits m ctx) :
-    sets.shake_256f.verify m sig ctx pk ⦃ b =>
+    sets.shake_256f.api.verify m sig ctx pk ⦃ b =>
       b = Spec.slhVerify Spec.shake_256f (bytes m.val) (bytes sig.val) (bytes ctx.val) (bytes pk.val) ⦄ := by
-  unfold sets.shake_256f.verify
+  unfold sets.shake_256f.api.verify
   let* ⟨ s, s_post ⟩ ← Array.to_slice.step_spec
   apply WP.spec_mono (Shake.verify_full _ pn m sig ctx s (by simp [s_post]) hm)
   intro r h1

@@ -11,17 +11,7 @@ private theorem recovery_broadcast (N : Usize) (state : Array U32 8#usize) :
       ⦃ iv => ∀ i < 8, ∀ j : Fin 16, iv.val[i]! j = state.val[i]!.bv ⦄ :=
   Leaf.initial_spec N state
 
-private theorem recovery_first_four (iv : Hash) (base : Words) :
-    recover_loop4 ⟨0#usize,4#usize⟩ base iv ⦃ pre =>
-      Trace pre (fun j => schedule (Leaf.blockOf (chainWords base j))) (laneState iv) 4 ⦄ := by
-  have eq : recover_loop4.body base = ChainWideRust.sha256.x86.avx512.chains_loop0_loop0.body base := by
-    funext it s
-    simp only [recover_loop4.body,ChainWideRust.sha256.x86.avx512.chains_loop0_loop0.body,
-      show WotsRust.sha256.K = ChainWideRust.sha256.K from by unfold WotsRust.sha256.K ChainWideRust.sha256.K; rfl]
-    rfl
-  unfold recover_loop4
-  simp_rw [eq]
-  exact Chain.prefix_spec iv base _ (fun k hk j => (Leaf.word_blockOf (chainWords base j) k (by omega)).symm)
+
 
 /-- Initial conditions provided by the public recovery kernel itself. These include
 the actual address template, broadcast SHA state and four cached rounds. -/
@@ -35,7 +25,7 @@ theorem run_recovery_entry (N : Usize) (state : Array U32 8#usize) (a : WotsRust
       Trace pre (fun j => schedule (Leaf.blockOf (chainWords base j))) (laneState iv) 4 →
       let empty := Array.repeat 16#usize 0#i32
       let zero : Reg := fun _ => 0
-      recover_loop5 N zero sig digits out order work base iv pre (fun _ => 0xffff) Store.control
+      recover_loop4 N zero sig digits out order work base iv pre (fun _ => 0xffff) Store.control
         empty empty zero zero 0#u16 0#usize (Array.repeat 8#usize zero) ⦃ post ⦄) :
     runRecovery N state a sig digits order work out ⦃ post ⦄ := by
   unfold runRecovery
@@ -43,7 +33,7 @@ theorem run_recovery_entry (N : Usize) (state : Array U32 8#usize) (a : WotsRust
   step with short_block_spec _ (Array.to_slice (Array.repeat N 0#u8)) (by simp; omega) as ⟨b,hb⟩
   step with recovery_words N b as ⟨base,words⟩
   step with recovery_broadcast N state as ⟨iv,broadcast⟩
-  step with recovery_first_four iv base as ⟨pre,trace⟩
+  step with Chain.prefix_spec iv base _ (fun k hk j => (Leaf.word_blockOf (chainWords base j) k (by omega)).symm) as ⟨pre,trace⟩
   simp only [_root_.core.core_arch.x86.avx512f._mm512_set1_epi32,
     _root_.core.core_arch.x86.sse2._mm_set_epi32,WotsRust.core.core_arch.x86.avx512f._mm512_broadcast_i32x4,
     GatherRust.core.core_arch.x86.avx512f._mm512_broadcast_i32x4,

@@ -57,8 +57,6 @@ theorem caller_eq [e : Engine hash.Seed] [host : Host] {N : Usize} (p : params.P
     slh.slh_keygen_internal p skSeed skPrf pkSeed sk pk =
       slhdsa.slh.slh_keygen_internal p skSeed skPrf pkSeed sk pk := by
   obtain ⟨s,get,seedBytes,valid⟩ := ctx
-  have hd : 2≤p.d.val := hp.valid.d_ge
-  obtain ⟨last,topLayer,_⟩ := spec_imp_exists (U32.sub_spec (x:=p.d) (y:=1#u32) (by scalar_tac))
   have cap : 2^p.hp.val≤512 := Nat.pow_le_pow_right (by decide) hp.valid.hp_le
   obtain ⟨refSeed,refCtx,pub,refValid⟩ := spec_imp_exists (seed_ctx_spec hp.nok pkSeed)
   have same (a : address.Adrs) :
@@ -75,8 +73,13 @@ theorem caller_eq [e : Engine hash.Seed] [host : Host] {N : Usize} (p : params.P
     split
     · exact actual.trans (congrArg Result.ok eq)
     · rfl
-  unfold slh.slh_keygen_internal slhdsa.slh.slh_keygen_internal
-  simp only [address.Adrs.new,address.Adrs.with_layer,topLayer,hash.seed_ctx,get,refCtx,bind_ok,slh.parallel.keygen]
+  have hd : 2 ≤ p.d.val := hp.valid.d_ge
+  obtain ⟨o,ho,last,hr,-⟩ := spec_imp_exists (lift_u32_checked_sub_spec p.d 1#u32 (by scalar_tac))
+  unfold slh.slh_keygen_internal slhdsa.slh.slh_keygen_internal slhdsa.slh.slh_keygen_internal_with
+  simp only [address.Adrs.new,address.Adrs.with_layer,ho,hr,core.option.Option.expect,Result.ofOption,
+    family.Sha2.Insts.SlhdsaFamilyXmssNodeSeedN,family.Sha2.Insts.SlhdsaFamilyXmssNodeSeedN.xmss_node,
+    family.Sha2.Insts.SlhdsaFamilyFamilySeedN,family.Sha2.Insts.SlhdsaFamilyFamilySeedN.seed_ctx,
+    hash.seed_ctx,get,refCtx,bind_ok,slh.parallel.keygen]
   rw [←same]
   rw [Std.bind_assoc]
 
@@ -99,8 +102,6 @@ theorem caller_eq [e : Engine ShakeSeed] [host : Host] {N : Usize} (p : params.P
     shake.slh.slh_keygen_internal p skSeed skPrf pkSeed sk pk =
       slhdsa.shake.slh.slh_keygen_internal p skSeed skPrf pkSeed sk pk := by
   obtain ⟨s,get,seedBytes,valid⟩ := ctx
-  have hd : 2≤p.d.val := hp.valid.d_ge
-  obtain ⟨last,topLayer,_⟩ := spec_imp_exists (U32.sub_spec (x:=p.d) (y:=1#u32) (by scalar_tac))
   have cap : 2^p.hp.val≤512 := Nat.pow_le_pow_right (by decide) hp.valid.hp_le
   let refSeed := pkSeed
   have refCtx : slhdsa.shake.hash.seed_ctx pkSeed = ok refSeed := rfl
@@ -118,8 +119,13 @@ theorem caller_eq [e : Engine ShakeSeed] [host : Host] {N : Usize} (p : params.P
     split
     · exact actual.trans (congrArg Result.ok eq)
     · rfl
-  unfold shake.slh.slh_keygen_internal slhdsa.shake.slh.slh_keygen_internal
-  simp only [address.Adrs.new,address.Adrs.with_layer,topLayer,shake.hash.seed_ctx,get,refCtx,bind_ok,shake.slh.parallel.keygen]
+  have hd : 2 ≤ p.d.val := hp.valid.d_ge
+  obtain ⟨o,ho,last,hr,-⟩ := spec_imp_exists (lift_u32_checked_sub_spec p.d 1#u32 (by scalar_tac))
+  unfold shake.slh.slh_keygen_internal slhdsa.shake.slh.slh_keygen_internal slhdsa.slh.slh_keygen_internal_with
+  simp only [address.Adrs.new,address.Adrs.with_layer,ho,hr,core.option.Option.expect,Result.ofOption,
+    family.Shake.Insts.SlhdsaFamilyXmssNodeArrayU8NN,family.Shake.Insts.SlhdsaFamilyXmssNodeArrayU8NN.xmss_node,
+    family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN,family.Shake.Insts.SlhdsaFamilyFamilyArrayU8NN.seed_ctx,
+    shake.hash.seed_ctx,get,refCtx,bind_ok,shake.slh.parallel.keygen]
   rw [←same]
   rw [Std.bind_assoc]
 

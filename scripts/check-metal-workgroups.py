@@ -39,14 +39,14 @@ def check_geometry(lib):
     # Bind the values passed through the Rust/Objective-C dispatch audit,
     # including repeated xmss_reduce call sites in the two planning branches.
     definitions = {
-        "reduce_tg": ["1u32<<(p.hp-1)", "1u32<<(hp-1)", "1u32<<(hp-1)"],
+        "reduce_tg": ["1u32<<(p.hp()-1)", "1u32<<(hp-1)", "1u32<<(hp-1)"],
         "reduce_tg_mem": ["reduce_tg*(Nasu32)"] * 3,
         "fors1_tg_x": ["1u32<<(s1-1)"],
         "fors2_tg_x": ["1u32<<(s2-1)"],
         "fors1_tg_mem": ["fors1_tg_x*(Nasu32)"],
         "fors2_tg_mem": ["fors2_tg_x*(Nasu32)"],
-        "fors1_tgs": ["(num_sigsasu32)*p.k*subtrees_per_tree"],
-        "fors2_tgs": ["(num_sigsasu32)*p.k"],
+        "fors1_tgs": ["(num_sigsasu32)*p.k()*subtrees_per_tree"],
+        "fors2_tgs": ["(num_sigsasu32)*p.k()"],
         "total_chains": [
             "(total_leaves*wots_len)asu32",
             "(total_xmss_leaves*wots_len)asu32",

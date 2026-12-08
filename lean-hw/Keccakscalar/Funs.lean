@@ -21,8 +21,16 @@ set_option maxRecDepth 2048
 
 namespace KeccakScalarRust
 
+/-- [slhdsa::backend::shake_permute]:
+    Source: 'src/backend.rs', lines 317:0-339:1 -/
+def backend.shake_permute
+  (state : Array Std.U64 25#usize) :
+  Result (Bool × (Array Std.U64 25#usize))
+  := do
+  ok (false, state)
+
 /-- [slhdsa::shake256::RC]
-    Source: 'src/shake256.rs', lines 31:0-56:2 -/
+    Source: 'src/shake256.rs', lines 35:0-60:2 -/
 @[global_simps, irreducible]
 def shake256.RC : Array Std.U64 24#usize :=
   Array.make 24#usize [
@@ -36,7 +44,7 @@ def shake256.RC : Array Std.U64 24#usize :=
     ]
 
 /-- [slhdsa::shake256::rho_pi]:
-    Source: 'src/shake256.rs', lines 60:0-88:1 -/
+    Source: 'src/shake256.rs', lines 65:0-93:1 -/
 def shake256.rho_pi
   (a : Array Std.U64 25#usize) (d : Array Std.U64 5#usize) :
   Result (Array Std.U64 25#usize)
@@ -128,7 +136,7 @@ def shake256.rho_pi
       ])
 
 /-- [slhdsa::shake256::chi]:
-    Source: 'src/shake256.rs', lines 91:0-119:1 -/
+    Source: 'src/shake256.rs', lines 96:0-124:1 -/
 def shake256.chi
   (b : Array Std.U64 25#usize) : Result (Array Std.U64 25#usize) := do
   let i ← Array.index_usize b 0#usize
@@ -238,7 +246,7 @@ def shake256.chi
       ])
 
 /-- [slhdsa::shake256::round]: loop body 0:
-    Source: 'src/shake256.rs', lines 124:4-127:5 -/
+    Source: 'src/shake256.rs', lines 132:4-140:5 -/
 @[rust_loop_body]
 def shake256.round_loop0.body
   (a : Array Std.U64 25#usize) (parity : Array Std.U64 5#usize) (x : Std.Usize)
@@ -248,26 +256,52 @@ def shake256.round_loop0.body
   := do
   if x < 5#usize
   then
-    let i ← Array.index_usize a x
+    let s ← lift (Array.to_slice a)
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U64) s x
+    let i ← core.option.Option.expect o (toStr "x < 5")
+    let s1 ← lift (Array.to_slice a)
     let i1 ← x + 5#usize
-    let i2 ← Array.index_usize a i1
+    let o1 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U64) s1
+        i1
+    let i2 ← core.option.Option.expect o1 (toStr "x + 5 < 25")
     let i3 ← lift (i ^^^ i2)
+    let s2 ← lift (Array.to_slice a)
     let i4 ← x + 10#usize
-    let i5 ← Array.index_usize a i4
+    let o2 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U64) s2
+        i4
+    let i5 ← core.option.Option.expect o2 (toStr "x + 10 < 25")
     let i6 ← lift (i3 ^^^ i5)
+    let s3 ← lift (Array.to_slice a)
     let i7 ← x + 15#usize
-    let i8 ← Array.index_usize a i7
+    let o3 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U64) s3
+        i7
+    let i8 ← core.option.Option.expect o3 (toStr "x + 15 < 25")
     let i9 ← lift (i6 ^^^ i8)
+    let s4 ← lift (Array.to_slice a)
     let i10 ← x + 20#usize
-    let i11 ← Array.index_usize a i10
-    let i12 ← lift (i9 ^^^ i11)
-    let a1 ← Array.update parity x i12
+    let o4 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U64) s4
+        i10
+    let i11 ← core.option.Option.expect o4 (toStr "x + 20 < 25")
+    let v ← lift (i9 ^^^ i11)
+    let (s5, to_slice_mut_back) ← lift (Array.to_slice_mut parity)
+    let (o5, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U64)
+        s5 x
+    let (_, expect_back) ← core.option.Option.expect_mut o5 (toStr "x < 5")
     let x1 ← x + 1#usize
+    let o6 := expect_back v
+    let s6 := get_mut_back o6
+    let a1 := to_slice_mut_back s6
     ok (cont (a1, x1))
   else ok (done parity)
 
 /-- [slhdsa::shake256::round]: loop 0:
-    Source: 'src/shake256.rs', lines 124:4-127:5 -/
+    Source: 'src/shake256.rs', lines 132:4-140:5 -/
 @[rust_loop]
 def shake256.round_loop0
   (a : Array Std.U64 25#usize) (parity : Array Std.U64 5#usize) (x : Std.Usize)
@@ -279,7 +313,7 @@ def shake256.round_loop0
     (parity, x)
 
 /-- [slhdsa::shake256::round]: loop body 1:
-    Source: 'src/shake256.rs', lines 130:4-133:5 -/
+    Source: 'src/shake256.rs', lines 143:4-147:5 -/
 @[rust_loop_body]
 def shake256.round_loop1.body
   (parity : Array Std.U64 5#usize) (d : Array Std.U64 5#usize) (x : Std.Usize)
@@ -289,20 +323,34 @@ def shake256.round_loop1.body
   := do
   if x < 5#usize
   then
+    let s ← lift (Array.to_slice parity)
     let i ← x + 4#usize
     let i1 ← i % 5#usize
-    let i2 ← Array.index_usize parity i1
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U64) s i1
+    let i2 ← core.option.Option.expect o (toStr "mod 5 < 5")
+    let s1 ← lift (Array.to_slice parity)
     let i3 ← x + 1#usize
     let i4 ← i3 % 5#usize
-    let i5 ← Array.index_usize parity i4
+    let o1 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U64) s1
+        i4
+    let i5 ← core.option.Option.expect o1 (toStr "mod 5 < 5")
     let i6 ← lift (core.num.U64.rotate_left i5 1#u32)
-    let i7 ← lift (i2 ^^^ i6)
-    let a ← Array.update d x i7
+    let v ← lift (i2 ^^^ i6)
+    let (s2, to_slice_mut_back) ← lift (Array.to_slice_mut d)
+    let (o2, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice Std.U64)
+        s2 x
+    let (_, expect_back) ← core.option.Option.expect_mut o2 (toStr "x < 5")
+    let o3 := expect_back v
+    let s3 := get_mut_back o3
+    let a := to_slice_mut_back s3
     ok (cont (a, i3))
   else ok (done d)
 
 /-- [slhdsa::shake256::round]: loop 1:
-    Source: 'src/shake256.rs', lines 130:4-133:5 -/
+    Source: 'src/shake256.rs', lines 143:4-147:5 -/
 @[rust_loop]
 def shake256.round_loop1
   (parity : Array Std.U64 5#usize) (d : Array Std.U64 5#usize) (x : Std.Usize)
@@ -314,7 +362,7 @@ def shake256.round_loop1
     (d, x)
 
 /-- [slhdsa::shake256::round]:
-    Source: 'src/shake256.rs', lines 121:0-139:1 -/
+    Source: 'src/shake256.rs', lines 129:0-153:1 -/
 def shake256.round
   (a : Array Std.U64 25#usize) (rc : Std.U64) :
   Result (Array Std.U64 25#usize)
@@ -330,7 +378,7 @@ def shake256.round
   Array.update out 0#usize i1
 
 /-- [slhdsa::shake256::permute]: loop body 0:
-    Source: 'src/shake256.rs', lines 169:8-172:9 -/
+    Source: 'src/shake256.rs', lines 165:8-168:9 -/
 @[rust_loop_body]
 def shake256.permute_loop.body
   (state : Array Std.U64 25#usize) (i : Std.Usize) :
@@ -339,14 +387,17 @@ def shake256.permute_loop.body
   := do
   if i < 24#usize
   then
-    let i1 ← Array.index_usize shake256.RC i
+    let s ← lift (Array.to_slice shake256.RC)
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U64) s i
+    let i1 ← core.option.Option.expect o (toStr "i < 24")
     let state1 ← shake256.round state i1
     let i2 ← i + 1#usize
     ok (cont (state1, i2))
   else ok (done state)
 
 /-- [slhdsa::shake256::permute]: loop 0:
-    Source: 'src/shake256.rs', lines 169:8-172:9 -/
+    Source: 'src/shake256.rs', lines 165:8-168:9 -/
 @[rust_loop]
 def shake256.permute_loop
   (state : Array Std.U64 25#usize) (i : Std.Usize) :
@@ -357,10 +408,12 @@ def shake256.permute_loop
     (state, i)
 
 /-- [slhdsa::shake256::permute]:
-    Source: 'src/shake256.rs', lines 141:0-174:1 -/
-@[reducible]
+    Source: 'src/shake256.rs', lines 158:0-170:1 -/
 def shake256.permute
   (state : Array Std.U64 25#usize) : Result (Array Std.U64 25#usize) := do
-  shake256.permute_loop state 0#usize
+  let (b, state1) ← backend.shake_permute state
+  if b
+  then ok state1
+  else shake256.permute_loop state1 0#usize
 
 end KeccakScalarRust

@@ -6,8 +6,7 @@ open ChainWideRust.sha256.x86.avx512
 private theorem bind_if {A B : Type} (p : Prop) [Decidable p] (a b : Result A) (f : A → Result B) :
     Std.bind (if p then a else b) f = if p then Std.bind a f else Std.bind b f := by split <;> rfl
 
-private theorem same_loop : @chains_loop0_loop3 = @chains_loop0_loop1 := rfl
-private theorem same_pref : @chains_loop0_loop2 = @chains_loop0_loop0 := rfl
+private theorem same_loop : @chains_loop0_loop1 = @chains_loop0_loop0 := rfl
 
 theorem driver_spec (N : Usize) (state : Array U32 8#usize) (blocks : Rows) (starts ends : Slice U32)
     (iv : Hash) (stride : Reg) (it : Iter) (hn : N.val=16 ∨ N.val=24 ∨ N.val=32)
@@ -36,8 +35,8 @@ theorem driver_spec (N : Usize) (state : Array U32 8#usize) (blocks : Rows) (sta
       have oldLength : (Slice.len buf).val = blocks.length := len
       have nb : nxt.iter.start.val = i.iter.start.val+b.length := by omega
       conv => lhs; equals (dispatch N i.iter.start state b starts ends iv stride Store.control >>= fun r => ok (cont (nxt,back r))) =>
-        unfold dispatch vectorBatch loadRanges loadCounters
-        simp only [bind_tc_eq,Std.bind_assoc,bind_ok,bind_if,lift,same_loop,same_pref]
+        unfold dispatch vectorBatch prefixFour loadRanges loadCounters
+        simp only [bind_tc_eq,Std.bind_assoc,bind_ok,bind_if,lift,same_loop]
         rfl
       step with dispatch_spec N i.iter.start state b starts ends iv stride hn (by omega) (by omega)
         (by omega) (by omega) strideOK init as ⟨r,lr,rows⟩

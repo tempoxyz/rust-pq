@@ -51,7 +51,7 @@ theorem put_address_spec (batch : Batch) (starts : Slice U32) (off lane : Usize)
 theorem addresses_spec (batch : Batch) (starts : Slice U32) (off : Usize) (lengths : Array U32 8#usize)
     (step : U32) (hs : off.val+8 ≤ starts.length)
     (safe : ∀ j < 8, step.val < lengths.val[j]!.val → starts.val[off.val+j]!.val+step.val ≤ U32.max) :
-    chains_loop0_loop1_loop0 ⟨0#usize,8#usize⟩ starts batch off lengths step ⦃ r =>
+    chains_loop0_loop1_loop0 ⟨0#usize,8#usize⟩ starts off batch lengths step ⦃ r =>
       ∀ j < 8, bytes r.val[j]!.val = if step.val < lengths.val[j]!.val then
         withIndex (bytes batch.val[j]!.val) (starts.val[off.val+j]!.val+step.val) else bytes batch.val[j]!.val ⦄ := by
   unfold chains_loop0_loop1_loop0

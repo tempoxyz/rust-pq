@@ -13,18 +13,18 @@ noncomputable def appleCachedVerifier [Armwide.Public.Dispatcher.Cpu] [Armwide.K
     (sha3 : Bool) (N : Usize) : CachedVerifier N
   | .Sha2,p => ArmSdk.AppleContext.slhdsa.SegmentedApi.Program.slh.slh_verify N (toSlhParams p)
   | .Shake,p => AppleVerifier.VerifierWithRecovery.SegmentedPublic.slhdsa.shake.api.verify
-      (AppleNativeRecovery.slhdsa.NativeVerify.appleRecovery sha3) N (toSlhParams p)
+      (AppleNativeRecovery.slhdsa.NativeVerify.appleRecovery sha3) (N := N) ⟨{}⟩ (toSlhParams p)
 
 noncomputable def linuxArmCachedVerifier [Armwide.Public.Dispatcher.Cpu] [Armwide.Keygen.Features]
     (N : Usize) : CachedVerifier N
   | .Sha2,p => LinuxArmSdk.ArmSdk.AppleContext.slhdsa.SegmentedApi.Program.slh.slh_verify N (toSlhParams p)
   | .Shake,p => LinuxVerifier.VerifierWithRecovery.SegmentedPublic.slhdsa.shake.api.verify
-      LinuxNativeRecovery.slhdsa.NativeVerify.linuxRecovery N (toSlhParams p)
+      LinuxNativeRecovery.slhdsa.NativeVerify.linuxRecovery (N := N) ⟨{}⟩ (toSlhParams p)
 
 noncomputable def x86CachedVerifier (N : Usize) : CachedVerifier N
   | .Sha2,p => X86Message.slhdsa.SegmentedApi.Program.slh.slh_verify N (toSlhParams p)
   | .Shake,p => X86Verifier.VerifierWithRecovery.SegmentedPublic.slhdsa.shake.api.verify
-      X86NativeRecovery.slhdsa.NativeVerify.x86Recovery N (toSlhParams p)
+      X86NativeRecovery.slhdsa.NativeVerify.x86Recovery (N := N) ⟨{}⟩ (toSlhParams p)
 
 noncomputable abbrev linuxX86CachedVerifier := x86CachedVerifier
 
@@ -33,20 +33,20 @@ theorem appleCachedVerifier_correct [Armwide.Public.Dispatcher.Cpu] [Armwide.Key
   intro family p pn
   cases family
   · exact ArmSdk.AppleContext.slhdsa.SegmentedApi.verify_spec (toSlhParams p) pn
-  · exact NativeVerifier.appleVerify sha3 (toSlhParams p) pn
+  · exact NativeVerifier.appleVerify sha3 (vsp := ⟨{}⟩) (toSlhParams p) pn
 
 theorem linuxArmCachedVerifier_correct [Armwide.Public.Dispatcher.Cpu] [Armwide.Keygen.Features]
     (N : Usize) : CachedVerifierCorrect (linuxArmCachedVerifier N) := by
   intro family p pn
   cases family
   · exact LinuxArmSdk.ArmSdk.AppleContext.slhdsa.SegmentedApi.verify_spec (toSlhParams p) pn
-  · exact NativeVerifier.linuxArmVerify (toSlhParams p) pn
+  · exact NativeVerifier.linuxArmVerify (vsp := ⟨{}⟩) (toSlhParams p) pn
 
 theorem x86CachedVerifier_correct (N : Usize) : CachedVerifierCorrect (x86CachedVerifier N) := by
   intro family p pn
   cases family
   · exact X86Message.slhdsa.SegmentedApi.verify_spec (toSlhParams p) pn
-  · exact NativeVerifier.linuxX86Verify (toSlhParams p) pn
+  · exact NativeVerifier.linuxX86Verify (vsp := ⟨{}⟩) (toSlhParams p) pn
 
 theorem linuxX86CachedVerifier_correct (N : Usize) : CachedVerifierCorrect (linuxX86CachedVerifier N) :=
   x86CachedVerifier_correct N

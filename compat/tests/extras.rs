@@ -3,6 +3,19 @@
 //! produce, and care
 //! with the secret; and many random inputs against RustCrypto. Every test is
 //! run for each of the six SHA-2 parameter sets.
+#![allow(
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    clippy::as_conversions,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::too_many_lines,
+    reason = "test code: a panic is a failed test"
+)]
 
 mod common;
 
@@ -14,6 +27,7 @@ mod common;
 /// blocks, 16-byte length) otherwise. Around each total where the padding
 /// spills into another block, or the data fills one exactly, one byte less,
 /// equal and one more: as `(ctx length, message length)`.
+#[must_use]
 pub fn boundary_lengths(n: usize) -> Vec<(usize, usize)> {
     let (blk, lb) = if n == 16 { (64, 8) } else { (128, 16) };
     let mut out = vec![(0, 0), (0, 1), (5, 0)];
@@ -21,7 +35,7 @@ pub fn boundary_lengths(n: usize) -> Vec<(usize, usize)> {
     for offset in [n, 3 * n] {
         for t in [blk - lb, blk, 2 * blk] {
             for d in [-1i64, 0, 1] {
-                let total = (t as i64 + d - offset as i64 - 2) as usize;
+                let total = (i64::from(t) + d - offset as i64 - 2) as usize;
                 let ctx = (round * 14) % 50;
                 round += 1;
                 let pair = if total >= ctx { (ctx, total - ctx) } else { (0, total) };
@@ -79,6 +93,17 @@ macro_rules! extras {
             }
 
             #[test]
+            fn randomizer_of_the_wrong_length_is_an_error() {
+                let sk = SigningKey::<$P>::new(&mut TestRng(9));
+                for len in [0, N - 1, N + 1, 64] {
+                    let rand = vec![1u8; len];
+                    assert!(sk.try_sign_with_context(b"m", b"", Some(&rand)).is_err(), "length {len}");
+                }
+                let rand = vec![1u8; N];
+                assert!(sk.try_sign_with_context(b"m", b"", Some(&rand)).is_ok());
+            }
+
+            #[test]
             fn failing_random_source_is_an_error_not_a_weak_signature() {
                 let sk = SigningKey::<$P>::new(&mut TestRng(1));
                 assert!(sk.try_sign_with_rng(&mut FailingRng, b"m").is_err());
@@ -107,8 +132,15 @@ macro_rules! extras {
                 for at in [0usize, N - 1, N, 2 * N - 1, 2 * N, 3 * N - 1, 3 * N, 4 * N - 1] {
                     let mut changed = bytes.clone();
                     changed[at] ^= 0x80;
-                    let other = SigningKey::<$P>::try_from(changed.as_slice()).unwrap();
-                    assert!(other != sk, "keys differing at byte {at} compare equal");
+                    assert!(!slhdsa::adapter::bytes_equal(&changed, &bytes), "byte {at}");
+                    match SigningKey::<$P>::try_from(changed.as_slice()) {
+                        // SK.prf does not enter PK.root.
+                        Ok(other) => {
+                            assert!((N..2 * N).contains(&at), "byte {at} accepted");
+                            assert!(other != sk, "keys differing at byte {at} compare equal");
+                        }
+                        Err(_) => assert!(!(N..2 * N).contains(&at), "byte {at} refused"),
+                    }
                 }
                 assert!(SigningKey::<$P>::try_from(bytes.as_slice()).unwrap() == sk);
             }
@@ -168,11 +200,10 @@ macro_rules! extras {
                 let msg = b"message";
                 let mut odd = sk.to_bytes();
                 odd[4 * N - 1] ^= 1;
-                let ours = SigningKey::<$P>::try_from(odd.as_slice()).unwrap();
+                assert!(SigningKey::<$P>::try_from(odd.as_slice()).is_err());
                 let theirs = upstream::SigningKey::<upstream::$P>::try_from(odd.as_slice()).unwrap();
-                let plain = ours.try_sign(msg).unwrap();
-                assert!(plain.to_bytes() == upstream::signature::Signer::sign(&theirs, msg).to_bytes());
-                assert!(ours.verifying_key().try_verify_with_context(msg, b"", &plain).is_err());
+                let sig = upstream::signature::Signer::sign(&theirs, msg);
+                assert!(upstream::signature::Verifier::verify(theirs.as_ref(), msg, &sig).is_err());
             }
         }
     };
@@ -195,7 +226,7 @@ fn boundary_lengths_cover_the_boundaries() {
         for offset in [n, 3 * n] {
             for t in [blk - lb, blk, 2 * blk] {
                 for d in [-1i64, 0, 1] {
-                    let want = (t as i64 + d) as usize;
+                    let want = (i64::from(t) + d) as usize;
                     assert!(
                         lengths.iter().any(|(c, l)| offset + 2 + c + l == want),
                         "n = {n}: no case hashes {want} bytes after offset {offset}"
@@ -214,7 +245,7 @@ fn hw_sha2_backend_is_in_use() {
     assert!(slhdsa::sha256::hw_active(), "hw-sha2 is on, but SHA-256 runs portable code");
 }
 
-/// Likewise for SHA-512 (FEAT_SHA512), also under `hw-sha2`.
+/// Likewise for SHA-512 (`FEAT_SHA512`), also under `hw-sha2`.
 #[test]
 #[cfg(all(feature = "hw-sha2", target_arch = "aarch64"))]
 fn hw_sha512_backend_is_in_use() {

@@ -23,6 +23,10 @@ zeroize = []
 # Operating-system randomness: `SigningKey::generate` and
 # `SigningKey::try_sign_hedged`. Not part of upstream's interface.
 getrandom = ["dep:getrandom"]
+# FIPS 205's internal functions, `slh_keygen_internal`, `slh_sign_internal`
+# and `slh_verify_internal` (no context, no domain separation), as RustCrypto's
+# crate publishes them for known-answer tests. Do not enable in applications.
+hazmat = ["slhdsa/hazmat"]
 # Pass-through to the verified crate: ARMv8 SHA-256 and ARMv8.2 SHA-512
 # instructions (SHA-512 is used by the sets with n = 24, 32).
 hw-sha2 = ["slhdsa/hw-sha2"]
@@ -44,14 +48,29 @@ zeroize = { version = "1.8", default-features = false }
 getrandom = { version = "0.4", optional = true, features = ["sys_rng"] }
 
 [dev-dependencies]
+# The known-answer and drop-in tests use the `hazmat` functions.
+slhdsa-compat = { path = ".", default-features = false, features = ["hazmat"] }
 # The crate this one stands in for, pinned to the version it was written against.
 upstream = { package = "slh-dsa", version = "=0.2.0-rc.5" }
 pkcs8 = { version = "0.11", features = ["pem"] }
 hybrid-array = "0.4"
-# tests/wipe.rs runs the signer on a stack it owns (pthread_attr_setstack).
-libc = "0.2"
 proptest = "1"
 
 # Signing is millions of hash calls: run the tests optimised, checks left on.
 [profile.dev]
 opt-level = 3
+
+[lints.clippy]
+pedantic = { level = "deny", priority = -1 }
+# Panics, overflow and truncation on caller input.
+# Overflow freedom of the adapter is proved in Lean (Aeneas extracts `+`,
+# `-`, `*` as overflow-checked); data-valued arithmetic uses `checked_*().expect(...)`.
+indexing_slicing = "deny"
+# `expect` is allowed for preconditions the callers guarantee (and the Lean
+# proofs check): its message states the precondition. `unwrap` is not.
+unwrap_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+undocumented_unsafe_blocks = "deny"

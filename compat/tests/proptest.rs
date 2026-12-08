@@ -1,3 +1,4 @@
+#![allow(clippy::pedantic, clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, reason = "test code")]
 //! Property-based tests for `slhdsa-compat`: round-trips, context limits,
 //! tamper rejection, and differential parity with upstream `slh-dsa`.
 

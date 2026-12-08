@@ -141,13 +141,19 @@ theorem message_sign_eq {N : Usize} (p : params.Params) (m ctx mp sk : Slice U8)
     (digest : ∀ (r pk root : Array U8 N),
       SegmentedApiRust.slh.message.digest p r pk root ctx m = hash.h_msg p r pk root mp) :
     Program.slh.message.sign p m ctx sk rnd = slh.slh_sign_internal p mp sk rnd := by
-  simp only [Program.slh.message.sign,slh.slh_sign_internal,Program.slh.message.randomizer,
-    Program.slh.message.digest,prf,digest]
+  simp only [Program.slh.message.sign,slh.slh_sign_internal,slh.slh_sign_internal_with,Program.slh.message.randomizer,
+    Program.slh.message.digest,family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN,family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN.ht_sign,
+    family.Sha2.Insts.SlhdsaFamilyFamilySeedN,family.Sha2.Insts.SlhdsaFamilyFamilySeedN.prf_msg,
+    family.Sha2.Insts.SlhdsaFamilyFamilySeedN.h_msg,family.Sha2.Insts.SlhdsaFamilyFamilySeedN.seed_ctx,
+    family.Sha2.Insts.SlhdsaFamilyFamilySeedN.fors_sign,family.Sha2.Insts.SlhdsaFamilyFamilySeedN.fors_pk_from_sig,prf,digest]
 
 theorem message_verify_eq {N : Usize} (p : params.Params) (m ctx mp sig pk : Slice U8)
     (digest : ∀ (r ps root : Array U8 N),
       SegmentedApiRust.slh.message.digest p r ps root ctx m = hash.h_msg p r ps root mp) :
     Program.slh.message.verify N p m ctx sig pk = slh.slh_verify_internal N p mp sig pk := by
-  simp only [Program.slh.message.verify,slh.slh_verify_internal,Program.slh.message.digest,digest]
+  simp only [Program.slh.message.verify,slh.slh_verify_internal,slh.slh_verify_internal_with,Program.slh.message.digest,
+    family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN,family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN.ht_verify,
+    family.Sha2.Insts.SlhdsaFamilyFamilySeedN,family.Sha2.Insts.SlhdsaFamilyFamilySeedN.h_msg,
+    family.Sha2.Insts.SlhdsaFamilyFamilySeedN.seed_ctx,family.Sha2.Insts.SlhdsaFamilyFamilySeedN.fors_pk_from_sig,digest]
 
 end slhdsa.SegmentedApi

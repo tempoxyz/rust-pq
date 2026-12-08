@@ -496,7 +496,7 @@ def host_contracts(rows, sources):
             [
                 ("check_grid(num_sigs,sig_bytes.max(d*leaves_per_tree*words))?;", []),
                 (
-                    "check_grid(num_sigs,p.kasusize*subtrees_per_treeasusize*words)?;",
+                    "check_grid(num_sigs,p.k()asusize*subtrees_per_treeasusize*words)?;",
                     [],
                 ),
                 (

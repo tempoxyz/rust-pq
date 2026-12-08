@@ -730,6 +730,10 @@ dependencies = [
 [[package]]
 name = "slhdsa"
 version = "0.2.0"
+dependencies = [
+ "ctutils",
+ "zeroize",
+]
 
 [[package]]
 name = "slhdsa-bench"

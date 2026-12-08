@@ -1,7 +1,7 @@
 #!/bin/sh
 # Re-run every check of the repository except the quantum one
 # (quantum/scripts/check-integration.sh): the Rust tests in every build (NIST
-# ACVP vectors for all twelve sets, interoperability with RustCrypto, the
+# ACVP vectors for all twelve sets, clippy on every feature set and target, interoperability with RustCrypto, the
 # interface tests, the hash kernels against the `sha2`
 # crate), both re-extractions with Charon + Aeneas and their opaque/axiom
 # checks, the refinement proofs of the default build (lean/Slhdsa/Proofs, the
@@ -27,6 +27,8 @@ case "${1:-}" in
 esac
 [ "$#" -le 1 ] || { echo "usage: scripts/check.sh [full]" >&2; exit 2; }
 
+# Lints (rust/Cargo.toml [lints]) on every feature set and checker target.
+./scripts/clippy.py
 (cd rust && cargo test --release)
 (cd rust && cargo test --release --features hw-sha2)
 # Runtime-dispatched SHA kernels and the adapter on each supported architecture.

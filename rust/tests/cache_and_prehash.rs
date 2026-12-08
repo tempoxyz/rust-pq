@@ -1,5 +1,17 @@
 //! Verification tests for hypertree top-tree caching (`cache`) and HashSLH-DSA (`prehash`).
-#![cfg(feature = "platform-sha2")]
+#![cfg(all(feature = "cache", feature = "prehash"))]
+#![allow(
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_possible_wrap,
+    clippy::pedantic,
+    reason = "test and benchmark code: a panic is a failure report, and every input is fixed; exercises an opt-in backend not yet converted to the strict lint set"
+)]
 
 use sha2::Digest as _;
 use sha3::digest::{ExtendableOutput as _, Update as _};
@@ -24,10 +36,35 @@ impl Rng {
     }
 }
 
+/// Every pre-hash function FIPS 205 approves.
+const ALL_PREHASH: [PreHash; 12] = [
+    PreHash::Sha224,
+    PreHash::Sha256,
+    PreHash::Sha384,
+    PreHash::Sha512,
+    PreHash::Sha512_224,
+    PreHash::Sha512_256,
+    PreHash::Sha3_224,
+    PreHash::Sha3_256,
+    PreHash::Sha3_384,
+    PreHash::Sha3_512,
+    PreHash::Shake128,
+    PreHash::Shake256,
+];
+
 fn ref_prehash(ph: PreHash, msg: &[u8]) -> Vec<u8> {
+    use sha3::Digest as _;
     match ph {
+        PreHash::Sha224 => sha2::Sha224::digest(msg).to_vec(),
         PreHash::Sha256 => sha2::Sha256::digest(msg).to_vec(),
+        PreHash::Sha384 => sha2::Sha384::digest(msg).to_vec(),
         PreHash::Sha512 => sha2::Sha512::digest(msg).to_vec(),
+        PreHash::Sha512_224 => sha2::Sha512_224::digest(msg).to_vec(),
+        PreHash::Sha512_256 => sha2::Sha512_256::digest(msg).to_vec(),
+        PreHash::Sha3_224 => sha3::Sha3_224::digest(msg).to_vec(),
+        PreHash::Sha3_256 => sha3::Sha3_256::digest(msg).to_vec(),
+        PreHash::Sha3_384 => sha3::Sha3_384::digest(msg).to_vec(),
+        PreHash::Sha3_512 => sha3::Sha3_512::digest(msg).to_vec(),
         PreHash::Shake128 => {
             let mut out = vec![0u8; 32];
             sha3::Shake128::default()
@@ -42,6 +79,37 @@ fn ref_prehash(ph: PreHash, msg: &[u8]) -> Vec<u8> {
                 .finalize_xof_into(&mut out);
             out
         }
+        _ => panic!("new pre-hash function without a reference"),
+    }
+}
+
+#[test]
+fn every_prehash_matches_reference_at_block_boundaries() {
+    let mut rng = Rng(0x0e11_5afe);
+    let data = rng.bytes(1_200);
+    // Covers the SHA-2 block sizes (64, 128) and every SHA3 rate (72, 104, 136, 144).
+    for len in (0..=300).chain([511, 512, 513, 1_024, 1_200]) {
+        for ph in ALL_PREHASH {
+            let got = ph.hash(&data[..len]);
+            assert_eq!(got.len(), ph.digest_len(), "{ph:?} length");
+            assert_eq!(got, ref_prehash(ph, &data[..len]), "{ph:?} at input length {len}");
+        }
+    }
+    for (i, a) in ALL_PREHASH.iter().enumerate() {
+        for b in &ALL_PREHASH[i + 1..] {
+            assert_ne!(a.oid_der(), b.oid_der());
+        }
+    }
+}
+
+#[test]
+fn prehash_digest_of_the_wrong_length_is_rejected() {
+    let sk = [3u8; 64];
+    for ph in ALL_PREHASH {
+        let short = vec![0u8; ph.digest_len() - 1];
+        assert!(prehash::sha2_128s::hash_slh_sign_prehashed_deterministic(&short, b"", ph, &sk).is_none());
+        let long = vec![0u8; ph.digest_len() + 1];
+        assert!(!prehash::sha2_128s::hash_slh_verify_prehashed(&long, &[0; 7856], b"", ph, &[0; 32]));
     }
 }
 
@@ -99,7 +167,7 @@ fn prehash_oids_and_digests_match_fips205() {
     let mut rng = Rng(0x2050_cafe);
     for len in [0, 1, 55, 64, 128, 168, 1024, 4097] {
         let msg = rng.bytes(len);
-        for ph in [PreHash::Sha256, PreHash::Sha512, PreHash::Shake128, PreHash::Shake256] {
+        for ph in ALL_PREHASH {
             let got = ph.hash(&msg);
             let want = ref_prehash(ph, &msg);
             assert_eq!(got.len(), ph.digest_len());
@@ -134,7 +202,7 @@ macro_rules! test_all_twelve {
 
                 let mut sk = [0u8; SK_BYTES];
                 let mut pk = [0u8; PK_BYTES];
-                let cache = c::keygen_with_cache(&seeds, &mut sk, &mut pk);
+                let cache = c::keygen_with_cache(&seeds, &mut sk, &mut pk).expect("lengths");
                 assert_eq!(sk, sk_ref);
                 assert_eq!(pk, pk_ref);
                 assert_eq!(cache.family(), $family);
@@ -143,9 +211,9 @@ macro_rules! test_all_twelve {
                 assert!(cache.matches_key(&sk));
 
                 // 2. TopTreeCache::new matches keygen_with_cache identically
-                let cache2 = c::new(&sk);
+                let cache2 = c::new(&sk).expect("well-formed key");
                 assert_eq!(cache, cache2);
-                let expected_nodes = (1usize << (PARAMS.hp + 1)) - 1;
+                let expected_nodes = (1usize << (PARAMS.hp() + 1)) - 1;
                 assert_eq!(cache.top_tree_nodes(), expected_nodes);
                 assert_eq!(cache.memory_bytes(), expected_nodes * N);
                 assert_eq!(cache.layer_d2_cached_trees(), 0);
@@ -169,7 +237,7 @@ macro_rules! test_all_twelve {
 
                     // Internal cached signing
                     let int_uncached = base::slh_sign_internal(&msg, &sk, &rand);
-                    let int_cached = c::sign_internal_cached(&msg, &sk, &rand, &cache);
+                    let int_cached = c::sign_internal_cached(&msg, &sk, &rand, &cache).unwrap();
                     assert_eq!(int_cached, int_uncached, "internal cached != uncached");
                 }
 
@@ -182,8 +250,8 @@ macro_rules! test_all_twelve {
                 // 5. Optional layer d - 2 caching (precomputed for -f sets, dynamic MRU for all sets)
                 if $precompute_d2 {
                     let mut d2_cache = cache.clone();
-                    c::precompute_layer_d2(&mut d2_cache, &sk);
-                    assert_eq!(d2_cache.layer_d2_cached_trees(), 1usize << PARAMS.hp);
+                    assert!(c::precompute_layer_d2(&mut d2_cache, &sk));
+                    assert_eq!(d2_cache.layer_d2_cached_trees(), 1usize << PARAMS.hp());
                     for i in 0..3u8 {
                         let m = [i; 48];
                         let sig_ref = base::api::sign_deterministic(&m, b"d2-pre", &sk).unwrap();
@@ -212,7 +280,7 @@ macro_rules! test_all_twelve {
                 let seeds: [u8; SEED_BYTES] = rng.bytes(SEED_BYTES).try_into().unwrap();
                 let mut sk = [0u8; SK_BYTES];
                 let mut pk = [0u8; PK_BYTES];
-                let cache = c::keygen_with_cache(&seeds, &mut sk, &mut pk);
+                let cache = c::keygen_with_cache(&seeds, &mut sk, &mut pk).expect("lengths");
 
                 let up_sk = upstream::SigningKey::<Up>::slh_keygen_internal(
                     &seeds[..N],
@@ -227,7 +295,7 @@ macro_rules! test_all_twelve {
                 let ctx = rng.bytes(19);
                 let rand: [u8; N] = rng.bytes(N).try_into().unwrap();
 
-                for mode in [PreHash::Sha256, PreHash::Sha512, PreHash::Shake128, PreHash::Shake256] {
+                for mode in ALL_PREHASH {
                     let digest = ref_prehash(mode, &msg);
                     let domain = [1u8, ctx.len() as u8];
                     let oid = mode.oid_der();
@@ -292,6 +360,14 @@ macro_rules! test_all_twelve {
                         PreHash::Shake128 => PreHash::Sha256,
                         PreHash::Sha512 => PreHash::Shake256,
                         PreHash::Shake256 => PreHash::Sha512,
+                        PreHash::Sha224 => PreHash::Sha3_224,
+                        PreHash::Sha3_224 => PreHash::Sha512_224,
+                        PreHash::Sha512_224 => PreHash::Sha224,
+                        PreHash::Sha384 => PreHash::Sha3_384,
+                        PreHash::Sha3_384 => PreHash::Sha384,
+                        PreHash::Sha512_256 => PreHash::Sha3_256,
+                        PreHash::Sha3_256 => PreHash::Sha512_256,
+                        _ => PreHash::Sha512,
                     };
                     assert!(!ph::hash_slh_verify(&msg, &sig, &ctx, other_mode, &pk));
 
@@ -362,18 +438,23 @@ test_all_twelve! {
 // ============================================================================
 
 #[test]
-#[should_panic(expected = "does not match")]
 fn cache_rejects_mismatched_key() {
     let mut sk1 = [0u8; 64];
     let mut pk1 = [0u8; 32];
-    let cache1 = cache::sha2_128f::keygen_with_cache(&[1u8; 48], &mut sk1, &mut pk1);
+    let cache1 = cache::sha2_128f::keygen_with_cache(&[1u8; 48], &mut sk1, &mut pk1).unwrap();
 
     let mut sk2 = [0u8; 64];
     let mut pk2 = [0u8; 32];
     slhdsa::sha2_128f::api::keygen(&[2u8; 48], &mut sk2, &mut pk2);
 
     assert!(!cache1.matches_key(&sk2));
-    let _ = cache::sha2_128f::sign_deterministic_cached(b"oops", b"", &sk2, &cache1);
+    assert!(cache::sha2_128f::sign_deterministic_cached(b"oops", b"", &sk2, &cache1).is_none());
+    assert!(cache::sha2_128f::sign_cached(b"oops", b"", &sk2, &[0; 16], &cache1).is_none());
+    let mut c = cache1.clone();
+    assert!(!cache::sha2_128f::precompute_layer_d2(&mut c, &sk2));
+    let mut bad = sk1;
+    bad[63] ^= 1;
+    assert!(cache::sha2_128f::new(&bad).is_none());
 }
 
 // A matching public half does not establish that SK.seed built the cached tree.
@@ -381,7 +462,7 @@ fn cache_rejects_mismatched_key() {
 fn cached_equivalence_requires_the_original_tree_seed() {
     let mut sk = [0u8; 64];
     let mut pk = [0u8; 32];
-    let cache = cache::sha2_128f::keygen_with_cache(&[1; 48], &mut sk, &mut pk);
+    let cache = cache::sha2_128f::keygen_with_cache(&[1; 48], &mut sk, &mut pk).unwrap();
     sk[0] ^= 1;
     assert!(cache.matches_key(&sk));
 
@@ -419,7 +500,7 @@ fn cache_matches_nist_acvp_vectors() {
                 let want_pk = hex::decode(tc["pk"].as_str().unwrap()).unwrap();
                 let mut sk = [0u8; 64];
                 let mut pk = [0u8; 32];
-                let c = cache::keygen_with_cache::<16>(family, params, &seeds, &mut sk, &mut pk);
+                let c = cache::keygen_with_cache::<16>(family, params, &seeds, &mut sk, &mut pk).unwrap();
                 assert_eq!(&sk[..], &want_sk[..], "{file} keyGen sk");
                 assert_eq!(&pk[..], &want_pk[..], "{file} keyGen pk");
                 assert!(c.matches_key(&sk));
@@ -437,7 +518,7 @@ fn cache_matches_nist_acvp_vectors() {
                 let sk = hex::decode(tc["sk"].as_str().unwrap()).unwrap();
                 let msg = hex::decode(tc["message"].as_str().unwrap()).unwrap();
                 let want_sig = hex::decode(tc["signature"].as_str().unwrap()).unwrap();
-                let c = TopTreeCache::<16>::new(family, params, &sk);
+                let c = TopTreeCache::<16>::new(family, params, &sk).unwrap();
                 let rand: [u8; 16] = if det {
                     sk[32..48].try_into().unwrap()
                 } else {
@@ -447,7 +528,7 @@ fn cache_matches_nist_acvp_vectors() {
                         .unwrap()
                 };
                 let got = if internal {
-                    c.sign_internal(params, &msg, &sk, &rand)
+                    c.sign_internal(params, &msg, &sk, &rand).unwrap()
                 } else {
                     let ctx = hex::decode(tc["context"].as_str().unwrap()).unwrap();
                     let s = c.sign(params, &msg, &ctx, &sk, &rand).unwrap();
@@ -468,17 +549,14 @@ fn cache_matches_nist_acvp_vectors() {
 fn typed_signers_reject_a_cache_from_the_other_hash_family() {
     let mut sk = [0; 64];
     let mut pk = [0; 32];
-    let cache = cache::shake_128f::keygen_with_cache(&[0; 48], &mut sk, &mut pk);
-    assert!(std::panic::catch_unwind(|| {
-        cache::sha2_128f::sign_deterministic_cached(b"message", b"", &sk, &cache)
-    }).is_err());
-    assert!(std::panic::catch_unwind(|| {
-        prehash::sha2_128f::hash_slh_sign_deterministic_cached(
+    let cache = cache::shake_128f::keygen_with_cache(&[0; 48], &mut sk, &mut pk).unwrap();
+    assert!(cache::sha2_128f::sign_deterministic_cached(b"message", b"", &sk, &cache).is_none());
+    assert!(prehash::sha2_128f::hash_slh_sign_deterministic_cached(
             b"message", b"", PreHash::Sha256, &sk, &cache,
-        )
-    }).is_err());
+        ).is_none());
 }
 
+#[cfg(feature = "hazmat")]
 #[test]
 fn hash_slh_verify_rejects_wrong_pk_length() {
     use slhdsa::prehash::{hash_slh_sign, hash_slh_verify, hash_slh_verify_prehashed};

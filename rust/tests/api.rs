@@ -1,7 +1,18 @@
 //! The main interface (`sha2_*::api`) and the functions beneath it, for all
 //! six parameter sets. Ported from the single-set crate's `tests/api.rs` (git commit 26aa3d8).
+#![allow(
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_possible_wrap,
+    reason = "test and benchmark code: a panic is a failure report, and every input is fixed"
+)]
 
-/// SplitMix64: a fixed stream, so the cases are the same on every run.
+/// `SplitMix64`: a fixed stream, so the cases are the same on every run.
 struct Rng(u64);
 
 impl Rng {
@@ -15,7 +26,7 @@ impl Rng {
 
     fn bytes<const L: usize>(&mut self) -> [u8; L] {
         let mut out = [0u8; L];
-        for b in out.iter_mut() {
+        for b in &mut out {
             *b = self.next() as u8;
         }
         out
@@ -135,8 +146,8 @@ macro_rules! api_tests {
                 let pk_seed: [u8; N] = sk[2 * N..3 * N].try_into().unwrap();
                 let pk_root: [u8; N] = sk[3 * N..4 * N].try_into().unwrap();
                 let seed = seed_ctx::<N>(&pk_seed);
-                let top = Adrs::new().with_layer(p.d - 1).with_tree(0);
-                assert_eq!(xmss_node::<N>(&sk_seed, 0, p.hp, &seed, top), pk_root);
+                let top = Adrs::new().with_layer(p.d() - 1).with_tree(0);
+                assert_eq!(xmss_node::<N>(&sk_seed, 0, p.hp(), &seed, top), pk_root);
             }
         }
     )*};

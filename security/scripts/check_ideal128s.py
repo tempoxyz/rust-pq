@@ -32,7 +32,7 @@ def old_file(rel):
 S = "Sha2Set.s128s"
 RENAMES = [
     ("slhdsa.slh.slh_", "slhdsa.sets.sha2_128s.slh_"),
-    ("slhdsa.api.", "slhdsa.sets.sha2_128s."),
+    ("slhdsa.api.", "slhdsa.sets.sha2_128s.api."),
     ("Link.vp Link.prims Reduction.codec128s", f"{S}.vp {S}.prims (codec {S})"),
     ("vp prims codec128s", f"{S}.vp {S}.prims (codec {S})"),
     ("PublicKeyCore prims.core", f"PublicKeyCore {S}.prims.core"),
@@ -74,7 +74,7 @@ def decl(text, kind, name):
 
 def rename_gen(t):
     """The renamings of ME2E/Gen128s.lean: Rust names; part (a)'s cores and `node` at Sha2Set.s128s."""
-    t = t.replace("slhdsa.slh.slh_", "slhdsa.sets.sha2_128s.slh_").replace("slhdsa.api.", "slhdsa.sets.sha2_128s.")
+    t = t.replace("slhdsa.slh.slh_", "slhdsa.sets.sha2_128s.slh_").replace("slhdsa.api.", "slhdsa.sets.sha2_128s.api.")
     for f in ("byteKeygen", "byteSignPure", "byteSign", "byteVerifyPure", "byteVerify"):
         t = re.sub(r"\b%s vp prims codec128s" % f, f"{f} {S}.vp {S}.prims (codec {S})", t)
     return re.sub(r"\(node (\w+)\)", rf"(node {S} \1)", t)

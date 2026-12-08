@@ -27,7 +27,7 @@ namespace ShakeoptSeg
 abbrev address.Adrs := slhdsa.address.Adrs
 
 /-- [slhdsa::params::Params]
-    Source: 'src/params.rs', lines 24:0-39:1
+    Source: 'src/params.rs', lines 26:0-41:1
     Visibility: public -/
 abbrev params.Params := slhdsa.params.Params
 

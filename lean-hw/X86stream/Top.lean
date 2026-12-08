@@ -116,17 +116,33 @@ theorem continued256 (st : Array U32 8#usize) (pre : Usize) (msg : Slice U8)
     (groups : usesVector256 (fullChunks 64#usize msg) → groupSpec256 st (fullChunks 64#usize msg))
     (aligned : pre.val%64=0) (space : Room (pre.val+msg.length) 72) :
     X86StreamRust.sha256.sha256_from st pre msg ⦃ out =>
-      bytes out.val = slhdsa.ser (slhdsa.hashFrom (slhdsa.wv st.val) (slhdsa.padFrom pre.val (bytes msg.val))) ⦄ :=
-  continued256With X86StreamRust.sha256.stream.prefix X86StreamRust.sha256.stream.remainder st pre msg
+      bytes out.val = slhdsa.ser (slhdsa.hashFrom (slhdsa.wv st.val) (slhdsa.padFrom pre.val (bytes msg.val))) ⦄ := by
+  have h := continued256With X86StreamRust.sha256.stream.prefix X86StreamRust.sha256.stream.remainder st pre msg
     (prefix256 st _ groups) remainder256 aligned space
+  have eq : X86StreamRust.sha256.sha256_from st pre msg =
+      continueWith X86StreamRust.sha256.stream.prefix X86StreamRust.sha256.stream.remainder slhdsa.sha256.pad slhdsa.sha256.digest st pre msg := by
+    unfold X86StreamRust.sha256.sha256_from X86StreamRust.backend.sha256_compress_blocks X86StreamRust.backend.sha256_compress_final continueWith
+    have padEq : X86StreamRust.sha256.pad = slhdsa.sha256.pad := rfl
+    have digEq : X86StreamRust.sha256.digest = slhdsa.sha256.digest := rfl
+    simp only [padEq, digEq, bind_tc_eq, Std.bind_assoc]
+    repeat' (first | rfl | (apply congrArg; funext x; try (rcases x with ⟨_, _⟩)))
+  rwa [eq]
 
 theorem continued512 (st : Array U64 8#usize) (pre : Usize) (msg : Slice U8)
     (groups : usesVector512 (fullChunks 128#usize msg) → groupSpec512 st (fullChunks 128#usize msg))
     (space : pre.val+msg.length+144 ≤ Usize.max) :
     X86StreamRust.sha512.sha512_from st pre msg ⦃ out =>
-      bytes out.val = slhdsa.S512.ser (slhdsa.S512.hashFrom (slhdsa.S512.wv st.val) (slhdsa.S512.padFrom pre.val (bytes msg.val))) ⦄ :=
-  continued512With X86StreamRust.sha512.stream.prefix X86StreamRust.sha512.stream.remainder st pre msg
+      bytes out.val = slhdsa.S512.ser (slhdsa.S512.hashFrom (slhdsa.S512.wv st.val) (slhdsa.S512.padFrom pre.val (bytes msg.val))) ⦄ := by
+  have h := continued512With X86StreamRust.sha512.stream.prefix X86StreamRust.sha512.stream.remainder st pre msg
     (prefix512 st _ groups) remainder512 space
+  have eq : X86StreamRust.sha512.sha512_from st pre msg =
+      continueWith X86StreamRust.sha512.stream.prefix X86StreamRust.sha512.stream.remainder slhdsa.sha512.pad slhdsa.sha512.digest st pre msg := by
+    unfold X86StreamRust.sha512.sha512_from X86StreamRust.backend.sha512_compress_blocks X86StreamRust.backend.sha512_compress_final continueWith
+    have padEq : X86StreamRust.sha512.pad = slhdsa.sha512.pad := rfl
+    have digEq : X86StreamRust.sha512.digest = slhdsa.sha512.digest := rfl
+    simp only [padEq, digEq, bind_tc_eq, Std.bind_assoc]
+    repeat' (first | rfl | (apply congrArg; funext x; try (rcases x with ⟨_, _⟩)))
+  rwa [eq]
 
 
 theorem short256 (st : Array U32 8#usize) (pre : Usize) (msg : Slice U8)

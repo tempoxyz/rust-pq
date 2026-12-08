@@ -112,8 +112,9 @@ def check_target(target, directory):
         for name in ("slh::parallel::keygen", "xmss::xmss_node", "hash::seed_ctx")
     ]
     cuts.append("crate::util::block")
+    # The typed slh_keygen_internal entries exist only with the hazmat feature.
     package = common["extract_target"](
-        target, directory / "caller", roots, cuts, features="parallel,platform-sha2"
+        target, directory / "caller", roots, cuts, features="parallel,platform-sha2,hazmat"
     )
     model = (LEAN / "Parallel/KeygenProgram.lean").read_text()
     seen = set()

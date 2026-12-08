@@ -139,6 +139,7 @@ macro "slots_tac" : tactic => `(tactic| (
 section
 attribute [local ct_rel] slots_index
 
+set_option maxHeartbeats 600000 in
 /-- `run`: the trace depends on `N`, `L` and `steps` only; the slots' public parts stay equal. -/
 @[ct_rel] theorem run (N L : Usize) (state state' : Array U32 8#usize)
     (slots slots' : Array Slot 4#usize) (steps : U32) (h : SlotsRel slots slots') :

@@ -53,8 +53,8 @@ theorem shake256_fips (input out : Slice U8) :
   unfold KspongeLRust.shake256.shake256
   simp only [KspongeLRust.shake256.Sponge.new,bind_ok]
   step with absorb ⟨Array.repeat 25#usize 0#u64,0#usize⟩ input (by decide) as ⟨s,rate,feed⟩
-  rw [finishEq,finish_eq]
-  apply WP.spec_mono (Keccak.finish_spec _ _ rate)
+  rw [finishEq]
+  apply WP.spec_mono (finish_view_spec _ _ rate)
   intro r eq
   rw [eq]
   change Spec.Keccak.squeeze (Spec.Keccak.finalize (words s.lanes,s.pos.val)) 0 _ = _

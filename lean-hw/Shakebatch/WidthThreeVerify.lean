@@ -26,6 +26,7 @@ run_cmd liftCoreM do
   PlatformProof.replay `WidthThreeVerifySDK (pairs ++ [
     (`slhdsa.shake.fors.fors_pk_from_sig,`slhdsa.WidthThree.verifiedFors),
     (`slhdsa.Shake.fors_verify_spec,`slhdsa.WidthThree.verifiedForsSpec),
+    (`slhdsa.Shake.shake_inst_fors_pk_from_sig_spec,`slhdsa.WidthThree.verifiedForsSpec),
     (`slhdsa.shake.xmss.xmss_pk_from_sig,`slhdsa.WidthThree.verifiedXmss),
     (`slhdsa.Shake.xmss_pk_from_sig_spec,`slhdsa.WidthThree.verifiedXmssSpec)])
     roots [`Cachepath,`Shakeopt]

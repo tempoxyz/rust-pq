@@ -37,6 +37,108 @@ theorem copy_ok {α : Type u} {c : core.marker.Copy α} {s src a : Slice α}
     simpa [Slice.len_val] using this
   · simp at h
 
+/-! [api-hardening] The panic-free accessors `get`/`get_mut`: whether the result is `some` is
+decided by the bounds (public), and its length by the range. -/
+
+theorem get_usize_ok {α : Type u} {s : Slice α} {i : Usize} {o : Option α}
+    (h : core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice α) s i = Result.ok o) :
+    o.isSome = decide (i.val < s.length) := by
+  simp only [core.slice.Slice.get, core.slice.index.SliceIndexUsizeSlice,
+    core.slice.index.Usize.get, Result.ok.injEq] at h
+  subst h
+  by_cases hi : i.val < s.length
+  · simp [hi, Slice.getElem?_Usize_eq, List.getElem?_eq_getElem (by simpa [Slice.length] using hi)]
+  · simp [hi, Slice.getElem?_Usize_eq, List.getElem?_eq_none (by simp [Slice.length] at hi; omega)]
+
+theorem get_range_ok {α : Type u} {s : Slice α} {r : core.ops.range.Range Usize} {o : Option (Slice α)}
+    (h : core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice α) s r = Result.ok o) :
+    o.isSome = decide (r.start.val ≤ r.end.val ∧ r.end.val ≤ s.length) ∧
+      ∀ a, o = some a → a.length = r.end.val - r.start.val := by
+  simp only [core.slice.Slice.get, core.slice.index.SliceIndexRangeUsizeSlice,
+    core.slice.index.SliceIndexRangeUsizeSlice.get] at h
+  split at h
+  · simp only [Result.ok.injEq] at h; subst h
+    rename_i hc
+    simp only [UScalar.le_equiv] at hc
+    refine ⟨by simp [hc], fun a ha => ?_⟩
+    simp only [Option.some.injEq] at ha; subst ha
+    simp [Slice.length, List.slice_length] at hc ⊢
+    omega
+  · simp only [Result.ok.injEq] at h; subst h
+    rename_i hc
+    simp only [UScalar.le_equiv] at hc
+    simp [hc]
+
+theorem get_range_from_ok {α : Type u} {s : Slice α} {r : core.ops.range.RangeFrom Usize}
+    {o : Option (Slice α)}
+    (h : core.slice.Slice.get (core.slice.index.SliceIndexRangeFromUsizeSlice α) s r = Result.ok o) :
+    o.isSome = decide (r.start.val ≤ s.length) ∧
+      ∀ a, o = some a → a.length = s.length - r.start.val := by
+  simp only [core.slice.Slice.get, core.slice.index.SliceIndexRangeFromUsizeSlice,
+    core.slice.index.SliceIndexRangeFromUsizeSlice.get] at h
+  split at h
+  · simp only [Result.ok.injEq] at h; subst h
+    rename_i hc
+    refine ⟨by simp [hc], fun a ha => ?_⟩
+    simp only [Option.some.injEq] at ha; subst ha
+    simp [Slice.drop, Slice.length]
+  · simp only [Result.ok.injEq] at h; subst h
+    rename_i hc
+    simp [hc]
+
+theorem get_mut_range_ok {α : Type u} {s : Slice α} {r : core.ops.range.Range Usize}
+    {p : Option (Slice α) × (Option (Slice α) → Slice α)}
+    (h : core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice α) s r = Result.ok p) :
+    p.1.isSome = decide (r.start.val ≤ r.end.val ∧ r.end.val ≤ s.length) ∧
+      (∀ a, p.1 = some a → a.length = r.end.val - r.start.val) ∧
+      ∀ o, (p.2 o).length = s.length := by
+  simp only [core.slice.Slice.get_mut, core.slice.index.SliceIndexRangeUsizeSlice,
+    core.slice.index.SliceIndexRangeUsizeSlice.get_mut] at h
+  split at h
+  · simp only [Result.ok.injEq] at h; subst h
+    rename_i hc
+    simp only [UScalar.le_equiv] at hc
+    refine ⟨by simp [hc], fun a ha => ?_, fun o => ?_⟩
+    · simp only [Option.some.injEq] at ha; subst ha
+      simp [Slice.length, List.slice_length] at hc ⊢
+      omega
+    · rcases o with _ | o
+      · rfl
+      · dsimp only; split <;> simp [Slice.length]
+  · simp only [Result.ok.injEq] at h; subst h
+    rename_i hc
+    simp only [UScalar.le_equiv] at hc
+    exact ⟨by simp [hc], by simp, fun _ => rfl⟩
+
+theorem get_mut_usize_ok {α : Type u} {s : Slice α} {i : Usize}
+    {p : Option α × (Option α → Slice α)}
+    (h : core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice α) s i = Result.ok p) :
+    p.1.isSome = decide (i.val < s.length) ∧ ∀ o, (p.2 o).length = s.length := by
+  simp only [core.slice.Slice.get_mut, core.slice.index.SliceIndexUsizeSlice, Result.ok.injEq] at h
+  subst h
+  refine ⟨?_, fun o => ?_⟩
+  · by_cases hi : i.val < s.length
+    · simp [hi, Slice.getElem?_Usize_eq, List.getElem?_eq_getElem (by simpa [Slice.length] using hi)]
+    · simp [hi, Slice.getElem?_Usize_eq, List.getElem?_eq_none (by simp [Slice.length] at hi; omega)]
+  · simp [Slice.length, Slice.set_opt]
+
+theorem option_expect_ok {α : Type u} {o : Option α} {msg : Str} {a : α}
+    (h : core.option.Option.expect o msg = Result.ok a) :
+    o = some a := by
+  cases o with
+  | none => simp [core.option.Option.expect, Result.ofOption] at h
+  | some x => simp [core.option.Option.expect, Result.ofOption] at h; subst h; rfl
+
+theorem option_expect_mut_ok {α : Type u} {o : Option α} {msg : Str} {p : α × (α → Option α)}
+    (h : core.option.Option.expect_mut o msg = Result.ok p) :
+    o = some p.1 ∧ ∀ y, p.2 y = some y := by
+  cases o with
+  | none => simp [core.option.Option.expect_mut] at h
+  | some x =>
+    simp only [core.option.Option.expect_mut, Result.ok.injEq] at h
+    subst h
+    exact ⟨rfl, fun _ => rfl⟩
+
 theorem range_ok {α : Type u} {s a : Slice α} {r : core.ops.range.Range Usize}
     (h : core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice α) s r =
       Result.ok a) :

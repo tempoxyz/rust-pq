@@ -63,6 +63,8 @@ private theorem digest_seg_spec (N : Usize) (s : slhdsa.shake256.Sponge) (x : Sp
   let* ⟨ s, hs ⟩ ← empty_spec
   let* ⟨ s1, h1 ⟩ ← append_spec s _ hs
   let* ⟨ s2, h2 ⟩ ← append_spec s1 _ h1
+  rw [try_from_u8_usize_ok _ (by simp [U8.max, U8.numBits]; scalar_tac)]
+  simp only [bind_ok, result_expect_Ok]
   let* ⟨ s3, h3 ⟩ ← append_spec s2 _ h2
   let* ⟨ s4, h4 ⟩ ← append_spec s3 _ h3
   let* ⟨ s5, h5 ⟩ ← append_spec s4 _ h4
@@ -89,12 +91,12 @@ theorem prf_msg_ctx_params {N : Usize} (p : _root_.slhdsa.params.Params) (hp : P
 theorem prf_msg_ctx_eq_contiguous {N : Usize} (sk_prf opt_rand : Array U8 N)
     (ctx msg : Slice U8) (hc : ctx.length ≤ 255) (hm : msg.length + 257 ≤ Usize.max) :
     (do let a ← ShakeoptSeg.shake.hash.prf_msg_ctx sk_prf opt_rand ctx msg
-        let mp ← slhdsa.shake.slh.with_context msg ctx
+        let mp ← slhdsa.slh.with_context msg ctx
         let b ← slhdsa.shake.hash.prf_msg sk_prf opt_rand (alloc.vec.Vec.deref mp)
         ok (a, b))
       ⦃ ab => bytes ab.1.val = bytes ab.2.val ⦄ := by
   let* ⟨ a, ha ⟩ ← prf_msg_ctx_spec sk_prf opt_rand ctx msg hc
-  let* ⟨ mp, hmp, _ ⟩ ← Shake.with_context_spec msg ctx hc hm
+  let* ⟨ mp, hmp, _ ⟩ ← with_context_spec msg ctx hc hm
   let* ⟨ b, hb ⟩ ← Shake.prf_msg_spec sk_prf opt_rand (alloc.vec.Vec.deref mp)
   simp only [vec_deref_val] at hb
   rw [ha, hb, hmp]
@@ -115,6 +117,8 @@ theorem prf_msg_ctx_eq_contiguous {N : Usize} (sk_prf opt_rand : Array U8 N)
   let* ⟨ s1, h1 ⟩ ← append_spec s _ hs
   let* ⟨ s2, h2 ⟩ ← append_spec s1 _ h1
   let* ⟨ s3, h3 ⟩ ← append_spec s2 _ h2
+  rw [try_from_u8_usize_ok _ (by simp [U8.max, U8.numBits]; scalar_tac)]
+  simp only [bind_ok, result_expect_Ok]
   let* ⟨ s4, h4 ⟩ ← append_spec s3 _ h3
   let* ⟨ s5, h5 ⟩ ← append_spec s4 _ h4
   let* ⟨ s6, h6 ⟩ ← append_spec s5 _ h5
@@ -152,12 +156,12 @@ theorem h_msg_ctx_eq_contiguous {N : Usize} (p : _root_.slhdsa.params.Params)
     (r pk_seed pk_root : Array U8 N) (ctx msg : Slice U8)
     (hc : ctx.length ≤ 255) (hm : msg.length + 257 ≤ Usize.max) :
     (do let a ← ShakeoptSeg.shake.hash.h_msg_ctx p r pk_seed pk_root ctx msg
-        let mp ← slhdsa.shake.slh.with_context msg ctx
+        let mp ← slhdsa.slh.with_context msg ctx
         let b ← slhdsa.shake.hash.h_msg p r pk_seed pk_root (alloc.vec.Vec.deref mp)
         ok (a, b))
       ⦃ ab => bytes ab.1.val = bytes ab.2.val ⦄ := by
   let* ⟨ a, ha ⟩ ← h_msg_ctx_spec p r pk_seed pk_root ctx msg hc
-  let* ⟨ mp, hmp, _ ⟩ ← Shake.with_context_spec msg ctx hc hm
+  let* ⟨ mp, hmp, _ ⟩ ← with_context_spec msg ctx hc hm
   let* ⟨ b, hb ⟩ ← Shake.h_msg_spec p r pk_seed pk_root (alloc.vec.Vec.deref mp)
   simp only [vec_deref_val] at hb
   rw [ha, hb, hmp]
@@ -220,8 +224,8 @@ set_option maxHeartbeats 2000000 in
   let* ⟨ pk_root, pk_root_post ⟩ ← block_spec
   let* ⟨ r, r_post ⟩ ← prf_msg_ctx_params p hp sk_prf addrnd ctx m hc
   let* ⟨ digest, digest_post, digest_len ⟩ ← h_msg_ctx_params p r pk_seed pk_root ctx m hc
-  let* ⟨ idx_tree, idx_tree_post, idx_tree_lt ⟩ ← Shake.digest_tree_spec
-  let* ⟨ idx_leaf, idx_leaf_post, idx_leaf_lt ⟩ ← Shake.digest_leaf_spec
+  let* ⟨ idx_tree, idx_tree_post, idx_tree_lt ⟩ ← digest_tree_spec
+  let* ⟨ idx_leaf, idx_leaf_post, idx_leaf_lt ⟩ ← digest_leaf_spec
   let* ⟨ a, a_post ⟩ ← adrs_new_spec
   let* ⟨ a1, a1_post ⟩ ← with_tree_spec
   let* ⟨ a2, a2_post, a2_post1 ⟩ ← with_type_spec
@@ -306,8 +310,8 @@ set_option maxHeartbeats 2000000 in
     let* ⟨ pk_root, pk_root_post ⟩ ← block_spec
     let* ⟨ r, r_post ⟩ ← block_spec
     let* ⟨ digest, digest_post, digest_len ⟩ ← h_msg_ctx_params p r pk_seed pk_root ctx m hc
-    let* ⟨ idx_tree, idx_tree_post, idx_tree_lt ⟩ ← Shake.digest_tree_spec
-    let* ⟨ idx_leaf, idx_leaf_post, idx_leaf_lt ⟩ ← Shake.digest_leaf_spec
+    let* ⟨ idx_tree, idx_tree_post, idx_tree_lt ⟩ ← digest_tree_spec
+    let* ⟨ idx_leaf, idx_leaf_post, idx_leaf_lt ⟩ ← digest_leaf_spec
     let* ⟨ a, a_post ⟩ ← adrs_new_spec
     let* ⟨ a1, a1_post ⟩ ← with_tree_spec
     let* ⟨ a2, a2_post, a2_post1 ⟩ ← with_type_spec
@@ -372,7 +376,7 @@ theorem slh_sign_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p N
       have hm0 : m.length = 0 := by
         simpa [Slice.length] using hempty
       have hmroom : m.length + 257 ≤ Usize.max := by rw [hm0]; scalar_tac
-      let* ⟨ mp, mp_post, _ ⟩ ← Shake.with_context_spec m ctx hc' hmroom
+      let* ⟨ mp, mp_post, _ ⟩ ← with_context_spec m ctx hc' hmroom
       let* ⟨ v, v_post, _ ⟩ ← Shake.slh_sign_internal_all_lengths p hp (alloc.vec.Vec.deref mp) sk addrnd hsk
       simp [Spec.slhSign, hc'', v_post, mp_post]
 
@@ -410,7 +414,7 @@ theorem slh_verify_spec {N : Usize} (p : _root_.slhdsa.params.Params) (hp : PN p
         have hm0 : m.length = 0 := by
           simpa [Slice.length] using hempty
         have hmroom : m.length + 257 ≤ Usize.max := by rw [hm0]; scalar_tac
-        let* ⟨ mp, mp_post, _ ⟩ ← Shake.with_context_spec m ctx hc' hmroom
+        let* ⟨ mp, mp_post, _ ⟩ ← with_context_spec m ctx hc' hmroom
         let* ⟨ b, b_post ⟩ ← Shake.slh_verify_internal_all_lengths p hp (alloc.vec.Vec.deref mp) sig pk hpk
         simp [Spec.slhVerify, hc'', b_post, mp_post]
 

@@ -18,7 +18,7 @@ private theorem through_bind {A B C : Type} {x : Result A} {f : A → Result B} 
 
 theorem step_eq (N : Usize) (iv : Hash) (half : Reg) (pre : Hash)
     (it : core.ops.range.Range I32) (w : Words) (hash : Hash) :
-    wots_endpoints_loop1_loop0.body N iv half pre it w hash = (do
+    wots_endpoints_loop0_loop0.body N iv half pre it w hash = (do
       let (o,next) ← core.iter.range.IteratorRange.next core.iter.range.StepI32 it
       match o with
       | none => ok (done hash)
@@ -26,7 +26,7 @@ theorem step_eq (N : Usize) (iv : Hash) (half : Reg) (pre : Hash)
         let words ← pack N w hash t half
         let out ← PlatformRust.sha256.x86.avx512.compress iv pre words
         ok (cont (next,words,out))) := by
-  unfold wots_endpoints_loop1_loop0.body pack packHigh PlatformRust.sha256.x86.avx512.compress
+  unfold wots_endpoints_loop0_loop0.body pack packHigh PlatformRust.sha256.x86.avx512.compress
   apply bind_congr
   rintro ⟨o,next⟩
   cases o with
@@ -54,7 +54,7 @@ theorem step_spec (N : Usize) (iv pre : Hash) (it next : core.ops.range.Range I3
     (w : Words) (h : Hash) (t : I32) (shape : N.val=16 ∨ N.val=24 ∨ N.val=32)
     (advance : core.iter.range.IteratorRange.next core.iter.range.StepI32 it = ok (some t,next))
     (prefixOK : Trace pre (fun j => Spec.SHA256.schedule (message N w h t j)) (laneState iv) 4) :
-    wots_endpoints_loop1_loop0.body N iv (fun _ => 0xffff) pre it w h ⦃ flow =>
+    wots_endpoints_loop0_loop0.body N iv (fun _ => 0xffff) pre it w h ⦃ flow =>
       ∃ words out, flow = cont (next,words,out) ∧
         (∀ k < 16, ∀ j, words.val[k]! j = packedWord (fun i => w.val[i]! j) (fun i => h.val[i]! j) N.val t.bv k) ∧
         ∀ j, stateWords (laneState out j) = Spec.SHA256.compress (stateWords (laneState iv j)) (message N w h t j) ⦄ := by

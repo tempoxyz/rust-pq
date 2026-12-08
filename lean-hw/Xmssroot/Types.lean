@@ -32,7 +32,7 @@ structure address.Adrs where
   word3 : Std.U32
 
 /-- [slhdsa::hash::Seed]
-    Source: 'src/hash.rs', lines 21:0-25:1
+    Source: 'src/hash.rs', lines 23:0-27:1
     Visibility: public -/
 structure hash.Seed (N : Std.Usize) where
   pk_seed : Array Std.U8 N

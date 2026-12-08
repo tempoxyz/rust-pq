@@ -7,7 +7,7 @@ use crate::util::block;
 use crate::wots::wots_digits;
 use alloc::vec::Vec;
 
-pub(super) fn available<const N: usize>() -> bool {
+pub(crate) fn available<const N: usize>() -> bool {
     matches!(N, 16 | 24 | 32) && parallel::available()
 }
 
@@ -19,8 +19,8 @@ fn word(input: &[u8], i: usize) -> u64 {
 #[inline(always)]
 pub(super) fn seed_words<const N: usize>(seed: &[u8; N]) -> [u64; 4] {
     let mut out = [0u64; 4];
-    for i in 0..N / 8 {
-        out[i] = word(seed, i);
+    for (i, slot) in out.iter_mut().enumerate().take(N / 8) {
+        *slot = word(seed, i);
     }
     out
 }
@@ -181,7 +181,7 @@ fn fill_prf<const N: usize>(
 
 /// Single WOTS+ keygen: batch `WIDTH` chains at a time, using `permute_active` on the
 /// final partial batch (exact 3-way batch on Apple Silicon for `len = 35, 51, 67`).
-pub(super) fn keygen<const N: usize>(sk: &[u8; N], seed: &[u8; N], addr: Adrs) -> [u8; N] {
+pub(crate) fn keygen<const N: usize>(sk: &[u8; N], seed: &[u8; N], addr: Adrs) -> [u8; N] {
     let len = 2 * N + LEN2;
     let sw = seed_words(seed);
     let skw = seed_words(sk);
@@ -241,7 +241,7 @@ fn sort_descending(steps: &[u32]) -> ([usize; LEN_MAX], usize) {
 
 /// Dynamic lane-refill WOTS+ signing: computes all `WOTS_PRF` secrets in batches of `WIDTH`,
 /// then runs chains with immediate lane refill as each chain completes.
-pub(super) fn sign<const N: usize>(
+pub(crate) fn sign<const N: usize>(
     sk: &[u8; N],
     seed: &[u8; N],
     addr: Adrs,
@@ -340,8 +340,8 @@ pub(super) fn sign<const N: usize>(
                         lane_id[lane] = lane_id[active];
                         lane_step[lane] = lane_step[active];
                         lane_end[lane] = lane_end[active];
-                        for j in 0..n {
-                            state[j][lane] = state[j][active];
+                        for row in state.iter_mut().take(n) {
+                            row[lane] = row[active];
                         }
                     }
                 }
@@ -357,7 +357,7 @@ pub(super) fn sign<const N: usize>(
 }
 
 /// Dynamic lane-refill WOTS+ public key recovery (used in verification and hypertree signing).
-pub(super) fn recover<const N: usize>(
+pub(crate) fn recover<const N: usize>(
     sig: &[u8],
     seed: &[u8; N],
     addr: Adrs,
@@ -392,8 +392,8 @@ pub(super) fn recover<const N: usize>(
         lane_id[lane] = id;
         lane_step[lane] = digits[id];
         let blk = &sig[id * N..(id + 1) * N];
-        for j in 0..n {
-            lane_val[lane][j] = word(blk, j);
+        for (j, slot) in lane_val[lane].iter_mut().enumerate().take(n) {
+            *slot = word(blk, j);
         }
     }
 
@@ -433,8 +433,8 @@ pub(super) fn recover<const N: usize>(
                     lane_id[lane] = nid;
                     lane_step[lane] = digits[nid];
                     let blk = &sig[nid * N..(nid + 1) * N];
-                    for j in 0..n {
-                        lane_val[lane][j] = word(blk, j);
+                    for (j, slot) in lane_val[lane].iter_mut().enumerate().take(n) {
+                        *slot = word(blk, j);
                     }
                     lane += 1;
                 } else {
@@ -442,8 +442,8 @@ pub(super) fn recover<const N: usize>(
                     if lane < active {
                         lane_id[lane] = lane_id[active];
                         lane_step[lane] = lane_step[active];
-                        for j in 0..n {
-                            state[j][lane] = state[j][active];
+                        for row in state.iter_mut().take(n) {
+                            row[lane] = row[active];
                         }
                     }
                 }
@@ -513,9 +513,9 @@ fn wots_leaves_batch<const N: usize>(
             refill_short_inplace::<N>(&mut state, &sw, w0, w1, &w2_hash, &w3);
             parallel::permute(&mut state);
         }
-        for j in 0..n {
+        for row in state.iter().take(n) {
             for lane in 0..WIDTH {
-                pk[pos][lane] ^= state[j][lane];
+                pk[pos][lane] ^= row[lane];
             }
             pos += 1;
             if pos == 17 {
@@ -557,8 +557,8 @@ fn wots_leaves_small<const N: usize, const K: usize>(
     }
     pk[n] = [w0; WIDTH];
     pk[n + 1] = [w1; WIDTH];
-    for k in 0..K {
-        pk[n + 2][k] = u64::from(WOTS_PK.swap_bytes())
+    for (k, slot) in pk[n + 2].iter_mut().enumerate().take(K) {
+        *slot = u64::from(WOTS_PK.swap_bytes())
             | (u64::from((first_key + k as u32).swap_bytes()) << 32);
     }
     let mut pos = offset;
@@ -591,9 +591,9 @@ fn wots_leaves_small<const N: usize, const K: usize>(
             parallel::permute_active(&mut state, active);
         }
         for group in (0..active).step_by(K) {
-            for j in 0..n {
+            for row in state.iter().take(n) {
                 for k in 0..K {
-                    pk[pos][k] ^= state[j][group + k];
+                    pk[pos][k] ^= row[group + k];
                 }
                 pos += 1;
                 if pos == 17 {
@@ -615,7 +615,7 @@ fn wots_leaves_small<const N: usize, const K: usize>(
 /// Batched XMSS subtree root at `(tree_index, height)` for `height >= 1`.
 /// For `WIDTH == 8` and `height >= 3`, generates 8 full WOTS keys in lockstep and
 /// batches all internal Merkle parent hashes 8-way with zero heap allocation.
-pub(super) fn xmss_subtree<const N: usize>(
+pub(crate) fn xmss_subtree<const N: usize>(
     sk: &[u8; N],
     seed: &[u8; N],
     tree_index: u32,
@@ -653,8 +653,8 @@ pub(super) fn xmss_subtree<const N: usize>(
     let mut buf = [[[0u8; N]; 16]; 17];
     let mut len = [0usize; 17];
     let mut next_idx = [0u32; 17];
-    for h in 0..=z {
-        next_idx[h] = tree_index << (z - h);
+    for (h, slot) in next_idx.iter_mut().enumerate().take(z + 1) {
+        *slot = tree_index << (z - h);
     }
 
     let blocks = 1u32 << (height - 3);
@@ -745,7 +745,7 @@ fn xmss_subtree_fallback<const N: usize>(
 /// Fused XMSS signing for `p.hp >= 3` and `WIDTH == 8`: runs the signing leaf's WOTS+
 /// signature in lockstep with the 7 sibling leaves of its bottom height-3 subtree (making
 /// `wots_sign` effectively free), then computes all higher auth-path nodes via `xmss_subtree`.
-pub(super) fn xmss_sign_batch<const N: usize>(
+pub(crate) fn xmss_sign_batch<const N: usize>(
     p: &Params,
     m: &[u8; N],
     sk: &[u8; N],
@@ -817,9 +817,9 @@ pub(super) fn xmss_sign_batch<const N: usize>(
                     .copy_from_slice(&extract_lane::<N>(&state, 0, sig_lane));
             }
         }
-        for j in 0..n {
+        for row in state.iter().take(n) {
             for lane in 0..WIDTH {
-                pk[pos][lane] ^= state[j][lane];
+                pk[pos][lane] ^= row[lane];
             }
             pos += 1;
             if pos == 17 {

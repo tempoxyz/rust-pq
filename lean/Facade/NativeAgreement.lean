@@ -58,75 +58,75 @@ theorem public_native_agreement {S K V N : Usize} {p : Spec.Params} {slack : Nat
   rw [run_eq e profile _ _ _ _ _ ⟨sizes.1,sizes.2.1,sizes.2.2,rn⟩, ← keys, exactSig]
 
 theorem shake_128s_native_agreement : PublicNativeSession Spec.shake_128s 409 shake_128s_entries
-    sets.shake_128s.keygen sets.shake_128s.sign sets.shake_128s.sign_deterministic sets.shake_128s.verify :=
+    sets.shake_128s.api.keygen sets.shake_128s.api.sign sets.shake_128s.api.sign_deterministic sets.shake_128s.api.verify :=
   public_native_agreement shake_128s_session shake_128s_entries
     (by left; decide) (by decide) (by decide)
 
 theorem shake_128f_native_agreement : PublicNativeSession Spec.shake_128f 409 shake_128f_entries
-    sets.shake_128f.keygen sets.shake_128f.sign sets.shake_128f.sign_deterministic sets.shake_128f.verify :=
+    sets.shake_128f.api.keygen sets.shake_128f.api.sign sets.shake_128f.api.sign_deterministic sets.shake_128f.api.verify :=
   public_native_agreement shake_128f_session shake_128f_entries
     (by left; decide) (by decide) (by decide)
 
 theorem shake_192s_native_agreement : PublicNativeSession Spec.shake_192s 561 shake_192s_entries
-    sets.shake_192s.keygen sets.shake_192s.sign sets.shake_192s.sign_deterministic sets.shake_192s.verify :=
+    sets.shake_192s.api.keygen sets.shake_192s.api.sign sets.shake_192s.api.sign_deterministic sets.shake_192s.api.verify :=
   public_native_agreement shake_192s_session shake_192s_entries
     (by left; decide) (by decide) (by decide)
 
 theorem shake_192f_native_agreement : PublicNativeSession Spec.shake_192f 561 shake_192f_entries
-    sets.shake_192f.keygen sets.shake_192f.sign sets.shake_192f.sign_deterministic sets.shake_192f.verify :=
+    sets.shake_192f.api.keygen sets.shake_192f.api.sign sets.shake_192f.api.sign_deterministic sets.shake_192f.api.verify :=
   public_native_agreement shake_192f_session shake_192f_entries
     (by left; decide) (by decide) (by decide)
 
 theorem shake_256s_native_agreement : PublicNativeSession Spec.shake_256s 561 shake_256s_entries
-    sets.shake_256s.keygen sets.shake_256s.sign sets.shake_256s.sign_deterministic sets.shake_256s.verify :=
+    sets.shake_256s.api.keygen sets.shake_256s.api.sign sets.shake_256s.api.sign_deterministic sets.shake_256s.api.verify :=
   public_native_agreement shake_256s_session shake_256s_entries
     (by left; decide) (by decide) (by decide)
 
 theorem shake_256f_native_agreement : PublicNativeSession Spec.shake_256f 561 shake_256f_entries
-    sets.shake_256f.keygen sets.shake_256f.sign sets.shake_256f.sign_deterministic sets.shake_256f.verify :=
+    sets.shake_256f.api.keygen sets.shake_256f.api.sign sets.shake_256f.api.sign_deterministic sets.shake_256f.api.verify :=
   public_native_agreement shake_256f_session shake_256f_entries
     (by left; decide) (by decide) (by decide)
 
 theorem sha2_128s_native_agreement : PublicNativeSession Spec.sha2_128s 409 sha2_128s_entries
-    sets.sha2_128s.keygen sets.sha2_128s.sign sets.sha2_128s.sign_deterministic sets.sha2_128s.verify :=
+    sets.sha2_128s.api.keygen sets.sha2_128s.api.sign sets.sha2_128s.api.sign_deterministic sets.sha2_128s.api.verify :=
   public_native_agreement sha2_128s_session sha2_128s_entries
     (by right; decide) (by decide) (by decide)
 
 theorem sha2_128f_native_agreement : PublicNativeSession Spec.sha2_128f 409 sha2_128f_entries
-    sets.sha2_128f.keygen sets.sha2_128f.sign sets.sha2_128f.sign_deterministic sets.sha2_128f.verify :=
+    sets.sha2_128f.api.keygen sets.sha2_128f.api.sign sets.sha2_128f.api.sign_deterministic sets.sha2_128f.api.verify :=
   public_native_agreement sha2_128f_session sha2_128f_entries
     (by right; decide) (by decide) (by decide)
 
 theorem sha2_192s_native_agreement : PublicNativeSession Spec.sha2_192s 561 sha2_192s_entries
-    sets.sha2_192s.keygen sets.sha2_192s.sign sets.sha2_192s.sign_deterministic sets.sha2_192s.verify :=
+    sets.sha2_192s.api.keygen sets.sha2_192s.api.sign sets.sha2_192s.api.sign_deterministic sets.sha2_192s.api.verify :=
   public_native_agreement sha2_192s_session sha2_192s_entries
     (by right; decide) (by decide) (by decide)
 
 theorem sha2_192f_native_agreement : PublicNativeSession Spec.sha2_192f 561 sha2_192f_entries
-    sets.sha2_192f.keygen sets.sha2_192f.sign sets.sha2_192f.sign_deterministic sets.sha2_192f.verify :=
+    sets.sha2_192f.api.keygen sets.sha2_192f.api.sign sets.sha2_192f.api.sign_deterministic sets.sha2_192f.api.verify :=
   public_native_agreement sha2_192f_session sha2_192f_entries
     (by right; decide) (by decide) (by decide)
 
 theorem sha2_256s_native_agreement : PublicNativeSession Spec.sha2_256s 561 sha2_256s_entries
-    sets.sha2_256s.keygen sets.sha2_256s.sign sets.sha2_256s.sign_deterministic sets.sha2_256s.verify :=
+    sets.sha2_256s.api.keygen sets.sha2_256s.api.sign sets.sha2_256s.api.sign_deterministic sets.sha2_256s.api.verify :=
   public_native_agreement sha2_256s_session sha2_256s_entries
     (by right; decide) (by decide) (by decide)
 
 theorem sha2_256f_native_agreement : PublicNativeSession Spec.sha2_256f 561 sha2_256f_entries
-    sets.sha2_256f.keygen sets.sha2_256f.sign sets.sha2_256f.sign_deterministic sets.sha2_256f.verify :=
+    sets.sha2_256f.api.keygen sets.sha2_256f.api.sign sets.sha2_256f.api.sign_deterministic sets.sha2_256f.api.verify :=
   public_native_agreement sha2_256f_session sha2_256f_entries
     (by right; decide) (by decide) (by decide)
 
 /-- The caller can supply any signature, including one with a wrong length.
     On a valid context the extracted verifier and measured internal verifier
     return the same Boolean for the framed message and supplied public key. -/
-theorem submitted_signature_agreement (family : Spec.HashFamily) {N : Usize} (p : params.Params)
+theorem submitted_signature_agreement (family : Spec.HashFamily) {N : Usize} {vsp : params.ValidSecurityParam (params.SecurityParam N)} (p : params.Params)
     (hp : PN p N) (entry : VerificationEntry (view family p)) (m sig ctx pk : Slice U8)
     (keySize : pk.length = 2*N.val) (room : Room m.length (msgSlack N.val + 257))
     (valid : ctx.length ≤ 255) (fits : (bytes sig.val).length < 2^64) :
-    ∃ v, verify family N p m sig ctx pk = ok v ∧
+    ∃ v, verify family vsp p m sig ctx pk = ok v ∧
       arbitraryVerdict entry (Spec.withContext (bytes m.val) (bytes ctx.val)) (bytes sig.val) (bytes pk.val) = some v := by
-  obtain ⟨v, run, value⟩ := spec_imp_exists (api_verify_spec family p hp m sig ctx pk keySize room)
+  obtain ⟨v, run, value⟩ := spec_imp_exists (api_verify_spec family (vsp := vsp) p hp m sig ctx pk keySize room)
   have width : (view family p).n = N.val := hp.n
   have k : (bytes pk.val).length = 2*(view family p).n := by simpa [width] using keySize
   have vctx : (bytes ctx.val).length ≤ 255 := by simpa using valid

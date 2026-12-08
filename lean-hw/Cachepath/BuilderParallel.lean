@@ -197,16 +197,16 @@ local instance (N : Usize) : Builders N :=
 /-- Repeated public cached calls in a parallel-feature build, conditional on
 the worker leaf fill and any selected SHAKE accelerator operations. -/
 theorem parallel_build_and_sign_many {N : Usize} [Closed.DispatchCorrect backend N]
-    (p : CacheopsRust.params.Params) (hp : PN (toSlhParams p) N) (family : CacheopsRust.cache.HashFamily)
+    (p : CacheopsRust.params.Params) (hp : PN (toSlhParams p) N) (family : CacheopsRust.family.HashFamily)
     (workers : slhdsa.cache.builder.workers.Correct pool N)
     (shakeKernels : family = .Shake → slhdsa.cache.builder.nativeShake.Correct trees N)
     (capacity : Usize) (sk : Slice U8) (hs : sk.length = 4*N.val)
     (key : Spec.KeyOk (familyParams p family) (bytes sk.val)) (qs : List (Request N))
     (room : ∀ q ∈ qs, family = .Sha2 → Room q.message.length (msgSlack N.val+257)) :
-    (do let c ← CacheopsRust.cache.constructor.newCache N slhdsa.cache.builder.workers.sha2Tree
-          slhdsa.cache.builder.workers.shakeTree family p sk
-        let c' ← CacheopsRust.cache.TopTreeCache.with_layer_d2_capacity c capacity
-        runRequests p sk c' qs) ⦃ out =>
+    (do let c ← configuredCache (N:=N) p family capacity sk
+        match c with
+        | some c' => do let out ← runRequests p sk c' qs; ok (some out)
+        | none => ok none) ⦃ r => ∃ out, r = some out ∧
       out.1.map (fun v => v.map fun sig => bytes sig.val) = qs.map (requestSpec (familyParams p family) sk) ∧
       out.2.family = family ∧ out.2.layer_d2_capacity = capacity ∧
       slhdsa.cache.endtoend.CacheValid out.2 (familyParams p family) (Spec.block (familyParams p family) (bytes sk.val) 0)

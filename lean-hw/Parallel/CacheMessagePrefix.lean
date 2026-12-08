@@ -23,7 +23,7 @@ def MessageFields.signature (p : params.Params) (f : MessageFields N) : Spec.Byt
   let root := Spec.forsPkFromSig P fors (bytes f.md.val) pk a
   bytes f.r.val ++ fors ++ Spec.htSign P root (bytes f.sk.val) pk f.tree.val f.leaf.val
 
-def digestFields (family : cache.HashFamily) (p : params.Params) (sk pk r : Array U8 N) (digest : Slice U8) :
+def digestFields (family : family.HashFamily) (p : params.Params) (sk pk r : Array U8 N) (digest : Slice U8) :
     Result (MessageFields N) := do
   match family with
   | .Sha2 =>
@@ -33,7 +33,7 @@ def digestFields (family : cache.HashFamily) (p : params.Params) (sk pk r : Arra
     let i ← shakePrepare p pk digest
     ok ⟨sk,r,.shake i.seed,i.address,i.tree,i.leaf,i.md⟩
 
-private theorem digest_fields (family : cache.HashFamily) (p : params.Params) (pn : PN (toSlhParams p) N)
+private theorem digest_fields (family : family.HashFamily) (p : params.Params) (pn : PN (toSlhParams p) N)
     (sk pk r : Array U8 N) (digest : Slice U8) (len : digest.length=p.m.val) :
     digestFields family p sk pk r digest ⦃ fields =>
       fields.signature p=signatureBody (Public.familyParams p family) sk pk r digest ⦄ := by
@@ -47,7 +47,7 @@ private theorem digest_fields (family : cache.HashFamily) (p : params.Params) (p
     step with shake_prepare_fips p pn pk digest len as ⟨i,geo,pub⟩
     exact (prepared_signature_body p (.shake i.seed) pk sk r pub digest i geo)
 
-def messagePrefix (family : cache.HashFamily) (p : params.Params) (msg ctx key : Slice U8)
+def messagePrefix (family : family.HashFamily) (p : params.Params) (msg ctx key : Slice U8)
     (rnd : Array U8 N) : Result (Option (MessageFields N)) :=
   if ctx.len > 255#usize then ok none else do
     let sk ← slhdsa.util.block N key 0#usize
@@ -60,7 +60,7 @@ def messagePrefix (family : cache.HashFamily) (p : params.Params) (msg ctx key :
 
 /-- The prefix either declines the context before signing or supplies the
     exact operands whose signature is FIPS 205 Algorithm 22 for this call. -/
-theorem message_prefix (family : cache.HashFamily) (p : params.Params) (pn : PN (toSlhParams p) N)
+theorem message_prefix (family : family.HashFamily) (p : params.Params) (pn : PN (toSlhParams p) N)
     (msg ctx key : Slice U8) (rnd : Array U8 N) (size : key.length=4*N.val)
     (room : family=.Sha2 → Room msg.length (msgSlack N.val+257)) :
     messagePrefix family p msg ctx key rnd ⦃ result => result.map (MessageFields.signature p) =
@@ -92,14 +92,14 @@ theorem message_prefix (family : cache.HashFamily) (p : params.Params) (pn : PN 
 
 /-- The returned bytes verify the message-level postcondition for every
     public call whose executed prefix supplied these exact operands. -/
-def MessageFields.PublicResult (f : MessageFields N) (family : cache.HashFamily) (p : params.Params)
+def MessageFields.PublicResult (f : MessageFields N) (family : family.HashFamily) (p : params.Params)
     (out : Spec.Bytes) : Prop :=
   ∀ (msg ctx key : Slice U8) (rnd : Array U8 N), key.length=4*N.val →
     (family=.Sha2 → Room msg.length (msgSlack N.val+257)) →
     messagePrefix family p msg ctx key rnd=ok (some f) →
     some out=Spec.slhSign (Public.familyParams p family) (bytes msg.val) (bytes ctx.val) (bytes key.val) (bytes rnd.val)
 
-theorem MessageFields.public_result (f : MessageFields N) (family : cache.HashFamily)
+theorem MessageFields.public_result (f : MessageFields N) (family : family.HashFamily)
     (p : params.Params) (pn : PN (toSlhParams p) N) (out : Spec.Bytes) (signature : out=f.signature p) :
     f.PublicResult family p out := by
   intro msg ctx key rnd size room ready

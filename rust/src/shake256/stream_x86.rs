@@ -51,7 +51,7 @@ fn rho<const DIAG: bool, const I: usize>(x: V, d: V) -> V {
         }
     });
     _mm512_rolv_epi64(_mm512_xor_si512(x, d), unsafe {
-        core::mem::transmute(rotations)
+        core::mem::transmute::<[u64; 8], __m512i>(rotations)
     })
 }
 
@@ -124,11 +124,11 @@ unsafe fn absorb(s: &mut [u64; 25], blocks: &[u8]) {
     let mut a: Grid = core::array::from_fn(|y| unsafe {
         _mm512_maskz_loadu_epi64(31, s.as_ptr().add(5 * y).cast())
     });
-    for block in blocks.chunks_exact(RATE) {
+    for block in blocks.as_chunks::<RATE>().0 {
         unsafe {
-            for y in 0..3 {
-                a[y] = _mm512_xor_si512(
-                    a[y],
+            for (y, row) in a.iter_mut().enumerate().take(3) {
+                *row = _mm512_xor_si512(
+                    *row,
                     _mm512_maskz_loadu_epi64(31, block.as_ptr().add(40 * y).cast()),
                 );
             }
@@ -141,12 +141,12 @@ unsafe fn absorb(s: &mut [u64; 25], blocks: &[u8]) {
             a = odd(even(a, RC[r]), RC[r + 1]);
         }
     }
-    for y in 0..5 {
-        unsafe { write_row(s, y, a[y]) }
+    for (y, &row) in a.iter().enumerate() {
+        unsafe { write_row(s, y, row) }
     }
 }
 
-pub(super) fn blocks(state: &mut [u64; 25], blocks: &[u8]) {
-    assert!(crate::sha256::x86::avx512_available() && blocks.len() % RATE == 0);
+pub(crate) fn blocks(state: &mut [u64; 25], blocks: &[u8]) {
+    assert!(crate::sha256::x86::avx512_available() && blocks.len().is_multiple_of(RATE));
     unsafe { absorb(state, blocks) }
 }

@@ -1,6 +1,6 @@
 //! Batch consecutive WOTS keys across leaf boundaries to fill all 16 SHA-256 lanes.
 use super::*;
-pub(super) fn batch_root<const N: usize>(
+pub(crate) fn batch_root<const N: usize>(
     sk_seed: &[u8; N],
     index: u32,
     height: u32,

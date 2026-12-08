@@ -10,6 +10,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 facade = runpy.run_path(str(HERE / "check-platform-facade.py"))
+pins = runpy.run_path(str(HERE / "pins.py"))
 ROOT = facade["ROOT"]
 LEAN = facade["LEAN"]
 CHARON = ROOT / ".tools/aeneas/charon/bin/charon"
@@ -47,8 +48,6 @@ OPAQUES = (
 )
 
 EXPECTED_EXTERNALS = {
-    "alloc.vec.Vec.truncate",
-    "alloc.vec.Vec.as_slice",
     "cache.append_auth_path",
     "cache.tree_root",
     "cache.lookup_cached_index",
@@ -295,11 +294,12 @@ def slice_block(source, header):
 
 def run_symbolic_lifecycle_replay():
     cache_rs = (ROOT / "rust/src/cache.rs").read_text()
+    family_rs = (ROOT / "rust/src/family.rs").read_text()
     items = [
-        slice_block(cache_rs, "#[derive(Clone, Copy, Debug, PartialEq, Eq)]\npub enum HashFamily {"),
+        slice_block(family_rs, "#[derive(Clone, Copy, Debug, PartialEq, Eq)]\npub enum HashFamily {"),
         slice_block(cache_rs, "#[derive(Clone, Debug, PartialEq, Eq)]\nstruct LayerD2Entry<const N: usize> {"),
         slice_block(cache_rs, "fn find_cached_index<const N: usize>"),
-        slice_block(cache_rs, "#[derive(Clone, Debug, PartialEq, Eq)]\npub struct TopTreeCache<const N: usize> {"),
+        slice_block(cache_rs, "#[derive(Clone, PartialEq, Eq)]\npub struct TopTreeCache<const N: usize> {"),
         slice_block(cache_rs, "fn tree_node_count(hp: u32) -> usize {"),
         slice_block(cache_rs, "fn tree_root<const N: usize>"),
         slice_block(cache_rs, "fn digest_tree(p: &Params, digest: &[u8]) -> u64 {"),
@@ -319,6 +319,8 @@ def run_symbolic_lifecycle_replay():
             [
                 "rustc",
                 "--edition=2021",
+                "--cfg",
+                'feature="hazmat"',
                 "-Awarnings",
                 "-O",
                 "-C",
@@ -359,8 +361,7 @@ def main():
             if names != {"Types.lean", "Funs.lean", "FunsExternal_Template.lean", "TypesExternal_Template.lean"}:
                 raise ValueError(f"unexpected Cacheops files on {target}: {names}")
             for file in ("Types.lean", "Funs.lean"):
-                if (fresh / file).read_bytes() != (LEAN / "Cacheops" / file).read_bytes():
-                    raise ValueError(f"Cacheops translation changed for {target}: {file}")
+                pins["pin"]((fresh / file).read_bytes(), LEAN / "Cacheops" / file, f"Cacheops on {target}")
             types = set(re.findall(r"(?m)^axiom\s+([^\s:]+)\b",
                                    (fresh / "TypesExternal_Template.lean").read_text()))
             if types != {"shake256.Sponge"}:

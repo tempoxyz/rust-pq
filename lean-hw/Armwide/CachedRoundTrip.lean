@@ -14,17 +14,20 @@ theorem seeded_roundtrip {N : Usize} (p : CacheopsRust.params.Params) (hp : PN (
     (ss : seeds.length=3*N.val) (ks : sk.length=4*N.val) (ps : pk.length=2*N.val)
     (short : ctx.length≤255) (room : Room m.length (msgSlack N.val+257)) :
     (do let (c,secret,pub) ← keygen N (builders N workers).sha2 (builders N workers).shake .Sha2 p seeds sk pk
-        let c ← if eager then @CacheopsRust.Public.cache.TopTreeCache.precompute_layer_d2 N (builders N workers) c p secret else ok c
-        let sig ← @ArmCachedApi.CacheopsRust.Public.cache.sign_cached cpu features Closed.scalar N p m ctx secret rnd c
-        match sig with
+        match c with
         | none => ok false
-        | some sig => ArmSdk.AppleContext.slhdsa.SegmentedApi.Program.slh.slh_verify N (toSlhParams p) m sig.deref ctx pub) = ok true := by
+        | some c => do
+            let c ← if eager then @CacheopsRust.Public.cache.TopTreeCache.precompute_layer_d2 N (builders N workers) c p secret else ok c
+            let sig ← @ArmCachedApi.CacheopsRust.Public.cache.sign_cached cpu features Closed.scalar N p m ctx secret rnd c
+            match sig with
+            | none => ok false
+            | some sig => ArmSdk.AppleContext.slhdsa.SegmentedApi.Program.slh.slh_verify N (toSlhParams p) m sig.deref ctx pub) = ok true := by
   let P := paramsS (toSlhParams p)
   have kernel : CacheopsRust.cache.constructor.TreeKernel (builders N workers).sha2 P := by
     cases workers with
     | none => exact Armwide.XmssLeaves.Generate.tree_kernel _ hp
     | some t => exact Armwide.XmssLeaves.Generate.parallel_tree_kernel _ hp t
-  obtain ⟨⟨c,secret,pub⟩,gen,g⟩ := spec_imp_exists (keygen_spec (builders N workers).sha2 (builders N workers).shake
+  obtain ⟨⟨_,secret,pub⟩,gen,c,rfl,g⟩ := spec_imp_exists (keygen_spec (builders N workers).sha2 (builders N workers).shake
     .Sha2 p P hp.n_eq.symm hp.n rfl rfl hp.valid (fun _ => kernel) (by intro h; cases h) seeds sk pk ss ks ps)
   have prepare : (if eager then @CacheopsRust.Public.cache.TopTreeCache.precompute_layer_d2 N (builders N workers) c p secret else ok c)
       ⦃ c' => c'.family = .Sha2 ∧ CacheValid c' P (Spec.block P (bytes secret.val) 0) (Spec.block P (bytes secret.val) 2) ⦄ := by

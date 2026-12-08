@@ -12,7 +12,7 @@ def AtStep (N off : Usize) (starts : Slice U32) (iv : EightRegs) (lengths : Arra
 theorem batch_steps_spec (N off : Usize) (starts : Slice U32) (iv : EightRegs) (lengths : Array U32 8#usize)
     (stop : U32) (batch : Batch) (hn : N.val ≤ 32) (hs : off.val+8 ≤ starts.length)
     (safe : ∀ j < 8, starts.val[off.val+j]!.val + lengths.val[j]!.val ≤ U32.max) :
-    chains_loop0_loop1 N ⟨0#u32,stop⟩ starts iv batch off lengths ⦃ r =>
+    chains_loop0_loop1 N ⟨0#u32,stop⟩ starts iv off batch lengths ⦃ r =>
       AtStep N off starts iv lengths batch r stop.val ⦄ := by
   unfold chains_loop0_loop1
   apply loop.spec_decr_nat (measure := fun p : core.ops.range.Range U32 × Batch => stop.val-p.1.start.val)

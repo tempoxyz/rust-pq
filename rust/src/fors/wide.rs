@@ -1,7 +1,7 @@
 //! Compute the leaves and reduce one FORS subtree in place.
 use super::*;
 
-pub(super) fn subtree<const N: usize>(
+pub(crate) fn subtree<const N: usize>(
     sk_seed: &[u8; N],
     index: u32,
     height: u32,

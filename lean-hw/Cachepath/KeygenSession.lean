@@ -6,7 +6,7 @@ open CacheopsRust.cache.generatedKeys
 set_option linter.concreteInstances false
 
 theorem familyParams_valid {N : Usize} (p : CacheopsRust.params.Params) (hp : PN (toSlhParams p) N)
-    (family : CacheopsRust.cache.HashFamily) : (familyParams p family).Valid := by
+    (family : CacheopsRust.family.HashFamily) : (familyParams p family).Valid := by
   have hv := hp.valid
   cases family
   · exact hv
@@ -15,28 +15,34 @@ theorem familyParams_valid {N : Usize} (p : CacheopsRust.params.Params) (hp : PN
 private def generatedSessionCore {N : Usize} [b : Builders N]
     (run : Slice U8 → CacheopsRust.cache.TopTreeCache N → List (Request N) →
       Result (List (Option (alloc.vec.Vec U8)) × CacheopsRust.cache.TopTreeCache N))
-    (family : CacheopsRust.cache.HashFamily) (p : CacheopsRust.params.Params)
-    (seeds sk pk : Slice U8) (capacity : Usize) (qs : List (Request N)) : Result (Slice U8 × Slice U8 × List (Option (alloc.vec.Vec U8)) × CacheopsRust.cache.TopTreeCache N) := do
+    (family : CacheopsRust.family.HashFamily) (p : CacheopsRust.params.Params)
+    (seeds sk pk : Slice U8) (capacity : Usize) (qs : List (Request N)) :
+    Result (Option (Slice U8 × Slice U8 × List (Option (alloc.vec.Vec U8)) × CacheopsRust.cache.TopTreeCache N)) := do
   let (c,secret,pub) ← keygen N b.sha2 b.shake family p seeds sk pk
-  let next ← CacheopsRust.cache.TopTreeCache.with_layer_d2_capacity c capacity
-  let (sigs,last) ← run secret next qs
-  ok (secret,pub,sigs,last)
+  match c with
+  | none => ok none
+  | some c => do
+    let next ← CacheopsRust.cache.TopTreeCache.with_layer_d2_capacity c capacity
+    let (sigs,last) ← run secret next qs
+    ok (some (secret,pub,sigs,last))
 
 /-- Outputs include both generated key buffers and every signature returned to the caller. -/
 def generatedSession {N : Usize} [Closed.Backend] [Builders N]
-    (family : CacheopsRust.cache.HashFamily) (p : CacheopsRust.params.Params)
+    (family : CacheopsRust.family.HashFamily) (p : CacheopsRust.params.Params)
     (seeds sk pk : Slice U8) (capacity : Usize) (qs : List (Request N)) :=
   generatedSessionCore (runRequests p) family p seeds sk pk capacity qs
 
 def generatedSessionWith {N : Usize} [Builders N] (sign : DigestSigner N)
-    (family : CacheopsRust.cache.HashFamily) (p : CacheopsRust.params.Params)
+    (family : CacheopsRust.family.HashFamily) (p : CacheopsRust.params.Params)
     (seeds sk pk : Slice U8) (capacity : Usize) (qs : List (Request N)) :=
   generatedSessionCore (runRequestsWith sign p) family p seeds sk pk capacity qs
 
-def generatedSessionPost {N : Usize} (P : Spec.Params) (family : CacheopsRust.cache.HashFamily)
+def generatedSessionPost {N : Usize} (P : Spec.Params) (family : CacheopsRust.family.HashFamily)
     (seeds : Slice U8) (capacity : Usize) (qs : List (Request N))
-    (out : Slice U8 × Slice U8 × List (Option (alloc.vec.Vec U8)) × CacheopsRust.cache.TopTreeCache N) :=
-  let (sk,pk,sigs,last) := out
+    (out : Option (Slice U8 × Slice U8 × List (Option (alloc.vec.Vec U8)) × CacheopsRust.cache.TopTreeCache N)) :=
+  match out with
+  | none => False
+  | some (sk,pk,sigs,last) =>
   (bytes sk.val,bytes pk.val) = specKeys P seeds ∧
   sigs.map (fun (v : Option (alloc.vec.Vec U8)) => v.map fun (sig : alloc.vec.Vec U8) => bytes sig.val) = qs.map (fun (q : Request N) =>
     let secret := (specKeys P seeds).1
@@ -47,7 +53,7 @@ def generatedSessionPost {N : Usize} (P : Spec.Params) (family : CacheopsRust.ca
 
 set_option maxHeartbeats 2000000 in
 private theorem generatedSessionCore_spec {N : Usize} [b : Builders N]
-    (p : CacheopsRust.params.Params) (hp : PN (toSlhParams p) N) (family : CacheopsRust.cache.HashFamily)
+    (p : CacheopsRust.params.Params) (hp : PN (toSlhParams p) N) (family : CacheopsRust.family.HashFamily)
     (sha2 : family = .Sha2 → CacheopsRust.cache.constructor.TreeKernel b.sha2 (familyParams p family))
     (shake : family = .Shake → CacheopsRust.cache.constructor.TreeKernel b.shake (familyParams p family))
     (seeds sk pk : Slice U8) (ss : seeds.length = 3*N.val) (ks : sk.length = 4*N.val)
@@ -76,7 +82,7 @@ private theorem generatedSessionCore_spec {N : Usize} [b : Builders N]
     cases h : family with
     | Sha2 => simpa only [h,eq] using sha2 h p.hp layer idx s k ht
     | Shake => simpa only [h,eq] using shake h p.hp layer idx s k ht
-  obtain ⟨⟨c,secret,pub⟩,gen,g⟩ := spec_imp_exists (keygen_spec b.sha2 b.shake family p _
+  obtain ⟨⟨_,secret,pub⟩,gen,c,rfl,g⟩ := spec_imp_exists (keygen_spec b.sha2 b.shake family p _
     hp.n_eq.symm hn hd ht pv sha2 shake seeds sk pk ss ks ps)
   obtain ⟨next,configure,va,cap,_⟩ := spec_imp_exists (with_capacity_preserves_valid g.valid capacity)
   have hf : next.family = family := by
@@ -92,7 +98,7 @@ private theorem generatedSessionCore_spec {N : Usize} [b : Builders N]
   · exact lastValid
 
 theorem keygen_then_sign_many {N : Usize} [backend : Closed.Backend] [Closed.DispatchCorrect backend N] [b : Builders N]
-    (p : CacheopsRust.params.Params) (hp : PN (toSlhParams p) N) (family : CacheopsRust.cache.HashFamily)
+    (p : CacheopsRust.params.Params) (hp : PN (toSlhParams p) N) (family : CacheopsRust.family.HashFamily)
     (sha2 : family = .Sha2 → CacheopsRust.cache.constructor.TreeKernel b.sha2 (familyParams p family))
     (shake : family = .Shake → CacheopsRust.cache.constructor.TreeKernel b.shake (familyParams p family))
     (seeds sk pk : Slice U8) (ss : seeds.length = 3*N.val) (ks : sk.length = 4*N.val)
@@ -104,7 +110,7 @@ theorem keygen_then_sign_many {N : Usize} [backend : Closed.Backend] [Closed.Dis
 
 theorem keygen_then_sign_many_with {N : Usize} [b : Builders N]
     (sign : DigestSigner N) (correct : DigestSignerCorrect sign)
-    (p : CacheopsRust.params.Params) (hp : PN (toSlhParams p) N) (family : CacheopsRust.cache.HashFamily)
+    (p : CacheopsRust.params.Params) (hp : PN (toSlhParams p) N) (family : CacheopsRust.family.HashFamily)
     (sha2 : family = .Sha2 → CacheopsRust.cache.constructor.TreeKernel b.sha2 (familyParams p family))
     (shake : family = .Shake → CacheopsRust.cache.constructor.TreeKernel b.shake (familyParams p family))
     (seeds sk pk : Slice U8) (ss : seeds.length = 3*N.val) (ks : sk.length = 4*N.val)
@@ -117,7 +123,7 @@ theorem keygen_then_sign_many_with {N : Usize} [b : Builders N]
 
 /-- On the portable scalar backend no tree, feature-dispatch, cache-validity, or well-formed-key hypothesis is needed. -/
 theorem scalar_keygen_then_sign_many {N : Usize} (p : CacheopsRust.params.Params)
-    (hp : PN (toSlhParams p) N) (family : CacheopsRust.cache.HashFamily)
+    (hp : PN (toSlhParams p) N) (family : CacheopsRust.family.HashFamily)
     (seeds sk pk : Slice U8) (ss : seeds.length = 3*N.val) (ks : sk.length = 4*N.val)
     (ps : pk.length = 2*N.val) (capacity : Usize) (qs : List (Request N))
     (room : ∀ q ∈ qs, family = .Sha2 → Room q.message.length (msgSlack N.val+257)) :

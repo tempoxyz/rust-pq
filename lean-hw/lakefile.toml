@@ -314,3 +314,17 @@ name = "Armwide"
 
 [[lean_lib]]
 name = "ForsDriver"
+
+# Spec-surface lock (trust/): the goal elaborator and the satisfiability witnesses it checks.
+[[lean_lib]]
+name = "TrustGoal"
+srcDir = "../trust"
+roots = ["Trust.SatGoal"]
+
+[[lean_lib]]
+name = "SpecWitness"
+srcDir = "../trust/witnesses"
+
+[[lean_lib]]
+name = "SpecWitnessHw"
+srcDir = "../trust/witnesses"

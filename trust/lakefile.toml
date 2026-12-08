@@ -1,0 +1,11 @@
+name = "trust"
+version = "0.1.0"
+defaultTargets = ["speclock"]
+
+[[lean_lib]]
+name = "Trust"
+
+[[lean_exe]]
+name = "speclock"
+root = "Trust.Main"
+supportInterpreter = true

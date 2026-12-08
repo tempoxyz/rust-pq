@@ -1,0 +1,388 @@
+{
+ "allow_opaque_files": [],
+ "allow_partial_files": [],
+ "allowed_external_imports": [
+  "Init",
+  "Std",
+  "Aeneas",
+  "Mathlib",
+  "Batteries",
+  "Aesop",
+  "Qq",
+  "Plausible"
+ ],
+ "reviewed_exceptions": {
+  "../trust/Trust/SatGoal.lean": {
+   "allow": [
+    "elab",
+    "import Lean"
+   ],
+   "reason": "speclock_goal% term elaborator: builds the satisfiability goal of a named theorem from its kernel type (with over%, listed constants become existentials, Trust.generalizeOver); speclock independently rebuilds the goal and has the kernel check each witness against it",
+   "sha256": "daa0542a08bdfeae4c5241046c70714698a44fb39f3746978d6f03eb13cde57d"
+  },
+  "Ct/Attr.lean": {
+   "allow": [
+    "register_simp_attr",
+    "register_label_attr",
+    "import Lean"
+   ],
+   "reason": "declares the ct_erase simp set and the ct_rel label set; registering an attribute adds no declarations, and every lemma later tagged with them is an ordinary kernel-checked theorem",
+   "sha256": "65f6d07ba9aa173dad88349beab0dcfee0760f09dd5be3374d5aae865b9052e4"
+  },
+  "Ct/Check.lean": {
+   "allow": [
+    "elab"
+   ],
+   "reason": "#ct_check, #ct_expect_reject and #ct_resolves commands: read definitions and throw on a reported constant; add no declarations",
+   "sha256": "ebd2f863b9ed2c71db682dc5dd0b6a85191fbabacd9c9ec63725913e1287b7d0"
+  },
+  "Ct/Do.lean": {
+   "allow": [
+    "partial",
+    "@[term_elab]"
+   ],
+   "reason": "do-notation elaborator for Ct.Leak (adapted from Aeneas Do/Elab.lean): the partial defs are meta-level elaborator helpers that run only at elaboration and are not referenced by any theorem; the term elaborator's output (the slhdsa_leak definitions) is kernel-checked and pinned by the meaning-closure hashes",
+   "sha256": "83698613d53810adbd6784165f8b7c3747680e41704a7c9da11396af67900ecf"
+  },
+  "Ct/Erase.lean": {
+   "allow": [
+    "syntax",
+    "macro_rules",
+    "elab"
+   ],
+   "reason": "ct_erase_tac / ct_erase_rec_tac tactics and the #ct_derive_erasure command, which states and proves erase_eq theorems for the instrumented copies; each is an ordinary theorem checked by the kernel",
+   "sha256": "bcdb1d9c2840cd000910edb8fbcb784247d936d5d911fe5c609cd7e43b45de1c"
+  },
+  "Ct/Heads.lean": {
+   "allow": [
+    "elab",
+    "macro"
+   ],
+   "reason": "heads_facts, heads_disch, heads_range and related tactics; tactic macro or elaborator: builds proof terms only, which the kernel checks",
+   "sha256": "f08af03b2419f193e9fc3b67426aef304fddfde4cd51a8ea049f674146d08f74"
+  },
+  "Ct/ShakeEncoding.lean": {
+   "allow": [
+    "macro"
+   ],
+   "reason": "tactic macro codec_traces; tactic macro or elaborator: builds proof terms only, which the kernel checks",
+   "sha256": "025591f86434502bbe4497fab33c1fc9e7bd6716356a4547d1cf9e2188e01dc0"
+  },
+  "Ct/ShakePermutation.lean": {
+   "allow": [
+    "macro"
+   ],
+   "reason": "tactic macro fixed_lanes; tactic macro or elaborator: builds proof terms only, which the kernel checks",
+   "sha256": "4689505719cfab493252ab1aa20be740b4fd5a49acfa2333506252b9f3092809"
+  },
+  "Ct/ShakeSets.lean": {
+   "allow": [
+    "macro"
+   ],
+   "reason": "tactic macro suite_traces; tactic macro or elaborator: builds proof terms only, which the kernel checks",
+   "sha256": "96ab963814e8184bf6b63129270b5fb47ded19ea05115fef9bcf92eabad647e2"
+  },
+  "Ct/ShakeSponge.lean": {
+   "allow": [
+    "macro"
+   ],
+   "reason": "tactic macro sponge_steps; tactic macro or elaborator: builds proof terms only, which the kernel checks",
+   "sha256": "6689f1e258645ccabbad6ce10bc967061451e12ec93f243a8c712aeb8ac71c5c"
+  },
+  "Ct/Sign.lean": {
+   "allow": [
+    "macro"
+   ],
+   "reason": "tactic macro inv (rw/obtain/subst); tactic macro or elaborator: builds proof terms only, which the kernel checks",
+   "sha256": "746aae73268583f544bc6eb495a3ad4c01cf4a815d44f3cd1be4fa319570ed40"
+  },
+  "Ct/Tactic.lean": {
+   "allow": [
+    "elab",
+    "macro"
+   ],
+   "reason": "ct_facts, ct_side, ct_clean, ct_call, ct_uncurry, ct_step, ct_steps; tactic macro or elaborator: builds proof terms only, which the kernel checks",
+   "sha256": "b62bfe5a69fc707db933731ca8a63c8ead275c01fee7484d3d8ffffdaae08aec"
+  },
+  "Facade/ApplePublicAgreement.lean": {
+   "allow": [
+    "run_cmd"
+   ],
+   "reason": "run_cmd only calls Lean.collectAxioms on listed theorems and throws if one depends on an axiom outside propext/Classical.choice/Quot.sound; reads the environment, adds nothing",
+   "sha256": "8e69cfb67615a2dbeaee284d0990142cfd13e6622381ec03f9c25068a18589dc"
+  },
+  "Facade/Der.lean": {
+   "allow": [
+    "macro"
+   ],
+   "reason": "local tactic macro der_errors (simp with a fixed lemma list); tactic macro or elaborator: builds proof terms only, which the kernel checks",
+   "sha256": "b4142f8742166e8f4b9506be9d5857407cc529cf436bd5eda9738294eb4cf081"
+  },
+  "Facade/EndToEnd.lean": {
+   "allow": [
+    "run_cmd",
+    "import Lean.Util.CollectAxioms"
+   ],
+   "reason": "run_cmd only calls Lean.collectAxioms on listed theorems and throws if one depends on an axiom outside propext/Classical.choice/Quot.sound; reads the environment, adds nothing; the import provides collectAxioms",
+   "sha256": "a6b2f5c995f9b9a73bfc714dfffa866def29bfd14cd019ee76440e9f3a29ba1d"
+  },
+  "Facade/NativeAgreement.lean": {
+   "allow": [
+    "run_cmd"
+   ],
+   "reason": "run_cmd only calls Lean.collectAxioms on listed theorems and throws if one depends on an axiom outside propext/Classical.choice/Quot.sound; reads the environment, adds nothing",
+   "sha256": "3f7abfb18fe441501b99ba60404e522a918f0669e096de4cb36ba7f702c1bbb9"
+  },
+  "Facade/PublicSession.lean": {
+   "allow": [
+    "macro",
+    "run_cmd"
+   ],
+   "reason": "local tactic macro apply_public_entries (tactic macro or elaborator: builds proof terms only, which the kernel checks); run_cmd only calls Lean.collectAxioms on listed theorems and throws if one depends on an axiom outside propext/Classical.choice/Quot.sound; reads the environment, adds nothing",
+   "sha256": "d6ceccd4fcf502bc2ef99bfbe3b73f6f9921147765f122e1c1ff606f94812bef"
+  },
+  "Facade/SetNames.lean": {
+   "allow": [
+    "macro"
+   ],
+   "reason": "local command macro named_set: emits abbrev/instance aliases of the long set names; the aliases are ordinary kernel-checked definitions",
+   "sha256": "0cebb00ba1a330da5a85ce81a78fb119536045e380ce69cd881cb158f4d58099"
+  },
+  "Spec/AppleNativeSession.lean": {
+   "allow": [
+    "run_cmd",
+    "import Lean.Util.CollectAxioms"
+   ],
+   "reason": "run_cmd only calls Lean.collectAxioms on listed theorems and throws if one depends on an axiom outside propext/Classical.choice/Quot.sound; reads the environment, adds nothing; the import provides collectAxioms",
+   "sha256": "6743d8243084a68afef11fa14e194bdbcb84318b5b25314cfd3d4f106402ae30"
+  },
+  "Spec/AppleNativeVerdict.lean": {
+   "allow": [
+    "run_cmd"
+   ],
+   "reason": "run_cmd only calls Lean.collectAxioms on listed theorems and throws if one depends on an axiom outside propext/Classical.choice/Quot.sound; reads the environment, adds nothing",
+   "sha256": "994324d348f065ac383dcc5e2e3430132b31bf3d5427a4cf5243d89f859209c1"
+  },
+  "Spec/ApplePureNativeSession.lean": {
+   "allow": [
+    "run_cmd"
+   ],
+   "reason": "run_cmd only calls Lean.collectAxioms on listed theorems and throws if one depends on an axiom outside propext/Classical.choice/Quot.sound; reads the environment, adds nothing",
+   "sha256": "815c99c170f559d1c8f07a32de8acfc5dac181ed0459fe4c271d3339024993da"
+  },
+  "Spec/AppleSha2NativeSession.lean": {
+   "allow": [
+    "run_cmd"
+   ],
+   "reason": "run_cmd only calls Lean.collectAxioms on listed theorems and throws if one depends on an axiom outside propext/Classical.choice/Quot.sound; reads the environment, adds nothing",
+   "sha256": "9bb7d7426cdb713231678c9c4676bf26825a22a9230281843446ffa37cbc37e3"
+  },
+  "Spec/AppleSha2PublicSession.lean": {
+   "allow": [
+    "run_cmd"
+   ],
+   "reason": "run_cmd only calls Lean.collectAxioms on listed theorems and throws if one depends on an axiom outside propext/Classical.choice/Quot.sound; reads the environment, adds nothing",
+   "sha256": "1d660397539298455f5b0eee9475471248030bde07aaf78410d7086ccb88942d"
+  }
+ },
+ "roots": [
+  "Avx2.Funs",
+  "Avx2.FunsExternal",
+  "Avx2.Load",
+  "Avx2.Proof",
+  "Avx2.Types",
+  "Avx2.TypesExternal",
+  "Ct",
+  "Ct.Arith",
+  "Ct.Attr",
+  "Ct.ChainTop",
+  "Ct.Check",
+  "Ct.CheckTest",
+  "Ct.CheckTestBuild",
+  "Ct.Compress512Top",
+  "Ct.CompressTop",
+  "Ct.Do",
+  "Ct.Encoding",
+  "Ct.Erase",
+  "Ct.Facts",
+  "Ct.FactsMulti",
+  "Ct.Fors",
+  "Ct.Funs",
+  "Ct.Hash",
+  "Ct.Heads",
+  "Ct.Leak",
+  "Ct.Model",
+  "Ct.ModelBuild",
+  "Ct.Rel",
+  "Ct.Sets.Sha2_128f",
+  "Ct.Sets.Sha2_128s",
+  "Ct.Sets.Sha2_192f",
+  "Ct.Sets.Sha2_192s",
+  "Ct.Sets.Sha2_256f",
+  "Ct.Sets.Sha2_256s",
+  "Ct.Sha256",
+  "Ct.Sha256Core",
+  "Ct.Sha512",
+  "Ct.Sha512Core",
+  "Ct.ShakeEncoding",
+  "Ct.ShakeHash",
+  "Ct.ShakePermutation",
+  "Ct.ShakeSets",
+  "Ct.ShakeSigning",
+  "Ct.ShakeSponge",
+  "Ct.ShakeTrees",
+  "Ct.Sign",
+  "Ct.SignFacts",
+  "Ct.Sim",
+  "Ct.Slh",
+  "Ct.Tactic",
+  "Ct.Theorems",
+  "Ct.Wots",
+  "Ct.Xmss",
+  "Facade",
+  "Facade.ApplePublicAgreement",
+  "Facade.Der",
+  "Facade.EndToEnd",
+  "Facade.Funs",
+  "Facade.FunsExternal",
+  "Facade.Keygen",
+  "Facade.Multipart",
+  "Facade.MultipartApi",
+  "Facade.NativeAgreement",
+  "Facade.Parse",
+  "Facade.PublicSession",
+  "Facade.Randomized",
+  "Facade.SetNames",
+  "Facade.Sign",
+  "Facade.Suite",
+  "Facade.Types",
+  "Facade.TypesExternal",
+  "Facade.Verify",
+  "Platform",
+  "Platform.Compress",
+  "Platform.Compress512",
+  "Platform.Funs",
+  "Platform.FunsExternal",
+  "Platform.Rounds",
+  "Platform.Types",
+  "Platform.TypesExternal",
+  "Shani.Digest",
+  "Shani.Funs",
+  "Shani.FunsExternal",
+  "Shani.Lane",
+  "Shani.Pair",
+  "Shani.Rounds",
+  "Shani.Schedule",
+  "Shani.Types",
+  "Shani.TypesExternal",
+  "Slhdsa",
+  "Slhdsa.AdapterTheorems",
+  "Slhdsa.ApiTheorems",
+  "Slhdsa.Compat128",
+  "Slhdsa.EncodingTheorems",
+  "Slhdsa.Funs",
+  "Slhdsa.Proofs.Adapter",
+  "Slhdsa.Proofs.Api",
+  "Slhdsa.Proofs.Basic",
+  "Slhdsa.Proofs.ChainTop",
+  "Slhdsa.Proofs.Compress512Top",
+  "Slhdsa.Proofs.CompressTop",
+  "Slhdsa.Proofs.Encoding",
+  "Slhdsa.Proofs.Fors",
+  "Slhdsa.Proofs.Hash",
+  "Slhdsa.Proofs.HashMsg",
+  "Slhdsa.Proofs.Ht",
+  "Slhdsa.Proofs.Keccak",
+  "Slhdsa.Proofs.Params",
+  "Slhdsa.Proofs.Sets",
+  "Slhdsa.Proofs.Sha256",
+  "Slhdsa.Proofs.Sha256Core",
+  "Slhdsa.Proofs.Sha512",
+  "Slhdsa.Proofs.Sha512Core",
+  "Slhdsa.Proofs.Shake256",
+  "Slhdsa.Proofs.ShakeAdapter",
+  "Slhdsa.Proofs.ShakeAddress",
+  "Slhdsa.Proofs.ShakeApi",
+  "Slhdsa.Proofs.ShakeFors",
+  "Slhdsa.Proofs.ShakeHash",
+  "Slhdsa.Proofs.ShakeHt",
+  "Slhdsa.Proofs.ShakeSlh",
+  "Slhdsa.Proofs.ShakeWots",
+  "Slhdsa.Proofs.ShakeXmss",
+  "Slhdsa.Proofs.Slh",
+  "Slhdsa.Proofs.Util",
+  "Slhdsa.Proofs.Wots",
+  "Slhdsa.Proofs.Xmss",
+  "Slhdsa.Theorems",
+  "Slhdsa.Types",
+  "Spec",
+  "Spec.AppleChainScheduler",
+  "Spec.AppleEndToEnd",
+  "Spec.AppleInternalSignerWitness",
+  "Spec.AppleKeccakWitness",
+  "Spec.AppleKeygenWitness",
+  "Spec.AppleNativeSession",
+  "Spec.AppleNativeVerdict",
+  "Spec.ApplePublicKeygenWitness",
+  "Spec.ApplePublicRejectWitness",
+  "Spec.ApplePureFrameWitness",
+  "Spec.ApplePureNativeSession",
+  "Spec.ApplePureWrapperWitness",
+  "Spec.AppleRateBlocksWitness",
+  "Spec.AppleSegmentedFrameWitness",
+  "Spec.AppleSha2Composition",
+  "Spec.AppleSha2InternalSignerWitness",
+  "Spec.AppleSha2NativeSession",
+  "Spec.AppleSha2PublicSession",
+  "Spec.AppleSha2PublicSignWitness",
+  "Spec.AppleSha2PublicVerifyWitness",
+  "Spec.AppleSha2PureNativeSession",
+  "Spec.AppleSha2VerifyLengthWitness",
+  "Spec.AppleSha2VerifyWitness",
+  "Spec.AppleShakeDigest",
+  "Spec.AppleSignRejectWitness",
+  "Spec.AppleSignatureRoundTrip",
+  "Spec.AppleSignerComposition",
+  "Spec.AppleVerifyBodyWitness",
+  "Spec.AppleVerifyLengthWitness",
+  "Spec.ArmInternalSigner",
+  "Spec.ArmKeygen",
+  "Spec.ArmParallelKeygen",
+  "Spec.ArmPublicKeygen",
+  "Spec.ArmPublicReject",
+  "Spec.ArmPureFrame",
+  "Spec.ArmPureWrapper",
+  "Spec.ArmRateBlocks",
+  "Spec.ArmReferenceCalls",
+  "Spec.ArmRootComparison",
+  "Spec.ArmSegmentedFrame",
+  "Spec.ArmSegmentedKernels",
+  "Spec.ArmSegmentedSigner",
+  "Spec.ArmSha2InternalSigner",
+  "Spec.ArmSha2PublicSign",
+  "Spec.ArmSha2PublicVerify",
+  "Spec.ArmSha2ReferenceCalls",
+  "Spec.ArmSha2Verify",
+  "Spec.ArmSha3Binary",
+  "Spec.ArmSignCoordinates",
+  "Spec.ArmSignReject",
+  "Spec.ArmVerifyBody",
+  "Spec.ArmVerifyLength",
+  "Spec.Compat128",
+  "Spec.Correctness",
+  "Spec.Keys",
+  "Spec.Old128",
+  "Spec.PreHash",
+  "Spec.Sha256",
+  "Spec.Sha512",
+  "Spec.Shake256",
+  "Spec.ShakeWords",
+  "Spec.SlhDsa",
+  "SpecWitness"
+ ],
+ "source_dirs": [
+  ".",
+  "../trust",
+  "../trust/witnesses"
+ ]
+}

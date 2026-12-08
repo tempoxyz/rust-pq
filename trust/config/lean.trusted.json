@@ -1,0 +1,11 @@
+[
+ "At least one replay checker that accepted is correct (the run needs no rejection and two or more independent acceptances), and leanexport writes the environment the build produced.",
+ "The golden spec-surface file was reviewed: its statements and meaning closures say what is intended. The lock only detects change.",
+ "The Spec modules (FIPS 205 functions, SHA-2, SHAKE) in the meaning closure state the standard as intended; known-answer tests measure this, they do not prove it.",
+ "Charon and Aeneas (under .tools) and the Rust toolchain produced the extracted Lean modules (Slhdsa/Funs.lean, Types.lean and the platform crates) from the stated Rust; extraction is checked by tests, not proved.",
+ "The hand-written models of external functions (Avx2/FunsExternal.lean, Avx2/TypesExternal.lean and any other *External.lean) state what the Rust intrinsics and library calls they stand for do.",
+ "Aeneas, Mathlib, Batteries and the other packages in lake-manifest.json are trusted only through the kernel replay; their source text is not preflighted.",
+ "bubblewrap and the Linux kernel isolate elaboration and replay (no network, read-only inputs).",
+ "The trust scripts (speclock.py, preflight.py, replay.py, receipt.py and the speclock executable) whose SHA-256 is recorded here.",
+ "Reviewed preflight exceptions listed in the policy, each pinned to a file SHA-256."
+]

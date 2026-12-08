@@ -1,0 +1,66 @@
+{
+ "axioms": [
+  "Classical.choice",
+  "Quot.sound",
+  "propext"
+ ],
+ "checkers": {
+  "con-leche": {
+   "independent": true,
+   "output_tail": "con-leche: accepted 14353 declarations (--verified)\ncon-leche: 1 inductive blocks modelled in-process: Lean.Syntax (30 generated records, checked by the fold as declarations and not counted as records of the file)\n",
+   "rc": 0,
+   "seconds": 21.0,
+   "status": "accepted"
+  },
+  "con-ron": {
+   "independent": true,
+   "output_tail": "con-ron: accepted 14353 declarations (--verified)\ncon-ron: 1 inductive blocks modelled in-process: Lean.Syntax (30 generated records, checked by the fold as declarations and not counted as records of the file)\n",
+   "rc": 0,
+   "seconds": 25.8,
+   "status": "accepted"
+  },
+  "lean4lean": {
+   "independent": true,
+   "output_tail": "checked 14354 declarations\n",
+   "rc": 0,
+   "seconds": 60.3,
+   "status": "accepted"
+  },
+  "leanchecker": {
+   "independent": false,
+   "output_tail": "",
+   "rc": 0,
+   "seconds": 39.4,
+   "status": "accepted"
+  },
+  "leanchecker-paranoid": {
+   "independent": false,
+   "output_tail": "",
+   "rc": 0,
+   "seconds": 45.5,
+   "status": "accepted"
+  },
+  "nanoda": {
+   "independent": true,
+   "output_tail": "",
+   "rc": 0,
+   "seconds": 7.6,
+   "status": "accepted"
+  }
+ },
+ "export": {
+  "bytes": 155494474,
+  "lines": 2940508,
+  "rc": 0,
+  "seconds": 10.2,
+  "sha256": "4a0bf140513cd3fcdc63adf1514a54798fb11c5cfa3b8a79588efbf2fc207e4c",
+  "stderr": ""
+ },
+ "golden": "../trust/golden/lean.json",
+ "golden_sha256": "e3a749f7dbfde14bde3632c676431247647d5947a1986f8ee6e89eee770803b7",
+ "independent_accepts": 4,
+ "nonstandard_axioms": [],
+ "ok": true,
+ "roots": 367,
+ "schema": "kernel-replay/1"
+}

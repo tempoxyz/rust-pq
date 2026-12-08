@@ -1,0 +1,8 @@
+{
+ "rc": 0,
+ "problems": 0,
+ "golden_sha256": "e3a749f7dbfde14bde3632c676431247647d5947a1986f8ee6e89eee770803b7",
+ "messages": [
+  "speclock: 367 theorems, 0 drift problem(s), 0 note(s)"
+ ]
+}

@@ -1,0 +1,2313 @@
+{
+ "exceptions_used": {
+  "../trust/Trust/SatGoal.lean": [
+   {
+    "detail": "elab: local elaborator",
+    "line": 71,
+    "rule": "construct"
+   },
+   {
+    "detail": "import Lean",
+    "line": 11,
+    "rule": "import"
+   }
+  ],
+  "Ct/Attr.lean": [
+   {
+    "detail": "register_simp_attr: registers an attribute at load time",
+    "line": 6,
+    "rule": "construct"
+   },
+   {
+    "detail": "register_label_attr: registers an attribute at load time",
+    "line": 9,
+    "rule": "construct"
+   },
+   {
+    "detail": "import Lean",
+    "line": 1,
+    "rule": "import"
+   }
+  ],
+  "Ct/Check.lean": [
+   {
+    "detail": "elab: local elaborator",
+    "line": 193,
+    "rule": "construct"
+   },
+   {
+    "detail": "elab: local elaborator",
+    "line": 215,
+    "rule": "construct"
+   },
+   {
+    "detail": "elab: local elaborator",
+    "line": 225,
+    "rule": "construct"
+   }
+  ],
+  "Ct/Do.lean": [
+   {
+    "detail": "partial: partial definition",
+    "line": 46,
+    "rule": "construct"
+   },
+   {
+    "detail": "partial: partial definition",
+    "line": 66,
+    "rule": "construct"
+   },
+   {
+    "detail": "partial: partial definition",
+    "line": 84,
+    "rule": "construct"
+   },
+   {
+    "detail": "partial: partial definition",
+    "line": 87,
+    "rule": "construct"
+   },
+   {
+    "detail": "partial: partial definition",
+    "line": 114,
+    "rule": "construct"
+   },
+   {
+    "detail": "partial: partial definition",
+    "line": 137,
+    "rule": "construct"
+   },
+   {
+    "detail": "partial: partial definition",
+    "line": 150,
+    "rule": "construct"
+   },
+   {
+    "detail": "partial: partial definition",
+    "line": 161,
+    "rule": "construct"
+   },
+   {
+    "detail": "partial: partial definition",
+    "line": 181,
+    "rule": "construct"
+   },
+   {
+    "detail": "partial: partial definition",
+    "line": 219,
+    "rule": "construct"
+   },
+   {
+    "detail": "@[term_elab]",
+    "line": 230,
+    "rule": "attribute"
+   }
+  ],
+  "Ct/Erase.lean": [
+   {
+    "detail": "syntax: local syntax extension",
+    "line": 51,
+    "rule": "construct"
+   },
+   {
+    "detail": "macro_rules: local syntax extension",
+    "line": 52,
+    "rule": "construct"
+   },
+   {
+    "detail": "syntax: local syntax extension",
+    "line": 64,
+    "rule": "construct"
+   },
+   {
+    "detail": "macro_rules: local syntax extension",
+    "line": 65,
+    "rule": "construct"
+   },
+   {
+    "detail": "elab: local elaborator",
+    "line": 160,
+    "rule": "construct"
+   }
+  ],
+  "Ct/Heads.lean": [
+   {
+    "detail": "elab: local elaborator",
+    "line": 240,
+    "rule": "construct"
+   },
+   {
+    "detail": "macro: local syntax extension",
+    "line": 257,
+    "rule": "construct"
+   },
+   {
+    "detail": "macro: local syntax extension",
+    "line": 267,
+    "rule": "construct"
+   },
+   {
+    "detail": "macro: local syntax extension",
+    "line": 287,
+    "rule": "construct"
+   },
+   {
+    "detail": "macro: local syntax extension",
+    "line": 297,
+    "rule": "construct"
+   },
+   {
+    "detail": "macro: local syntax extension",
+    "line": 308,
+    "rule": "construct"
+   },
+   {
+    "detail": "macro: local syntax extension",
+    "line": 313,
+    "rule": "construct"
+   }
+  ],
+  "Ct/ShakeEncoding.lean": [
+   {
+    "detail": "macro: local syntax extension",
+    "line": 25,
+    "rule": "construct"
+   }
+  ],
+  "Ct/ShakePermutation.lean": [
+   {
+    "detail": "macro: local syntax extension",
+    "line": 14,
+    "rule": "construct"
+   }
+  ],
+  "Ct/ShakeSets.lean": [
+   {
+    "detail": "macro: local syntax extension",
+    "line": 40,
+    "rule": "construct"
+   }
+  ],
+  "Ct/ShakeSponge.lean": [
+   {
+    "detail": "macro: local syntax extension",
+    "line": 23,
+    "rule": "construct"
+   }
+  ],
+  "Ct/Sign.lean": [
+   {
+    "detail": "macro: local syntax extension",
+    "line": 151,
+    "rule": "construct"
+   }
+  ],
+  "Ct/Tactic.lean": [
+   {
+    "detail": "elab: local elaborator",
+    "line": 50,
+    "rule": "construct"
+   },
+   {
+    "detail": "macro: local syntax extension",
+    "line": 70,
+    "rule": "construct"
+   },
+   {
+    "detail": "macro: local syntax extension",
+    "line": 98,
+    "rule": "construct"
+   },
+   {
+    "detail": "elab: local elaborator",
+    "line": 114,
+    "rule": "construct"
+   },
+   {
+    "detail": "elab: local elaborator",
+    "line": 148,
+    "rule": "construct"
+   },
+   {
+    "detail": "macro: local syntax extension",
+    "line": 174,
+    "rule": "construct"
+   },
+   {
+    "detail": "macro: local syntax extension",
+    "line": 192,
+    "rule": "construct"
+   }
+  ],
+  "Facade/ApplePublicAgreement.lean": [
+   {
+    "detail": "run_cmd: runs code during elaboration",
+    "line": 141,
+    "rule": "construct"
+   }
+  ],
+  "Facade/Der.lean": [
+   {
+    "detail": "macro: local syntax extension",
+    "line": 36,
+    "rule": "construct"
+   }
+  ],
+  "Facade/EndToEnd.lean": [
+   {
+    "detail": "run_cmd: runs code during elaboration",
+    "line": 100,
+    "rule": "construct"
+   },
+   {
+    "detail": "import Lean.Util.CollectAxioms",
+    "line": 1,
+    "rule": "import"
+   }
+  ],
+  "Facade/NativeAgreement.lean": [
+   {
+    "detail": "run_cmd: runs code during elaboration",
+    "line": 137,
+    "rule": "construct"
+   }
+  ],
+  "Facade/PublicSession.lean": [
+   {
+    "detail": "macro: local syntax extension",
+    "line": 124,
+    "rule": "construct"
+   },
+   {
+    "detail": "run_cmd: runs code during elaboration",
+    "line": 227,
+    "rule": "construct"
+   }
+  ],
+  "Facade/SetNames.lean": [
+   {
+    "detail": "macro: local syntax extension",
+    "line": 10,
+    "rule": "construct"
+   }
+  ],
+  "Spec/AppleNativeSession.lean": [
+   {
+    "detail": "run_cmd: runs code during elaboration",
+    "line": 280,
+    "rule": "construct"
+   },
+   {
+    "detail": "import Lean.Util.CollectAxioms",
+    "line": 1,
+    "rule": "import"
+   }
+  ],
+  "Spec/AppleNativeVerdict.lean": [
+   {
+    "detail": "run_cmd: runs code during elaboration",
+    "line": 76,
+    "rule": "construct"
+   }
+  ],
+  "Spec/ApplePureNativeSession.lean": [
+   {
+    "detail": "run_cmd: runs code during elaboration",
+    "line": 217,
+    "rule": "construct"
+   }
+  ],
+  "Spec/AppleSha2NativeSession.lean": [
+   {
+    "detail": "run_cmd: runs code during elaboration",
+    "line": 134,
+    "rule": "construct"
+   }
+  ],
+  "Spec/AppleSha2PublicSession.lean": [
+   {
+    "detail": "run_cmd: runs code during elaboration",
+    "line": 131,
+    "rule": "construct"
+   }
+  ]
+ },
+ "external_imports": [
+  "Aeneas",
+  "Lean",
+  "Lean.Util.CollectAxioms",
+  "Mathlib.Data.List.Induction",
+  "Mathlib.Data.Nat.Bitwise",
+  "Mathlib.Tactic.CasesM",
+  "Mathlib.Tactic.IntervalCases",
+  "Mathlib.Tactic.Ring",
+  "Std"
+ ],
+ "files": {
+  "../trust/Trust/SatGoal.lean": {
+   "imports": [
+    "Lean"
+   ],
+   "module": "Trust.SatGoal",
+   "sha256": "daa0542a08bdfeae4c5241046c70714698a44fb39f3746978d6f03eb13cde57d"
+  },
+  "../trust/witnesses/SpecWitness.lean": {
+   "imports": [
+    "SpecWitness.Lib",
+    "SpecWitness.Sets",
+    "SpecWitness.Singles"
+   ],
+   "module": "SpecWitness",
+   "sha256": "38e81a16483403c0401c6405e189628b798d44c80036d44f0d7ea2ea613f8c1f"
+  },
+  "../trust/witnesses/SpecWitness/Lib.lean": {
+   "imports": [
+    "Trust.SatGoal",
+    "Slhdsa",
+    "Ct",
+    "Facade",
+    "Platform"
+   ],
+   "module": "SpecWitness.Lib",
+   "sha256": "eb574f4f6e94d7c35cfb6bf0159a6fbc05a581087d5855105f3a66de4e58b0af"
+  },
+  "../trust/witnesses/SpecWitness/Sets.lean": {
+   "imports": [
+    "SpecWitness.Lib"
+   ],
+   "module": "SpecWitness.Sets",
+   "sha256": "baa1f39e72753f9377a948e1ed2a8bed724a529676aa284e6f708ff55edf2b9d"
+  },
+  "../trust/witnesses/SpecWitness/Singles.lean": {
+   "imports": [
+    "SpecWitness.Lib"
+   ],
+   "module": "SpecWitness.Singles",
+   "sha256": "39edb837cec4e5c14829cc4746de46efc48917eab0db586fadacb3e1b0b4441a"
+  },
+  "Avx2/Funs.lean": {
+   "imports": [
+    "Aeneas",
+    "Avx2.Types",
+    "Avx2.FunsExternal"
+   ],
+   "module": "Avx2.Funs",
+   "sha256": "4492e06c6b60487e12b884ddc0b8e9dc0cac7d9e74a5a102f7febfe63b9448c1"
+  },
+  "Avx2/FunsExternal.lean": {
+   "imports": [
+    "Avx2.Types"
+   ],
+   "module": "Avx2.FunsExternal",
+   "sha256": "aa022a1cd33db2941e90f01febda6e73f52b254f0d605412647e2f1279eb131c"
+  },
+  "Avx2/Load.lean": {
+   "imports": [
+    "Mathlib.Tactic.IntervalCases",
+    "Avx2.Proof",
+    "Slhdsa.Proofs.Basic"
+   ],
+   "module": "Avx2.Load",
+   "sha256": "ab13b97138691854a35871e4558ec8f883bec1e2f8c58402499fa0c606028a72"
+  },
+  "Avx2/Proof.lean": {
+   "imports": [
+    "Avx2.Funs",
+    "Platform.Compress"
+   ],
+   "module": "Avx2.Proof",
+   "sha256": "57aef53ce9408b3abd0d5520f0e48f2ea7abd5360efcdc5d7e58c5394cdbbc95"
+  },
+  "Avx2/Types.lean": {
+   "imports": [
+    "Aeneas",
+    "Avx2.TypesExternal"
+   ],
+   "module": "Avx2.Types",
+   "sha256": "502b9e1d0ba14dc1dbb591469c7f5741241d3148baf508fa3be767fe676e7732"
+  },
+  "Avx2/TypesExternal.lean": {
+   "imports": [
+    "Aeneas"
+   ],
+   "module": "Avx2.TypesExternal",
+   "sha256": "e39b7facc57144c69c009bbb804d47160a8c24b4650229e7f3f393c9b0506ea1"
+  },
+  "Ct.lean": {
+   "imports": [
+    "Ct.Attr",
+    "Ct.Leak",
+    "Ct.Do",
+    "Ct.Model",
+    "Ct.ModelBuild",
+    "Ct.Funs",
+    "Ct.Check",
+    "Ct.CheckTest",
+    "Ct.CheckTestBuild",
+    "Ct.Erase",
+    "Ct.Arith",
+    "Ct.Facts",
+    "Ct.FactsMulti",
+    "Ct.Rel",
+    "Ct.Tactic",
+    "Ct.Sha256Core",
+    "Ct.CompressTop",
+    "Ct.Sha256",
+    "Ct.Sha512Core",
+    "Ct.Compress512Top",
+    "Ct.Sha512",
+    "Ct.Heads",
+    "Ct.Hash",
+    "Ct.ChainTop",
+    "Ct.Wots",
+    "Ct.Xmss",
+    "Ct.Fors",
+    "Ct.Slh",
+    "Ct.Sim",
+    "Ct.SignFacts",
+    "Ct.Sign",
+    "Ct.Theorems",
+    "Ct.Encoding",
+    "Ct.ShakeEncoding",
+    "Ct.ShakeSets",
+    "Ct.Sets.Sha2_128s",
+    "Ct.Sets.Sha2_128f",
+    "Ct.Sets.Sha2_192s",
+    "Ct.Sets.Sha2_192f",
+    "Ct.Sets.Sha2_256s",
+    "Ct.Sets.Sha2_256f"
+   ],
+   "module": "Ct",
+   "sha256": "5054cea7a2c1c189015e25b0b5ab34f4cdc1d5623f0042f073c343b33881f4f4"
+  },
+  "Ct/Arith.lean": {
+   "imports": [
+    "Aeneas"
+   ],
+   "module": "Ct.Arith",
+   "sha256": "c933e2e6d8186b701e6dea7072a9486920fe71a7debd9ce40551a68a1ee97fbd"
+  },
+  "Ct/Attr.lean": {
+   "imports": [
+    "Lean"
+   ],
+   "module": "Ct.Attr",
+   "sha256": "65f6d07ba9aa173dad88349beab0dcfee0760f09dd5be3374d5aae865b9052e4"
+  },
+  "Ct/ChainTop.lean": {
+   "imports": [
+    "Ct.Hash"
+   ],
+   "module": "Ct.ChainTop",
+   "sha256": "ba51d768eaec2e2fe5da2e16909e962adafc82daf1615349865c8242fde81338"
+  },
+  "Ct/Check.lean": {
+   "imports": [
+    "Ct.Funs"
+   ],
+   "module": "Ct.Check",
+   "sha256": "ebd2f863b9ed2c71db682dc5dd0b6a85191fbabacd9c9ec63725913e1287b7d0"
+  },
+  "Ct/CheckTest.lean": {
+   "imports": [
+    "Ct.Check"
+   ],
+   "module": "Ct.CheckTest",
+   "sha256": "5b2117f7480a0fae2570e64ae683ba658ae53ea4e42982ed6ae1dac4fb265bad"
+  },
+  "Ct/CheckTestBuild.lean": {
+   "imports": [
+    "Ct.Check"
+   ],
+   "module": "Ct.CheckTestBuild",
+   "sha256": "9fabdbed033e88b6054d9509f4c52636cb704e08a502a76a6847586dfea9fd72"
+  },
+  "Ct/Compress512Top.lean": {
+   "imports": [
+    "Ct.Sha512Core"
+   ],
+   "module": "Ct.Compress512Top",
+   "sha256": "0c69c2bad3ff0054a84a08b979880594850ce432cb8a017f3d46da876c443549"
+  },
+  "Ct/CompressTop.lean": {
+   "imports": [
+    "Ct.Sha256Core"
+   ],
+   "module": "Ct.CompressTop",
+   "sha256": "e30e3f1983dc02acacd2661b9c1bf63ce801cb80daddac6f5771d558be9585d3"
+  },
+  "Ct/Do.lean": {
+   "imports": [
+    "Ct.Leak"
+   ],
+   "module": "Ct.Do",
+   "sha256": "83698613d53810adbd6784165f8b7c3747680e41704a7c9da11396af67900ecf"
+  },
+  "Ct/Encoding.lean": {
+   "imports": [
+    "Ct.Tactic",
+    "Ct.Erase"
+   ],
+   "module": "Ct.Encoding",
+   "sha256": "1bc11a939a8fe68227a3541bd94d7b42753b689ff57fb7247d8a7fd9b23c56f0"
+  },
+  "Ct/Erase.lean": {
+   "imports": [
+    "Ct.Funs",
+    "Slhdsa.Funs",
+    "Ct.Arith"
+   ],
+   "module": "Ct.Erase",
+   "sha256": "bcdb1d9c2840cd000910edb8fbcb784247d936d5d911fe5c609cd7e43b45de1c"
+  },
+  "Ct/Facts.lean": {
+   "imports": [
+    "Ct.Leak"
+   ],
+   "module": "Ct.Facts",
+   "sha256": "a111642c04b83466a0c89677e94b738fb8ddaf392906f0473ef774e1873aa9d3"
+  },
+  "Ct/FactsMulti.lean": {
+   "imports": [
+    "Ct.Facts"
+   ],
+   "module": "Ct.FactsMulti",
+   "sha256": "c118f5e51852a248a7cc10f7da5e31a8063813b8d00b8df284798a64d341d5fe"
+  },
+  "Ct/Fors.lean": {
+   "imports": [
+    "Ct.Xmss"
+   ],
+   "module": "Ct.Fors",
+   "sha256": "a6a2c2a4b3b148f8587702fc2b4a05ff855bf709728b9265bd14cadc5c53affb"
+  },
+  "Ct/Funs.lean": {
+   "imports": [
+    "Ct.ModelBuild",
+    "Slhdsa.Types"
+   ],
+   "module": "Ct.Funs",
+   "sha256": "cfb44d731b6d23681cff8efad67bfd7bd69bda2c235b91404d8f9ae46b09842b"
+  },
+  "Ct/Hash.lean": {
+   "imports": [
+    "Ct.Sha512",
+    "Ct.Heads"
+   ],
+   "module": "Ct.Hash",
+   "sha256": "b2dc5a906fb0e6c138dcc34ce47c730f71611edfddf2ce8b261f5ea7f6b6b5ff"
+  },
+  "Ct/Heads.lean": {
+   "imports": [
+    "Ct.Tactic"
+   ],
+   "module": "Ct.Heads",
+   "sha256": "f08af03b2419f193e9fc3b67426aef304fddfde4cd51a8ea049f674146d08f74"
+  },
+  "Ct/Leak.lean": {
+   "imports": [
+    "Aeneas",
+    "Ct.Attr"
+   ],
+   "module": "Ct.Leak",
+   "sha256": "29ff98d7c6a4e3ed34e7e0bc680d19aac22f3d33b204ec84a17c3749b299fa30"
+  },
+  "Ct/Model.lean": {
+   "imports": [
+    "Ct.Do"
+   ],
+   "module": "Ct.Model",
+   "sha256": "07fb6cf17ea1467690613b638baefdf887f200ca24052246cbaddec3a2cdf386"
+  },
+  "Ct/ModelBuild.lean": {
+   "imports": [
+    "Ct.Model"
+   ],
+   "module": "Ct.ModelBuild",
+   "sha256": "a65f4efc89bbdaa3e9f6ea2e005431d865265d98711f70bb1116c3654a36a9e0"
+  },
+  "Ct/Rel.lean": {
+   "imports": [
+    "Ct.Model"
+   ],
+   "module": "Ct.Rel",
+   "sha256": "cd712405dcc004c47a2d2c89095dfeb0f855c6c58a48e3e8388765dc8ebc40db"
+  },
+  "Ct/Sets/Sha2_128f.lean": {
+   "imports": [
+    "Ct.Theorems",
+    "Ct.Encoding",
+    "Slhdsa.EncodingTheorems"
+   ],
+   "module": "Ct.Sets.Sha2_128f",
+   "sha256": "5e443b09748c5cd256ee7f2c2ba76ef95f81a5b47566f582b876a6e2aef46000"
+  },
+  "Ct/Sets/Sha2_128s.lean": {
+   "imports": [
+    "Ct.Theorems",
+    "Ct.Encoding",
+    "Slhdsa.EncodingTheorems"
+   ],
+   "module": "Ct.Sets.Sha2_128s",
+   "sha256": "aaeb8ce5db32fd3808407e20ed9c39a32003ec56efc67efccd9c1c4384473dcf"
+  },
+  "Ct/Sets/Sha2_192f.lean": {
+   "imports": [
+    "Ct.Theorems",
+    "Ct.Encoding",
+    "Slhdsa.EncodingTheorems"
+   ],
+   "module": "Ct.Sets.Sha2_192f",
+   "sha256": "4d2e1d72e76f3229b112748be6748223d0c894dd20b0cfbded836fd57ed5bcaa"
+  },
+  "Ct/Sets/Sha2_192s.lean": {
+   "imports": [
+    "Ct.Theorems",
+    "Ct.Encoding",
+    "Slhdsa.EncodingTheorems"
+   ],
+   "module": "Ct.Sets.Sha2_192s",
+   "sha256": "06e05b75081b3e545d8f0e3c0cbf41a8498b24afd9006ffa7647ec62fac6790a"
+  },
+  "Ct/Sets/Sha2_256f.lean": {
+   "imports": [
+    "Ct.Theorems",
+    "Ct.Encoding",
+    "Slhdsa.EncodingTheorems"
+   ],
+   "module": "Ct.Sets.Sha2_256f",
+   "sha256": "178c56adb48e0c01fe94c419418b0d6a322583ab285501ad1e7a79d133312d6b"
+  },
+  "Ct/Sets/Sha2_256s.lean": {
+   "imports": [
+    "Ct.Theorems",
+    "Ct.Encoding",
+    "Slhdsa.EncodingTheorems"
+   ],
+   "module": "Ct.Sets.Sha2_256s",
+   "sha256": "7d89a1b4d081dd19908f8192a280a4a112367d018acf7ca6218b0d3ba786a228"
+  },
+  "Ct/Sha256.lean": {
+   "imports": [
+    "Ct.CompressTop"
+   ],
+   "module": "Ct.Sha256",
+   "sha256": "622e87a5835f93cc17dee815c17bae558df68df694dbc10501fd9bd042f73767"
+  },
+  "Ct/Sha256Core.lean": {
+   "imports": [
+    "Ct.Funs",
+    "Ct.Tactic",
+    "Ct.Facts",
+    "Ct.Erase"
+   ],
+   "module": "Ct.Sha256Core",
+   "sha256": "bd78539ecf745fe996e1f23f146eb525d419fd60a5874b01a745575faa8d182e"
+  },
+  "Ct/Sha512.lean": {
+   "imports": [
+    "Ct.Compress512Top"
+   ],
+   "module": "Ct.Sha512",
+   "sha256": "6f15800c3e3660d5674716bb7821fed80704331640f91834fcf8c45b50b75723"
+  },
+  "Ct/Sha512Core.lean": {
+   "imports": [
+    "Ct.Sha256"
+   ],
+   "module": "Ct.Sha512Core",
+   "sha256": "27f2ea5fd88d023008cda170f8af0dcdcfb26a4b9e998486af591e1614644499"
+  },
+  "Ct/ShakeEncoding.lean": {
+   "imports": [
+    "Ct.Encoding"
+   ],
+   "module": "Ct.ShakeEncoding",
+   "sha256": "025591f86434502bbe4497fab33c1fc9e7bd6716356a4547d1cf9e2188e01dc0"
+  },
+  "Ct/ShakeHash.lean": {
+   "imports": [
+    "Ct.ShakeSponge"
+   ],
+   "module": "Ct.ShakeHash",
+   "sha256": "c9a838bb48ebc451cb5a6f2a394645acd3d9c1093a27ac1e42050f6db07b0f9b"
+  },
+  "Ct/ShakePermutation.lean": {
+   "imports": [
+    "Ct.Funs",
+    "Ct.Tactic"
+   ],
+   "module": "Ct.ShakePermutation",
+   "sha256": "4689505719cfab493252ab1aa20be740b4fd5a49acfa2333506252b9f3092809"
+  },
+  "Ct/ShakeSets.lean": {
+   "imports": [
+    "Ct.ShakeSigning",
+    "Facade.Suite"
+   ],
+   "module": "Ct.ShakeSets",
+   "sha256": "96ab963814e8184bf6b63129270b5fb47ded19ea05115fef9bcf92eabad647e2"
+  },
+  "Ct/ShakeSigning.lean": {
+   "imports": [
+    "Ct.ShakeTrees",
+    "Ct.Sign",
+    "Slhdsa.Proofs.ShakeApi"
+   ],
+   "module": "Ct.ShakeSigning",
+   "sha256": "0104f0c25ea13edbacf28440e47f1559f2db9829ba3a7d27bd97bdff0b4f26f0"
+  },
+  "Ct/ShakeSponge.lean": {
+   "imports": [
+    "Ct.ShakePermutation"
+   ],
+   "module": "Ct.ShakeSponge",
+   "sha256": "6689f1e258645ccabbad6ce10bc967061451e12ec93f243a8c712aeb8ac71c5c"
+  },
+  "Ct/ShakeTrees.lean": {
+   "imports": [
+    "Ct.ShakeHash",
+    "Ct.Wots"
+   ],
+   "module": "Ct.ShakeTrees",
+   "sha256": "dbe13954164fdde4a5e42f2772b29a04f967f8db3081a361d9f32e12fb03d6a0"
+  },
+  "Ct/Sign.lean": {
+   "imports": [
+    "Ct.SignFacts"
+   ],
+   "module": "Ct.Sign",
+   "sha256": "746aae73268583f544bc6eb495a3ad4c01cf4a815d44f3cd1be4fa319570ed40"
+  },
+  "Ct/SignFacts.lean": {
+   "imports": [
+    "Ct.Slh",
+    "Ct.Sim",
+    "Slhdsa.Proofs.Api"
+   ],
+   "module": "Ct.SignFacts",
+   "sha256": "b61c9a3d135a6556e25d8fcd0cc6bb04843a7d80233e5a91ba7eb543731b5723"
+  },
+  "Ct/Sim.lean": {
+   "imports": [
+    "Ct.Rel"
+   ],
+   "module": "Ct.Sim",
+   "sha256": "95ce92ee14e3ccc72dc9924d41a3bdcecc52186aca652a75ff3a0b5a21eb3b0f"
+  },
+  "Ct/Slh.lean": {
+   "imports": [
+    "Ct.Fors"
+   ],
+   "module": "Ct.Slh",
+   "sha256": "d87233a7f94f7b23dc46e921823afe9e3cdadb8d1939f767252fc92337e33f4b"
+  },
+  "Ct/Tactic.lean": {
+   "imports": [
+    "Ct.Rel",
+    "Mathlib.Tactic.CasesM",
+    "Ct.FactsMulti",
+    "Ct.Arith"
+   ],
+   "module": "Ct.Tactic",
+   "sha256": "b62bfe5a69fc707db933731ca8a63c8ead275c01fee7484d3d8ffffdaae08aec"
+  },
+  "Ct/Theorems.lean": {
+   "imports": [
+    "Ct.Sign",
+    "Slhdsa.Theorems"
+   ],
+   "module": "Ct.Theorems",
+   "sha256": "05a31a2cddc8fe88d93f608bdc29a23fb63211eb6482d5e6c2e2e668cc92d4e2"
+  },
+  "Ct/Wots.lean": {
+   "imports": [
+    "Ct.ChainTop"
+   ],
+   "module": "Ct.Wots",
+   "sha256": "7c541a69bc333032cd922489398d90650d858ebb84ecd1b1c1217ea2062a1013"
+  },
+  "Ct/Xmss.lean": {
+   "imports": [
+    "Ct.Wots"
+   ],
+   "module": "Ct.Xmss",
+   "sha256": "3825c03608657269e1670e8703993a6631243a303acf1024401e255afaac3fc1"
+  },
+  "Facade.lean": {
+   "imports": [
+    "Facade.Sign",
+    "Facade.Verify",
+    "Facade.Keygen",
+    "Facade.Randomized",
+    "Facade.Parse",
+    "Facade.Der",
+    "Facade.MultipartApi",
+    "Facade.PublicSession"
+   ],
+   "module": "Facade",
+   "sha256": "efeb012c5ab649abddc612c684145b75a9f3af5b5e36b8576e3e19e46226ab20"
+  },
+  "Facade/ApplePublicAgreement.lean": {
+   "imports": [
+    "Facade.PublicSession",
+    "Spec.AppleSha2PublicSession"
+   ],
+   "module": "Facade.ApplePublicAgreement",
+   "sha256": "8e69cfb67615a2dbeaee284d0990142cfd13e6622381ec03f9c25068a18589dc"
+  },
+  "Facade/Der.lean": {
+   "imports": [
+    "Facade.Parse"
+   ],
+   "module": "Facade.Der",
+   "sha256": "b4142f8742166e8f4b9506be9d5857407cc529cf436bd5eda9738294eb4cf081"
+  },
+  "Facade/EndToEnd.lean": {
+   "imports": [
+    "Lean.Util.CollectAxioms",
+    "Facade.Suite",
+    "Spec.AppleEndToEnd"
+   ],
+   "module": "Facade.EndToEnd",
+   "sha256": "a6b2f5c995f9b9a73bfc714dfffa866def29bfd14cd019ee76440e9f3a29ba1d"
+  },
+  "Facade/Funs.lean": {
+   "imports": [
+    "Aeneas",
+    "Facade.Types",
+    "Facade.FunsExternal"
+   ],
+   "module": "Facade.Funs",
+   "sha256": "8613768a78f3781a35edd2db81b690ed4bc964447044ea10412e4fdfb1e2d7c7"
+  },
+  "Facade/FunsExternal.lean": {
+   "imports": [
+    "Facade.Types",
+    "Slhdsa.Funs"
+   ],
+   "module": "Facade.FunsExternal",
+   "sha256": "af941f58c3ef637a9f4ceed7b759d6278eec0437f36c3b570612ff247fbf880e"
+  },
+  "Facade/Keygen.lean": {
+   "imports": [
+    "Facade.Suite",
+    "Facade.Sign"
+   ],
+   "module": "Facade.Keygen",
+   "sha256": "a4c66fcdb91983d2e8dd5fa539fb5483a6895e67b091b507f11d2ee8189a96e0"
+  },
+  "Facade/Multipart.lean": {
+   "imports": [
+    "Facade.SetNames",
+    "Slhdsa.Proofs.Sha256"
+   ],
+   "module": "Facade.Multipart",
+   "sha256": "60d2fb3a85e0f3f5bc5a9fb14cdc646499d0c84181c62f4643b107ef777be683"
+  },
+  "Facade/MultipartApi.lean": {
+   "imports": [
+    "Facade.Randomized",
+    "Facade.Verify"
+   ],
+   "module": "Facade.MultipartApi",
+   "sha256": "7c588c55ae8384692c10571251fbb6c75f426774b953b7b3ca518c25cd3d59c3"
+  },
+  "Facade/NativeAgreement.lean": {
+   "imports": [
+    "Facade.PublicSession",
+    "Spec.AppleNativeVerdict"
+   ],
+   "module": "Facade.NativeAgreement",
+   "sha256": "3f7abfb18fe441501b99ba60404e522a918f0669e096de4cb36ba7f702c1bbb9"
+  },
+  "Facade/Parse.lean": {
+   "imports": [
+    "Facade.Keygen"
+   ],
+   "module": "Facade.Parse",
+   "sha256": "0867b6b8fa00f2444e838f7085adddbd29e3ca186e90f8042eba28c694e2daf1"
+  },
+  "Facade/PublicSession.lean": {
+   "imports": [
+    "Facade.EndToEnd"
+   ],
+   "module": "Facade.PublicSession",
+   "sha256": "d6ceccd4fcf502bc2ef99bfbe3b73f6f9921147765f122e1c1ff606f94812bef"
+  },
+  "Facade/Randomized.lean": {
+   "imports": [
+    "Facade.Keygen"
+   ],
+   "module": "Facade.Randomized",
+   "sha256": "83c4dc889ed43623f4a94acb41bdb390108e2c4d4aaddfa65326068ceebbe822"
+  },
+  "Facade/SetNames.lean": {
+   "imports": [
+    "Facade.Funs"
+   ],
+   "module": "Facade.SetNames",
+   "sha256": "0cebb00ba1a330da5a85ce81a78fb119536045e380ce69cd881cb158f4d58099"
+  },
+  "Facade/Sign.lean": {
+   "imports": [
+    "Facade.Suite",
+    "Facade.Multipart",
+    "Slhdsa.Proofs.Adapter",
+    "Slhdsa.Proofs.Sets"
+   ],
+   "module": "Facade.Sign",
+   "sha256": "7e9411d7d0fb46fff489c2883f184d12cf2b8ad2d198e012492be53871ae606a"
+  },
+  "Facade/Suite.lean": {
+   "imports": [
+    "Slhdsa.Proofs.ShakeAdapter",
+    "Slhdsa.Proofs.Sets"
+   ],
+   "module": "Facade.Suite",
+   "sha256": "3ad81584e2d662a86c7976413ea8160c1e93f5b6dbc5d60ab5517a63864997db"
+  },
+  "Facade/Types.lean": {
+   "imports": [
+    "Aeneas",
+    "Facade.TypesExternal"
+   ],
+   "module": "Facade.Types",
+   "sha256": "67b911aad8ac5ef74e33a72c85aa5f04fb7770e5c360a8c62e73ed42fc616480"
+  },
+  "Facade/TypesExternal.lean": {
+   "imports": [
+    "Slhdsa.Types"
+   ],
+   "module": "Facade.TypesExternal",
+   "sha256": "6db0853692897f2c0a879bdce22e3f30fd9e98e81cdd0d4e78428d352d441a8a"
+  },
+  "Facade/Verify.lean": {
+   "imports": [
+    "Facade.Suite",
+    "Facade.Multipart",
+    "Slhdsa.Proofs.Sets"
+   ],
+   "module": "Facade.Verify",
+   "sha256": "9193cb6861a2d47b653aa894aed081dbae231195000ed29c75423ccf655fd853"
+  },
+  "Platform.lean": {
+   "imports": [
+    "Platform.Compress512"
+   ],
+   "module": "Platform",
+   "sha256": "dd69e3b86572bc5b754499c53543f0ec9023a98a02f8f4135b3dedeac4eb5da0"
+  },
+  "Platform/Compress.lean": {
+   "imports": [
+    "Platform.Rounds"
+   ],
+   "module": "Platform.Compress",
+   "sha256": "db09befeb8cd8f5e4ffc5eb20b83478f792245e87ef94d79cd9e7615e4a7f86e"
+  },
+  "Platform/Compress512.lean": {
+   "imports": [
+    "Platform.Compress",
+    "Spec.Sha512"
+   ],
+   "module": "Platform.Compress512",
+   "sha256": "b1bda6c063e2ea5c7f049b8ae2fc3e723b00b1a2567ade05036fe3818026c714"
+  },
+  "Platform/Funs.lean": {
+   "imports": [
+    "Aeneas",
+    "Platform.Types",
+    "Platform.FunsExternal"
+   ],
+   "module": "Platform.Funs",
+   "sha256": "360337b0a81fcbe7af66fff90aab5c723317e2b503d7faf8c4f2f217f34396e0"
+  },
+  "Platform/FunsExternal.lean": {
+   "imports": [
+    "Platform.Types"
+   ],
+   "module": "Platform.FunsExternal",
+   "sha256": "f14d8ee57bd967418e4bc7dea89e124b8e70bc450980bf948677d1025e2dd0b5"
+  },
+  "Platform/Rounds.lean": {
+   "imports": [
+    "Platform.Funs",
+    "Spec.Sha256"
+   ],
+   "module": "Platform.Rounds",
+   "sha256": "d131cbc51fc384e90049ec5c50cfbea70e06f01ab6ac361f3ca9817d617f4563"
+  },
+  "Platform/Types.lean": {
+   "imports": [
+    "Aeneas",
+    "Platform.TypesExternal"
+   ],
+   "module": "Platform.Types",
+   "sha256": "ab6ae3d23fbb37ad92fba5295e0d85e6db77a3d86a89c1bc3efe6c232c261479"
+  },
+  "Platform/TypesExternal.lean": {
+   "imports": [
+    "Aeneas"
+   ],
+   "module": "Platform.TypesExternal",
+   "sha256": "028a97303b80d613e96415d35abfb7408d278fcce5ffb5f29d84831d872d4f00"
+  },
+  "Shani/Digest.lean": {
+   "imports": [
+    "Shani.Pair"
+   ],
+   "module": "Shani.Digest",
+   "sha256": "999c07a5c714db13148dd7d352f31f41c3ee58acfd0b5d61b2b00842a55d4c4f"
+  },
+  "Shani/Funs.lean": {
+   "imports": [
+    "Aeneas",
+    "Shani.Types",
+    "Shani.FunsExternal"
+   ],
+   "module": "Shani.Funs",
+   "sha256": "84c5d8c4c998354afd9b0adb72b607d12c6fc20a90a9d9d63064d4cae9b1e8e3"
+  },
+  "Shani/FunsExternal.lean": {
+   "imports": [
+    "Shani.Types"
+   ],
+   "module": "Shani.FunsExternal",
+   "sha256": "230bf08aa6178d653c6839682277f4ec1c071a219f965b117ff95ffe1810df7d"
+  },
+  "Shani/Lane.lean": {
+   "imports": [
+    "Shani.Schedule",
+    "Avx2.Proof"
+   ],
+   "module": "Shani.Lane",
+   "sha256": "ce5f457c2b58a191b66afc881b2d06338c2d413ec017af97045a09aa654cdd54"
+  },
+  "Shani/Pair.lean": {
+   "imports": [
+    "Shani.Lane",
+    "Avx2.Load"
+   ],
+   "module": "Shani.Pair",
+   "sha256": "282ad37174845327c28cb0c99c761d0fd921c915db040c32ee49eacf2e2dbe6e"
+  },
+  "Shani/Rounds.lean": {
+   "imports": [
+    "Shani.Funs",
+    "Spec.Sha256"
+   ],
+   "module": "Shani.Rounds",
+   "sha256": "5608fb153eea7450e3e686a7d3e4583d858c4709f7f87459f8926f5f0e363ffc"
+  },
+  "Shani/Schedule.lean": {
+   "imports": [
+    "Shani.Rounds"
+   ],
+   "module": "Shani.Schedule",
+   "sha256": "10a73f5c652a4f2ce068154761f34921204818fc350acce108cb7ed9db9eec25"
+  },
+  "Shani/Types.lean": {
+   "imports": [
+    "Aeneas",
+    "Shani.TypesExternal"
+   ],
+   "module": "Shani.Types",
+   "sha256": "21eca67610c833ccc897af156954b54e93dc5862d73cd7c1df83845b6a930edc"
+  },
+  "Shani/TypesExternal.lean": {
+   "imports": [
+    "Aeneas"
+   ],
+   "module": "Shani.TypesExternal",
+   "sha256": "0c6bed4f38643637065e2016795216d3debceaa5470c0f8d27a2167cadfe7a37"
+  },
+  "Slhdsa.lean": {
+   "imports": [
+    "Slhdsa.Types",
+    "Slhdsa.Funs",
+    "Slhdsa.Theorems",
+    "Slhdsa.ApiTheorems",
+    "Slhdsa.EncodingTheorems",
+    "Slhdsa.Compat128",
+    "Slhdsa.AdapterTheorems",
+    "Slhdsa.Proofs.Keccak",
+    "Slhdsa.Proofs.ShakeAddress",
+    "Slhdsa.Proofs.Shake256",
+    "Slhdsa.Proofs.ShakeHash",
+    "Slhdsa.Proofs.ShakeWots",
+    "Slhdsa.Proofs.ShakeXmss",
+    "Slhdsa.Proofs.ShakeHt",
+    "Slhdsa.Proofs.ShakeFors",
+    "Slhdsa.Proofs.ShakeAdapter"
+   ],
+   "module": "Slhdsa",
+   "sha256": "65bfbe94e5d76ec4f286c45097017518c83cdc4f713c6f6b7c7238b1e3efee2a"
+  },
+  "Slhdsa/AdapterTheorems.lean": {
+   "imports": [
+    "Slhdsa.Proofs.Adapter",
+    "Slhdsa.Proofs.Sets"
+   ],
+   "module": "Slhdsa.AdapterTheorems",
+   "sha256": "6c2d51c832ad4f39f9457667fbf48c021c85eb64f1110e65f27ec7e76dccdbd2"
+  },
+  "Slhdsa/ApiTheorems.lean": {
+   "imports": [
+    "Slhdsa.Theorems",
+    "Spec.Correctness"
+   ],
+   "module": "Slhdsa.ApiTheorems",
+   "sha256": "98e58e0a694aa781990cd6637ef9cf0ab48ff425adb4bc76cde7749fcb0a3fc5"
+  },
+  "Slhdsa/Compat128.lean": {
+   "imports": [
+    "Slhdsa.ApiTheorems",
+    "Spec.Compat128"
+   ],
+   "module": "Slhdsa.Compat128",
+   "sha256": "c46316d1e3f390c2fc42d847dd0a3672074cae32134047d6fa25bfa15e65e018"
+  },
+  "Slhdsa/EncodingTheorems.lean": {
+   "imports": [
+    "Slhdsa.Proofs.Sets"
+   ],
+   "module": "Slhdsa.EncodingTheorems",
+   "sha256": "4db260f9986a3ae43a727aa6b8352a790772808b776acc70190d922641a3944c"
+  },
+  "Slhdsa/Funs.lean": {
+   "imports": [
+    "Aeneas",
+    "Slhdsa.Types"
+   ],
+   "module": "Slhdsa.Funs",
+   "sha256": "8d5153ac16c07978d2d5ad9ba59dc7a22961f318128354177b57d066eb13a55e"
+  },
+  "Slhdsa/Proofs/Adapter.lean": {
+   "imports": [
+    "Slhdsa.Proofs.Api",
+    "Slhdsa.Proofs.Encoding",
+    "Spec.Correctness"
+   ],
+   "module": "Slhdsa.Proofs.Adapter",
+   "sha256": "328c629bf9e1a37dafa6c1f8d6b7b4d4702f58d6d400c283645f399248dc3daf"
+  },
+  "Slhdsa/Proofs/Api.lean": {
+   "imports": [
+    "Slhdsa.Proofs.Slh"
+   ],
+   "module": "Slhdsa.Proofs.Api",
+   "sha256": "37845c7edae100b1d9b5470f66e27e30d11700d1bfacf9606ab91799432a2a03"
+  },
+  "Slhdsa/Proofs/Basic.lean": {
+   "imports": [
+    "Slhdsa.Funs",
+    "Spec"
+   ],
+   "module": "Slhdsa.Proofs.Basic",
+   "sha256": "b30095c5bf6392fd71bfe802a59c2661496d7e0cd2bf9f4da77d238c49d6e4cc"
+  },
+  "Slhdsa/Proofs/ChainTop.lean": {
+   "imports": [
+    "Slhdsa.Proofs.Hash"
+   ],
+   "module": "Slhdsa.Proofs.ChainTop",
+   "sha256": "cf45fd7b8b6e8fbc3cf7c4ca59f61de414b441b76cd76a190ce3821f73bb7f5e"
+  },
+  "Slhdsa/Proofs/Compress512Top.lean": {
+   "imports": [
+    "Slhdsa.Proofs.Sha512Core"
+   ],
+   "module": "Slhdsa.Proofs.Compress512Top",
+   "sha256": "dad0dac576f39daf98072d3b1faa2e19fdc62dd3f94a0543a5347368c71ae5f0"
+  },
+  "Slhdsa/Proofs/CompressTop.lean": {
+   "imports": [
+    "Slhdsa.Proofs.Sha256Core"
+   ],
+   "module": "Slhdsa.Proofs.CompressTop",
+   "sha256": "ab7b400ecec16067369066d49e4502f887344029e1b07f3512f11b80dadf6dbe"
+  },
+  "Slhdsa/Proofs/Encoding.lean": {
+   "imports": [
+    "Slhdsa.Proofs.Params"
+   ],
+   "module": "Slhdsa.Proofs.Encoding",
+   "sha256": "07748a9a357d03f363dbcf8d187b15c96db23b8178d79f8995e0a7d0711106ba"
+  },
+  "Slhdsa/Proofs/Fors.lean": {
+   "imports": [
+    "Slhdsa.Proofs.Xmss"
+   ],
+   "module": "Slhdsa.Proofs.Fors",
+   "sha256": "59fae7833b3d9bf94623d397699ad80320509506af50879c6afa2655ba6d54d4"
+  },
+  "Slhdsa/Proofs/Hash.lean": {
+   "imports": [
+    "Slhdsa.Proofs.Sha512",
+    "Slhdsa.Proofs.Util"
+   ],
+   "module": "Slhdsa.Proofs.Hash",
+   "sha256": "86d4497d83606fa9a2454aebf037b3a755fb95f0b53ac939f3803de818b86148"
+  },
+  "Slhdsa/Proofs/HashMsg.lean": {
+   "imports": [
+    "Slhdsa.Proofs.Hash"
+   ],
+   "module": "Slhdsa.Proofs.HashMsg",
+   "sha256": "ec667cadd12eea0af1490c42e7753968ee6e85c812d780070d7b9cf19e974f5e"
+  },
+  "Slhdsa/Proofs/Ht.lean": {
+   "imports": [
+    "Slhdsa.Proofs.Fors"
+   ],
+   "module": "Slhdsa.Proofs.Ht",
+   "sha256": "097445f293ffd1ec40b9f23bf8409ca6ac9d6d06123365aa25ece894ee999245"
+  },
+  "Slhdsa/Proofs/Keccak.lean": {
+   "imports": [
+    "Slhdsa.Proofs.Basic",
+    "Spec.Shake256",
+    "Mathlib.Tactic.IntervalCases"
+   ],
+   "module": "Slhdsa.Proofs.Keccak",
+   "sha256": "e50b48356556c6d430bf7be3f498c6a7acff7b5711d6b430550d0e88318a3368"
+  },
+  "Slhdsa/Proofs/Params.lean": {
+   "imports": [
+    "Slhdsa.Proofs.Basic"
+   ],
+   "module": "Slhdsa.Proofs.Params",
+   "sha256": "f3c1ef7c032fe43931eb4465e1500549e54955cea23aa54e6726323b3c051c35"
+  },
+  "Slhdsa/Proofs/Sets.lean": {
+   "imports": [
+    "Slhdsa.Proofs.Api",
+    "Slhdsa.Proofs.Encoding"
+   ],
+   "module": "Slhdsa.Proofs.Sets",
+   "sha256": "91e94cf721dd6aea9a62dfd6a98d19d0a5a4e66dd1059726b5e6f70ed9446c23"
+  },
+  "Slhdsa/Proofs/Sha256.lean": {
+   "imports": [
+    "Slhdsa.Proofs.CompressTop"
+   ],
+   "module": "Slhdsa.Proofs.Sha256",
+   "sha256": "937bb83b56c91fb044ed09c6fe6b030b8e55879eb3a50afa49e4f5c44c329be0"
+  },
+  "Slhdsa/Proofs/Sha256Core.lean": {
+   "imports": [
+    "Slhdsa.Proofs.Basic"
+   ],
+   "module": "Slhdsa.Proofs.Sha256Core",
+   "sha256": "64afa1dea2c5974fe01720aa61ebb4ab0c09e92a717eed5e926ce9cdd239c1ed"
+  },
+  "Slhdsa/Proofs/Sha512.lean": {
+   "imports": [
+    "Slhdsa.Proofs.Compress512Top"
+   ],
+   "module": "Slhdsa.Proofs.Sha512",
+   "sha256": "e902b40dc9ad77bff11907faec5143c19aab80696d13cb4f069b32313d35117c"
+  },
+  "Slhdsa/Proofs/Sha512Core.lean": {
+   "imports": [
+    "Slhdsa.Proofs.Sha256"
+   ],
+   "module": "Slhdsa.Proofs.Sha512Core",
+   "sha256": "b4b4ebef46d2756e17522a1eb94e8e475ab4c11c2e968d1f5ed2f65193a29f96"
+  },
+  "Slhdsa/Proofs/Shake256.lean": {
+   "imports": [
+    "Slhdsa.Proofs.Keccak"
+   ],
+   "module": "Slhdsa.Proofs.Shake256",
+   "sha256": "1df5a6839bdc074a6747147acc2c2023d3fab4927c678a13e759204754e5712f"
+  },
+  "Slhdsa/Proofs/ShakeAdapter.lean": {
+   "imports": [
+    "Slhdsa.Proofs.ShakeApi",
+    "Slhdsa.Proofs.Adapter"
+   ],
+   "module": "Slhdsa.Proofs.ShakeAdapter",
+   "sha256": "7c4bb2646f887c8aa5b897d5083ef6a53ff614c7d5ed97684d1cb58c1bff0c74"
+  },
+  "Slhdsa/Proofs/ShakeAddress.lean": {
+   "imports": [
+    "Slhdsa.Proofs.Hash"
+   ],
+   "module": "Slhdsa.Proofs.ShakeAddress",
+   "sha256": "59b995eec5b84f7bae560f31285152d3d97c77f2171a22f96b4bc1bfddbf1279"
+  },
+  "Slhdsa/Proofs/ShakeApi.lean": {
+   "imports": [
+    "Slhdsa.Proofs.ShakeSlh"
+   ],
+   "module": "Slhdsa.Proofs.ShakeApi",
+   "sha256": "6aeca2aa836df97fdb2aad421812582f361932789b26f70cd40cf91364be7bf9"
+  },
+  "Slhdsa/Proofs/ShakeFors.lean": {
+   "imports": [
+    "Slhdsa.Proofs.Fors",
+    "Slhdsa.Proofs.ShakeXmss"
+   ],
+   "module": "Slhdsa.Proofs.ShakeFors",
+   "sha256": "bfec95859a80dfc8d0fea53ee45a5f30edada89acc3dbb9ef674fd87fe72deac"
+  },
+  "Slhdsa/Proofs/ShakeHash.lean": {
+   "imports": [
+    "Slhdsa.Proofs.Shake256",
+    "Slhdsa.Proofs.ShakeAddress"
+   ],
+   "module": "Slhdsa.Proofs.ShakeHash",
+   "sha256": "ca4cdbac1f834ff0a6da977cb3d40a5f1edfb7aad84c899ac90b5c140be68dd2"
+  },
+  "Slhdsa/Proofs/ShakeHt.lean": {
+   "imports": [
+    "Slhdsa.Proofs.Ht",
+    "Slhdsa.Proofs.ShakeXmss"
+   ],
+   "module": "Slhdsa.Proofs.ShakeHt",
+   "sha256": "48e000c4d772b199e5bf83343abb6385b5a7a71380fbaedfe95c3b4eac0e518b"
+  },
+  "Slhdsa/Proofs/ShakeSlh.lean": {
+   "imports": [
+    "Slhdsa.Proofs.Slh",
+    "Slhdsa.Proofs.ShakeHt",
+    "Slhdsa.Proofs.ShakeFors"
+   ],
+   "module": "Slhdsa.Proofs.ShakeSlh",
+   "sha256": "accebd78786d586a2d1b5bb393014b8aadc401fd1a176920c124b80911670435"
+  },
+  "Slhdsa/Proofs/ShakeWots.lean": {
+   "imports": [
+    "Slhdsa.Proofs.ShakeHash",
+    "Slhdsa.Proofs.Wots"
+   ],
+   "module": "Slhdsa.Proofs.ShakeWots",
+   "sha256": "59bfe5430fb609429d8b567ca78967d600b2b25a64f28871d40a024d4f5fd472"
+  },
+  "Slhdsa/Proofs/ShakeXmss.lean": {
+   "imports": [
+    "Slhdsa.Proofs.ShakeWots",
+    "Slhdsa.Proofs.Xmss"
+   ],
+   "module": "Slhdsa.Proofs.ShakeXmss",
+   "sha256": "d8760de031466d42f3ead547a12e784ab033dfc3bba0e6b4310440860a9276a4"
+  },
+  "Slhdsa/Proofs/Slh.lean": {
+   "imports": [
+    "Slhdsa.Proofs.Ht",
+    "Slhdsa.Proofs.HashMsg"
+   ],
+   "module": "Slhdsa.Proofs.Slh",
+   "sha256": "12bb5d230a62597b58cdc73ff2aa339dba2f6d1964e5eef7ae320876f325dadf"
+  },
+  "Slhdsa/Proofs/Util.lean": {
+   "imports": [
+    "Slhdsa.Proofs.Params"
+   ],
+   "module": "Slhdsa.Proofs.Util",
+   "sha256": "51724ecef5b9a550d3a5af1c6b442e88110a8d2ff04e623e326b5652cfb89138"
+  },
+  "Slhdsa/Proofs/Wots.lean": {
+   "imports": [
+    "Slhdsa.Proofs.ChainTop",
+    "Slhdsa.Proofs.Util"
+   ],
+   "module": "Slhdsa.Proofs.Wots",
+   "sha256": "c29a91685f502add2650d01026dd835d1e9f24f60560c184e8cc7599d1a92124"
+  },
+  "Slhdsa/Proofs/Xmss.lean": {
+   "imports": [
+    "Slhdsa.Proofs.Wots"
+   ],
+   "module": "Slhdsa.Proofs.Xmss",
+   "sha256": "45920896dd98a6808d107856345fdf2bd0095e7970317697400bcf062cd5a9a4"
+  },
+  "Slhdsa/Theorems.lean": {
+   "imports": [
+    "Slhdsa.Proofs.Sets",
+    "Slhdsa.Proofs.ShakeSlh"
+   ],
+   "module": "Slhdsa.Theorems",
+   "sha256": "68593451023169604bdb8786a1be33f6b42dea347147fe28f61edc41cc57363b"
+  },
+  "Slhdsa/Types.lean": {
+   "imports": [
+    "Aeneas"
+   ],
+   "module": "Slhdsa.Types",
+   "sha256": "333b58e48c2784fd87e5d84cc8094a93bae1ff23b0cec3b1a82b75edfc5d6207"
+  },
+  "Spec.lean": {
+   "imports": [
+    "Spec.Sha256",
+    "Spec.Sha512",
+    "Spec.SlhDsa",
+    "Spec.Keys"
+   ],
+   "module": "Spec",
+   "sha256": "8c7f25b1db4d6de310da2c84d92bf911fbdf70d5bd88259ba843d6d72ce713ed"
+  },
+  "Spec/AppleChainScheduler.lean": {
+   "imports": [
+    "Std",
+    "Spec.Sha256"
+   ],
+   "module": "Spec.AppleChainScheduler",
+   "sha256": "5419138267433992b04cb58f43b009650298c01bcdecccbcdfec84518b58659a"
+  },
+  "Spec/AppleEndToEnd.lean": {
+   "imports": [
+    "Spec.AppleSha2Composition"
+   ],
+   "module": "Spec.AppleEndToEnd",
+   "sha256": "5b1bc2da113eb0343f1ed760be387557c35c409d837ba6f8fa34e26c662a2bda"
+  },
+  "Spec/AppleInternalSignerWitness.lean": {
+   "imports": [
+    "Spec.ArmInternalSigner"
+   ],
+   "module": "Spec.AppleInternalSignerWitness",
+   "sha256": "204d7ffafbda8eabaf5b5429b97c13427f1fb533b3f1814f4bcd1b7754b43ece"
+  },
+  "Spec/AppleKeccakWitness.lean": {
+   "imports": [
+    "Spec.ShakeWords",
+    "Spec.ArmSha3Binary",
+    "Mathlib.Tactic.IntervalCases"
+   ],
+   "module": "Spec.AppleKeccakWitness",
+   "sha256": "f78037f74c0d0ac0281148e131cb7ad3e91836148c1a76e9053835ab858bdcd6"
+  },
+  "Spec/AppleKeygenWitness.lean": {
+   "imports": [
+    "Spec.ArmKeygen"
+   ],
+   "module": "Spec.AppleKeygenWitness",
+   "sha256": "5bc89a21e51028a3f2932d2a8e1bbd35d16e74e2b08729f62a57ba64821e6e87"
+  },
+  "Spec/AppleNativeSession.lean": {
+   "imports": [
+    "Lean.Util.CollectAxioms",
+    "Spec.AppleKeygenWitness",
+    "Spec.AppleInternalSignerWitness",
+    "Spec.AppleVerifyBodyWitness",
+    "Spec.ArmReferenceCalls"
+   ],
+   "module": "Spec.AppleNativeSession",
+   "sha256": "6743d8243084a68afef11fa14e194bdbcb84318b5b25314cfd3d4f106402ae30"
+  },
+  "Spec/AppleNativeVerdict.lean": {
+   "imports": [
+    "Spec.AppleSha2NativeSession"
+   ],
+   "module": "Spec.AppleNativeVerdict",
+   "sha256": "994324d348f065ac383dcc5e2e3430132b31bf3d5427a4cf5243d89f859209c1"
+  },
+  "Spec/ApplePublicKeygenWitness.lean": {
+   "imports": [
+    "Spec.ArmPublicKeygen"
+   ],
+   "module": "Spec.ApplePublicKeygenWitness",
+   "sha256": "fd84edf817a83bdce180bc40a78c90fbb8b4c76e7299447c78c4b5bec356deeb"
+  },
+  "Spec/ApplePublicRejectWitness.lean": {
+   "imports": [
+    "Spec.ArmPublicReject",
+    "Spec.ArmVerifyLength"
+   ],
+   "module": "Spec.ApplePublicRejectWitness",
+   "sha256": "b0603bfc34ee7c6b23c06e3e880fd1e8999dd98ab9131a6436f5495ab1cefdba"
+  },
+  "Spec/ApplePureFrameWitness.lean": {
+   "imports": [
+    "Spec.ArmPureFrame"
+   ],
+   "module": "Spec.ApplePureFrameWitness",
+   "sha256": "751b4b26efe540903c145239d85e86fe4e7846b1ccc1e0bd21a82d8adfb20d20"
+  },
+  "Spec/ApplePureNativeSession.lean": {
+   "imports": [
+    "Spec.AppleNativeSession",
+    "Spec.ApplePureWrapperWitness"
+   ],
+   "module": "Spec.ApplePureNativeSession",
+   "sha256": "815c99c170f559d1c8f07a32de8acfc5dac181ed0459fe4c271d3339024993da"
+  },
+  "Spec/ApplePureWrapperWitness.lean": {
+   "imports": [
+    "Spec.ArmPureWrapper",
+    "Spec.AppleVerifyBodyWitness",
+    "Spec.AppleInternalSignerWitness"
+   ],
+   "module": "Spec.ApplePureWrapperWitness",
+   "sha256": "142e8c3ec09b36c80646ba1089fb3056a506a2e5585ab56a86c8ac656dc82617"
+  },
+  "Spec/AppleRateBlocksWitness.lean": {
+   "imports": [
+    "Spec.ArmRateBlocks",
+    "Spec.ShakeWords",
+    "Spec.ArmSha3Binary",
+    "Mathlib.Tactic.IntervalCases"
+   ],
+   "module": "Spec.AppleRateBlocksWitness",
+   "sha256": "224ccf772bf800cfcd3ffdc72c3d1edcb733849e76c384bd91a0b39da1b48393"
+  },
+  "Spec/AppleSegmentedFrameWitness.lean": {
+   "imports": [
+    "Spec.ArmSegmentedSigner"
+   ],
+   "module": "Spec.AppleSegmentedFrameWitness",
+   "sha256": "1e4e1ba08f6638d25dfaeb7cf8a4485f6687026732c8fb7423a4b5e159f5656f"
+  },
+  "Spec/AppleSha2Composition.lean": {
+   "imports": [
+    "Spec.AppleSignatureRoundTrip"
+   ],
+   "module": "Spec.AppleSha2Composition",
+   "sha256": "70979fa327b58282049cb3b3ef79a0ebe357587bf5d8e7a285424198d9f08cd6"
+  },
+  "Spec/AppleSha2InternalSignerWitness.lean": {
+   "imports": [
+    "Spec.ArmSha2InternalSigner"
+   ],
+   "module": "Spec.AppleSha2InternalSignerWitness",
+   "sha256": "22195fd3260e5ad14f62d05660f243be72a26aa425ad274e64e881f2483d0e9e"
+  },
+  "Spec/AppleSha2NativeSession.lean": {
+   "imports": [
+    "Spec.AppleNativeSession",
+    "Spec.AppleSha2InternalSignerWitness",
+    "Spec.AppleSha2VerifyWitness"
+   ],
+   "module": "Spec.AppleSha2NativeSession",
+   "sha256": "9bb7d7426cdb713231678c9c4676bf26825a22a9230281843446ffa37cbc37e3"
+  },
+  "Spec/AppleSha2PublicSession.lean": {
+   "imports": [
+    "Spec.AppleSha2PureNativeSession",
+    "Spec.AppleSha2PublicVerifyWitness",
+    "Spec.AppleSegmentedFrameWitness"
+   ],
+   "module": "Spec.AppleSha2PublicSession",
+   "sha256": "1d660397539298455f5b0eee9475471248030bde07aaf78410d7086ccb88942d"
+  },
+  "Spec/AppleSha2PublicSignWitness.lean": {
+   "imports": [
+    "Spec.ArmSha2PublicSign",
+    "Spec.AppleSha2InternalSignerWitness",
+    "Spec.AppleSegmentedFrameWitness"
+   ],
+   "module": "Spec.AppleSha2PublicSignWitness",
+   "sha256": "e24cb803cb798eafc9b11ccb08a1ff4521401d9e0a9e0d05cae4c07e170ee7a9"
+  },
+  "Spec/AppleSha2PublicVerifyWitness.lean": {
+   "imports": [
+    "Spec.ArmSha2PublicVerify",
+    "Spec.AppleSha2VerifyWitness"
+   ],
+   "module": "Spec.AppleSha2PublicVerifyWitness",
+   "sha256": "c1cb0f923c14d83e03ed507e4490fb3d3a28b0353f1605b7852d79a2a8f6b52f"
+  },
+  "Spec/AppleSha2PureNativeSession.lean": {
+   "imports": [
+    "Spec.ApplePureNativeSession",
+    "Spec.AppleSha2NativeSession",
+    "Spec.AppleSha2PublicSignWitness"
+   ],
+   "module": "Spec.AppleSha2PureNativeSession",
+   "sha256": "973aa1fba35d7f4606ad1fcf9fc1f3cb9c23a3651d723f2e4413f97b712bf438"
+  },
+  "Spec/AppleSha2VerifyLengthWitness.lean": {
+   "imports": [
+    "Spec.ArmVerifyLength"
+   ],
+   "module": "Spec.AppleSha2VerifyLengthWitness",
+   "sha256": "58fcb02e5fb603f6f814b03366c479e9c48ec8c2f985254f6fa5f39cac8683e6"
+  },
+  "Spec/AppleSha2VerifyWitness.lean": {
+   "imports": [
+    "Spec.ArmSha2Verify",
+    "Spec.AppleSha2VerifyLengthWitness"
+   ],
+   "module": "Spec.AppleSha2VerifyWitness",
+   "sha256": "1b08fe8b3e1d14d1bcc19b395627fb44d67ad3f49f52ba952e63dcf1288dbba7"
+  },
+  "Spec/AppleShakeDigest.lean": {
+   "imports": [
+    "Spec.AppleKeccakWitness",
+    "Spec.SlhDsa"
+   ],
+   "module": "Spec.AppleShakeDigest",
+   "sha256": "30ee2f251fd29644ed152f352822cb29de303c9dcb7ea098c51e6c090870f792"
+  },
+  "Spec/AppleSignRejectWitness.lean": {
+   "imports": [
+    "Spec.ArmSignReject"
+   ],
+   "module": "Spec.AppleSignRejectWitness",
+   "sha256": "103a673239c9808c5c22a98f931ec551b75c5655402188338bad63bda399e42b"
+  },
+  "Spec/AppleSignatureRoundTrip.lean": {
+   "imports": [
+    "Spec.AppleSignerComposition",
+    "Spec.Correctness"
+   ],
+   "module": "Spec.AppleSignatureRoundTrip",
+   "sha256": "0deb1f4f958eea8b9d12339026ea162fae14846d630908900971538c4cd3f90f"
+  },
+  "Spec/AppleSignerComposition.lean": {
+   "imports": [
+    "Spec.AppleShakeDigest",
+    "Spec.Correctness",
+    "Slhdsa.Proofs.Ht"
+   ],
+   "module": "Spec.AppleSignerComposition",
+   "sha256": "9dcaab9ba12f665f86857ccccb89a80421309f3724b0bcabd04796345d2b1c88"
+  },
+  "Spec/AppleVerifyBodyWitness.lean": {
+   "imports": [
+    "Spec.ArmVerifyBody",
+    "Spec.AppleVerifyLengthWitness"
+   ],
+   "module": "Spec.AppleVerifyBodyWitness",
+   "sha256": "07e31249d027a0065832a7e126198df896e0eb5795309f2c651575ecc77e1ecb"
+  },
+  "Spec/AppleVerifyLengthWitness.lean": {
+   "imports": [
+    "Spec.ArmVerifyLength"
+   ],
+   "module": "Spec.AppleVerifyLengthWitness",
+   "sha256": "53f1bbb9b4f5c8719de8942ce2cdbb8a5979fc3271f73e94281f15773f9cfab8"
+  },
+  "Spec/ArmInternalSigner.lean": {
+   "imports": [
+    "Spec.ArmSignCoordinates"
+   ],
+   "module": "Spec.ArmInternalSigner",
+   "sha256": "727809f4c966f4f02e3cd7e0e33c5ed0ee8e01df6ce023e8002f56c07dcf9a35"
+  },
+  "Spec/ArmKeygen.lean": {
+   "imports": [
+    "Spec.AppleSignatureRoundTrip"
+   ],
+   "module": "Spec.ArmKeygen",
+   "sha256": "a5c02153821c54be40e4be1012dad632ba5729ac786b6c1f9484455fba15ce42"
+  },
+  "Spec/ArmParallelKeygen.lean": {
+   "imports": [
+    "Spec.ArmPublicKeygen"
+   ],
+   "module": "Spec.ArmParallelKeygen",
+   "sha256": "e008c8deac5b65a7af8c36bc20e870faccf6b170243e96de3b7b45475657e0bd"
+  },
+  "Spec/ArmPublicKeygen.lean": {
+   "imports": [
+    "Spec.ArmKeygen"
+   ],
+   "module": "Spec.ArmPublicKeygen",
+   "sha256": "51f42149012346aab0c5f96465584ea5bfec23b8e64d1c7c2bd0ba138ac05d7e"
+  },
+  "Spec/ArmPublicReject.lean": {
+   "imports": [
+    "Spec.ArmSignReject"
+   ],
+   "module": "Spec.ArmPublicReject",
+   "sha256": "048a229cc29b0c72260dcb5a3604a6cb719a1ec5236cd03015a885b45dc1e7dc"
+  },
+  "Spec/ArmPureFrame.lean": {
+   "imports": [
+    "Spec.ArmKeygen"
+   ],
+   "module": "Spec.ArmPureFrame",
+   "sha256": "9fe0828913fd3ec6390931186884108c958f2309b6b604f5954ab4b635235df3"
+  },
+  "Spec/ArmPureWrapper.lean": {
+   "imports": [
+    "Spec.ApplePureFrameWitness"
+   ],
+   "module": "Spec.ArmPureWrapper",
+   "sha256": "98c9aad9384b93ecd89922fb50e70ac87e8e7de1f26a917553b7a1f8aa584a1e"
+  },
+  "Spec/ArmRateBlocks.lean": {
+   "imports": [
+    "Spec.ShakeWords"
+   ],
+   "module": "Spec.ArmRateBlocks",
+   "sha256": "2ba500ab46a31ebd5fd6881767831ac7b38f3d81b19ecbf8344e6be1b45c3344"
+  },
+  "Spec/ArmReferenceCalls.lean": {
+   "imports": [
+    "Spec.ArmSha2ReferenceCalls",
+    "Spec.ArmVerifyBody"
+   ],
+   "module": "Spec.ArmReferenceCalls",
+   "sha256": "012e55f92a01ceefc3ef1fd615f7caa5189877a4056d056fc664c2ea0a3aa828"
+  },
+  "Spec/ArmRootComparison.lean": {
+   "imports": [],
+   "module": "Spec.ArmRootComparison",
+   "sha256": "5fc52cfbb48660f315c8376e954b5c1f8eae5277adb329a0caaab50a71aa2673"
+  },
+  "Spec/ArmSegmentedFrame.lean": {
+   "imports": [
+    "Spec.ArmSha2ReferenceCalls"
+   ],
+   "module": "Spec.ArmSegmentedFrame",
+   "sha256": "7d05ff01a3bb8eacfd54c1477c2901571c2f5e6fd7e49331d3e6d86dc55dcb3b"
+  },
+  "Spec/ArmSegmentedKernels.lean": {
+   "imports": [
+    "Spec.ArmSegmentedFrame"
+   ],
+   "module": "Spec.ArmSegmentedKernels",
+   "sha256": "b4614c924c45835e09737e92171cb134ea81959507a6b4acbedd054b8f41d277"
+  },
+  "Spec/ArmSegmentedSigner.lean": {
+   "imports": [
+    "Spec.ArmSegmentedKernels"
+   ],
+   "module": "Spec.ArmSegmentedSigner",
+   "sha256": "c581f4830a3c9811f02570117fa802556a9820dbbcfb3a388d4a373e56379ed7"
+  },
+  "Spec/ArmSha2InternalSigner.lean": {
+   "imports": [
+    "Spec.ArmInternalSigner",
+    "Spec.AppleSha2Composition"
+   ],
+   "module": "Spec.ArmSha2InternalSigner",
+   "sha256": "414f32eac48faa3c44f5b32e113df55fca8af5499d7224975126409caa39f83b"
+  },
+  "Spec/ArmSha2PublicSign.lean": {
+   "imports": [
+    "Spec.ArmPureWrapper"
+   ],
+   "module": "Spec.ArmSha2PublicSign",
+   "sha256": "1430058e0fbdc1024935baae302f25f62bf614d653b86cfe76f06005591f347a"
+  },
+  "Spec/ArmSha2PublicVerify.lean": {
+   "imports": [
+    "Spec.ArmSha2Verify",
+    "Spec.ArmPureWrapper"
+   ],
+   "module": "Spec.ArmSha2PublicVerify",
+   "sha256": "59555eda30cd56a982bddeed97d93f08fcda1aa54f74f2a923e00520419c71f9"
+  },
+  "Spec/ArmSha2ReferenceCalls.lean": {
+   "imports": [
+    "Spec.ArmSha2InternalSigner"
+   ],
+   "module": "Spec.ArmSha2ReferenceCalls",
+   "sha256": "06017a5cdf979883dc106c0489e292445c853d404604382e53023971c50c5a18"
+  },
+  "Spec/ArmSha2Verify.lean": {
+   "imports": [
+    "Spec.ArmVerifyBody"
+   ],
+   "module": "Spec.ArmSha2Verify",
+   "sha256": "0f4141d412909d42d2060925ec0967c91fd3370e17a22632fd7ce74262adb3c2"
+  },
+  "Spec/ArmSha3Binary.lean": {
+   "imports": [
+    "Spec.Shake256"
+   ],
+   "module": "Spec.ArmSha3Binary",
+   "sha256": "7ccb7cb0433f4df0a439fe56818843bb0d9231897662da2f6e5b5e4bff4099ca"
+  },
+  "Spec/ArmSignCoordinates.lean": {
+   "imports": [
+    "Spec.ArmKeygen"
+   ],
+   "module": "Spec.ArmSignCoordinates",
+   "sha256": "5feb53254a863fe673d0dbb80527198b4975270258a712e7c37294f970c37515"
+  },
+  "Spec/ArmSignReject.lean": {
+   "imports": [
+    "Std"
+   ],
+   "module": "Spec.ArmSignReject",
+   "sha256": "04e63d35b94630aa86de6a580ecdfdda6f97a2a97b80b80fbdfb471741ac0122"
+  },
+  "Spec/ArmVerifyBody.lean": {
+   "imports": [
+    "Spec.ArmVerifyLength",
+    "Spec.ArmSignCoordinates",
+    "Spec.ArmRootComparison"
+   ],
+   "module": "Spec.ArmVerifyBody",
+   "sha256": "a6b310e0b9d836fef7c8ed3dae8bf2f4ca5bd0f5bf60820cf1bf583aba4050a2"
+  },
+  "Spec/ArmVerifyLength.lean": {
+   "imports": [
+    "Spec.ArmKeygen"
+   ],
+   "module": "Spec.ArmVerifyLength",
+   "sha256": "6fb21f4987aad06b02b8b57cc8e14dc3aa1eae017c943ebcad201c38b70fd580"
+  },
+  "Spec/Compat128.lean": {
+   "imports": [
+    "Spec.Old128"
+   ],
+   "module": "Spec.Compat128",
+   "sha256": "e38e2e8d766ce99396d513a03d544eddc21cc50ba7b5ce00e6127790dd81105f"
+  },
+  "Spec/Correctness.lean": {
+   "imports": [
+    "Spec.Keys",
+    "Mathlib.Data.Nat.Bitwise",
+    "Mathlib.Tactic.Ring"
+   ],
+   "module": "Spec.Correctness",
+   "sha256": "a38da332f5f8c7ba922e86601dfaa19b405c743427fd4304d8d1fb17ce7c683d"
+  },
+  "Spec/Keys.lean": {
+   "imports": [
+    "Spec.SlhDsa"
+   ],
+   "module": "Spec.Keys",
+   "sha256": "db64c506fe7a1bdcac5b50a460c24c1721a24fe6832e74860abc476131672265"
+  },
+  "Spec/Old128.lean": {
+   "imports": [
+    "Spec"
+   ],
+   "module": "Spec.Old128",
+   "sha256": "d54d65130488af5df414214f2c29d23c97fc6eac58c6d84e3e0ba8a3c7fa381b"
+  },
+  "Spec/PreHash.lean": {
+   "imports": [
+    "Spec.Correctness",
+    "Spec.ShakeWords"
+   ],
+   "module": "Spec.PreHash",
+   "sha256": "e48db963222b3a750e24f01dfb9192c4a25cd989a51e91a6024b95f6954d8752"
+  },
+  "Spec/Sha256.lean": {
+   "imports": [],
+   "module": "Spec.Sha256",
+   "sha256": "1d9461421388a88868fe247a78671fec8ae2a0bceba406a8a89dbae50393dd67"
+  },
+  "Spec/Sha512.lean": {
+   "imports": [
+    "Spec.Sha256"
+   ],
+   "module": "Spec.Sha512",
+   "sha256": "67fb39e039c6b88fb7539b0953e3eb464dc7aa502611de36bd3ba0a82417286a"
+  },
+  "Spec/Shake256.lean": {
+   "imports": [
+    "Spec.Sha256"
+   ],
+   "module": "Spec.Shake256",
+   "sha256": "fff6af29d32bdad526c8e2c93ae69a44c700c863d9794969040d223cc621b015"
+  },
+  "Spec/ShakeWords.lean": {
+   "imports": [
+    "Spec.Shake256",
+    "Mathlib.Data.List.Induction"
+   ],
+   "module": "Spec.ShakeWords",
+   "sha256": "5a3304a591284acafbfdb95217054a7bffb33b1551e4d603e8d4edf33a8b30d8"
+  },
+  "Spec/SlhDsa.lean": {
+   "imports": [
+    "Spec.Sha256",
+    "Spec.Sha512",
+    "Spec.Shake256"
+   ],
+   "module": "Spec.SlhDsa",
+   "sha256": "1a7d5083c64c828289c256270a97b849c910ad1671622b3379a730488f555fcc"
+  }
+ },
+ "ok": true,
+ "policy": {
+  "allow_opaque_files": [],
+  "allow_partial_files": [],
+  "allowed_external_imports": [
+   "Init",
+   "Std",
+   "Aeneas",
+   "Mathlib",
+   "Batteries",
+   "Aesop",
+   "Qq",
+   "Plausible"
+  ],
+  "reviewed_exceptions": {
+   "../trust/Trust/SatGoal.lean": {
+    "allow": [
+     "elab",
+     "import Lean"
+    ],
+    "reason": "speclock_goal% term elaborator: builds the satisfiability goal of a named theorem from its kernel type (with over%, listed constants become existentials, Trust.generalizeOver); speclock independently rebuilds the goal and has the kernel check each witness against it",
+    "sha256": "daa0542a08bdfeae4c5241046c70714698a44fb39f3746978d6f03eb13cde57d"
+   },
+   "Ct/Attr.lean": {
+    "allow": [
+     "register_simp_attr",
+     "register_label_attr",
+     "import Lean"
+    ],
+    "reason": "declares the ct_erase simp set and the ct_rel label set; registering an attribute adds no declarations, and every lemma later tagged with them is an ordinary kernel-checked theorem",
+    "sha256": "65f6d07ba9aa173dad88349beab0dcfee0760f09dd5be3374d5aae865b9052e4"
+   },
+   "Ct/Check.lean": {
+    "allow": [
+     "elab"
+    ],
+    "reason": "#ct_check, #ct_expect_reject and #ct_resolves commands: read definitions and throw on a reported constant; add no declarations",
+    "sha256": "ebd2f863b9ed2c71db682dc5dd0b6a85191fbabacd9c9ec63725913e1287b7d0"
+   },
+   "Ct/Do.lean": {
+    "allow": [
+     "partial",
+     "@[term_elab]"
+    ],
+    "reason": "do-notation elaborator for Ct.Leak (adapted from Aeneas Do/Elab.lean): the partial defs are meta-level elaborator helpers that run only at elaboration and are not referenced by any theorem; the term elaborator's output (the slhdsa_leak definitions) is kernel-checked and pinned by the meaning-closure hashes",
+    "sha256": "83698613d53810adbd6784165f8b7c3747680e41704a7c9da11396af67900ecf"
+   },
+   "Ct/Erase.lean": {
+    "allow": [
+     "syntax",
+     "macro_rules",
+     "elab"
+    ],
+    "reason": "ct_erase_tac / ct_erase_rec_tac tactics and the #ct_derive_erasure command, which states and proves erase_eq theorems for the instrumented copies; each is an ordinary theorem checked by the kernel",
+    "sha256": "bcdb1d9c2840cd000910edb8fbcb784247d936d5d911fe5c609cd7e43b45de1c"
+   },
+   "Ct/Heads.lean": {
+    "allow": [
+     "elab",
+     "macro"
+    ],
+    "reason": "heads_facts, heads_disch, heads_range and related tactics; tactic macro or elaborator: builds proof terms only, which the kernel checks",
+    "sha256": "f08af03b2419f193e9fc3b67426aef304fddfde4cd51a8ea049f674146d08f74"
+   },
+   "Ct/ShakeEncoding.lean": {
+    "allow": [
+     "macro"
+    ],
+    "reason": "tactic macro codec_traces; tactic macro or elaborator: builds proof terms only, which the kernel checks",
+    "sha256": "025591f86434502bbe4497fab33c1fc9e7bd6716356a4547d1cf9e2188e01dc0"
+   },
+   "Ct/ShakePermutation.lean": {
+    "allow": [
+     "macro"
+    ],
+    "reason": "tactic macro fixed_lanes; tactic macro or elaborator: builds proof terms only, which the kernel checks",
+    "sha256": "4689505719cfab493252ab1aa20be740b4fd5a49acfa2333506252b9f3092809"
+   },
+   "Ct/ShakeSets.lean": {
+    "allow": [
+     "macro"
+    ],
+    "reason": "tactic macro suite_traces; tactic macro or elaborator: builds proof terms only, which the kernel checks",
+    "sha256": "96ab963814e8184bf6b63129270b5fb47ded19ea05115fef9bcf92eabad647e2"
+   },
+   "Ct/ShakeSponge.lean": {
+    "allow": [
+     "macro"
+    ],
+    "reason": "tactic macro sponge_steps; tactic macro or elaborator: builds proof terms only, which the kernel checks",
+    "sha256": "6689f1e258645ccabbad6ce10bc967061451e12ec93f243a8c712aeb8ac71c5c"
+   },
+   "Ct/Sign.lean": {
+    "allow": [
+     "macro"
+    ],
+    "reason": "tactic macro inv (rw/obtain/subst); tactic macro or elaborator: builds proof terms only, which the kernel checks",
+    "sha256": "746aae73268583f544bc6eb495a3ad4c01cf4a815d44f3cd1be4fa319570ed40"
+   },
+   "Ct/Tactic.lean": {
+    "allow": [
+     "elab",
+     "macro"
+    ],
+    "reason": "ct_facts, ct_side, ct_clean, ct_call, ct_uncurry, ct_step, ct_steps; tactic macro or elaborator: builds proof terms only, which the kernel checks",
+    "sha256": "b62bfe5a69fc707db933731ca8a63c8ead275c01fee7484d3d8ffffdaae08aec"
+   },
+   "Facade/ApplePublicAgreement.lean": {
+    "allow": [
+     "run_cmd"
+    ],
+    "reason": "run_cmd only calls Lean.collectAxioms on listed theorems and throws if one depends on an axiom outside propext/Classical.choice/Quot.sound; reads the environment, adds nothing",
+    "sha256": "8e69cfb67615a2dbeaee284d0990142cfd13e6622381ec03f9c25068a18589dc"
+   },
+   "Facade/Der.lean": {
+    "allow": [
+     "macro"
+    ],
+    "reason": "local tactic macro der_errors (simp with a fixed lemma list); tactic macro or elaborator: builds proof terms only, which the kernel checks",
+    "sha256": "b4142f8742166e8f4b9506be9d5857407cc529cf436bd5eda9738294eb4cf081"
+   },
+   "Facade/EndToEnd.lean": {
+    "allow": [
+     "run_cmd",
+     "import Lean.Util.CollectAxioms"
+    ],
+    "reason": "run_cmd only calls Lean.collectAxioms on listed theorems and throws if one depends on an axiom outside propext/Classical.choice/Quot.sound; reads the environment, adds nothing; the import provides collectAxioms",
+    "sha256": "a6b2f5c995f9b9a73bfc714dfffa866def29bfd14cd019ee76440e9f3a29ba1d"
+   },
+   "Facade/NativeAgreement.lean": {
+    "allow": [
+     "run_cmd"
+    ],
+    "reason": "run_cmd only calls Lean.collectAxioms on listed theorems and throws if one depends on an axiom outside propext/Classical.choice/Quot.sound; reads the environment, adds nothing",
+    "sha256": "3f7abfb18fe441501b99ba60404e522a918f0669e096de4cb36ba7f702c1bbb9"
+   },
+   "Facade/PublicSession.lean": {
+    "allow": [
+     "macro",
+     "run_cmd"
+    ],
+    "reason": "local tactic macro apply_public_entries (tactic macro or elaborator: builds proof terms only, which the kernel checks); run_cmd only calls Lean.collectAxioms on listed theorems and throws if one depends on an axiom outside propext/Classical.choice/Quot.sound; reads the environment, adds nothing",
+    "sha256": "d6ceccd4fcf502bc2ef99bfbe3b73f6f9921147765f122e1c1ff606f94812bef"
+   },
+   "Facade/SetNames.lean": {
+    "allow": [
+     "macro"
+    ],
+    "reason": "local command macro named_set: emits abbrev/instance aliases of the long set names; the aliases are ordinary kernel-checked definitions",
+    "sha256": "0cebb00ba1a330da5a85ce81a78fb119536045e380ce69cd881cb158f4d58099"
+   },
+   "Spec/AppleNativeSession.lean": {
+    "allow": [
+     "run_cmd",
+     "import Lean.Util.CollectAxioms"
+    ],
+    "reason": "run_cmd only calls Lean.collectAxioms on listed theorems and throws if one depends on an axiom outside propext/Classical.choice/Quot.sound; reads the environment, adds nothing; the import provides collectAxioms",
+    "sha256": "6743d8243084a68afef11fa14e194bdbcb84318b5b25314cfd3d4f106402ae30"
+   },
+   "Spec/AppleNativeVerdict.lean": {
+    "allow": [
+     "run_cmd"
+    ],
+    "reason": "run_cmd only calls Lean.collectAxioms on listed theorems and throws if one depends on an axiom outside propext/Classical.choice/Quot.sound; reads the environment, adds nothing",
+    "sha256": "994324d348f065ac383dcc5e2e3430132b31bf3d5427a4cf5243d89f859209c1"
+   },
+   "Spec/ApplePureNativeSession.lean": {
+    "allow": [
+     "run_cmd"
+    ],
+    "reason": "run_cmd only calls Lean.collectAxioms on listed theorems and throws if one depends on an axiom outside propext/Classical.choice/Quot.sound; reads the environment, adds nothing",
+    "sha256": "815c99c170f559d1c8f07a32de8acfc5dac181ed0459fe4c271d3339024993da"
+   },
+   "Spec/AppleSha2NativeSession.lean": {
+    "allow": [
+     "run_cmd"
+    ],
+    "reason": "run_cmd only calls Lean.collectAxioms on listed theorems and throws if one depends on an axiom outside propext/Classical.choice/Quot.sound; reads the environment, adds nothing",
+    "sha256": "9bb7d7426cdb713231678c9c4676bf26825a22a9230281843446ffa37cbc37e3"
+   },
+   "Spec/AppleSha2PublicSession.lean": {
+    "allow": [
+     "run_cmd"
+    ],
+    "reason": "run_cmd only calls Lean.collectAxioms on listed theorems and throws if one depends on an axiom outside propext/Classical.choice/Quot.sound; reads the environment, adds nothing",
+    "sha256": "1d660397539298455f5b0eee9475471248030bde07aaf78410d7086ccb88942d"
+   }
+  },
+  "roots": [
+   "Avx2.Funs",
+   "Avx2.FunsExternal",
+   "Avx2.Load",
+   "Avx2.Proof",
+   "Avx2.Types",
+   "Avx2.TypesExternal",
+   "Ct",
+   "Ct.Arith",
+   "Ct.Attr",
+   "Ct.ChainTop",
+   "Ct.Check",
+   "Ct.CheckTest",
+   "Ct.CheckTestBuild",
+   "Ct.Compress512Top",
+   "Ct.CompressTop",
+   "Ct.Do",
+   "Ct.Encoding",
+   "Ct.Erase",
+   "Ct.Facts",
+   "Ct.FactsMulti",
+   "Ct.Fors",
+   "Ct.Funs",
+   "Ct.Hash",
+   "Ct.Heads",
+   "Ct.Leak",
+   "Ct.Model",
+   "Ct.ModelBuild",
+   "Ct.Rel",
+   "Ct.Sets.Sha2_128f",
+   "Ct.Sets.Sha2_128s",
+   "Ct.Sets.Sha2_192f",
+   "Ct.Sets.Sha2_192s",
+   "Ct.Sets.Sha2_256f",
+   "Ct.Sets.Sha2_256s",
+   "Ct.Sha256",
+   "Ct.Sha256Core",
+   "Ct.Sha512",
+   "Ct.Sha512Core",
+   "Ct.ShakeEncoding",
+   "Ct.ShakeHash",
+   "Ct.ShakePermutation",
+   "Ct.ShakeSets",
+   "Ct.ShakeSigning",
+   "Ct.ShakeSponge",
+   "Ct.ShakeTrees",
+   "Ct.Sign",
+   "Ct.SignFacts",
+   "Ct.Sim",
+   "Ct.Slh",
+   "Ct.Tactic",
+   "Ct.Theorems",
+   "Ct.Wots",
+   "Ct.Xmss",
+   "Facade",
+   "Facade.ApplePublicAgreement",
+   "Facade.Der",
+   "Facade.EndToEnd",
+   "Facade.Funs",
+   "Facade.FunsExternal",
+   "Facade.Keygen",
+   "Facade.Multipart",
+   "Facade.MultipartApi",
+   "Facade.NativeAgreement",
+   "Facade.Parse",
+   "Facade.PublicSession",
+   "Facade.Randomized",
+   "Facade.SetNames",
+   "Facade.Sign",
+   "Facade.Suite",
+   "Facade.Types",
+   "Facade.TypesExternal",
+   "Facade.Verify",
+   "Platform",
+   "Platform.Compress",
+   "Platform.Compress512",
+   "Platform.Funs",
+   "Platform.FunsExternal",
+   "Platform.Rounds",
+   "Platform.Types",
+   "Platform.TypesExternal",
+   "Shani.Digest",
+   "Shani.Funs",
+   "Shani.FunsExternal",
+   "Shani.Lane",
+   "Shani.Pair",
+   "Shani.Rounds",
+   "Shani.Schedule",
+   "Shani.Types",
+   "Shani.TypesExternal",
+   "Slhdsa",
+   "Slhdsa.AdapterTheorems",
+   "Slhdsa.ApiTheorems",
+   "Slhdsa.Compat128",
+   "Slhdsa.EncodingTheorems",
+   "Slhdsa.Funs",
+   "Slhdsa.Proofs.Adapter",
+   "Slhdsa.Proofs.Api",
+   "Slhdsa.Proofs.Basic",
+   "Slhdsa.Proofs.ChainTop",
+   "Slhdsa.Proofs.Compress512Top",
+   "Slhdsa.Proofs.CompressTop",
+   "Slhdsa.Proofs.Encoding",
+   "Slhdsa.Proofs.Fors",
+   "Slhdsa.Proofs.Hash",
+   "Slhdsa.Proofs.HashMsg",
+   "Slhdsa.Proofs.Ht",
+   "Slhdsa.Proofs.Keccak",
+   "Slhdsa.Proofs.Params",
+   "Slhdsa.Proofs.Sets",
+   "Slhdsa.Proofs.Sha256",
+   "Slhdsa.Proofs.Sha256Core",
+   "Slhdsa.Proofs.Sha512",
+   "Slhdsa.Proofs.Sha512Core",
+   "Slhdsa.Proofs.Shake256",
+   "Slhdsa.Proofs.ShakeAdapter",
+   "Slhdsa.Proofs.ShakeAddress",
+   "Slhdsa.Proofs.ShakeApi",
+   "Slhdsa.Proofs.ShakeFors",
+   "Slhdsa.Proofs.ShakeHash",
+   "Slhdsa.Proofs.ShakeHt",
+   "Slhdsa.Proofs.ShakeSlh",
+   "Slhdsa.Proofs.ShakeWots",
+   "Slhdsa.Proofs.ShakeXmss",
+   "Slhdsa.Proofs.Slh",
+   "Slhdsa.Proofs.Util",
+   "Slhdsa.Proofs.Wots",
+   "Slhdsa.Proofs.Xmss",
+   "Slhdsa.Theorems",
+   "Slhdsa.Types",
+   "Spec",
+   "Spec.AppleChainScheduler",
+   "Spec.AppleEndToEnd",
+   "Spec.AppleInternalSignerWitness",
+   "Spec.AppleKeccakWitness",
+   "Spec.AppleKeygenWitness",
+   "Spec.AppleNativeSession",
+   "Spec.AppleNativeVerdict",
+   "Spec.ApplePublicKeygenWitness",
+   "Spec.ApplePublicRejectWitness",
+   "Spec.ApplePureFrameWitness",
+   "Spec.ApplePureNativeSession",
+   "Spec.ApplePureWrapperWitness",
+   "Spec.AppleRateBlocksWitness",
+   "Spec.AppleSegmentedFrameWitness",
+   "Spec.AppleSha2Composition",
+   "Spec.AppleSha2InternalSignerWitness",
+   "Spec.AppleSha2NativeSession",
+   "Spec.AppleSha2PublicSession",
+   "Spec.AppleSha2PublicSignWitness",
+   "Spec.AppleSha2PublicVerifyWitness",
+   "Spec.AppleSha2PureNativeSession",
+   "Spec.AppleSha2VerifyLengthWitness",
+   "Spec.AppleSha2VerifyWitness",
+   "Spec.AppleShakeDigest",
+   "Spec.AppleSignRejectWitness",
+   "Spec.AppleSignatureRoundTrip",
+   "Spec.AppleSignerComposition",
+   "Spec.AppleVerifyBodyWitness",
+   "Spec.AppleVerifyLengthWitness",
+   "Spec.ArmInternalSigner",
+   "Spec.ArmKeygen",
+   "Spec.ArmParallelKeygen",
+   "Spec.ArmPublicKeygen",
+   "Spec.ArmPublicReject",
+   "Spec.ArmPureFrame",
+   "Spec.ArmPureWrapper",
+   "Spec.ArmRateBlocks",
+   "Spec.ArmReferenceCalls",
+   "Spec.ArmRootComparison",
+   "Spec.ArmSegmentedFrame",
+   "Spec.ArmSegmentedKernels",
+   "Spec.ArmSegmentedSigner",
+   "Spec.ArmSha2InternalSigner",
+   "Spec.ArmSha2PublicSign",
+   "Spec.ArmSha2PublicVerify",
+   "Spec.ArmSha2ReferenceCalls",
+   "Spec.ArmSha2Verify",
+   "Spec.ArmSha3Binary",
+   "Spec.ArmSignCoordinates",
+   "Spec.ArmSignReject",
+   "Spec.ArmVerifyBody",
+   "Spec.ArmVerifyLength",
+   "Spec.Compat128",
+   "Spec.Correctness",
+   "Spec.Keys",
+   "Spec.Old128",
+   "Spec.PreHash",
+   "Spec.Sha256",
+   "Spec.Sha512",
+   "Spec.Shake256",
+   "Spec.ShakeWords",
+   "Spec.SlhDsa",
+   "SpecWitness"
+  ],
+  "source_dirs": [
+   ".",
+   "../trust",
+   "../trust/witnesses"
+  ]
+ },
+ "schema": "preflight/1",
+ "violations": []
+}

@@ -29,3 +29,13 @@ name = "Avx2"
 
 [[lean_lib]]
 name = "Shani"
+
+# Spec-surface lock (trust/): the goal elaborator and the satisfiability witnesses it checks.
+[[lean_lib]]
+name = "TrustGoal"
+srcDir = "../trust"
+roots = ["Trust.SatGoal"]
+
+[[lean_lib]]
+name = "SpecWitness"
+srcDir = "../trust/witnesses"

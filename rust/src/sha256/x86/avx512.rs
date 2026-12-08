@@ -653,7 +653,9 @@ pub(super) unsafe fn fors_subtree_16(
     );
     let base: [__m512i; 16] = core::array::from_fn(|i| {
         _mm512_set1_epi32(i32::from_be_bytes(
-            template[4 * i..4 * i + 4].try_into().unwrap(),
+            template[4 * i..4 * i + 4]
+                .try_into()
+                .expect("4-byte chunk of 64-byte block"),
         ))
     });
     let init = state.map(|x| _mm512_set1_epi32(x as i32));
@@ -747,7 +749,9 @@ pub(super) unsafe fn fors_subtree_16(
             crate::hash::pair_block(&adrs.with_word2(level).with_word3(0), &[0u8; 16], &[0u8; 16]);
         let pbase: [__m512i; 16] = core::array::from_fn(|i| {
             _mm512_set1_epi32(i32::from_be_bytes(
-                pair_tpl[4 * i..4 * i + 4].try_into().unwrap(),
+                pair_tpl[4 * i..4 * i + 4]
+                    .try_into()
+                    .expect("4-byte chunk of 64-byte block"),
             ))
         });
         let p4 = round(

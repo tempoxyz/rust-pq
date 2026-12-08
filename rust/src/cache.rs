@@ -280,7 +280,7 @@ mod sha2_ops {
         true
     }
 
-    fn fors_sign_with_pk<const N: usize>(
+    pub(super) fn fors_sign_with_pk<const N: usize>(
         p: &Params,
         md: &[u8],
         sk_seed: &[u8; N],
@@ -2795,5 +2795,41 @@ impl<const N: usize> core::fmt::Debug for TopTreeCache<N> {
             .field("top_tree_nodes", &self.top_tree.len())
             .field("layer_d2_cached_trees", &self.layer_d2.len())
             .finish_non_exhaustive()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::address::FORS_TREE;
+    use crate::params::{SHA2_128F, SHA2_128S, SHA2_192S, SHA2_256S};
+
+    fn check_fors_sign_with_pk<const N: usize>(p: &Params) {
+        let sk_seed: [u8; N] = core::array::from_fn(|i| (i * 19 + 3) as u8);
+        let pk_seed: [u8; N] = core::array::from_fn(|i| (i * 29 + 11) as u8);
+        let seed = crate::hash::seed_ctx(&pk_seed);
+        let md: alloc::vec::Vec<u8> = (0..64u8).map(|i| i.wrapping_mul(37).wrapping_add(7)).collect();
+        let adrs = Adrs::new()
+            .with_layer(0)
+            .with_tree(0x1122334455667788)
+            .with_type(FORS_TREE)
+            .with_keypair(17);
+
+        let expected_sig = crate::fors::fors_sign(p, &md, &sk_seed, &seed, adrs);
+        let expected_pk = crate::fors::fors_pk_from_sig(p, &expected_sig, &md, &seed, adrs);
+
+        let (actual_sig, actual_pk) =
+            sha2_ops::fors_sign_with_pk(p, &md, &sk_seed, &seed, adrs);
+
+        assert_eq!(actual_sig, expected_sig);
+        assert_eq!(actual_pk, expected_pk);
+    }
+
+    #[test]
+    fn sha2_fors_sign_with_pk_matches_fors_sign_and_pk() {
+        check_fors_sign_with_pk::<16>(&SHA2_128S);
+        check_fors_sign_with_pk::<16>(&SHA2_128F);
+        check_fors_sign_with_pk::<24>(&SHA2_192S);
+        check_fors_sign_with_pk::<32>(&SHA2_256S);
     }
 }

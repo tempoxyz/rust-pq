@@ -58,7 +58,7 @@ jobs:
         run: ./scripts/run-isa-tiers.sh x86_64
 
   aarch64-isa-tiers:
-    name: AArch64 ISA tiers (QEMU -cpu matrix across all 5 SHA/NEON combinations)
+    name: AArch64 ISA tiers (QEMU -cpu matrix across all 4 valid SHA/NEON combinations)
     runs-on: depot-ubuntu-latest-16
     timeout-minutes: 30
     permissions:
@@ -98,5 +98,5 @@ jobs:
           sudo apt-get install -y --no-install-recommends meson ninja-build pkg-config libglib2.0-dev
           ./scripts/build-qemu-user.sh
 
-      - name: Run tests across all 5 AArch64 ISA tiers
+      - name: Run tests across all 4 AArch64 ISA tiers
         run: ./scripts/run-isa-tiers.sh aarch64

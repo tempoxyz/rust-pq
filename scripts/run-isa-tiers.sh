@@ -75,10 +75,16 @@ elif [ "$ARCH" = "aarch64" ]; then
   mapfile -t RUST_BINS <<< "$rust_bins_out"
   compat_bins_out="$(collect_bins compat "${COMPAT_TESTS[*]}" --target aarch64-unknown-linux-gnu --features platform-sha2)"
   mapfile -t COMPAT_BINS <<< "$compat_bins_out"
+  # Valid AArch64 ISA tiers per Rust's AArch64 target-feature model: `sha2`
+  # checks FEAT_SHA1 + FEAT_SHA256, and `sha3` implies `sha2` and checks
+  # FEAT_SHA512 + FEAT_SHA3 (so FEAT_SHA3 without FEAT_SHA512 is not a valid
+  # target-feature combination).
+  # See:
+  #   https://doc.rust-lang.org/stable/reference/attributes/codegen.html#aarch64
+  #   https://doc.rust-lang.org/stable/std/arch/macro.is_aarch64_feature_detected.html
   TIERS=(
     "neon-only|max,x-sha2=0,x-sha3=off"
     "sha256-only|max,x-sha2=1,x-sha3=off"
-    "sha256-sha3-no-sha512|max,x-sha2=1,x-sha3=on"
     "sha256-sha512-no-sha3|max,x-sha2=2,x-sha3=off"
     "max|max"
   )

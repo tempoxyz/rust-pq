@@ -125,10 +125,15 @@ fn expected_aarch64_isa_tier_matches_hwcap() {
         (hwcap & HWCAP_SHA3) != 0,
         (hwcap & HWCAP_SHA512) != 0,
     );
+    // Valid AArch64 ISA tiers per Rust's AArch64 target-feature model: `sha2`
+    // checks FEAT_SHA1 + FEAT_SHA256, and `sha3` implies `sha2` and checks
+    // FEAT_SHA512 + FEAT_SHA3 (so FEAT_SHA3 without FEAT_SHA512 is not a valid
+    // target-feature combination):
+    //   https://doc.rust-lang.org/stable/reference/attributes/codegen.html#aarch64
+    //   https://doc.rust-lang.org/stable/std/arch/macro.is_aarch64_feature_detected.html
     let expected = match tier.as_str() {
         "neon-only" => (true, false, false, false),
         "sha256-only" => (true, true, false, false),
-        "sha256-sha3-no-sha512" => (true, true, true, false),
         "sha256-sha512-no-sha3" => (true, true, false, true),
         "max" => (true, true, true, true),
         other => panic!("unknown aarch64 SLHDSA_EXPECT_ISA_TIER={other}"),

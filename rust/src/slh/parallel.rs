@@ -67,7 +67,7 @@ where
     // split small trees (`hp == 3..4`) down to leaves.
     #[cfg(target_arch = "x86_64")]
     let sub_h = if p.hp >= 8 {
-        3
+        4
     } else if p.hp >= 6 {
         2
     } else {
@@ -203,6 +203,9 @@ where
     let mut jobs: Vec<WorkItem> = Vec::new();
 
     // --- 1. XMSS auth path nodes (splitting tall subtrees) + signing leaf PKs ---
+    #[cfg(target_arch = "x86_64")]
+    let xmss_target: u32 = if p.hp >= 6 { 4 } else { 2 };
+    #[cfg(not(target_arch = "x86_64"))]
     let xmss_target: u32 = if p.hp >= 6 { 3 } else { 2 };
     let mut xmss_meta: Vec<XmssAuthMeta> = Vec::with_capacity(d * hp);
     let mut xmss_slot_count = 0usize;

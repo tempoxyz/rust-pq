@@ -209,6 +209,19 @@ pub(crate) fn fors_leaves<const N: usize>(
     unsafe { avx512::fors_leaves(state, sk_seed, adrs, first, out) };
 }
 
+pub(crate) fn fors_subtree_16(
+    state: &[u32; 8],
+    sk_seed: &[u8; 16],
+    adrs: crate::address::Adrs,
+    index: u32,
+    height: u32,
+    out: &mut [[u8; 16]; 16],
+) {
+    assert!((4..=7).contains(&height) && avx512_available());
+    // SAFETY: AVX-512F/BW and height bounds have been checked above.
+    unsafe { avx512::fors_subtree_16(state, sk_seed, adrs, index, height, out) };
+}
+
 pub(crate) fn fors_parents<const N: usize>(
     state: &[u32; 8],
     adrs: crate::address::Adrs,

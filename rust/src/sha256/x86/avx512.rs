@@ -90,6 +90,185 @@ macro_rules! compression {
     }};
 }
 
+// Two independent 16-lane SHA-256 blocks interleaved round-by-round (32 lanes total).
+macro_rules! compression_2x {
+    ($initial:expr,$state0:expr,$words0:expr,$state1:expr,$words1:expr) => {{
+        let initial = $initial;
+        let mut s0 = $state0;
+        let mut w0 = $words0;
+        let mut s1 = $state1;
+        let mut w1 = $words1;
+
+        macro_rules! step2 {
+            ($i:expr) => {{
+                const I: usize = $i;
+                compression_step::<I>(&mut s0, &mut w0);
+                compression_step::<I>(&mut s1, &mut w1);
+            }};
+        }
+        macro_rules! four2 {
+            ($i:expr) => {
+                step2!($i);
+                step2!($i + 1);
+                step2!($i + 2);
+                step2!($i + 3);
+            };
+        }
+        four2!(4);
+        four2!(8);
+        four2!(12);
+        four2!(16);
+        four2!(20);
+        four2!(24);
+        four2!(28);
+        four2!(32);
+        four2!(36);
+        four2!(40);
+        four2!(44);
+        four2!(48);
+        four2!(52);
+        four2!(56);
+        four2!(60);
+        let out0 = [
+            _mm512_add_epi32(initial[0], s0[0]),
+            _mm512_add_epi32(initial[1], s0[1]),
+            _mm512_add_epi32(initial[2], s0[2]),
+            _mm512_add_epi32(initial[3], s0[3]),
+            _mm512_add_epi32(initial[4], s0[4]),
+            _mm512_add_epi32(initial[5], s0[5]),
+            _mm512_add_epi32(initial[6], s0[6]),
+            _mm512_add_epi32(initial[7], s0[7]),
+        ];
+        let out1 = [
+            _mm512_add_epi32(initial[0], s1[0]),
+            _mm512_add_epi32(initial[1], s1[1]),
+            _mm512_add_epi32(initial[2], s1[2]),
+            _mm512_add_epi32(initial[3], s1[3]),
+            _mm512_add_epi32(initial[4], s1[4]),
+            _mm512_add_epi32(initial[5], s1[5]),
+            _mm512_add_epi32(initial[6], s1[6]),
+            _mm512_add_epi32(initial[7], s1[7]),
+        ];
+        (out0, out1)
+    }};
+}
+
+// 16-lane SHA-256 starting at round 5 (when w[0..5] are uniform across all lanes).
+macro_rules! compression_from5 {
+    ($initial:expr,$state:expr,$words:expr) => {{
+        let initial = $initial;
+        let mut state = $state;
+        let mut w = $words;
+
+        macro_rules! step {
+            ($i:expr) => {{
+                const I: usize = $i;
+                compression_step::<I>(&mut state, &mut w);
+            }};
+        }
+        macro_rules! four {
+            ($i:expr) => {
+                step!($i);
+                step!($i + 1);
+                step!($i + 2);
+                step!($i + 3);
+            };
+        }
+        step!(5);
+        step!(6);
+        step!(7);
+        four!(8);
+        four!(12);
+        four!(16);
+        four!(20);
+        four!(24);
+        four!(28);
+        four!(32);
+        four!(36);
+        four!(40);
+        four!(44);
+        four!(48);
+        four!(52);
+        four!(56);
+        four!(60);
+        [
+            _mm512_add_epi32(initial[0], state[0]),
+            _mm512_add_epi32(initial[1], state[1]),
+            _mm512_add_epi32(initial[2], state[2]),
+            _mm512_add_epi32(initial[3], state[3]),
+            _mm512_add_epi32(initial[4], state[4]),
+            _mm512_add_epi32(initial[5], state[5]),
+            _mm512_add_epi32(initial[6], state[6]),
+            _mm512_add_epi32(initial[7], state[7]),
+        ]
+    }};
+}
+
+// 32-lane SHA-256 starting at round 5 (when w[0..5] are uniform across all 32 lanes).
+macro_rules! compression_2x_from5 {
+    ($initial:expr,$state0:expr,$words0:expr,$state1:expr,$words1:expr) => {{
+        let initial = $initial;
+        let mut s0 = $state0;
+        let mut w0 = $words0;
+        let mut s1 = $state1;
+        let mut w1 = $words1;
+
+        macro_rules! step2 {
+            ($i:expr) => {{
+                const I: usize = $i;
+                compression_step::<I>(&mut s0, &mut w0);
+                compression_step::<I>(&mut s1, &mut w1);
+            }};
+        }
+        macro_rules! four2 {
+            ($i:expr) => {
+                step2!($i);
+                step2!($i + 1);
+                step2!($i + 2);
+                step2!($i + 3);
+            };
+        }
+        step2!(5);
+        step2!(6);
+        step2!(7);
+        four2!(8);
+        four2!(12);
+        four2!(16);
+        four2!(20);
+        four2!(24);
+        four2!(28);
+        four2!(32);
+        four2!(36);
+        four2!(40);
+        four2!(44);
+        four2!(48);
+        four2!(52);
+        four2!(56);
+        four2!(60);
+        let out0 = [
+            _mm512_add_epi32(initial[0], s0[0]),
+            _mm512_add_epi32(initial[1], s0[1]),
+            _mm512_add_epi32(initial[2], s0[2]),
+            _mm512_add_epi32(initial[3], s0[3]),
+            _mm512_add_epi32(initial[4], s0[4]),
+            _mm512_add_epi32(initial[5], s0[5]),
+            _mm512_add_epi32(initial[6], s0[6]),
+            _mm512_add_epi32(initial[7], s0[7]),
+        ];
+        let out1 = [
+            _mm512_add_epi32(initial[0], s1[0]),
+            _mm512_add_epi32(initial[1], s1[1]),
+            _mm512_add_epi32(initial[2], s1[2]),
+            _mm512_add_epi32(initial[3], s1[3]),
+            _mm512_add_epi32(initial[4], s1[4]),
+            _mm512_add_epi32(initial[5], s1[5]),
+            _mm512_add_epi32(initial[6], s1[6]),
+            _mm512_add_epi32(initial[7], s1[7]),
+        ];
+        (out0, out1)
+    }};
+}
+
 #[target_feature(enable = "avx512f,avx512bw")]
 pub(super) fn chains<const N: usize>(
     state: &[u32; 8],
@@ -303,6 +482,36 @@ fn compress(initial: [__m512i; 8], state: [__m512i; 8], w: [__m512i; 16]) -> [__
     compression!(initial, state, w)
 }
 
+#[inline]
+#[target_feature(enable = "avx512f")]
+fn compress2(
+    initial: [__m512i; 8],
+    s0: [__m512i; 8],
+    w0: [__m512i; 16],
+    s1: [__m512i; 8],
+    w1: [__m512i; 16],
+) -> ([__m512i; 8], [__m512i; 8]) {
+    compression_2x!(initial, s0, w0, s1, w1)
+}
+
+#[inline]
+#[target_feature(enable = "avx512f")]
+fn compress_from5(initial: [__m512i; 8], state: [__m512i; 8], w: [__m512i; 16]) -> [__m512i; 8] {
+    compression_from5!(initial, state, w)
+}
+
+#[inline]
+#[target_feature(enable = "avx512f")]
+fn compress2_from5(
+    initial: [__m512i; 8],
+    s0: [__m512i; 8],
+    w0: [__m512i; 16],
+    s1: [__m512i; 8],
+    w1: [__m512i; 16],
+) -> ([__m512i; 8], [__m512i; 8]) {
+    compression_2x_from5!(initial, s0, w0, s1, w1)
+}
+
 #[target_feature(enable = "avx512f,avx512bw")]
 pub(super) fn fors_leaves<const N: usize>(
     state: &[u32; 8],
@@ -318,7 +527,7 @@ pub(super) fn fors_leaves<const N: usize>(
     );
     let base: [__m512i; 16] = core::array::from_fn(|i| {
         _mm512_set1_epi32(i32::from_be_bytes(
-            template[4 * i..4 * i + 4].try_into().unwrap(),
+            template[4 * i..4 * i + 4].try_into().expect("4-byte chunk of 64-byte block"),
         ))
     });
     let state = state.map(|x| _mm512_set1_epi32(x as i32));
@@ -345,9 +554,59 @@ pub(super) fn fors_leaves<const N: usize>(
     );
     let lanes = _mm512_set_epi32(15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0);
     let half = _mm512_set1_epi32(0xffff);
-    for offset in (0..out.len()).step_by(16) {
-        let size = (out.len() - offset).min(16);
-        let batch = &mut out[offset..offset + size];
+    let mut offset = 0usize;
+    while offset + 16 < out.len() {
+        let size1 = (out.len() - (offset + 16)).min(16);
+        let mut w0 = base;
+        let idx0 = _mm512_add_epi32(lanes, _mm512_set1_epi32((first + offset as u32) as i32));
+        w0[4] = _mm512_or_si512(w0[4], _mm512_srli_epi32::<16>(idx0));
+        let high0 = _mm512_slli_epi32::<16>(idx0);
+        w0[5] = _mm512_or_si512(high0, _mm512_and_si512(w0[5], half));
+
+        let mut w1 = base;
+        let idx1 = _mm512_add_epi32(
+            lanes,
+            _mm512_set1_epi32((first + (offset + 16) as u32) as i32),
+        );
+        w1[4] = _mm512_or_si512(w1[4], _mm512_srli_epi32::<16>(idx1));
+        let high1 = _mm512_slli_epi32::<16>(idx1);
+        w1[5] = _mm512_or_si512(high1, _mm512_and_si512(w1[5], half));
+
+        let (prf0, prf1) = compress2(state, prefix_prf, w0, prefix_prf, w1);
+
+        w0[2] = _mm512_xor_si512(w0[2], change);
+        w0[5] = _mm512_or_si512(high0, _mm512_srli_epi32::<16>(prf0[0]));
+        for k in 1..N / 4 {
+            w0[5 + k] = _mm512_or_si512(
+                _mm512_slli_epi32::<16>(prf0[k - 1]),
+                _mm512_srli_epi32::<16>(prf0[k]),
+            );
+        }
+        w0[5 + N / 4] = _mm512_or_si512(
+            _mm512_slli_epi32::<16>(prf0[N / 4 - 1]),
+            _mm512_and_si512(w0[5 + N / 4], half),
+        );
+
+        w1[2] = _mm512_xor_si512(w1[2], change);
+        w1[5] = _mm512_or_si512(high1, _mm512_srli_epi32::<16>(prf1[0]));
+        for k in 1..N / 4 {
+            w1[5 + k] = _mm512_or_si512(
+                _mm512_slli_epi32::<16>(prf1[k - 1]),
+                _mm512_srli_epi32::<16>(prf1[k]),
+            );
+        }
+        w1[5 + N / 4] = _mm512_or_si512(
+            _mm512_slli_epi32::<16>(prf1[N / 4 - 1]),
+            _mm512_and_si512(w1[5 + N / 4], half),
+        );
+
+        let (leaf0, leaf1) = compress2(state, prefix_f, w0, prefix_f, w1);
+        write_words(&leaf0, &mut out[offset..offset + 16]);
+        write_words(&leaf1, &mut out[offset + 16..offset + 16 + size1]);
+        offset += 32;
+    }
+    if offset < out.len() {
+        let batch = &mut out[offset..];
         let mut w = base;
         let idx = _mm512_add_epi32(lanes, _mm512_set1_epi32((first + offset as u32) as i32));
         w[4] = _mm512_or_si512(w[4], _mm512_srli_epi32::<16>(idx));
@@ -371,6 +630,216 @@ pub(super) fn fors_leaves<const N: usize>(
     }
 }
 
+// Compute 1 << height FORS leaves (height in 4..=7, N == 16) and reduce levels
+// 1..=height - 4 in transposed __m512i registers using 32-lane SHA-256 and 5-round
+// uniform ADRS prefixes, writing the remaining 16 nodes to out.
+#[target_feature(enable = "avx512f,avx512bw")]
+pub(super) fn fors_subtree_16(
+    state: &[u32; 8],
+    sk_seed: &[u8; 16],
+    adrs: crate::address::Adrs,
+    index: u32,
+    height: u32,
+    out: &mut [[u8; 16]; 16],
+) {
+    use crate::address::FORS_PRF;
+    debug_assert!((4..=7).contains(&height));
+    let groups = 1usize << (height - 4);
+    let first_leaf = index << height;
+
+    let template = crate::hash::short_block(
+        &adrs.with_type(FORS_PRF).with_keypair(adrs.keypair),
+        sk_seed,
+    );
+    let base: [__m512i; 16] = core::array::from_fn(|i| {
+        _mm512_set1_epi32(i32::from_be_bytes(
+            template[4 * i..4 * i + 4]
+                .try_into()
+                .expect("4-byte chunk of 64-byte block"),
+        ))
+    });
+    let init = state.map(|x| _mm512_set1_epi32(x as i32));
+    let change = _mm512_set1_epi32(((adrs.typ as u8 ^ FORS_PRF as u8) as i32) << 16);
+    let prefix = round(
+        round(init, base[0], super::super::K[0]),
+        base[1],
+        super::super::K[1],
+    );
+    let prefix_prf = round(
+        round(prefix, base[2], super::super::K[2]),
+        base[3],
+        super::super::K[3],
+    );
+    let prefix_f = round(
+        round(
+            prefix,
+            _mm512_xor_si512(base[2], change),
+            super::super::K[2],
+        ),
+        base[3],
+        super::super::K[3],
+    );
+    let lanes = _mm512_set_epi32(15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0);
+    let half = _mm512_set1_epi32(0xffff);
+
+    let mut nodes = [[_mm512_setzero_si512(); 4]; 8];
+    let mut g = 0usize;
+    while g + 1 < groups {
+        let mut w0 = base;
+        let idx0 = _mm512_add_epi32(lanes, _mm512_set1_epi32((first_leaf + (g * 16) as u32) as i32));
+        w0[4] = _mm512_or_si512(w0[4], _mm512_srli_epi32::<16>(idx0));
+        let high0 = _mm512_slli_epi32::<16>(idx0);
+        w0[5] = _mm512_or_si512(high0, _mm512_and_si512(w0[5], half));
+
+        let mut w1 = base;
+        let idx1 = _mm512_add_epi32(
+            lanes,
+            _mm512_set1_epi32((first_leaf + ((g + 1) * 16) as u32) as i32),
+        );
+        w1[4] = _mm512_or_si512(w1[4], _mm512_srli_epi32::<16>(idx1));
+        let high1 = _mm512_slli_epi32::<16>(idx1);
+        w1[5] = _mm512_or_si512(high1, _mm512_and_si512(w1[5], half));
+
+        let (prf0, prf1) = compress2(init, prefix_prf, w0, prefix_prf, w1);
+
+        w0[2] = _mm512_xor_si512(w0[2], change);
+        w0[5] = _mm512_or_si512(high0, _mm512_srli_epi32::<16>(prf0[0]));
+        w0[6] = _mm512_or_si512(_mm512_slli_epi32::<16>(prf0[0]), _mm512_srli_epi32::<16>(prf0[1]));
+        w0[7] = _mm512_or_si512(_mm512_slli_epi32::<16>(prf0[1]), _mm512_srli_epi32::<16>(prf0[2]));
+        w0[8] = _mm512_or_si512(_mm512_slli_epi32::<16>(prf0[2]), _mm512_srli_epi32::<16>(prf0[3]));
+        w0[9] = _mm512_or_si512(_mm512_slli_epi32::<16>(prf0[3]), _mm512_and_si512(w0[9], half));
+
+        w1[2] = _mm512_xor_si512(w1[2], change);
+        w1[5] = _mm512_or_si512(high1, _mm512_srli_epi32::<16>(prf1[0]));
+        w1[6] = _mm512_or_si512(_mm512_slli_epi32::<16>(prf1[0]), _mm512_srli_epi32::<16>(prf1[1]));
+        w1[7] = _mm512_or_si512(_mm512_slli_epi32::<16>(prf1[1]), _mm512_srli_epi32::<16>(prf1[2]));
+        w1[8] = _mm512_or_si512(_mm512_slli_epi32::<16>(prf1[2]), _mm512_srli_epi32::<16>(prf1[3]));
+        w1[9] = _mm512_or_si512(_mm512_slli_epi32::<16>(prf1[3]), _mm512_and_si512(w1[9], half));
+
+        let (leaf0, leaf1) = compress2(init, prefix_f, w0, prefix_f, w1);
+        nodes[g] = [leaf0[0], leaf0[1], leaf0[2], leaf0[3]];
+        nodes[g + 1] = [leaf1[0], leaf1[1], leaf1[2], leaf1[3]];
+        g += 2;
+    }
+    if g < groups {
+        let mut w = base;
+        let idx = _mm512_add_epi32(lanes, _mm512_set1_epi32((first_leaf + (g * 16) as u32) as i32));
+        w[4] = _mm512_or_si512(w[4], _mm512_srli_epi32::<16>(idx));
+        let high = _mm512_slli_epi32::<16>(idx);
+        w[5] = _mm512_or_si512(high, _mm512_and_si512(w[5], half));
+        let prf = compress(init, prefix_prf, w);
+        w[2] = _mm512_xor_si512(w[2], change);
+        w[5] = _mm512_or_si512(high, _mm512_srli_epi32::<16>(prf[0]));
+        w[6] = _mm512_or_si512(_mm512_slli_epi32::<16>(prf[0]), _mm512_srli_epi32::<16>(prf[1]));
+        w[7] = _mm512_or_si512(_mm512_slli_epi32::<16>(prf[1]), _mm512_srli_epi32::<16>(prf[2]));
+        w[8] = _mm512_or_si512(_mm512_slli_epi32::<16>(prf[2]), _mm512_srli_epi32::<16>(prf[3]));
+        w[9] = _mm512_or_si512(_mm512_slli_epi32::<16>(prf[3]), _mm512_and_si512(w[9], half));
+        let leaf = compress(init, prefix_f, w);
+        nodes[g] = [leaf[0], leaf[1], leaf[2], leaf[3]];
+    }
+
+    let even_idx = _mm512_set_epi32(30, 28, 26, 24, 22, 20, 18, 16, 14, 12, 10, 8, 6, 4, 2, 0);
+    let odd_idx = _mm512_set_epi32(31, 29, 27, 25, 23, 21, 19, 17, 15, 13, 11, 9, 7, 5, 3, 1);
+
+    let mut cur_groups = groups;
+    for level in 1..=(height - 4) {
+        let next_groups = cur_groups / 2;
+        let first_parent = index << (height - level);
+        let pair_tpl =
+            crate::hash::pair_block(&adrs.with_word2(level).with_word3(0), &[0u8; 16], &[0u8; 16]);
+        let pbase: [__m512i; 16] = core::array::from_fn(|i| {
+            _mm512_set1_epi32(i32::from_be_bytes(
+                pair_tpl[4 * i..4 * i + 4]
+                    .try_into()
+                    .expect("4-byte chunk of 64-byte block"),
+            ))
+        });
+        let p4 = round(
+            round(
+                round(
+                    round(init, pbase[0], super::super::K[0]),
+                    pbase[1],
+                    super::super::K[1],
+                ),
+                pbase[2],
+                super::super::K[2],
+            ),
+            pbase[3],
+            super::super::K[3],
+        );
+
+        #[inline]
+        #[target_feature(enable = "avx512f,avx512bw")]
+        fn pack_children(
+            pbase: [__m512i; 16],
+            lanes: __m512i,
+            even_idx: __m512i,
+            odd_idx: __m512i,
+            left_g: &[__m512i; 4],
+            right_g: &[__m512i; 4],
+            idx_base: u32,
+        ) -> [__m512i; 16] {
+            let mut w = pbase;
+            let indices = _mm512_add_epi32(lanes, _mm512_set1_epi32(idx_base as i32));
+            w[4] = _mm512_or_si512(w[4], _mm512_srli_epi32::<16>(indices));
+            let mut high = _mm512_slli_epi32::<16>(indices);
+            for k in 0..4 {
+                let lw = _mm512_permutex2var_epi32(left_g[k], even_idx, right_g[k]);
+                w[5 + k] = _mm512_or_si512(high, _mm512_srli_epi32::<16>(lw));
+                high = _mm512_slli_epi32::<16>(lw);
+            }
+            for k in 0..4 {
+                let rw = _mm512_permutex2var_epi32(left_g[k], odd_idx, right_g[k]);
+                w[9 + k] = _mm512_or_si512(high, _mm512_srli_epi32::<16>(rw));
+                high = _mm512_slli_epi32::<16>(rw);
+            }
+            w[13] = _mm512_or_si512(high, w[13]);
+            w
+        }
+
+        let mut pg = 0usize;
+        while pg + 1 < next_groups {
+            let i0 = first_parent + (pg * 16) as u32;
+            let i1 = first_parent + ((pg + 1) * 16) as u32;
+            let w0 = pack_children(pbase, lanes, even_idx, odd_idx, &nodes[2 * pg], &nodes[2 * pg + 1], i0);
+            let w1 = pack_children(pbase, lanes, even_idx, odd_idx, &nodes[2 * pg + 2], &nodes[2 * pg + 3], i1);
+            let (o0, o1) = if (i0 >> 16) == ((i1 + 15) >> 16) {
+                let p5 = round(p4, w0[4], super::super::K[4]);
+                compress2_from5(init, p5, w0, p5, w1)
+            } else {
+                compress2(init, p4, w0, p4, w1)
+            };
+            nodes[pg] = [o0[0], o0[1], o0[2], o0[3]];
+            nodes[pg + 1] = [o1[0], o1[1], o1[2], o1[3]];
+            pg += 2;
+        }
+        if pg < next_groups {
+            let i0 = first_parent + (pg * 16) as u32;
+            let w0 = pack_children(pbase, lanes, even_idx, odd_idx, &nodes[2 * pg], &nodes[2 * pg + 1], i0);
+            let o0 = if (i0 >> 16) == ((i0 + 15) >> 16) {
+                let p5 = round(p4, w0[4], super::super::K[4]);
+                compress_from5(init, p5, w0)
+            } else {
+                compress(init, p4, w0)
+            };
+            nodes[pg] = [o0[0], o0[1], o0[2], o0[3]];
+        }
+        cur_groups = next_groups;
+    }
+
+    let final_state = [
+        nodes[0][0],
+        nodes[0][1],
+        nodes[0][2],
+        nodes[0][3],
+        _mm512_setzero_si512(),
+        _mm512_setzero_si512(),
+        _mm512_setzero_si512(),
+        _mm512_setzero_si512(),
+    ];
+    write_words(&final_state, out);
+}
+
 #[target_feature(enable = "avx512f,avx512bw")]
 pub(super) fn fors_parents<const N: usize>(
     state: &[u32; 8],
@@ -383,7 +852,7 @@ pub(super) fn fors_parents<const N: usize>(
     let template = crate::hash::pair_block(&adrs.with_word3(0), &[0u8; N], &[0u8; N]);
     let base: [__m512i; 16] = core::array::from_fn(|i| {
         _mm512_set1_epi32(i32::from_be_bytes(
-            template[4 * i..4 * i + 4].try_into().unwrap(),
+            template[4 * i..4 * i + 4].try_into().expect("4-byte chunk of 64-byte block"),
         ))
     });
     let state = state.map(|x| _mm512_set1_epi32(x as i32));
@@ -406,8 +875,10 @@ pub(super) fn fors_parents<const N: usize>(
         0x0c0d0e0f, 0x08090a0b, 0x04050607, 0x00010203,
     ));
     for j in (0..count).step_by(16) {
-        let mask = u16::MAX >> (16 - (count - j).min(16));
-        let indices = _mm512_add_epi32(lanes, _mm512_set1_epi32((first + j as u32) as i32));
+        let active = (count - j).min(16);
+        let mask = u16::MAX >> (16 - active);
+        let first_j = first + j as u32;
+        let indices = _mm512_add_epi32(lanes, _mm512_set1_epi32(first_j as i32));
         let mut w = base;
         w[4] = _mm512_or_si512(w[4], _mm512_srli_epi32::<16>(indices));
         let mut high = _mm512_slli_epi32::<16>(indices);
@@ -422,7 +893,12 @@ pub(super) fn fors_parents<const N: usize>(
             high = _mm512_slli_epi32::<16>(word);
         }
         w[13] = _mm512_or_si512(high, w[13]);
-        let output = compress(state, prefix, w);
+        let output = if (first_j >> 16) == ((first_j + (active - 1) as u32) >> 16) {
+            let prefix5 = round(prefix, w[4], super::super::K[4]);
+            compress_from5(state, prefix5, w)
+        } else {
+            compress(state, prefix, w)
+        };
         write_words(&output, &mut values[j..count.min(j + 16)]);
     }
 }
@@ -483,7 +959,7 @@ pub(super) fn wots_endpoints<const N: usize, const L: usize>(
     let template = crate::hash::short_block(&adrs.with_type(WOTS_PRF), sk_seed);
     let base: [__m512i; 16] = core::array::from_fn(|i| {
         _mm512_set1_epi32(i32::from_be_bytes(
-            template[4 * i..4 * i + 4].try_into().unwrap(),
+            template[4 * i..4 * i + 4].try_into().expect("4-byte chunk of 64-byte block"),
         ))
     });
     let initial = state.map(|x| _mm512_set1_epi32(x as i32));
@@ -491,15 +967,116 @@ pub(super) fn wots_endpoints<const N: usize, const L: usize>(
     let half = _mm512_set1_epi32(0xffff);
     let change = _mm512_set1_epi32(((WOTS_HASH ^ WOTS_PRF) << 16) as i32);
     let len = 2 * N + crate::params::LEN2;
+    let total = len * out.len();
     let first_two = round(
         round(initial, base[0], super::super::K[0]),
         base[1],
         super::super::K[1],
     );
-    // At most one key boundary falls in a group of 16 consecutive chains.
-    // Crossed lanes advance the keypair word and restart the chain word.
-    for at in (0..len * out.len()).step_by(16) {
-        let used = 16.min(len * out.len() - at);
+
+    let mut at = 0usize;
+    while at + 16 < total {
+        let at0 = at;
+        let at1 = at + 16;
+        let used1 = 16.min(total - at1);
+
+        let mut w0 = base;
+        let chain0 = _mm512_add_epi32(lanes, _mm512_set1_epi32((at0 % len) as i32));
+        let cross0 = _mm512_cmpge_epi32_mask(chain0, _mm512_set1_epi32(len as i32));
+        let first_key0 = _mm512_set1_epi32((first + (at0 / len) as u32) as i32);
+        let key0 = _mm512_mask_add_epi32(first_key0, cross0, first_key0, _mm512_set1_epi32(1));
+        let chain0 = _mm512_mask_sub_epi32(chain0, cross0, chain0, _mm512_set1_epi32(len as i32));
+        w0[2] = _mm512_or_si512(w0[2], _mm512_srli_epi32::<16>(key0));
+        w0[3] = _mm512_slli_epi32::<16>(key0);
+        w0[4] = _mm512_slli_epi32::<16>(chain0);
+        let prf_s0 = round(
+            round(first_two, w0[2], super::super::K[2]),
+            w0[3],
+            super::super::K[3],
+        );
+
+        let mut w1 = base;
+        let chain1 = _mm512_add_epi32(lanes, _mm512_set1_epi32((at1 % len) as i32));
+        let cross1 = _mm512_cmpge_epi32_mask(chain1, _mm512_set1_epi32(len as i32));
+        let first_key1 = _mm512_set1_epi32((first + (at1 / len) as u32) as i32);
+        let key1 = _mm512_mask_add_epi32(first_key1, cross1, first_key1, _mm512_set1_epi32(1));
+        let chain1 = _mm512_mask_sub_epi32(chain1, cross1, chain1, _mm512_set1_epi32(len as i32));
+        w1[2] = _mm512_or_si512(w1[2], _mm512_srli_epi32::<16>(key1));
+        w1[3] = _mm512_slli_epi32::<16>(key1);
+        w1[4] = _mm512_slli_epi32::<16>(chain1);
+        let prf_s1 = round(
+            round(first_two, w1[2], super::super::K[2]),
+            w1[3],
+            super::super::K[3],
+        );
+
+        let (mut hash0, mut hash1) = compression_2x!(initial, prf_s0, w0, prf_s1, w1);
+        w0[2] = _mm512_xor_si512(w0[2], change);
+        let prefix0 = round(
+            round(first_two, w0[2], super::super::K[2]),
+            w0[3],
+            super::super::K[3],
+        );
+        w1[2] = _mm512_xor_si512(w1[2], change);
+        let prefix1 = round(
+            round(first_two, w1[2], super::super::K[2]),
+            w1[3],
+            super::super::K[3],
+        );
+
+        for t in 0..15 {
+            let t_hi = _mm512_set1_epi32(t << 16);
+            w0[5] = _mm512_or_si512(t_hi, _mm512_srli_epi32::<16>(hash0[0]));
+            w1[5] = _mm512_or_si512(t_hi, _mm512_srli_epi32::<16>(hash1[0]));
+            for j in 1..N / 4 {
+                w0[5 + j] = _mm512_or_si512(
+                    _mm512_slli_epi32::<16>(hash0[j - 1]),
+                    _mm512_srli_epi32::<16>(hash0[j]),
+                );
+                w1[5 + j] = _mm512_or_si512(
+                    _mm512_slli_epi32::<16>(hash1[j - 1]),
+                    _mm512_srli_epi32::<16>(hash1[j]),
+                );
+            }
+            w0[5 + N / 4] = _mm512_or_si512(
+                _mm512_slli_epi32::<16>(hash0[N / 4 - 1]),
+                _mm512_and_si512(w0[5 + N / 4], half),
+            );
+            w1[5 + N / 4] = _mm512_or_si512(
+                _mm512_slli_epi32::<16>(hash1[N / 4 - 1]),
+                _mm512_and_si512(w1[5 + N / 4], half),
+            );
+            (hash0, hash1) = compression_2x!(initial, prefix0, w0, prefix1, w1);
+        }
+
+        let mut values0 = [[0u8; N]; 16];
+        write_words(&hash0, &mut values0);
+        let k0 = at0 / len;
+        let s0 = at0 % len;
+        let fw0 = 16.min(len - s0);
+        let p0 = 22 + s0 * N;
+        out[k0][p0..p0 + fw0 * N].copy_from_slice(values0[..fw0].as_flattened());
+        if fw0 < 16 {
+            out[k0 + 1][22..22 + (16 - fw0) * N].copy_from_slice(values0[fw0..16].as_flattened());
+        }
+
+        let mut values1 = [[0u8; N]; 16];
+        write_words(&hash1, &mut values1[..used1]);
+        let k1 = at1 / len;
+        let s1 = at1 % len;
+        let fw1 = used1.min(len - s1);
+        let p1 = 22 + s1 * N;
+        out[k1][p1..p1 + fw1 * N].copy_from_slice(values1[..fw1].as_flattened());
+        if fw1 < used1 {
+            out[k1 + 1][22..22 + (used1 - fw1) * N]
+                .copy_from_slice(values1[fw1..used1].as_flattened());
+        }
+
+        at += 32;
+    }
+
+    if at < total {
+        let used = total - at;
         let mut w = base;
         let chain = _mm512_add_epi32(lanes, _mm512_set1_epi32((at % len) as i32));
         let cross = _mm512_cmpge_epi32_mask(chain, _mm512_set1_epi32(len as i32));
@@ -514,7 +1091,6 @@ pub(super) fn wots_endpoints<const N: usize, const L: usize>(
             w[3],
             super::super::K[3],
         );
-        // The PRF output feeds 15 F calls directly in transposed form.
         let mut hash: [__m512i; 8] = compression!(initial, prf, w);
         w[2] = _mm512_xor_si512(w[2], change);
         let prefix = round(
@@ -581,7 +1157,7 @@ pub(super) fn recover<const N: usize>(
     let template = crate::hash::short_block(&adrs.with_word2(0).with_word3(0), &[0u8; N]);
     let mut w: [__m512i; 16] = core::array::from_fn(|i| {
         _mm512_set1_epi32(i32::from_be_bytes(
-            template[4 * i..4 * i + 4].try_into().unwrap(),
+            template[4 * i..4 * i + 4].try_into().expect("4-byte chunk of 64-byte block"),
         ))
     });
     let initial = state.map(|x| _mm512_set1_epi32(x as i32));

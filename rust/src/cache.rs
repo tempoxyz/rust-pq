@@ -136,7 +136,8 @@ fn with_pure_context(m: &[u8], ctx: &[u8]) -> Vec<u8> {
 
 mod sha2_ops {
     use super::*;
-    use crate::fors::{fors_pk_from_sig, fors_sign};
+    #[cfg(all(feature = "threads", not(target_os = "none")))]
+    use crate::fors::fors_pk_from_sig;
     #[cfg(all(feature = "threads", not(target_os = "none")))]
     use crate::fors::{fors_node, fors_sk_gen};
     use crate::hash::{h_msg, prf_msg, seed_ctx};
@@ -279,6 +280,54 @@ mod sha2_ops {
         true
     }
 
+    pub(super) fn fors_sign_with_pk<const N: usize>(
+        p: &Params,
+        md: &[u8],
+        sk_seed: &[u8; N],
+        seed: &crate::hash::Seed<N>,
+        adrs: Adrs,
+    ) -> (Vec<u8>, [u8; N]) {
+        use crate::address::FORS_ROOTS;
+        use crate::fors::{fors_node, fors_sk_gen};
+        use crate::hash::{thash, thash_pair, thash_short};
+        use crate::util::base_2b;
+
+        let log_t = p.a;
+        let indices = base_2b(md, log_t, p.k as usize);
+        let mut sig = Vec::with_capacity(p.k as usize * (log_t as usize + 1) * N);
+        let mut roots = Vec::with_capacity(p.k as usize * N);
+        for (i, &idx) in indices.iter().enumerate() {
+            let tree = i as u32;
+            let leaf_idx = (tree << log_t).checked_add(idx).expect("FORS leaf index fits in u32");
+            let sk = fors_sk_gen::<N>(sk_seed, seed, adrs, leaf_idx);
+            sig.extend_from_slice(&sk);
+            let mut cur = thash_short::<N>(seed, &adrs.with_word2(0).with_word3(leaf_idx), &sk);
+            let mut node_idx = leaf_idx;
+            for j in 0..log_t {
+                let sib = (idx >> j) ^ 1;
+                let auth = fors_node::<N>(
+                    sk_seed,
+                    (tree << (log_t - j)).checked_add(sib).expect("FORS node index fits in u32"),
+                    j,
+                    seed,
+                    adrs,
+                );
+                sig.extend_from_slice(&auth);
+                let is_right = ((idx >> j) & 1) == 1;
+                node_idx >>= 1;
+                let pair_adrs = adrs.with_word2(j + 1).with_word3(node_idx);
+                cur = if is_right {
+                    thash_pair::<N>(seed, &pair_adrs, &auth, &cur)
+                } else {
+                    thash_pair::<N>(seed, &pair_adrs, &cur, &auth)
+                };
+            }
+            roots.extend_from_slice(&cur);
+        }
+        let pk = thash::<N>(seed, &adrs.with_type(FORS_ROOTS).with_keypair(adrs.keypair), &roots);
+        (sig, pk)
+    }
+
     pub(super) fn sign_from_digest<const N: usize>(
         p: &Params,
         sk_seed: &[u8; N],
@@ -313,8 +362,7 @@ mod sha2_ops {
             return sig;
         }
 
-        let sig_fors = fors_sign::<N>(p, md, sk_seed, &seed, fors_adrs);
-        let mut root = fors_pk_from_sig::<N>(p, &sig_fors, md, &seed, fors_adrs);
+        let (sig_fors, mut root) = fors_sign_with_pk::<N>(p, md, sk_seed, &seed, fors_adrs);
 
         let mut sig = Vec::with_capacity(p.sig_bytes());
         sig.extend_from_slice(r);
@@ -401,22 +449,51 @@ mod sha2_ops {
         let xmss_count = active_layers * p.hp as usize;
         let fors_total_nodes = p.k as usize * fors_stride;
 
+        #[cfg(target_arch = "x86_64")]
+        let xmss_target: u32 = if p.hp >= 6 { 4 } else { 2 };
+        #[cfg(not(target_arch = "x86_64"))]
+        let xmss_target: u32 = if p.hp >= 6 { 3 } else { 2 };
+
+        struct XmssMeta {
+            slot_start: usize,
+            split: u32,
+            root_idx: u32,
+            height: u32,
+        }
+
         enum Job {
-            /// One uncached XMSS auth-path node at `(layer_idx, height)`.
-            Xmss { layer: usize, height: u32, slot: usize },
+            /// One uncached XMSS subtree `(layer_idx, idx, sub_h)` into `xmss_slots[slot]`.
+            XmssSubtree { layer: usize, idx: u32, height: u32, slot: usize },
             /// One tall FORS auth-path node at `height`.
             ForsNode { height: u32, node_idx: u32, slot: usize },
             /// Secret leaf + small FORS auth-path nodes `0..small_end` for one FORS tree.
             ForsSmall { tree: u32, idx: u32, small_end: u32 },
         }
 
-        // Build unified job list sorted largest-work-first (weight = approx hash calls).
-        let mut weighted_jobs: Vec<(u64, Job)> = Vec::with_capacity(xmss_count + p.k as usize * 8);
-        for j in 0..active_layers {
+        let mut xmss_meta: Vec<XmssMeta> = Vec::with_capacity(xmss_count);
+        let mut xmss_slot_count = 0usize;
+        let mut weighted_jobs: Vec<(u64, Job)> = Vec::with_capacity(xmss_count * 4 + p.k as usize * 8);
+        for (j, &(_, index)) in layers.iter().enumerate().take(active_layers) {
             for height in 0..p.hp {
-                let slot = j * p.hp as usize + height as usize;
-                let weight = (1u64 << height) * 512;
-                weighted_jobs.push((weight, Job::Xmss { layer: j, height, slot }));
+                let root_idx = (index >> height) ^ 1;
+                let split = height.saturating_sub(xmss_target);
+                let sub_h = height - split;
+                let chunks = 1usize << split;
+                let slot_start = xmss_slot_count;
+                xmss_slot_count += chunks;
+                xmss_meta.push(XmssMeta { slot_start, split, root_idx, height });
+                let weight = (1u64 << sub_h) * 512;
+                for c in 0..chunks {
+                    weighted_jobs.push((
+                        weight,
+                        Job::XmssSubtree {
+                            layer: j,
+                            idx: (root_idx << split) + c as u32,
+                            height: sub_h,
+                            slot: slot_start + c,
+                        },
+                    ));
+                }
             }
         }
         let small_end = p.a.min(8);
@@ -435,7 +512,8 @@ mod sha2_ops {
         weighted_jobs.sort_unstable_by_key(|t| core::cmp::Reverse(t.0));
         let jobs: Vec<Job> = weighted_jobs.into_iter().map(|(_, j)| j).collect();
 
-        let xmss_slots: Vec<OnceLock<[u8; N]>> = (0..xmss_count).map(|_| OnceLock::new()).collect();
+        let xmss_slots: Vec<OnceLock<[u8; N]>> =
+            (0..xmss_slot_count).map(|_| OnceLock::new()).collect();
         let fors_slots: Vec<OnceLock<[u8; N]>> =
             (0..fors_total_nodes).map(|_| OnceLock::new()).collect();
 
@@ -445,9 +523,9 @@ mod sha2_ops {
             let id = next.fetch_add(1, Ordering::Relaxed);
             let Some(job) = jobs.get(id) else { break };
             match *job {
-                Job::Xmss { layer, height, slot } => {
-                    let (addr, index) = layers[layer];
-                    let val = xmss_node(sk_seed, (index >> height) ^ 1, height, seed, addr);
+                Job::XmssSubtree { layer, idx, height, slot } => {
+                    let (addr, _) = layers[layer];
+                    let val = xmss_node(sk_seed, idx, height, seed, addr);
                     xmss_slots[slot].set(val).expect("unique XMSS slot");
                 }
                 Job::ForsNode { height, node_idx, slot } => {
@@ -470,6 +548,30 @@ mod sha2_ops {
         };
 
         crate::pool::execute(active_workers, true, &fill);
+
+        let reduce_xmss = |meta: &XmssMeta, addr: Adrs| -> [u8; N] {
+            if meta.split == 0 {
+                return *xmss_slots[meta.slot_start].get().expect("all XMSS jobs joined");
+            }
+            let chunks = 1usize << meta.split;
+            let sub_h = meta.height - meta.split;
+            let mut cur: Vec<[u8; N]> = xmss_slots[meta.slot_start..meta.slot_start + chunks]
+                .iter()
+                .map(|s| *s.get().expect("all XMSS jobs joined"))
+                .collect();
+            let tree_addr = addr.with_type(TREE);
+            for lvl in (sub_h + 1)..=meta.height {
+                let shift = meta.height - lvl;
+                let base = meta.root_idx << shift;
+                let next_len = cur.len() / 2;
+                for idx in 0..next_len {
+                    let a = tree_addr.with_word2(lvl).with_word3(base + idx as u32);
+                    cur[idx] = crate::hash::thash_pair(seed, &a, &cur[2 * idx], &cur[2 * idx + 1]);
+                }
+                cur.truncate(next_len);
+            }
+            cur[0]
+        };
 
         let mut sig = Vec::with_capacity(p.sig_bytes());
         sig.extend_from_slice(r);
@@ -496,14 +598,14 @@ mod sha2_ops {
                     continue;
                 }
                 for height in 0..p.hp {
-                    let slot = j * p.hp as usize + height as usize;
-                    sig.extend_from_slice(xmss_slots[slot].get().expect("all XMSS jobs joined"));
+                    let meta = &xmss_meta[j * p.hp as usize + height as usize];
+                    sig.extend_from_slice(&reduce_xmss(meta, addr));
                 }
                 root = xmss_pk_from_sig(p, index, &sig[start..], &root, seed, addr);
             } else {
                 for height in 0..p.hp {
-                    let slot = j * p.hp as usize + height as usize;
-                    sig.extend_from_slice(xmss_slots[slot].get().expect("all XMSS jobs joined"));
+                    let meta = &xmss_meta[j * p.hp as usize + height as usize];
+                    sig.extend_from_slice(&reduce_xmss(meta, addr));
                 }
                 if j + 1 < layers.len() {
                     root = xmss_pk_from_sig(p, index, &sig[start..], &root, seed, addr);
@@ -2693,5 +2795,41 @@ impl<const N: usize> core::fmt::Debug for TopTreeCache<N> {
             .field("top_tree_nodes", &self.top_tree.len())
             .field("layer_d2_cached_trees", &self.layer_d2.len())
             .finish_non_exhaustive()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::address::FORS_TREE;
+    use crate::params::{SHA2_128F, SHA2_128S, SHA2_192S, SHA2_256S};
+
+    fn check_fors_sign_with_pk<const N: usize>(p: &Params) {
+        let sk_seed: [u8; N] = core::array::from_fn(|i| (i * 19 + 3) as u8);
+        let pk_seed: [u8; N] = core::array::from_fn(|i| (i * 29 + 11) as u8);
+        let seed = crate::hash::seed_ctx(&pk_seed);
+        let md: alloc::vec::Vec<u8> = (0..64u8).map(|i| i.wrapping_mul(37).wrapping_add(7)).collect();
+        let adrs = Adrs::new()
+            .with_layer(0)
+            .with_tree(0x1122334455667788)
+            .with_type(FORS_TREE)
+            .with_keypair(17);
+
+        let expected_sig = crate::fors::fors_sign(p, &md, &sk_seed, &seed, adrs);
+        let expected_pk = crate::fors::fors_pk_from_sig(p, &expected_sig, &md, &seed, adrs);
+
+        let (actual_sig, actual_pk) =
+            sha2_ops::fors_sign_with_pk(p, &md, &sk_seed, &seed, adrs);
+
+        assert_eq!(actual_sig, expected_sig);
+        assert_eq!(actual_pk, expected_pk);
+    }
+
+    #[test]
+    fn sha2_fors_sign_with_pk_matches_fors_sign_and_pk() {
+        check_fors_sign_with_pk::<16>(&SHA2_128S);
+        check_fors_sign_with_pk::<16>(&SHA2_128F);
+        check_fors_sign_with_pk::<24>(&SHA2_192S);
+        check_fors_sign_with_pk::<32>(&SHA2_256S);
     }
 }

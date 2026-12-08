@@ -24,7 +24,7 @@ def check_keygen_queue(source):
         let threads = crate::pool::available_threads();
         if threads < 2 || p.hp < 3 { return None; }
         #[cfg(target_arch = "x86_64")]
-        let sub_h = if p.hp >= 8 { 3 } else if p.hp >= 6 { 2 } else { 0 };
+        let sub_h = if p.hp >= 8 { 4 } else if p.hp >= 6 { 2 } else { 0 };
         #[cfg(not(target_arch = "x86_64"))]
         let sub_h = if p.hp >= 9 { 3 } else if p.hp >= 6 { 2 } else { 0 };
         let split = p.hp - sub_h;

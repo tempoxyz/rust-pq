@@ -10,8 +10,20 @@ pub(crate) fn subtree<const N: usize>(
 ) -> [u8; N] {
     let n = 1usize << height;
     let mut nodes = [[0u8; N]; BATCH];
-    crate::sha256::x86::fors_leaves(&seed.state, sk_seed, adrs, index << height, &mut nodes[..n]);
-    for level in 1..=height {
+    let start_level = if N == 16 && (4..=7).contains(&height) {
+        let mut sk16 = [0u8; 16];
+        sk16.copy_from_slice(&sk_seed[..16]);
+        let mut out16 = [[0u8; 16]; 16];
+        crate::sha256::x86::fors_subtree_16(&seed.state, &sk16, adrs, index, height, &mut out16);
+        for (dst, src) in nodes.iter_mut().take(16).zip(out16.iter()) {
+            dst[..16].copy_from_slice(src);
+        }
+        height - 3
+    } else {
+        crate::sha256::x86::fors_leaves(&seed.state, sk_seed, adrs, index << height, &mut nodes[..n]);
+        1
+    };
+    for level in start_level..=height {
         let first = index << (height - level);
         let address = adrs.with_word2(level);
         let count = n >> level;

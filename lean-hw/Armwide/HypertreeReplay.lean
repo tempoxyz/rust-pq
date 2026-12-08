@@ -18,11 +18,24 @@ private partial def rebuild (destination strip : Name) (modules : List Name)
   let info ← getConstInfo src
   let some body := info.value? true | return src
   let mut changed := false
-  for c in info.type.getUsedConstants ++ body.getUsedConstants do
-    if (← rebuild destination strip modules names c) != c then changed := true
-  unless changed do
-    names.modify (·.insert src src)
-    return src
+  match info with
+  | .thmInfo _ =>
+    -- Proof irrelevance boundary: if no constant in the theorem statement
+    -- changed, the original theorem already inhabits the target statement,
+    -- so its proof body never needs traversal or re-checking.
+    for c in info.type.getUsedConstants do
+      if (← rebuild destination strip modules names c) != c then changed := true
+    unless changed do
+      names.modify (·.insert src src)
+      return src
+    for c in body.getUsedConstants do
+      discard <| rebuild destination strip modules names c
+  | _ =>
+    for c in info.type.getUsedConstants ++ body.getUsedConstants do
+      if (← rebuild destination strip modules names c) != c then changed := true
+    unless changed do
+      names.modify (·.insert src src)
+      return src
   let mapping ← names.get
   let target := destination ++ src.replacePrefix strip Name.anonymous
   withLocalDecl `cpu .instImplicit (mkConst ``Public.Dispatcher.Cpu) fun cpu =>

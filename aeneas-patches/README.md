@@ -119,3 +119,27 @@ git format-patch --no-signature --zero-commit -N \
   from shadowing crate-root targets (`api.keygen`): emits `nonrec def` for
   self-shadowing (preserving namespace-polymorphic CT copies) and qualifies
   sibling-shadowed references with the crate namespace.
+- `0017-feat-std-add-core-arch-SIMD-value-types-and-core-arc.patch`
+  Adds canonical little-endian `BitVec`-backed `structure` wrappers for the 9
+  AArch64/x86-64 `#[repr(simd)]` types (`Aeneas.Std.CoreArch.Simd` and
+  zero-Mathlib `Aeneas.Std.CoreArch.Raw.Simd`), `Clone`/`Copy` trait
+  implementations, and the opt-in `-core-arch` Aeneas CLI flag so existing
+  translations remain unchanged until opted in.
+- `0018-feat-transmute-support-equal-width-SIMD-bitcast-tran.patch`
+  Extends `CastTransmute` under `-core-arch` strictly for equal-byte-width
+  `Copy` bitcasts between SIMD types, fixed-width integers, and fixed-size
+  integer arrays, lowering to `CoreArch.bitcast`.
+- `0019-feat-target-feature-structured-TargetFeature-gates-a.patch`
+  Adds `Aeneas.Std.TargetFeature` (structured `Feature` enum,
+  `TargetFeature.require` failing with `.undef`, one-way `ProbeSound`
+  contract, and `mask_preserves_probe_sound` theorem) and splits
+  comma-separated `#[target_feature(enable = "a,b")]` lists in
+  `intro_target_feature_asserts`.
+- `0020-feat-std-add-AArch64-and-x86-64-core-arch-intrinsic-.patch`
+  Adds the shared `Aeneas.Std.CoreArch` intrinsic stdlib covering all 132 SIMD
+  intrinsics used across `rust-pq` and its Lean proofs — 54 AArch64 (46 pure
+  NEON/SHA-2/SHA-3 register + 8 `vld1*`/`vst1*` memory load/store) and 78
+  x86-64 (69 pure SSE2/SSSE3/SSE4.1/SHA-NI/AVX2/AVX-512F/BW/VL register + 9
+  AVX2/AVX-512 unaligned load, masked load/store, and signed gather) — with
+  `@[step]` specs, zero-Mathlib executable `Raw` definitions validated by
+  `tools/arch-cosim`, and pure-kernel equivalence proofs in `lean-hw/CoreArchBridge`.

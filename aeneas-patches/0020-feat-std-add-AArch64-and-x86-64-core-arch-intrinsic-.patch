@@ -1,8 +1,7 @@
-From b1ed783b3cbb5937e2a7ef57391089cbab6afa75 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: alpharush <0xalpharush@protonmail.com>
 Date: Mon, 7 Dec 2026 18:58:18 +0000
-Subject: [PATCH 20/20] feat(std): add AArch64 and x86-64 core::arch intrinsic
- stdlib
+Subject: [PATCH] feat(std): add AArch64 and x86-64 core::arch intrinsic stdlib
 
 ---
  backends/lean/Aeneas/Std.lean                 |   1 +
@@ -13,14 +12,13 @@ Subject: [PATCH 20/20] feat(std): add AArch64 and x86-64 core::arch intrinsic
  backends/lean/Aeneas/Std/CoreArch/Memory.lean | 158 +++++++
  .../lean/Aeneas/Std/CoreArch/Raw/AArch64.lean | 316 ++++++++++++++
  .../lean/Aeneas/Std/CoreArch/Raw/Memory.lean  | 196 +++++++++
- .../lean/Aeneas/Std/CoreArch/Raw/Simd.lean    |  94 +++-
  .../lean/Aeneas/Std/CoreArch/Raw/X86.lean     | 406 ++++++++++++++++++
  .../lean/Aeneas/Std/CoreArch/X86/Avx2.lean    | 227 ++++++++++
  .../lean/Aeneas/Std/CoreArch/X86/Avx512.lean  | 321 ++++++++++++++
  .../lean/Aeneas/Std/CoreArch/X86/ShaNi.lean   |  54 +++
  .../lean/Aeneas/Std/CoreArch/X86/Sse.lean     | 134 ++++++
  src/extract/ExtractBuiltinLean.ml             | 115 +++++
- 15 files changed, 2503 insertions(+), 13 deletions(-)
+ 14 files changed, 2422 insertions(+)
  create mode 100644 backends/lean/Aeneas/Std/CoreArch.lean
  create mode 100644 backends/lean/Aeneas/Std/CoreArch/AArch64/Neon.lean
  create mode 100644 backends/lean/Aeneas/Std/CoreArch/AArch64/Sha2.lean
@@ -1252,139 +1250,6 @@ index 00000000..7097711d
 +  mm512_mask_i32gather_epi64 scale 0#512 0xff#8 vindex buf base
 +
 +end Aeneas.Std.CoreArch.Raw.Memory
-diff --git a/backends/lean/Aeneas/Std/CoreArch/Raw/Simd.lean b/backends/lean/Aeneas/Std/CoreArch/Raw/Simd.lean
-index 8ef2441d..31621a3e 100644
---- a/backends/lean/Aeneas/Std/CoreArch/Raw/Simd.lean
-+++ b/backends/lean/Aeneas/Std/CoreArch/Raw/Simd.lean
-@@ -1,5 +1,4 @@
- module
--import Std.Tactic.BVDecide
- 
- @[expose] public section
- 
-@@ -26,14 +25,14 @@ namespace Aeneas.Std.CoreArch.Raw
-   let placed : BitVec n := (lane.zeroExtend n) <<< shift
-   (v &&& ~~~mask) ||| placed
- 
-+/-- Recursive helper for `packLanes`: packs lanes `0 .. count - 1` into `BitVec n`. -/
-+def packLanesGo (n w : Nat) (f : Nat → BitVec w) : Nat → BitVec n
-+  | 0 => 0
-+  | k + 1 => packLanesGo n w f k ||| (((f k).zeroExtend n) <<< (k * w))
-+
- /-- Pack `count` little-endian `w`-bit lanes computed by `f : Nat → BitVec w` into `BitVec n`. -/
- @[inline] def packLanes (n w count : Nat) (f : Nat → BitVec w) : BitVec n :=
--  Id.run do
--    let mut acc : BitVec n := 0
--    for i in [:count] do
--      let lane := f i
--      acc := acc ||| ((lane.zeroExtend n) <<< (i * w))
--    return acc
-+  packLanesGo n w f count
- 
- /-- Pack 2 little-endian 32-bit lanes. -/
- @[inline] def ofU32x2 (w0 w1 : BitVec 32) : BitVec 64 :=
-@@ -113,26 +112,95 @@ deriving Repr, BEq, DecidableEq, Inhabited
- 
- @[simp] theorem getLane_ofU32x4_0 (w0 w1 w2 w3 : BitVec 32) :
-     getLane (ofU32x4 w0 w1 w2 w3) 32 0 = w0 := by
--  simp only [getLane, ofU32x4]; bv_decide
-+  apply BitVec.eq_of_getLsbD_eq; intro i hi
-+  simp only [getLane, ofU32x4, BitVec.getLsbD_extractLsb', BitVec.getLsbD_append]
-+  have h1 : i < 32 := hi
-+  simp [h1]
- 
- @[simp] theorem getLane_ofU32x4_1 (w0 w1 w2 w3 : BitVec 32) :
-     getLane (ofU32x4 w0 w1 w2 w3) 32 1 = w1 := by
--  simp only [getLane, ofU32x4]; bv_decide
-+  apply BitVec.eq_of_getLsbD_eq; intro i hi
-+  simp only [getLane, ofU32x4, BitVec.getLsbD_extractLsb', BitVec.getLsbD_append]
-+  have h1 : ¬ (32 + i < 32) := by omega
-+  simp [hi, h1]
- 
- @[simp] theorem getLane_ofU32x4_2 (w0 w1 w2 w3 : BitVec 32) :
-     getLane (ofU32x4 w0 w1 w2 w3) 32 2 = w2 := by
--  simp only [getLane, ofU32x4]; bv_decide
-+  apply BitVec.eq_of_getLsbD_eq; intro i hi
-+  simp only [getLane, ofU32x4, BitVec.getLsbD_extractLsb', BitVec.getLsbD_append]
-+  have h1 : ¬ (64 + i < 32) := by omega
-+  have h2 : ¬ (64 + i - 32 < 32) := by omega
-+  have h4 : 64 + i - 32 - 32 = i := by omega
-+  simp [hi, h1, h2, h4]
- 
- @[simp] theorem getLane_ofU32x4_3 (w0 w1 w2 w3 : BitVec 32) :
-     getLane (ofU32x4 w0 w1 w2 w3) 32 3 = w3 := by
--  simp only [getLane, ofU32x4]; bv_decide
-+  apply BitVec.eq_of_getLsbD_eq; intro i hi
-+  simp only [getLane, ofU32x4, BitVec.getLsbD_extractLsb', BitVec.getLsbD_append]
-+  have h1 : ¬ (96 + i < 32) := by omega
-+  have h2 : ¬ (96 + i - 32 < 32) := by omega
-+  have h3 : ¬ (96 + i - 32 - 32 < 32) := by omega
-+  have h4 : 96 + i - 32 - 32 - 32 = i := by omega
-+  simp [hi, h1, h2, h3, h4]
- 
- @[simp] theorem getLane_ofU64x2_0 (w0 w1 : BitVec 64) :
-     getLane (ofU64x2 w0 w1) 64 0 = w0 := by
--  simp only [getLane, ofU64x2]; bv_decide
-+  apply BitVec.eq_of_getLsbD_eq; intro i hi
-+  simp only [getLane, ofU64x2, BitVec.getLsbD_extractLsb', BitVec.getLsbD_append]
-+  simp [hi]
- 
- @[simp] theorem getLane_ofU64x2_1 (w0 w1 : BitVec 64) :
-     getLane (ofU64x2 w0 w1) 64 1 = w1 := by
--  simp only [getLane, ofU64x2]; bv_decide
-+  apply BitVec.eq_of_getLsbD_eq; intro i hi
-+  simp only [getLane, ofU64x2, BitVec.getLsbD_extractLsb', BitVec.getLsbD_append]
-+  have h1 : ¬ (64 + i < 64) := by omega
-+  simp [hi, h1]
-+
-+theorem getLsbD_packLanesGo (n w : Nat) (f : Nat → BitVec w) (hw : 0 < w) :
-+    ∀ (count b : Nat),
-+      (packLanesGo n w f count).getLsbD b =
-+        (decide (b < n ∧ b < count * w) && (f (b / w)).getLsbD (b % w))
-+  | 0, b => by simp [packLanesGo]
-+  | k + 1, b => by
-+    have ih := getLsbD_packLanesGo n w f hw k b
-+    simp only [packLanesGo, BitVec.getLsbD_or, BitVec.getLsbD_shiftLeft,
-+               BitVec.zeroExtend, BitVec.getLsbD_setWidth, ih]
-+    have hmul : (k + 1) * w = k * w + w := by rw [Nat.add_mul, Nat.one_mul]
-+    by_cases hbn : b < n
-+    · by_cases hbk : b < k * w
-+      · have h1 : b < (k + 1) * w := by rw [hmul]; omega
-+        simp [hbn, hbk, h1]
-+      · by_cases hbk1 : b < (k + 1) * w
-+        · have hdiv : b / w = k := by
-+            have hk1 : b < (k + 1) * w := hbk1
-+            have hlt : b - k * w < w := by rw [hmul] at hk1; omega
-+            have heq : b = (b - k * w) + k * w := by omega
-+            rw [heq, Nat.add_mul_div_right _ _ hw, Nat.div_eq_of_lt hlt, Nat.zero_add]
-+          have hmod : b - k * w = b % w := by
-+            have := Nat.div_add_mod b w
-+            rw [hdiv, Nat.mul_comm] at this; omega
-+          have hmodn : b % w < n := by omega
-+          simp [hbn, hbk, hbk1, hdiv, hmod, hmodn]
-+        · have hge : w ≤ b - k * w := by rw [hmul] at hbk1; omega
-+          have hfalse : (f k).getLsbD (b - k * w) = false := BitVec.getLsbD_of_ge _ _ hge
-+          simp [hbn, hbk, hbk1, hfalse]
-+    · simp [hbn]
-+
-+theorem getLane_packLanes {n w count : Nat} (f : Nat → BitVec w) (i : Nat)
-+    (hi : i < count) (hbound : (i + 1) * w ≤ n) :
-+    getLane (packLanes n w count f) w i = f i := by
-+  apply BitVec.eq_of_getLsbD_eq; intro j hj
-+  have hw : 0 < w := by omega
-+  simp only [getLane, packLanes, BitVec.getLsbD_extractLsb', getLsbD_packLanesGo n w f hw]
-+  have hmul : (i + 1) * w = i * w + w := by rw [Nat.add_mul, Nat.one_mul]
-+  have h1 : i * w + j < n := by omega
-+  have hle : i + 1 ≤ count := hi
-+  have hmul2 : (i + 1) * w ≤ count * w := Nat.mul_le_mul_right w hle
-+  have h2 : i * w + j < count * w := by omega
-+  have hdiv : (i * w + j) / w = i := by
-+    rw [Nat.add_comm, Nat.add_mul_div_right _ _ hw, Nat.div_eq_of_lt hj]; omega
-+  have hmod : (i * w + j) % w = j := by
-+    rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hj]
-+  simp [hj, h1, h2, hdiv, hmod]
- 
- end Aeneas.Std.CoreArch.Raw
 diff --git a/backends/lean/Aeneas/Std/CoreArch/Raw/X86.lean b/backends/lean/Aeneas/Std/CoreArch/Raw/X86.lean
 new file mode 100644
 index 00000000..e2e8ae31

@@ -1,6 +1,6 @@
 import Peerarmkeccak.Round
-import Spec.KeccakLaneGeneric
-open Aeneas Aeneas.Std Result Spec.Keccak Spec.KeccakLaneGeneric
+import ProofCommon.KeccakLaneGeneric
+open Aeneas Aeneas.Std Result Spec.Keccak ProofCommon.KeccakLaneGeneric
 namespace PeerKeccak.Arm
 open slhdsa.Ksha3 (Reg Rows lane)
 

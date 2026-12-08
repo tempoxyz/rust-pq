@@ -12,6 +12,9 @@ name = "Slhdsa"
 name = "Spec"
 
 [[lean_lib]]
+name = "ProofCommon"
+
+[[lean_lib]]
 name = "Ct"
 
 [[lean_exe]]

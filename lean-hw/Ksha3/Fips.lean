@@ -1,8 +1,8 @@
 import Ksha3.Writes
-import Spec.KeccakLaneGeneric
+import ProofCommon.KeccakLaneGeneric
 open Aeneas Aeneas.Std Result
 open Spec.Keccak
-open Spec.KeccakLaneGeneric
+open ProofCommon.KeccakLaneGeneric
 namespace slhdsa.Ksha3
 
 def lane (a : Rows) (j : Fin 2) : State :=

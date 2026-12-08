@@ -43,40 +43,72 @@ jobs:
           "$RUNNER_TEMP/elan-init" -y --default-toolchain none --no-modify-path
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
-      - name: Build CoreArch proofs and verify zero sorry/custom axioms
+      - name: Build CoreArch proofs and verify standard-axiom-only closure
         working-directory: tools/arch-cosim/lean
         run: |
           set -euo pipefail
           lake build Proofs arch_cosim
-          OUT=$(lake env lean --stdin <<'EOF'
-          import Proofs
-          #print axioms ArchCosim.Proofs.ternarylogic_0x96_eq_xor3
-          #print axioms ArchCosim.Proofs.ternarylogic_0xca_eq_choose
-          #print axioms ArchCosim.Proofs.ternarylogic_0xe8_eq_majority
-          #print axioms ArchCosim.Proofs.ternarylogic_0xd2_eq_keccak_chi
-          #print axioms ArchCosim.Proofs.veor3q_u64_lanes
-          #print axioms ArchCosim.Proofs.vbcaxq_u64_keccak_chi
-          #print axioms ArchCosim.Proofs.vrax1q_u64_lanes
-          #print axioms ArchCosim.Proofs.vxarq_u64_lanes_7
-          #print axioms ArchCosim.Proofs.mm_sha256rnds2_matches_fips180_4
-          #print axioms ArchCosim.Proofs.mm_sha256msg1_eq_vsha256su0
-          #print axioms ArchCosim.Proofs.arm_sha256h_eq_x86_shani_4rounds
-          #print axioms ArchCosim.Proofs.vsha512hq_matches_arm_lean
-          #print axioms ArchCosim.Proofs.vsha512h2q_matches_arm_lean
-          #print axioms ArchCosim.Proofs.vsha512su0q_matches_arm_lean
-          #print axioms ArchCosim.Proofs.vsha512su1q_matches_arm_lean
-          #print axioms ArchCosim.Proofs.vextq_u32_2_matches_arm_ext2
-          #print axioms ArchCosim.Proofs.vextq_u32_3_matches_arm_ext3
-          #print axioms ArchCosim.Proofs.vextq_u64_1_matches_arm_ext1
-          #print axioms ArchCosim.Proofs.vaddq_u32_matches_arm_add
-          #print axioms ArchCosim.Proofs.vaddq_u64_matches_arm_add2
-          EOF
+          python3 - <<'PY'
+          import re, subprocess, sys
+
+          THEOREMS = [
+              "ArchCosim.Proofs.ternarylogic_0x96_eq_xor3",
+              "ArchCosim.Proofs.ternarylogic_0xca_eq_choose",
+              "ArchCosim.Proofs.ternarylogic_0xe8_eq_majority",
+              "ArchCosim.Proofs.ternarylogic_0xd2_eq_keccak_chi",
+              "ArchCosim.Proofs.veor3q_u64_lanes",
+              "ArchCosim.Proofs.vbcaxq_u64_keccak_chi",
+              "ArchCosim.Proofs.vrax1q_u64_lanes",
+              "ArchCosim.Proofs.vxarq_u64_lanes_7",
+              "ArchCosim.Proofs.mm_sha256rnds2_matches_fips180_4",
+              "ArchCosim.Proofs.mm_sha256msg1_eq_vsha256su0",
+              "ArchCosim.Proofs.arm_sha256h_eq_x86_shani_4rounds",
+              "ArchCosim.Proofs.vsha512hq_matches_arm_lean",
+              "ArchCosim.Proofs.vsha512h2q_matches_arm_lean",
+              "ArchCosim.Proofs.vsha512su0q_matches_arm_lean",
+              "ArchCosim.Proofs.vsha512su1q_matches_arm_lean",
+              "ArchCosim.Proofs.vextq_u32_2_matches_arm_ext2",
+              "ArchCosim.Proofs.vextq_u32_3_matches_arm_ext3",
+              "ArchCosim.Proofs.vextq_u64_1_matches_arm_ext1",
+              "ArchCosim.Proofs.vaddq_u32_matches_arm_add",
+              "ArchCosim.Proofs.vaddq_u64_matches_arm_add2",
+          ]
+          ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
+
+          script = "import Proofs\n" + "\n".join(f"#print axioms {t}" for t in THEOREMS) + "\n"
+          proc = subprocess.run(
+              ["lake", "env", "lean", "--stdin"],
+              input=script, text=True, capture_output=True, check=True,
           )
-          echo "$OUT"
-          if echo "$OUT" | grep -q 'sorryAx'; then
-            echo "ERROR: sorryAx detected in CoreArch proofs"
-            exit 1
-          fi
+          print(proc.stdout)
+          if proc.stderr:
+              print(proc.stderr, file=sys.stderr)
+
+          seen = set()
+          for raw in proc.stdout.splitlines():
+              line = raw.strip()
+              if not line:
+                  continue
+              m_none = re.fullmatch(r"'([^']+)' does not depend on any axioms", line)
+              if m_none:
+                  seen.add(m_none.group(1))
+                  continue
+              m_dep = re.fullmatch(r"'([^']+)' depends on axioms: \[(.*)\]", line)
+              if m_dep:
+                  thm = m_dep.group(1)
+                  axioms = {a.strip() for a in m_dep.group(2).split(",") if a.strip()}
+                  bad = sorted(axioms - ALLOWED)
+                  if bad:
+                      sys.exit(f"ERROR: {thm} depends on disallowed axioms: {bad}")
+                  seen.add(thm)
+                  continue
+              sys.exit(f"ERROR: unexpected #print axioms output: {line}")
+
+          missing = sorted(set(THEOREMS) - seen)
+          if missing:
+              sys.exit(f"ERROR: missing #print axioms output for: {missing}")
+          print(f"PASS: all {len(THEOREMS)} CoreArch proofs use only standard axioms")
+          PY
 
   cosim-x86:
     name: x86-64 differential cosimulation (78 intrinsics)
@@ -123,19 +155,18 @@ jobs:
       - name: Run x86-64 differential cosimulation (all 78 intrinsics)
         run: |
           set -euo pipefail
-          RUNNER=""
-          if ! (grep -qw avx512f /proc/cpuinfo && grep -qw avx512bw /proc/cpuinfo && grep -qw avx512vl /proc/cpuinfo && grep -qw sha_ni /proc/cpuinfo); then
-            sudo apt-get update -qq
-            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq qemu-user
-            RUNNER="qemu-x86_64 -cpu max"
-          fi
+          for feat in avx512f avx512bw avx512vl sha_ni; do
+            if ! grep -qw "$feat" /proc/cpuinfo; then
+              echo "ERROR: x86-64 runner lacks required CPU feature '$feat' (QEMU TCG does not implement AVX-512)" >&2
+              exit 1
+            fi
+          done
           python3 tools/arch-cosim/cosim.py \
             --arch x86 \
             --per-op 256 \
             --lean-bin tools/arch-cosim/lean/.lake/build/bin/arch_cosim \
             --x86-debug tools/arch-cosim/rust-x86/target/debug/arch-cosim-x86 \
-            --x86-release tools/arch-cosim/rust-x86/target/release/arch-cosim-x86 \
-            --x86-runner "$RUNNER"
+            --x86-release tools/arch-cosim/rust-x86/target/release/arch-cosim-x86
 
   cosim-arm:
     name: AArch64 differential cosimulation (54 intrinsics)

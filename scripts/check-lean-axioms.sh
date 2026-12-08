@@ -175,7 +175,7 @@ case "$ws" in
     if grep -nE "^(axiom|opaque|noncomputable opaque)|sorry" lean/Slhdsa/Funs.lean lean/Slhdsa/Types.lean; then
       echo "FOUND an axiom or opaque declaration in the extraction" >&2; exit 1
     fi
-    if grep -rnwE "sorry|sorryAx|admit|native_decide|bv_decide|ofReduceBool|skipKernelTC" lean/Slhdsa lean/Spec lean/Spec.lean lean/Slhdsa.lean       || grep -rnE "^[[:space:]]*(axiom|opaque) " lean/Slhdsa lean/Spec; then
+    if grep -rnwE "sorry|sorryAx|admit|native_decide|bv_decide|ofReduceBool|skipKernelTC" lean/Slhdsa lean/Spec lean/ProofCommon lean/Spec.lean lean/ProofCommon.lean lean/Slhdsa.lean       || grep -rnE "^[[:space:]]*(axiom|opaque) " lean/Slhdsa lean/Spec lean/ProofCommon; then
       echo "FOUND forbidden token in lean proofs" >&2; exit 1
     fi
     if grep -RnwE "sorry|sorryAx|admit|native_decide|bv_decide|ofReduceBool|skipKernelTC" lean/Ct lean/Ct.lean       || grep -RnE "^[[:space:]]*(axiom|opaque) " lean/Ct lean/Ct.lean; then

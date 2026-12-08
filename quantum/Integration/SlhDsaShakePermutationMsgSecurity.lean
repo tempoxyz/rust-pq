@@ -11,7 +11,6 @@ set_option allowUnsafeReducibility true in
 attribute [local irreducible] programmed oracle
 set_option maxRecDepth 8192
 set_option exponentiation.threshold 2048
-set_option maxHeartbeats 1800000
 variable (S : Sha2Set) (rand : S.Node → S.Node → ProbComp S.Node) (seeds : ProbComp S.Node)
     {E : Type} [Fintype E] [DecidableEq E] (F : PortForger Port Words E)
 local notation "N" => rawCap S 67 65536

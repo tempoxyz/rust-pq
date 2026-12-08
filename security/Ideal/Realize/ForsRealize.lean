@@ -28,7 +28,6 @@ open Reduction Reduction.Open Reduction.Lazy Reduction.Resources2 Ideal.Realize
 
 set_option linter.unusedSectionVars false
 set_option linter.unusedVariables false
-set_option synthInstance.maxHeartbeats 400000
 
 /-- The query parameters of the FORS-leaf realisers. -/
 def pFors (qf qs ℓ : ℕ) : P3 := ⟨0, openPreTargets Link.vp, q2Fors qf qs ℓ⟩

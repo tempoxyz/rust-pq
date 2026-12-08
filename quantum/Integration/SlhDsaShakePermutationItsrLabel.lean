@@ -9,7 +9,6 @@ mask insertion makes several previously unreachable paths reachable. -/
 namespace Reduction.ShakePermutation.ItsrLabel
 open Classical Tails MLink SLHDSA
 set_option maxRecDepth 8000
-set_option maxHeartbeats 1000000
 set_option allowUnsafeReducibility true in
 attribute [local irreducible] Graph.support
 abbrev Heads := Capacity → Option Rate

@@ -4,7 +4,6 @@ import Integration.SlhDsaShakeXofTcrMachine
 namespace Reduction.ShakePermutation.SparsePort.Memo
 open Classical MLink SLHDSA SLHDSA.Security OracleComp OracleSpec PQ.Interactive Quantum ShakeApi
 set_option maxRecDepth 10000
-set_option maxHeartbeats 1800000
 set_option allowUnsafeReducibility true in
 attribute [local reducible] ShakeSecurity.primitives
 attribute [local irreducible] tcrTargets arityTargets

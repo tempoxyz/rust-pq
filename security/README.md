@@ -47,9 +47,9 @@ when the single-set tree was removed on 2026-11-22). `REDUCTION_STATUS.md`, `IDE
 
 ## Dependencies
 
-- VCVio: upstream `https://github.com/Verified-zkEVM/VCVio`, commit
-  `a10530a59390442437f3c69db11015c4dd437839`, checked out at `../.tools/VCVio-upstream` (path
-  dependency). `packagesDir` in `lakefile.toml` points at that clone's `.lake/packages`, so its Mathlib
+- VCVio: upstream `https://github.com/Verified-zkEVM/VCVio`, at the commit in
+  [`../vcvio.rev`](../vcvio.rev), checked out at `../.tools/VCVio-upstream` (path dependency;
+  `../scripts/setup-vcvio.sh` fetches it, `../scripts/check-vcvio-pin.sh` checks it). `packagesDir` in `lakefile.toml` points at that clone's `.lake/packages`, so its Mathlib
   checkout and cache are shared.
 - Aeneas Lean backend: `../.tools/aeneas/backends/lean`, already built by the `../lean` project.
 - Both pin Mathlib `v4.36.0` (`fc4f59e577feb1a4956671bc04ac18aaaf8cd842`). `lake-manifest.json` is checked
@@ -61,12 +61,20 @@ when the single-set tree was removed on 2026-11-22). `REDUCTION_STATUS.md`, `IDE
 export PATH=$HOME/.elan/bin:$PATH
 cd <repo>/.tools
 git clone https://github.com/Verified-zkEVM/VCVio VCVio-upstream
-git -C VCVio-upstream checkout a10530a59390442437f3c69db11015c4dd437839
+git -C VCVio-upstream checkout "$(cat ../vcvio.rev)"
 (cd VCVio-upstream && lake exe cache get)      # Mathlib cache
 cd ../security
 lake build                                     # everything
-scripts/check.sh                               # generators, build, placeholder grep, 232 axiom reports
+scripts/check.sh                               # generators, build, placeholder grep, 232 axiom reports,
+                                               # axiom sweep, kernel-bypass ban, fixtures,
+                                               # definition-level checks
 ```
+
+Besides the headline reports, `scripts/check.sh` runs [`../scripts/axiom-sweep.sh`](../scripts/axiom-sweep.sh). It imports every module of the eight libraries and of `Spec` and `Slhdsa`, about 30,000 declarations, and fails if any of them depends on an axiom other than `propext`, `Classical.choice` or `Quot.sound`. It also runs [`../scripts/kernel-bypass-ban.sh`](../scripts/kernel-bypass-ban.sh), which rejects `debug.skipKernelTC`, `addDeclWithoutChecking`/`addDeclCore`, `ofReduceBool`/`ofReduceNat`, `implemented_by`, `extern` and `unsafe` outside comments.
+
+[`Fixtures.lean`](Fixtures.lean) writes out the statements of nine headline theorems in full (the SHA-2 and SHAKE reductions, the random-oracle bound, the resource form, and the SHA2-128s Rust, pure-mode, API and ideal-compression statements), each proved by applying its theorem. A change that weakens one of these statements fails step 7 of `scripts/check.sh` until the fixture is changed with it, so the weakening shows up as a diff of `Fixtures.lean`.
+
+The four files in [`audit/`](audit) follow the definition bodies of the reduction adversaries (never proofs) and list every choice principle and eager sampling table they reach. Step 8 runs them and compares the output with the recorded `.out` file beside each. Only the controls and the bound functions are flagged.
 
 `scripts/check.sh` reads the single-set tree's statements from git commit `26aa3d8` (the templates of the
 ME2E generators and of the MIdeal textual check), so it needs the repository's history.

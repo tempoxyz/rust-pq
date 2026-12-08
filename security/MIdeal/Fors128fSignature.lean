@@ -16,7 +16,6 @@ local instance expFinite (g : CompressionTables) : Fintype (P g).Y := inferInsta
 variable (rand : Bytes 16 → Bytes 16 → ProbComp (Bytes 16)) (A : PureCompression.Forger)
 variable (seeds : ProbComp (Bytes 16)) (ref : CompressionTables) (c : CF St Blk)
 
-set_option maxHeartbeats 350000 in
 theorem tcr_experiment :
     let g : CompressionTables := (c,ref.2)
     let D := tcrAdv rand A seeds ref
@@ -42,7 +41,6 @@ theorem tcr_experiment :
     seeds _ _ (openPreTargets vp) (Fors.family Sha2Set.s128f seeds).numTargets he rfl State B.choose B.forge
   exact (congrArg SM_DT_TCR_SourceFinalValidity.experiment eq).trans h
 
-set_option maxHeartbeats 350000 in
 theorem dspr_experiment :
     let g : CompressionTables := (c,ref.2)
     let D := dsprAdv rand A seeds ref

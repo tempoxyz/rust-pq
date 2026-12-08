@@ -7,7 +7,6 @@ namespace Reduction.ShakePermutation.ItsrLabel.Target
 open Classical Tails MLink SLHDSA Quantum OracleSpec ENNReal SetOracle
 noncomputable section
 set_option maxRecDepth 11000
-set_option maxHeartbeats 1500000
 set_option allowUnsafeReducibility true in
 attribute [local irreducible] Graph.support failures Bool.decEq SetOracle.uniformMean Fintype.card
 

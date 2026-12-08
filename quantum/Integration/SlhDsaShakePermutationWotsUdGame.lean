@@ -7,7 +7,6 @@ namespace Reduction.ShakePermutation.SparsePort.Wots.Ud
 open SetOracle Classical PQ.Interactive PQ.QROM Quantum ENNReal MLink SLHDSA TweakableHash Phase
 noncomputable section
 set_option maxRecDepth 12000
-set_option maxHeartbeats 2000000
 variable (S : Sha2Set) (seeds : ProbComp S.Node) {E : Type} [Fintype E] [DecidableEq E]
 local notation "Work" => WS Port Words E
 variable (A : QSM_DT_UD_Adversary (WS Port Words E) (ShakeXof.baseUd S seeds))

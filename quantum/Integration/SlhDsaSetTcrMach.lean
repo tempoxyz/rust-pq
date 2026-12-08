@@ -326,7 +326,7 @@ theorem tcr_forge_model_ρ₀ (ω₀ : FinFns S.vp.params c) (n : ℕ)
   change _ = qWeight Ev _ F.ρ₀
   rw [hρ]
 
-/-- **The hypothesis `hModel` of agent `qtcr` (`quantum/HANDOFF-qtcr.md`), discharged**, with
+/-- **The hypothesis `hModel` of `tcr_term` (`SlhDsaSetTcr.lean`), discharged**, with
 `q' = q + tcrMHashes S.vp qs`, for every forger with at most `q` port calls and `qs` signing
 queries on every path. -/
 theorem tcr_hModel (n q qs : ℕ)

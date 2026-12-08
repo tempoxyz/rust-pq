@@ -70,7 +70,6 @@ section Native
 set_option allowUnsafeReducibility true in
 attribute [local reducible] ShakeSecurity.primitives
 set_option maxRecDepth 8192
-set_option maxHeartbeats 1600000
 variable (S : Sha2Set) (base : ShakeApi.Xof S) (rand : S.Node → S.Node → ProbComp S.Node)
     (seeds : ProbComp S.Node) {E : Type} [Fintype E] [DecidableEq E] (F : PortForger Port Words E)
     (port : Port → Words)

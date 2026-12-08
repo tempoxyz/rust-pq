@@ -5,7 +5,6 @@ namespace Reduction.ShakePermutation.Long.BankRun
 open Quantum Classical MLink OracleSpec OracleComp PQ.Interactive ENNReal SetOracle ItsrLabel
 noncomputable section
 set_option maxRecDepth 8192
-set_option maxHeartbeats 1200000
 attribute [local irreducible] uniformMean
 variable {A : Type}
 

@@ -28,7 +28,6 @@ noncomputable def reducedAdvantages (B : QForger W (internalAlg vp prims rand se
    qSM_DT_TCR_AdvantageG (qrTcrT B).toGeneral]
 
 set_option maxRecDepth 8192
-set_option maxHeartbeats 1800000
 /-- For w=16 the coefficients of the twelve games sum to 27. A forger
 therefore gives a specific primitive-game advantage at least its success / 27.
 This conclusion concerns advantage; the computational overhead of each

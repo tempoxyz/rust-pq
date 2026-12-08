@@ -10,6 +10,9 @@ fail=0
 out=$(mktemp -d)
 [ "${1:-}" = clean ] && rm -rf .lake/build
 
+echo "== 00. VCVio is the pinned commit =="
+../scripts/check-vcvio-pin.sh || fail=1
+
 echo "== 0. generators reproduce the checked-in per-set files (and their 128s textual checks pass) =="
 # The templates of the ME2E generators are the single-set tree's statements (git commit 26aa3d8),
 # read with `git show` from this repository.
@@ -68,7 +71,8 @@ grep -q "declaration uses .sorry." "$out/build.log" && { echo "FAIL: sorry warni
 echo "== 2. forbidden tokens outside comments (sorry / axiom / native_decide / bv_decide) =="
 # strip block comments and line comments, then grep; '#print axioms' lines are allowed
 bad=$(for f in $(find Link Reduction E2E Ideal MLink MReduction ME2E MIdeal -name '*.lean') \
-    Link.lean Reduction.lean E2E.lean Ideal.lean MLink.lean MReduction.lean ME2E.lean MIdeal.lean; do
+    Link.lean Reduction.lean E2E.lean Ideal.lean MLink.lean MReduction.lean ME2E.lean MIdeal.lean Fixtures.lean \
+    audit/*.lean; do
   perl -0pe 's{/-.*?-/}{ my $c=$&; $c =~ s/[^\n]//g; $c }gse; s/--.*$//mg' "$f" |
     grep -nE '\b(sorry|native_decide|bv_decide)\b|^\s*(private |protected |noncomputable )*axiom\b' |
     sed "s|^|$f:|"
@@ -214,6 +218,28 @@ done
 
 echo "-- ideal-compression theorems (closed signature bounds for SHA2-128s and SHA2-128f): $(grep -c "'MIdeal\." "$out/axioms.txt") checked:"
 grep -o "'MIdeal\.[A-Za-z0-9_.]*'" "$out/axioms.txt" | tr '\n' ' '; echo
+
+echo "== 5. axiom sweep: every declaration of every library, not only the headlines =="
+../scripts/axiom-sweep.sh security .:Link .:Reduction .:E2E .:Ideal .:MLink .:MReduction .:ME2E .:MIdeal \
+  ../lean:Spec ../lean:Slhdsa || { echo "FAIL: axiom sweep"; fail=1; }
+
+echo "== 6. no kernel bypass or trusted-compiler escape in any source =="
+../scripts/kernel-bypass-ban.sh Link Reduction E2E Ideal MLink MReduction ME2E MIdeal Fixtures.lean audit ../lean/Spec ../lean/Slhdsa \
+  || fail=1
+
+echo "== 7. headline statements: Fixtures.lean writes each one out and applies its theorem =="
+lake build Fixtures > "$out/fixtures.log" 2>&1 \
+  && ! grep -q "Fixtures.lean:" "$out/fixtures.log" \
+  && echo "$(grep -c '^example' Fixtures.lean) statements match" \
+  || { echo "FAIL: fixtures"; grep -A8 "Fixtures.lean:\|^error" "$out/fixtures.log" | head -40; fail=1; }
+
+echo "== 8. definition-level checks: the adversaries reach no choice principle or eager table =="
+for f in audit/*.lean; do
+  lake env lean "$f" > "$out/$(basename "$f" .lean).out" 2>&1 \
+    && diff -u "${f%.lean}.out" "$out/$(basename "$f" .lean).out" > /dev/null \
+    && echo "$f: as recorded" \
+    || { echo "FAIL: $f differs from ${f%.lean}.out"; diff -u "${f%.lean}.out" "$out/$(basename "$f" .lean).out" | head -20; fail=1; }
+done
 
 if [ $fail -eq 0 ]; then echo "CHECK PASSED"; else echo "CHECK FAILED"; fi
 exit $fail

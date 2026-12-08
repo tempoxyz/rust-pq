@@ -157,7 +157,6 @@ noncomputable def componentForgeryBound (q qs : ℕ) : ℝ≥0∞ :=
 variable (c : Caps) (rand : S.Node → S.Node → ProbComp S.Node) (seeds : ProbComp S.Node)
   {E : Type} [Fintype E] [DecidableEq E] (F : PortForger (Input S c) (Output S) E)
 
-set_option maxHeartbeats 1200000 in
 theorem suf_closed (q qs : ℕ)
     (hq : ∀ pk, CountBound isPort (F.main pk) q) (hs : ∀ pk, CountBound isSign (F.main pk) qs)
     (hc : ∀ pk, AllQueries (capIdx c) (capOut c) (F.main pk))

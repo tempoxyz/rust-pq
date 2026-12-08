@@ -10,7 +10,6 @@ open scoped ComplexOrder
 noncomputable section
 open Tails
 set_option maxRecDepth 12000
-set_option maxHeartbeats 1600000
 variable (S : Sha2Set) (ar : ℕ) (seeds : ProbComp S.Node) {E : Type} [Fintype E] [DecidableEq E]
 variable (A : QSM_DT_TCR_Adversary (ArityGame.Work E) (ArityGame.Base S ar seeds))
 variable (forge : (Port → Words) → A.State → S.Node → Closed (ArityGame.Work E) (ℕ × Arity.Msg S ar))

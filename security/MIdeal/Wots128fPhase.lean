@@ -138,7 +138,6 @@ local notation "B" => bytesToTyped (vp := v) (prims := setPrf (withTH base T H) 
     (pkSeedDist := seeds) ⟨fun pk => simulateQ (instImpl g) (mb pk)⟩
 
 include he in
-set_option maxHeartbeats 1200000 in
 theorem ud_open :
     simulateQ (instImpl₀ g) (simulateQ read (wUdP (vp := v) (prims := base) (fun k => r k.pkSeed k.pkRoot)
       (typedP codec mb) hist hist2 root pk)) =
@@ -166,7 +165,6 @@ theorem ud_open :
   kexact hf
 
 include he in
-set_option maxHeartbeats 1200000 in
 theorem pre_open :
     simulateQ (instImpl₀ g) (simulateQ read (wPreP (vp := v) (prims := base) (fun k => r k.pkSeed k.pkRoot)
       (typedP codec mb) hist hist2 root pk)) =
@@ -194,7 +192,6 @@ theorem pre_open :
   kexact hf
 
 include he in
-set_option maxHeartbeats 1200000 in
 theorem tcr_open :
     simulateQ (instImpl₀ g) (simulateQ read (wTcrP (vp := v) (prims := base) (fun k => r k.pkSeed k.pkRoot)
       (typedP codec mb) hist hist2 root pk)) =

@@ -223,8 +223,7 @@ For ITSR on the four wider sets, [a winning transcript](Integration/SlhDsaCompre
 > Spec-free stand-ins (the single-set `Spec` = VCVio proofs were removed with the single-set tree,
 > git commit `26aa3d8`; `../security/STATUS.md`, "The stand-ins"). No Integration file needed a
 > change: `scripts/check-integration.sh` passes against the new `../security` (93 `security`
-> modules checked, 46 Integration files, 348 theorems, standard axioms only; the last run is
-> recorded in `../HANDOFF.md`, "Checks"). The quantum theorems are about SLH-DSA-SHA2-128s at
+> modules checked, 46 Integration files, 348 theorems, standard axioms only). The quantum theorems are about SLH-DSA-SHA2-128s at
 > VCVio's level (`Reduction.pureBytesAlg Link.vp (randPrims ω) …` averaged over capped random
 > functions `ω`); that numerical result is separate from the real-SHA-2 Rust reduction (`../README.md`, "Quantum
 > adversaries").
@@ -236,11 +235,10 @@ For ITSR on the four wider sets, [a winning transcript](Integration/SlhDsaCompre
 > `hqs`, `hcap`) and `35 ≤ c.tl`; `hInd` and all eleven bridge statements are proved. Numeric:
 > `≤ 2^-22` at `q = 2^40`, `qs = 2^20` (`SlhDsaComposedClosedNum.lean`). `scripts/check-integration.sh`
 > passes (46 Integration files, 348 theorems, standard axioms). State, file map, caveats and the
-> statement-level audit: `../HANDOFF.md`, `AUDIT-closed.md`, `HANDOFF-{qprf,qmach,qtcr,qfors,qwots}.md`.
+> statement-level audit: `../README.md`, `AUDIT-closed.md`.
 
 
-> **Update (handoff).** See `quantum/HANDOFF.md` for the full state and the ordered remaining
-> chain. Since the note below: `PQ/Interactive/QromBridgeCall.lean` (`run₂_callBasis_branch`:
+> **Update (handoff).** Since the note below: `PQ/Interactive/QromBridgeCall.lean` (`run₂_callBasis_branch`:
 > branch law of a computational-basis call on a general register against the additive oracle —
 > PROVED) and `PQ/Interactive/QromBridgeEval.lean` (`PUE`: port-uniform machines with
 > classical-evaluation nodes and weighted interface queries; closure lemmas, `EvalCost`,
@@ -324,7 +322,7 @@ For ITSR on the four wider sets, [a winning transcript](Integration/SlhDsaCompre
 
 
 Lake project `quantum/` (library `PQ`, ~33k lines; `Integration/`, ~5.5k lines), Lean 4.36.0,
-depends on VCVio (`../.tools/VCVio-upstream`, commit a10530a) by path.
+depends on VCVio (`../.tools/VCVio-upstream`, the commit in `../vcvio.rev`) by path.
 
 ```
 cd quantum && PATH=$HOME/.elan/bin:$PATH lake build     # default target PQ: 7208 jobs, green

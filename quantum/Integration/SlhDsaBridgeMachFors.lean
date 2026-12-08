@@ -27,7 +27,7 @@ Recipe of `Integration/SlhDsaBridgeMach.lean` (agent `qmach`), reused: `qmImpl`,
 * Part B: `forsMach … ω₀ st pk H`, `forsMach_encΩ` (kernel `rfl` after the rewrites).
 * Part C: `pue_forsMach`, budget `q + forsMHashes Link.vp qs`.
 * Delivered: `fors_tcr_mach_exists`, `fors_dspr_mach_exists`, `forsTcr_hModel` (exactly the
-  `tcrFv` hypothesis of `quantum/HANDOFF-qfors.md`), `forsDspr_hModel` (the `dspr` hypothesis,
+  hypothesis `hModel` of `tcrFv_term`), `forsDspr_hModel` (the `hModel` of `dspr_term`,
   `Additive` PROVED, `RowsBound` FROM THE NAMED HYPOTHESIS `hRows`), `forsMHashes_128s`,
   `forsMHashes_openCounts128s`.
 -/

@@ -41,7 +41,7 @@ differ), builds every default target (all libraries), scans every source file th
 environments of `ME2E` and `MIdeal` contain the `hw-sha2` chain kernel
 `slhdsa.sha256.hw.chain_all`, prints the axioms of the 285 headlines (expected: `propext`, `Classical.choice`, `Quot.sound`; the list is written
 to `status/axioms.txt`) and checks that they are the names of `../security/status/axioms.txt`.
-Last run: see `../HANDOFF.md`, "Checks". `lake build` alone builds every library, as in
+`lake build` alone builds every library, as in
 `../security`.
 
 ## Covers / does not cover

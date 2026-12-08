@@ -8,7 +8,6 @@ open Classical Tails MLink SLHDSA Quantum OracleSpec ENNReal SetOracle
 open Compression.Recording.Database (Growth assemble Rest occupied assemble_at assemble_other occupied_assemble_le)
 noncomputable section
 set_option maxRecDepth 10000
-set_option maxHeartbeats 1500000
 set_option allowUnsafeReducibility true in
 attribute [local irreducible] Graph.support key targets failures Bool.decEq SetOracle.uniformMean Fintype.card
 

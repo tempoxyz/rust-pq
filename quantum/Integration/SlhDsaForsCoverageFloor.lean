@@ -4,7 +4,6 @@ namespace Reduction.ForsLifetime
 open ENNReal Finset PQ.QROM
 
 set_option maxRecDepth 10000
-set_option maxHeartbeats 1500000
 
 private abbrev targets : ℕ := 2^64
 private abbrev addresses : ℕ := 2^68

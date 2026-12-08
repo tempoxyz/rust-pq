@@ -22,7 +22,6 @@ attribute [local irreducible] preChoose tcrChoose udChoose
 section First
 variable (seeds : ProbComp (Bytes 16)) (ref : CompressionTables)
 set_option maxRecDepth 3000 in
-set_option maxHeartbeats 300000 in
 theorem pre_experiment (c : CF St Blk) :
     let g : CompressionTables := (c,ref.2)
     let D := preAdv rand A seeds ref
@@ -54,7 +53,6 @@ theorem pre_experiment (c : CF St Blk) :
   kexact h
 
 set_option maxRecDepth 3000 in
-set_option maxHeartbeats 300000 in
 theorem tcr_experiment (c : CF St Blk) :
     let g : CompressionTables := (c,ref.2)
     let D := tcrAdv rand A seeds ref
@@ -87,7 +85,6 @@ theorem tcr_experiment (c : CF St Blk) :
   kexact h
 
 set_option maxRecDepth 3000 in
-set_option maxHeartbeats 300000 in
 theorem ud_experiment (world : SM_DT_UD_World) (c : CF St Blk) :
     let g : CompressionTables := (c,ref.2)
     let D := udAdv rand A seeds ref

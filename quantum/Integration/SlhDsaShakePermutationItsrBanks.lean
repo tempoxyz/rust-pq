@@ -7,7 +7,6 @@ namespace Reduction.ShakePermutation.ItsrLabel
 open Classical Tails MLink SLHDSA Quantum OracleSpec ENNReal SetOracle
 noncomputable section
 set_option maxRecDepth 10000
-set_option maxHeartbeats 1200000
 set_option allowUnsafeReducibility true in
 attribute [local irreducible] Graph.support SetOracle.uniformMean
 abbrev Addr := (Bool × Rate) ⊕ Capacity

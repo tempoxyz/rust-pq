@@ -8,7 +8,6 @@ namespace Reduction.ShakeAdaptive
 open MLink SLHDSA SLHDSA.Security OracleComp OracleSpec PQ.Interactive PQ.QROM Quantum QMsg
 open scoped ENNReal
 set_option maxRecDepth 8192
-set_option maxHeartbeats 1200000
 
 section Support
 variable {vp : ValidatedParams} (P : Primitives vp.params) {ι : Type} (G : OracleSpec ι)

@@ -6,7 +6,6 @@ open Compression.SkGame (ans_bind ans_classical answer_uniform body checkedBody 
 set_option allowUnsafeReducibility true in
 attribute [local reducible] ShakeSecurity.primitives
 open scoped Kronecker
-set_option maxHeartbeats 3000000
 set_option maxRecDepth 8192
 variable (S : Sha2Set) (N : ℕ) (rand : S.Node → S.Node → ProbComp S.Node) (seeds : ProbComp S.Node)
   {E : Type} [Fintype E] [DecidableEq E] (F : PortForger Port Words E)

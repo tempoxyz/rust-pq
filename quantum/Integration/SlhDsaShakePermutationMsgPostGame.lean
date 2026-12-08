@@ -5,7 +5,6 @@ open Classical MLink SLHDSA SetOracle ENNReal OracleComp OracleComp.PermutationC
 open scoped Kronecker ComplexOrder
 noncomputable section
 set_option maxRecDepth 8192
-set_option maxHeartbeats 2200000
 set_option exponentiation.threshold 2048
 attribute [local instance] singletonFintype
 abbrev Fixed := Extensions ([(0,0)] : EdgeTrace Words)

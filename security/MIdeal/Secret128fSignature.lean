@@ -175,7 +175,6 @@ program, then rewrite by the defining equality. -/
 private noncomputable def selected {α : Type} (x : α) : {y : α // y = x} :=
   Classical.choice ⟨⟨x,rfl⟩⟩
 
-set_option maxHeartbeats 450000 in
 theorem main_fixed (strong : Bool) (ref : CF St Blk) (g : CompressionTables) :
     adversary rand A seeds strong g = (program rand A seeds strong (ref,g.2)).inst g.1 := by
   let m : CompressionTables := (ref,g.2)

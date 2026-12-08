@@ -11,7 +11,6 @@ namespace Reduction.ParallelRowSearch
 open Quantum PQ.QROM Finset ENNReal
 open scoped Kronecker ComplexOrder
 universe u v w
-set_option maxHeartbeats 1200000
 
 variable {K X Y : Type} [Fintype K] [DecidableEq K]
     [Fintype X] [DecidableEq X] [Fintype Y] [DecidableEq Y] [AddCommGroup Y]

@@ -77,8 +77,8 @@ Deleted single-set files (all at commit `26aa3d8`): `Link/{Climb,Encoding,Fors,H
 originals of `Link/{Basic,Hash,Verify,Sha256}.lean`; `E2E/{Api,Bytes,External,Final,FinalSplit,Headline,HeadlineGen,Main,PureRom,PureRomBytes,
 Reduction}.lean`; `Ideal/{Rust,RustFinal,RustFinalClosed,RustFinalClosedPure,RustFinalClosedPureApi,RustFinalClosedTight,RustFinalClosedTight2
 … RustFinalClosedTight8}.lean` (13). `Reduction/Gen` is kept: it imports only `Reduction` modules and uses only `Link.vp`, `Link.prims`, so it
-compiles over the stand-ins. What the deleted files proved and what replaces it: `../HANDOFF.md`, "What the single-set tree had that this tree
-does not".
+compiles over the stand-ins. What the deleted files proved and what replaces it: "What the single-set tree had that this tree
+does not", at the end of this file.
 
 Vocabulary (`MLink/Basic.lean`): `inductive Sha2Set | s128s | s128f | s192s | s192f | s256s | s256f`; `S.fips : FipsParameterSet`, `S.spec :
 Spec.Params` (`Spec.sha2_128s` …), `S.vp := S.fips.validatedParams`, `S.prims := sha2Primitives S.vp.params` (`= approvedPrimitives S.fips`,
@@ -476,7 +476,7 @@ games, `status/GEN.md`). Each statement is the single-set text with the Rust nam
 - Differences from the single-set statements, all forced: Rust names (`sets.sha2_<set>.keygen` etc. instead of `api.keygen`, `slh.slh_*`); `Spec.KeyOk Spec.sha2_<set>` (the spec takes the parameter set); `secretKey Sha2Set.s128s sk`, `MLink.decodePk Sha2Set.s128s`, `MLink.skBytes Sha2Set.s128s` etc. for the single-set `secretKey sk`, `Link.decodePk`, `skBytes`; the forger variable is `F` (`S` is the set). `api_sign_eq`, `api_verify_eq` are proved by unfolding rather than `rfl`, same statements.
 - The statements here are about the default (portable) translation `../lean/Slhdsa/Funs.lean`; the same files compiled against the `hw-sha2` translation (`../lean-hw`) give the same 232 headlines for that build (`../security-hw`).
 - Per-set files of `MReduction` and `ME2E` are script-generated (`MReduction/gen`, `ME2E/gen`, `scripts/gen_api_rom.py`, outside the build): statements are explicit per set, proofs are one-line instances of the generic theorems.
-- The "128s statement = old statement" check for `ME2E` is textual (generator assertion), for `MReduction` it is `rfl` (`Check128s.lean`). Package reports: `status/sets/B.md`–`E.md`, `status/sets/BRIEF.md`.
+- The "128s statement = old statement" check for `ME2E` is textual (generator assertion), for `MReduction` it is `rfl` (`Check128s.lean`). Package reports: `status/sets/B.md`–`E.md`.
 
 ## Build and checks
 
@@ -489,7 +489,7 @@ MIdeal textual check (§5, against the same commit) + (0c) every root file (`Lin
 directory; `Link`, `Reduction`, `E2E`, `Ideal` import nothing of `Spec`, `Slhdsa`, `M*`; `Link/` mentions no `Spec`/`sp`/`spA` + (1) `lake build`
 + (2) grep for `sorry`/`axiom`/`native_decide`/`bv_decide` outside comments in every source of the eight libraries + (3) `#print axioms` of 232
 headline theorems (252 + the five of §5 + the six of `ME2E/Gen128s.lean`; output kept in `status/axioms.txt`) + (4) per-set list; exits non-zero on failure. (The former step 3,
-the stand-in diffs, was removed with the originals; its last outcome is in "The stand-ins" above.) Last run: see `../HANDOFF.md`, "Checks".
+the stand-in diffs, was removed with the originals; its last outcome is in "The stand-ins" above.)
 `MReduction/gen/gen_sec.py` is not re-run: it was a scaffold for `MLink/Security.lean`, which was then finished by hand.
 
 Sample of `status/axioms.txt`:
@@ -501,3 +501,69 @@ Sample of `status/axioms.txt`:
 'ME2E.sha2_256f.rust_security_resources' depends on axioms: [propext, Classical.choice, Quot.sound]
 ```
 (all 232 lines are this triple).
+
+## What the single-set tree had that this tree does not
+
+Nothing below is silently dropped; all of it is in git commit `26aa3d8`.
+
+- **Binary-level timing and trace evidence for the current crate.** Exists only for the
+  single-set crate (2026-11-21). The harness now targets this crate's 128s functions, but only
+  its emulator self-check was run; the other five sets have none.
+- **Rust-level secondary theorems** (single-set `security/E2E/*`):
+  - `E2E.api_pure_standard_model_security_split` and the `E2E/FinalSplit.lean` forms
+    `standard_model_security_split`, `pure_standard_model_security_split` (the loose-cap typed
+    headlines). The six-set tree has the Reduction-level split headlines at every set
+    (`MReduction.slhdsa_sha2_<set>_{,pure_}{suf,euf}_cma_final_split`) but not their Rust-level
+    restatement; superseded by `ME2E.sha2_<set>.{rust,api}_pure_security` (tight caps). Not ported:
+    it needs the typed (`EndToEnd`-style) Rust attachment of `E2E/Main.lean`.
+  - `E2E.api_pure_securityG` and `E2E/HeadlineGen.lean`: **ported** for 128s
+    (`ME2E.sha2_128s.*G`, above). Not for the other sets (`Reduction/Gen` is stated at `Link.vp`).
+  - `E2E/Main.lean`: the typed-value end-to-end forms `EndToEnd`, `end_to_end`,
+    `end_to_end_verify`, `rust_verify_internal'`, `rust_sign_internal'` and helpers (`nodeOfBytes`,
+    `nd_node`, …). The six-set counterparts are the byte-level and typed `PureEndToEnd`,
+    `pure_end_to_end`, `rust_keygen`, `rust_sign`, `rust_verify` of `ME2E.sha2_<set>`; the internal
+    typed `EndToEnd` with its ROM instantiation has no counterpart.
+  - `E2E/Bytes.lean`: `bytes_standard_model_security`, `pure_bytes_standard_model_security`,
+    `…_resources` (earlier-stage bounds; superseded by `rust_security`, `rust_pure_security`,
+    `…_resources`); `E2E/Final.lean` (`standard_model_security_final`, one cross-arity TCR term);
+    `E2E/Reduction.lean` (phase-1 `standard_model_security`, superseded and with a vacuous PRF
+    game); `E2E/Headline.lean`, `External.lean`, `Api.lean` (all other declarations),
+    `PureRom.lean`, `PureRomBytes.lean`: ported to all six sets (`ME2E`).
+- **The single-set link `Spec` = VCVio** (`security/Link/*`): replaced by `MLink`, generic in the
+  set (`MLink.keygen_eq`, `sign_eq`, `verify_eq`, `sha256_eq`, …). Not restated:
+  `Link.romScheme_verify_eq_spec` (`Link/Main.lean`; follows from `MLink.romScheme_verify_eq` and
+  `verify_eq_typed`), the 35 SHA-256 facts of the original `Link/Sha256.lean` at the single-set
+  `Spec` (their six-set counterparts are in `MLink/Sha256.lean`), `Reduction.prf_128s_spec`
+  (replaced by `MReduction.prf_spec S`), `stepPRFC_128s`, `skPrf_broken_128s_half`, per-set copies
+  of single-adversary numeral lemmas (their content is in `final_resources_final_<set>`).
+- **Single-set ideal-model Rust corollaries** (`security/Ideal/Rust*.lean`):
+  `Ideal.rust_ideal_security`, `rust_ideal_security_final`, `rust_ideal_security_closed`,
+  `rust_ideal_security_closed_pure`, `api_ideal_security_closed_pure`, `pureBytesAlg_realCF`, and
+  the `…_tight` … `…_tight7` forms. Only the `…_tight8` forms (the strongest) are attached to the
+  six-set functions (`MIdeal.sha2_128s.*_tight8`, with `pure_bytes_end_to_end` and
+  `pureBytesAlg_realCF`); the bounds of all the earlier stages are still proved in `Ideal`.
+- **The cross-test against the single-set crate** (`cross_128s_against_original_crate`): removed
+  with that crate; it passed at `26aa3d8`. The equality of the 128s statements is kept in Lean
+  (`lean/Slhdsa/Compat128.lean`, `security/MReduction/Check128s.lean`, the generators' textual
+  checks).
+- **The single-set specification** `lean/Spec/SlhDsa.lean` (128s): kept verbatim as
+  `lean/Spec/Old128.lean` (namespace `Spec128`) and proved equal to the six-set spec at 128s.
+- **`opt/`** (the optimisation's working copy and `opt/original`, the pre-optimisation crate and
+  proofs) and **`opt/difftest`** (a differential test and timing harness, old against new crate):
+  deleted. The pre-optimisation crate survives as `bench/variants/base` (benchmarked as
+  `verified-before`).
+- **The single-set adapter** (`compat/`, 128s, 86-result drop-in comparison): replaced by the
+  six-set adapter (516 results; wipe and heap tests per set).
+- **Bench comparisons with OpenSSL, `fips205`, slhdsa-c, PQClean**: only for the single-set crate
+  (results kept, dated); `bench/run.sh` would redo them for this crate's 128s functions (not run:
+  about 40 minutes).
+- **A Rust-level statement for the quantum result:** none, in either tree. The quantum theorem is
+  about the scheme `Reduction.pureBytesAlg Link.vp (randPrims ω.toRand) (codecR …)` averaged over
+  uniformly random four-component hash tuples `ω` on length-capped domains (constant outside the
+  caps); SLH-DSA-SHA2-128s parameters, external pure byte interface. The Rust 128s functions
+  compute the cores of the same generic definition at the real SHA-2 primitives
+  (`MIdeal.sha2_128s.pure_bytes_end_to_end`), but the real functions are not of the form
+  `ω.toRand` (they are not constant outside the caps), and the single-set tree's informal
+  "equivalence with unbounded random oracles" is not formalised, so no analogue of the `MIdeal`
+  conjunct 2 (the game's scheme at the real primitive is the Rust scheme) can be stated. None was
+  added.

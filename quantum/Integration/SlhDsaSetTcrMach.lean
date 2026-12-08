@@ -27,7 +27,7 @@ variable (S : Sha2Set) {E : Type} [Fintype E] [DecidableEq E] (c : Caps)
 /-- **Each public-hash query as ONE evaluation of the port function** (`Thash` in the first
 coordinate of the `.inl` component, `H_msg` in the second coordinate of the `.inr (.inl _)`
 component); out-of-cap inputs get the constant `default`, as in `FinFns.toRand`. -/
-def hashH (ω₀ : FinFns S.vp.params c) (H : Input S c → (Output S)) : QueryImpl (publicHashSpec (worldPrims ω₀).core) Id
+def hashH (ω₀ : FinFns S.vp.params c) (H : Input S c → (Output S)) : QueryImpl (publicHashSpec (worldPrims ω₀).core) Id := .mk fun
   | .thash pk a xs =>
       if h : xs.length ≤ c.tl then (H (.inl (pk, a, BList.ofList xs h))).1 else default
   | .hmsg r pk root m =>
@@ -37,7 +37,7 @@ def hashH (ω₀ : FinFns S.vp.params c) (H : Input S c → (Output S)) : QueryI
 that world. -/
 theorem impl_worldPrims_withThash (ω₀ : FinFns S.vp.params c) (T) :
     PublicHash.impl (worldPrims { ω₀ with thash := T }) = hashH S c ω₀ (oracle S { ω₀ with thash := T }) := by
-  funext q
+  ext q : 1
   cases q <;> rfl
 
 /-- The internal forger of the reduction (`qPureBytesToInternal` around the compiled port
@@ -326,7 +326,7 @@ theorem tcr_forge_model_ρ₀ (ω₀ : FinFns S.vp.params c) (n : ℕ)
   change _ = qWeight Ev _ F.ρ₀
   rw [hρ]
 
-/-- **The hypothesis `hModel` of agent `qtcr` (`quantum/HANDOFF-qtcr.md`), discharged**, with
+/-- **The hypothesis `hModel` of `tcr_term` (`SlhDsaSetTcr.lean`), discharged**, with
 `q' = q + tcrMHashes S.vp qs`, for every forger with at most `q` port calls and `qs` signing
 queries on every path. -/
 theorem tcr_hModel (n q qs : ℕ)

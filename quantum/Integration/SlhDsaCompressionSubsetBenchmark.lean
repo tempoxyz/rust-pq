@@ -33,7 +33,6 @@ private def quotientBound (S : Sha2Set) (L q qs d targets : ℕ) : ℚ :=
 
 set_option exponentiation.threshold 1200 in
 set_option maxRecDepth 8192 in
-set_option maxHeartbeats 3000000 in
 private theorem certificate (S : Sha2Set) (L q qs d bits : ℕ)
     (h : quotientBound S L q qs d (tcrTargets S.vp) ≤ (2^bits:ℚ)⁻¹) :
     wideMaskBound S L q qs d ≤ ((2:ℝ≥0∞)^bits)⁻¹ := by

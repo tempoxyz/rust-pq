@@ -13,7 +13,7 @@ variable {E : Type} [Fintype E] [DecidableEq E] (c : Caps)
 
 theorem impl_worldPrims_withHmsg (ω₀ : FinFns S.vp.params c) (Hm) :
     PublicHash.impl (worldPrims { ω₀ with hmsg := Hm }) = hashH S c ω₀ (oracle S { ω₀ with hmsg := Hm }) := by
-  funext q
+  ext q : 1
   cases q <;> rfl
 
 theorem internalΩ_main_withHmsg (ω₀ : FinFns S.vp.params c) (Hm) :
@@ -225,7 +225,6 @@ theorem qmItsrOpen_games (ω₀ : FinFns S.vp.params c) (qs : ℕ) (hqs : ∀ pk
   simp only [liftQ_pure]
   exact trivial
 
-set_option maxHeartbeats 1000000 in
 
 theorem itsrMach_games (ω₀ : FinFns S.vp.params c) (qs : ℕ) (hqs : ∀ pk, CountBound isSign (F.main pk) qs)
     (H : Input S c → (Output S)) :

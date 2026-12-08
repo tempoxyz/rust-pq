@@ -36,7 +36,7 @@ noncomputable def signImpl (pk : PublicKeyCore (P₀).core) :
     sigSignOracle (Lazy.msgSignO (fun k => rand k.pkSeed k.pkRoot) pk)
 
 private noncomputable def clip (L : ℕ) (pk : PublicKeyCore (P₀).core) :
-    QueryImpl SG (StateT (SigLog S.vp P₀) (OracleComp OS))
+    QueryImpl SG (StateT (SigLog S.vp P₀) (OracleComp OS)) := .mk fun
   | .inl n => signImpl S f rand pk (.inl n)
   | .inr m => signImpl S f rand pk (.inr (m.take L))
 
@@ -63,8 +63,8 @@ private theorem verdict_cost (pk : PublicKeyCore (P₀).core) (z : (List Byte ×
     EvalCostQ E Wc (fun H => (pure (verdict S f H pk z) : OracleComp OS Bool))
       ((1 + Resources2.verifyHashes S.vp) * signMax S z.1.1.length) := by
   apply pureEvalQ Wc (fun _ => rfl)
-  have hi (H : Input → Output) : (fun t => pure (hashPort S f H t) : QueryImpl _ ProbComp) =
-      (hashPort S f H).liftTarget ProbComp := by funext t; rfl
+  have hi (H : Input → Output) : (⟨fun t => pure (hashPort S f H t)⟩ : QueryImpl _ ProbComp) =
+      (hashPort S f H).liftTarget ProbComp := by ext t : 1; rfl
   have h := SkGame.check_cost S f pk z.1 z.2
   simp only [hi,simulateQ_liftTarget] at h
   kexact h

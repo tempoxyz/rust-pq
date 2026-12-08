@@ -165,10 +165,10 @@ theorem npA_signFromPos (recoverFinal : Bool) (pos : LayerPosition vp) :
       IsQueryBoundP (GeneralHypertree.signFromPositionWithSecret core hash compress nodeHash
         secret recoverFinal pos layers h msg) p 0
   | 0, _, _ => by
-      rw [GeneralHypertree.signFromPositionWithSecret]
+      rw [GeneralHypertree.signFromPositionWithSecret_zero]
       exact isQueryBoundP_pure _ _ _
   | 1, _, msg => by
-      rw [GeneralHypertree.signFromPositionWithSecret]
+      rw [GeneralHypertree.signFromPositionWithSecret_one]
       refine isQueryBoundP_bind_zero _ _
         (npA_xmssSign p core hhash hcw hnode hsecret msg _ _) fun sig => ?_
       cases recoverFinal
@@ -176,7 +176,7 @@ theorem npA_signFromPos (recoverFinal : Bool) (pos : LayerPosition vp) :
       · exact isQueryBoundP_bind_zero _ _ (npA_xmssPk p core hhash hcw hnode _ sig msg _)
           fun _ => isQueryBoundP_pure _ _ _
   | layers + 2, _, msg => by
-      rw [GeneralHypertree.signFromPositionWithSecret]
+      rw [GeneralHypertree.signFromPositionWithSecret_add_two]
       exact isQueryBoundP_bind_zero _ _ (npA_xmssSign p core hhash hcw hnode hsecret msg _ _)
         fun sig => isQueryBoundP_bind_zero _ _ (npA_xmssPk p core hhash hcw hnode _ sig msg _)
           fun root => isQueryBoundP_bind_zero _ _

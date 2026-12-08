@@ -16,7 +16,7 @@ not a closed machine; the varied component is `hmsg`.
   (budget `q + itsrHashes Link.vp qs`), `itsr_mach_exists` (primitive form),
   `itsrHashes_openCounts128s`.
 * Not done: an `IAdv`/`QuantumComp` program over the `H_msg` component alone (what
-  `qprf`'s Part-C `hModel` needs); see `quantum/HANDOFF-qmach.md`.
+  the hypothesis `hModel` of `itsr_term` needs).
 -/
 
 open OracleComp OracleSpec SLHDSA SLHDSA.Security ENNReal PQ.Interactive PQ.QROM Quantum
@@ -104,7 +104,7 @@ variable {E : Type} [Fintype E] [DecidableEq E] (c : Caps)
 
 theorem impl_primsΩ_withHmsg (ω₀ : Ω128 c) (Hm) :
     PublicHash.impl (primsΩ { ω₀ with hmsg := Hm }) = hashH c ω₀ (encΩ { ω₀ with hmsg := Hm }) := by
-  funext q
+  ext q : 1
   cases q <;> rfl
 
 theorem internalΩ_main_withHmsg (ω₀ : Ω128 c) (Hm) :

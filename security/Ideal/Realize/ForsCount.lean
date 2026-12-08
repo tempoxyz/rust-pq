@@ -25,7 +25,6 @@ open Reduction Reduction.Open Reduction.Lazy Reduction.Resources2 Ideal.Realize
 set_option linter.unusedSectionVars false
 set_option linter.unusedVariables false
 set_option linter.unusedSimpArgs false
-set_option synthInstance.maxHeartbeats 400000
 
 variable {vp : ValidatedParams} {prims : Primitives vp.params}
 variable [SampleableType prims.SkSeed] [SampleableType prims.SkPrf] [SampleableType prims.Y]
@@ -199,6 +198,7 @@ theorem unifStepF (hu : ∀ n, ¬ p (.inl n)) (n : ℕ) (s : G2Log prims) :
   exact isQueryBoundP_bind_zero _ _ (liftM_npG p hu (liftM (unifSpec.query n) : ProbComp _))
     fun x => isQueryBoundP_pure _ (x, s) _
 
+set_option synthInstance.maxHeartbeats 400000 in
 theorem portStepF (q : St × Blk) (c : ℕ)
     (hq : IsQueryBoundP (Lazy.gameQ prims (GP prims) (.inr q)) p c) (s : G2Log prims) :
     IsQueryBoundP ((portImplF optRand pk ys (.inr (.inl q))).run s) p c := by

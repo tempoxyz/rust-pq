@@ -10,11 +10,12 @@ local notation "Work" => WS X Y Unit
 local notation "Prog" => QOC B (portSpec + sp)
 abbrev Reads (X Y : Type) {ι : Type} (sp : OracleSpec ι) := (X →ₒ Y) + sp
 
-noncomputable def translate : QueryImpl (Reads X Y sp) Prog
+noncomputable def translate : QueryImpl (Reads X Y sp) Prog := .mk fun
   | .inl x => readBasis x
   | .inr i => (instrSpec B + (portSpec + sp)).query (.inr (.inr i))
 
-def answers (H : X → Y) : QueryImpl (Reads X Y sp) (OracleComp sp)
+@[simps -isSimp]
+def answers (H : X → Y) : QueryImpl (Reads X Y sp) (OracleComp sp) := .mk fun
   | .inl x => pure (H x)
   | .inr i => sp.query i
 

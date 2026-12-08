@@ -8,7 +8,6 @@ set_option allowUnsafeReducibility true in
 attribute [local reducible] ShakeSecurity.primitives
 attribute [local irreducible] prePhase1 udPhase1 wotsTcrPhase1 simPhase1 wotsInsts wotsChainTargets wotsStepTargetsT wotsStepTargets
 set_option maxRecDepth 2000
-set_option maxHeartbeats 800000
 variable (S : Sha2Set) (ω : ShakeApi.Xof S) (seeds : ProbComp S.Node)
 local notation "P₀" => ShakeApi.primitives S ω
 
@@ -32,6 +31,7 @@ theorem calls_budget :
       (wotsQc S.vp+(wotsInsts S.vp).length*(S.vp.params.len*(S.vp.params.w-1)))) ≤ 2^100 := by
   exact (length_budget S.vp).trans (by cases S <;> decide +kernel)
 
+set_option maxHeartbeats 800000 in
 theorem pre_choice_cost :
     IsQueryBoundP (prePhase1 (vp:=S.vp) (prims:=P₀) seeds) (fun i => i.isRight = true)
       ((wotsInsts S.vp).length*(S.vp.params.len*1) +
@@ -66,6 +66,7 @@ theorem ud_choice_cost :
     · exact Or.inr trivial) (a.or c)
   kexact h
 
+set_option maxHeartbeats 800000 in
 theorem chain_choice_cost :
     IsQueryBoundP (wotsTcrPhase1 (vp:=S.vp) (prims:=P₀) seeds) (fun i => i.isRight = true)
       ((wotsInsts S.vp).length*(S.vp.params.len*1) +

@@ -46,7 +46,7 @@ def embedAdvS (A : SignatureAlg.StrongUnforgeableAdversary sigAlg) :
 /-- The classical stateful signing handler: uniform queries are forwarded, signing queries are
 answered by `sigAlg.sign pk sk` and the returned pair is appended to the log. -/
 def signH (sigAlg : SignatureAlg ProbComp M PK SK S) (pk : PK) (sk : SK) :
-    QueryImpl (unifSpec + (M →ₒ S)) (StateT (QueryLog (M →ₒ S)) ProbComp)
+    QueryImpl (unifSpec + (M →ₒ S)) (StateT (QueryLog (M →ₒ S)) ProbComp) := .mk fun
   | .inl n => fun l ↦ (fun u ↦ (u, l)) <$> (liftM (unifSpec.query n) : ProbComp _)
   | .inr m => fun l ↦ (fun σ ↦ (σ, l ++ [⟨m, σ⟩])) <$> sigAlg.sign pk sk m
 

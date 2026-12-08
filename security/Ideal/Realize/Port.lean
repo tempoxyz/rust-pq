@@ -122,7 +122,7 @@ variable (codec : CoreWireCodec vp.params prims.core)
 /-- Port variant of `Coded.signingImpl`: sampling and compression queries forwarded, a signing
 query answered by one typed signing query whose answer is encoded. -/
 def signP : QueryImpl (FSpecP (List Byte))
-    (OracleComp (FSpecP (GeneralScheme.SignatureCore vp prims.core)))
+    (OracleComp (FSpecP (GeneralScheme.SignatureCore vp prims.core))) := .mk fun
   | .inl n => (liftM ((FSpecP (GeneralScheme.SignatureCore vp prims.core)).query (.inl n)) :
       OracleComp (FSpecP (GeneralScheme.SignatureCore vp prims.core)) _)
   | .inr (.inl q) =>
@@ -266,7 +266,7 @@ compression query becomes a game query of the open program, signing as before. -
 noncomputable def portImpl (optRand : PublicKeyCore prims.core → ProbComp prims.Y)
     (pkSeed : prims.PkSeed) (root : prims.Y) :
     QueryImpl (FSpecP (GeneralScheme.SignatureCore vp prims.core))
-      (StateT (G2Log prims) (OracleComp (Lazy.OSpec prims (hS St Blk))))
+      (StateT (G2Log prims) (OracleComp (Lazy.OSpec prims (hS St Blk)))) := .mk fun
   | .inl n => stdImpl optRand (hS St Blk) pkSeed root (.inl n)
   | .inr (.inl q) => (liftM (Lazy.gameQ prims (hS St Blk) q) :
       StateT (G2Log prims) (OracleComp (Lazy.OSpec prims (hS St Blk))) St)

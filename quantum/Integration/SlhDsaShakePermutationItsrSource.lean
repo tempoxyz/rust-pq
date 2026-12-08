@@ -6,7 +6,6 @@ namespace Reduction.ShakePermutation.ItsrCost
 open ShakeApi MLink OracleComp OracleSpec SLHDSA SLHDSA.Security ENNReal PQ.Interactive PQ.QROM Quantum
 open scoped ComplexOrder Kronecker
 
-set_option maxHeartbeats 2000000
 set_option maxRecDepth 12000
 variable (S : Sha2Set) {E : Type} [Fintype E] [DecidableEq E] (N : ℕ)
   (optRand₀ : S.Node → S.Node → ProbComp S.Node) (pkSeedDist₀ : ProbComp S.Node)
@@ -27,7 +26,7 @@ theorem itsrMach_oracle (base : Xof S) (H : Port → Words) :
     (ShakeApi.codec S base) rand (fun k => optRand₀ k.pkSeed k.pkRoot) (fun _ => rfl) pkSeedDist₀ B
   have eq : itsrMach S N optRand₀ pkSeedDist₀ F base H = qbItsrL (qPureBytesToInternal B) := by
     unfold itsrMach
-    have hp : hashPort S N base (SkCost.table S N H) = PublicHash.impl ref := by funext t; cases t <;> rfl
+    have hp : hashPort S N base (SkCost.table S N H) = PublicHash.impl ref := by ext t : 1; cases t <;> rfl
     rw [hp]
     have main : (qPureBytesToInternal B).main = SkCost.qmForger S F base H := by
       funext pk

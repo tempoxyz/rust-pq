@@ -6,7 +6,6 @@ open Classical MLink SLHDSA Quantum OracleSpec OracleComp PQ.Interactive ENNReal
 open scoped ComplexOrder
 noncomputable section
 set_option maxRecDepth 11000
-set_option maxHeartbeats 1300000
 abbrev Pair (N : ℕ) := Option (ShakeApi.Input N × ShakeApi.Input N)
 def win (S : Sha2Set) (π : Permutation) {N : ℕ} (v : Pair N) :=
   ∃ x y, v = some (x,y) ∧ x ≠ y ∧

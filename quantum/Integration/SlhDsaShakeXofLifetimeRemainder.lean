@@ -3,7 +3,6 @@ import Integration.SlhDsaShakeXofRepeated
 namespace Reduction.ShakeXof
 open MLink SLHDSA SLHDSA.Security OracleComp OracleSpec PQ.Interactive Quantum ENNReal
 set_option maxRecDepth 12000
-set_option maxHeartbeats 2000000
 set_option exponentiation.threshold 2048
 
 /-- Exponents for the terms other than digest covering at the full signing

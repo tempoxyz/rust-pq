@@ -64,7 +64,7 @@ noncomputable def expand : Program Work → Driver E sp Unit
 noncomputable def frameIdx (j : InstrIdx (Old E)) : InstrIdx (Big E) :=
   ⟨j.1,j.2.1.frame Aux,SubInstrument.Lossless.frame j.2.2 Aux⟩
 
-noncomputable def impl (π : Permutation) : QueryImpl (instrSpec (Old E) + (portSpec + sp)) (Driver E sp)
+noncomputable def impl (π : Permutation) : QueryImpl (instrSpec (Old E) + (portSpec + sp)) (Driver E sp) := .mk fun
   | .inl j => liftM ((instrSpec (Big E) + Banks sp).query (.inl (frameIdx j)))
   | .inr (.inl ()) => expand (publicPort π)
   | .inr (.inr i) => liftM ((instrSpec (Big E) + Banks sp).query (.inr (.inr (.inr i))))

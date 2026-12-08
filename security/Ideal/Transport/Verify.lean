@@ -61,38 +61,38 @@ variable {vp : ValidatedParams} (core : CorePrimitives vp.params)
 
 theorem recoverFromPositionWith_setPrf {m : Type → Type*} [Monad m]
     (hash : Adrs → core.Y → m core.Y) (compress : Adrs → List core.Y → m core.Y)
-    (nodeHash : Adrs → core.Y → core.Y → m core.Y) (pk : core.PkSeed) :
+    (nodeHash : Adrs → core.Y → core.Y → m core.Y) :
     ∀ (layers : ℕ) (pos : LayerPosition vp) (h : pos.layer.val + layers = vp.params.d)
       (msg : core.Y) (sigs : Vector (XmssSigCore vp.params core) layers),
-    GeneralHypertree.recoverFromPositionWith vp (setPrfC core prf pm) hash compress nodeHash pk pos
+    GeneralHypertree.recoverFromPositionWith vp (setPrfC core prf pm) hash compress nodeHash pos
         layers h msg (sigs.map (trXmss core prf pm)) =
-      GeneralHypertree.recoverFromPositionWith vp core hash compress nodeHash pk pos
+      GeneralHypertree.recoverFromPositionWith vp core hash compress nodeHash pos
         layers h msg sigs
   | 0, pos, h, msg, sigs => by
-      simp only [GeneralHypertree.recoverFromPositionWith]
+      simp only [GeneralHypertree.recoverFromPositionWith_zero]
   | 1, pos, h, msg, sigs => by
-      simp only [GeneralHypertree.recoverFromPositionWith]
+      simp only [GeneralHypertree.recoverFromPositionWith_one]
       rw [← xmssPkFromSigWith_setPrf core prf pm]
       congr 1
       simp [Vector.head]
   | layers + 2, pos, h, msg, sigs => by
-      simp only [GeneralHypertree.recoverFromPositionWith]
+      simp only [GeneralHypertree.recoverFromPositionWith_add_two]
       have e : (sigs.map (trXmss core prf pm)).head = trXmss core prf pm sigs.head := by
         simp [Vector.head]
       have e2 : (sigs.map (trXmss core prf pm)).tail = sigs.tail.map (trXmss core prf pm) := by
         ext i hi; simp
       rw [e, e2, xmssPkFromSigWith_setPrf]
-      exact bind_congr fun root => recoverFromPositionWith_setPrf hash compress nodeHash pk
+      exact bind_congr fun root => recoverFromPositionWith_setPrf hash compress nodeHash
         (layers + 1) _ _ root sigs.tail
 
 theorem pkFromSigWith_setPrf {m : Type → Type*} [Monad m]
     (hash : Adrs → core.Y → m core.Y) (compress : Adrs → List core.Y → m core.Y)
     (nodeHash : Adrs → core.Y → core.Y → m core.Y) (msg : core.Y)
-    (sig : HtSigCore vp.params core) (pk : core.PkSeed) (parts : DigestParts vp.params) :
+    (sig : HtSigCore vp.params core) (parts : DigestParts vp.params) :
     GeneralHypertree.pkFromSigWith vp (setPrfC core prf pm) hash compress nodeHash msg
-        (sig.map (trXmss core prf pm)) pk parts =
-      GeneralHypertree.pkFromSigWith vp core hash compress nodeHash msg sig pk parts :=
-  recoverFromPositionWith_setPrf core prf pm hash compress nodeHash pk _ _ _ msg sig
+        (sig.map (trXmss core prf pm)) parts =
+      GeneralHypertree.pkFromSigWith vp core hash compress nodeHash msg sig parts :=
+  recoverFromPositionWith_setPrf core prf pm hash compress nodeHash _ _ _ msg sig
 
 end Hypertree
 
@@ -115,14 +115,14 @@ theorem verifyWith_setPrf {m : Type → Type*} [Monad m]
     (hash : Adrs → prims.Y → m prims.Y) (nodeHash : Adrs → prims.Y → prims.Y → m prims.Y)
     (compress : Adrs → List prims.Y → m prims.Y)
     (sig : GeneralScheme.SignatureCore vp prims.core) (md : List Byte) (adrs : Adrs)
-    (pkSeed : prims.PkSeed) (parts : DigestParts vp.params) :
+    (parts : DigestParts vp.params) :
     (forsPkFromSigWith (setPrfC prims.core prf pm) hash nodeHash compress
         (trSig _ prf pm sig).fors md adrs >>= fun forsPk =>
       GeneralHypertree.pkFromSigWith vp (setPrfC prims.core prf pm) hash compress nodeHash forsPk
-        (trSig _ prf pm sig).hypertree pkSeed parts) =
+        (trSig _ prf pm sig).hypertree parts) =
     (forsPkFromSigWith prims.core hash nodeHash compress sig.fors md adrs >>= fun forsPk =>
       GeneralHypertree.pkFromSigWith vp prims.core hash compress nodeHash forsPk
-        sig.hypertree pkSeed parts) := by
+        sig.hypertree parts) := by
   rw [trSig_fors, trSig_hypertree, forsPkFromSigWith_setPrf]
   simp only [pkFromSigWith_setPrf]
 
@@ -137,7 +137,7 @@ theorem verifyCalls_setPrf (pk : PublicKeyCore prims.core) (msg : List Byte)
       (fun a l r => logTh (prims := prims) pk.pkSeed (prims.adrsToKey a) [l, r])
       (fun a xs => logTh (prims := prims) pk.pkSeed (prims.adrsToKey a) xs)
       sig (digestParts pk sig.randomness msg).md.toList (digestParts pk sig.randomness msg).forsAdrs
-      pk.pkSeed (digestParts pk sig.randomness msg))
+      (digestParts pk sig.randomness msg))
 
 /-- (V3) -/
 theorem verifyFree_setPrf (pkSeed : prims.PkSeed) (parts : DigestParts vp.params)
@@ -148,7 +148,7 @@ theorem verifyFree_setPrf (pkSeed : prims.PkSeed) (parts : DigestParts vp.params
       (fun a x => Resources2.thQ prims (prims.adrsToKey a) [x])
       (fun a l r => Resources2.thQ prims (prims.adrsToKey a) [l, r])
       (fun a xs => Resources2.thQ prims (prims.adrsToKey a) xs)
-      sig parts.md.toList parts.forsAdrs pkSeed parts
+      sig parts.md.toList parts.forsAdrs parts
 
 end Reduction
 
@@ -198,7 +198,8 @@ theorem verifyInternalM_setPrf [DecidableEq core.Y]
     @GeneralScheme.verifyInternalM vp (setPrfC core prf pm) m _ inst' _ msg (trSig core prf pm sig)
         (trPk core prf pm pk) =
       @GeneralScheme.verifyInternalM vp core m _ inst _ msg sig pk := by
-  unfold GeneralScheme.verifyInternalM GeneralHypertree.verifyM GeneralHypertree.pkFromSigM
+  rw [GeneralScheme.verifyInternalM_components]
+  unfold GeneralHypertree.verifyM GeneralHypertree.pkFromSigM
     GeneralHypertree.recoverFromPositionM forsPkFromSigM
   simp only [trSig_fors, trSig_hypertree, trSig_randomness, trPk_pkSeed, trPk_pkRoot,
     f_setPrf core prf pm inst inst' hth, h_setPrf core prf pm inst inst' hth,

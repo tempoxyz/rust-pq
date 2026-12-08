@@ -52,7 +52,7 @@ def keyedChain {PkSeed : Type} (IV : St) (sb : PkSeed → Blk) (g : CF St Blk) (
 /-- Answer compression queries with the table `g`; forward uniform sampling and the remaining
 oracles `spec`. -/
 def instImpl {ι : Type} {spec : OracleSpec ι} (g : CF St Blk) :
-    QueryImpl (unifSpec + (hS St Blk + spec)) (OracleComp (unifSpec + spec)) := fun
+    QueryImpl (unifSpec + (hS St Blk + spec)) (OracleComp (unifSpec + spec)) := .mk fun
   | .inl n => (unifSpec + spec).query (.inl n)
   | .inr (.inl q) => pure (g q)
   | .inr (.inr t) => (unifSpec + spec).query (.inr t)
@@ -88,8 +88,9 @@ def chainLenLe (L : ℕ) : ℕ ⊕ ((St × Blk) ⊕ (Blk × List Blk)) → Prop
 
 /-- Phase one of the ideal game: a chain query reads the private row table at its first block
 and continues through the public table. -/
+@[simps -isSimp]
 def chainToT : QueryImpl (unifSpec + (hS St Blk + chainS St Blk))
-    (OracleComp (unifSpec + (hS St Blk + tS St Blk))) := fun
+    (OracleComp (unifSpec + (hS St Blk + tS St Blk))) := .mk fun
   | .inl n => (unifSpec + (hS St Blk + tS St Blk)).query (.inl n)
   | .inr (.inl q) => (unifSpec + (hS St Blk + tS St Blk)).query (.inr (.inl q))
   | .inr (.inr q) => do
@@ -100,7 +101,7 @@ def chainToT : QueryImpl (unifSpec + (hS St Blk + chainS St Blk))
 now fixed, a public query at `(IV, sb seed)` returns `cv`, a public query in row `cv` reads the
 private row table, and every other public query reads the public table. -/
 def route [DecidableEq St] [DecidableEq Blk] (IV : St) (sbSeed : Blk) (cv : St) :
-    QueryImpl (unifSpec + hS St Blk) (OracleComp (unifSpec + (hS St Blk + tS St Blk))) := fun
+    QueryImpl (unifSpec + hS St Blk) (OracleComp (unifSpec + (hS St Blk + tS St Blk))) := .mk fun
   | .inl n => (unifSpec + (hS St Blk + tS St Blk)).query (.inl n)
   | .inr q =>
       if q = (IV, sbSeed) then pure cv

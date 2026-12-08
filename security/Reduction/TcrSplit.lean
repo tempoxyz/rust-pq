@@ -99,7 +99,7 @@ def routeStep (th : TweakableHash PkSeed Tweak (List Y) Y) (P : List Y → Prop)
 def route (th : TweakableHash PkSeed Tweak (List Y) Y) (P : List Y → Prop) [DecidablePred P]
     (N : ℕ) : QueryImpl (spec₀ th N)
       (StateT (List (Tweak × List Y)) (OracleComp (spec₁ th P N))) :=
-  fun q => StateT.mk (routeStep th P N q)
+  .mk fun q => StateT.mk (routeStep th P N q)
 
 /-- Position of target `j` among the class-`P` targets: the number of class-`P` targets before
 it. -/
@@ -349,7 +349,7 @@ theorem experiment_eq_raw (B : SM_DT_TCR_Adversary (SM_DT_TCR_Problem.standalone
   refine bind_congr fun pk => bind_congr fun z => bind_congr fun jm => ?_
   obtain ⟨s, L, tw⟩ := z
   obtain ⟨j, m⟩ := jm
-  simp only [win]
+  simp only [win, SM_DT_TCR_IsCollision]
   cases L[j]? with
   | none => rfl
   | some q => rfl
@@ -404,7 +404,7 @@ theorem restrict_experiment_eq (d : {xs : List Y // P xs})
   obtain ⟨s, L, tw⟩ := z
   obtain ⟨j, m⟩ := jm
   have := class_win_eq (th := th) P d pk L j m
-  simp only [gState]
+  simp only [gState, SM_DT_TCR_IsCollision]
   rw [← this]
   split <;> rename_i hh
   · simp only [hh]

@@ -9,7 +9,6 @@ open Classical MLink OracleSpec OracleComp SLHDSA TweakableHash PQ.Interactive P
 open scoped ComplexOrder
 noncomputable section
 set_option maxRecDepth 12000
-set_option maxHeartbeats 1600000
 variable (S : Sha2Set) (ar : ℕ) (seeds : ProbComp S.Node)
 variable {E : Type} [Fintype E] [DecidableEq E]
 abbrev Work (E : Type) [Fintype E] [DecidableEq E] := WS Port Words E

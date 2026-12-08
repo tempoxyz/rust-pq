@@ -24,7 +24,7 @@ theorem itsrMach_oracle (base : Xof S) (H : RawTable S N) :
     (codec S base) rand (fun k => optRand₀ k.pkSeed k.pkRoot) (fun _ => rfl) pkSeedDist₀ B
   have eq : itsrMach S N optRand₀ pkSeedDist₀ F base H = qbItsrL (qPureBytesToInternal B) := by
     unfold itsrMach
-    have hp : hashPort S N base H = PublicHash.impl ref := by funext t; cases t <;> rfl
+    have hp : hashPort S N base H = PublicHash.impl ref := by ext t : 1; cases t <;> rfl
     rw [hp]
     have main : (qPureBytesToInternal B).main = qmForger S N F base H := by
       funext pk

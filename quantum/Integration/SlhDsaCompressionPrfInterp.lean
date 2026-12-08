@@ -34,7 +34,7 @@ section Closed
 variable {D R W α β : Type} [Fintype W] (a : D → R)
 local notation "PS" => PRFScheme.PRFOracleSpec D R
 
-def answerImpl : QueryImpl PS ProbComp
+def answerImpl : QueryImpl PS ProbComp := .mk fun
   | .inl n => liftM (unifSpec.query n)
   | .inr d => pure (a d)
 
@@ -74,7 +74,7 @@ theorem answer_uniform (P : ProbComp α) :
 
 theorem ans_wrap {ι σ : Type} {sp : OracleSpec ι} (I : QueryImpl sp (StateT σ (OracleComp PS)))
     (Q : QOC W sp α) (s : σ) :
-    ansRun a (wrap I Q s) = close (fun t => StateT.mk fun st => simulateQ (answerImpl a) ((I t).run st)) Q s := by
+    ansRun a (wrap I Q s) = close ⟨fun t => StateT.mk fun st => simulateQ (answerImpl a) ((I t).run st)⟩ Q s := by
   induction Q using OracleComp.inductionOn generalizing s with
   | pure x => simp [ansRun_pure]
   | query_bind t k ih =>
@@ -120,7 +120,8 @@ theorem answer_body (H : Input → Output) (a : S.Node × Adrs → S.Node) (pk :
   rw [ans_wrap,mainAt_eq S f F rand seeds]
   congr 1
   · congr 1
-    funext t log
+    ext t : 1
+    funext log
     rcases t with n|m
     · change simulateQ (answerImpl a) ((liftM ((PRFScheme.PRFOracleSpec (S.Node × Adrs) S.Node).query (.inl n))) >>= fun u => pure (u,log)) = _
       rw [simulateQ_bind,simulateQ_spec_query]
@@ -130,12 +131,12 @@ theorem answer_body (H : Input → Output) (a : S.Node × Adrs → S.Node) (pk :
       simp only [sigSignOracle,run_appendLog_apply,simulateQ_bind,simulateQ_pure]
       rw [← close_openSignP,answer_open]
       exact (run_appendLog_apply (loggedSpec := List Byte →ₒ GeneralScheme.SignatureCore S.vp P.core)
-        (fun m => simulateQ (handler S f a H) (openSignP r ⟨pk,root⟩ sk m)) m log).symm
+        ⟨fun m => simulateQ (handler S f a H) (openSignP r ⟨pk,root⟩ sk m)⟩ m log).symm
   · funext z
     rw [liftQ_pure,ansRun_pure]
-    have hh : (fun t => pure (hashPort S f H t) : QueryImpl _ ProbComp) =
+    have hh : (⟨fun t => pure (hashPort S f H t)⟩ : QueryImpl _ ProbComp) =
         (PublicHash.impl P).liftTarget ProbComp := by
-      funext t
+      ext t : 1
       cases t <;> rfl
     rw [hh,simulateQ_liftTarget,sufCheckOpen_eq]
     rfl

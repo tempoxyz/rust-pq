@@ -59,9 +59,9 @@ theorem ud_hO (world : SM_DT_UD_World) (pk : prims.PkSeed)
   · rw [outer_unif_state _ k σ z hz]; simp
   · by_cases h : (wotsUdProblem vp prims pkSeedDist).numTargets ≤ σ.1.length ∨
         ¬ TweakFresh id σ.1 σ.2 c
-    · simp [outer, udO₂, SM_DT_UD_challengeOracle, h] at hz
+    · simp [outer, udO₂, SM_DT_UD_challengeOracle_apply, h] at hz
       subst hz; simp
-    · simp [outer, udO₂, SM_DT_UD_challengeOracle, h] at hz
+    · simp [outer, udO₂, SM_DT_UD_challengeOracle_apply, h] at hz
       obtain ⟨x, -, rfl⟩ := hz
       simp
   · by_cases h : TweakReserved id σ.1 q.snd.1
@@ -156,9 +156,9 @@ theorem pre_hO (pk : prims.PkSeed)
   · rw [outer_unif_state _ k σ z hz]; simp
   · by_cases h : (wotsPreProblem vp prims pkSeedDist).numTargets ≤ σ.1.length ∨
         ¬ TweakFresh Prod.fst σ.1 σ.2 c
-    · simp [outer, preO₂, SM_DT_PRE_challengeOracle, h] at hz
+    · simp [outer, preO₂, SM_DT_PRE_challengeOracle_apply, h] at hz
       subst hz; simp
-    · simp [outer, preO₂, SM_DT_PRE_challengeOracle, h] at hz
+    · simp [outer, preO₂, SM_DT_PRE_challengeOracle_apply, h] at hz
       obtain ⟨x, rfl⟩ := hz
       simp
   · by_cases h : TweakReserved Prod.fst σ.1 q.snd.1
@@ -227,9 +227,9 @@ theorem tcr_hO (prob : SM_DT_TCR_Problem Unit prims.PkSeed prims.AdrsKey prims.Y
   rcases t with k | c | q
   · rw [outer_unif_state _ k σ z hz]; simp
   · by_cases h : prob.numTargets ≤ σ.1.length ∨ ¬ TweakFresh Prod.fst σ.1 σ.2 c.1
-    · simp [outer, SM_DT_TCR_challengeOracle, h] at hz
+    · simp [outer, SM_DT_TCR_challengeOracle_apply, h] at hz
       subst hz; simp
-    · simp [outer, SM_DT_TCR_challengeOracle, h] at hz
+    · simp [outer, SM_DT_TCR_challengeOracle_apply, h] at hz
       subst hz; simp
   · by_cases h : TweakReserved Prod.fst σ.1 q.snd.1
     · simp [outer, collectionOracle, h] at hz
@@ -332,13 +332,13 @@ with a counter (`wotsOraclesC`; forgetting the counter gives `WotsGame.oracles`,
 /-- The signing oracle next to a counter (unchanged). -/
 noncomputable def signC (k : ℕ) (insts : List Adrs) (pk : prims.PkSeed) :
     QueryImpl (WotsGame.signSpec prims) (StateT (List (WotsGame.Entry prims) × ℕ) ProbComp) :=
-  fun q => StateT.mk fun s => (WotsGame.signOracle k insts pk q).run s.1 >>= fun r =>
+  .mk fun q => StateT.mk fun s => (WotsGame.signOracle k insts pk q).run s.1 >>= fun r =>
     pure (r.1, (r.2, s.2))
 
 /-- The collection oracle, counting every query. -/
 def collC (insts : List Adrs) (pk : prims.PkSeed) :
     QueryImpl (WotsGame.collSpec prims) (StateT (List (WotsGame.Entry prims) × ℕ) ProbComp) :=
-  fun q => StateT.mk fun s => (WotsGame.collOracle insts pk q).run s.1 >>= fun r =>
+  .mk fun q => StateT.mk fun s => (WotsGame.collOracle insts pk q).run s.1 >>= fun r =>
     pure (r.1, (r.2, s.2 + 1))
 
 /-- `WotsGame.oracles k insts pk` with a counter of collection queries. -/

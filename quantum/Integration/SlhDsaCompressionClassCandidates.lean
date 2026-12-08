@@ -10,7 +10,7 @@ abbrev CallLog := List (Bytes 22 × List S.Node)
 def walkMax := max (keygenMax S) (thashCalls S S.vp.params.k)
 
 def record (pk : S.Node) (H : Input → Output) :
-    QueryImpl (thSpec P₀) (StateM (CallLog S)) := fun t log =>
+    QueryImpl (thSpec P₀) (StateM (CallLog S)) := .mk fun t log =>
   ((tablePrimitives (tablesOf H) S.vp.params).Thash pk t.1 t.2, log ++ [t])
 
 private theorem record_cost {α : Type} (pk : S.Node) (P : OracleComp (thSpec P₀) α)
@@ -47,13 +47,13 @@ theorem walk_cost (tbl : SecretTable S.vp P₀) (pk : S.Node) :
     EvalCost (fun H => (pure (walk S tbl pk H) : ProbComp (CallLog S))) (tcrTargets S.vp * walkMax S) := by
   exact record_cost S pk _ _ (walk_count S tbl) []
 
-set_option maxHeartbeats 1500000 in
 theorem walk_oracle (g : CompressionTables) (tbl : SecretTable S.vp P₀) (pk : S.Node) :
     walk S tbl pk (oracle g) = honestCalls (vp := S.vp) (prims := randPrims (functions S g)) tbl pk := by
   rw [honestCalls_eq_free]
   unfold walk
   have h : record S pk (oracle g) = logImpl (vp := S.vp) (prims := randPrims (functions S g)) pk := by
-    funext t s
+    ext t : 1
+    funext s
     change ((tablePrimitives (tablesOf (oracle g)) S.vp.params).Thash pk t.1 t.2, s ++ [t]) = _
     rw [tablesOf_oracle]
     qm_kernel_rfl
@@ -107,7 +107,6 @@ private theorem honest_len (g : CompressionTables)
   unfold arityOf
   split_ifs <;> omega
 
-set_option maxHeartbeats 1000000 in
 theorem signatureCandidates_oracle (g : CompressionTables) :
     signatureCandidates S rand seeds F arity (oracle g) =
       candidates (arity := arity) (E := E) S seeds g (qbTcrArM arity (reduced S rand seeds F g)) := by

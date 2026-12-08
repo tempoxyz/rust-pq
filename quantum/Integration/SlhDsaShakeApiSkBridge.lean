@@ -39,7 +39,8 @@ theorem answer_body (H : RawTable S N) (a : S.Node × Adrs → S.Node) (pk : S.N
   rw [ans_wrap,internal_main]
   congr 1
   · congr 1
-    funext t log
+    ext t : 1
+    funext log
     rcases t with n|m
     · change simulateQ (answerImpl a) ((liftM ((PRFScheme.PRFOracleSpec (S.Node × Adrs) S.Node).query (.inl n))) >>= fun u => pure (u,log)) = _
       rw [simulateQ_bind,simulateQ_spec_query]
@@ -49,12 +50,12 @@ theorem answer_body (H : RawTable S N) (a : S.Node × Adrs → S.Node) (pk : S.N
       simp only [sigSignOracle,run_appendLog_apply,simulateQ_bind,simulateQ_pure]
       rw [← close_openSignP,answer_open]
       exact (run_appendLog_apply (loggedSpec := List SLHDSA.Byte →ₒ GeneralScheme.SignatureCore S.vp P.core)
-        (fun m => simulateQ (handler S N (extend H) a H) (openSignP r ⟨pk,root⟩ sk m)) m log).symm
+        ⟨fun m => simulateQ (handler S N (extend H) a H) (openSignP r ⟨pk,root⟩ sk m)⟩ m log).symm
   · funext z
     rw [liftQ_pure,ansRun_pure]
-    have hh : (fun t => pure (hashPort S N (extend H) H t) : QueryImpl _ ProbComp) =
+    have hh : (⟨fun t => pure (hashPort S N (extend H) H t)⟩ : QueryImpl _ ProbComp) =
         (PublicHash.impl P).liftTarget ProbComp := by
-      funext t
+      ext t : 1
       cases t <;> rfl
     rw [hh,simulateQ_liftTarget,sufCheckOpen_eq]
     rfl
@@ -67,7 +68,6 @@ theorem main_eq_any (base : Xof S) (H : RawTable S N) :
     PortForger.at,qmCSign_eq,qmCRead_eq,pureBytesView]
   rfl
 
-set_option maxHeartbeats 2500000 in
 /-- With explicit interfaces for every honest hash, the closed branch has the same
 output for either choice of the secret functions stored in the core's type. -/
 theorem answered_eq (base : Xof S) (H : RawTable S N) (a : S.Node × Adrs → S.Node) (pk : S.Node) :
@@ -107,10 +107,10 @@ theorem answered_eq (base : Xof S) (H : RawTable S N) (a : S.Node × Adrs → S.
   rw [bind_map_left]
   apply bind_congr
   intro z
-  have hb : (fun t => pure (hashPort S N base H t) : QueryImpl _ ProbComp) = (PublicHash.impl P).liftTarget ProbComp := by
-    funext t; cases t <;> rfl
-  have hr : (fun t => pure (hashPort S N (extend H) H t) : QueryImpl _ ProbComp) =
-      (PublicHash.impl real).liftTarget ProbComp := by funext t; cases t <;> rfl
+  have hb : (⟨fun t => pure (hashPort S N base H t)⟩ : QueryImpl _ ProbComp) = (PublicHash.impl P).liftTarget ProbComp := by
+    ext t : 1; cases t <;> rfl
+  have hr : (⟨fun t => pure (hashPort S N (extend H) H t)⟩ : QueryImpl _ ProbComp) =
+      (PublicHash.impl real).liftTarget ProbComp := by ext t : 1; cases t <;> rfl
   rw [hb,hr,simulateQ_liftTarget,simulateQ_liftTarget,sufCheckOpen_eq]
   kexact congrArg (fun b : Bool => liftU (W := WS (Input N) (Bytes S.vp.params.m) E) (pure b : ProbComp Bool)) ((sufCheck_setPrf P pr pm ⟨pk,root⟩ z.1 z.2).trans
     (sufCheckOpen_eq (prims := P) ⟨pk,root⟩ z.1 z.2).symm)

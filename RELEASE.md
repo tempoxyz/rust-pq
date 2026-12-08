@@ -20,7 +20,7 @@ Run each test command with `--all-features` to exercise the accelerated and para
 
 From a Git checkout, run `python3 scripts/package-release.py` with Python 3.11 or newer. It archives the committed HEAD with a versioned directory prefix and writes the tarball and SHA-256 checksum to `dist/`. Use `--output DIR` for a separate destination. Git records the source commit in the tar header. Recover it with `gzip -dc rust-pq-0.2.0.tar.gz | git get-tar-commit-id`. The checksum detects changes to the archive. Publisher authentication requires a trusted distribution channel or a separately authenticated checksum.
 
-The release uses the existing per-workspace Lean toolchain and Lake manifests. Proof replay needs the external tool checkouts and build dependencies. The audited Aeneas checkout is `2e3d4488280bb8a95411db81019a7854a784861f`, and the security workspace pins VCVio at `a10530a59390442437f3c69db11015c4dd437839`. See the check scripts for platform-specific prerequisites. [Proof replay](README.md#reproducing) · [Security dependencies](security/README.md) · [Aeneas source](https://github.com/AeneasVerif/aeneas/tree/2e3d4488280bb8a95411db81019a7854a784861f)
+The release uses the existing per-workspace Lean toolchain and Lake manifests. Proof replay needs the external tool checkouts and build dependencies. The audited Aeneas checkout is `2e3d4488280bb8a95411db81019a7854a784861f`, and the security workspace pins VCVio at the commit in `vcvio.rev`. See the check scripts for platform-specific prerequisites. [Proof replay](README.md#reproducing) · [Security dependencies](security/README.md) · [Aeneas source](https://github.com/AeneasVerif/aeneas/tree/2e3d4488280bb8a95411db81019a7854a784861f)
 
 ## Third-party material
 

@@ -5,7 +5,6 @@ import Integration.SlhDsaShakePermutationItsrCandidates
 namespace Reduction.ShakePermutation
 open Classical MLink SLHDSA SLHDSA.Security OracleComp OracleSpec PQ.Interactive Quantum ENNReal SetOracle
 set_option maxRecDepth 12000
-set_option maxHeartbeats 1600000
 variable (S : Sha2Set) (rand : S.Node → S.Node → ProbComp S.Node) (seeds : ProbComp S.Node)
     {E : Type} [Fintype E] [DecidableEq E] (F : PortForger Port Words E)
 local notation "N" => ShakeApi.rawCap S 67 65536

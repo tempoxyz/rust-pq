@@ -47,7 +47,7 @@ variable {m₀ : Type → Type} [Monad m₀]
 /-- Answer by `so` and append the `(input, output)` pair to a `StateT` log. -/
 def appendLog (so : QueryImpl loggedSpec m₀) :
     QueryImpl loggedSpec (StateT (QueryLog loggedSpec) m₀) :=
-  fun t => do
+  .mk fun t => do
     let u ← (monadLift (so t) : StateT (QueryLog loggedSpec) m₀ (loggedSpec.Range t))
     modify (· ++ [⟨t, u⟩])
     return u
@@ -100,7 +100,7 @@ def sigSignOracle {ι : Type} {spec : OracleSpec ι}
     (sign : List Byte → OracleComp spec (GeneralScheme.SignatureCore vp prims.core)) :
     QueryImpl (List Byte →ₒ GeneralScheme.SignatureCore vp prims.core)
       (StateT (SigLog vp prims) (OracleComp spec)) :=
-  appendLog sign
+  appendLog ⟨sign⟩
 
 /-- Run the forger once inside a reduction whose oracle interface is `unifSpec + spec`; returns
 the forger's output and the log of returned `(message, signature)` pairs. -/
@@ -133,8 +133,8 @@ theorem runWithSigningOracle_eq_appendLog {SK : Type}
     alg.runWithSigningOracle pk sk oa =
       (simulateQ
         ((HasQuery.toQueryImpl (spec := unifSpec) (m := ProbComp)).liftTarget
-            (StateT (SigLog vp prims) ProbComp) + appendLog (alg.sign pk sk)) oa).run [] := by
-  have h := run_withLogging_eq_run_appendLog (spec₀ := unifSpec) (alg.sign pk sk) oa []
+            (StateT (SigLog vp prims) ProbComp) + appendLog ⟨alg.sign pk sk⟩) oa).run [] := by
+  have h := run_withLogging_eq_run_appendLog (spec₀ := unifSpec) ⟨alg.sign pk sk⟩ oa []
   refine Eq.trans ?_ h
   simp [SignatureAlg.runWithSigningOracle, SignatureAlg.signingOracle]
   rfl

@@ -7,7 +7,6 @@ open ShakePermutation.Honest (RawSpec hashWeight)
 open Compression.SkGame (answerImpl ans_bind ans_classical answer_uniform)
 set_option allowUnsafeReducibility true in
 attribute [local reducible] ShakeSecurity.primitives
-set_option maxHeartbeats 1600000
 variable (S : Sha2Set) (N : ℕ) (base : Xof S)
 local notation "P₀" => primitives S base
 local notation "Raw" => RawSpec S N
@@ -16,7 +15,7 @@ local notation "OSU" => Lazy.RSpec (Lazy.msgG P₀) Unit S.Node (publicHashSpec 
 local notation "Sig" => GeneralScheme.SignatureCore S.vp (Primitives.core (primitives S base))
 local notation "PS" => PRFScheme.PRFOracleSpec (S.Node × List SLHDSA.Byte) S.Node
 
-def rawEnd (a : S.Node × List SLHDSA.Byte → S.Node) : QueryImpl OSU (OracleComp Raw)
+def rawEnd (a : S.Node × List SLHDSA.Byte → S.Node) : QueryImpl OSU (OracleComp Raw) := .mk fun
   | .inl n => liftM ((Raw).query (.inl n))
   | .inr (.inl d) => pure (a d)
   | .inr (.inr (.inl _)) => liftM ($ᵗ S.Node : ProbComp S.Node)
@@ -67,7 +66,7 @@ private theorem lazy_map {W : Type} [Fintype W] {α β : Type} (H : RawTable S N
 
 noncomputable def interpreted (a : S.Node × List SLHDSA.Byte → S.Node) (H : RawTable S N) : QOC Work Raw Bool := do
   let z ← wrap0 (rawEnd S N base a) (Prod.fst <$> wrap Lazy.lazyImplR (beforeCheck S N base rand seeds F H) [])
-  liftQ (simulateQ (Sk.Mixed.rawPublic S N base) (sufCheckOpen z.1 z.2.1 z.2.2))
+  liftQ (simulateQ ⟨Sk.Mixed.rawPublic S N base⟩ (sufCheckOpen z.1 z.2.1 z.2.2))
 
 theorem interprets (a : S.Node × List SLHDSA.Byte → S.Node) (H : RawTable S N) :
     ansRun H (interpreted S N base rand seeds F a H) = ansRun a (Msg.machine S N base rand seeds F H) := by
@@ -77,7 +76,8 @@ theorem interprets (a : S.Node × List SLHDSA.Byte → S.Node) (H : RawTable S N
   apply bind_congr
   intro z
   simp only [Function.comp_apply,ansRun_pure,ans_classical]
-  have h := QueryImpl.simulateQ_simulateQ_eq_of_apply (Sk.Mixed.public_eval S N base H)
+  have h := QueryImpl.simulateQ_simulateQ_eq_of_apply (so := ⟨Sk.Mixed.rawPublic S N base⟩)
+    (impl := ⟨fun i => pure (hashPort S N base H i)⟩) (Sk.Mixed.public_eval S N base H)
     (sufCheckOpen z.1 z.2.1 z.2.2)
   rw [h]
   change liftU (simulateQ ((hashPort S N base H).liftTarget ProbComp) _) = _

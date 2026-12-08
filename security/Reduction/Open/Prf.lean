@@ -181,7 +181,7 @@ theorem close_runForger {D : Type} (A : Forger vp prims optRand pkSeedDist)
   unfold runForger
   rw [QueryImpl.simulateQ_mapStateTBase_run]
   congr 2
-  funext t
+  ext t : 1
   cases t with
   | inl n =>
     refine StateT.ext fun s => ?_
@@ -200,7 +200,7 @@ theorem close_runForgerSig {D : Type} (A : Forger vp prims optRand pkSeedDist)
   unfold runForgerSig
   rw [QueryImpl.simulateQ_mapStateTBase_run]
   congr 2
-  funext t
+  ext t : 1
   cases t with
   | inl n =>
     refine StateT.ext fun s => ?_
@@ -362,7 +362,8 @@ theorem verifyInternalM_bound (msg : List Byte) (sig : GeneralScheme.SignatureCo
   have hm : IsQueryBoundP (PublicHash.hmsg prims.core sig.randomness pk.pkSeed pk.pkRoot msg :
       OracleComp (publicHashSpec prims.core) _) (fun _ => True) 1 :=
     (PublicHash.hmsg_isTotalQueryBound prims.core _ _ _ _).isQueryBoundP
-  unfold GeneralScheme.verifyInternalM GeneralHypertree.verifyM GeneralHypertree.pkFromSigM
+  rw [GeneralScheme.verifyInternalM_components]
+  unfold GeneralHypertree.verifyM GeneralHypertree.pkFromSigM
     GeneralHypertree.recoverFromPositionM forsPkFromSigM
   refine (Lazy.qb_bind _ hm fun digest =>
     Lazy.qb_bind _ (Lazy.qb_forsPk (fun _ => True) prims.core 1 1 1 hf htl hh _ _ _) fun forsPk =>

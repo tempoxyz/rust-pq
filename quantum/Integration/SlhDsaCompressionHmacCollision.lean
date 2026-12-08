@@ -1,7 +1,6 @@
 import Integration.SlhDsaCompressionDigestCollision
 
 set_option maxRecDepth 8192
-set_option maxHeartbeats 1200000
 
 namespace Reduction.Compression.HmacKey
 open MLink Ideal SLHDSA OracleComp OracleSpec PQ.Interactive Quantum ENNReal

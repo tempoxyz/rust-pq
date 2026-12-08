@@ -8,7 +8,6 @@ namespace Reduction.ShakePermutation.SparsePort.Trace
 open Classical Classic OracleComp OracleSpec PQ.Interactive SetOracle ENNReal
 noncomputable section
 set_option maxRecDepth 12000
-set_option maxHeartbeats 1000000
 abbrev Fwd := unifSpec + (Words →ₒ Words)
 
 def monitor (bad : Words → Prop) [DecidablePred bad] {α : Type} (p : OracleComp Fwd α) :

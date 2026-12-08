@@ -3,7 +3,6 @@ import Integration.SlhDsaShakePermutationCompletion
 namespace Reduction.ShakePermutation.Completion
 open MLink SLHDSA ShakeXof Classical
 set_option maxRecDepth 8192
-set_option maxHeartbeats 5000000
 variable (S : Sha2Set) {N T : ℕ} (cap : blockCap N ≤ T)
 
 noncomputable def row (xs : List Rate) : Option (ShakeApi.Input N) :=

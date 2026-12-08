@@ -83,7 +83,7 @@ theorem forgeP3G_inst (S : ForgerI) (oR : Bytes 16 → Bytes 16 → ProbComp (By
     (pkSeedDist := pkSeedDist) tbl pk L (typedP codec₀ S.main) (optRand₀ oR)
   rw [simulateQ_bind, simulateQ_bind,
     chainImpl_inst g (implTH (thG g) (hmG g)) (hashC_inst g) tbl, ← impl_R₀]
-  erw [hP]
+  rw [hP]
   rw [← QueryImpl.simulateQ_compose, ← QueryImpl.simulateQ_compose]
   have hF := tcrMOpenP_fusion (optRand₀ oR)
     (instImpl₀ g ∘ₛ Lazy.tblImpl (gspec := hS St Blk) (PublicHash.impl (R₀ (thG g) (hmG g))) tbl) g

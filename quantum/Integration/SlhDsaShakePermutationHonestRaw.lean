@@ -17,7 +17,7 @@ local notation "P₀" => ShakeApi.primitives S base
 def readRaw (xs : List SLHDSA.Byte) : OracleComp (RawSpec S N) (Bytes S.vp.params.m) :=
   if h : xs.length ≤ N then liftM ((RawSpec S N).query (.inr (BList.ofList xs h))) else pure default
 
-def rawHash : QueryImpl (hashSpec (P₀).core) (OracleComp (RawSpec S N))
+def rawHash : QueryImpl (hashSpec (P₀).core) (OracleComp (RawSpec S N)) := .mk fun
   | .inl (.thash pk a xs) => prefixBytes _ <$> readRaw S N (pk.toList ++ a.toList ++ (xs.map Vector.toList).flatten)
   | .inl (.hmsg r pk root m) => readRaw S N (r.toList ++ pk.toList ++ root.toList ++ m)
   | .inr q => prefixBytes _ <$> readRaw S N (q.skPrf.toList ++ q.optRand.toList ++ q.msg)
@@ -33,7 +33,7 @@ def rawImpl : QueryImpl (unifSpec + hashSpec (P₀).core) (OracleComp (RawSpec S
 
 theorem impl_self (H : RawTable S N) : answerImpl H ∘ₛ rawImpl S N (ShakeApi.extend H) =
     unifFwdAnswerImpl (romAnswer (ShakeApi.primitives S (ShakeApi.extend H))) := by
-  funext t
+  ext t : 1
   rcases t with n | (q | q)
   · simp only [QueryImpl.apply_compose,rawImpl,QueryImpl.add_apply_inl,QueryImpl.ofLift_apply]
     exact simulateQ_spec_query _ _
@@ -71,7 +71,7 @@ variable {X Y E : Type} [Fintype X] [DecidableEq X] [Fintype Y] [DecidableEq Y] 
 noncomputable def signing (A : SignatureAlg (OracleComp (RawSpec S N)) ByteMessage (List SLHDSA.Byte)
     (List SLHDSA.Byte) ByteSig) (pk sk : List SLHDSA.Byte) :
     QueryImpl (unifSpec + (ByteMessage →ₒ ByteSig)) (StateT (QueryLog (ByteMessage →ₒ ByteSig)) (OracleComp (RawSpec S N))) :=
-  fun t => match t with
+  .mk fun t => match t with
     | .inl n => fun log => (fun u => (u,log)) <$> (liftM ((RawSpec S N).query (.inl n)) : OracleComp (RawSpec S N) _)
     | .inr m => fun log => (fun sig => (sig,log ++ [⟨m,sig⟩])) <$> A.sign pk sk m
 
@@ -97,7 +97,8 @@ theorem runJoint (A : SignatureAlg (OracleComp (RawSpec S N)) ByteMessage (List 
   rw [ans_bind,ans_wrap]
   congr 1
   · congr 1
-    funext t s
+    ext t : 1
+    funext s
     rcases t with n|m
     · simp only [signing, StateT.run,simulateQ_map,simulateQ_spec_query, PQ.Interactive.signImpl,answerImpl]
       rfl

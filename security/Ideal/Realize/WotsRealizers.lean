@@ -148,7 +148,6 @@ theorem udAdv_coll : (udAdv S oR pkSeedDist).CollBound 1062560399506556770327551
   (genP_coll (FWotsPre128 pkSeedDist) _ _ (rUd_pick_coll pkSeedDist (dF oR pkSeedDist))).mono
     (le_of_eq collU_eq)
 
-set_option maxHeartbeats 2000000 in
 theorem udAdv_len : (udAdv S oR pkSeedDist).CollLen Lw := by
   kexact emb_okLen (X := SM_DT_UD_challengeSpec (Bytes 22) (Bytes 16) + collSpecC (Bytes 22) (Bytes 16))
     _ (rUd_pick_len (vp := Link.vp) (prims := P0) pkSeedDist (dF oR pkSeedDist))
@@ -246,7 +245,6 @@ theorem preAdv_coll : (preAdv S oR pkSeedDist).CollBound 10625603995065567703275
   (genP_coll (FWotsPre128 pkSeedDist) _ _ (preP1_coll oR pkSeedDist)).mono
     (le_of_eq collU_eq)
 
-set_option maxHeartbeats 2000000 in
 theorem preAdv_len : (preAdv S oR pkSeedDist).CollLen Lw := by
   kexact emb_okLen (X := SM_DT_PRE_challengeSpec (Bytes 22) (Bytes 16) +
       collSpecC (Bytes 22) (Bytes 16))
@@ -308,7 +306,6 @@ theorem tcrAdv_coll : (tcrAdv S oR pkSeedDist).CollBound 10580321028791475214929
   (genT_coll (FWots128T pkSeedDist) _ _ (tcrP1_coll oR pkSeedDist)).mono
     (le_of_eq collW_eq)
 
-set_option maxHeartbeats 2000000 in
 theorem tcrAdv_len : (tcrAdv S oR pkSeedDist).CollLen Lw := by
   kexact emb_okLen (X := SM_DT_TCR_challengeSpec (Bytes 22) (Bytes 16) (Bytes 16) +
       collSpecC (Bytes 22) (Bytes 16))

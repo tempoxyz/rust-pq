@@ -5,7 +5,6 @@ namespace Reduction.ShakePermutation.ItsrCircuit
 open Classical Quantum Fix Fix.Circuit ItsrLabel SparsePort PQ.Interactive OracleSpec OracleComp
 noncomputable section
 set_option maxRecDepth 10000
-set_option maxHeartbeats 1200000
 variable {E α : Type} [Fintype E] [DecidableEq E]
 local notation "U" => WS Port Words E
 local notation "New" => WS Addr Words (Mem U)
@@ -50,6 +49,7 @@ private theorem eval_cost (π : Permutation) (p : Port) (q : ℕ) (f : Words →
     exact eval_three (tailHead (capOf w)) (fun a => ItsrLabel.mask true (rateOf (u a)))
       (fun a b => ItsrLabel.mask false (rateOf (z a b))) (fun a b c => ShakePermutation.mask (fun _ => capOf c) (z a b)) f q hf
 
+set_option maxHeartbeats 1200000 in
 theorem lift_machine (π : Permutation) {m : (Port → Words) → Closed U α} {q : ℕ}
     (hm : PUE (spec := unifSpec) cnt0 m q) :
     ∃ m' : Table → Closed New α, PUE (spec := unifSpec) cnt0 m' (16*q) ∧

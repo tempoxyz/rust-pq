@@ -9,7 +9,6 @@ namespace Reduction.ShakePermutation.SparsePort
 open Classical SetOracle ENNReal
 noncomputable section
 set_option maxRecDepth 16000
-set_option maxHeartbeats 1500000
 set_option linter.unusedSectionVars false
 variable {J Y Z : Type} [Fintype J] [DecidableEq J] [Fintype Y] [DecidableEq Y] [Nonempty Y]
   [Fintype Z] [DecidableEq Z] [Nonempty Z]

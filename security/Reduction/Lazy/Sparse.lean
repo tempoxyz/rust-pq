@@ -242,14 +242,16 @@ private noncomputable def fnHom (h : prims.PkSeed × Adrs → prims.Y) :
       (OracleComp (PRFScheme.PRFOracleSpec (prims.PkSeed × Adrs) prims.Y)) ProbComp :=
   { toMonadHom := simulateQ' (Tables.fnImpl h)
     map_query' := fun q => by
-      simp }
+      change simulateQ (Tables.fnImpl h) (pure (PublicHash.impl prims q)) =
+        pure (PublicHash.impl prims q)
+      exact simulateQ_pure _ _ }
 
 private theorem free_apply {α : Type} (oa : OracleComp (publicHashSpec prims.core) α) :
     (HasQuery.QueryHom.ofSimulateQ (spec := publicHashSpec prims.core)
       (m := ProbComp)).toMonadHom oa = pure (simulateQ (PublicHash.impl prims) oa) := by
   have hImpl : HasQuery.toQueryImpl (spec := publicHashSpec prims.core) (m := ProbComp) =
       (PublicHash.impl prims).liftTarget ProbComp := by
-    funext q
+    ext q : 1
     rfl
   rw [HasQuery.QueryHom.ofSimulateQ_apply, hImpl, simulateQ_liftTarget]
   rfl

@@ -7,9 +7,9 @@ open scoped Kronecker
 variable {W R α : Type} [Fintype W]
 
 private def embed (Q : Closed W α) : QOC W (PRFScheme.PRFOracleSpec Bool R) α :=
-  simulateQ (fun t => match t with
+  simulateQ ⟨fun t => match t with
     | .inl j => liftM ((instrSpec W + PRFScheme.PRFOracleSpec Bool R).query (.inl j))
-    | .inr n => liftM ((instrSpec W + PRFScheme.PRFOracleSpec Bool R).query (.inr (.inl n)))) Q
+    | .inr n => liftM ((instrSpec W + PRFScheme.PRFOracleSpec Bool R).query (.inr (.inl n)))⟩ Q
 
 private theorem ans_embed (f : Bool → R) (Q : Closed W α) : ansRun f (embed Q) = Q := by
   induction Q using OracleComp.inductionOn with

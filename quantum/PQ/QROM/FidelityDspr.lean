@@ -48,7 +48,7 @@ def fidDsprInst (cap : ℕ) (Th : Dom Sd Tw Msg → Y) :
     QueryImpl ((Dom Sd Tw Msg →ₒ Y) + fidFvReqSpec Tw Msg Y) (OracleComp (unifSpec +
       (SM_DT_DSPR_SourceFinalValidity.challengeSpec Tw Msg Y +
         SourceFinalValidity.collectionSpec (fidDsprProblem cap Th).thColl))) :=
-  fun t ↦ match t with
+  .mk fun t ↦ match t with
     | .inl q => pure (Th q)
     | .inr r => liftM (OracleSpec.query (spec := unifSpec +
       (SM_DT_DSPR_SourceFinalValidity.challengeSpec Tw Msg Y +
@@ -64,7 +64,7 @@ noncomputable def FidDsprAdv.honest (cap : ℕ) (A : FidDsprAdv Ω Sd Tw Msg Y)
       (SM_DT_DSPR_SourceFinalValidity.challengeSpec Tw Msg Y +
         SourceFinalValidity.collectionSpec (fidDsprProblem cap Th).thColl)) Ω)
     simulateQ (fidDsprInst cap Th) (A.choose ω)
-  guess st P := simulateQ (fun q ↦ (pure (Th q) : ProbComp Y)) (A.guess st P)
+  guess st P := simulateQ ⟨fun q ↦ (pure (Th q) : ProbComp Y)⟩ (A.guess st P)
 
 theorem fid_dspr_chal_step (cap : ℕ) (Th : Dom Sd Tw Msg → Y) (P : Sd) (tm : Tw × Msg)
     (s : FvState Tw Msg) :
@@ -108,7 +108,7 @@ noncomputable def fidDsprRest (Q : Sd → Tw → Msg → Bool → Bool) (cap : �
   let (privateState, gameState) ←
     (simulateQ (SM_DT_DSPR_SourceFinalValidity.oracles (fidDsprProblem cap Th) P)
       (simulateQ (fidDsprInst cap Th) (A.choose ω))).run .initial
-  let (j, b) ← simulateQ (fun q ↦ (pure (Th q) : ProbComp Y)) (A.guess privateState P)
+  let (j, b) ← simulateQ ⟨fun q ↦ (pure (Th q) : ProbComp Y)⟩ (A.guess privateState P)
   match gameState.challenges[j]? with
   | none => return false
   | some (t, m) => return gameState.valid && Q P t m b

@@ -108,7 +108,6 @@ private theorem phase_clamp :
 private noncomputable abbrev reduced (g : CompressionTables) :=
   bytesToTyped (PureCompression.internalBytes Sha2Set.s128f rand seeds A g).toUnforgeableAdversary
 
-set_option maxHeartbeats 600000 in
 private theorem experiment_eq (c : CF St Blk) :
     let g : CompressionTables := (c,ref.2)
     let D := adversary rand A seeds ref n

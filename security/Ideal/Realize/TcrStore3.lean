@@ -53,7 +53,7 @@ attribute [local instance] Lazy.openQ
 is in the store is answered by the stored value; every other `Thash` query by `default`.  No
 `Thash` query is forwarded; all other queries are. -/
 def lkImpl (pk : prims.PkSeed) (S : Store prims) :
-    QueryImpl (Lazy.OSpec prims gspec) (OracleComp (Lazy.OSpec prims gspec))
+    QueryImpl (Lazy.OSpec prims gspec) (OracleComp (Lazy.OSpec prims gspec)) := .mk fun
   | .inl n => liftM ((Lazy.OSpec prims gspec).query (.inl n))
   | .inr (.inl t) => liftM ((Lazy.OSpec prims gspec).query (.inr (.inl t)))
   | .inr (.inr (.inl i)) => liftM ((Lazy.OSpec prims gspec).query (.inr (.inr (.inl i))))
@@ -263,7 +263,7 @@ noncomputable def portImplG (optRand : PublicKeyCore prims.core → ProbComp pri
     (sg : List Byte → prims.Y → OracleComp (Lazy.OSpec prims (hS St Blk))
       (GeneralScheme.SignatureCore vp prims.core)) :
     QueryImpl (FSpecP (GeneralScheme.SignatureCore vp prims.core))
-      (StateT (G2Log prims) (OracleComp (Lazy.OSpec prims (hS St Blk))))
+      (StateT (G2Log prims) (OracleComp (Lazy.OSpec prims (hS St Blk)))) := .mk fun
   | .inl n => stdImplG optRand (hS St Blk) pkSeed root sg (.inl n)
   | .inr (.inl q) => (liftM (Lazy.gameQ prims (hS St Blk) q) :
       StateT (G2Log prims) (OracleComp (Lazy.OSpec prims (hS St Blk))) St)
@@ -494,7 +494,7 @@ theorem portRunS_bound
       · exact signStepG_bound p optRand hu pkSeed root _ msg c (hsign root msg) s)
     (fun t ht s => by
       rcases t with n | q | msg
-      · exact unifStepG_np p optRand hu pkSeed root _ n s
+      · exact unifStepG_np p optRand hu pkSeed root (lkSign S pkSeed root) n s
       · show IsQueryBoundP ((liftM (Lazy.gameQ prims (hS St Blk) q) :
           StateT (G2Log prims) (OracleComp (Lazy.OSpec prims (hS St Blk))) St).run s) _ 0
         rw [StateT.run_monadLift]
@@ -537,7 +537,7 @@ theorem tcrMOpenPS_port (qf : ℕ)
           · simp [isPortQ] at ht)
         (fun t ht s => by
           rcases t with n | q | msg
-          · exact unifStepG_np _ optRand hu pkSeed root _ n s
+          · exact unifStepG_np _ optRand hu pkSeed root (lkSign S pkSeed root) n s
           · exact absurd rfl ht
           · exact signStepG_bound _ optRand hu pkSeed root _ msg 0
               (fun R => lk_bound pkSeed S _ _ 0
@@ -630,7 +630,7 @@ theorem tcrMOpenPS_bad (B ℓ : ℕ) (hB : ∀ xs : List prims.Y, OkLen vp xs �
         (impl := portImplG optRand pkSeed root (lkSign S pkSeed root))
         (fun t ht s => by
           rcases t with n | q | msg
-          · exact unifStepG_np _ optRand hu pkSeed root _ n s
+          · exact unifStepG_np _ optRand hu pkSeed root (lkSign S pkSeed root) n s
           · show IsQueryBoundP ((liftM (Lazy.gameQ prims (hS St Blk) q) :
               StateT (G2Log prims) (OracleComp (Lazy.OSpec prims (hS St Blk))) St).run s) _ 0
             rw [StateT.run_monadLift]
@@ -681,14 +681,14 @@ def routeStepHFA (q : (Spec0 PkSeed Tweak Y).Domain)
 /-- **The hash-free recording router** (`= routeA`, `routeA_eq_routeHFA`). -/
 def routeHFA : QueryImpl (Spec0 PkSeed Tweak Y)
     (StateT (List (Tweak × List Y) × List ((Tweak × List Y) × Y)) (OracleComp (Spec1 Tweak Y P))) :=
-  fun q => StateT.mk (routeStepHFA (PkSeed := PkSeed) P N q)
+  .mk fun q => StateT.mk (routeStepHFA (PkSeed := PkSeed) P N q)
 
 theorem routeA_eq_routeHFA (th : TweakableHash PkSeed Tweak (List Y) Y) :
     routeA th P N =
       (routeHFA P N : QueryImpl (Spec0 PkSeed Tweak Y)
         (StateT (List (Tweak × List Y) × List ((Tweak × List Y) × Y))
           (OracleComp (Spec1 Tweak Y P)))) := by
-  funext q
+  ext q : 1
   rcases q with q | ⟨t, xs⟩ | q
   · rfl
   · show StateT.mk (routeStepA th P N _) = StateT.mk (routeStepHFA P N _)

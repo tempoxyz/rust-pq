@@ -4,7 +4,6 @@ import Mathlib.Combinatorics.Enumerative.Stirling
 namespace Reduction.ForsLifetime
 open QItsr MLink SLHDSA PQ.QROM ENNReal Finset
 set_option maxRecDepth 12000
-set_option maxHeartbeats 1800000
 
 private noncomputable def mass (s i : ℕ) (p : ℝ≥0∞) :=
   (s.choose i : ℝ≥0∞) * p^i * (1-p)^(s-i)

@@ -23,7 +23,7 @@ noncomputable def signer (pk root sk : S.Node) (H : Input → Output) :
 
 private noncomputable def clipped (L : ℕ) (pk root sk : S.Node) (H : Input → Output) :
     QueryImpl (unifSpec + (List Byte →ₒ GeneralScheme.SignatureCore S.vp (P₀).core))
-      (StateT (SigLog S.vp P₀) ProbComp)
+      (StateT (SigLog S.vp P₀) ProbComp) := .mk fun
   | .inl n => signer S f rand answer pk root sk H (.inl n)
   | .inr m => signer S f rand answer pk root sk H (.inr (m.take L))
 
@@ -43,7 +43,7 @@ noncomputable def answered (pk : S.Node) (H : Input → Output) : Closed (WS Inp
   let sk ← liftU ($ᵗ S.Node)
   let root ← liftU (simulateQ (handler S f answer H) (openKeygenP (vp := S.vp) P₀ pk))
   let z ← close (signer S f rand answer pk root sk H) (mainAt S f F H ⟨pk,root⟩) []
-  liftU (simulateQ (fun t => pure (hashPort S f H t) : QueryImpl _ ProbComp)
+  liftU (simulateQ (⟨fun t => pure (hashPort S f H t)⟩ : QueryImpl _ ProbComp)
     (sufCheckOpen ⟨pk,root⟩ z.1 z.2))
 
 def budget (L q qs : ℕ) := Lazy.keygenHashes S.vp * signMax S 0 + q + qs * signBudget S L +
@@ -58,7 +58,7 @@ theorem answered_cost (c : Caps) (pk : S.Node) (q qs : ℕ)
   let work := fun (sk root : S.Node) (H : Input → Output) =>
     close (clipped S f rand answer c.ml pk root sk H)
       (mainAt S f F H ⟨pk,root⟩) [] >>= fun z =>
-        (liftU (simulateQ (fun t => pure (hashPort S f H t) : QueryImpl _ ProbComp)
+        (liftU (simulateQ (⟨fun t => pure (hashPort S f H t)⟩ : QueryImpl _ ProbComp)
           (sufCheckOpen ⟨pk,root⟩ (z.1.1.take c.ml,z.1.2) z.2)) : Closed (WS Input Output E) Bool)
   have hwork (sk root) : PUE (spec := unifSpec) cnt0 (work sk root) (q + qs*K + V) := by
     refine PUE.bind (PUE.close _ (signer_cost S f rand answer c.ml pk root sk)

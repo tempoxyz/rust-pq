@@ -165,7 +165,7 @@ theorem openSignCoreP_bound (msg : List Byte) (pkSeed : prims.PkSeed) (pkRoot R 
       absurd h (hth _ _ (Or.inr (Or.inl rfl)))
   have hs : ∀ a : Adrs, IsQueryBoundP (gameQ prims (pkSeed, a)) p 0 :=
     fun _ => (isQueryBoundP_query_iff _ _ _).2 fun h => absurd h (hsec _)
-  unfold openSignCoreP GeneralScheme.signInternalWithSecretRandomizerM
+  unfold openSignCoreP GeneralScheme.signInternalWithSecretRandomizerM Scheme.Program.sign
   exact (isQueryBoundP_bind (m := 0) hm fun digest _ =>
     isQueryBoundP_bind_zero _ _ (np_forsSign p prims.core hf hh hs _ _) fun forsSig =>
       isQueryBoundP_bind_zero _ _ (np_forsPk p prims.core hf htl hh forsSig _ _) fun forsPk =>

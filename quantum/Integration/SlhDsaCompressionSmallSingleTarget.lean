@@ -3,7 +3,6 @@ import Integration.SlhDsaCompressionSmallItsr
 namespace Reduction.Compression.SmallItsr
 open MLink Ideal Ideal.Itsr MIdeal.Hmsg SLHDSA SLHDSA.Security SLHDSA.DigestTransport
 open OracleComp OracleSpec PQ.Interactive Quantum ENNReal Classical
-set_option maxHeartbeats 1600000
 set_option backward.isDefEq.respectTransparency false
 abbrev Indices (S : Sha2Set) := Fin S.vp.params.k → Fin (2^S.vp.params.a)
 

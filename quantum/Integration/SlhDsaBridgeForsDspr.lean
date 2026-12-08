@@ -17,7 +17,7 @@ NOT part of the default target; compiled as `scripts/check-integration.sh` step 
 for every world `ω₀`, first-phase state `st` and seed `pk`, the second phase of the reduction
 (`(qToDspr …).guess st pk`) has a `q'`-query hybrid model over the port function, uniformly in
 the `Thash` component of the world, which is ADDITIVE and satisfies the target-count-free rows
-bound `RowsBound` (the two properties the tight DSPR bound uses; see `quantum/HANDOFF-qfors.md`).
+bound `RowsBound` (the two properties the tight DSPR bound uses, see `dspr_row_inner_le`).
 `hModel` is NOT proved here.
 
 Route: as `tcrFv_term` (`Integration/SlhDsaBridgeFors.lean`), with

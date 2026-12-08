@@ -66,7 +66,7 @@ lemma forwardsUnif_passthrough_add (impl' : QueryImpl spec' (StateT σ ProbComp)
 /-- A stateless implementation as a stateful one. -/
 def statelessImpl {κ : Type} {cs : OracleSpec κ} (impl : QueryImpl cs ProbComp) :
     QueryImpl cs (StateT Unit ProbComp) :=
-  fun t s ↦ (fun u ↦ (u, s)) <$> impl t
+  .mk fun t s ↦ (fun u ↦ (u, s)) <$> impl t
 
 lemma run_simulateQ_statelessImpl {κ : Type} {cs : OracleSpec κ} (impl : QueryImpl cs ProbComp)
     (A : OracleComp cs α) (s : Unit) :
@@ -288,7 +288,7 @@ theorem qSM_DT_TCR_Advantage_eq [DecidableEq Tweak] [DecidableEq M] [DecidableEq
     qWeight_liftU_bind _ _ _ _ _ _ fun pk ↦ qWeight_liftU_bind _ _ _ _ _ _ fun r ↦ key pk r
   rw [step, one_mul]
   congr 1
-  unfold SM_DT_TCR_Experiment
+  unfold SM_DT_TCR_Experiment SM_DT_TCR_IsCollision
   refine bind_congr fun pk ↦ bind_congr fun r ↦ ?_
   obtain ⟨st, qs, tw⟩ := r
   refine bind_congr fun jm ↦ ?_

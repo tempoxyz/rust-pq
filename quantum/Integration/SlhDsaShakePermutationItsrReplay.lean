@@ -7,7 +7,6 @@ ordinary paths can be compared by the recorded tail uniqueness invariant. -/
 namespace Reduction.ShakePermutation.ItsrLabel
 open Classical Tails MLink SLHDSA
 set_option maxRecDepth 12000
-set_option maxHeartbeats 1000000
 
 abbrev Table := Addr → Words
 abbrev Log := List (Addr × Words)

@@ -6,7 +6,6 @@ namespace Reduction.ShakePermutation.SparsePort.Select
 open Classical MLink OracleComp OracleSpec SLHDSA TweakableHash PQ.Interactive SetOracle Phase
 noncomputable section
 set_option maxRecDepth 8192
-set_option maxHeartbeats 1200000
 
 variable (S : Sha2Set) (ar : ℕ)
 abbrev M := Arity.Msg S ar
@@ -16,7 +15,7 @@ abbrev Spec := unifSpec + (SM_DT_TCR_challengeSpec (Bytes 32) (M S ar) S.Node +
 abbrev Prog := OracleComp (Tagged (Bytes 32))
 attribute [local irreducible] arityTargets
 
-def handler (pk : S.Node) : QueryImpl (Spec S ar) (StateT (History S ar) Prog)
+def handler (pk : S.Node) : QueryImpl (Spec S ar) (StateT (History S ar) Prog) := .mk fun
   | .inl n => StateT.mk fun s => do
     let v ← (Tagged (Bytes 32)).query (.inl n)
     pure (v,s)
@@ -56,7 +55,7 @@ theorem valid_prog {A : Type} (pk : S.Node) (h : ar ≤ 2) (p : OracleComp (Spec
           intro; trivial
     · rintro ⟨v,s'⟩; exact ih v s'
 
-def close (f : Bytes 32 → Words → Words) : QueryImpl (Tagged (Bytes 32)) ProbComp
+def close (f : Bytes 32 → Words → Words) : QueryImpl (Tagged (Bytes 32)) ProbComp := .mk fun
   | .inl n => liftM (unifSpec.query n)
   | .inr (d,w) => pure (f d w)
 

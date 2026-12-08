@@ -27,7 +27,6 @@ open Reduction Reduction.Open Reduction.Lazy Reduction.Resources2 Ideal.Realize
 
 set_option linter.unusedSectionVars false
 set_option linter.unusedVariables false
-set_option synthInstance.maxHeartbeats 400000
 
 /-! ## A generic fusion lemma with two outer interpretations -/
 
@@ -70,7 +69,7 @@ def liftIdx : ℕ ⊕ (ℕ ⊕ (SecIdx ⊕ PublicHashQuery prims.PkSeed prims.Ad
   | .inr (.inr t) => .inr (.inr t)
 
 /-- Every query of an open program over `forsG`, issued over `GP`. -/
-def liftG : QueryImpl (OSpec prims (forsG prims)) (OracleComp (OSpec prims (GP prims)))
+def liftG : QueryImpl (OSpec prims (forsG prims)) (OracleComp (OSpec prims (GP prims))) := .mk fun
   | .inl n => (liftM ((OSpec prims (GP prims)).query (.inl n)) :
       OracleComp (OSpec prims (GP prims)) _)
   | .inr (.inl i) => (liftM ((OSpec prims (GP prims)).query (.inr (.inl (.inl i)))) :
@@ -78,6 +77,7 @@ def liftG : QueryImpl (OSpec prims (forsG prims)) (OracleComp (OSpec prims (GP p
   | .inr (.inr t) => (liftM ((OSpec prims (GP prims)).query (.inr (.inr t))) :
       OracleComp (OSpec prims (GP prims)) _)
 
+set_option synthInstance.maxHeartbeats 400000 in
 /-- The handler of the forger's run (as in `runProgLog`), over `GP`. -/
 noncomputable def stdF (optRand : PublicKeyCore prims.core → ProbComp prims.Y)
     (pk : PublicKeyCore prims.core) (ys : List prims.Y) :
@@ -88,12 +88,13 @@ noncomputable def stdF (optRand : PublicKeyCore prims.core → ProbComp prims.Y)
     logSignOracle optRand pk lazyRandomizerLift
       (fun m R => simulateQ liftG (forsSignOpen pk ys m R))
 
+set_option synthInstance.maxHeartbeats 400000 in
 /-- The handler by which the port program runs a forger with port: sampling and signing as in
 `forsFindOpen` (signing lifted by `liftG`), a compression query becomes a `GP` game query. -/
 noncomputable def portImplF (optRand : PublicKeyCore prims.core → ProbComp prims.Y)
     (pk : PublicKeyCore prims.core) (ys : List prims.Y) :
     QueryImpl (FSpecP (GeneralScheme.SignatureCore vp prims.core))
-      (StateT (G2Log prims) (OracleComp (OSpec prims (GP prims))))
+      (StateT (G2Log prims) (OracleComp (OSpec prims (GP prims)))) := .mk fun
   | .inl n => stdF optRand pk ys (.inl n)
   | .inr (.inl q) => (liftM (Lazy.gameQ prims (GP prims) (.inr q)) :
       StateT (G2Log prims) (OracleComp (OSpec prims (GP prims))) St)
@@ -119,7 +120,8 @@ noncomputable def forsFindOpenP (optRand : PublicKeyCore prims.core → ProbComp
 /-! ## Answering the port -/
 
 /-- Answer port queries by the table `g`; forward sampling and openings. -/
-def portAns (g : CF St Blk) : QueryImpl (unifSpec + GP prims) (OracleComp (unifSpec + forsG prims))
+def portAns (g : CF St Blk) :
+    QueryImpl (unifSpec + GP prims) (OracleComp (unifSpec + forsG prims)) := .mk fun
   | .inl n => (liftM ((unifSpec + forsG prims).query (.inl n)) :
       OracleComp (unifSpec + forsG prims) _)
   | .inr (.inl i) => (liftM ((unifSpec + forsG prims).query (.inr i)) :
@@ -176,6 +178,7 @@ theorem two_liftG {β : Type} (oa : OracleComp (OSpec prims (forsG prims)) β) :
   rw [← QueryImpl.simulateQ_compose]
   exact Φ_simulateQ_liftG hI tbl g oa
 
+set_option synthInstance.maxHeartbeats 400000 in
 /-- **Fusion for the forger's run.** -/
 theorem portRunF_fusion (optRand : PublicKeyCore prims.core → ProbComp prims.Y)
     (mainP : PortForgerProg vp prims) (pk : PublicKeyCore prims.core) (ys : List prims.Y) :

@@ -5,7 +5,6 @@ import Integration.SlhDsaShakePermutationManifest
 namespace Reduction.ShakePermutation.ItsrLabel
 open Classical Tails MLink SLHDSA Classic SetOracle ENNReal
 set_option maxRecDepth 9000
-set_option maxHeartbeats 1800000
 set_option allowUnsafeReducibility true in
 attribute [local irreducible] Graph.support Fintype.card
 noncomputable section

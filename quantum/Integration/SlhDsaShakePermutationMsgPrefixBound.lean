@@ -5,7 +5,6 @@ open Classical Quantum OracleComp OracleSpec PQ.Interactive PQ.QROM ENNReal SetO
 open scoped ComplexOrder
 noncomputable section
 set_option maxRecDepth 8192
-set_option maxHeartbeats 1600000
 variable {I X Y E A : Type} [Fintype I] [Nonempty I] [DecidableEq I] [Fintype X] [DecidableEq X]
   [Fintype Y] [DecidableEq Y] [AddCommGroup Y] [Fintype E] [DecidableEq E]
 local notation "Work" => WS X Y E

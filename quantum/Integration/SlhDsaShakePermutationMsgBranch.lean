@@ -6,7 +6,6 @@ open MLink SLHDSA SetOracle ENNReal Classical Quantum PQ.Interactive OracleComp
 open scoped ComplexOrder
 noncomputable section
 set_option maxRecDepth 8192
-set_option maxHeartbeats 2000000
 attribute [local instance] singletonFintype
 variable (S : Sha2Set) (π : Permutation) (d : S.Node × List SLHDSA.Byte)
 variable {E : Type} [Fintype E] [DecidableEq E]

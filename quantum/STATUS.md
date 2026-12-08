@@ -40,7 +40,7 @@ A successful forgery can draw different FORS coordinates from different signed t
 
 With up to `2^64` independent uniform target digests, the probability that they cover a fresh uniform digest is at most `2^-133`, `2^-128`, `2^-193`, `2^-194`, `2^-255`, and `2^-255` in the order 128s, 128f, 192s, 192f, 256s, 256f. The certificate bounds the binomial occupancy moments using a sum of only `k+1` terms. A security proof for adaptive quantum signing must also bound the effect of choosing messages after prior signatures and coherent oracle queries. [Lifetime FORS coverage](Integration/SlhDsaForsLifetime.lean)
 
-Lean transfers the pinned VCVio dependency’s classical full-lifetime result to its deterministic pure SHAKE-128s game with encoded public and secret keys. Key encoding preserves the law of the experiment, including the work counters. At up to `2^64` signing requests it bounds strong forgery by `q / 2^127`, where `q` counts signing requests, the adversary’s classical hash queries, and verification hash calls. All parties use one ideal random oracle. The game uses the reference signer under an ideal random oracle. The Rust implementation uses fixed Keccak-f[1600]. [Byte-key lifetime theorem](Integration/SlhDsaShakeClassicalLifetime.lean) · [Reference theorem at the pinned revision](https://github.com/Verified-zkEVM/VCVio/blob/a10530a59390442437f3c69db11015c4dd437839/HashSig/SLHDSA/SHAKE128s/Statement/Theorems/StrongUnforgeability.lean)
+Lean transfers the pinned VCVio dependency’s classical full-lifetime result to its deterministic pure SHAKE-128s game with encoded public and secret keys. Key encoding preserves the law of the experiment, including the work counters. At up to `2^64` signing requests it bounds strong forgery by `q / 2^127`, where `q` counts signing requests, the adversary’s classical hash queries, and verification hash calls. All parties use one ideal random oracle. The game uses the reference signer under an ideal random oracle. The Rust implementation uses fixed Keccak-f[1600]. [Byte-key lifetime theorem](Integration/SlhDsaShakeClassicalLifetime.lean) · [Reference theorem at the pinned revision](https://github.com/Verified-zkEVM/VCVio/blob/e99dc3daf04bf01bc884a492f37a14ff3c304631/HashSig/SLHDSA/SHAKE128s/Statement/Theorems/StrongUnforgeability.lean)
 
 For the fixed SHAKE functions used by the pure byte API, Lean reduces quantum EUF-CMA and SUF-CMA to the component hash games on those same functions. Concrete numerical strength requires estimates of those component advantages at the attacker's computational cost. The Rust correspondence identifies the extracted key generator, signer and verifier with the byte operations in this scheme. [Fixed-function security reduction](Integration/SlhDsaShakeFixedQuantum.lean) · [Rust operation correspondence](../security/ME2E/ShakeRust.lean)
 
@@ -223,8 +223,7 @@ For ITSR on the four wider sets, [a winning transcript](Integration/SlhDsaCompre
 > Spec-free stand-ins (the single-set `Spec` = VCVio proofs were removed with the single-set tree,
 > git commit `26aa3d8`; `../security/STATUS.md`, "The stand-ins"). No Integration file needed a
 > change: `scripts/check-integration.sh` passes against the new `../security` (93 `security`
-> modules checked, 46 Integration files, 348 theorems, standard axioms only; the last run is
-> recorded in `../HANDOFF.md`, "Checks"). The quantum theorems are about SLH-DSA-SHA2-128s at
+> modules checked, 46 Integration files, 348 theorems, standard axioms only). The quantum theorems are about SLH-DSA-SHA2-128s at
 > VCVio's level (`Reduction.pureBytesAlg Link.vp (randPrims ω) …` averaged over capped random
 > functions `ω`); that numerical result is separate from the real-SHA-2 Rust reduction (`../README.md`, "Quantum
 > adversaries").
@@ -236,11 +235,10 @@ For ITSR on the four wider sets, [a winning transcript](Integration/SlhDsaCompre
 > `hqs`, `hcap`) and `35 ≤ c.tl`; `hInd` and all eleven bridge statements are proved. Numeric:
 > `≤ 2^-22` at `q = 2^40`, `qs = 2^20` (`SlhDsaComposedClosedNum.lean`). `scripts/check-integration.sh`
 > passes (46 Integration files, 348 theorems, standard axioms). State, file map, caveats and the
-> statement-level audit: `../HANDOFF.md`, `AUDIT-closed.md`, `HANDOFF-{qprf,qmach,qtcr,qfors,qwots}.md`.
+> statement-level audit: `../README.md`, `AUDIT-closed.md`.
 
 
-> **Update (handoff).** See `quantum/HANDOFF.md` for the full state and the ordered remaining
-> chain. Since the note below: `PQ/Interactive/QromBridgeCall.lean` (`run₂_callBasis_branch`:
+> **Update (handoff).** Since the note below: `PQ/Interactive/QromBridgeCall.lean` (`run₂_callBasis_branch`:
 > branch law of a computational-basis call on a general register against the additive oracle —
 > PROVED) and `PQ/Interactive/QromBridgeEval.lean` (`PUE`: port-uniform machines with
 > classical-evaluation nodes and weighted interface queries; closure lemmas, `EvalCost`,
@@ -324,7 +322,7 @@ For ITSR on the four wider sets, [a winning transcript](Integration/SlhDsaCompre
 
 
 Lake project `quantum/` (library `PQ`, ~33k lines; `Integration/`, ~5.5k lines), Lean 4.36.0,
-depends on VCVio (`../.tools/VCVio-upstream`, commit a10530a) by path.
+depends on VCVio (`../.tools/VCVio-upstream`, the commit in `../vcvio.rev`) by path.
 
 ```
 cd quantum && PATH=$HOME/.elan/bin:$PATH lake build     # default target PQ: 7208 jobs, green

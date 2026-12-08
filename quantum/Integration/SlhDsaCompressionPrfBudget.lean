@@ -47,10 +47,10 @@ theorem answered_eq (H : Input → Output) (a : S.Node × Adrs → S.Node) (pk :
   rw [bind_map_left]
   apply bind_congr
   intro z
-  have hb : (fun t => pure (hashPort S base H t) : QueryImpl _ ProbComp) = (PublicHash.impl P).liftTarget ProbComp := by
-    funext t; cases t <;> rfl
-  have hr : (fun t => pure (hashPort S real H t) : QueryImpl _ ProbComp) =
-      (PublicHash.impl (randPrims real)).liftTarget ProbComp := by funext t; cases t <;> rfl
+  have hb : (⟨fun t => pure (hashPort S base H t)⟩ : QueryImpl _ ProbComp) = (PublicHash.impl P).liftTarget ProbComp := by
+    ext t : 1; cases t <;> rfl
+  have hr : (⟨fun t => pure (hashPort S real H t)⟩ : QueryImpl _ ProbComp) =
+      (PublicHash.impl (randPrims real)).liftTarget ProbComp := by ext t : 1; cases t <;> rfl
   rw [hb,hr,simulateQ_liftTarget,simulateQ_liftTarget,sufCheckOpen_eq,sufCheckOpen_eq]
   exact congrArg (fun b : Bool => liftU (pure b : ProbComp Bool)) (sufCheck_setPrf P real.prf real.prfMsg ⟨pk,root⟩ z.1 z.2)
 

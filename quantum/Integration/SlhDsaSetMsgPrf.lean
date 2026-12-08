@@ -114,7 +114,6 @@ theorem suf_msg_prf (q : ℕ) (hq : ∀ pk, CountBound isPort (F.main pk) q)
           simp only [mul_add, Finset.sum_add_distrib, ← Finset.sum_mul, sum_unifW, one_mul]
           rfl
 
-set_option maxHeartbeats 1000000 in
 /-- Remove both PRF games from the six-set linear security reduction. The remaining
 terms are the ITSR, FORS, class-TCR and WOTS games. -/
 theorem suf_after_prfs (q : ℕ) (hq : ∀ pk, CountBound isPort (F.main pk) q)

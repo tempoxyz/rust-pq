@@ -11,7 +11,6 @@ open Classical MLink SLHDSA Quantum OracleSpec OracleComp PQ.Interactive ENNReal
 open scoped ComplexOrder
 noncomputable section
 set_option maxRecDepth 12000
-set_option maxHeartbeats 1400000
 variable {A E : Type} [Fintype E] [DecidableEq E]
 
 def hit (S : Sha2Set) (π : Permutation) (go : Goal S) (xs : List Rate) :=

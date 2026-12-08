@@ -80,7 +80,7 @@ include hpure hbind hF hT hS in
 theorem wotsPkGen_ok (pos : LayerPosition vp) :
     Q (wotsPkGenWithSecret core hash compress secret (wotsInstanceAdrs pos)) :=
   hbind _ _ (Vector.ofFnM_pred Q hpure hbind _ fun i =>
-    hbind _ _ (hS _) fun x => chain_ok Q hpure hbind core hF pos i x 0 _ (by omega))
+    hbind _ _ (hS _) fun x => chain_ok Q hpure hbind core hF pos i x 0 _ (by dsimp only; omega))
     fun tops => hT _ _ (.inl ⟨mem_wotsPkAddresses vp pos, by simp⟩)
 
 include hpure hbind hF hS in
@@ -209,18 +209,18 @@ theorem signFromPosition_ok (recoverFinal : Bool) (pos : LayerPosition vp) (laye
           hbind _ _ (ih _ _ _ _) fun _ => hpure _
 
 include hpure hbind hF hT hH in
-theorem recoverFromPosition_ok (pkSeed : core.PkSeed) (pos : LayerPosition vp) (layers : ℕ)
+theorem recoverFromPosition_ok (pos : LayerPosition vp) (layers : ℕ)
     (hrem : pos.layer.val + layers = vp.params.d) (msg : core.Y)
     (sigs : Vector (XmssSig vp.params core) layers) :
-    Q (GeneralHypertree.recoverFromPositionWith vp core hash compress nodeHash pkSeed pos layers
+    Q (GeneralHypertree.recoverFromPositionWith vp core hash compress nodeHash pos layers
       hrem msg sigs) := by
   induction layers using Nat.twoStepInduction generalizing pos msg with
-  | zero => rw [GeneralHypertree.recoverFromPositionWith]; exact hpure _
+  | zero => rw [GeneralHypertree.recoverFromPositionWith_zero]; exact hpure _
   | one =>
-      rw [GeneralHypertree.recoverFromPositionWith]
+      rw [GeneralHypertree.recoverFromPositionWith_one]
       exact xmssPkFromSig_ok Q hpure hbind core hF hT hH _ msg pos
   | more layers _ ih =>
-      rw [GeneralHypertree.recoverFromPositionWith]
+      rw [GeneralHypertree.recoverFromPositionWith_add_two]
       exact hbind _ _ (xmssPkFromSig_ok Q hpure hbind core hF hT hH _ msg pos) fun root =>
         ih _ _ _ _
 
@@ -281,9 +281,11 @@ theorem sign_ok (msg : List Byte) (root R : core.Y)
   have hH := h_ok Q core ps hq
   refine hbind _ _ ?_ fun forsSig => hbind _ _ ?_ fun forsPk => hbind _ _ ?_ fun _ => hpure _
   · unfold forsSignWithSecretM
+    beta_reduce
     rw [← BottomPosition.forsAdrs_ofDigestParts vp]
     exact forsSign_ok Q hpure hbind core hF hH hS _ _
   · unfold forsPkFromSigM
+    beta_reduce
     rw [← BottomPosition.forsAdrs_ofDigestParts vp]
     exact forsPkFromSig_ok Q hpure hbind core hF hT hH _ _ _
   · unfold GeneralHypertree.signWithSecretM GeneralHypertree.signWithSecret
@@ -306,7 +308,7 @@ one `H_msg` query (`hm`), for every signature. -/
 theorem verify_ok (msg : List Byte) (sig : GeneralScheme.SignatureCore vp core)
     (hm : Q (PublicHash.hmsg core sig.randomness pk.pkSeed pk.pkRoot msg : m _)) :
     Q (GeneralScheme.verifyInternalM vp core msg sig pk) := by
-  unfold GeneralScheme.verifyInternalM
+  rw [GeneralScheme.verifyInternalM_components]
   refine hbind _ _ hm fun digest => ?_
   have hF := f_ok Q core pk.pkSeed hq
   have hT := tl_ok Q core pk.pkSeed hq
@@ -316,7 +318,7 @@ theorem verify_ok (msg : List Byte) (sig : GeneralScheme.SignatureCore vp core)
     rw [← BottomPosition.forsAdrs_ofDigestParts vp]
     exact forsPkFromSig_ok Q hpure hbind core hF hT hH _ _ _
   · unfold GeneralHypertree.verifyM GeneralHypertree.pkFromSigM GeneralHypertree.recoverFromPositionM
-    exact hbind _ _ (recoverFromPosition_ok Q hpure hbind core hF hT hH _ _ _ _ _ _)
+    exact hbind _ _ (recoverFromPosition_ok Q hpure hbind core hF hT hH _ _ _ _ _)
       fun _ => hpure _
 
 end Verify

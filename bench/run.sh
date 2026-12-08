@@ -46,7 +46,7 @@ echo "== frozen copies under variants/ still match the single-set tree (git 26aa
 strip_counter() { grep -v -e 'feature = "count"' -e 'COMPRESSIONS' -e 'Benchmark-only: number of compression'; }
 OLD=26aa3d8
 # variants/current is the single-set crate minus the functions removed from this repository on
-# 2026-11-22 (HANDOFF.md): there the copy may differ from the original only by deleted lines,
+# 2026-11-22: there the copy may differ from the original only by deleted lines,
 # doc-comment lines, and `use` lists that lost names.
 only_removals() { python3 -I -c '
 import sys, re, difflib

@@ -73,7 +73,7 @@ def verifyCalls (pk : PublicKeyCore prims.core) (msg : List Byte)
       sig.fors parts.md.toList parts.forsAdrs
     GeneralHypertree.pkFromSigWith vp prims.core (fun a x => th (prims.adrsToKey a) [x])
       (fun a xs => th (prims.adrsToKey a) xs) (fun a l r => th (prims.adrsToKey a) [l, r])
-      forsPk sig.hypertree pk.pkSeed parts
+      forsPk sig.hypertree parts
   (prog.run []).2
 
 /-- The first call of `calls` that collides with a target of `targets` (same tweak, different
@@ -239,7 +239,7 @@ theorem mf_Tr_wots (tbl : SecretTable vp prims) (pk : prims.PkSeed) (adrs : Adrs
         (fun a xs => logTh pk (prims.adrsToKey a) xs)
         (fun a => pure (secretOf vp prims tbl a)) adrs)
       (mf_wotsL vp adrs) := by
-  rw [wotsPkGenWithSecret, wotsPkGenTopsWithSecret, mf_wotsL]
+  rw [wotsPkGenWithSecret_eq, wotsPkGenTopsWithSecret_eq, mf_wotsL]
   refine mf_Tr_bind (mf_Tr_ofFnM _ _ fun i => ?_) fun _ => mf_Tr_logTh pk _ _
   exact mf_Tr_cast (mf_Tr_bind (mf_Tr_pure _) fun x => mf_Tr_chain pk _ x _) (by simp)
 
@@ -384,7 +384,7 @@ variable {vp : ValidatedParams} {prims : Primitives vp.params}
 
 /-- Logging interpreter: answers like `PublicHash.impl` and appends each `Thash` call. -/
 def col_logImpl (prims : Primitives vp.params) :
-    QueryImpl (publicHashSpec prims.core) (StateM (List (prims.AdrsKey × List prims.Y)))
+    QueryImpl (publicHashSpec prims.core) (StateM (List (prims.AdrsKey × List prims.Y))) := .mk fun
   | .thash pkSeed key xs => do
       modify (· ++ [(key, xs)])
       pure (prims.Thash pkSeed key xs)
@@ -521,7 +521,7 @@ theorem col_verifyCalls_eq (pk : PublicKeyCore prims.core) (msg : List Byte)
         (fun a x => logTh (prims := prims) pk.pkSeed (prims.adrsToKey a) [x])
         (fun a xs => logTh (prims := prims) pk.pkSeed (prims.adrsToKey a) xs)
         (fun a l r => logTh (prims := prims) pk.pkSeed (prims.adrsToKey a) [l, r])
-        m0 sig.hypertree pk.pkSeed (digestParts pk sig.randomness msg) := fun m0 =>
+        m0 sig.hypertree (digestParts pk sig.randomness msg) := fun m0 =>
     @GeneralHypertree.pkFromSigM_natural vp prims.core _ _ _ _ _ _ _ (col_hasQuery prims)
       (col_hom prims) m0 sig.hypertree pk.pkSeed (digestParts pk sig.randomness msg)
   refine Eq.trans ?_ (col_calls_bind (forsPkFromSigM prims.core sig.fors
@@ -996,8 +996,7 @@ theorem col_wotsSign_val (sec : Adrs → prims.Y) (pk : prims.PkSeed) (msg : pri
       Vector.ofFn fun i : Fin vp.params.len =>
         chain prims pk (wotsChainAdrs adrs i.val) (sec (wotsSkAdrs adrs i.val)) 0
           (chainStepsCore prims.core msg i.val) := by
-  unfold wotsSignWithSecret
-  rw [simulateQ_ofFnM]
+  rw [wotsSignWithSecret_eq, simulateQ_ofFnM]
   simp only [pure_bind]
   exact Vector.idRun_ofFnM
 
@@ -1008,8 +1007,7 @@ theorem col_wotsTops_val (sec : Adrs → prims.Y) (pk : prims.PkSeed) (adrs : Ad
       Vector.ofFn fun i : Fin vp.params.len =>
         chain prims pk (wotsChainAdrs adrs i.val) (sec (wotsSkAdrs adrs i.val)) 0
           (vp.params.w - 1) := by
-  unfold wotsPkGenTopsWithSecret
-  rw [simulateQ_ofFnM]
+  rw [wotsPkGenTopsWithSecret_eq, simulateQ_ofFnM]
   simp only [pure_bind]
   exact Vector.idRun_ofFnM
 
@@ -1023,9 +1021,8 @@ theorem col_wots_correct (sec : Adrs → prims.Y) (pk : prims.PkSeed) (msg : pri
       simulateQ (PublicHash.impl prims)
         (wotsPkGenWithSecret prims.core (PublicHash.f prims.core pk) (PublicHash.tl prims.core pk)
           (fun a => pure (sec a)) adrs : OracleComp (publicHashSpec prims.core) prims.Y) := by
-  rw [wotsPkFromSig_eq_tl]
-  unfold wotsPkGenWithSecret
-  rw [col_sim_bind, PublicHash.simulateQ_tl, col_wotsTops_val, col_wotsSign_val]
+  rw [wotsPkFromSig_eq_tl, wotsPkGenWithSecret_eq, col_sim_bind, PublicHash.simulateQ_tl,
+    col_wotsTops_val, col_wotsSign_val]
   congr 2
   apply Vector.ext
   intro i hi
@@ -1126,7 +1123,7 @@ theorem col_recover_sign (sec : Adrs → prims.Y) (pk : prims.PkSeed) :
           (xmssSignWithSecret prims.core (PublicHash.f prims.core pk) (PublicHash.tl prims.core pk)
             (PublicHash.h prims.core pk) (fun a => pure (sec a)) msg pos.toAdrs pos.leaf.val :
               OracleComp (publicHashSpec prims.core) (XmssSig vp.params prims.core))] := by
-      rw [GeneralHypertree.signFromPositionWithSecret]
+      rw [GeneralHypertree.signFromPositionWithSecret_one]
       cases rf <;> simp only [simulateQ_bind, simulateQ_pure, Bool.false_eq_true, ite_false,
         ite_true] <;> rfl
     rw [hsig]
@@ -1160,7 +1157,7 @@ theorem col_recover_sign (sec : Adrs → prims.Y) (pk : prims.PkSeed) :
               (PublicHash.tl prims.core pk) (PublicHash.h prims.core pk)
               (fun a => pure (sec a)) msg pos.toAdrs pos.leaf.val :
                 OracleComp (publicHashSpec prims.core) (XmssSig vp.params prims.core))) := by
-      rw [GeneralHypertree.signFromPositionWithSecret]
+      rw [GeneralHypertree.signFromPositionWithSecret_add_two]
       simp only [simulateQ_bind, simulateQ_pure]
       rfl
     have hrec : ∀ sigs : Vector (XmssSig vp.params prims.core) (layers + 2),
@@ -1173,7 +1170,7 @@ theorem col_recover_sign (sec : Adrs → prims.Y) (pk : prims.PkSeed) :
             sigs.tail : OracleComp (publicHashSpec prims.core) prims.Y) := by
       intro sigs
       unfold GeneralHypertree.recoverFromPositionM
-      rw [GeneralHypertree.recoverFromPositionWith, col_sim_bind]
+      rw [GeneralHypertree.recoverFromPositionWith_add_two, col_sim_bind]
       rfl
     rw [hsig, hrec, col_head_insertIdx_zero, col_tail_insertIdx_zero]
     exact ih false (pos.next hnext) _ _
@@ -1201,7 +1198,7 @@ theorem col_idealSign_eq (tbl : SecretTable vp prims) (pkSeed : prims.PkSeed) (m
             pkSeed (digestParts (idealPk vp prims tbl pkSeed) R msg) :
               OracleComp (publicHashSpec prims.core)
                 (GeneralHypertree.Signature vp prims.core))⟩ := by
-  unfold idealSign GeneralScheme.signInternalWithSecretRandomizerM
+  unfold idealSign GeneralScheme.signInternalWithSecretRandomizerM Scheme.Program.sign
   simp only [simulateQ_bind, simulateQ_pure]
   rfl
 
@@ -1481,8 +1478,7 @@ theorem sub_wots_sig_getElem (msg : core.Y) (adrs : Adrs) (i : ℕ) (hi : i < p.
     (val (wotsSignWithSecret core hash (fun a => pure (s a)) msg adrs))[i] =
       val (chainWith hash (wotsChainAdrs adrs i) (s (wotsSkAdrs adrs i)) 0
         (chainStepsCore core msg i)) := by
-  unfold wotsSignWithSecret
-  rw [getElem_ofFnM _ i hi]
+  rw [wotsSignWithSecret_eq, getElem_ofFnM _ i hi]
   rfl
 
 theorem sub_wots_tops (msg : core.Y) (adrs : Adrs) :
@@ -1491,8 +1487,8 @@ theorem sub_wots_tops (msg : core.Y) (adrs : Adrs) :
       val (wotsPkGenTopsWithSecret core hash (fun a => pure (s a)) adrs) := by
   apply Vector.ext
   intro i hi
-  unfold wotsPkFromSigTopsWith wotsPkGenTopsWithSecret
-  rw [getElem_ofFnM _ i hi, getElem_ofFnM _ i hi]
+  rw [wotsPkFromSigTopsWith_eq, wotsPkGenTopsWithSecret_eq, getElem_ofFnM _ i hi,
+    getElem_ofFnM _ i hi]
   show val (chainWith hash (wotsChainAdrs adrs i) _ _ _) =
     val (chainWith hash (wotsChainAdrs adrs i) (s (wotsSkAdrs adrs i)) 0 (p.w - 1))
   rw [sub_wots_sig_getElem core hash s msg adrs i hi]
@@ -1505,13 +1501,13 @@ theorem sub_wots_spec (msg : core.Y) (adrs : Adrs) :
       ∀ c ∈ calls (wotsPkFromSigWith core hash compress
           (val (wotsSignWithSecret core hash (fun a => pure (s a)) msg adrs)) msg adrs),
         c ∈ calls (wotsPkGenWithSecret core hash compress (fun a => pure (s a)) adrs) := by
-  unfold wotsPkFromSigWith wotsPkGenWithSecret
+  rw [wotsPkFromSigWith_eq, wotsPkGenWithSecret_eq]
   simp only [val_bind, calls_bind, List.mem_append, sub_wots_tops]
   refine ⟨trivial, ?_⟩
   rintro c (hc | hc)
   · left
-    unfold wotsPkFromSigTopsWith at hc
-    unfold wotsPkGenTopsWithSecret
+    rw [wotsPkFromSigTopsWith_eq] at hc
+    rw [wotsPkGenTopsWithSecret_eq]
     rw [mem_calls_ofFnM] at hc ⊢
     obtain ⟨i, hi⟩ := hc
     refine ⟨i, ?_⟩
@@ -1664,10 +1660,10 @@ theorem sub_tail_insertIdx_zero {X : Type} {n : ℕ} (rest : Vector X n) (x : X)
 
 /-- Every call of recovering the honest hypertree signature is a call of the honest root
 computation of some XMSS tree of the hypertree. -/
-theorem sub_ht_spec (pk : core.PkSeed) :
+theorem sub_ht_spec :
     ∀ (layers : ℕ) (rf : Bool) (pos : LayerPosition vp)
       (h : pos.layer.val + layers = vp.params.d) (msg : core.Y),
-      ∀ c ∈ calls (recoverFromPositionWith vp core hash compress nodeHash pk pos layers h msg
+      ∀ c ∈ calls (recoverFromPositionWith vp core hash compress nodeHash pos layers h msg
           (val (signFromPositionWithSecret core hash compress nodeHash (fun a => pure (s a)) rf
             pos layers h msg))),
         ∃ coord : LayerTreeCoord vp, c ∈ calls (xmssRootWithSecret core hash compress nodeHash
@@ -1705,13 +1701,13 @@ theorem sub_ht_spec (pk : core.PkSeed) :
     rw [hsig] at hc
     have hc' : c ∈ calls (xmssPkFromSigWith core hash compress nodeHash pos.leaf.val
           (Vector.head (Vector.insertIdx _ 0 _)) msg pos.toAdrs >>= fun root =>
-        recoverFromPositionWith vp core hash compress nodeHash pk (pos.next (by omega))
+        recoverFromPositionWith vp core hash compress nodeHash (pos.next (by omega))
           (layers + 1) (by simp; omega) root (Vector.tail (Vector.insertIdx _ 0 _))) := hc
     rw [sub_head_insertIdx_zero, sub_tail_insertIdx_zero] at hc'
     simp only [calls_bind, List.mem_append] at hc'
     rcases hc' with hc' | hc'
     · exact ⟨LayerTreeCoord.ofPosition pos, xc c hc'⟩
-    · exact sub_ht_spec pk (layers + 1) false (pos.next (by omega)) (by simp; omega) _ c hc'
+    · exact sub_ht_spec (layers + 1) false (pos.next (by omega)) (by simp; omega) _ c hc'
 
 end Hypertree
 
@@ -1738,21 +1734,21 @@ theorem sub_recoverFromPositionWith_natural {vp : ValidatedParams} (core : CoreP
     (nodeHashn : Adrs → core.Y → core.Y → n core.Y)
     (hhash : ∀ a y, F (hashm a y) = hashn a y)
     (hcompress : ∀ a ys, F (compressm a ys) = compressn a ys)
-    (hnode : ∀ a l r, F (nodeHashm a l r) = nodeHashn a l r) (pk : core.PkSeed) :
+    (hnode : ∀ a l r, F (nodeHashm a l r) = nodeHashn a l r) :
     ∀ (layers : ℕ) (pos : LayerPosition vp) (h : pos.layer.val + layers = vp.params.d)
       (msg : core.Y) (sigs : Vector (XmssSig vp.params core) layers),
-      F (recoverFromPositionWith vp core hashm compressm nodeHashm pk pos layers h msg sigs) =
-        recoverFromPositionWith vp core hashn compressn nodeHashn pk pos layers h msg sigs
+      F (recoverFromPositionWith vp core hashm compressm nodeHashm pos layers h msg sigs) =
+        recoverFromPositionWith vp core hashn compressn nodeHashn pos layers h msg sigs
   | 0, pos, h, msg, sigs => F.mmap_pure _
   | 1, pos, h, msg, sigs =>
     xmssPkFromSigWith_natural F core hashm hashn compressm compressn nodeHashm nodeHashn
       hhash hcompress hnode _ _ _ _
   | layers + 2, pos, h, msg, sigs => by
-    rw [recoverFromPositionWith, recoverFromPositionWith, F.mmap_bind,
+    rw [recoverFromPositionWith_add_two, recoverFromPositionWith_add_two, F.mmap_bind,
       xmssPkFromSigWith_natural F core hashm hashn compressm compressn nodeHashm nodeHashn
         hhash hcompress hnode]
     exact bind_congr fun root => sub_recoverFromPositionWith_natural core F hashm hashn compressm
-      compressn nodeHashm nodeHashn hhash hcompress hnode pk (layers + 1) _ _ _ _
+      compressn nodeHashm nodeHashn hhash hcompress hnode (layers + 1) _ _ _ _
 
 variable {vp : ValidatedParams} {prims : Primitives vp.params}
 
@@ -1807,7 +1803,7 @@ theorem sub_verifyCalls_eq (pk : PublicKeyCore prims.core) (msg : List Byte)
           (fun a x => sub_wTh pk.pkSeed (prims.adrsToKey a) [x])
           (fun a xs => sub_wTh pk.pkSeed (prims.adrsToKey a) xs)
           (fun a l r => sub_wTh pk.pkSeed (prims.adrsToKey a) [l, r])
-          forsPk sig.hypertree pk.pkSeed (digestParts pk sig.randomness msg)) := by
+          forsPk sig.hypertree (digestParts pk sig.randomness msg)) := by
   have h : toState (forsPkFromSigWith prims.core
           (fun a x => sub_wTh pk.pkSeed (prims.adrsToKey a) [x])
           (fun a l r => sub_wTh pk.pkSeed (prims.adrsToKey a) [l, r])
@@ -1818,7 +1814,7 @@ theorem sub_verifyCalls_eq (pk : PublicKeyCore prims.core) (msg : List Byte)
           (fun a x => sub_wTh pk.pkSeed (prims.adrsToKey a) [x])
           (fun a xs => sub_wTh pk.pkSeed (prims.adrsToKey a) xs)
           (fun a l r => sub_wTh pk.pkSeed (prims.adrsToKey a) [l, r])
-          forsPk sig.hypertree pk.pkSeed (digestParts pk sig.randomness msg)) =
+          forsPk sig.hypertree (digestParts pk sig.randomness msg)) =
       (forsPkFromSigWith prims.core
           (fun a x => logTh pk.pkSeed (prims.adrsToKey a) [x])
           (fun a l r => logTh pk.pkSeed (prims.adrsToKey a) [l, r])
@@ -1829,13 +1825,13 @@ theorem sub_verifyCalls_eq (pk : PublicKeyCore prims.core) (msg : List Byte)
           (fun a x => logTh pk.pkSeed (prims.adrsToKey a) [x])
           (fun a xs => logTh pk.pkSeed (prims.adrsToKey a) xs)
           (fun a l r => logTh pk.pkSeed (prims.adrsToKey a) [l, r])
-          forsPk sig.hypertree pk.pkSeed (digestParts pk sig.randomness msg)) := by
+          forsPk sig.hypertree (digestParts pk sig.randomness msg)) := by
     rw [MonadHom.mmap_bind, forsPkFromSigWith_natural toState prims.core _ _ _ _ _ _
       (fun a y => sub_toState_wTh pk.pkSeed _ _) (fun a l r => sub_toState_wTh pk.pkSeed _ _)
       (fun a ys => sub_toState_wTh pk.pkSeed _ _)]
     exact bind_congr fun forsPk => sub_recoverFromPositionWith_natural prims.core toState _ _ _ _
       _ _ (fun a y => sub_toState_wTh pk.pkSeed _ _) (fun a ys => sub_toState_wTh pk.pkSeed _ _)
-      (fun a l r => sub_toState_wTh pk.pkSeed _ _) _ _ _ _ _ _
+      (fun a l r => sub_toState_wTh pk.pkSeed _ _) _ _ _ _ _
   unfold verifyCalls
   show (StateT.run (forsPkFromSigWith prims.core
           (fun a x => logTh pk.pkSeed (prims.adrsToKey a) [x])
@@ -1847,7 +1843,7 @@ theorem sub_verifyCalls_eq (pk : PublicKeyCore prims.core) (msg : List Byte)
           (fun a x => logTh pk.pkSeed (prims.adrsToKey a) [x])
           (fun a xs => logTh pk.pkSeed (prims.adrsToKey a) xs)
           (fun a l r => logTh pk.pkSeed (prims.adrsToKey a) [l, r])
-          forsPk sig.hypertree pk.pkSeed (digestParts pk sig.randomness msg)) []).2 = _
+          forsPk sig.hypertree (digestParts pk sig.randomness msg)) []).2 = _
   rw [← h, toState_run]
   rfl
 
@@ -1958,7 +1954,7 @@ theorem sub_idealSign_eq (tbl : SecretTable vp prims) (msg : List Byte)
       (fun a y => rfl) (fun a xs => rfl) (fun a l r => rfl) (fun a _ => rfl) m0 parts
     exact h1.trans h2.symm
   rw [← k1, ← k2, ← k3]
-  unfold idealSign GeneralScheme.signInternalWithSecretRandomizerM
+  unfold idealSign GeneralScheme.signInternalWithSecretRandomizerM Scheme.Program.sign
   simp only [simulateQ_bind, simulateQ_pure, PublicHash.simulateQ_hmsg]
   rfl
 
@@ -1985,7 +1981,7 @@ theorem sub_verifyCalls_idealSign_subset {vp : ValidatedParams} {prims : Primiti
     rw [BottomPosition.forsAdrs_ofDigestParts]
     exact (sub_fors_spec prims.core _ _ _ _ _ _).2 c hc
   · right
-    obtain ⟨coord, hcoord⟩ := sub_ht_spec prims.core _ _ _ _ _ _ _ _ _ _ c hc
+    obtain ⟨coord, hcoord⟩ := sub_ht_spec prims.core _ _ _ _ _ _ _ _ _ c hc
     exact ⟨coord, mem_allXmssTrees vp coord, hcoord⟩
 
 end Reduction
@@ -2166,13 +2162,13 @@ theorem structureVia_natural {m n : Type → Type} [Monad m] [LawfulMonad m] [Mo
 /-- The logging handler of `honestCalls`. -/
 def logImpl (pk : prims.PkSeed) :
     QueryImpl (thSpec prims) (StateM (List (prims.AdrsKey × List prims.Y))) :=
-  fun t => logTh pk t.1 t.2
+  .mk fun t => logTh pk t.1 t.2
 
 /-- The handler `bTcr` routes hash calls to, inside the SM-TCR game at seed `pk`. -/
 noncomputable def chalImpl (pkSeedDist : ProbComp prims.PkSeed) (pk : prims.PkSeed) :
     QueryImpl (thSpec prims)
       (StateT (TweakableHash.SM_DT_TCR_State prims.AdrsKey (List prims.Y)) ProbComp) :=
-  fun t => do
+  .mk fun t => do
     let r ← TweakableHash.SM_DT_TCR_challengeOracle (tcrProblem vp prims pkSeedDist) pk t
     pure (r.getD default)
 
@@ -2344,6 +2340,7 @@ theorem tcrExperiment_bTcr (hS : Structural vp prims) (A : Forger vp prims optRa
   generalize (findCollision pkSeed (honestCalls tbl pkSeed)
     (verifyCalls (idealPk vp prims tbl pkSeed) msg sig)).getD (0, []) = jm
   obtain ⟨j, m⟩ := jm
+  rw [TweakableHash.SM_DT_TCR_IsCollision]
   dsimp only
   cases (honestCalls tbl pkSeed)[j]? with
   | none => rfl

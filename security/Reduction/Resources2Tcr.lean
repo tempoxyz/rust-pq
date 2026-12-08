@@ -71,7 +71,7 @@ appended to a log (the open counterpart of `logTh`). -/
 def tcrThLog (pk : prims.PkSeed) :
     QueryImpl (thSpec prims)
       (StateT (List (prims.AdrsKey × List prims.Y)) (OracleComp (Lazy.OSpec prims gspec))) :=
-  fun t => StateT.mk fun L =>
+  .mk fun t => StateT.mk fun L =>
     (fun y => (y, L ++ [t])) <$>
       (liftM ((Lazy.OSpec prims gspec).query
         (.inr (.inr (.inr (PublicHashQuery.thash pk t.1 t.2))))) :

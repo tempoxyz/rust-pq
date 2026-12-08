@@ -4,7 +4,6 @@ namespace Reduction.ShakeXof
 open MLink SLHDSA SLHDSA.Security OracleComp OracleSpec PQ.Interactive Quantum ENNReal
 set_option exponentiation.threshold 2048
 set_option maxRecDepth 12000
-set_option maxHeartbeats 2000000
 
 def twoSignatureBits : Sha2Set → ℕ
   | .s128s => 10 | .s128f => 12 | .s192s => 49

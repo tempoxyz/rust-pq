@@ -145,7 +145,6 @@ theorem qmItsrOpen_games (ω₀ : Ω128 c) (qs : ℕ) (hqs : ∀ pk, CountBound 
   simp only [liftQ_pure]
   exact trivial
 
-set_option maxHeartbeats 1000000 in
 /-- **At most `qs` target queries** on every path of the ITSR family, for every port function. -/
 theorem itsrMach_games (ω₀ : Ω128 c) (qs : ℕ) (hqs : ∀ pk, CountBound isSign (F.main pk) qs)
     (H : EncX c → EncY) :

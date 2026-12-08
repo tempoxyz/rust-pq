@@ -1,4 +1,5 @@
 import Reduction.Gen.Resources
+import Reduction.Tactic
 
 /-!
 # Resources of the reduction adversaries around a general-spec forger, part B
@@ -197,11 +198,9 @@ theorem tcrChooseW_eq (A₀ : Forger vp prims optRand pkSeedDist) :
   unfold tcrChooseW rTcrT
   rfl
 
--- the statements unify the state/spec types of the two adversary structures (slow, not deep)
-set_option maxHeartbeats 1600000 in
 theorem bTcrArMG_choose (n : ℕ) (F : GFam ds vp prims) (A₀ : Forger vp prims optRand pkSeedDist) :
     (bTcrArMG ds optRand pkSeedDist n F).choose = embed ds (bTcrArM n A₀).choose :=
-  congrArg (embed ds) (chooseArM_eq n A₀)
+  by rw [← chooseArM_eq n A₀]; krfl
 
 theorem toDsprG_choose (F : GFam ds vp prims) (A₀ : Forger vp prims optRand pkSeedDist) :
     (toDsprG ds optRand pkSeedDist F).choose = embed ds (toDspr (Lazy.bOpenPreS A₀)).choose := rfl
@@ -213,17 +212,15 @@ theorem rUdG_pick (F : GFam ds vp prims) (A₀ : Forger vp prims optRand pkSeedD
     (rUdG ds optRand pkSeedDist F).pick = embed ds (rUd pkSeedDist (Lazy.bWotsS A₀)).pick :=
   congrArg (embed ds) (udPickW_eq A₀)
 
-set_option maxHeartbeats 1600000 in
 theorem rPreG_choose (F : GFam ds vp prims) (A₀ : Forger vp prims optRand pkSeedDist) :
     (rPreG ds optRand pkSeedDist F).choose =
       embed ds (rPre pkSeedDist (Lazy.bWotsS A₀)).choose :=
-  congrArg (embed ds) (preChooseW_eq A₀)
+  by rw [← preChooseW_eq A₀]; krfl
 
-set_option maxHeartbeats 1600000 in
 theorem rTcrTG_choose (F : GFam ds vp prims) (A₀ : Forger vp prims optRand pkSeedDist) :
     (rTcrTG ds optRand pkSeedDist F).choose =
       embed ds (rTcrT pkSeedDist (Lazy.bWotsS A₀)).choose :=
-  congrArg (embed ds) (tcrChooseW_eq A₀)
+  by rw [← tcrChooseW_eq A₀]; krfl
 
 variable (optRand pkSeedDist)
 

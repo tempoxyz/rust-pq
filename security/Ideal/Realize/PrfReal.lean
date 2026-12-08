@@ -37,12 +37,13 @@ set_option linter.unusedVariables false
 abbrev Dsk : Type := Bytes 16 × SkAd
 
 /-- The hash interface (with `PRF_msg`) answered at the table `g`. -/
-def hImpl (g : CF St Blk) : QueryImpl (HSpec Rd) Id
+def hImpl (g : CF St Blk) : QueryImpl (HSpec Rd) Id := .mk fun
   | .inl q => implTH (thG g) (hmG g) q
   | .inr t => pmG g t.1 t.2.1 t.2.2
 
 /-- The closing handler at the table `g`, over the reference interface. -/
-def closeR (g : CF St Blk) : QueryImpl (PSpec Rd Dsk) (OracleComp (unifSpec + (Dsk →ₒ Bytes 16)))
+def closeR (g : CF St Blk) :
+    QueryImpl (PSpec Rd Dsk) (OracleComp (unifSpec + (Dsk →ₒ Bytes 16))) := .mk fun
   | .inl n => (liftM (liftM (unifSpec.query n) : ProbComp _) :
       OracleComp (unifSpec + (Dsk →ₒ Bytes 16)) _)
   | .inr (.inl d) => (PRFScheme.functionQuery d : OracleComp (PRFScheme.PRFOracleSpec Dsk (Bytes 16)) _)
@@ -54,7 +55,7 @@ theorem close_castP' (g : CF St Blk) {α : Type} (X : OracleComp (PSpec Rd Dsk) 
       simulateQ (closeR g) X := by krfl
 
 /-- The hash interface with `PRF_msg`, as compression programs. -/
-def hashPC : QueryImpl (HSpec Rd) (OracleComp CSpec)
+def hashPC : QueryImpl (HSpec Rd) (OracleComp CSpec) := .mk fun
   | .inl q => hashC q
   | .inr t => prfMsgC t.1 t.2.1 t.2.2
 
@@ -66,7 +67,8 @@ theorem hashPC_inst (g : CF St Blk) (q : (HSpec Rd).Domain) :
 
 /-- Interpretation of the port program: port and game queries forwarded, hash and `PRF_msg`
 queries issued as compression chains. -/
-def chainP : QueryImpl (QSpec Rd Dsk) (OracleComp (unifSpec + (hS St Blk + (Dsk →ₒ Bytes 16))))
+def chainP :
+    QueryImpl (QSpec Rd Dsk) (OracleComp (unifSpec + (hS St Blk + (Dsk →ₒ Bytes 16)))) := .mk fun
   | .inl n => (liftM ((unifSpec + (hS St Blk + (Dsk →ₒ Bytes 16))).query (.inl n)) :
       OracleComp (unifSpec + (hS St Blk + (Dsk →ₒ Bytes 16))) _)
   | .inr (.inl t) => (liftM ((unifSpec + (hS St Blk + (Dsk →ₒ Bytes 16))).query (.inr t)) :

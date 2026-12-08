@@ -40,7 +40,7 @@ variable {ι κ : Type} {gspec : OracleSpec ι} {hspec : OracleSpec κ} {D V α 
 
 /-- A hash query, forwarded as the hash-kind query of the open interface. -/
 def hashEmbR : QueryImpl hspec (OracleComp (RSpec gspec D V hspec)) :=
-  fun q => (liftM ((RSpec gspec D V hspec).query (.inr (.inr (.inr q)))) :
+  .mk fun q => (liftM ((RSpec gspec D V hspec).query (.inr (.inr (.inr q)))) :
     OracleComp (RSpec gspec D V hspec) _)
 
 /-- A program over the hash oracle alone, as an open program: each of its queries is one
@@ -239,16 +239,20 @@ theorem msgOpenWV_tbl (wO : WinCheckO vp prims) (A : Forger vp prims optRand pkS
 /-! ## Counts -/
 
 /-- Hash queries of one verification INCLUDING its `H_msg` query. -/
-theorem verifyInternalQueryBound_eq :
-    GeneralScheme.verifyInternalQueryBound vp.params = 1 + Resources2.verifyHashes vp := by
+theorem verifyInternalQueryBound_le :
+    GeneralScheme.verifyInternalQueryBound vp.params ≤ 1 + Resources2.verifyHashes vp := by
   unfold GeneralScheme.verifyInternalQueryBound GeneralHypertree.recoverQueryBound
-    GeneralHypertree.xmssRecoverQueryBound Resources2.verifyHashes
-  ring
+    GeneralHypertree.xmssChecksumRecoverQueryBound Resources2.verifyHashes
+  have h := Nat.mul_le_mul_left vp.params.d
+    (show vp.params.len * (vp.params.w - 1) - (vp.params.w - 1) + 1 + vp.params.hp ≤
+      vp.params.len * (vp.params.w - 1) + 1 + vp.params.hp by omega)
+  rw [Nat.add_comm vp.params.a 1]
+  omega
 
 theorem eufCheckO_total (pk : PublicKeyCore prims.core) (msgs : List (List Byte))
     (msg : List Byte) (sig : GeneralScheme.SignatureCore vp prims.core) :
     IsTotalQueryBound (eufCheckO pk msgs msg sig) (1 + Resources2.verifyHashes vp) := by
-  rw [← verifyInternalQueryBound_eq]
+  refine IsTotalQueryBound.mono ?_ verifyInternalQueryBound_le
   unfold eufCheckO
   have h := isTotalQueryBound_bind
     (GeneralScheme.verifyInternalM_isTotalQueryBound vp prims.core msg sig pk)
@@ -260,7 +264,7 @@ theorem eufCheckO_total (pk : PublicKeyCore prims.core) (msgs : List (List Byte)
 theorem sufCheckO_total (pk : PublicKeyCore prims.core)
     (f : List Byte × GeneralScheme.SignatureCore vp prims.core) (log : SigLog vp prims) :
     IsTotalQueryBound (sufCheckO pk f log) (1 + Resources2.verifyHashes vp) := by
-  rw [← verifyInternalQueryBound_eq]
+  refine IsTotalQueryBound.mono ?_ verifyInternalQueryBound_le
   unfold sufCheckO
   let _ := sigDecEq (vp := vp) (prims := prims)
   have h := isTotalQueryBound_bind

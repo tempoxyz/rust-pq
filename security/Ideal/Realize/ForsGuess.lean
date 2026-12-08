@@ -27,19 +27,18 @@ open TweakableHash.SM_DT_OpenPRE_SourceFinalValidity (findOracles openOracle)
 set_option linter.unusedSectionVars false
 set_option linter.unusedVariables false
 set_option linter.unusedSimpArgs false
-set_option synthInstance.maxHeartbeats 400000
 
 /-- The reference bundle (no hash functions). -/
 abbrev P₀ : Primitives Link.vp.params := R₀ dT dH
 
 /-- A compression program read over `unifSpec + GP P₀`. -/
-def liftCS : QueryImpl CSpec (OracleComp (unifSpec + GP P₀))
+def liftCS : QueryImpl CSpec (OracleComp (unifSpec + GP P₀)) := .mk fun
   | .inl n => (liftM ((unifSpec + GP P₀).query (.inl n)) : OracleComp (unifSpec + GP P₀) _)
   | .inr q => (liftM ((unifSpec + GP P₀).query (.inr (.inr q))) : OracleComp (unifSpec + GP P₀) _)
 
 /-- Table interpretation with hash queries issued as compression chains. -/
 def chainImplP (tbl : SecIdx → P₀.Y) :
-    QueryImpl (OSpec P₀ (GP P₀)) (OracleComp (unifSpec + GP P₀))
+    QueryImpl (OSpec P₀ (GP P₀)) (OracleComp (unifSpec + GP P₀)) := .mk fun
   | .inl n => (liftM ((unifSpec + GP P₀).query (.inl n)) : OracleComp (unifSpec + GP P₀) _)
   | .inr (.inl t) => (liftM ((unifSpec + GP P₀).query (.inr t)) : OracleComp (unifSpec + GP P₀) _)
   | .inr (.inr (.inl d)) => pure (tbl d)
@@ -47,7 +46,7 @@ def chainImplP (tbl : SecIdx → P₀.Y) :
 
 /-- The opening oracle inside the adversary; port queries become compression queries. -/
 noncomputable def outerC (tg : List (P₀.AdrsKey × P₀.Y)) :
-    QueryImpl (unifSpec + GP P₀) (StateT (List ℕ) (OracleComp CSpec))
+    QueryImpl (unifSpec + GP P₀) (StateT (List ℕ) (OracleComp CSpec)) := .mk fun
   | .inl n => (liftM (liftM (CSpec.query (.inl n)) : OracleComp CSpec _) :
       StateT (List ℕ) (OracleComp CSpec) _)
   | .inr (.inl i) => StateT.mk fun s =>
@@ -86,7 +85,7 @@ theorem chainImplP_inst (tbl : SecIdx → P₀.Y) {β : Type} (P : OracleComp (O
       simulateQ (portAns g) (simulateQ (Lazy.tblImpl (implTH (thG g) (hmG g)) tbl) P) := by
   rw [← QueryImpl.simulateQ_compose, ← QueryImpl.simulateQ_compose]
   congr 1
-  funext t
+  ext t : 1
   rcases t with n | t | d | q
   · rfl
   · rfl

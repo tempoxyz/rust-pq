@@ -27,7 +27,7 @@ variable {ι₁ ι₂ : Type} {spec₁ : OracleSpec ι₁} {spec₂ : OracleSpec
 /-- **A stateful handler over a stateful base, fused into one stateful handler.** -/
 def fuseS (G : QueryImpl spec₁ (StateT σ (OracleComp spec₂)))
     (φ : QueryImpl spec₂ (StateT τ ProbComp)) : QueryImpl spec₁ (StateT (σ × τ) ProbComp) :=
-  fun t => StateT.mk fun p =>
+  .mk fun t => StateT.mk fun p =>
     (fun z => (z.1.1, (z.1.2, z.2))) <$> (simulateQ φ ((G t).run p.1)).run p.2
 
 theorem fuseS_run (G : QueryImpl spec₁ (StateT σ (OracleComp spec₂)))

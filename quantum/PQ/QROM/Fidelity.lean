@@ -174,7 +174,7 @@ def fidProblem [SampleableType Sd] (cap : ℕ) (Th : Dom Sd Tw Msg → Y) :
 def fidInst [SampleableType Sd] (cap : ℕ) (Th : Dom Sd Tw Msg → Y) :
     QueryImpl (fidSpec Sd Tw Msg Y) (OracleComp (unifSpec +
       (SM_DT_TCR_challengeSpec Tw Msg Y + collectionSpec (fidProblem cap Th).thColl))) :=
-  fun t ↦ match t with
+  .mk fun t ↦ match t with
     | .inl q => pure (Th q)
     | .inr r => liftM (OracleSpec.query (spec := unifSpec +
       (SM_DT_TCR_challengeSpec Tw Msg Y + collectionSpec (fidProblem cap Th).thColl)) (.inr r))
@@ -184,7 +184,7 @@ def FidAdv.honest [SampleableType Sd] (cap : ℕ) (a : FidAdv Sd Tw Msg Y)
     (Th : Dom Sd Tw Msg → Y) : SM_DT_TCR_Adversary (fidProblem cap Th) where
   State := a.State
   choose := simulateQ (fidInst cap Th) a.choose
-  forge st P := simulateQ (fun q ↦ (pure (Th q) : ProbComp Y)) (a.forge st P)
+  forge st P := simulateQ ⟨fun q ↦ (pure (Th q) : ProbComp Y)⟩ (a.forge st P)
 
 /-- The request of the exact game for a challenge / collection query. -/
 def fidReq : (Tw × Msg) ⊕ ((_ : Unit) × Tw × Msg) → (Tw × Msg) ⊕ (Tw × Msg)
@@ -242,7 +242,7 @@ queries on port `true`. -/
 noncomputable def fidPh2 {State : Type} (forge : State → Sd → OracleComp (fidHashSpec Sd Tw Msg Y) (ℕ × Msg))
     (P : Sd) (u : QReg) (o : FidOut State u) :
     QuantumComp LocalSig.instruments.{0} (qrom2Spec (Dom Sd Tw Msg) Y) (fun _ ↦ ℕ × Msg) u :=
-  o.casesOn fun h st ↦ h ▸ ((forge st P).toQuantumAt (fun q ↦ fidQuery true q)).forgetReg
+  o.casesOn fun h st ↦ h ▸ ((forge st P).toQuantumAt ⟨fun q ↦ fidQuery true q⟩).forgetReg
 
 end Emb
 
@@ -382,9 +382,9 @@ the basis state, reports the value of the algorithm with weight one. -/
 theorem fid_run_toQuantumAt {X Y : Type} [Fintype X] [DecidableEq X] [Fintype Y] [DecidableEq Y]
     [AddCommGroup Y] {α : Type} (G : Bool → X → Y) (b : Bool)
     (oa : OracleComp (X →ₒ Y) α) (r : α) :
-    (((twoRuntime G).run₂ .instruments (oa.toQuantumAt fun q ↦ fidQuery b q)).branch r fidσ =
+    (((twoRuntime G).run₂ .instruments (oa.toQuantumAt ⟨fun q ↦ fidQuery b q⟩)).branch r fidσ =
         fidσ ∧ r = evalWithAnswerFn (QueryImpl.ofFn (G b)) oa) ∨
-      (((twoRuntime G).run₂ .instruments (oa.toQuantumAt fun q ↦ fidQuery b q)).branch r fidσ =
+      (((twoRuntime G).run₂ .instruments (oa.toQuantumAt ⟨fun q ↦ fidQuery b q⟩)).branch r fidσ =
         0 ∧ r ≠ evalWithAnswerFn (QueryImpl.ofFn (G b)) oa) := by
   classical
   induction oa using OracleComp.inductionOn with
@@ -398,8 +398,8 @@ theorem fid_run_toQuantumAt {X Y : Type} [Fintype X] [DecidableEq X] [Fintype Y]
       exact ⟨by simp [SubInstrument.branch_pure_of_ne h], h⟩
   | query_bind t k ih =>
     have e : (((twoRuntime G).run₂ .instruments
-        ((liftM ((X →ₒ Y).query t) >>= k).toQuantumAt fun q ↦ fidQuery b q)).branch r) fidσ =
-        (((twoRuntime G).run₂ .instruments ((k (G b t)).toQuantumAt fun q ↦ fidQuery b q)).branch
+        ((liftM ((X →ₒ Y).query t) >>= k).toQuantumAt ⟨fun q ↦ fidQuery b q⟩)).branch r) fidσ =
+        (((twoRuntime G).run₂ .instruments ((k (G b t)).toQuantumAt ⟨fun q ↦ fidQuery b q⟩)).branch
           r) fidσ := by
       rw [OracleComp.toQuantumAt_query_bind, QuantumRuntime.run₂_bind,
         DSubInstrument.branch_bind_apply, tsum_eq_single (G b t) fun y hy ↦ by
@@ -441,12 +441,12 @@ theorem fid_realProb (cap : ℕ) (Th : Dom Sd Tw Msg → Y) (P : Sd) (A : FidAdv
   refine (leafProb_phase2K (twoRuntime fun _ ↦ Th) .instruments (fidPh2 A.forge) P (QReg.of Unit)
     ⟨rfl, st⟩ s' hps (tcrWin (rowOf Th P))).trans ?_
   have e : fidPh2 A.forge P (QReg.of Unit) ⟨rfl, st⟩ =
-      fidBind (W := fun _ ↦ ℕ × Msg) ((A.forge st P).toQuantumAt fun q ↦ fidQuery true q)
+      fidBind (W := fun _ ↦ ℕ × Msg) ((A.forge st P).toQuantumAt ⟨fun q ↦ fidQuery true q⟩)
         fun r ↦ QuantumComp.pure r := fid_forgetReg _
   unfold leafProb
   rw [e]
   have hbr : ∀ c, ((twoRuntime fun _ ↦ Th).run .instruments
-      (fidBind (W := fun _ ↦ ℕ × Msg) ((A.forge st P).toQuantumAt fun q ↦ fidQuery true q)
+      (fidBind (W := fun _ ↦ ℕ × Msg) ((A.forge st P).toQuantumAt ⟨fun q ↦ fidQuery true q⟩)
         fun r ↦ QuantumComp.pure r)).branch c fidσ =
       ((twoRuntime fun _ ↦ Th).run .instruments (QuantumComp.pure (X := fun _ ↦ ℕ × Msg)
         (evalWithAnswerFn (QueryImpl.ofFn Th) (A.forge st P)))).branch c fidσ := fun c ↦ by
@@ -472,7 +472,7 @@ theorem fid_realProb (cap : ℕ) (Th : Dom Sd Tw Msg → Y) (P : Sd) (A : FidAdv
 
 theorem fid_simulateQ_pure {α : Type} (Th : Dom Sd Tw Msg → Y)
     (oa : OracleComp (fidHashSpec Sd Tw Msg Y) α) :
-    simulateQ (fun q ↦ (pure (Th q) : ProbComp Y)) oa =
+    simulateQ ⟨fun q ↦ (pure (Th q) : ProbComp Y)⟩ oa =
       pure (evalWithAnswerFn (QueryImpl.ofFn Th) oa) := by
   induction oa using OracleComp.inductionOn with
   | pure x => rfl
@@ -509,7 +509,7 @@ theorem fid_advantage (cap : ℕ) (Th : Dom Sd Tw Msg → Y) (A : FidAdv Sd Tw M
       let P ← $ᵗ Sd
       pure (decide (tcrWin (rowOf Th P)
         (evalWithAnswerFn (QueryImpl.ofFn Th) (A.forge (st P) P)) (s' P))) : ProbComp Bool) := by
-    unfold SM_DT_TCR_Experiment
+    unfold SM_DT_TCR_Experiment SM_DT_TCR_IsCollision
     refine bind_congr fun P ↦ ?_
     have h1' := h1 P
     simp only [FidAdv.honest] at h1' ⊢

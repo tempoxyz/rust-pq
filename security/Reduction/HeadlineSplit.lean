@@ -43,7 +43,7 @@ arity, not by address type:
 sparse adversary `bTcrS A` once (its `choose`, then its `forge`); of the hash calls of the key
 structure it forwards those of arity `n` to the challenge oracle and the others to the collection
 oracle (`TcrSplit.route`); the collision found by `bTcrS A` is forwarded iff both inputs have
-arity `n`.  No choice principle, no eager table (`scratch/Final/FinalCheck.lean`).
+arity `n`.  No choice principle, no eager table (`audit/FinalCheck.lean`).
 
 **Resources** (`bTcrArS_choose_run`, `bTcrArS_targets`, `arityTargets_128s`): in its game,
 `bTcrArS n A` registers exactly the arity-`n` hash calls of the key structure as targets —

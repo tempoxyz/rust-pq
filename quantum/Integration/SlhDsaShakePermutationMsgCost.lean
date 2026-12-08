@@ -5,7 +5,6 @@ namespace Reduction.ShakePermutation.MsgCost
 open Classical MLink SLHDSA SLHDSA.Security OracleComp OracleSpec PQ.Interactive Quantum Open QMsg ShakeApi
 set_option allowUnsafeReducibility true in
 attribute [local reducible] ShakeSecurity.primitives
-set_option maxHeartbeats 1600000
 set_option maxRecDepth 8192
 variable (S : Sha2Set) (N : ℕ) (base : Xof S) {E : Type} [Fintype E] [DecidableEq E]
 local notation "P₀" => ShakeApi.primitives S base
@@ -25,7 +24,7 @@ theorem liftDet {ι α : Type} {sp : OracleSpec ι} (cnt : (unifSpec + sp).Domai
     EvalCostQ E cnt (fun H => (pure (d H) : OracleComp (unifSpec + sp) α)) n := by
   have hc := h E α (fun a _ => (pure a : Closed Work α)) 0 (fun a => PUE.pure a 0)
   simp only [liftU_pure,pure_bind,Nat.zero_add] at hc
-  let emb : QueryImpl unifSpec (OracleComp (unifSpec + sp)) := fun i => liftM ((unifSpec + sp).query (.inl i))
+  let emb : QueryImpl unifSpec (OracleComp (unifSpec + sp)) := ⟨fun i => liftM ((unifSpec + sp).query (.inl i))⟩
   have ho := PUE.wrap0 (cnt' := cnt) emb (fun t => wCount_liftM_query _ _ (le_of_eq (hu t))) hc
   simp only [wrap0_pure] at ho
   intro β B q hB
@@ -65,8 +64,8 @@ include cap in
 private theorem verdict_cost (pk : PublicKeyCore (P₀).core) (z : (List SLHDSA.Byte × Sig) × SigLog S.vp P₀) :
     EvalCostQ E Wb (fun H => (pure (ShakeApi.Msg.verdict S N base (SkCost.table S N H) pk z) : OracleComp OS Bool)) (483*(1 + Resources2.verifyHashes S.vp)) := by
   apply liftDet (E:=E) Wb (fun _ => rfl)
-  have hi (H : Port → Words) : (fun t => pure (hashPort S N base (SkCost.table S N H) t) : QueryImpl _ ProbComp) =
-      (hashPort S N base (SkCost.table S N H)).liftTarget ProbComp := by funext t; rfl
+  have hi (H : Port → Words) : (⟨fun t => pure (hashPort S N base (SkCost.table S N H) t)⟩ : QueryImpl _ ProbComp) =
+      (hashPort S N base (SkCost.table S N H)).liftTarget ProbComp := by ext t : 1; rfl
   have h := SkCost.check_cost S N base pk z.1 z.2 cap
   simp only [hi,simulateQ_liftTarget] at h
   kexact h

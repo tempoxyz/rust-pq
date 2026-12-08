@@ -23,7 +23,7 @@ variable {v : ValidatedParams} (base : Primitives v.params)
   (pm : base.SkPrf → base.Y → List Byte → base.Y)
   (hash : QueryImpl (publicHashSpec base.core) (OracleComp CSpec))
 
-private def answers : QueryImpl (publicHashSpec base.core) Id
+private def answers : QueryImpl (publicHashSpec base.core) Id := .mk fun
   | .thash pk a xs => T pk a xs
   | .hmsg a b c m => H a b c m
 
@@ -126,7 +126,6 @@ program, then rewrite by the defining equality. -/
 private noncomputable def selected {α : Type} (x : α) : {y : α // y = x} :=
   Classical.choice ⟨⟨x,rfl⟩⟩
 
-set_option maxHeartbeats 450000 in
 theorem main_fixed (strong : Bool) (ref : CF St Blk) (g : CompressionTables) :
     adversary rand A seeds strong g = (program rand A seeds strong (ref,g.2)).inst g.1 := by
   let m : CompressionTables := (ref,g.2)

@@ -5,7 +5,6 @@ namespace Reduction.ShakePermutation.SparsePort.Wots
 open Classical OracleComp OracleSpec SLHDSA SLHDSA.Security MLink SetOracle Phase PQ.Interactive
 noncomputable section
 set_option maxRecDepth 8192
-set_option maxHeartbeats 1000000
 variable (S : Sha2Set)
 abbrev Row := Bytes 32 × S.Node
 def asArity : Row S ↪ Arity.Row S 1 where
@@ -65,7 +64,7 @@ private theorem absorb_cost (d : Bytes 32) (rs : List Rate) (w : Words) :
   induction rs generalizing w with
   | nil => simp [Phase.absorb,wCount_pure]
   | cons r rs ih =>
-    simp only [Phase.absorb,simulateQ_bind,simulateQ_spec_query,erase,wCount_query_bind]
+    simp only [Phase.absorb,simulateQ_bind,simulateQ_spec_query,erase_apply,wCount_query_bind]
     exact ⟨by simp [Select.wt],fun y => by simpa [Select.wt] using ih y⟩
 
 theorem eval_cost (pk : S.Node) (d : Bytes 32) (xs : List S.Node) :

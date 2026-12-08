@@ -11,7 +11,6 @@ open scoped ComplexOrder
 noncomputable section
 set_option exponentiation.threshold 2048
 set_option maxRecDepth 12000
-set_option maxHeartbeats 1500000
 
 theorem salt_mean (f : Permutation → ℝ≥0∞) : uniformMean f =
     uniformMean (fun π : Permutation => uniformMean (fun H : Table => f (perm π H))) := by

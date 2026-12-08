@@ -52,7 +52,7 @@ variable {D D' V α : Type} [Inhabited V]
 /-- Forward uniform-sampling queries; forward a function query at `d` to the restricted oracle at
 `d'` when `r d = some d'`, and answer `default` without querying when `r d = none`. -/
 def restrictImpl (r : D → Option D') :
-    QueryImpl (unifSpec + (D →ₒ V)) (OracleComp (unifSpec + (D' →ₒ V)))
+    QueryImpl (unifSpec + (D →ₒ V)) (OracleComp (unifSpec + (D' →ₒ V))) := .mk fun
   | .inl n => (liftM (liftM (unifSpec.query n) : ProbComp _) : OracleComp (unifSpec + (D' →ₒ V)) _)
   | .inr d =>
     match r d with

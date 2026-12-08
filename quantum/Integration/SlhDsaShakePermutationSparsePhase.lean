@@ -18,7 +18,8 @@ def run (f : T → Words → Words) (ev : α → ℝ≥0∞) (p : OracleComp (Ta
     | .inl _ => uniformMean k
     | .inr (d,x) => k (f d x)) p
 
-def erase : QueryImpl (Tagged T) (OracleComp Trace.Fwd)
+@[simps -isSimp]
+def erase : QueryImpl (Tagged T) (OracleComp Trace.Fwd) := .mk fun
   | .inl n => liftM (Trace.Fwd.query (.inl n))
   | .inr (_,w) => liftM (Trace.Fwd.query (.inr w))
 

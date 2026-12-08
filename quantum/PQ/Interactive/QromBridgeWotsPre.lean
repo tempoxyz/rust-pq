@@ -131,7 +131,7 @@ abbrev PreSpecG (P : SM_DT_PRE_Problem ι PkSeed Tw M M' Y) :=
 `(t, rec t)`; the acceptance test is that of `SM_DT_PRE_challengeOracle`. -/
 noncomputable def prePlantChal (N : ℕ) (ans : Tw → Y) (rec : Tw → M') :
     QueryImpl (SM_DT_PRE_challengeSpec Tw Y) (StateT (SM_DT_PRE_State Tw M') ProbComp) :=
-  fun t => do
+  .mk fun t => do
     let (qsChal, twsColl) ← get
     if N ≤ qsChal.length ∨ ¬ TweakFresh Prod.fst qsChal twsColl t then
       return none

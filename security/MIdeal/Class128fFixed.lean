@@ -13,12 +13,12 @@ variable {v : ValidatedParams} (base : Primitives v.params)
   (codec : CoreWireCodec v.params base.core)
   (mb : List Byte → OracleComp (FSpecP (List Byte)) (List Byte × List Byte))
 
-private def answers : QueryImpl (publicHashSpec base.core) Id
+private def answers : QueryImpl (publicHashSpec base.core) Id := .mk fun
   | .thash pk a xs => T pk a xs
   | .hmsg r pk root m => H r pk root m
 
 private def runHandler (c : QueryImpl (publicHashSpec base.core) (OracleComp CSpec)) (tbl : SecretTable v base) :
-    QueryImpl (Lazy.OSpec base (hS St Blk)) (OracleComp CSpec)
+    QueryImpl (Lazy.OSpec base (hS St Blk)) (OracleComp CSpec) := .mk fun
   | .inl n => CSpec.query (.inl n)
   | .inr (.inl q) => Realize.cq q
   | .inr (.inr (.inl d)) => pure (tbl d)
@@ -44,7 +44,6 @@ private theorem runHandler_at (g : CF St Blk) (c : QueryImpl (publicHashSpec bas
 variable [SampleableType base.SkSeed] [SampleableType base.SkPrf] [SampleableType base.Y]
   [DecidableEq base.Y] [DecidableEq base.PkSeed] [DecidableEq base.AdrsKey] [Inhabited base.Y]
 
-set_option maxHeartbeats 1200000 in
 private theorem openClass_at (g : CF St Blk) (c : QueryImpl (publicHashSpec base.core) (OracleComp CSpec))
     (hc : ∀ t, simulateQ (instImpl₀ g) (c t) =
       pure (f := ProbComp) (α := (publicHashSpec base.core).Range t) (answers base T H t))
@@ -103,7 +102,6 @@ private theorem read_at (ref : CF St Blk) (g : CompressionTables) (t : (publicHa
       ((thG_shape g.1 pk a xs).trans (Hash128f.shape g pk a xs).symm))
   | hmsg r pk root m => exact hmsg_at g r pk root m
 
-set_option maxHeartbeats 1200000 in
 theorem forge_fixed (ref : CF St Blk) (g : CompressionTables) (seeds : ProbComp (Bytes 16)) (arity : ℕ)
     (tbl : SecIdx → Bytes 16) (rows : List (Bytes 22 × List (Bytes 16))) (pk : Bytes 16) :
     simulateQ (instImpl₀ g.1) (forge rand A (ref,g.2) arity tbl rows pk) =

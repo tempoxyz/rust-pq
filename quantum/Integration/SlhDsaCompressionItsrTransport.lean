@@ -84,7 +84,7 @@ theorem machine_oracle (g : CompressionTables) :
   have b : hashPort S ref (oracle g) = PublicHash.impl (randPrims ref) := by
     unfold hashPort
     rw [tablesOf_oracle]
-    funext t
+    ext t : 1
     cases t <;> rfl
   unfold machine
   rw [b,mainAt_eq S ref F r ks]

@@ -8,7 +8,6 @@ namespace Reduction.ShakePermutation.Long.BankRun
 open Classical ItsrLabel SparsePort MLink SLHDSA Tails PQ.Interactive
 noncomputable section
 set_option maxRecDepth 12000
-set_option maxHeartbeats 1800000
 variable (S : Sha2Set) (pk : S.Node) (ar : ℕ) (π : Permutation) (H : Table)
 local notation "blocksAt" => Long.blocks S pk
 

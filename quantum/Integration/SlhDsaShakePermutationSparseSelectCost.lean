@@ -7,7 +7,6 @@ walk emits lists of at most 67 nodes, hence at most 17 blocks each. -/
 namespace Reduction.ShakePermutation.SparsePort.Select
 open Classical OracleComp OracleSpec SLHDSA MLink PQ.Interactive Ideal.Realize Phase
 
-set_option maxHeartbeats 2000000
 set_option maxRecDepth 10000
 set_option allowUnsafeReducibility true in
 attribute [local reducible] ShakeSecurity.primitives
@@ -19,7 +18,7 @@ private theorem wcount_absorb (d : Bytes 32) (rs : List Rate) (w : Words) :
   induction rs generalizing w with
   | nil => simp only [Phase.absorb,simulateQ_pure]; trivial
   | cons r rs ih =>
-    simp only [Phase.absorb,simulateQ_bind,simulateQ_spec_query,erase,wCount_query_bind]
+    simp only [Phase.absorb,simulateQ_bind,simulateQ_spec_query,erase_apply,wCount_query_bind]
     exact ⟨by simp,fun y => by simpa using ih y⟩
 
 variable (S : Sha2Set) (ar : ℕ)
@@ -44,7 +43,7 @@ private theorem step_cost (pk : S.Node) (i : (Spec S ar).Domain) (s : History S 
     WCount wt (simulateQ erase ((handler S ar pk i).run s)) (if i.isRight then 17 else 0) := by
   obtain ⟨l,c⟩ := s
   rcases i with n|tm|t
-  · simp only [handler,StateT.run_mk,simulateQ_bind,simulateQ_spec_query,erase,simulateQ_pure,wCount_query_bind]
+  · simp only [handler,StateT.run_mk,simulateQ_bind,simulateQ_spec_query,erase_apply,simulateQ_pure,wCount_query_bind]
     exact ⟨by exact Nat.zero_le 0,fun _ => trivial⟩
   · have len : tm.2.val.length ≤ 67 := by by_contra! hh; exact good (by simpa [tooLong,bad1] using hh)
     change WCount wt (simulateQ erase (if _ then _ else _)) 17
@@ -80,6 +79,7 @@ noncomputable def choice (base : ShakeApi.Xof S) : OracleComp (Spec S ar)
   Open.tcrPhase1 S.vp (ShakeApi.primitives S base) ar
 
 set_option linter.constructorNameAsVariable false in
+set_option maxHeartbeats 2000000 in
 theorem choice_cap (base : ShakeApi.Xof S) :
     IsQueryBoundP (choice S ar base) (fun i => i.isRight = true) (tcrTargets S.vp) := by
   let p := ShakeApi.primitives S base
@@ -89,6 +89,7 @@ theorem choice_cap (base : ShakeApi.Xof S) :
   rw [List.length_nil,Nat.sub_zero] at h
   kexact h
 
+set_option maxHeartbeats 2000000 in
 theorem choice_len (base : ShakeApi.Xof S) :
     IsQueryBoundP (choice S ar base) (fun i => tooLong S ar i = true) 0 := by
   let p := ShakeApi.primitives S base

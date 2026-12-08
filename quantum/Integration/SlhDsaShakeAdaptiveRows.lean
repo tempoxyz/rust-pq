@@ -7,7 +7,6 @@ open MLink Ideal SLHDSA SLHDSA.Security OracleComp OracleSpec PQ.Interactive PQ.
 open scoped ComplexOrder Kronecker ENNReal
 open Classical
 set_option maxRecDepth 10000
-set_option maxHeartbeats 1500000
 
 set_option allowUnsafeReducibility true in
 attribute [local reducible] ShakeApi.primitives ShakeSecurity.primitives

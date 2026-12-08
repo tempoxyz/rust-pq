@@ -9,7 +9,6 @@ open ShakeApi (extend)
 set_option allowUnsafeReducibility true in
 attribute [local reducible] ShakeSecurity.primitives
 attribute [local irreducible] openPreTargets
-set_option maxHeartbeats 2000000
 set_option maxRecDepth 10000
 variable (S : Sha2Set) (rand : S.Node → S.Node → ProbComp S.Node) (seeds : ProbComp S.Node)
     {E : Type} [Fintype E] [DecidableEq E] (F : PortForger Port Words E)

@@ -9,7 +9,6 @@ attribute [local reducible] ShakeSecurity.primitives
 variable (S : Sha2Set) (N : ℕ)
 variable (rand : S.Node → S.Node → ProbComp S.Node) (seeds : ProbComp S.Node)
 variable {E : Type} [Fintype E] [DecidableEq E] (F : PortForger (Input N) (Bytes S.vp.params.m) E)
-set_option maxHeartbeats 1300000 in
 theorem machine_oracle (base : Xof S) (H : RawTable S N) :
     machine S N base rand seeds F H = qbPrfMsgWL sufCheck (qPureBytesToInternal (rawForger S N rand seeds F H)) := by
   let real := primitives S (extend H)
@@ -18,7 +17,7 @@ theorem machine_oracle (base : Xof S) (H : RawTable S N) :
   let r := fun (k : PublicKeyCore P.core) => rand k.pkSeed k.pkRoot
   let r' := fun (k : PublicKeyCore real.core) => rand k.pkSeed k.pkRoot
   let B := F.at H (pureBytesAlg S.vp P c r seeds)
-  have hp : hashPort S N base H = PublicHash.impl P := by funext t; cases t <;> rfl
+  have hp : hashPort S N base H = PublicHash.impl P := by ext t : 1; cases t <;> rfl
   have hm : machine S N base rand seeds F H = qbPrfMsgWL sufCheck (qPureBytesToInternal B) := by
     unfold machine qbPrfMsgWL
     rw [hp]

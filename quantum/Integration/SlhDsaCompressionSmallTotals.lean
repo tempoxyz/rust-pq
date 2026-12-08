@@ -6,7 +6,6 @@ open MLink Ideal SLHDSA SLHDSA.Security Resources2 ENNReal
 
 set_option exponentiation.threshold 1200
 set_option maxRecDepth 8192
-set_option maxHeartbeats 1600000
 
 /-- Full narrow-set composition at the benchmark budgets, given a uniform
 upper bound on the four arity-specific TCR contributions. -/

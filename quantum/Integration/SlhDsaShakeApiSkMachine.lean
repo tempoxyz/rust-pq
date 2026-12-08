@@ -33,7 +33,7 @@ noncomputable def answered (pk : S.Node) (H : RawTable S N) : Closed Workspace B
   let sk ← liftU ($ᵗ S.Node)
   let root ← liftU (simulateQ (handler S N base answer H) (openKeygenP (vp := S.vp) P₀ pk))
   let z ← close (signer S N base rand answer pk root sk H) (qmForger S N F base H ⟨pk,root⟩) []
-  liftU (simulateQ (fun t => pure (hashPort S N base H t) : QueryImpl _ ProbComp)
+  liftU (simulateQ (⟨fun t => pure (hashPort S N base H t)⟩ : QueryImpl _ ProbComp)
     (sufCheckOpen ⟨pk,root⟩ z.1 z.2))
 
 def budget (q qs : ℕ) := Lazy.keygenHashes S.vp + q + qs * (Lazy.signHashes S.vp + 1) + (1 + verifyHashes S.vp)
@@ -44,7 +44,7 @@ theorem answered_cost (pk : S.Node) (q qs : ℕ)
   unfold answered
   have w (sk root : S.Node) : PUE (spec := unifSpec) cnt0 (fun H =>
       close (signer S N base rand answer pk root sk H) (qmForger S N F base H ⟨pk,root⟩) [] >>= fun z =>
-      (liftU (simulateQ (fun t => pure (hashPort S N base H t) : QueryImpl _ ProbComp)
+      (liftU (simulateQ (⟨fun t => pure (hashPort S N base H t)⟩ : QueryImpl _ ProbComp)
         (sufCheckOpen ⟨pk,root⟩ z.1 z.2)) : Closed Workspace Bool))
       (q + qs*(Lazy.signHashes S.vp+1) + (1+verifyHashes S.vp)) := by
     refine PUE.bind (PUE.close _ (signer_cost S N base rand answer pk root sk)

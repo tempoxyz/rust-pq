@@ -15,7 +15,7 @@ local notation "Raw" => RawSpec S N
 def rawPublic (i : (publicHashSpec (P₀).core).Domain) : OracleComp Raw ((publicHashSpec (P₀).core).Range i) :=
   ShakePermutation.Honest.rawHash S N base (.inl i)
 
-def rawHandler (a : S.Node × Adrs → S.Node) : QueryImpl PS (OracleComp Raw)
+def rawHandler (a : S.Node × Adrs → S.Node) : QueryImpl PS (OracleComp Raw) := .mk fun
   | .inl n => liftM ((Raw).query (.inl n))
   | .inr (.inl d) => pure (a d)
   | .inr (.inr (.inl t)) => rawPublic S N base t
@@ -76,7 +76,7 @@ theorem sign_count (a : S.Node × Adrs → S.Node) (r : PublicKeyCore (P₀).cor
 
 theorem check_count (pk : PublicKeyCore (P₀).core)
     (z : List SLHDSA.Byte × GeneralScheme.SignatureCore S.vp (P₀).core) (log : SigLog S.vp P₀) :
-    WCount hashWeight (simulateQ (rawPublic S N base) (sufCheckOpen pk z log)) (1+Resources2.verifyHashes S.vp) := by
+    WCount hashWeight (simulateQ ⟨rawPublic S N base⟩ (sufCheckOpen pk z log)) (1+Resources2.verifyHashes S.vp) := by
   apply WCount.simulateQ (w := fun _ => 1) _ (public_count S N base)
   simpa only [ite_true] using wCount_of_isQueryBoundP (fun _ => True) _ _ (sufCheckOpen_bound pk z log)
 
@@ -96,7 +96,7 @@ noncomputable def body (a : S.Node × Adrs → S.Node) (pk : S.Node) (H : RawTab
   let sk ← liftQ (liftM ($ᵗ S.Node : ProbComp S.Node))
   let root ← liftQ (simulateQ (rawHandler S N base a) (openKeygenP (vp := S.vp) P₀ pk))
   let z ← wrap (signer S N base rand a pk root sk) (qmForger S N F base H ⟨pk,root⟩) []
-  liftQ (simulateQ (rawPublic S N base) (sufCheckOpen ⟨pk,root⟩ z.1 z.2))
+  liftQ (simulateQ ⟨rawPublic S N base⟩ (sufCheckOpen ⟨pk,root⟩ z.1 z.2))
 
 theorem body_eval (a : S.Node × Adrs → S.Node) (pk : S.Node) (H : RawTable S N) :
     ansRun H (body S N base rand F a pk H) = Sk.answered S N base rand a F pk H := by
@@ -110,7 +110,8 @@ theorem body_eval (a : S.Node × Adrs → S.Node) (pk : S.Node) (H : RawTable S 
   rw [ans_bind,ans_wrap]
   congr 1
   · congr 1
-    funext t log
+    ext t : 1
+    funext log
     rcases t with n|m
     · simp only [signer,Sk.signer,QueryImpl.add_apply_inl,QueryImpl.liftTarget_apply,
         QueryImpl.ofLift_apply]
@@ -122,7 +123,7 @@ theorem body_eval (a : S.Node × Adrs → S.Node) (pk : S.Node) (H : RawTable S 
       dsimp only [StateT.mk]
       rw [handler_eval]
       exact (run_appendLog_apply (loggedSpec := List SLHDSA.Byte →ₒ GeneralScheme.SignatureCore S.vp (P₀).core)
-        (fun u => simulateQ (Sk.handler S N base a H) (openSignP (signRand S rand base) ⟨pk,root⟩ sk u)) m log).symm
+        ⟨fun u => simulateQ (Sk.handler S N base a H) (openSignP (signRand S rand base) ⟨pk,root⟩ sk u)⟩ m log).symm
   · funext z
     rw [ans_classical]
     congr 1

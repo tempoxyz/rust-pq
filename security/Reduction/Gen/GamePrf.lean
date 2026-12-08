@@ -28,7 +28,7 @@ abbrev PRFAdversaryG (D R : Type) : Type := OracleComp ((ds + unifSpec) + (D →
 /-- A stateless classical handler as a stateful one with trivial state. -/
 def stOf {ιx : Type} {X : OracleSpec ιx} (h : QueryImpl (unifSpec + X) ProbComp) :
     QueryImpl (unifSpec + X) (StateT Unit ProbComp) :=
-  fun t s ↦ (fun u ↦ (u, s)) <$> h t
+  .mk fun t s ↦ (fun u ↦ (u, s)) <$> h t
 
 omit [OracleSpec.AnswerMeasure ds] [∀ d, Fintype (ds.Range d)] in
 lemma run_simulateQ_stOf {ιx : Type} {X : OracleSpec ιx} {α : Type}

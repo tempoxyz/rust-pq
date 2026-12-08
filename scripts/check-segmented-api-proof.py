@@ -30,7 +30,7 @@ def check(scratch, target):
          "--start-from", "crate::slh::message::randomizer", "--start-from", "crate::slh::message::digest",
          *(arg for external in BINDINGS for arg in ("--opaque", "crate::" + external)),
          "--dest-file", llbc, "--", "--locked", "--features", "platform-sha2", "--target", target], ROOT / "rust")
-    run([ROOT / ".tools/aeneas/bin/aeneas", "-backend", "lean", "-sequential", "-abort-on-error", "-no-progress-bar",
+    run([ROOT / ".tools/aeneas/bin/aeneas", "-backend", "lean", "-abort-on-error", "-no-progress-bar",
          "-namespace", "SegmentedApiRust", "-split-files", "-dest", package, llbc], ROOT)
     pins["pin"]((package / "Funs.lean").read_bytes(), LEAN / "Segmentedapi/Funs.lean", f"message functions on {target}")
     pins["pin"](shared_types((package / "Types.lean").read_text()), LEAN / "Segmentedapi/Types.lean",

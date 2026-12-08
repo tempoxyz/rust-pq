@@ -43,7 +43,7 @@ verify_locked = {}
 for pkg in tomllib.loads(Path("verify/Cargo.lock").read_text()).get("package", []):
     verify_locked.setdefault((pkg["name"], pkg["version"]), []).append((pkg.get("source"), pkg.get("checksum")))
 line_re = re.compile(r"^(\S+) v(\S+)(?: \(([^)]+)\))? \[([^\]]*)\](?: \(\*\))?$")
-for target, wanted in (("x86_64-unknown-linux-gnu", "hw-sha2,platform-sha2"), ("aarch64-unknown-linux-gnu", "hw-sha2")):
+for target, wanted in (("x86_64-unknown-linux-gnu", "cache,hw-sha2,platform-sha2,prehash,simd"), ("aarch64-unknown-linux-gnu", "hw-sha2")):
     subprocess.run(["cargo", "check", "--quiet", "--release", "--locked", "--target", target,
                     "--manifest-path", "verify/Cargo.toml"], check=True)
     tree = subprocess.run(["cargo", "tree", "--color", "never", "--locked", "--target", target, "--edges", "normal", "--prefix", "none",

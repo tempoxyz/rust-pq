@@ -59,10 +59,10 @@ extract() {
   (cd rust && CARGO_TARGET_DIR="$root/rust/target/charon" "$root/.tools/aeneas/charon/bin/charon" cargo --preset=aeneas "$@" \
     --opaque "$opaque" --dest-file "$scratch/$llbc.llbc" -- \
     --locked --features platform-sha2 --target "$arch")
-  # -sequential: Aeneas otherwise starts two threads per processor, which made a
+  #: Aeneas otherwise starts two threads per processor, which made a
   # translation two to four times slower even on an idle machine, and far slower
   # with several running. The output is the same.
-  .tools/aeneas/bin/aeneas -backend lean -sequential -abort-on-error -no-progress-bar -namespace "$namespace" \
+  .tools/aeneas/bin/aeneas -backend lean -abort-on-error -no-progress-bar -namespace "$namespace" \
     -split-files -dest "$scratch/$package" "$scratch/$llbc.llbc"
   if [ "$package" = Armstream ] && [ "$arch" = aarch64-apple-darwin ]; then
     # Apple uses a separate SHA-512 single-block implementation. All definitions

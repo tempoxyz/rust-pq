@@ -88,7 +88,7 @@ def translate(scratch, target, feature, roots, opaque, includes=()):
          *(arg for name in includes for arg in ("--include", name)),
          "--dest-file", llbc, "--", "--locked", "--features", feature, "--target", target],
         ROOT / "rust", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    run([ROOT / ".tools/aeneas/bin/aeneas", "-backend", "lean", "-sequential", "-abort-on-error", "-no-progress-bar",
+    run([ROOT / ".tools/aeneas/bin/aeneas", "-backend", "lean", "-abort-on-error", "-no-progress-bar",
          "-split-files", "-dest", out, llbc], ROOT, stdout=subprocess.DEVNULL)
     return out
 

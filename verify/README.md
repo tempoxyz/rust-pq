@@ -12,7 +12,7 @@ all twelve parameter sets (six SHA-2 and six SHAKE), and nothing else.
 In a standalone build of `verify/` (checked by `scripts/check-verify.sh`),
 `Cargo.toml` selects the proved `slhdsa` feature set per architecture:
 
-- `x86_64`: `platform-sha2` (SHA-NI, AVX2, AVX-512 kernels + pinned `sha2 = "=0.11.1"` fallback)
+- `x86_64`: `platform-sha2` (SHA-NI, AVX2, AVX-512 kernels + pinned `sha2 = "=0.11.3"` fallback)
 - `aarch64`: `hw-sha2` (Armv8 SHA-256 and Armv8.2 SHA-512 instructions)
 - other architectures: portable build
 

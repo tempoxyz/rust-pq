@@ -75,7 +75,7 @@ def extract_target(target, feature, scratch):
             AENEAS,
             "-backend",
             "lean",
-            "-sequential",
+            
             "-abort-on-error",
             "-no-progress-bar",
             "-split-files",

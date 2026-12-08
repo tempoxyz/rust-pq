@@ -344,7 +344,13 @@ def main() -> None:
     ap.add_argument("--arm-runner", default="")
     args = ap.parse_args()
 
+    if args.arch in ("x86", "both") and not (args.x86_debug or args.x86_release):
+        ap.error("--arch x86/both requires at least one of --x86-debug or --x86-release")
+    if args.arch in ("arm", "both") and not (args.arm_debug or args.arm_release):
+        ap.error("--arch arm/both requires at least one of --arm-debug or --arm-release")
+
     rng = SplitMix64(args.seed)
+    comparisons = 0
 
     if args.arch in ("x86", "both"):
         vecs = gen_x86_vectors(rng, args.per_op)
@@ -354,9 +360,11 @@ def main() -> None:
         if args.x86_debug:
             hw_dbg = run_oracle(x86_runner + [args.x86_debug], payload)
             compare("x86-64 (-O0 debug)", vecs, lean_out, hw_dbg)
+            comparisons += 1
         if args.x86_release:
             hw_rel = run_oracle(x86_runner + [args.x86_release], payload)
             compare("x86-64 (-O3 release)", vecs, lean_out, hw_rel)
+            comparisons += 1
 
     if args.arch in ("arm", "both"):
         vecs = gen_arm_vectors(rng, args.per_op)
@@ -366,9 +374,14 @@ def main() -> None:
         if args.arm_debug:
             hw_dbg = run_oracle(arm_runner + [args.arm_debug], payload)
             compare("AArch64 (-O0 debug)", vecs, lean_out, hw_dbg)
+            comparisons += 1
         if args.arm_release:
             hw_rel = run_oracle(arm_runner + [args.arm_release], payload)
             compare("AArch64 (-O3 release)", vecs, lean_out, hw_rel)
+            comparisons += 1
+
+    if comparisons == 0:
+        raise RuntimeError("No differential comparisons were executed")
 
 
 if __name__ == "__main__":

@@ -1,9 +1,9 @@
 import Kavx.Writes
 import Keccakasm.Proof
-import Spec.KeccakLaneGeneric
+import ProofCommon.KeccakLaneGeneric
 open Aeneas Aeneas.Std Result
 open Spec.Keccak
-open Spec.KeccakLaneGeneric
+open ProofCommon.KeccakLaneGeneric
 namespace slhdsa.Kavx
 
 def lane (a : Rows) (j : Fin 8) : State :=

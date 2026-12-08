@@ -11,7 +11,7 @@ lemmas below without unfolding list-slice internals.
 
 open Aeneas Aeneas.Std
 
-namespace Spec.Frame
+namespace ProofCommon.Frame
 
 /-- `b` has the same length as `a` and agrees with `a` at every index outside `[lo, hi)`. -/
 @[irreducible] def ModifiesRange {α : Type u} (a b : List α) (lo hi : Nat) : Prop :=
@@ -130,4 +130,4 @@ theorem take_setSlice!_chunk {α : Type u} {n k : Usize} (x : Array α n) (a : A
   have eqn : j = i + a.val.length := by omega
   exact eqn ▸ take_setSlice!_append x.val a.val i (by omega)
 
-end Spec.Frame
+end ProofCommon.Frame

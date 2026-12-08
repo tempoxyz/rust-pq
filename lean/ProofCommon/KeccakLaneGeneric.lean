@@ -18,7 +18,7 @@ Backend-agnostic lemmas shared across all multi-lane Keccak implementations
 
 open Aeneas Aeneas.Std
 
-namespace Spec.KeccakLaneGeneric
+namespace ProofCommon.KeccakLaneGeneric
 
 open Spec.Keccak
 
@@ -253,4 +253,4 @@ theorem round_at_of_chiOp_list (s : State) (rc : Lane)
   | zero => exact h
   | succ n => exact h
 
-end Spec.KeccakLaneGeneric
+end ProofCommon.KeccakLaneGeneric

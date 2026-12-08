@@ -1,5 +1,5 @@
 name = "security_hw"
-defaultTargets = ["Link", "Reduction", "E2E", "Ideal", "MLink", "MReduction", "ME2E", "MIdeal"]
+defaultTargets = ["Link", "Reduction", "E2E", "Ideal", "MLink", "MReduction", "ME2E", "MIdeal", "ShakeVCVio"]
 # The security theorems of ../security (six SHA-2 sets), attached to the crate built with
 # `hw-sha2`.
 #
@@ -68,4 +68,8 @@ srcDir = "../security"
 
 [[lean_lib]]
 name = "MIdeal"
+srcDir = "../security"
+
+[[lean_lib]]
+name = "ShakeVCVio"
 srcDir = "../security"

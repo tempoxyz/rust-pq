@@ -379,6 +379,7 @@ pub fn der_encode_into(prefix: &[u8], key: &[u8], out: &mut [u8]) -> bool {
 /// Whether two byte strings are equal: the same length and the same bytes.
 /// Looks at every byte, wherever they differ. Used for private keys, public
 /// keys, signatures and algorithm identifiers.
+#[inline]
 #[must_use]
 pub fn bytes_equal(a: &[u8], b: &[u8]) -> bool {
     secret_keys_equal(a, b)

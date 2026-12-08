@@ -163,7 +163,7 @@ mod runner {
                 poison(&seeds[..2 * $N]);
                 let mut sk_c = [0u8; 4 * $N];
                 let mut pk_c = [0u8; 2 * $N];
-                let mut cache = keygen_with_cache::<$N>(HashFamily::Sha2, &p, &seeds, &mut sk_c, &mut pk_c);
+                let mut cache = keygen_with_cache::<$N>(HashFamily::Sha2, &p, &seeds, &mut sk_c, &mut pk_c).expect("keygen_with_cache");
                 // PK.root is mathematically public and compared by matches_key;
                 // all other cached XMSS nodes stay poisoned from SK.seed.
                 unpoison(cache.pk_root());
@@ -176,13 +176,13 @@ mod runner {
                     poison(&sk_sign[..2 * $N]);
                     poison(&addrnd_sign);
                     // 1) Top-tree-only cached sign (layer d-2 empty -> uncached d-2 fallback);
-                    let csig_top = cache.sign_internal(&p, b"timecop cached sha2 sign", &sk_sign, &addrnd_sign);
+                    let csig_top = cache.sign_internal(&p, b"timecop cached sha2 sign", &sk_sign, &addrnd_sign).expect("cached sign");
                     // 2) Populate layer d-2 from poisoned SK.seed;
                     cache.set_layer_d2_capacity(4);
-                    let csig_pop = cache.sign_internal_mut(&p, b"timecop cached sha2 sign", &sk_sign, &addrnd_sign);
+                    let csig_pop = cache.sign_internal_mut(&p, b"timecop cached sha2 sign", &sk_sign, &addrnd_sign).expect("cached sign_mut");
                     assert!(cache.layer_d2_cached_trees() >= 1);
                     // 3) Repeat with identical inputs to exercise the warm layer d-2 hit branch.
-                    let csig_hit = cache.sign_internal(&p, b"timecop cached sha2 sign", &sk_sign, &addrnd_sign);
+                    let csig_hit = cache.sign_internal(&p, b"timecop cached sha2 sign", &sk_sign, &addrnd_sign).expect("cached sign");
                     unpoison(&csig_top);
                     unpoison(&csig_pop);
                     unpoison(&csig_hit);
@@ -299,7 +299,7 @@ mod runner {
                 poison(&seeds[..2 * $N]);
                 let mut sk_c = [0u8; 4 * $N];
                 let mut pk_c = [0u8; 2 * $N];
-                let mut cache = keygen_with_cache::<$N>(HashFamily::Shake, &p, &seeds, &mut sk_c, &mut pk_c);
+                let mut cache = keygen_with_cache::<$N>(HashFamily::Shake, &p, &seeds, &mut sk_c, &mut pk_c).expect("keygen_with_cache");
                 // PK.root is mathematically public and compared by matches_key;
                 // all other cached XMSS nodes stay poisoned from SK.seed.
                 unpoison(cache.pk_root());
@@ -312,13 +312,13 @@ mod runner {
                     poison(&sk_sign[..2 * $N]);
                     poison(&addrnd_sign);
                     // 1) Top-tree-only cached sign (layer d-2 empty -> uncached d-2 fallback);
-                    let csig_top = cache.sign_internal(&p, b"timecop cached shake sign", &sk_sign, &addrnd_sign);
+                    let csig_top = cache.sign_internal(&p, b"timecop cached shake sign", &sk_sign, &addrnd_sign).expect("cached sign");
                     // 2) Populate layer d-2 from poisoned SK.seed;
                     cache.set_layer_d2_capacity(4);
-                    let csig_pop = cache.sign_internal_mut(&p, b"timecop cached shake sign", &sk_sign, &addrnd_sign);
+                    let csig_pop = cache.sign_internal_mut(&p, b"timecop cached shake sign", &sk_sign, &addrnd_sign).expect("cached sign_mut");
                     assert!(cache.layer_d2_cached_trees() >= 1);
                     // 3) Repeat with identical inputs to exercise the warm layer d-2 hit branch.
-                    let csig_hit = cache.sign_internal(&p, b"timecop cached shake sign", &sk_sign, &addrnd_sign);
+                    let csig_hit = cache.sign_internal(&p, b"timecop cached shake sign", &sk_sign, &addrnd_sign).expect("cached sign");
                     unpoison(&csig_top);
                     unpoison(&csig_pop);
                     unpoison(&csig_hit);

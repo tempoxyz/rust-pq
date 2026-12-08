@@ -65,6 +65,12 @@ if [ "$ARCH" = "x86_64" ]; then
 elif [ "$ARCH" = "aarch64" ]; then
   QEMU="$QEMU_DIR/qemu-aarch64"
   export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER="${CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER:-aarch64-linux-gnu-gcc}"
+  # Work around upstream cpufeatures 0.3.1 (src/aarch64.rs) testing
+  # `(hwcaps & (HWCAP_SHA3 | HWCAP_SHA512)) != 0` instead of `==`, which causes
+  # dev-dependency `keccak 0.2.2` (reference test oracles only; not used by
+  # slhdsa or slhdsa-compat) to execute FEAT_SHA3 instructions on
+  # sha256-sha512-no-sha3.
+  export RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }--cfg keccak_backend=\"soft\""
   rust_bins_out="$(collect_bins rust "${RUST_TESTS[*]}" --target aarch64-unknown-linux-gnu --features parallel)"
   mapfile -t RUST_BINS <<< "$rust_bins_out"
   compat_bins_out="$(collect_bins compat "${COMPAT_TESTS[*]}" --target aarch64-unknown-linux-gnu --features platform-sha2)"
@@ -91,28 +97,33 @@ run_tier() {
   local tier="$1"
   local cpu="$2"
   local log="/tmp/isa-tier-${ARCH}-${tier}.log"
-  local t0 t1
+  local t0 t1 bin_rc rc=0 failed_bin=""
   t0=$(date +%s)
-  local rc=0
-  (
-    set -euo pipefail
+  {
     echo "=== ${ARCH} tier: ${tier} (cpu=${cpu}) ==="
     for bin in "${RUST_BINS[@]}" "${COMPAT_BINS[@]}"; do
       echo "--- $(basename "$bin") ---"
+      bin_rc=0
       if [ "$cpu" = "native" ]; then
-        SLHDSA_EXPECT_ISA_TIER="$tier" "$bin"
+        SLHDSA_EXPECT_ISA_TIER="$tier" "$bin" || bin_rc=$?
       elif [ "$ARCH" = "x86_64" ]; then
-        SLHDSA_EXPECT_ISA_TIER="$tier" "$QEMU" -cpu "$cpu" "$bin" --test-threads=2
+        SLHDSA_EXPECT_ISA_TIER="$tier" "$QEMU" -cpu "$cpu" "$bin" --test-threads=2 || bin_rc=$?
       else
-        SLHDSA_EXPECT_ISA_TIER="$tier" "$QEMU" -L /usr/aarch64-linux-gnu -cpu "$cpu" "$bin" --test-threads=2
+        SLHDSA_EXPECT_ISA_TIER="$tier" "$QEMU" -L /usr/aarch64-linux-gnu -cpu "$cpu" "$bin" --test-threads=2 || bin_rc=$?
+      fi
+      if [ "$bin_rc" -ne 0 ]; then
+        echo "BIN FAILED: $(basename "$bin") exit=${bin_rc}"
+        rc="$bin_rc"
+        failed_bin="$(basename "$bin")"
+        break
       fi
     done
-  ) >"$log" 2>&1 || rc=$?
+  } >"$log" 2>&1
   if [ "$rc" -ne 0 ]; then
     t1=$(date +%s)
-    echo "FAILED ${ARCH} tier: ${tier} (cpu=${cpu}, exit=${rc}) after $((t1-t0))s" >&2
+    echo "FAILED ${ARCH} tier: ${tier} (cpu=${cpu}, bin=${failed_bin}, exit=${rc}) after $((t1-t0))s" >&2
     if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
-      echo "::error title=ISA tier ${ARCH}/${tier} failed::cpu=${cpu} exit=${rc}"
+      echo "::error title=ISA tier ${ARCH}/${tier} failed::cpu=${cpu} bin=${failed_bin} exit=${rc}"
     fi
     tail -n 60 "$log" >&2
     return "$rc"

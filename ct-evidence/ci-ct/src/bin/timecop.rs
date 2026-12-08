@@ -41,22 +41,34 @@ mod runner {
     }
 
     #[inline(never)]
-    fn test_positive_control() {
-        eprintln!("[CONTROL] positive_control_branch_and_lookup");
+    fn positive_control_branch() {
+        eprintln!("[CONTROL] positive_control_branch");
         let secret = black_box([0x5au8; 16]);
-        let table: [u8; 256] =
-            core::array::from_fn(|i| (i as u8).wrapping_mul(37).wrapping_add(11));
-        let t = black_box(&table);
         poison(&secret);
         let secret = *black_box(&secret);
         let mut acc = 1u64;
         if black_box(secret[0]) & 1 == 0 {
             leaky_side_effect(&mut acc);
         }
-        let idx = black_box(secret[1]) as usize;
-        acc ^= black_box(t[idx]) as u64;
         unpoison(&secret);
         black_box(acc);
+    }
+
+    #[inline(never)]
+    fn positive_control_lookup() {
+        eprintln!("[CONTROL] positive_control_lookup");
+        let secret = black_box([0x5au8; 16]);
+        let table: [u8; 256] =
+            core::array::from_fn(|i| (i as u8).wrapping_mul(37).wrapping_add(11));
+        let t = black_box(&table);
+        poison(&secret);
+        let secret = *black_box(&secret);
+        // Bounds-check-free table index so Memcheck diagnoses the tainted
+        // address calculation itself rather than a Rust bounds branch.
+        let idx = black_box(secret[1]) as usize;
+        let val = unsafe { core::ptr::read_volatile(t.as_ptr().add(idx)) };
+        unpoison(&secret);
+        black_box(val);
     }
 
     #[inline(never)]
@@ -78,7 +90,7 @@ mod runner {
     }
 
     macro_rules! test_sha2_set {
-        ($name:literal, $mod:ident, $N:literal, $compat_param:ty) => {{
+        ($name:literal, $mod:ident, $N:literal, $compat_param:ty, $full_sign:expr) => {{
             let p = slhdsa::$mod::params::PARAMS;
             eprintln!("[TEST] {} (SHA-2 N={})", $name, $N);
             let sk_seed = black_box([0x11u8; $N]);
@@ -127,6 +139,21 @@ mod runner {
             unpoison(&xsig);
             black_box((fsk, fnode, fsig.len(), wpk, wsig.len(), xnode, xsig.len()));
 
+            // Must-pass full signing with SK.seed, SK.prf, and addrnd all
+            // poisoned; the ct-declassify hook unpoisons only the public
+            // signature outputs (R, PK.fors, intermediate XMSS roots).
+            if $full_sign {
+                let sk_sign = black_box(sk);
+                let addrnd_sign = black_box([0x44u8; $N]);
+                poison(&sk_sign[..2 * $N]);
+                poison(&addrnd_sign);
+                let sig = slhdsa::slh::slh_sign_internal::<$N>(&p, b"timecop full sha2 sign", &sk_sign, &addrnd_sign);
+                unpoison(&sig);
+                unpoison(&addrnd_sign);
+                unpoison(&sk_sign);
+                black_box(sig.len());
+            }
+
             #[cfg(feature = "platform-sha2")]
             if p.hp() <= 4 {
                 let mut seeds = [0u8; 3 * $N];
@@ -136,10 +163,36 @@ mod runner {
                 poison(&seeds[..2 * $N]);
                 let mut sk_c = [0u8; 4 * $N];
                 let mut pk_c = [0u8; 2 * $N];
-                let cache = keygen_with_cache::<$N>(HashFamily::Sha2, &p, &seeds, &mut sk_c, &mut pk_c);
-                unpoison(&sk_c);
+                let mut cache = keygen_with_cache::<$N>(HashFamily::Sha2, &p, &seeds, &mut sk_c, &mut pk_c);
+                // PK.root is mathematically public and compared by matches_key;
+                // all other cached XMSS nodes stay poisoned from SK.seed.
+                unpoison(cache.pk_root());
+                unpoison(&sk_c[2 * $N..]);
                 unpoison(&pk_c);
                 unpoison(&seeds);
+                if $full_sign {
+                    let sk_sign = black_box(sk_c);
+                    let addrnd_sign = black_box([0x45u8; $N]);
+                    poison(&sk_sign[..2 * $N]);
+                    poison(&addrnd_sign);
+                    // 1) Top-tree-only cached sign (layer d-2 empty -> uncached d-2 fallback);
+                    let csig_top = cache.sign_internal(&p, b"timecop cached sha2 sign", &sk_sign, &addrnd_sign);
+                    // 2) Populate layer d-2 from poisoned SK.seed;
+                    cache.set_layer_d2_capacity(4);
+                    let csig_pop = cache.sign_internal_mut(&p, b"timecop cached sha2 sign", &sk_sign, &addrnd_sign);
+                    assert!(cache.layer_d2_cached_trees() >= 1);
+                    // 3) Repeat with identical inputs to exercise the warm layer d-2 hit branch.
+                    let csig_hit = cache.sign_internal(&p, b"timecop cached sha2 sign", &sk_sign, &addrnd_sign);
+                    unpoison(&csig_top);
+                    unpoison(&csig_pop);
+                    unpoison(&csig_hit);
+                    assert_eq!(csig_top, csig_pop);
+                    assert_eq!(csig_pop, csig_hit);
+                    unpoison(&addrnd_sign);
+                    unpoison(&sk_sign);
+                    black_box(csig_hit.len());
+                }
+                unpoison(&sk_c);
                 black_box(cache);
             }
 
@@ -201,7 +254,7 @@ mod runner {
     }
 
     macro_rules! test_shake_set {
-        ($name:literal, $mod:ident, $N:literal, $compat_param:ty) => {{
+        ($name:literal, $mod:ident, $N:literal, $compat_param:ty, $full_sign:expr) => {{
             let p = slhdsa::$mod::params::PARAMS;
             eprintln!("[TEST] {} (SHAKE N={})", $name, $N);
             let sk_seed = black_box([0x15u8; $N]);
@@ -216,6 +269,27 @@ mod runner {
             unpoison(&sk);
             unpoison(&pk);
 
+            // Must-pass full SHAKE signing with SK.seed, SK.prf, and addrnd
+            // all poisoned: exercises SHAKE PRF_msg, SHAKE FORS signing
+            // (batched and scalar paths), FORS-to-hypertree handoff, all d
+            // SHAKE XMSS/WOTS layers, and parallel::sign.
+            if $full_sign {
+                let sk_sign = black_box(sk);
+                let addrnd_sign = black_box([0x46u8; $N]);
+                poison(&sk_sign[..2 * $N]);
+                poison(&addrnd_sign);
+                let sig = slhdsa::shake::slh::slh_sign_internal::<$N>(
+                    &p,
+                    b"timecop full shake sign",
+                    &sk_sign,
+                    &addrnd_sign,
+                );
+                unpoison(&sig);
+                unpoison(&addrnd_sign);
+                unpoison(&sk_sign);
+                black_box(sig.len());
+            }
+
             #[cfg(feature = "platform-sha2")]
             if p.hp() <= 4 {
                 let mut seeds = [0u8; 3 * $N];
@@ -225,10 +299,36 @@ mod runner {
                 poison(&seeds[..2 * $N]);
                 let mut sk_c = [0u8; 4 * $N];
                 let mut pk_c = [0u8; 2 * $N];
-                let cache = keygen_with_cache::<$N>(HashFamily::Shake, &p, &seeds, &mut sk_c, &mut pk_c);
-                unpoison(&sk_c);
+                let mut cache = keygen_with_cache::<$N>(HashFamily::Shake, &p, &seeds, &mut sk_c, &mut pk_c);
+                // PK.root is mathematically public and compared by matches_key;
+                // all other cached XMSS nodes stay poisoned from SK.seed.
+                unpoison(cache.pk_root());
+                unpoison(&sk_c[2 * $N..]);
                 unpoison(&pk_c);
                 unpoison(&seeds);
+                if $full_sign {
+                    let sk_sign = black_box(sk_c);
+                    let addrnd_sign = black_box([0x47u8; $N]);
+                    poison(&sk_sign[..2 * $N]);
+                    poison(&addrnd_sign);
+                    // 1) Top-tree-only cached sign (layer d-2 empty -> uncached d-2 fallback);
+                    let csig_top = cache.sign_internal(&p, b"timecop cached shake sign", &sk_sign, &addrnd_sign);
+                    // 2) Populate layer d-2 from poisoned SK.seed;
+                    cache.set_layer_d2_capacity(4);
+                    let csig_pop = cache.sign_internal_mut(&p, b"timecop cached shake sign", &sk_sign, &addrnd_sign);
+                    assert!(cache.layer_d2_cached_trees() >= 1);
+                    // 3) Repeat with identical inputs to exercise the warm layer d-2 hit branch.
+                    let csig_hit = cache.sign_internal(&p, b"timecop cached shake sign", &sk_sign, &addrnd_sign);
+                    unpoison(&csig_top);
+                    unpoison(&csig_pop);
+                    unpoison(&csig_hit);
+                    assert_eq!(csig_top, csig_pop);
+                    assert_eq!(csig_pop, csig_hit);
+                    unpoison(&addrnd_sign);
+                    unpoison(&sk_sign);
+                    black_box(csig_hit.len());
+                }
+                unpoison(&sk_c);
                 black_box(cache);
             }
 
@@ -265,16 +365,29 @@ mod runner {
     }
 
     fn log_runtime_features(on_vg: i32) {
+        let feat_hw = cfg!(feature = "hw-sha2");
+        let feat_platform = cfg!(feature = "platform-sha2");
+        let feat_parallel = cfg!(feature = "parallel");
+        let parallel_workers = std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(1);
+
         #[cfg(target_arch = "x86_64")]
         {
             let avx2 = std::arch::is_x86_feature_detected!("avx2");
             let sha = std::arch::is_x86_feature_detected!("sha");
             let avx512f = std::arch::is_x86_feature_detected!("avx512f");
             let avx512bw = std::arch::is_x86_feature_detected!("avx512bw");
+            let x86_avx2 = feat_platform && avx2;
+            let x86_sha_ni = feat_platform && sha;
+            let x86_avx512 = feat_platform && avx512f && avx512bw;
             eprintln!(
                 "timecop: hw-features arch=x86_64 avx2={avx2} sha={sha} avx512f={avx512f} avx512bw={avx512bw}"
             );
-            if on_vg != 0 && (!sha || !avx512f) {
+            eprintln!(
+                "timecop: backend-check arch=x86_64 feat_hw={feat_hw} feat_platform={feat_platform} feat_parallel={feat_parallel} parallel_workers={parallel_workers} x86_avx2={x86_avx2} x86_sha_ni={x86_sha_ni} x86_avx512={x86_avx512}"
+            );
+            if on_vg != 0 && feat_platform && (!sha || !avx512f) {
                 eprintln!(
                     "timecop: note: Valgrind masks unsupported x86_64 CPUID bits (sha={sha}, avx512f={avx512f}); native SIMD/SHA-NI kernels are additionally covered by ci_disasm_gate.py and dudect_ext"
                 );
@@ -285,8 +398,19 @@ mod runner {
             let neon = std::arch::is_aarch64_feature_detected!("neon");
             let sha2 = std::arch::is_aarch64_feature_detected!("sha2");
             let sha3 = std::arch::is_aarch64_feature_detected!("sha3");
+            #[cfg(feature = "hw-sha2")]
+            let arm_sha256_hw = slhdsa::sha256::hw_active();
+            #[cfg(not(feature = "hw-sha2"))]
+            let arm_sha256_hw = false;
+            #[cfg(feature = "hw-sha2")]
+            let arm_sha512_hw = slhdsa::sha512::hw_active();
+            #[cfg(not(feature = "hw-sha2"))]
+            let arm_sha512_hw = false;
             eprintln!("timecop: hw-features arch=aarch64 neon={neon} sha2={sha2} sha3={sha3}");
-            if on_vg != 0 && !sha3 {
+            eprintln!(
+                "timecop: backend-check arch=aarch64 feat_hw={feat_hw} feat_platform={feat_platform} feat_parallel={feat_parallel} parallel_workers={parallel_workers} arm_sha256_hw={arm_sha256_hw} arm_sha512_hw={arm_sha512_hw}"
+            );
+            if on_vg != 0 && feat_hw && !sha3 {
                 eprintln!(
                     "timecop: note: ARMv8.2 SHA-512/SHA-3 hardware dispatch masked under Valgrind; NEON + ARMv8.0 SHA-256 paths remain active and native kernels are covered by ci_disasm_gate.py"
                 );
@@ -301,33 +425,42 @@ mod runner {
         log_runtime_features(on_vg);
 
         match mode.as_str() {
-            "control" => {
-                test_positive_control();
+            "control-branch" => {
+                positive_control_branch();
+                return;
+            }
+            "control-lookup" => {
+                positive_control_lookup();
                 return;
             }
             "declass" => {
                 test_declassification_control();
                 return;
             }
-            "all" | "sha2" | "shake" | "hashes" => {}
+            "all" | "sha2" | "shake" | "hashes" => {
+                // Declassify only mathematically public signature outputs
+                // (R, PK.fors, intermediate XMSS roots); control/declass modes
+                // deliberately skip this hook.
+                slhdsa::ct_declassify::set_hook(unpoison);
+            }
             other => {
-                eprintln!("unknown mode '{other}' (expected: all|sha2|shake|hashes|control|declass)");
+                eprintln!("unknown mode '{other}' (expected: all|sha2|shake|hashes|control-branch|control-lookup|declass)");
                 std::process::exit(2);
             }
         }
 
         if mode == "all" || mode == "sha2" {
-            test_sha2_set!("sha2_128f", sha2_128f, 16, slh_dsa::Sha2_128f);
-            test_sha2_set!("sha2_192f", sha2_192f, 24, slh_dsa::Sha2_192f);
-            test_sha2_set!("sha2_256f", sha2_256f, 32, slh_dsa::Sha2_256f);
-            test_sha2_set!("sha2_128s", sha2_128s, 16, slh_dsa::Sha2_128s);
+            test_sha2_set!("sha2_128f", sha2_128f, 16, slh_dsa::Sha2_128f, true);
+            test_sha2_set!("sha2_192f", sha2_192f, 24, slh_dsa::Sha2_192f, true);
+            test_sha2_set!("sha2_256f", sha2_256f, 32, slh_dsa::Sha2_256f, true);
+            test_sha2_set!("sha2_128s", sha2_128s, 16, slh_dsa::Sha2_128s, false);
         }
 
         if mode == "all" || mode == "shake" {
-            test_shake_set!("shake_128f", shake_128f, 16, slh_dsa::Shake128f);
-            test_shake_set!("shake_192f", shake_192f, 24, slh_dsa::Shake192f);
-            test_shake_set!("shake_256f", shake_256f, 32, slh_dsa::Shake256f);
-            test_shake_set!("shake_128s", shake_128s, 16, slh_dsa::Shake128s);
+            test_shake_set!("shake_128f", shake_128f, 16, slh_dsa::Shake128f, true);
+            test_shake_set!("shake_192f", shake_192f, 24, slh_dsa::Shake192f, true);
+            test_shake_set!("shake_256f", shake_256f, 32, slh_dsa::Shake256f, true);
+            test_shake_set!("shake_128s", shake_128s, 16, slh_dsa::Shake128s, false);
         }
 
         if mode == "all" || mode == "hashes" {

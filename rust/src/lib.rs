@@ -41,6 +41,7 @@ extern crate alloc;
 #[cfg(any(
     test,
     all(feature = "std", not(target_os = "none")),
+    all(feature = "ct-declassify", not(target_os = "none")),
     all(
         feature = "hw-sha2",
         target_arch = "aarch64",
@@ -97,6 +98,26 @@ hazmat_mod! {
 #[cfg(all(feature = "threads", not(target_os = "none")))]
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in module not yet converted to the strict lint set; see rust/Cargo.toml [lints]")]
 pub mod batch_api;
+#[cfg(all(feature = "ct-declassify", not(target_os = "none")))]
+#[doc(hidden)]
+pub mod ct_declassify {
+    use std::sync::OnceLock;
+
+    static HOOK: OnceLock<fn(&[u8])> = OnceLock::new();
+
+    /// Register a callback invoked on mathematically public signature outputs
+    /// (`R`, `PK.fors`, intermediate XMSS roots) during dynamic taint testing.
+    pub fn set_hook(f: fn(&[u8])) {
+        let _ = HOOK.set(f);
+    }
+
+    #[inline]
+    pub(crate) fn public(bytes: &[u8]) {
+        if let Some(f) = HOOK.get() {
+            f(bytes);
+        }
+    }
+}
 #[cfg(all(feature = "threads", not(target_os = "none")))]
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
 pub(crate) mod pool;

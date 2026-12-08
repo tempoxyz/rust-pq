@@ -30,7 +30,7 @@ pub(crate) fn ht_sign_with<F: XmssOps<N>, const N: usize>(
     while j < p.d {
         let adrs = Adrs::new().with_layer(j).with_tree(tree);
         let s = F::xmss_sign(p, &root, sk_seed, leaf, seed, adrs);
-        root = next_message_with::<F, N>(p, j, leaf, &s, &root, seed, adrs);
+        root = next_message_with::<F, N>(p, j, leaf, &s, &root, seed, adrs); #[cfg(all(feature = "ct-declassify", not(target_os = "none")))] crate::ct_declassify::public(&root);
         sig.extend_from_slice(&s);
         leaf = u32::try_from(tree & ((1u64 << p.hp) - 1)).expect("the leaf index is below 2^hp <= 2^9");
         tree >>= p.hp;

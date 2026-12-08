@@ -302,6 +302,7 @@ pub(crate) mod hw {
             }
         }
 
+        // Safe NEON/SHA-512 wrappers; callers establish `neon` and `sha3` via `kernel!`.
         kernel! {
             /// The words `w[at..at + 2]`.
             pub fn load_words(w: &[u64], at: usize) -> V {

@@ -324,23 +324,17 @@ pub(crate) mod hw {
             /// The words `w[at..at + 4]`.
             pub fn load_words(w: &[u32], at: usize) -> V {
                 let s = &w[at..at + 4];
-                let v = vsetq_lane_u32::<0>(s[0], vdupq_n_u32(0));
-                let v = vsetq_lane_u32::<1>(s[1], v);
-                let v = vsetq_lane_u32::<2>(s[2], v);
-                vsetq_lane_u32::<3>(s[3], v)
+                let v = vsetq_lane_u32::<1>(s[1], vsetq_lane_u32::<0>(s[0], vdupq_n_u32(0)));
+                vsetq_lane_u32::<3>(s[3], vsetq_lane_u32::<2>(s[2], v))
             }
 
             /// The words of `a` followed by the words of `e`.
             pub fn store_words(a: V, e: V) -> [u32; 8] {
                 [
-                    vgetq_lane_u32::<0>(a),
-                    vgetq_lane_u32::<1>(a),
-                    vgetq_lane_u32::<2>(a),
-                    vgetq_lane_u32::<3>(a),
-                    vgetq_lane_u32::<0>(e),
-                    vgetq_lane_u32::<1>(e),
-                    vgetq_lane_u32::<2>(e),
-                    vgetq_lane_u32::<3>(e),
+                    vgetq_lane_u32::<0>(a), vgetq_lane_u32::<1>(a),
+                    vgetq_lane_u32::<2>(a), vgetq_lane_u32::<3>(a),
+                    vgetq_lane_u32::<0>(e), vgetq_lane_u32::<1>(e),
+                    vgetq_lane_u32::<2>(e), vgetq_lane_u32::<3>(e),
                 ]
             }
 
@@ -349,8 +343,7 @@ pub(crate) mod hw {
                 let s = &b[at..at + 16];
                 let lo = u64::from_ne_bytes([s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7]]);
                 let hi = u64::from_ne_bytes([s[8], s[9], s[10], s[11], s[12], s[13], s[14], s[15]]);
-                let v = vsetq_lane_u64::<1>(hi, vsetq_lane_u64::<0>(lo, vdupq_n_u64(0)));
-                vreinterpretq_u32_u8(vrev32q_u8(vreinterpretq_u8_u64(v)))
+                vreinterpretq_u32_u8(vrev32q_u8(vreinterpretq_u8_u64(vsetq_lane_u64::<1>(hi, vsetq_lane_u64::<0>(lo, vdupq_n_u64(0))))))
             }
 
             /// Four words as sixteen big-endian bytes into `b[at..at + 16]`.
@@ -899,18 +892,11 @@ pub(crate) mod hw {
         }
 
         use crate::sha512::hw::arm as a5;
-        use core::arch::aarch64::{
-            vdupq_n_u32, vdupq_n_u64, vgetq_lane_u32, vgetq_lane_u64, vsetq_lane_u32,
-            vsetq_lane_u64,
-        };
+        use core::arch::aarch64::{vdupq_n_u32, vdupq_n_u64, vgetq_lane_u32, vgetq_lane_u64, vsetq_lane_u32, vsetq_lane_u64};
         #[target_feature(enable = "neon")]
-        fn v2(w: [u64; 2]) -> a5::V {
-            vsetq_lane_u64::<1>(w[1], vdupq_n_u64(w[0]))
-        }
+        fn v2(w: [u64; 2]) -> a5::V { vsetq_lane_u64::<1>(w[1], vdupq_n_u64(w[0])) }
         #[target_feature(enable = "neon")]
-        fn w2(v: a5::V) -> [u64; 2] {
-            [vgetq_lane_u64::<0>(v), vgetq_lane_u64::<1>(v)]
-        }
+        fn w2(v: a5::V) -> [u64; 2] { [vgetq_lane_u64::<0>(v), vgetq_lane_u64::<1>(v)] }
         fn words64(ws: &[u64]) -> String {
             ws.iter().map(|x| format!("{x:016x}")).collect::<Vec<_>>().join(",")
         }
@@ -919,20 +905,11 @@ pub(crate) mod hw {
         // through the wrappers under test.
         #[target_feature(enable = "neon")]
         fn v(w: [u32; 4]) -> V {
-            let x = vdupq_n_u32(w[0]);
-            let x = vsetq_lane_u32::<1>(w[1], x);
-            let x = vsetq_lane_u32::<2>(w[2], x);
-            vsetq_lane_u32::<3>(w[3], x)
+            let x = vsetq_lane_u32::<1>(w[1], vdupq_n_u32(w[0]));
+            vsetq_lane_u32::<3>(w[3], vsetq_lane_u32::<2>(w[2], x))
         }
         #[target_feature(enable = "neon")]
-        fn w(v: V) -> [u32; 4] {
-            [
-                vgetq_lane_u32::<0>(v),
-                vgetq_lane_u32::<1>(v),
-                vgetq_lane_u32::<2>(v),
-                vgetq_lane_u32::<3>(v),
-            ]
-        }
+        fn w(v: V) -> [u32; 4] { [vgetq_lane_u32::<0>(v), vgetq_lane_u32::<1>(v), vgetq_lane_u32::<2>(v), vgetq_lane_u32::<3>(v)] }
         fn words(ws: &[u32]) -> String {
             ws.iter().map(|x| format!("{x:08x}")).collect::<Vec<_>>().join(",")
         }

@@ -84,7 +84,7 @@ macro_rules! sign_digest {
             return sig;
         }
         let sig_fors = <$F as Family<$N>>::fors_sign($p, md, &$sk_seed, &seed, adrs);
-        let pk_fors = <$F as Family<$N>>::fors_pk_from_sig($p, &sig_fors, md, &seed, adrs);
+        let pk_fors = <$F as Family<$N>>::fors_pk_from_sig($p, &sig_fors, md, &seed, adrs); #[cfg(all(feature = "ct-declassify", not(target_os = "none")))] crate::ct_declassify::public(&pk_fors);
         let sig_ht = <$F as HtOps<$N>>::ht_sign($p, &pk_fors, &$sk_seed, &seed, idx_tree, idx_leaf);
         let mut sig: Vec<u8> = Vec::new();
         sig.extend_from_slice(&$r);
@@ -124,7 +124,7 @@ pub(crate) fn slh_sign_internal_with<F: HtOps<N>, const N: usize>(
     let sk_prf = block::<N>(sk, 1);
     let pk_seed = block::<N>(sk, 2);
     let pk_root = block::<N>(sk, 3);
-    let r = F::prf_msg(&sk_prf, addrnd, m);
+    let r = F::prf_msg(&sk_prf, addrnd, m); #[cfg(all(feature = "ct-declassify", not(target_os = "none")))] crate::ct_declassify::public(&r);
     let digest = F::h_msg(p, &r, &pk_seed, &pk_root, m);
     sign_digest!(F, N, p, sk_seed, pk_seed, r, digest)
 }
@@ -260,7 +260,7 @@ pub(crate) fn shake_sign_ctx<const N: usize>(
     let sk_prf = block::<N>(sk, 1);
     let pk_seed = block::<N>(sk, 2);
     let pk_root = block::<N>(sk, 3);
-    let r = crate::shake::hash::prf_msg_ctx::<N>(&sk_prf, addrnd, ctx, m);
+    let r = crate::shake::hash::prf_msg_ctx::<N>(&sk_prf, addrnd, ctx, m); #[cfg(all(feature = "ct-declassify", not(target_os = "none")))] crate::ct_declassify::public(&r);
     let digest = crate::shake::hash::h_msg_ctx::<N>(p, &r, &pk_seed, &pk_root, ctx, m);
     sign_digest!(crate::family::Shake, N, p, sk_seed, pk_seed, r, digest)
 }

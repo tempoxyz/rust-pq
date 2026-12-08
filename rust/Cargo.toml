@@ -51,6 +51,11 @@ platform-sha2 = ["simd", "cache", "prehash"]
 # Compatibility umbrella preserving the historical bundle (`platform-sha2` + `threads`).
 parallel = ["platform-sha2", "threads"]
 
+# Test-only hook for dynamic taint verification (Timecop) to mark public
+# signature outputs (R, PK.fors, intermediate XMSS roots) as declassified.
+# Compiled out in all default/hw-sha2/platform-sha2/parallel builds.
+ct-declassify = []
+
 
 [target.'cfg(all(target_arch = "x86_64", target_feature = "sse2"))'.dependencies]
 cpufeatures = { version = "0.3", optional = true }

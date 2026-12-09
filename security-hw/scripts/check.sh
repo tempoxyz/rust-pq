@@ -35,7 +35,7 @@ for l in libs:
     print(l["name"], src, ",".join(l.get("roots", [l["name"]])))
 EOP
 }
-libs ../security/lakefile.toml | sed "s|$(cd ../lean && pwd)\( \)|$(cd ../lean-hw && pwd)\1|; /^Spec /s|$(cd ../lean-hw && pwd)|$(cd ../lean && pwd)|" | sort > "$out/libs.expected"
+libs ../security/lakefile.toml | sed "s|$(cd ../lean && pwd)\( \)|$(cd ../lean-hw && pwd)\1|; /^Spec /s|$(cd ../lean-hw && pwd)|$(cd ../lean && pwd)|; /^ProofCommon /s|$(cd ../lean-hw && pwd)|$(cd ../lean && pwd)|" | sort > "$out/libs.expected"
 libs lakefile.toml | grep -v '^Arm ' | sort > "$out/libs.here"
 if diff "$out/libs.expected" "$out/libs.here" > "$out/libs.diff"; then
   echo "same ($(wc -l < "$out/libs.here" | tr -d ' ') libraries, plus Arm from $(libs lakefile.toml | awk '$1=="Arm"{print $2}'))"

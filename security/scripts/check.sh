@@ -221,10 +221,10 @@ grep -o "'MIdeal\.[A-Za-z0-9_.]*'" "$out/axioms.txt" | tr '\n' ' '; echo
 
 echo "== 5. axiom sweep: every declaration of every library, not only the headlines =="
 ../scripts/axiom-sweep.sh security .:Link .:Reduction .:E2E .:Ideal .:MLink .:MReduction .:ME2E .:MIdeal \
-  ../lean:Spec ../lean:Slhdsa || { echo "FAIL: axiom sweep"; fail=1; }
+  ../lean:Spec ../lean:ProofCommon ../lean:Slhdsa || { echo "FAIL: axiom sweep"; fail=1; }
 
 echo "== 6. no kernel bypass or trusted-compiler escape in any source =="
-../scripts/kernel-bypass-ban.sh Link Reduction E2E Ideal MLink MReduction ME2E MIdeal Fixtures.lean audit ../lean/Spec ../lean/Slhdsa \
+../scripts/kernel-bypass-ban.sh Link Reduction E2E Ideal MLink MReduction ME2E MIdeal Fixtures.lean audit ../lean/Spec ../lean/ProofCommon ../lean/ProofCommon.lean ../lean/Slhdsa \
   || fail=1
 
 echo "== 7. headline statements: Fixtures.lean writes each one out and applies its theorem =="

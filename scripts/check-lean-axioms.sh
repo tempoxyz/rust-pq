@@ -181,6 +181,8 @@ case "$ws" in
     if grep -RnwE "sorry|sorryAx|admit|native_decide|bv_decide|ofReduceBool|skipKernelTC" lean/Ct lean/Ct.lean       || grep -RnE "^[[:space:]]*(axiom|opaque) " lean/Ct lean/Ct.lean; then
       echo "FOUND forbidden token in lean/Ct proofs" >&2; exit 1
     fi
+    ./scripts/kernel-bypass-ban.sh lean/ProofCommon lean/ProofCommon.lean
+    ./scripts/axiom-sweep.sh lean .:ProofCommon
 
     verify_headline_axioms lean
 
@@ -215,48 +217,8 @@ case "$ws" in
        || grep -RnE "^[[:space:]]*(axiom|opaque) " lean-hw/Ct lean-hw/Ct.lean lean-hw/CoreArchBridge lean-hw/CoreArchBridge.lean; then
       echo "FOUND forbidden token in lean-hw/Ct or CoreArchBridge proofs" >&2; exit 1
     fi
-    (cd lean-hw && python3 -I - <<'PY'
-import re, subprocess, sys
-from pathlib import Path
-
-allowed = {"propext", "Classical.choice", "Quot.sound"}
-ns_map = {
-    "Helpers.lean": "CoreArchBridge",
-    "ArmSha.lean": "CoreArchBridge.ArmSha",
-    "ArmKeccak.lean": "CoreArchBridge.ArmKeccak",
-    "X86Sha.lean": "CoreArchBridge.X86Sha",
-    "X86Avx512.lean": "CoreArchBridge.X86Avx512",
-}
-theorems = []
-for fname, ns in ns_map.items():
-    txt = (Path("CoreArchBridge") / fname).read_text(encoding="utf-8")
-    for m in re.finditer(r"^(?:@\[[^\]]*\]\s*)?theorem\s+([A-Za-z0-9_'!]+)", txt, re.M):
-        theorems.append(f"{ns}.{m.group(1)}")
-assert theorems, "no CoreArchBridge theorems found"
-code = "import CoreArchBridge\n" + "\n".join(f"#print axioms {t}" for t in theorems) + "\n"
-res = subprocess.run(["lake", "env", "lean", "--stdin"], input=code, text=True, capture_output=True)
-if res.returncode != 0:
-    sys.stderr.write(res.stdout + res.stderr)
-    sys.exit(res.returncode)
-joined = re.sub(r",\n\s+", ", ", res.stdout)
-seen = {}
-for line in joined.splitlines():
-    m = re.match(r"^'([^']+)' depends on axioms: \[(.*)\]$", line.strip())
-    if m:
-        seen[m.group(1)] = {a.strip() for a in m.group(2).split(",") if a.strip()}
-        continue
-    m2 = re.match(r"^'([^']+)' does not depend on any axioms$", line.strip())
-    if m2:
-        seen[m2.group(1)] = set()
-missing = [t for t in theorems if t not in seen]
-if missing:
-    sys.exit(f"CoreArchBridge theorems missing from #print axioms: {missing}")
-bad = {t: sorted(ax - allowed) for t, ax in seen.items() if not ax.issubset(allowed)}
-if bad:
-    sys.exit(f"Non-standard axioms in CoreArchBridge: {bad}")
-print(f"lean-hw: CoreArchBridge axiom audit passed ({len(theorems)}/{len(theorems)} theorems)")
-PY
-)
+    ./scripts/kernel-bypass-ban.sh lean-hw/CoreArchBridge lean-hw/CoreArchBridge.lean
+    ./scripts/axiom-sweep.sh lean-hw .:CoreArchBridge
 
     verify_headline_axioms lean-hw
 

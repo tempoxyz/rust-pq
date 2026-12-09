@@ -4,7 +4,7 @@
   "Quot.sound",
   "propext"
  ],
- "created_utc": "2026-12-09T01:47:15Z",
+ "created_utc": "2026-12-09T14:39:19Z",
  "host": {
   "machine": "x86_64",
   "release": "6.18.56",
@@ -220,10 +220,15 @@
  },
  "ok": true,
  "project": "lean",
- "receipt_sha256": "907bb0f967e6eaf013dd5c9846118683d5d72f5eb35eef7051290cd8d1064d09",
+ "receipt_sha256": "e2e75d82e233de6ea949e7d294e5463fc2f0c4909ef08329d47a4695cc4bb869",
+ "reports_sha256": {
+  "preflight": "f6c70b7d33a218ad2046c1def3172bd8c2f88b6d73d428a2d7a76dc6d11e8297",
+  "replay": "9cf4bd3babfd3ac6518187e411f4b103167be3d99cdd8c28b49cb04e0dfa35b3",
+  "speclock_check": "123a13d1b538a8db53b19e1839557b538452eb3bcecabc7b23c5fd52360699e6"
+ },
  "repository": {
   "branch": "trust/spec-surface",
-  "commit": "aa33388f2582f44512186c696441ce3464e51928",
+  "commit": "980bba1c7157efb1ad4a6bb565d8b57f0d9f7d7b",
   "dirty": false,
   "tracked_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "untracked_dirs": [
@@ -269,7 +274,7 @@
    "checkers": {
     "con-leche": {
      "independent": true,
-     "seconds": 22.0,
+     "seconds": 22.8,
      "status": "accepted"
     },
     "con-pastel": {
@@ -279,27 +284,27 @@
     },
     "con-ron": {
      "independent": true,
-     "seconds": 23.7,
+     "seconds": 26.2,
      "status": "accepted"
     },
     "lean4lean": {
      "independent": true,
-     "seconds": 58.4,
+     "seconds": 60.6,
      "status": "accepted"
     },
     "leanchecker": {
      "independent": false,
-     "seconds": 39.2,
+     "seconds": 39.1,
      "status": "accepted"
     },
     "leanchecker-paranoid": {
      "independent": false,
-     "seconds": 45.3,
+     "seconds": 47.1,
      "status": "accepted"
     },
     "nanoda": {
      "independent": true,
-     "seconds": 7.4,
+     "seconds": 8.2,
      "status": "accepted"
     }
    },
@@ -314,7 +319,8 @@
     "speclock: 367 theorems, 0 drift problem(s), 1 note(s)"
    ],
    "problems": 0,
-   "rc": 0
+   "rc": 0,
+   "relaxations": []
   }
  },
  "rust": {
@@ -322,9 +328,10 @@
  },
  "sandbox": {
   "builds": "on",
-  "tool": "bubblewrap (trust/sandbox.sh): read-only /, writable .lake only, --unshare-all (no network)"
+  "second_tier": "on",
+  "tool": "bubblewrap (trust/sandbox.sh): read-only /, writable .lake only, --unshare-all (no network); second tier (trust/confine.py): seccomp filter and Landlock write ruleset"
  },
- "schema": "receipt/1",
+ "schema": "receipt/2",
  "spec_surface": {
   "golden_lean_githash": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
   "golden_sha256": "118b25967aa067dde6fefd4055037f6079a664abe394026d501599b5aed2a87c",
@@ -332,6 +339,8 @@
   "root_count": 367,
   "surface_sha256": "3e927bb2cee67ee36219f43f71bc1606441b9170fc46321905c853496bc4a3a0"
  },
+ "status": "verified",
+ "taint_reasons": [],
  "toolchain": {
   "binaries_sha256": {
    "con-leche": "a6380d68b4fb364189821dd4692569c11536de0a1e3aaefea06028c0d67bb193",
@@ -364,12 +373,14 @@
   "Trust/Main.lean": "116b7a8f2a215493f65b941484b3a781451310673a37ef4d96eb124cbcafd646",
   "Trust/SatGoal.lean": "daa0542a08bdfeae4c5241046c70714698a44fb39f3746978d6f03eb13cde57d",
   "Trust/Sha256.lean": "12053e887be04d75a1759e9256c5cbc585291bcf8fbfdd293f152241666b2069",
-  "ci.sh": "ce1d7b55e89d7ad850cd4cdd60572bad897ab95468a4f1fae6d68aa872303c98",
-  "preflight.py": "daa2ccf84998710f8663ac50a4a0eb0a7dfc640a8437a447e04451706fa326f4",
-  "receipt.py": "73494faac7a2ca17fc1c01bf7e6209ec74cd4709dd6df3253d02913007906647",
-  "replay.py": "4aab94240c35bdada70f155bdc02d7ad97bb085678db2319050aa9c474b40fcb",
-  "sandbox.sh": "76d75fed8a23e937771c15e2984de2b412ebc4f340517f1458cfa42cada37b5e",
-  "speclock.py": "fc73def0d320ccd79954382c80f988f64a8e4d86810ebce047166048a71041e3"
+  "ci.sh": "5c828dec2cd9710a9e863a3c63bd3935eaf16892e9db3d82072f4edcec36b064",
+  "confine.py": "73fc8f8534927419258616414db93d8d7322d1b67f34ccdfd197c76e16021de2",
+  "preflight.py": "3d3fd394088ec1d9019b5510438630d7a2c5baff479495549ce68531fea32780",
+  "receipt.py": "af0a3a7156ccb7de2da2c0c31afff01ae65962597d2280a633e227de07711324",
+  "replay.py": "a2b953d04c84da770a8313fd4ddf35f1b332c513bf589417b4fb501aa11b68d9",
+  "sandbox.sh": "78d7f26503c02cc1fa3e8e34f22a22e05d4db2e51f916d1da442734320fe6b44",
+  "speclock.py": "123f152b50c51a76c851d5acee1b96b5c97482800d28eb04bae2f5d51846ca43",
+  "taint.py": "34a75c5b60197c1916c7d180cd3b695b1da6372d8532c54a2055551d8f1e6e18"
  },
  "trusted": [
   "At least one replay checker that accepted is correct (the run needs no rejection and two or more independent acceptances), and leanexport writes the environment the build produced.",

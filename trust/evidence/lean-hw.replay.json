@@ -9,7 +9,7 @@
    "independent": true,
    "output_tail": "con-leche: accepted 16049 declarations (--verified)\ncon-leche: 1 inductive blocks modelled in-process: Lean.Syntax (30 generated records, checked by the fold as declarations and not counted as records of the file)\n",
    "rc": 0,
-   "seconds": 27.4,
+   "seconds": 26.7,
    "status": "accepted"
   },
   "con-pastel": {
@@ -21,35 +21,35 @@
    "independent": true,
    "output_tail": "con-ron: accepted 16049 declarations (--verified)\ncon-ron: 1 inductive blocks modelled in-process: Lean.Syntax (30 generated records, checked by the fold as declarations and not counted as records of the file)\n",
    "rc": 0,
-   "seconds": 30.5,
+   "seconds": 30.4,
    "status": "accepted"
   },
   "lean4lean": {
    "independent": true,
    "output_tail": "checked 16050 declarations\n",
    "rc": 0,
-   "seconds": 71.1,
+   "seconds": 73.7,
    "status": "accepted"
   },
   "leanchecker": {
    "independent": false,
    "output_tail": "",
    "rc": 0,
-   "seconds": 50.2,
+   "seconds": 49.5,
    "status": "accepted"
   },
   "leanchecker-paranoid": {
    "independent": false,
    "output_tail": "",
    "rc": 0,
-   "seconds": 56.0,
+   "seconds": 56.7,
    "status": "accepted"
   },
   "nanoda": {
    "independent": true,
    "output_tail": "",
    "rc": 0,
-   "seconds": 12.6,
+   "seconds": 11.8,
    "status": "accepted"
   }
  },
@@ -58,7 +58,7 @@
   "bytes": 212962779,
   "lines": 4017121,
   "rc": 0,
-  "seconds": 13.8,
+  "seconds": 13.7,
   "sha256": "c1b70669eeb30fef3433c7e335d6fa5d5825b9478959a8b5992b68fc78ea7c67",
   "stderr": ""
  },
@@ -67,6 +67,7 @@
  "independent_accepts": 4,
  "nonstandard_axioms": [],
  "ok": true,
+ "relaxations": [],
  "roots": 382,
  "schema": "kernel-replay/1"
 }

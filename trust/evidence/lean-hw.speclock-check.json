@@ -2,6 +2,7 @@
  "rc": 0,
  "problems": 0,
  "golden_sha256": "382d3fac3f867191bf0b80aab89007239aeca533a759628a3d5fb74f45572d75",
+ "relaxations": [],
  "messages": [
   "note: 96 theorem(s) assume success with a reviewed reason (shape_allow)",
   "speclock: 382 theorems, 0 drift problem(s), 1 note(s)"

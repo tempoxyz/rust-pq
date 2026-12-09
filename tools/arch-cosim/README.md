@@ -59,6 +59,13 @@ axioms, checked in CI):
   `mm_sha256msg1_epu32 = vsha256su0q_u32`, and 2 × `mm_sha256rnds2_epu32`
   matches `vsha256hq_u32` / `vsha256h2q_u32`.
 
+## Proofs Against the Official Arm Sail Model (`sail/`)
+
+`sail/` proves 18 of the 46 `Raw.AArch64` intrinsics (SHA-256, SHA-512, SHA-3 and the
+NEON logical/add instructions) equal to the Lean translation of the official Arm Sail
+Armv9.4-A model. Run `./scripts/check-arm-sail.sh`; see `sail/README.md` for the
+per-instruction status and trust base.
+
 ## Formal ISA Model Grounding Boundary
 
 - **AArch64 (`google-deepmind/code-verification`, `arm64-semantics`)**:

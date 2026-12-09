@@ -26,6 +26,11 @@ path = "../.tools/aeneas/backends/lean"
 name = "Spec"
 srcDir = "../lean"
 
+# Shared Aeneas-dependent proof helpers compiled in place from ../lean.
+[[lean_lib]]
+name = "ProofCommon"
+srcDir = "../lean"
+
 # The instruction model of the hardware backend, compiled in place from ../lean-hw.
 [[lean_lib]]
 name = "Arm"

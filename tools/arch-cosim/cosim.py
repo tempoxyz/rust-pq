@@ -236,12 +236,12 @@ def gen_x86_vectors(rng: SplitMix64, per_op: int) -> list[str]:
             vecs.append(f"_mm512_permutex2var_epi32 {a} {rng.hex_bytes(64)} {b}")
     for _ in range(per_op):
         vecs.append(f"_mm512_permutex2var_epi32 {rng.hex_bytes(64)} {rng.hex_bytes(64)} {rng.hex_bytes(64)}")
-    for imm in range(34):
+    for imm in list(range(34)) + [65, 128, 255]:
         for _ in range(4):
             vecs.append(f"_mm512_slli_epi32 {imm} {rng.hex_bytes(64)}")
             vecs.append(f"_mm512_srli_epi32 {imm} {rng.hex_bytes(64)}")
             vecs.append(f"_mm512_ror_epi32 {imm} {rng.hex_bytes(64)}")
-    for imm in range(65):
+    for imm in list(range(65)) + [65, 128, 255]:
         for _ in range(3):
             vecs.append(f"_mm512_srli_epi64 {imm} {rng.hex_bytes(64)}")
             vecs.append(f"_mm512_ror_epi64 {imm} {rng.hex_bytes(64)}")
@@ -344,7 +344,13 @@ def main() -> None:
     ap.add_argument("--arm-runner", default="")
     args = ap.parse_args()
 
+    if args.arch in ("x86", "both") and not (args.x86_debug or args.x86_release):
+        ap.error("--arch x86/both requires at least one of --x86-debug or --x86-release")
+    if args.arch in ("arm", "both") and not (args.arm_debug or args.arm_release):
+        ap.error("--arch arm/both requires at least one of --arm-debug or --arm-release")
+
     rng = SplitMix64(args.seed)
+    comparisons = 0
 
     if args.arch in ("x86", "both"):
         vecs = gen_x86_vectors(rng, args.per_op)
@@ -354,9 +360,11 @@ def main() -> None:
         if args.x86_debug:
             hw_dbg = run_oracle(x86_runner + [args.x86_debug], payload)
             compare("x86-64 (-O0 debug)", vecs, lean_out, hw_dbg)
+            comparisons += 1
         if args.x86_release:
             hw_rel = run_oracle(x86_runner + [args.x86_release], payload)
             compare("x86-64 (-O3 release)", vecs, lean_out, hw_rel)
+            comparisons += 1
 
     if args.arch in ("arm", "both"):
         vecs = gen_arm_vectors(rng, args.per_op)
@@ -366,9 +374,14 @@ def main() -> None:
         if args.arm_debug:
             hw_dbg = run_oracle(arm_runner + [args.arm_debug], payload)
             compare("AArch64 (-O0 debug)", vecs, lean_out, hw_dbg)
+            comparisons += 1
         if args.arm_release:
             hw_rel = run_oracle(arm_runner + [args.arm_release], payload)
             compare("AArch64 (-O3 release)", vecs, lean_out, hw_rel)
+            comparisons += 1
+
+    if comparisons == 0:
+        raise RuntimeError("No differential comparisons were executed")
 
 
 if __name__ == "__main__":

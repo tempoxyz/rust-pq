@@ -8,7 +8,7 @@ open Spec.SHA256
 
 abbrev Reg := core.core_arch.x86.__m256i
 
-export Spec.Sha256LaneGeneric (laneState laneState_make Ring Trace setSame setOther)
+export ProofCommon.Sha256LaneGeneric (laneState laneState_make Ring Trace setSame setOther)
 
 private theorem constants : ∀ i : Fin 64,
     (Avx2Rust.sha256.K.val[i.val]!).bv = Spec.SHA256.K[i.val]! := by
@@ -23,7 +23,7 @@ theorem step_spec (t : Usize) (state : Array Reg 8#usize) (w : Array Reg 16#usiz
     Avx2Rust.sha256.x86.avx2.compression_step t state w ⦃ s r =>
       Trace s W initial (t.val+1) ∧ Ring r W (t.val+1) ⦄ := by
   unfold Avx2Rust.sha256.x86.avx2.compression_step
-  simp (disch := first | decide | exact ht) only [Spec.Sha256LaneGeneric.readSlotOk, bind_ok]
+  simp (disch := first | decide | exact ht) only [ProofCommon.Sha256LaneGeneric.readSlotOk, bind_ok]
   step as ⟨kword, hkword⟩
   step as ⟨slot, hslot⟩
   apply WP.spec_bind (Pₘ := fun r => Ring r W (t.val+1) ∧ ∀ j, r.val[t.val%16]! j = (W j)[t.val]!)
@@ -32,44 +32,44 @@ theorem step_spec (t : Usize) (state : Array Reg 8#usize) (w : Array Reg 16#usiz
       have ht16 : 16 ≤ t.val := by scalar_tac
       simp only [_mm256_srli_epi32, _mm256_slli_epi32, _mm256_or_si256, _mm256_xor_si256, _mm256_add_epi32, bind_ok]
       step*
-      have hx := Spec.Sha256LaneGeneric.Ring.read hr (v := x) (k := t.val - 15)
+      have hx := ProofCommon.Sha256LaneGeneric.Ring.read hr (v := x) (k := t.val - 15)
         (by rw [getElem!_pos w.val i2.val (by scalar_tac)]; exact x_post) (by omega) (by omega) (by omega)
-      have hy := Spec.Sha256LaneGeneric.Ring.read hr (v := y) (k := t.val - 2)
+      have hy := ProofCommon.Sha256LaneGeneric.Ring.read hr (v := y) (k := t.val - 2)
         (by rw [getElem!_pos w.val i4.val (by scalar_tac)]; exact y_post) (by omega) (by omega) (by omega)
-      have h16 := Spec.Sha256LaneGeneric.Ring.read hr (v := mi17) (k := t.val - 16)
+      have h16 := ProofCommon.Sha256LaneGeneric.Ring.read hr (v := mi17) (k := t.val - 16)
         (by rw [getElem!_pos w.val slot.val (by scalar_tac)]; exact mi17_post) (by omega) (by omega) (by omega)
-      have h7 := Spec.Sha256LaneGeneric.Ring.read hr (v := mi18) (k := t.val - 7)
+      have h7 := ProofCommon.Sha256LaneGeneric.Ring.read hr (v := mi18) (k := t.val - 7)
         (by rw [getElem!_pos w.val i6.val (by scalar_tac)]; exact mi18_post) (by omega) (by omega) (by omega)
-      refine Spec.Sha256LaneGeneric.Ring.step_ge16 hr ht16 hslot r_post (fun j => ?_)
+      refine ProofCommon.Sha256LaneGeneric.Ring.step_ge16 hr ht16 hslot r_post (fun j => ?_)
       rw [rec _ ht16 ht]
       simp only [hx, hy, h16, h7]
-      exact Spec.Sha256LaneGeneric.schedule_add_rearrange (ssig0 (W j)[t.val - 15]!) (ssig1 (W j)[t.val - 2]!) _ _
+      exact ProofCommon.Sha256LaneGeneric.schedule_add_rearrange (ssig0 (W j)[t.val - 15]!) (ssig1 (W j)[t.val - 2]!) _ _
     · rename_i hi
       have ht16 : t.val < 16 := by scalar_tac
       simp only [step_simps]
-      exact Spec.Sha256LaneGeneric.Ring.step_lt16 hr ht16
+      exact ProofCommon.Sha256LaneGeneric.Ring.step_lt16 hr ht16
   · rintro r ⟨hnext, hget⟩
     have hslot_lt : slot.val < (16#usize).val := by change slot.val < 16; omega
     simp only [_mm256_srli_epi32, _mm256_slli_epi32, _mm256_or_si256, _mm256_xor_si256,
       _mm256_and_si256, _mm256_andnot_si256, _mm256_set1_epi32, _mm256_add_epi32, lift, bind_ok]
-    simp (disch := first | decide | exact hslot_lt) only [Spec.Sha256LaneGeneric.readSlotOk, bind_ok, step_simps]
-    refine ⟨Spec.Sha256LaneGeneric.Trace.step hs (fun j => ?_), hnext⟩
+    simp (disch := first | decide | exact hslot_lt) only [ProofCommon.Sha256LaneGeneric.readSlotOk, bind_ok, step_simps]
+    refine ⟨ProofCommon.Sha256LaneGeneric.Trace.step hs (fun j => ?_), hnext⟩
     have hk := constants ⟨t.val, ht⟩
     have hw := hget j
-    rw [Spec.Sha256LaneGeneric.laneState_make]
+    rw [ProofCommon.Sha256LaneGeneric.laneState_make]
     have kc : I32.bv (UScalar.hcast .I32 kword) = K[t.val]! := by
       change kword.bv = _
       change (Avx2Rust.sha256.K.val[t.val]!).bv = _ at hk
       rw [getElem!_pos _ _ (by scalar_tac)] at hk
       rw [hkword]
       exact hk
-    simp only [Spec.Sha256LaneGeneric.laneState, round,
+    simp only [ProofCommon.Sha256LaneGeneric.laneState, round,
       show (0#usize).val = 0 by rfl, show (1#usize).val = 1 by rfl,
       show (2#usize).val = 2 by rfl, show (3#usize).val = 3 by rfl,
       show (4#usize).val = 4 by rfl, show (5#usize).val = 5 by rfl,
       show (6#usize).val = 6 by rfl, show (7#usize).val = 7 by rfl,
-      Spec.Sha256LaneGeneric.majority_xor_and, hslot, hw, kc,
-      Spec.Sha256LaneGeneric.t1_add_rearrange]
+      ProofCommon.Sha256LaneGeneric.majority_xor_and, hslot, hw, kc,
+      ProofCommon.Sha256LaneGeneric.t1_add_rearrange]
     rfl
 
 #print axioms step_spec
@@ -96,9 +96,9 @@ theorem compress_spec (iv : Array Reg 8#usize) (w : Array Reg 16#usize)
         step*
       · have he : i.val = 64 := by scalar_tac
         simpa [step_simps, he] using hs
-    · exact ⟨by change 0 ≤ 64; decide, hr, Spec.Sha256LaneGeneric.Trace.init iv W⟩
+    · exact ⟨by change 0 ≤ 64; decide, hr, ProofCommon.Sha256LaneGeneric.Trace.init iv W⟩
   · intro s hs
-    simp (disch := decide) only [Spec.Sha256LaneGeneric.readSlotOk, _mm256_add_epi32, bind_ok, step_simps]
+    simp (disch := decide) only [ProofCommon.Sha256LaneGeneric.readSlotOk, _mm256_add_epi32, bind_ok, step_simps]
     intro j
     rw [laneState_make, ← hs j]
     rfl

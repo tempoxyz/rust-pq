@@ -716,4 +716,184 @@ theorem s8table_mm256_i32gather_epi32_eq (scale : I32) (p : GatherRust.ReadPtr I
   rw [getLane_packLanes _ j.val j.isLt (by omega), haddr j, getLane_u32x8]
   simp only [readLe32, DigestRust.core.core_arch.x86.little, u8Bytes_getElem!]
 
+/-! ## 6. Additional x86-64 Models (`_mm256_set_epi32`, SHA-NI `_mm_alignr_epi8`, `_mm256_shuffle_epi8`) -/
+
+theorem avx2_mm256_set_epi32_eq (a7 a6 a5 a4 a3 a2 a1 a0 : I32) :
+    ∃ r, _root_.core.core_arch.x86.avx._mm256_set_epi32 a7 a6 a5 a4 a3 a2 a1 a0 = .ok r ∧
+      u32x8ToBV r = mm256_set_epi32 a7.bv a6.bv a5.bv a4.bv a3.bv a2.bv a1.bv a0.bv := by
+  refine ⟨_, rfl, ?_⟩
+  apply bv_eq_of_getLane (w := 32) (count := 8) rfl (by decide)
+  intro i
+  rw [getLane_u32x8, mm256_set_epi32, getLane_ofU32x8]
+
+theorem shani_mm_alignr_epi8_eq (imm : I32) (hi lo : slhdsa.Intel.Xmm) :
+    ∃ r, _root_.core.core_arch.x86.ssse3._mm_alignr_epi8 imm hi lo = .ok r ∧
+      intelRegToBV r = mm_alignr_epi8 imm.bv.toNat (intelRegToBV hi) (intelRegToBV lo) := by
+  refine ⟨_, rfl, ?_⟩
+  set n := imm.bv.toNat % 256
+  let word : Nat → BitVec 32 := fun i =>
+    if i < 4 then slhdsa.Intel.get lo i else if i < 8 then slhdsa.Intel.get hi (i - 4) else 0
+  have hword_lane : ∀ wIdx, wIdx < 8 →
+      word wIdx = getLane (intelRegToBV hi ++ intelRegToBV lo) 32 wIdx := by
+    intro wIdx hw8
+    have : wIdx = 0 ∨ wIdx = 1 ∨ wIdx = 2 ∨ wIdx = 3 ∨
+           wIdx = 4 ∨ wIdx = 5 ∨ wIdx = 6 ∨ wIdx = 7 := by omega
+    rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    · rw [getLane_append_lo _ _ 0 (by decide)]; simp [word, slhdsa.Intel.get, intelRegToBV]
+    · rw [getLane_append_lo _ _ 1 (by decide)]; simp [word, slhdsa.Intel.get, intelRegToBV]
+    · rw [getLane_append_lo _ _ 2 (by decide)]; simp [word, slhdsa.Intel.get, intelRegToBV]
+    · rw [getLane_append_lo _ _ 3 (by decide)]; simp [word, slhdsa.Intel.get, intelRegToBV]
+    · rw [getLane_append_hi _ _ 4 4 (by decide) (by decide)]; simp [word, slhdsa.Intel.get, intelRegToBV]
+    · rw [getLane_append_hi _ _ 5 4 (by decide) (by decide)]; simp [word, slhdsa.Intel.get, intelRegToBV]
+    · rw [getLane_append_hi _ _ 6 4 (by decide) (by decide)]; simp [word, slhdsa.Intel.get, intelRegToBV]
+    · rw [getLane_append_hi _ _ 7 4 (by decide) (by decide)]; simp [word, slhdsa.Intel.get, intelRegToBV]
+  have hword_bit : ∀ (wIdx b : Nat), b < 32 →
+      (word wIdx).getLsbD b =
+        (if wIdx < 8 then (intelRegToBV hi ++ intelRegToBV lo).getLsbD (32 * wIdx + b) else false) := by
+    intro wIdx b hb
+    by_cases hw8 : wIdx < 8
+    · simp only [hw8, ↓reduceIte]
+      rw [hword_lane wIdx hw8]
+      simp [getLane, hb, Nat.mul_comm]
+    · simp only [hw8, ↓reduceIte]
+      simp [word, show ¬ (wIdx < 4) by omega, hw8]
+  apply bv_eq_of_getLane (w := 32) (count := 4) rfl (by decide)
+  intro ⟨k, hk⟩
+  have hlaneL : getLane (intelRegToBV ⟨(word (0 + n / 4) >>> (8 * (n % 4))) ||| (word (0 + n / 4 + 1) <<< (32 - 8 * (n % 4))),
+      (word (1 + n / 4) >>> (8 * (n % 4))) ||| (word (1 + n / 4 + 1) <<< (32 - 8 * (n % 4))),
+      (word (2 + n / 4) >>> (8 * (n % 4))) ||| (word (2 + n / 4 + 1) <<< (32 - 8 * (n % 4))),
+      (word (3 + n / 4) >>> (8 * (n % 4))) ||| (word (3 + n / 4 + 1) <<< (32 - 8 * (n % 4)))⟩) 32 k =
+      (word (k + n / 4) >>> (8 * (n % 4))) ||| (word (k + n / 4 + 1) <<< (32 - 8 * (n % 4))) := by
+    have : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 := by omega
+    rcases this with rfl | rfl | rfl | rfl <;> simp [intelRegToBV]
+  change getLane (intelRegToBV _) 32 k = _
+  rw [hlaneL]
+  apply BitVec.eq_of_getLsbD_eq; intro j hj
+  simp only [BitVec.getLsbD_or, BitVec.getLsbD_ushiftRight, BitVec.getLsbD_shiftLeft,
+             mm_alignr_epi8, getLane, BitVec.getLsbD_extractLsb']
+  change ((word (k + n / 4)).getLsbD (8 * (n % 4) + j) ||
+    (decide (j < 32) && !decide (j < 32 - 8 * (n % 4)) &&
+      (word (k + n / 4 + 1)).getLsbD (j - (32 - 8 * (n % 4))))) =
+    (decide (j < 32) && (if n ≥ 32 then 0#128 else ((intelRegToBV hi ++ intelRegToBV lo) >>> (n * 8)).extractLsb' 0 128).getLsbD (k * 32 + j))
+  by_cases hn32 : n ≥ 32
+  · simp only [hn32, ↓reduceIte, BitVec.getLsbD_zero, Bool.and_false]
+    have hw1 : ¬ (k + n / 4 < 8) := by omega
+    have hw2 : ¬ (k + n / 4 + 1 < 8) := by omega
+    have h1 : (word (k + n / 4)).getLsbD (8 * (n % 4) + j) = false := by
+      simp [word, show ¬ (k + n / 4 < 4) by omega, hw1]
+    have h2 : (word (k + n / 4 + 1)).getLsbD (j - (32 - 8 * (n % 4))) = false := by
+      simp [word, show ¬ (k + n / 4 + 1 < 4) by omega, hw2]
+    simp [h1, h2]
+  · simp only [hn32, ↓reduceIte, BitVec.getLsbD_extractLsb', BitVec.getLsbD_ushiftRight]
+    have hklt : k * 32 + j < 128 := by omega
+    simp only [hj, hklt, decide_true, Bool.true_and]
+    by_cases hsplit : j < 32 - 8 * (n % 4)
+    · have hsum : 8 * (n % 4) + j < 32 := by omega
+      have hpos : 32 * (k + n / 4) + (8 * (n % 4) + j) = n * 8 + (k * 32 + j) := by omega
+      simp only [hsplit, decide_true, Bool.not_true, Bool.false_and, Bool.or_false]
+      rw [hword_bit (k + n / 4) (8 * (n % 4) + j) hsum, hpos]
+      by_cases hw8 : k + n / 4 < 8
+      · simp [hw8]
+      · have hge256 : 256 ≤ n * 8 + (k * 32 + j) := by omega
+        simp [hw8, BitVec.getLsbD_of_ge _ _ hge256]
+    · have hge32 : 32 ≤ 8 * (n % 4) + j := by omega
+      have hsub : j - (32 - 8 * (n % 4)) < 32 := by omega
+      have hpos : 32 * (k + n / 4 + 1) + (j - (32 - 8 * (n % 4))) = n * 8 + (k * 32 + j) := by omega
+      simp only [hsplit, decide_false, Bool.not_false, Bool.true_and,
+                 BitVec.getLsbD_of_ge _ _ hge32, Bool.false_or]
+      rw [hword_bit (k + n / 4 + 1) (j - (32 - 8 * (n % 4))) hsub, hpos]
+      by_cases hw8 : k + n / 4 + 1 < 8
+      · simp [hw8]
+      · have hge256 : 256 ≤ n * 8 + (k * 32 + j) := by omega
+        simp [hw8, BitVec.getLsbD_of_ge _ _ hge256]
+
+private theorem getLane8_u32x8 (x : Fin 8 → BitVec 32) (i : Nat) (hi : i < 32) :
+    getLane (u32x8ToBV x) 8 i = S8tableRust.core.core_arch.x86.byteAt x i := by
+  have hdiv : i / 4 < 8 := by omega
+  have hmod : i % 4 < 4 := Nat.mod_lt i (by decide)
+  apply BitVec.eq_of_getLsbD_eq; intro b hb
+  have hbit : 8 * (i % 4) + b < 32 := by omega
+  have hpos : i * 8 + b = (i / 4) * 32 + (8 * (i % 4) + b) := by omega
+  have hlane := congrArg (fun v => v.getLsbD (8 * (i % 4) + b)) (getLane_u32x8 x ⟨i / 4, hdiv⟩)
+  simp only [getLane, BitVec.getLsbD_extractLsb', hbit, decide_true, Bool.true_and] at hlane
+  simp only [getLane, S8tableRust.core.core_arch.x86.byteAt, BitVec.getLsbD_extractLsb',
+             hb, decide_true, Bool.true_and, Nat.mod_eq_of_lt hdiv]
+  rw [hpos, hlane]
+
+private theorem getLane8_pack4 (b3 b2 b1 b0 : BitVec 8) (r : Nat) (hr : r < 4) :
+    (b3 ++ b2 ++ b1 ++ b0).extractLsb' (8 * r) 8 = [b0, b1, b2, b3][r]! := by
+  have : r = 0 ∨ r = 1 ∨ r = 2 ∨ r = 3 := by omega
+  rcases this with rfl | rfl | rfl | rfl
+  · change getLane (b3 ++ b2 ++ b1 ++ b0) 8 0 = _
+    rw [getLane_append_lo _ _ 0 (by decide), getLane_self]; rfl
+  · change getLane (b3 ++ b2 ++ b1 ++ b0) 8 1 = _
+    rw [getLane_append_hi _ _ 1 1 (by decide) (by decide), getLane_append_lo _ _ 0 (by decide), getLane_self]; rfl
+  · change getLane (b3 ++ b2 ++ b1 ++ b0) 8 2 = _
+    rw [getLane_append_hi _ _ 2 1 (by decide) (by decide), getLane_append_hi _ _ 1 1 (by decide) (by decide),
+        getLane_append_lo _ _ 0 (by decide), getLane_self]; rfl
+  · change getLane (b3 ++ b2 ++ b1 ++ b0) 8 3 = _
+    rw [getLane_append_hi _ _ 3 1 (by decide) (by decide), getLane_append_hi _ _ 2 1 (by decide) (by decide),
+        getLane_append_hi _ _ 1 1 (by decide) (by decide), getLane_self]; rfl
+
+theorem s8table_mm256_shuffle_epi8_eq (a ctrl : Fin 8 → BitVec 32) :
+    ∃ r, S8tableRust.core.core_arch.x86.avx2._mm256_shuffle_epi8 a ctrl = .ok r ∧
+      u32x8ToBV r = mm256_shuffle_epi8 (u32x8ToBV a) (u32x8ToBV ctrl) := by
+  refine ⟨_, rfl, ?_⟩
+  apply bv_eq_of_getLane (w := 8) (count := 32) rfl (by decide)
+  intro ⟨i, hi⟩
+  have hq : i / 4 < 8 := by omega
+  have hr : i % 4 < 4 := Nat.mod_lt i (by decide)
+  rw [getLane8_u32x8 _ i hi]
+  unfold S8tableRust.core.core_arch.x86.byteAt
+  simp only [Nat.mod_eq_of_lt hq]
+  have hbyte :
+      ∀ (f : Nat → BitVec 8),
+        (f (4 * (i / 4) + 3) ++ f (4 * (i / 4) + 2) ++ f (4 * (i / 4) + 1) ++ f (4 * (i / 4))).extractLsb'
+          (8 * (i % 4)) 8 = f i := by
+    intro f
+    rw [getLane8_pack4 _ _ _ _ (i % 4) hr]
+    have hcases : i % 4 = 0 ∨ i % 4 = 1 ∨ i % 4 = 2 ∨ i % 4 = 3 := by omega
+    rcases hcases with h0 | h1 | h2 | h3
+    · rw [h0]; change f (4 * (i / 4)) = f i; congr 1; omega
+    · rw [h1]; change f (4 * (i / 4) + 1) = f i; congr 1; omega
+    · rw [h2]; change f (4 * (i / 4) + 2) = f i; congr 1; omega
+    · rw [h3]; change f (4 * (i / 4) + 3) = f i; congr 1; omega
+  let byte : Nat → BitVec 8 := fun k =>
+    let sel := S8tableRust.core.core_arch.x86.byteAt ctrl k
+    if sel.getLsbD 7 then 0#8
+    else S8tableRust.core.core_arch.x86.byteAt a (16 * (k / 16) + sel.toNat % 16)
+  change (byte (4 * (i / 4) + 3) ++ byte (4 * (i / 4) + 2) ++ byte (4 * (i / 4) + 1) ++ byte (4 * (i / 4))).extractLsb'
+      (8 * (i % 4)) 8 = _
+  rw [hbyte byte]
+  dsimp only [byte]
+  unfold mm256_shuffle_epi8
+  by_cases h16 : i < 16
+  · rw [getLane_append_lo _ _ i (by omega), pshufb128, getLane_packLanes _ i h16 (by omega)]
+    have hgl : ∀ (v : BitVec 256) (k : Nat), k < 16 → getLane (getLane v 128 0) 8 k = getLane v 8 k := by
+      intro v k hk; apply BitVec.eq_of_getLsbD_eq; intro b hb
+      simp [getLane, hb, show k * 8 + b < 128 by omega]
+    dsimp only
+    rw [hgl _ i h16, getLane8_u32x8 ctrl i hi]
+    split
+    · rfl
+    · next hsel =>
+      have hm : (S8tableRust.core.core_arch.x86.byteAt ctrl i).toNat % 16 < 16 := Nat.mod_lt _ (by decide)
+      rw [hgl _ _ hm, getLane8_u32x8 a _ (by omega)]
+      have hdiv0 : i / 16 = 0 := Nat.div_eq_of_lt h16
+      simp [hdiv0]
+  · rw [getLane_append_hi _ _ i 16 (by decide) (by omega), pshufb128,
+        getLane_packLanes _ (i - 16) (by omega) (by omega)]
+    have hgl : ∀ (v : BitVec 256) (k : Nat), k < 16 → getLane (getLane v 128 1) 8 k = getLane v 8 (16 + k) := by
+      intro v k hk; apply BitVec.eq_of_getLsbD_eq; intro b hb
+      simp [getLane, hb, show k * 8 + b < 128 by omega, show 128 + (k * 8 + b) = (16 + k) * 8 + b by omega]
+    dsimp only
+    rw [hgl _ (i - 16) (by omega), show 16 + (i - 16) = i by omega, getLane8_u32x8 ctrl i hi]
+    split
+    · rfl
+    · next hsel =>
+      have hm : (S8tableRust.core.core_arch.x86.byteAt ctrl i).toNat % 16 < 16 := Nat.mod_lt _ (by decide)
+      rw [hgl _ _ hm, getLane8_u32x8 a _ (by omega)]
+      have hdiv1 : i / 16 = 1 := by omega
+      simp [hdiv1]
+
 end CoreArchBridge.X86Sha

@@ -1,8 +1,8 @@
 import Kmixed.Writes
-import Spec.KeccakLaneGeneric
+import ProofCommon.KeccakLaneGeneric
 open Aeneas Aeneas.Std Result
 open Spec.Keccak
-open Spec.KeccakLaneGeneric
+open ProofCommon.KeccakLaneGeneric
 namespace slhdsa.Kmixed
 
 def project (v : V) (j : Fin 3) : Lane :=

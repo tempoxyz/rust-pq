@@ -54,8 +54,8 @@ fi
 (cd lean && lake build Slhdsa Spec spectest Spec.AppleKeccakWitness Spec.ApplePublicRejectWitness Spec.ApplePublicKeygenWitness)
 
 # No sorry, axiom, native_decide or bv_decide anywhere in the Lean sources.
-if grep -rnwE "sorry|admit|native_decide|bv_decide" lean/Slhdsa lean/Spec lean/Spec.lean lean/Slhdsa.lean \
-   || grep -rnE "^[[:space:]]*(axiom|opaque) " lean/Slhdsa lean/Spec; then
+if grep -rnwE "sorry|admit|native_decide|bv_decide" lean/Slhdsa lean/Spec lean/ProofCommon lean/Spec.lean lean/ProofCommon.lean lean/Slhdsa.lean \
+   || grep -rnE "^[[:space:]]*(axiom|opaque) " lean/Slhdsa lean/Spec lean/ProofCommon; then
   echo "FOUND sorry/axiom/native_decide/bv_decide in the proofs"; exit 1
 fi
 

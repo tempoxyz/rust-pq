@@ -3,6 +3,7 @@ public import Aeneas.Std.CoreArch.Raw.Simd
 public import Aeneas.Std.CoreArch.Raw.AArch64
 public import Aeneas.Std.CoreArch.Raw.X86
 public import Aeneas.Std.CoreArch.Raw.Memory
+public import Aeneas.Std.CoreArch.Simd
 public import Aeneas
 public import Arm
 public import Platform.TypesExternal
@@ -208,5 +209,47 @@ theorem u8Bytes_getElem! (bs : List U8) (i : Nat) :
   by_cases h : i < bs.length
   · simp [h]
   · simp [h]; rfl
+
+/-! ## `CoreArch.bitcast` Elaboration & Roundtrip Checks
+
+Covers every type family accepted by `aeneas-patches/0018` (`bitcast_byte_width`):
+signed/unsigned 8..64-bit scalars, SIMD registers, fixed-size arrays, and nested arrays.
+-/
+
+section BitcastChecks
+
+theorem bitcast_i8_u8_roundtrip (x : I8) :
+    ((CoreArch.bitcast x : Result U8) >>= (fun y => (CoreArch.bitcast y : Result I8))) =
+      Result.ok x := by
+  simp [CoreArch.bitcast, CoreArch.bitcast_roundtrip]
+
+theorem bitcast_i16_u16_roundtrip (x : I16) :
+    ((CoreArch.bitcast x : Result U16) >>= (fun y => (CoreArch.bitcast y : Result I16))) =
+      Result.ok x := by
+  simp [CoreArch.bitcast, CoreArch.bitcast_roundtrip]
+
+theorem bitcast_u8x16_m128i_roundtrip (x : Aeneas.Std.Array U8 16#usize) :
+    ((CoreArch.bitcast x : Result CoreArch.core.core_arch.x86.__m128i) >>=
+      (fun y => (CoreArch.bitcast y : Result (Aeneas.Std.Array U8 16#usize)))) = Result.ok x := by
+  simp [CoreArch.bitcast, CoreArch.bitcast_roundtrip]
+
+theorem bitcast_u32x4_uint32x4_roundtrip (x : Aeneas.Std.Array U32 4#usize) :
+    ((CoreArch.bitcast x : Result CoreArch.core.core_arch.arm_shared.neon.uint32x4_t) >>=
+      (fun y => (CoreArch.bitcast y : Result (Aeneas.Std.Array U32 4#usize)))) = Result.ok x := by
+  simp [CoreArch.bitcast, CoreArch.bitcast_roundtrip]
+
+theorem bitcast_u64x8_m512i_roundtrip (x : Aeneas.Std.Array U64 8#usize) :
+    ((CoreArch.bitcast x : Result CoreArch.core.core_arch.x86.__m512i) >>=
+      (fun y => (CoreArch.bitcast y : Result (Aeneas.Std.Array U64 8#usize)))) = Result.ok x := by
+  simp [CoreArch.bitcast, CoreArch.bitcast_roundtrip]
+
+theorem bitcast_nested_u8x4x4_m128i_roundtrip
+    (x : Aeneas.Std.Array (Aeneas.Std.Array U8 4#usize) 4#usize) :
+    ((CoreArch.bitcast x : Result CoreArch.core.core_arch.x86.__m128i) >>=
+      (fun y => (CoreArch.bitcast y :
+        Result (Aeneas.Std.Array (Aeneas.Std.Array U8 4#usize) 4#usize)))) = Result.ok x := by
+  simp [CoreArch.bitcast, CoreArch.bitcast_roundtrip]
+
+end BitcastChecks
 
 end CoreArchBridge

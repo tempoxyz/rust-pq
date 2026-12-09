@@ -157,4 +157,39 @@ theorem kapplebulk_vgetq_lane_u64_eq (i : I32) (v : Fin 2 → BitVec 64) (hi : i
   · simp [vgetq_lane_u64, u64x2ToBV, h0]
   · simp [vgetq_lane_u64, u64x2ToBV, h1]
 
+theorem kmixed_vbicq_u64_eq (a b : Fin 2 → BitVec 64) :
+    ∃ r, KmixedRust.core.core_arch.arm_shared.neon.generated.vbicq_u64 a b = .ok r ∧
+      u64x2ToBV r = vbicq_u64 (u64x2ToBV a) (u64x2ToBV b) :=
+  kneon_vbicq_u64_eq a b
+
+theorem kmixed_vshlq_n_u64_eq (n : I32) (a : Fin 2 → BitVec 64) :
+    ∃ r, KmixedRust.core.core_arch.arm_shared.neon.generated.vshlq_n_u64 n a = .ok r ∧
+      u64x2ToBV r = vshlq_n_u64 n.bv.toNat (u64x2ToBV a) :=
+  kneon_vshlq_n_u64_eq n a
+
+theorem kmixed_vsriq_n_u64_eq (n : I32) (a b : Fin 2 → BitVec 64)
+    (h1 : 1 ≤ n.bv.toNat) (h2 : n.bv.toNat ≤ 64) :
+    ∃ r, KmixedRust.core.core_arch.aarch64.neon.generated.vsriq_n_u64 n a b = .ok r ∧
+      u64x2ToBV r = vsriq_n_u64 n.bv.toNat (u64x2ToBV a) (u64x2ToBV b) :=
+  kneon_vsriq_n_u64_eq n a b h1 h2
+
+theorem peerarm_vcreate_u64_eq (a : U64) :
+    ∃ r, PeerArmRust.core.core_arch.arm_shared.neon.generated.vcreate_u64 a = .ok r ∧
+      r = vcreate_u64 a.bv :=
+  kmixedperm_vcreate_u64_eq a
+
+theorem peerarm_vcombine_u64_eq (lo hi : BitVec 64) :
+    ∃ r, PeerArmRust.core.core_arch.arm_shared.neon.generated.vcombine_u64 lo hi = .ok r ∧
+      u64x2ToBV r = vcombine_u64 lo hi :=
+  kmixedperm_vcombine_u64_eq lo hi
+
+theorem peerarm_vgetq_lane_u64_eq (i : I32) (v : Fin 2 → BitVec 64) (hi : i.bv.toNat < 2) :
+    ∃ r, PeerArmRust.core.core_arch.arm_shared.neon.generated.vgetq_lane_u64 i v = .ok r ∧
+      r.bv = vgetq_lane_u64 i.bv.toNat (u64x2ToBV v) := by
+  refine ⟨⟨v ⟨i.bv.toNat, hi⟩⟩, by simp [PeerArmRust.core.core_arch.arm_shared.neon.generated.vgetq_lane_u64, hi], ?_⟩
+  have hcase : i.bv.toNat = 0 ∨ i.bv.toNat = 1 := by omega
+  rcases hcase with h0 | h1
+  · simp [vgetq_lane_u64, u64x2ToBV, h0]
+  · simp [vgetq_lane_u64, u64x2ToBV, h1]
+
 end CoreArchBridge.ArmKeccak

@@ -33,29 +33,102 @@ python3 -I scripts/check_ideal128s.py || { echo "FAIL: MIdeal textual check"; fa
 
 echo "== 0c. root files import every module of their directory; the generic libraries are Spec-free =="
 python3 -I - <<'EOP' || fail=1
-import os, re, sys
+import json, os, re, subprocess, sys, tomllib
 ok = True
-imp = lambda f: re.findall(r"^\s*import\s+(\S+)", open(f).read(), re.M)
+def strip_comments(t):
+    out, i, n, depth = [], 0, len(t), 0
+    while i < n:
+        c2 = t[i:i+2]
+        if depth > 0:
+            if c2 == "/-": depth += 1; i += 2
+            elif c2 == "-/": depth -= 1; i += 2
+            else:
+                if t[i] == "\n": out.append("\n")
+                i += 1
+        elif c2 == "--":
+            j = t.find("\n", i)
+            i = n if j < 0 else j
+        elif c2 == "/-":
+            depth = 1; i += 2
+        elif t[i] == '"':
+            out.append('"'); i += 1
+            while i < n:
+                if t[i] == "\\" and i + 1 < n: out.append(t[i:i+2]); i += 2
+                elif t[i] == '"': out.append('"'); i += 1; break
+                else: out.append(t[i]); i += 1
+        else:
+            out.append(t[i]); i += 1
+    return "".join(out)
+def parse_imports(paths):
+    res = {}
+    unique = sorted(set(paths))
+    for i in range(0, len(unique), 200):
+        batch = unique[i:i+200]
+        proc = subprocess.run(["lean", "--deps-json", *batch], capture_output=True, text=True)
+        if proc.returncode != 0:
+            raise RuntimeError(f"lean --deps-json failed (rc={proc.returncode}): {proc.stderr.strip()}")
+        entries = json.loads(proc.stdout)["imports"]
+        if len(entries) != len(batch):
+            raise RuntimeError(f"lean --deps-json count mismatch: {len(entries)} != {len(batch)}")
+        for path, entry in zip(batch, entries):
+            if entry.get("errors") or not entry.get("result"):
+                raise RuntimeError(f"lean --deps-json errors in {path}: {entry.get('errors')}")
+            res[path] = [item["module"] for item in entry["result"]["imports"]]
+    return res
 def mods(d):
     return sorted(os.path.relpath(os.path.join(r, f), ".")[:-5].replace("/", ".")
                   for r, _, fs in os.walk(d) for f in fs if f.endswith(".lean"))
-for lib in ("Link", "Reduction", "E2E", "Ideal", "MLink", "MReduction", "ME2E", "MIdeal"):
-    have, want = sorted(set(imp(lib + ".lean"))), mods(lib)
+# Build module -> file map for every local [[lean_lib]] so the isolation check walks transitive imports.
+all_libs = ("Link", "Reduction", "E2E", "Ideal", "MLink", "MReduction", "ME2E", "MIdeal")
+generic_libs = {"Link", "Reduction", "E2E", "Ideal"}
+forbidden_roots = {"Spec", "ProofCommon", "Slhdsa", "MLink", "MReduction", "ME2E", "MIdeal", "Aeneas"}
+mod_file = {}
+for lib_cfg in tomllib.load(open("lakefile.toml", "rb")).get("lean_lib", []):
+    name = lib_cfg["name"]
+    src = lib_cfg.get("srcDir", ".")
+    if name not in generic_libs:
+        forbidden_roots.add(name)
+    for root in lib_cfg.get("roots", [name]):
+        if name not in generic_libs:
+            forbidden_roots.add(root.split(".")[0])
+        root_file = os.path.join(src, *root.split(".")) + ".lean"
+        if os.path.isfile(root_file):
+            mod_file[root] = root_file
+        root_dir = os.path.join(src, *root.split("."))
+        if os.path.isdir(root_dir):
+            for r, _, fs in os.walk(root_dir):
+                for f in fs:
+                    if f.endswith(".lean"):
+                        rel = os.path.relpath(os.path.join(r, f), src)[:-5].replace(os.sep, ".")
+                        mod_file[rel] = os.path.join(r, f)
+imports_by_file = parse_imports([lib + ".lean" for lib in all_libs] + list(mod_file.values()))
+for lib in all_libs:
+    have, want = sorted(set(imports_by_file[lib + ".lean"])), mods(lib)
     missing = sorted(set(want) - set(have))
     if missing: print(f"FAIL: {lib}.lean does not import", missing); ok = False
     else: print(f"{lib}: {len(want)} modules, all imported by {lib}.lean")
-# The generic libraries (Link, Reduction, E2E, Ideal) import nothing of Spec, Slhdsa or the M* libraries.
-for lib in ("Link", "Reduction", "E2E", "Ideal"):
-    for m in mods(lib):
-        for i in imp(os.path.join(*m.split(".")) + ".lean"):
-            if i.split(".")[0] in ("Spec", "Slhdsa", "MLink", "MReduction", "ME2E", "MIdeal"):
-                print(f"FAIL: {m} imports {i}"); ok = False
-# The SLH-DSA-SHA2-128s vocabulary in Link/ mentions no Spec (outside comments).
-for f in sorted(os.listdir("Link")):
-    t = re.sub(r"/-.*?-/", "", open(os.path.join("Link", f)).read(), flags=re.S)
-    t = re.sub(r"--.*", "", t)
-    if re.search(r"\bSpec\b|\bspA?\b", t): print(f"FAIL: Link/{f} mentions Spec / sp / spA"); ok = False
-if ok: print("Link, Reduction, E2E, Ideal import none of Spec, Slhdsa, M*; Link/ mentions no Spec / sp / spA")
+# The generic libraries (Link, Reduction, E2E, Ideal) import nothing of Spec, ProofCommon, Slhdsa,
+# Aeneas, M*, or any other non-generic workspace library — directly or transitively.
+for lib in sorted(generic_libs):
+    for start in [lib] + mods(lib):
+        seen, stack = set(), [(start, [start])]
+        while stack:
+            cur, chain = stack.pop()
+            if cur in seen or cur not in mod_file:
+                continue
+            seen.add(cur)
+            for nxt in imports_by_file[mod_file[cur]]:
+                if nxt.split(".")[0] in forbidden_roots:
+                    print(f"FAIL: {' -> '.join(chain + [nxt])}"); ok = False
+                elif nxt in mod_file and nxt not in seen:
+                    stack.append((nxt, chain + [nxt]))
+# The SLH-DSA-SHA2-128s vocabulary in Link/ mentions no Spec or ProofCommon (outside comments).
+for m in mods("Link"):
+    p = os.path.join(*m.split(".")) + ".lean"
+    t = strip_comments(open(p).read())
+    if re.search(r"\bSpec\b|\bProofCommon\b|\bspA?\b", t):
+        print(f"FAIL: {p} mentions Spec / ProofCommon / sp / spA"); ok = False
+if ok: print("Link, Reduction, E2E, Ideal import none of Spec, ProofCommon, Slhdsa, Aeneas, M* (transitively); Link/ mentions no Spec / ProofCommon / sp / spA")
 sys.exit(0 if ok else 1)
 EOP
 
@@ -221,10 +294,10 @@ grep -o "'MIdeal\.[A-Za-z0-9_.]*'" "$out/axioms.txt" | tr '\n' ' '; echo
 
 echo "== 5. axiom sweep: every declaration of every library, not only the headlines =="
 ../scripts/axiom-sweep.sh security .:Link .:Reduction .:E2E .:Ideal .:MLink .:MReduction .:ME2E .:MIdeal \
-  ../lean:Spec ../lean:Slhdsa || { echo "FAIL: axiom sweep"; fail=1; }
+  ../lean:Spec ../lean:ProofCommon ../lean:Slhdsa || { echo "FAIL: axiom sweep"; fail=1; }
 
 echo "== 6. no kernel bypass or trusted-compiler escape in any source =="
-../scripts/kernel-bypass-ban.sh Link Reduction E2E Ideal MLink MReduction ME2E MIdeal Fixtures.lean audit ../lean/Spec ../lean/Slhdsa \
+../scripts/kernel-bypass-ban.sh Link Reduction E2E Ideal MLink MReduction ME2E MIdeal Fixtures.lean audit ../lean/Spec ../lean/ProofCommon ../lean/ProofCommon.lean ../lean/Slhdsa \
   || fail=1
 
 echo "== 7. headline statements: Fixtures.lean writes each one out and applies its theorem =="

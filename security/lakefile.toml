@@ -17,6 +17,11 @@ path = "../.tools/aeneas/backends/lean"
 name = "Spec"
 srcDir = "../lean"
 
+# Shared Aeneas-dependent proof helpers compiled in place from ../lean.
+[[lean_lib]]
+name = "ProofCommon"
+srcDir = "../lean"
+
 # The Aeneas translation of the Rust crate (default build) and its refinement proofs,
 # compiled in place from ../lean.
 [[lean_lib]]

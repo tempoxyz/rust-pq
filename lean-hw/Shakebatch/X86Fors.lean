@@ -14,7 +14,7 @@ theorem fors_sign_spec {N : Usize} (p : slhdsa.params.Params) (hp : PN p N) (md 
       (bytes sk.val) (bytes seed.val) (adrsS a) ∧ out.length=p.k.val*(1+p.a.val)*N.val ⦄ :=
   @ShakeForestX86.slhdsa.ShakeBatch.sign_dispatched Kxdispatch.machine
     ShakeForestX86.slhdsa.ShakeBatch.scalarStream ShakeForestX86.slhdsa.ShakeBatch.scalarStreamCorrect
-    available N p hp md sk seed a len GatherRust.avx512Available (available_spec p hp) permutation (fun _ => by decide)
+    available N p hp md sk seed a len Kxdispatch.detected (available_spec p hp) permutation (fun _ => by decide)
 
 theorem fors_pk_from_sig_spec {N : Usize} (p : slhdsa.params.Params) (hp : PN p N) (sig md : Slice U8)
     (seed : Array U8 N) (a : address.Adrs) (len : sig.length=p.k.val*(1+p.a.val)*N.val)
@@ -23,7 +23,7 @@ theorem fors_pk_from_sig_spec {N : Usize} (p : slhdsa.params.Params) (hp : PN p 
       (bytes sig.val) (bytes md.val) (bytes seed.val) (adrsS a) ⦄ :=
   @ShakeForestX86.slhdsa.ShakeBatch.recover_dispatched Kxdispatch.machine
     ShakeForestX86.slhdsa.ShakeBatch.scalarStream ShakeForestX86.slhdsa.ShakeBatch.scalarStreamCorrect
-    available N p hp sig md seed a len capacity GatherRust.avx512Available (available_spec p hp)
+    available N p hp sig md seed a len capacity Kxdispatch.detected (available_spec p hp)
     permutation (fun _ => by decide)
 
 end

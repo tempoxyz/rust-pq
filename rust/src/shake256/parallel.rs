@@ -153,6 +153,120 @@ mod avx512 {
     permutation!("avx512f");
 }
 
+/// AVX2 has no 64-bit rotate or three-input logic, so eight states run as two
+/// interleaved groups of four (one `__m256i` per lane word each, the layout of
+/// XKCP's times4 code and RustCrypto/sponges' AVX2 backend). The two groups are
+/// independent, so their instructions overlap in the out-of-order core.
+#[cfg(target_arch = "x86_64")]
+mod avx2 {
+    use super::*;
+    use core::arch::x86_64::*;
+    #[derive(Clone, Copy)]
+    struct V {
+        lo: __m256i,
+        hi: __m256i,
+    }
+    #[inline]
+    #[target_feature(enable = "avx2")]
+    fn rol<const L: i32, const R: i32>(x: __m256i) -> __m256i {
+        _mm256_or_si256(_mm256_slli_epi64::<L>(x), _mm256_srli_epi64::<R>(x))
+    }
+    #[inline]
+    #[target_feature(enable = "avx2")]
+    fn xor3(a: V, b: V, c: V) -> V {
+        V {
+            lo: _mm256_xor_si256(a.lo, _mm256_xor_si256(b.lo, c.lo)),
+            hi: _mm256_xor_si256(a.hi, _mm256_xor_si256(b.hi, c.hi)),
+        }
+    }
+    macro_rules! xor3 {
+        ($a:expr, $b:expr, $c:expr) => {
+            xor3($a, $b, $c)
+        };
+    }
+    #[inline]
+    #[target_feature(enable = "avx2")]
+    fn theta(a: V, b: V) -> V {
+        V {
+            lo: _mm256_xor_si256(a.lo, rol::<1, 63>(b.lo)),
+            hi: _mm256_xor_si256(a.hi, rol::<1, 63>(b.hi)),
+        }
+    }
+    macro_rules! theta {
+        ($a:expr, $b:expr) => {
+            theta($a, $b)
+        };
+    }
+    #[inline]
+    #[target_feature(enable = "avx2")]
+    fn rho<const L: i32, const R: i32>(a: V, d: V) -> V {
+        V {
+            lo: rol::<L, R>(_mm256_xor_si256(a.lo, d.lo)),
+            hi: rol::<L, R>(_mm256_xor_si256(a.hi, d.hi)),
+        }
+    }
+    macro_rules! rho {
+        ($a:expr, $d:expr, $r:literal) => {
+            rho::<$r, { 64 - $r }>($a, $d)
+        };
+    }
+    #[inline]
+    #[target_feature(enable = "avx2")]
+    fn chi(a: V, b: V, c: V) -> V {
+        V {
+            lo: _mm256_xor_si256(a.lo, _mm256_andnot_si256(b.lo, c.lo)),
+            hi: _mm256_xor_si256(a.hi, _mm256_andnot_si256(b.hi, c.hi)),
+        }
+    }
+    macro_rules! chi {
+        ($a:expr, $b:expr, $c:expr) => {
+            chi($a, $b, $c)
+        };
+    }
+    #[inline]
+    #[target_feature(enable = "avx2")]
+    fn iota(a: V, rc: u64) -> V {
+        let k = _mm256_set1_epi64x(rc as i64);
+        V {
+            lo: _mm256_xor_si256(a.lo, k),
+            hi: _mm256_xor_si256(a.hi, k),
+        }
+    }
+    macro_rules! iota {
+        ($a:expr, $rc:expr) => {
+            iota($a, $rc)
+        };
+    }
+    round_function!("avx2");
+
+    #[target_feature(enable = "avx2")]
+    pub(super) fn permute(words: &mut States) {
+        let mut a: [V; 25] = core::array::from_fn(|i| {
+            let w = words[i];
+            V {
+                lo: _mm256_setr_epi64x(w[0] as i64, w[1] as i64, w[2] as i64, w[3] as i64),
+                hi: _mm256_setr_epi64x(w[4] as i64, w[5] as i64, w[6] as i64, w[7] as i64),
+            }
+        });
+        for &rc in &RC {
+            a = round(a, rc);
+        }
+        for i in 0..25 {
+            let v = a[i];
+            words[i] = [
+                _mm256_extract_epi64::<0>(v.lo) as u64,
+                _mm256_extract_epi64::<1>(v.lo) as u64,
+                _mm256_extract_epi64::<2>(v.lo) as u64,
+                _mm256_extract_epi64::<3>(v.lo) as u64,
+                _mm256_extract_epi64::<0>(v.hi) as u64,
+                _mm256_extract_epi64::<1>(v.hi) as u64,
+                _mm256_extract_epi64::<2>(v.hi) as u64,
+                _mm256_extract_epi64::<3>(v.hi) as u64,
+            ];
+        }
+    }
+}
+
 /// On Apple Silicon, pair 2-way FEAT_SHA3 vector execution with scalar ALU execution
 /// to run up to 8 independent states (3x2 NEON SHA3 + 2x1 scalar) simultaneously.
 #[cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
@@ -661,7 +775,7 @@ mod mixed {
 pub(crate) fn available() -> bool {
     #[cfg(target_arch = "x86_64")]
     {
-        crate::sha256::x86::avx512_available()
+        crate::sha256::x86::avx512_available() || crate::sha256::x86::avx2_available()
     }
     #[cfg(target_arch = "aarch64")]
     {
@@ -674,8 +788,10 @@ pub(crate) fn permute(words: &mut States) {
     assert!(available());
     // SAFETY: available() checks the target feature before entering a SIMD kernel.
     #[cfg(target_arch = "x86_64")]
-    unsafe {
-        avx512::permute(words)
+    if crate::sha256::x86::avx512_available() {
+        unsafe { avx512::permute(words) }
+    } else {
+        unsafe { avx2::permute(words) }
     }
     #[cfg(all(target_arch = "aarch64", not(target_vendor = "apple")))]
     unsafe {
@@ -761,6 +877,15 @@ mod tests {
         let mut full = init;
         permute(&mut full);
         assert_eq!(full, expected);
+
+        // On AVX-512 machines dispatch never reaches the AVX2 kernel: test it directly.
+        #[cfg(target_arch = "x86_64")]
+        if crate::sha256::x86::avx2_available() {
+            let mut narrow = init;
+            // SAFETY: AVX2 was detected above.
+            unsafe { avx2::permute(&mut narrow) };
+            assert_eq!(narrow, expected);
+        }
 
         for active in 1..=WIDTH {
             let mut partial = init;

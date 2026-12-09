@@ -121,14 +121,14 @@ theorem linuxArm_parallelSigningSessions {N : Usize} (runtime : CacheRuntime N)
 theorem linuxX86_parallelSigningSessions {N : Usize} (runtime : CacheRuntime N)
     (p : CacheopsRust.params.Params) (pn : PN (toSlhParams p) N) :
     @ParallelSigningSession Kxdispatch.machine KxdispatchRust.shake256.parallel.available
-      GatherRust.avx512Available N runtime p ∧
+      Kxdispatch.detected N runtime p ∧
     @GeneratedParallelSigningSession Kxdispatch.machine KxdispatchRust.shake256.parallel.available
-      GatherRust.avx512Available N runtime p ∧
+      Kxdispatch.detected N runtime p ∧
     @ParallelSigningRoundTrip Kxdispatch.machine KxdispatchRust.shake256.parallel.available
-      GatherRust.avx512Available N runtime p (portableCachedVerifier N) :=
+      Kxdispatch.detected N runtime p (portableCachedVerifier N) :=
   @parallelSigningSessionsWith Kxdispatch.machine ShakeForestX86.slhdsa.ShakeBatch.scalarStream
-    ShakeForestX86.slhdsa.ShakeBatch.scalarStreamCorrect N runtime p pn _ GatherRust.avx512Available rfl
-    (by decide) (by decide) Kxdispatch.permutation_correct
+    ShakeForestX86.slhdsa.ShakeBatch.scalarStreamCorrect N runtime p pn _ Kxdispatch.detected Kxdispatch.available_eq
+    (by decide) (by decide) Kxdispatch.permutation_correct_detected
     (portableCachedVerifier N) (portableCachedVerifier_correct N)
 
 theorem apple_parallelSigningSessions (sha3 : Bool) {N : Usize} (runtime : CacheRuntime N)

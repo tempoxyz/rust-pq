@@ -13,7 +13,7 @@ theorem wots_pk_gen_spec {N : Usize} (p : slhdsa.params.Params) (hp : PN p N)
       (bytes sk.val) (bytes seed.val) (adrsS a) ⦄ :=
   @ShakeForestX86.slhdsa.ShakeBatch.wots_pk_gen_spec Kxdispatch.machine
     ShakeForestX86.slhdsa.ShakeBatch.scalarStream ShakeForestX86.slhdsa.ShakeBatch.scalarStreamCorrect
-    available N p hp sk seed a GatherRust.avx512Available
+    available N p hp sk seed a Kxdispatch.detected
     (available_spec p hp) permutation (fun _ => by decide) (fun _ => by decide)
 
 theorem wots_sign_spec {N : Usize} (p : slhdsa.params.Params) (hp : PN p N)
@@ -22,7 +22,7 @@ theorem wots_sign_spec {N : Usize} (p : slhdsa.params.Params) (hp : PN p N)
       (bytes sk.val) (bytes seed.val) (adrsS a) ∧ out.length=N.val*(2*N.val+3) ⦄ :=
   @ShakeForestX86.slhdsa.ShakeBatch.wots_sign_spec Kxdispatch.machine
     ShakeForestX86.slhdsa.ShakeBatch.scalarStream ShakeForestX86.slhdsa.ShakeBatch.scalarStreamCorrect
-    available N p hp m sk seed a GatherRust.avx512Available
+    available N p hp m sk seed a Kxdispatch.detected
     (available_spec p hp) permutation (fun _ => by decide)
 
 theorem wots_pk_from_sig_spec {N : Usize} (p : slhdsa.params.Params) (hp : PN p N)
@@ -31,7 +31,7 @@ theorem wots_pk_from_sig_spec {N : Usize} (p : slhdsa.params.Params) (hp : PN p 
       (bytes sig.val) (bytes m.val) (bytes seed.val) (adrsS a) ⦄ :=
   @ShakeForestX86.slhdsa.ShakeBatch.wots_pk_from_sig_spec Kxdispatch.machine
     ShakeForestX86.slhdsa.ShakeBatch.scalarStream ShakeForestX86.slhdsa.ShakeBatch.scalarStreamCorrect
-    available N p hp sig m seed a size GatherRust.avx512Available
+    available N p hp sig m seed a size Kxdispatch.detected
     (available_spec p hp) permutation (fun _ => by decide)
 
 end

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the AVX-512 detector and its SHAKE consumer on each hosted x86 ABI."""
+"""Check the AVX-512 and AVX2 detectors and the SHAKE consumer on each hosted x86 ABI."""
 import argparse
 import difflib
 import os
@@ -14,6 +14,8 @@ facade = runpy.run_path(str(HERE / 'check-platform-facade.py'))
 ROOT, LEAN, TARGETS = (facade[key] for key in ('ROOT', 'LEAN', 'X86_HOSTS'))
 INIT = '10has_avx5128init_get10init_inner'
 CACHE = '10has_avx5127STORAGE'
+AVX2_INIT = '8has_avx28init_get10init_inner'
+AVX2_CACHE = '8has_avx27STORAGE'
 READ = '7__xgetbv'
 ABSORB = '10stream_x866absorb'
 
@@ -68,6 +70,43 @@ def check_asm(asm, target):
     actual = body(asm, init)
     if expected != actual:
         raise ValueError(f'{target}: changed CPUID or XCR0 projection\n' + '\n'.join(difflib.unified_diff(expected, actual)))
+    return init.lstrip('_'), cache.lstrip('_')
+
+
+def check_avx2_asm(asm, target):
+    init, cache, read = (symbol(asm, name) for name in (AVX2_INIT, AVX2_CACHE, READ))
+    windows, apple = 'windows' in target, 'apple' in target
+    if not re.search(rf'(?m)^{cache}:\n\s*\.byte\s+255$', asm):
+        raise ValueError(f'{target}: changed AVX2 detector cache sentinel')
+    if windows:
+        entry = ['pushq %rsi', 'pushq %rdi', 'subq $40, %rsp']
+        flag, leaf1, xsave, leaf7 = ('r8d', 'r8b'), ('esi', 'sil'), 'r9d', 'dil'
+        temps = ('r9', 'rdi', 'r10')
+        leave = ['addq $40, %rsp', 'popq %rdi', 'popq %rsi']
+    elif apple:
+        entry = ['pushq %rbp', 'movq %rsp, %rbp', 'pushq %r14', 'pushq %rbx']
+        flag, leaf1, xsave, leaf7 = ('esi', 'sil'), ('ebx', 'bl'), 'edi', 'r14b'
+        temps = ('rdi', 'r14', 'r8')
+        leave = ['popq %rbx', 'popq %r14', 'popq %rbp']
+    else:
+        entry = ['pushq %rbp', 'pushq %rbx', 'pushq %rax']
+        flag, leaf1, xsave, leaf7 = ('esi', 'sil'), ('ebx', 'bl'), 'edi', 'bpl'
+        temps = ('rdi', 'rbp', 'r8')
+        leave = ['addq $8, %rsp', 'popq %rbx', 'popq %rbp']
+    def cpuid(temp):
+        return [f'movq %rbx, %{temp}', 'cpuid', f'xchgq %rbx, %{temp}']
+    store = ([f'movq {cache}@GOTPCREL(%rip), %rax', f'movb %{leaf1[1]}, (%rax)'] if not apple and not windows
+             else [f'movb %{leaf1[1]}, {cache}(%rip)'])
+    expected = [*entry, f'xorl %{flag[0]}, %{flag[0]}', 'xorl %ecx, %ecx', 'movl $1, %eax', *cpuid(temps[0]),
+                f'movl %ecx, %{leaf1[0]}', f'movl %ecx, %{xsave}', f'notl %{xsave}', 'xorl %ecx, %ecx',
+                'movl $7, %eax', *cpuid(temps[1]), 'movl $7, %eax', 'movl $1, %ecx', *cpuid(temps[2]),
+                f'testl $201326592, %{xsave}', 'jne skip', f'callq {read}', 'notl %eax', 'testb $6, %al',
+                f'sete %{flag[1]}', 'skip:', f'shrb $5, %{leaf7}', f'andb %{flag[1]}, %{leaf7}',
+                f'shrl $28, %{leaf1[0]}', f'andb %{leaf7}, %{leaf1[1]}', *store, f'movl %{leaf1[0]}, %eax',
+                *leave, 'retq']
+    actual = body(asm, init)
+    if expected != actual:
+        raise ValueError(f'{target}: changed AVX2 CPUID or XCR0 projection\n' + '\n'.join(difflib.unified_diff(expected, actual)))
     return init.lstrip('_'), cache.lstrip('_')
 
 
@@ -132,16 +171,16 @@ def check_consumers(ir, target, init, cache):
         yield label
 
 
-def check_cache(ir, target, init, cache):
+def check_cache(ir, target, init, cache, label='AVX-512'):
     address, entry = '@_' + cache, '@_' + init
     rows = [row.strip() for row in ir.splitlines() if address in row]
     definition = rf'{address} = local_unnamed_addr global \[1 x i8\] c"\\FF", align 1, !guid !\d+'
     stores = [r for r in rows if r.startswith('store atomic i8 ')]
     if len(stores) != 1 or not re.fullmatch(rf'store atomic i8 %\w+, ptr {address} monotonic, align 1', stores[0]):
-        raise ValueError(f'{target}: unexpected AVX-512 cache writer')
+        raise ValueError(f'{target}: unexpected {label} cache writer')
     emitter = re.search(rf'(?m)^define [^\n]* {entry}\([^\n]*\{{\n([\s\S]*?)^\}}', ir)
     if not emitter or stores[0] not in emitter[1] or sum(bool(re.fullmatch(definition, r)) for r in rows) != 1:
-        raise ValueError(f'{target}: unbound AVX-512 cache writer or initializer')
+        raise ValueError(f'{target}: unbound {label} cache writer or initializer')
     import_alias = f'@"\\01__imp__{cache}" = global ptr {address}'
     for row in rows:
         if (row in stores or re.fullmatch(definition, row) or
@@ -169,7 +208,20 @@ def check(directory, target):
         except ValueError:
             continue
         raise ValueError(f'{target}: detector mutation survived')
-    print(f'{target}: checked CPUID, XCR0, cached dispatch and both compiled SHAKE guards', flush=True)
+    avx2_init, avx2_cache = check_avx2_asm(asm, target)
+    check_cache(ir, target, avx2_init, avx2_cache, 'AVX2')
+    start = asm.index(symbol(asm, AVX2_INIT) + ':\n')
+    for old, changed in (('$201326592', '$134217728'), ('$6, %al', '$2, %al'), ('shrl\t$28', 'shrl\t$29'),
+                         ('shrb\t$5', 'shrb\t$4')):
+        mutant = asm[:start] + asm[start:].replace(old, changed, 1)
+        if mutant == asm:
+            raise ValueError(f'{target}: AVX2 detector mutation did not apply')
+        try:
+            check_avx2_asm(mutant, target)
+        except ValueError:
+            continue
+        raise ValueError(f'{target}: AVX2 detector mutation survived')
+    print(f'{target}: checked both CPUID/XCR0 detectors, cached dispatch and both compiled SHAKE guards', flush=True)
 
 
 def main():
@@ -188,8 +240,9 @@ def main():
             check(args.artifacts or dest, target)
     facade['run'](['lake', 'build', 'Kxdispatch.Availability'], LEAN)
     facade['audit_theorems']('Kxdispatch.Availability', ['slhdsa.Kxdispatch.' + name for name in
-                             ('detector_true', 'cache_history', 'stable_cache', 'machineWith_original', 'machineWith_correct')])
-    print('Lean checked the detector and the parameterized dispatch.')
+                             ('detector_true', 'avx2Detector_true', 'fullDetector_true', 'cache_history', 'stable_cache',
+                              'machineWith_original', 'machineWith_correct')])
+    print('Lean checked both detectors and the parameterized dispatch.')
 
 
 if __name__ == '__main__':

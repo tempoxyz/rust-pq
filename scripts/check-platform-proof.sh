@@ -38,7 +38,7 @@ extract() {
     proofdir=lean-hw
   fi
   case "$package" in
-    Parent512|Gather512|Keypadding|Store256|Digest256|Parentblock|Parentx86|Parentarm|Leaf256|Parent256|Chainni|Chainvectors|Chainwrite|Chainwide|Chainavx2|Chainx86|Wots|Wotsx86|Wotswide|Wotsapi|Treehash|Keccakscalar|S8word|S8table|S8driver|S512driver|S512schedule|Kdiag|Kgridbulk|Kxouter|Kmixed|Kmixedperm|Kavx|Ksha3|Kneon|Kavxperm|Kappleperm|Kappleone|Kapplebulk|Kappleouter|Kneonperm|Kxdispatch|Kadisp|Koriented|Kbulk|Kspongel|Shakeabs|Xmssroot|Xmsskeys|Streamround|Armstream|Streamstep|Streamscalar|Streamvector|X86remainder|X86stream) proofdir=lean-hw ;;
+    Parent512|Gather512|Keypadding|Store256|Digest256|Parentblock|Parentx86|Parentarm|Leaf256|Parent256|Chainni|Chainvectors|Chainwrite|Chainwide|Chainavx2|Chainx86|Wots|Wotsx86|Wotswide|Wotsapi|Treehash|Keccakscalar|S8word|S8table|S8driver|S512driver|S512schedule|Kdiag|Kgridbulk|Kxouter|Kmixed|Kmixedperm|Kavx|Kavx2|Kavx2perm|Ksha3|Kneon|Kavxperm|Kappleperm|Kappleone|Kapplebulk|Kappleouter|Kneonperm|Kxdispatch|Kadisp|Koriented|Kbulk|Kspongel|Shakeabs|Xmssroot|Xmsskeys|Streamround|Armstream|Streamstep|Streamscalar|Streamvector|X86remainder|X86stream) proofdir=lean-hw ;;
   esac
   mkdir "$scratch/$package"
   (cd rust && "$root/.tools/aeneas/charon/bin/charon" cargo --preset=aeneas "$@" \
@@ -1103,6 +1103,38 @@ core.core_arch.x86.avx512f._mm512_ternarylogic_epi64
 core.core_arch.x86.avx512f._mm512_xor_si512
 NAMES
 cmp "$scratch/actual" "$scratch/expected"
+extract Kavx2 Kavx2Rust kavx2 --start-from 'crate::shake256::parallel::avx2::round'
+cat > "$scratch/expected" <<'NAMES'
+core.core_arch.x86.__m256i
+core.core_arch.x86.avx._mm256_set1_epi64x
+core.core_arch.x86.avx2._mm256_andnot_si256
+core.core_arch.x86.avx2._mm256_or_si256
+core.core_arch.x86.avx2._mm256_slli_epi64
+core.core_arch.x86.avx2._mm256_srli_epi64
+core.core_arch.x86.avx2._mm256_xor_si256
+NAMES
+cmp "$scratch/actual" "$scratch/expected"
+extract Kavx2perm Kavx2permRust kavx2perm --start-from 'crate::shake256::parallel::avx2::permute' --opaque 'crate::shake256::parallel::avx2::round'
+cat > "$scratch/expected" <<'NAMES'
+core.core_arch.x86.__m256i
+core.core_arch.x86.avx._mm256_setr_epi64x
+core.core_arch.x86_64.avx._mm256_extract_epi64
+shake256.parallel.avx2.round
+NAMES
+cmp "$scratch/actual" "$scratch/expected"
+(cd lean-hw && lake build Kavx2.Top Kavx2perm.Bridge && lake env lean --stdin > "$scratch/avx2-axioms" <<'LEAN'
+import Kavx2.Top
+import Kavx2perm.Bridge
+open Aeneas Aeneas.Std Result slhdsa
+def avx2_permutation (s : Array (Array U64 8#usize) 25#usize) :=
+  Kavx2perm.permute_of_native Kavx2.round_fips s
+#print axioms avx2_permutation
+#print axioms slhdsa.Kavx2.round_fips
+LEAN
+)
+for name in avx2_permutation slhdsa.Kavx2.round_fips; do
+  grep -Fx "'$name' depends on axioms: [propext, Classical.choice, Quot.sound]" "$scratch/avx2-axioms"
+done
 platform_arch=aarch64-apple-darwin
 extract Ksha3 Ksha3Rust ksha3 --start-from 'crate::shake256::parallel::sha3::round'
 cat > "$scratch/expected" <<'NAMES'
@@ -1247,9 +1279,11 @@ shake256.parallel.neon.round
 NAMES
 cmp "$scratch/actual" "$scratch/expected"
 platform_arch=x86_64-unknown-linux-gnu
-extract Kxdispatch KxdispatchRust kxdispatch --start-from 'crate::shake256::parallel::permute' --opaque 'crate::shake256::parallel::avx512::permute' --opaque 'crate::sha256::x86::avx512_available'
+extract Kxdispatch KxdispatchRust kxdispatch --start-from 'crate::shake256::parallel::permute' --opaque 'crate::shake256::parallel::avx512::permute' --opaque 'crate::shake256::parallel::avx2::permute' --opaque 'crate::sha256::x86::avx512_available' --opaque 'crate::sha256::x86::avx2_available'
 cat > "$scratch/expected" <<'NAMES'
+sha256.x86.avx2_available
 sha256.x86.avx512_available
+shake256.parallel.avx2.permute
 shake256.parallel.avx512.permute
 NAMES
 cmp "$scratch/actual" "$scratch/expected"
@@ -1270,11 +1304,13 @@ import Kappleouter.Top
 #print axioms slhdsa.Kapplebulk.blocks_fips
 #print axioms slhdsa.Kappleone.single_fips
 #print axioms slhdsa.Kxdispatch.permutation_correct
+#print axioms slhdsa.Kxdispatch.permutation_correct_detected
+#print axioms slhdsa.Kxdispatch.permutation_correct_avx2
 #print axioms slhdsa.Kadisp.permutation_correct
 #print axioms slhdsa.Kneonperm.permute_fips
 LEAN
 )
-for name in Kxdispatch.permutation_correct Kadisp.permutation_correct Kneonperm.permute_fips Kappleone.single_fips PlatformShake.Apple.shake256_fips Kapplebulk.blocks_fips; do
+for name in Kxdispatch.permutation_correct Kxdispatch.permutation_correct_detected Kxdispatch.permutation_correct_avx2 Kadisp.permutation_correct Kneonperm.permute_fips Kappleone.single_fips PlatformShake.Apple.shake256_fips Kapplebulk.blocks_fips; do
   grep -Fx "'slhdsa.$name' depends on axioms: [propext, Classical.choice, Quot.sound]" "$scratch/parallel-keccak-axioms"
 done
 platform_arch=aarch64-unknown-linux-gnu

@@ -13,6 +13,11 @@ pub(crate) fn avx512_available() -> bool {
     has_avx512::get()
 }
 cpufeatures::new!(has_avx2, "avx2");
+
+#[inline]
+pub(crate) fn avx2_available() -> bool {
+    has_avx2::get()
+}
 cpufeatures::new!(sha_ni, "sha", "ssse3", "sse4.1");
 
 pub fn chain_blocks<const N: usize>(

@@ -116,6 +116,6 @@ theorem x86_keys {N : Usize} (p : params.Params) (hp : PN p N) (threads : Nat) (
       (detector KxdispatchRust.shake256.parallel.available)) true threads pool (N:=N) p :=
   @platform Kxdispatch.machine ShakeForestX86.slhdsa.ShakeBatch.scalarStream
     ShakeForestX86.slhdsa.ShakeBatch.scalarStreamCorrect N p hp true true KxdispatchRust.shake256.parallel.available
-    GatherRust.avx512Available rfl Kxdispatch.permutation_correct (by decide) (by decide) threads pool
+    Kxdispatch.detected Kxdispatch.available_eq Kxdispatch.permutation_correct_detected (by decide) (by decide) threads pool
 end
 end slhdsa.ParallelKeygenHost.ShNode

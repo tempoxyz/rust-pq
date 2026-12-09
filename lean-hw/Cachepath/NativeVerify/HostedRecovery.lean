@@ -34,7 +34,7 @@ def linuxRecovery := certified Kldisp.machine (fullActive Kldisp.machine KldispR
   true (ShakeBatch.shake.batch.available KldispRust.shake256.parallel.available) (fun p hp=>available_for_fips _ p hp) (fun _=>linux) (fun _=>by decide)
 
 def x86Recovery := certified Kxdispatch.machine (fullActive Kxdispatch.machine KxdispatchRust.shake256.parallel.available)
-  GatherRust.avx512Available X86.available (fun p hp=>X86.available_spec p hp) x86 (fun _=>by decide)
+  Kxdispatch.detected X86.available (fun p hp=>X86.available_spec p hp) x86 (fun _=>by decide)
 
 end
 end slhdsa.NativeVerify

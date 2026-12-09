@@ -46,9 +46,9 @@ theorem apple_subtree {N : Usize} (sha3 : Bool) (p : params.Params) (hp : PN p N
   subtree p hp _ _ _ ShakeForestApple.slhdsa.ShakeBatch.scalarStreamCorrect
     (AppleHybrid.permutation_correct sha3) sk seed a
 
-theorem x86_subtree {N : Usize} (on : GatherRust.avx512Available=true) (p : params.Params) (hp : PN p N)
+theorem x86_subtree {N : Usize} (on : Kxdispatch.detected=true) (p : params.Params) (hp : PN p N)
     (sk seed : Array U8 N) (a : address.Adrs) : @SubtreeAt (x86 p) N p sk seed a :=
-  subtree p hp _ _ _ ShakeForestX86.slhdsa.ShakeBatch.scalarStreamCorrect (Kxdispatch.permutation_correct on) sk seed a
+  subtree p hp _ _ _ ShakeForestX86.slhdsa.ShakeBatch.scalarStreamCorrect (Kxdispatch.permutation_correct_detected on) sk seed a
 
 end
 end slhdsa.Fused.Host

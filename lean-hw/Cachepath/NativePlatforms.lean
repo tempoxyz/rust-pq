@@ -54,11 +54,11 @@ theorem linuxArm [Vector.Leaves Kldisp.machine] {N : Usize} (p : CacheopsRust.pa
     rfl (by decide) (by decide) (fun _ => Kldisp.permutation_correct) (fun _ => leaves)
 
 theorem linuxX86 [Vector.Leaves Kxdispatch.machine] {N : Usize} (p : CacheopsRust.params.Params) (hp : PN (toSlhParams p) N)
-    (leaves : GatherRust.avx512Available = true → ∀ q, PN q N → @Vector.LeavesCorrect Kxdispatch.machine _ N q) :
+    (leaves : Kxdispatch.detected = true → ∀ q, PN q N → @Vector.LeavesCorrect Kxdispatch.machine _ N q) :
     @RoundTrip Kxdispatch.machine ShakeForestX86.slhdsa.ShakeBatch.scalarStream
       (@Vector.backend Kxdispatch.machine _ (ShakeBatch.shake.batch.available KxdispatchRust.shake256.parallel.available)) N p :=
   @roundTrip Kxdispatch.machine ShakeForestX86.slhdsa.ShakeBatch.scalarStream ShakeForestX86.slhdsa.ShakeBatch.scalarStreamCorrect _ N p hp
-    GatherRust.avx512Available _ rfl (by decide) (by decide) Kxdispatch.permutation_correct leaves
+    Kxdispatch.detected _ Kxdispatch.available_eq (by decide) (by decide) Kxdispatch.permutation_correct_detected leaves
 
 theorem appleArm (sha3 : Bool) [Vector.Leaves (AppleHybrid.machine sha3)] {N : Usize}
     (p : CacheopsRust.params.Params) (hp : PN (toSlhParams p) N)
@@ -78,7 +78,7 @@ theorem linuxArmFull {N : Usize} (p : CacheopsRust.params.Params) (hp : PN (toSl
 theorem linuxX86Full {N : Usize} (p : CacheopsRust.params.Params) (hp : PN (toSlhParams p) N) :
     @RoundTrip Kxdispatch.machine ShakeForestX86.slhdsa.ShakeBatch.scalarStream
       (@Vector.backend Kxdispatch.machine (@Vector.Fused.leaves Kxdispatch.machine) (ShakeBatch.shake.batch.available KxdispatchRust.shake256.parallel.available)) N p :=
-  @linuxX86 (@Vector.Fused.leaves Kxdispatch.machine) N p hp (fun enabled q hq => @Vector.Fused.correct Kxdispatch.machine N q hq (Kxdispatch.permutation_correct enabled))
+  @linuxX86 (@Vector.Fused.leaves Kxdispatch.machine) N p hp (fun enabled q hq => @Vector.Fused.correct Kxdispatch.machine N q hq (Kxdispatch.permutation_correct_detected enabled))
 
 theorem appleFull (sha3 : Bool) {N : Usize} (p : CacheopsRust.params.Params) (hp : PN (toSlhParams p) N) :
     @RoundTrip (AppleHybrid.machine sha3) ShakeForestApple.slhdsa.ShakeBatch.scalarStream

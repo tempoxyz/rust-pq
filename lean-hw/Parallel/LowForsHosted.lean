@@ -38,7 +38,7 @@ theorem apple_spec (sha3 : Bool) {N} (p : params.Params) (hp : PN p N) (sk seed 
   @ticket_spec (AppleHybrid.machine sha3) (appleHost sha3) (appleWide sha3 p) N p hp sk seed addr choices first active low stride
     (NativeVerify.apple sha3) domain ha count digits enabled width capacity height (Or.inr small) shape
 
-theorem x86_spec (avx512 : GatherRust.avx512Available=true) {N} (p : params.Params) (hp : PN p N) (sk seed : Array U8 N) (addr : address.Adrs)
+theorem x86_spec (avx512 : Kxdispatch.detected=true) {N} (p : params.Params) (hp : PN p N) (sk seed : Array U8 N) (addr : address.Adrs)
     (choices : alloc.vec.Vec U32) (first : U16) (active low : U8) (stride : Usize)
     (domain : addr.typ=address.FORS_TREE ∧ addr.word2=0#u32 ∧ addr.word3=0#u32)
     (ha : p.a.val≤14) (count : choices.length≤35) (digits : ∀ t<choices.length, choices.val[t]!.val<2^p.a.val)

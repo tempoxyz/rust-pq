@@ -33,9 +33,9 @@ theorem full_correct (m : Machine) (probe : Result Bool) (available : probe=ok t
 theorem linux : ActiveCorrect Kldisp.machine (fullActive Kldisp.machine KldispRust.shake256.parallel.available) :=
   full_correct _ _ rfl Kldisp.permutation_correct
 
-theorem x86 (enabled : GatherRust.avx512Available=true) :
+theorem x86 (enabled : Kxdispatch.detected=true) :
     ActiveCorrect Kxdispatch.machine (fullActive Kxdispatch.machine KxdispatchRust.shake256.parallel.available) :=
-  full_correct _ _ (congrArg ok enabled) (Kxdispatch.permutation_correct enabled)
+  full_correct _ _ (Kxdispatch.available_eq.trans (congrArg ok enabled)) (Kxdispatch.permutation_correct_detected enabled)
 
 def appleActive (sha3 : Bool) (words : Matrix 8#usize) (active : Usize) : Result (Matrix 8#usize) := do
   if active = 0#usize then ok words

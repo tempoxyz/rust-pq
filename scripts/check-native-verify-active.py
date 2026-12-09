@@ -9,7 +9,8 @@ facade, decls, lean = shared["facade"], shared["decls"], shared["lean"]
 module = "Cachepath.NativeVerify.Active"
 root = "crate::shake256::parallel::permute_active"
 cuts = ["crate::shake256::parallel::" + item for item in ("permute", "sha3::permute_active", "neon::permute_active")]
-cuts += ["crate::sha512::hw::arm::available", "crate::sha256::x86::avx512_available"]
+cuts += ["crate::sha512::hw::arm::available", "crate::sha256::x86::avx512_available",
+         "crate::sha256::x86::avx2_available"]
 
 
 def check(target, scratch):
@@ -21,6 +22,7 @@ def check(target, scratch):
     name = "Kldisp" if arm else "Kxdispatch"
     available = available.replace("shake256.parallel.available", "available")
     available = available.replace("sha256.x86.avx512_available", "GatherRust.sha256.x86.avx512_available")
+    available = available.replace("sha256.x86.avx2_available", "KxdispatchRust.sha256.x86.avx2_available")
     active = active.replace("shake256.parallel.available", "available")
     active = active.replace("def shake256.parallel.permute_active", "def active")
     if apple:

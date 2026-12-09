@@ -4,7 +4,7 @@
   "Quot.sound",
   "propext"
  ],
- "created_utc": "2026-12-09T00:14:38Z",
+ "created_utc": "2026-12-09T01:47:15Z",
  "host": {
   "machine": "x86_64",
   "release": "6.18.56",
@@ -220,17 +220,17 @@
  },
  "ok": true,
  "project": "lean",
- "receipt_sha256": "fbbc80bb55f1282eb2cfb2174d90a4bc75fc2e34ddafe5e0cf962b59a0b5a92f",
+ "receipt_sha256": "907bb0f967e6eaf013dd5c9846118683d5d72f5eb35eef7051290cd8d1064d09",
  "repository": {
   "branch": "trust/spec-surface",
-  "commit": "8f07a9ae997d6cad579a52b14970f0c307d4814d",
-  "dirty": true,
-  "tracked_diff_sha256": "fda3e1df78939c6727c019df43dec331dc5bf82fb62850dc3cfe17ac19e62d48",
+  "commit": "aa33388f2582f44512186c696441ce3464e51928",
+  "dirty": false,
+  "tracked_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "untracked_dirs": [
    "trust"
   ],
-  "untracked_files_hashed": 4,
-  "worktree_delta_sha256": "4211716886cf3ac057afaad94f396ef8dde8f2d62b8953e2d99396fd40a113ff"
+  "untracked_files_hashed": 0,
+  "worktree_delta_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
  },
  "results": {
   "preflight": {
@@ -269,7 +269,7 @@
    "checkers": {
     "con-leche": {
      "independent": true,
-     "seconds": 30.0,
+     "seconds": 22.0,
      "status": "accepted"
     },
     "con-pastel": {
@@ -279,27 +279,27 @@
     },
     "con-ron": {
      "independent": true,
-     "seconds": 31.1,
+     "seconds": 23.7,
      "status": "accepted"
     },
     "lean4lean": {
      "independent": true,
-     "seconds": 66.1,
+     "seconds": 58.4,
      "status": "accepted"
     },
     "leanchecker": {
      "independent": false,
-     "seconds": 46.4,
+     "seconds": 39.2,
      "status": "accepted"
     },
     "leanchecker-paranoid": {
      "independent": false,
-     "seconds": 53.5,
+     "seconds": 45.3,
      "status": "accepted"
     },
     "nanoda": {
      "independent": true,
-     "seconds": 10.3,
+     "seconds": 7.4,
      "status": "accepted"
     }
    },

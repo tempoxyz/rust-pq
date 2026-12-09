@@ -13,9 +13,9 @@ variable [Cpu] [Features]
 /-- Apple's hosted CPU verifier for each backend, including its SIMD recoveries. -/
 def cpu (family : Spec.HashFamily) (sha3 : Bool) (N : Usize) (p : params.Params) :=
   match family with
-  | .sha2 => ArmSdk.AppleContext.SegmentedSdk.slhdsa.api.verify N p
+  | .sha2 => ArmSdk.AppleContext.SegmentedSdk.slhdsa.api.verify (N := N) ⟨{}⟩ p
   | .shake => AppleVerifier.VerifierWithRecovery.SegmentedPublic.slhdsa.shake.api.verify
-      (AppleNativeRecovery.slhdsa.NativeVerify.appleRecovery sha3) N p
+      (AppleNativeRecovery.slhdsa.NativeVerify.appleRecovery sha3) (N := N) ⟨{}⟩ p
 
 def view (family : Spec.HashFamily) (p : params.Params) :=
   match family with | .sha2 => paramsS p | .shake => Shake.params p
@@ -25,8 +25,8 @@ theorem cpu_spec {N : Usize} (family : Spec.HashFamily) (sha3 : Bool) (p : param
     cpu family sha3 N p m sig ctx pk ⦃ v => v=Spec.slhVerify (view family p)
         (bytes m.val) (bytes sig.val) (bytes ctx.val) (bytes pk.val) ⦄ := by
   cases family
-  · exact ArmSdk.AppleContext.SegmentedSdk.slhdsa.api_verify_spec p hp _ _ _ _ hs room
-  · exact CacheopsRust.NativeVerifier.appleVerify sha3 p hp _ _ _ _ hs room
+  · exact ArmSdk.AppleContext.SegmentedSdk.slhdsa.api_verify_spec (vsp := ⟨{}⟩) p hp _ _ _ _ hs room
+  · exact CacheopsRust.NativeVerifier.appleVerify sha3 (vsp := ⟨{}⟩) p hp _ _ _ _ hs room
 
 private def buf (b : Spec.Bytes) (size : b.length≤Usize.max) : Slice U8 :=
   Slice.from (b.map fun x => (⟨x⟩ : U8)) (by simpa using size)

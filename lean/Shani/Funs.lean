@@ -26,7 +26,7 @@ noncomputable section
 namespace ShaNiRust
 
 /-- [slhdsa::sha256::x86::digest_pair]:
-    Source: 'src/sha256/x86.rs', lines 188:0-201:1 -/
+    Source: 'src/sha256/x86.rs', lines 190:0-203:1 -/
 def sha256.x86.digest_pair
   (initial : Array core.core_arch.x86.__m128i 2#usize)
   (work : Array core.core_arch.x86.__m128i 2#usize) :
@@ -113,7 +113,7 @@ def sha256.x86.digest_pair
   ok (index_mut_back7 s23)
 
 /-- [slhdsa::sha256::K]
-    Source: 'src/sha256.rs', lines 7:0-16:2 -/
+    Source: 'src/sha256.rs', lines 8:0-17:2 -/
 @[global_simps, irreducible]
 def sha256.K : Array Std.U32 64#usize :=
   Array.make 64#usize [
@@ -136,7 +136,7 @@ def sha256.K : Array Std.U32 64#usize :=
     ]
 
 /-- [slhdsa::sha256::x86::lane_group]:
-    Source: 'src/sha256/x86.rs', lines 157:0-174:1 -/
+    Source: 'src/sha256/x86.rs', lines 159:0-176:1 -/
 def sha256.x86.lane_group
   (R : Std.Usize) (lane : sha256.x86.ShaLane) (k : core.core_arch.x86.__m128i)
   :
@@ -175,7 +175,7 @@ def sha256.x86.lane_group
   ok { work := (Array.make 2#usize [ mi2, cdgh1 ]), words := w }
 
 /-- [slhdsa::sha256::x86::pair_group]:
-    Source: 'src/sha256/x86.rs', lines 143:0-154:1 -/
+    Source: 'src/sha256/x86.rs', lines 145:0-156:1 -/
 def sha256.x86.pair_group
   (R : Std.Usize) (a : sha256.x86.ShaLane) (b : sha256.x86.ShaLane) :
   Result (sha256.x86.ShaLane × sha256.x86.ShaLane)
@@ -198,7 +198,7 @@ def sha256.x86.pair_group
   ok (a1, b1)
 
 /-- [slhdsa::sha256::x86::load_group::word]:
-    Source: 'src/sha256/x86.rs', lines 180:4-182:5 -/
+    Source: 'src/sha256/x86.rs', lines 182:4-184:5 -/
 def sha256.x86.load_group.word
   (b : Array Std.U8 64#usize) (i : Std.Usize) : Result Std.I32 := do
   let i1 ← Array.index_usize b i
@@ -211,7 +211,7 @@ def sha256.x86.load_group.word
   ok (core.num.I32.from_be_bytes (Array.make 4#usize [ i1, i3, i5, i7 ]))
 
 /-- [slhdsa::sha256::x86::load_group]:
-    Source: 'src/sha256/x86.rs', lines 178:0-184:1 -/
+    Source: 'src/sha256/x86.rs', lines 180:0-186:1 -/
 def sha256.x86.load_group
   (b : Array Std.U8 64#usize) (i : Std.Usize) :
   Result core.core_arch.x86.__m128i
@@ -226,7 +226,7 @@ def sha256.x86.load_group
   core.core_arch.x86.sse2._mm_set_epi32 i2 i4 i6 i7
 
 /-- [slhdsa::sha256::x86::compress_pair::{impl core::ops::function::Fn<(&'_0 [u8; 64usize],), [core::core_arch::x86::__m128i; 4usize]> for slhdsa::sha256::x86::compress_pair::{closure}}::call]:
-    Source: 'src/sha256/x86.rs', lines 96:15-103:5 -/
+    Source: 'src/sha256/x86.rs', lines 98:15-105:5 -/
 def
   sha256.x86.compress_pair.closure.Insts.CoreOpsFunctionFnTupleShared0ArrayU864Array__m128i4.call
   (c : sha256.x86.compress_pair.closure) (tupled_args : Array Std.U8 64#usize)
@@ -240,7 +240,7 @@ def
   ok (Array.make 4#usize [ mi, mi1, mi2, mi3 ])
 
 /-- [slhdsa::sha256::x86::compress_pair]:
-    Source: 'src/sha256/x86.rs', lines 95:0-135:1 -/
+    Source: 'src/sha256/x86.rs', lines 97:0-137:1 -/
 def sha256.x86.compress_pair
   (initial : Array core.core_arch.x86.__m128i 2#usize)
   (left : Array Std.U8 64#usize) (right : Array Std.U8 64#usize) :

@@ -8,20 +8,20 @@ namespace CacheopsRust.Public
 open CacheopsRust.cache.generatedKeys
 
 /-- Run the segmented portable verifier for the same hash family as key generation. -/
-noncomputable def verifyGenerated {N : Usize} (family : CacheopsRust.cache.HashFamily)
+noncomputable def verifyGenerated {N : Usize} (family : CacheopsRust.family.HashFamily)
     (p : slhdsa.params.Params) (m sig ctx pk : Slice U8) : Result Bool :=
   match family with
   | .Sha2 => PortableMessage.slhdsa.SegmentedApi.Program.slh.slh_verify N p m sig ctx pk
-  | .Shake => PortableSegmented.SegmentedPublic.slhdsa.shake.api.verify N p m sig ctx pk
+  | .Shake => PortableSegmented.SegmentedPublic.slhdsa.shake.api.verify (N := N) ⟨{}⟩ p m sig ctx pk
 
-theorem verifyGenerated_spec {N : Usize} (family : CacheopsRust.cache.HashFamily)
+theorem verifyGenerated_spec {N : Usize} (family : CacheopsRust.family.HashFamily)
     (p : CacheopsRust.params.Params) (hp : PN (toSlhParams p) N) (m sig ctx pk : Slice U8)
     (hpk : pk.length = 2*N.val) (room : Room m.length (msgSlack N.val+257)) :
     @verifyGenerated N family (toSlhParams p) m sig ctx pk ⦃ result => result =
       Spec.slhVerify (familyParams p family) (bytes m.val) (bytes sig.val) (bytes ctx.val) (bytes pk.val) ⦄ := by
   cases family
   · exact PortableMessage.slhdsa.SegmentedApi.verify_spec _ hp m sig ctx pk hpk room
-  · exact PortableSegmented.SegmentedPublic.slhdsa.Shake.api_verify_spec _ hp m sig ctx pk hpk room
+  · exact PortableSegmented.SegmentedPublic.slhdsa.Shake.api_verify_spec (vsp := ⟨{}⟩) _ hp m sig ctx pk hpk room
 
 abbrev CachedReadSigner (N : Usize) := CacheopsRust.params.Params → CacheopsRust.cache.TopTreeCache N →
   Slice U8 → Slice U8 → Slice U8 → Array U8 N → Result (Option (alloc.vec.Vec U8))
@@ -36,11 +36,11 @@ def CachedReadSignerCorrect {N : Usize} (sign : CachedReadSigner N) : Prop :=
       sign p c m ctx sk rnd ⦃ out => out.map (fun sig => bytes sig.val) =
         Spec.slhSign (familyParams p c.family) (bytes m.val) (bytes ctx.val) (bytes sk.val) (bytes rnd.val) ⦄
 
-abbrev CachedVerifier (N : Usize) := CacheopsRust.cache.HashFamily → CacheopsRust.params.Params →
+abbrev CachedVerifier (N : Usize) := CacheopsRust.family.HashFamily → CacheopsRust.params.Params →
   Slice U8 → Slice U8 → Slice U8 → Slice U8 → Result Bool
 
 def CachedVerifierCorrect {N : Usize} (verify : CachedVerifier N) : Prop :=
-  ∀ (family : CacheopsRust.cache.HashFamily) (p : CacheopsRust.params.Params), PN (toSlhParams p) N →
+  ∀ (family : CacheopsRust.family.HashFamily) (p : CacheopsRust.params.Params), PN (toSlhParams p) N →
     ∀ (m sig ctx pk : Slice U8), pk.length=2*N.val → Room m.length (msgSlack N.val+257) →
       verify family p m sig ctx pk ⦃ out => out =
         Spec.slhVerify (familyParams p family) (bytes m.val) (bytes sig.val) (bytes ctx.val) (bytes pk.val) ⦄
@@ -56,22 +56,25 @@ theorem keygen_sign_verify_with (eager : Bool) {N : Usize} [b : Builders N]
     (signer : CachedReadSigner N) (signerCorrect : CachedReadSignerCorrect signer)
     (verify : CachedVerifier N) (verifyCorrect : CachedVerifierCorrect verify)
     (p : CacheopsRust.params.Params) (hp : PN (toSlhParams p) N)
-    (family : CacheopsRust.cache.HashFamily) (seeds sk pk m ctx : Slice U8) (rnd : Array U8 N)
+    (family : CacheopsRust.family.HashFamily) (seeds sk pk m ctx : Slice U8) (rnd : Array U8 N)
     (sha2 : family=.Sha2 → CacheopsRust.cache.constructor.TreeKernel b.sha2 (familyParams p family))
     (shake : family=.Shake → CacheopsRust.cache.constructor.TreeKernel b.shake (familyParams p family))
     (ss : seeds.length = 3*N.val) (ks : sk.length = 4*N.val) (ps : pk.length = 2*N.val)
     (short : ctx.length ≤ 255) (room : Room m.length (msgSlack N.val+257)) :
     (do let (c,secret,pub) ← keygen N b.sha2 b.shake family p seeds sk pk
-        let c ← if eager then cache.TopTreeCache.precompute_layer_d2 c p secret else ok c
-        let sig ← signer p c m ctx secret rnd
-        match sig with
+        match c with
         | none => ok false
-        | some signature => verify family p m signature.deref ctx pub) = ok true := by
+        | some c => do
+            let c ← if eager then cache.TopTreeCache.precompute_layer_d2 c p secret else ok c
+            let sig ← signer p c m ctx secret rnd
+            match sig with
+            | none => ok false
+            | some signature => verify family p m signature.deref ctx pub) = ok true := by
   have hn : (familyParams p family).n = N.val := by cases family <;> exact hp.n
   have hd : p.d.val = (familyParams p family).d := by cases family <;> rfl
   have ht : p.hp.val = (familyParams p family).hp := by cases family <;> rfl
   have pv := familyParams_valid p hp family
-  obtain ⟨⟨c,secret,pub⟩,gen,g⟩ := spec_imp_exists (keygen_spec b.sha2 b.shake family p _ hp.n_eq.symm hn hd ht pv
+  obtain ⟨⟨_,secret,pub⟩,gen,c,rfl,g⟩ := spec_imp_exists (keygen_spec b.sha2 b.shake family p _ hp.n_eq.symm hn hd ht pv
     sha2 shake seeds sk pk ss ks ps)
   have hf := g.familyEq
   have prepare : (if eager then @cache.TopTreeCache.precompute_layer_d2 N b c p secret else ok c) ⦃ c' =>
@@ -104,17 +107,20 @@ theorem keygen_sign_verify_with (eager : Bool) {N : Usize} [b : Builders N]
 theorem keygen_sign_verify_with_precompute (eager : Bool) {N : Usize}
     [dispatch : Closed.Backend] [Closed.DispatchCorrect dispatch N] [builder : slhdsa.cache.builder.nativeShake.Backend]
     (correct : slhdsa.cache.builder.nativeShake.Correct builder N) (p : CacheopsRust.params.Params) (hp : PN (toSlhParams p) N)
-    (family : CacheopsRust.cache.HashFamily) (seeds sk pk m ctx : Slice U8) (rnd : Array U8 N)
+    (family : CacheopsRust.family.HashFamily) (seeds sk pk m ctx : Slice U8) (rnd : Array U8 N)
     (ss : seeds.length = 3*N.val) (ks : sk.length = 4*N.val) (ps : pk.length = 2*N.val)
     (short : ctx.length ≤ 255) (room : Room m.length (msgSlack N.val+257)) :
     (do let (c,secret,pub) ← keygen N slhdsa.cache.sha2_ops.build_xmss_tree
           (@slhdsa.cache.builder.nativeShake.build_xmss_tree builder N) family p seeds sk pk
-        let c ← if eager then (@cache.TopTreeCache.precompute_layer_d2 N
-          (@extractedBuilders N builder) c p secret) else ok c
-        let sig ← @cache.sign_cached dispatch N p m ctx secret rnd c
-        match sig with
+        match c with
         | none => ok false
-        | some signature => @verifyGenerated N family (toSlhParams p) m signature.deref ctx pub) = ok true :=
+        | some c => do
+            let c ← if eager then (@cache.TopTreeCache.precompute_layer_d2 N
+              (@extractedBuilders N builder) c p secret) else ok c
+            let sig ← @cache.sign_cached dispatch N p m ctx secret rnd c
+            match sig with
+            | none => ok false
+            | some signature => @verifyGenerated N family (toSlhParams p) m signature.deref ctx pub) = ok true :=
   @keygen_sign_verify_with eager N (@extractedBuilders N builder)
     (fun p c m ctx sk rnd => @cache.sign_cached dispatch N p m ctx sk rnd c) (fun p h c => sign_cached_spec p h c)
     (portableCachedVerifier N) (portableCachedVerifier_correct N)
@@ -127,17 +133,20 @@ source replay for both hash families. -/
 theorem scalar_keygen_sign_verify_using (eager : Bool) {N : Usize}
     (verify : CachedVerifier N) (correct : CachedVerifierCorrect verify)
     (p : CacheopsRust.params.Params) (hp : PN (toSlhParams p) N)
-    (family : CacheopsRust.cache.HashFamily) (seeds sk pk m ctx : Slice U8) (rnd : Array U8 N)
+    (family : CacheopsRust.family.HashFamily) (seeds sk pk m ctx : Slice U8) (rnd : Array U8 N)
     (ss : seeds.length = 3*N.val) (ks : sk.length = 4*N.val) (ps : pk.length = 2*N.val)
     (short : ctx.length ≤ 255) (room : Room m.length (msgSlack N.val+257)) :
     (do let (c,secret,pub) ← keygen N slhdsa.cache.sha2_ops.build_xmss_tree
           (@slhdsa.cache.builder.nativeShake.build_xmss_tree slhdsa.cache.builder.nativeShake.scalar N) family p seeds sk pk
-        let c ← if eager then (@cache.TopTreeCache.precompute_layer_d2 N
-          (@extractedBuilders N slhdsa.cache.builder.nativeShake.scalar) c p secret) else ok c
-        let sig ← @cache.sign_cached Closed.scalar N p m ctx secret rnd c
-        match sig with
+        match c with
         | none => ok false
-        | some signature => verify family p m signature.deref ctx pub) = ok true :=
+        | some c => do
+            let c ← if eager then (@cache.TopTreeCache.precompute_layer_d2 N
+              (@extractedBuilders N slhdsa.cache.builder.nativeShake.scalar) c p secret) else ok c
+            let sig ← @cache.sign_cached Closed.scalar N p m ctx secret rnd c
+            match sig with
+            | none => ok false
+            | some signature => verify family p m signature.deref ctx pub) = ok true :=
   @keygen_sign_verify_with eager N (@extractedBuilders N slhdsa.cache.builder.nativeShake.scalar)
     (fun p c m ctx sk rnd => @cache.sign_cached Closed.scalar N p m ctx sk rnd c)
     (fun p h c => sign_cached_spec p h c) verify correct p hp family seeds sk pk m ctx rnd
@@ -149,30 +158,36 @@ theorem scalar_keygen_sign_verify_using (eager : Bool) {N : Usize}
 
 theorem scalar_keygen_sign_verify_with_precompute (eager : Bool) {N : Usize}
     (p : CacheopsRust.params.Params) (hp : PN (toSlhParams p) N)
-    (family : CacheopsRust.cache.HashFamily) (seeds sk pk m ctx : Slice U8) (rnd : Array U8 N)
+    (family : CacheopsRust.family.HashFamily) (seeds sk pk m ctx : Slice U8) (rnd : Array U8 N)
     (ss : seeds.length = 3*N.val) (ks : sk.length = 4*N.val) (ps : pk.length = 2*N.val)
     (short : ctx.length ≤ 255) (room : Room m.length (msgSlack N.val+257)) :
     (do let (c,secret,pub) ← keygen N slhdsa.cache.sha2_ops.build_xmss_tree
           (@slhdsa.cache.builder.nativeShake.build_xmss_tree slhdsa.cache.builder.nativeShake.scalar N) family p seeds sk pk
-        let c ← if eager then (@cache.TopTreeCache.precompute_layer_d2 N
-          (@extractedBuilders N slhdsa.cache.builder.nativeShake.scalar) c p secret) else ok c
-        let sig ← @cache.sign_cached Closed.scalar N p m ctx secret rnd c
-        match sig with
+        match c with
         | none => ok false
-        | some signature => @verifyGenerated N family (toSlhParams p) m signature.deref ctx pub) = ok true :=
+        | some c => do
+            let c ← if eager then (@cache.TopTreeCache.precompute_layer_d2 N
+              (@extractedBuilders N slhdsa.cache.builder.nativeShake.scalar) c p secret) else ok c
+            let sig ← @cache.sign_cached Closed.scalar N p m ctx secret rnd c
+            match sig with
+            | none => ok false
+            | some signature => @verifyGenerated N family (toSlhParams p) m signature.deref ctx pub) = ok true :=
   scalar_keygen_sign_verify_using eager (portableCachedVerifier N) (portableCachedVerifier_correct N)
     p hp family seeds sk pk m ctx rnd ss ks ps short room
 
 theorem scalar_keygen_sign_verify {N : Usize} (p : CacheopsRust.params.Params) (hp : PN (toSlhParams p) N)
-    (family : CacheopsRust.cache.HashFamily) (seeds sk pk m ctx : Slice U8) (rnd : Array U8 N)
+    (family : CacheopsRust.family.HashFamily) (seeds sk pk m ctx : Slice U8) (rnd : Array U8 N)
     (ss : seeds.length = 3*N.val) (ks : sk.length = 4*N.val) (ps : pk.length = 2*N.val)
     (short : ctx.length ≤ 255) (room : Room m.length (msgSlack N.val+257)) :
     (do let (c,secret,pub) ← keygen N slhdsa.cache.sha2_ops.build_xmss_tree
           (@slhdsa.cache.builder.nativeShake.build_xmss_tree slhdsa.cache.builder.nativeShake.scalar N) family p seeds sk pk
-        let sig ← @cache.sign_cached Closed.scalar N p m ctx secret rnd c
-        match sig with
+        match c with
         | none => ok false
-        | some signature => @verifyGenerated N family (toSlhParams p) m signature.deref ctx pub) = ok true :=
+        | some c => do
+            let sig ← @cache.sign_cached Closed.scalar N p m ctx secret rnd c
+            match sig with
+            | none => ok false
+            | some signature => @verifyGenerated N family (toSlhParams p) m signature.deref ctx pub) = ok true :=
   by simpa only [Bool.false_eq_true, ite_false, bind_ok] using scalar_keygen_sign_verify_with_precompute false p hp family seeds sk pk m ctx rnd ss ks ps short room
 
 end CacheopsRust.Public

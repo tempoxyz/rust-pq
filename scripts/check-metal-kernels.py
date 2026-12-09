@@ -166,9 +166,9 @@ def audit_ffi_and_host_boundary() -> str:
         [
             "validate_geometry::<N>(p)?;",
             "check_grid(num_sigs, sig_bytes.max(d * leaves_per_tree * words))?;",
-            "let s1 = if p.a <= 8 { p.a } else { 7 };",
-            "let s2 = p.a - s1;",
-            "check_grid(num_sigs, p.k as usize * subtrees_per_tree as usize * words)?;",
+            "let s1 = if p.a() <= 8 { p.a() } else { 7 };",
+            "let s2 = p.a() - s1;",
+            "check_grid(num_sigs, p.k() as usize * subtrees_per_tree as usize * words)?;",
             "check_grid(num_sigs, d * leaves_per_tree * wots_len * words)?;",
             "let cleanup = ScratchUse(&mut locked);",
             "let pool = &mut *cleanup.0;",

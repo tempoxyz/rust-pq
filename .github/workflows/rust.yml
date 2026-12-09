@@ -1,0 +1,156 @@
+name: rust
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    name: cargo test rust (${{ matrix.suite }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [depot-ubuntu-latest-16, depot-ubuntu-latest-arm-16]
+        suite: [core, platform]
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Secure runner
+        uses: tempoxyz/gh-actions/actions/secure-runner@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        uses: tempoxyz/gh-actions/vendor/dtolnay/rust-toolchain@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+        with:
+          toolchain: stable
+
+      - name: Restore Cargo cache
+        id: cargo-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            rust/target
+          key: cargo-rust-${{ matrix.suite }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: |
+            cargo-rust-${{ matrix.suite }}-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Test rust crate (default and hw-sha2)
+        if: matrix.suite == 'core'
+        working-directory: rust
+        run: |
+          set -euo pipefail
+          cargo test --locked --release
+          cargo test --locked --release --features hw-sha2
+
+      - name: Test rust crate (platform-sha2 and parallel)
+        if: matrix.suite == 'platform'
+        working-directory: rust
+        run: |
+          set -euo pipefail
+          cargo test --locked --release --features platform-sha2
+          cargo test --locked --release --features parallel
+          cargo test --locked --release --test feature_composition --features cache
+          cargo test --locked --release --test feature_composition --features cache,prehash
+          cargo test --locked --release --test feature_composition --features threads
+          cargo test --locked --release --test feature_composition --features cache,threads
+          cargo test --locked --release --test feature_composition --features simd
+
+      - name: Save Cargo cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cargo-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            rust/target
+          key: cargo-rust-${{ matrix.suite }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust/Cargo.lock') }}
+
+  compat:
+    name: cargo test compat (${{ matrix.suite }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [depot-ubuntu-latest-16, depot-ubuntu-latest-arm-16]
+        suite: [default, hw-sha2, platform-sha2, no-default]
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Secure runner
+        uses: tempoxyz/gh-actions/actions/secure-runner@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        uses: tempoxyz/gh-actions/vendor/dtolnay/rust-toolchain@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+        with:
+          toolchain: stable
+
+      - name: Restore Cargo cache
+        id: cargo-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            compat/target
+          key: cargo-compat-${{ matrix.suite }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('compat/Cargo.lock') }}
+          restore-keys: |
+            cargo-compat-${{ matrix.suite }}-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Test compat crate (default)
+        if: matrix.suite == 'default'
+        working-directory: compat
+        run: cargo test --locked --release
+
+      - name: Test compat crate (hw-sha2)
+        if: matrix.suite == 'hw-sha2'
+        working-directory: compat
+        run: cargo test --locked --release --features hw-sha2
+
+      - name: Test compat crate (platform-sha2)
+        if: matrix.suite == 'platform-sha2'
+        working-directory: compat
+        run: cargo test --locked --release --features platform-sha2
+
+      - name: Test compat crate (no-default-features matrix)
+        if: matrix.suite == 'no-default'
+        working-directory: compat
+        run: |
+          set -euo pipefail
+          cargo test --locked --release --no-default-features
+          cargo test --locked --release --no-default-features --features alloc
+          cargo test --locked --release --no-default-features --features getrandom
+
+      - name: Save Cargo cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cargo-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            compat/target
+          key: cargo-compat-${{ matrix.suite }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('compat/Cargo.lock') }}

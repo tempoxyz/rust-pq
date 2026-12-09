@@ -9,10 +9,21 @@
 //!
 //! Run both ways: `cargo test` checks the portable (verified) code, and
 //! `cargo test --features hw-sha2` checks the hardware backend.
+#![allow(
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_possible_wrap,
+    reason = "test and benchmark code: a panic is a failure report, and every input is fixed"
+)]
 
 use sha2::digest::generic_array::GenericArray;
 
-/// SplitMix64: a small deterministic generator, so failures reproduce.
+/// `SplitMix64`: a small deterministic generator, so failures reproduce.
 struct Rng(u64);
 
 impl Rng {
@@ -43,7 +54,7 @@ fn compress_matches_reference_on_random_inputs() {
     let mut data = [0u8; 64 + 37];
     for case in 0..200_000u32 {
         let mut state = [0u32; 8];
-        for s in state.iter_mut() {
+        for s in &mut state {
             *s = rng.next() as u32;
         }
         rng.fill(&mut data);
@@ -74,7 +85,7 @@ fn compress_matches_reference_on_edge_inputs() {
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected = "the block runs past the end of the data")]
 fn compress_panics_past_the_end() {
     let data = [0u8; 100];
     let _ = slhdsa::sha256::compress(&slhdsa::sha256::H0, &data, 37);
@@ -109,7 +120,7 @@ fn chain_case<const N: usize>(
     what: &str,
 ) {
     let mut state = [0u32; 8];
-    for s in state.iter_mut() {
+    for s in &mut state {
         *s = rng.next() as u32;
     }
     let mut blocks = vec![[0u8; 64]; n];
@@ -123,7 +134,7 @@ fn chain_case<const N: usize>(
         (start[i], end[i]) = range(rng, i);
     }
     // Slices longer than `blocks` are allowed.
-    if rng.next() % 2 == 0 {
+    if rng.next().is_multiple_of(2) {
         start.push(7);
         end.push(9);
     }
@@ -141,17 +152,17 @@ fn chain_case<const N: usize>(
 /// the next.
 #[test]
 fn chain_blocks_matches_reference_16() {
-    chain_blocks_matches_reference::<16>()
+    chain_blocks_matches_reference::<16>();
 }
 
 #[test]
 fn chain_blocks_matches_reference_24() {
-    chain_blocks_matches_reference::<24>()
+    chain_blocks_matches_reference::<24>();
 }
 
 #[test]
 fn chain_blocks_matches_reference_32() {
-    chain_blocks_matches_reference::<32>()
+    chain_blocks_matches_reference::<32>();
 }
 
 fn chain_blocks_matches_reference<const N: usize>() {
@@ -160,10 +171,10 @@ fn chain_blocks_matches_reference<const N: usize>() {
     let mut random_head = |rng: &mut Rng, _i: usize, h: &mut [u8; 16]| rng.fill(h);
     let mut same_head = |_rng: &mut Rng, _i: usize, h: &mut [u8; 16]| *h = [0x5a; 16];
     let mut mixed_head = |rng: &mut Rng, i: usize, h: &mut [u8; 16]| {
-        if i % 3 == 0 {
-            rng.fill(h)
+        if i.is_multiple_of(3) {
+            rng.fill(h);
         } else {
-            *h = [(i / 5) as u8; 16]
+            *h = [(i / 5) as u8; 16];
         }
     };
     for round in 0..40u32 {
@@ -248,7 +259,7 @@ fn chains_are_independent<const N: usize>() {
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected = "a step range is missing")]
 fn chain_blocks_panics_if_a_range_is_missing() {
     let mut blocks = [[0u8; 64]; 5];
     slhdsa::hash::chain_blocks::<16>(&slhdsa::sha256::H0, &mut blocks, &[0; 5], &[1; 4]);
@@ -275,7 +286,7 @@ fn sha512_compress_matches_reference() {
     let mut data = [0u8; 128 + 41];
     for case in 0..50_000u32 {
         let mut state = [0u64; 8];
-        for s in state.iter_mut() {
+        for s in &mut state {
             *s = rng.next();
         }
         rng.fill(&mut data);
@@ -287,7 +298,7 @@ fn sha512_compress_matches_reference() {
 }
 
 #[test]
-#[should_panic]
+#[should_panic(expected = "a step range is missing")]
 fn chain_blocks_panics_if_a_range_is_missing_32() {
     let mut blocks = [[0u8; 64]; 5];
     slhdsa::hash::chain_blocks::<32>(&slhdsa::sha256::H0, &mut blocks, &[0; 4], &[1; 5]);

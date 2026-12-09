@@ -62,10 +62,10 @@ theorem install_step (digits : Slice U32) (order : Order) (work : Usize)
     (indices starts : LaneArray) (active : U16) (pos : Usize) (assigned : U16)
     (room : active ≠ core.num.U16.MAX) (pending : pos.val < work.val) (cap : work.val ≤ 67)
     (indexOK : order.val[pos.val]!.val < digits.length) :
-    recover_loop5_loop0.body digits order work indices starts active pos assigned ⦃ flow =>
+    recover_loop4_loop0.body digits order work indices starts active pos assigned ⦃ flow =>
       ∃ s lane, flow = cont s ∧ installed digits order (indices,starts,active,pos,assigned) s lane ⦄ := by
   obtain ⟨lane,hl,free⟩ := free_lane active room
-  unfold recover_loop5_loop0.body
+  unfold recover_loop4_loop0.body
   simp only [bne_iff_ne,if_pos room,if_pos (show pos < work from pending),lift,
     WotsRust.core.num.U16.trailing_zeros,ChainWriteRust.core.num.U16.trailing_zeros,bind_ok]
   step as ⟨index,hi⟩
@@ -100,18 +100,18 @@ theorem refill_loop (digits : Slice U32) (order : Order) (work : Usize)
     (indices starts : LaneArray) (active : U16) (pos : Usize)
     (startOK : pos.val ≤ work.val) (cap : work.val ≤ 67)
     (indexOK : ∀ i < work.val, order.val[i]!.val < digits.length) :
-    recover_loop5_loop0 digits order work indices starts active pos 0#u16 ⦃ result =>
+    recover_loop4_loop0 digits order work indices starts active pos 0#u16 ⦃ result =>
       let (_,_,mask,p,_) := result
       FillHistory digits order (indices,starts,active,pos,0#u16) result ∧
       p.val ≤ work.val ∧ (mask = core.num.U16.MAX ∨ p = work) ⦄ := by
-  unfold recover_loop5_loop0
+  unfold recover_loop4_loop0
   let initial : FillState := (indices,starts,active,pos,0#u16)
   apply loop.spec_decr_nat (measure := fun s : FillState => work.val-s.2.2.2.1.val)
     (inv := fun s => FillHistory digits order initial s ∧ s.2.2.2.1.val ≤ work.val)
   · rintro ⟨ix,st,m,p,a⟩ ⟨history,le⟩
     simp only at le
     by_cases full : m = core.num.U16.MAX
-    · simp only [recover_loop5_loop0.body,bne_iff_ne,if_neg (not_not_intro full),step_simps]
+    · simp only [recover_loop4_loop0.body,bne_iff_ne,if_neg (not_not_intro full),step_simps]
       exact ⟨history,le,Or.inl full⟩
     · by_cases pending : p.val < work.val
       · apply WP.spec_mono (install_step digits order work ix st m p a full pending cap (indexOK _ pending))
@@ -120,7 +120,7 @@ theorem refill_loop (digits : Slice U32) (order : Order) (work : Usize)
         change p'.val = p.val+1 at inc
         refine ⟨⟨.push lane history update,?_⟩,?_⟩ <;> simp only <;> omega
       · have eq : p=work := UScalar.eq_of_val_eq (by omega)
-        simp only [recover_loop5_loop0.body,bne_iff_ne,if_pos full,if_neg (show ¬p<work from pending),step_simps]
+        simp only [recover_loop4_loop0.body,bne_iff_ne,if_pos full,if_neg (show ¬p<work from pending),step_simps]
         exact ⟨history,le,Or.inr eq⟩
   · exact ⟨.empty,startOK⟩
 
@@ -194,7 +194,7 @@ theorem refill_spec (digits : Slice U32) (order : Order) (work : Usize)
     (indices starts : LaneArray) (active : U16) (pos : Usize)
     (startOK : pos.val ≤ work.val) (cap : work.val ≤ 67)
     (indexOK : ∀ i < work.val, order.val[i]!.val < digits.length) :
-    recover_loop5_loop0 digits order work indices starts active pos 0#u16 ⦃ s =>
+    recover_loop4_loop0 digits order work indices starts active pos 0#u16 ⦃ s =>
       mapped digits order indices starts active pos s ∧ s.2.2.2.1.val ≤ work.val ∧
         (s.2.2.1 = core.num.U16.MAX ∨ s.2.2.2.1 = work) ⦄ := by
   apply WP.spec_mono (refill_loop digits order work indices starts active pos startOK cap indexOK)

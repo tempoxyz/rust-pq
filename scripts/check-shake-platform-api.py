@@ -181,7 +181,7 @@ def facade_adapter(target, scratch):
     roots = tuple(f"crate::shake::adapter::{name}" for name in operations)
     cuts = tuple(f"crate::shake::slh::{name}" for name in
                  ("with_context", "slh_sign_internal", "slh_keygen_internal"))
-    package = facade["extract"]("rust", target, "ShakeAdapter", scratch, roots, cuts)
+    package = facade["extract"]("rust", target, "ShakeAdapter", scratch, roots, cuts, features=facade["COMPAT_FEATURES"])
     for filename in ("Funs.lean", "Types.lean"):
         known = set(common["declarations"](common["body"](LEAN / "Slhdsa" / filename)))
         actual = set(common["declarations"](common["body"](package / filename)))

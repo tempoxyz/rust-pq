@@ -34,8 +34,8 @@ run_cmd do
     let session := `ArmSession.slhdsa ++ s
     let slack := Syntax.mkNumLit (if s == `sha2_128s || s == `sha2_128f then "409" else "561")
     elabCommand (← `(theorem $(id (s ++ `roundTrip)) :
-        RoundTrip $(id (`Spec ++ s)) $slack $(id (k ++ `keygen)) $(id (sdk ++ `sign))
-          $(id (sdk ++ `sign_deterministic)) $(id (sdk ++ `verify)) := by
+        RoundTrip $(id (`Spec ++ s)) $slack $(id (k ++ `api.keygen)) $(id (sdk ++ `api.sign))
+          $(id (sdk ++ `api.sign_deterministic)) $(id (sdk ++ `api.verify)) := by
       intro seeds sk0 pk0 m ctx rnd deterministic room valid
       obtain ⟨⟨sk,pk⟩,generated,keys⟩ := spec_imp_exists
         ($(id (`ArmKeys.slhdsa ++ s ++ `keygen_spec)) seeds sk0 pk0)

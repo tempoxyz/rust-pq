@@ -29,16 +29,16 @@ def cache.TopTreeCache.sign_mut
     let pk_root ← util.block N sk 3#usize
     let (hf, (r, digest)) ←
       match self.family with
-      | cache.HashFamily.Sha2 =>
+      | family.HashFamily.Sha2 =>
         do
         let p1 ←
           cache.sha2_ops.pure_digest p sk_prf pk_seed pk_root addrnd ctx m
-        ok (cache.HashFamily.Sha2, p1)
-      | cache.HashFamily.Shake =>
+        ok (family.HashFamily.Sha2, p1)
+      | family.HashFamily.Shake =>
         do
         let p1 ←
           cache.shake_ops.pure_digest p sk_prf pk_seed pk_root addrnd ctx m
-        ok (cache.HashFamily.Shake, p1)
+        ok (family.HashFamily.Shake, p1)
     let s := alloc.vec.Vec.deref digest
     let tree_d2 ← cache.TopTreeCache.layer_d2_tree_index N p s
     let (o, self1) ←
@@ -50,13 +50,13 @@ def cache.TopTreeCache.sign_mut
       then cache.TopTreeCache.lookup_d2 self1 tree_d2
       else ok none
     match self1.family with
-    | cache.HashFamily.Sha2 =>
+    | family.HashFamily.Sha2 =>
       let s1 := alloc.vec.Vec.deref digest
       let s2 := alloc.vec.Vec.deref self1.top_tree
       let sig ←
         cache.sha2_ops.sign_from_digest p sk_seed pk_seed r s1 s2 d2_hit
       ok (some sig, self1)
-    | cache.HashFamily.Shake =>
+    | family.HashFamily.Shake =>
       let s1 := alloc.vec.Vec.deref digest
       let s2 := alloc.vec.Vec.deref self1.top_tree
       let sig ←

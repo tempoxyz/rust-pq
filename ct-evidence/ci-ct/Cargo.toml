@@ -1,0 +1,23 @@
+[package]
+name = "ci-ct"
+version = "0.1.0"
+edition = "2021"
+description = "Automated constant-time regression harnesses (Valgrind taint checks and extended dudect) for slhdsa and slhdsa-compat"
+publish = false
+
+[workspace]
+
+[features]
+default = []
+valgrind = []
+hw-sha2 = ["slhdsa/hw-sha2", "slh_dsa/hw-sha2"]
+platform-sha2 = ["hw-sha2", "slhdsa/platform-sha2", "slh_dsa/platform-sha2"]
+parallel = ["platform-sha2", "slhdsa/parallel", "slh_dsa/parallel"]
+
+[dependencies]
+slhdsa = { path = "../../rust", features = ["hazmat"] }
+slh_dsa = { package = "slhdsa-compat", path = "../../compat", features = ["hazmat"] }
+pkcs8 = { version = "0.11", features = ["alloc"] }
+
+[profile.release]
+debug = true

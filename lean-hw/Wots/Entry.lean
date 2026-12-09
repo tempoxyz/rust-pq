@@ -19,7 +19,7 @@ theorem entry_spec {N L : Usize} (P : Spec.Params) (state : Array U32 8#usize) (
       (∀ j k, k < 16 → base.val[k]! j = word (padFrom 64
         (((adrsS (WotsRust.addressOf a)).setTypeAndClear Spec.WOTS_PRF).compress ++ bytes sk.val)) (4*k)) →
       Trace two (fun j => schedule (laneBlock base j)) (laneState iv) 2 →
-      wots_endpoints_loop1 N ⟨⟨0#usize,total⟩,16#usize⟩ first out base iv
+      wots_endpoints_loop0 N ⟨⟨0#usize,total⟩,16#usize⟩ first out base iv
         (fun j => BitVec.ofNat 32 j.val) (fun _ => 0xffff) (fun _ => 0x50000) len two ⦃ post ⦄) :
     wots_endpoints state sk a first out ⦃ post ⦄ := by
   unfold wots_endpoints
@@ -37,8 +37,21 @@ theorem entry_spec {N L : Usize} (P : Spec.Params) (state : Array U32 8#usize) (
   step as ⟨len,hlen⟩
   all_goals try scalar_tac
   have lenOK : len.val = 2*N.val+3 := by scalar_tac
-  step with first_two iv w (laneBlock w) (fun k hk j =>
-    (Leaf.word_blockOf (chainWords w j) k (by omega)).symm) as ⟨two,htwo⟩
+  have ht0 : Trace iv (fun j => schedule (laneBlock w j)) (laneState iv) 0 := by simp [Trace]
+  step as ⟨mi0, hmi0⟩
+  step as ⟨k0, hk0⟩
+  step with round_spec iv mi0 k0 (fun j => schedule (laneBlock w j)) 0
+    (by simpa only [hk0, ← getElem!_pos] using constants ⟨0, by decide⟩)
+    (fun j => by unfold laneBlock; rw [hmi0, ← getElem!_pos, slhdsa.schedule_lt16 _ _ (by decide), Leaf.word_blockOf (chainWords w j) 0 (by decide)]; rfl) as ⟨a0, ha0⟩
+  have ht1 : Trace a0 (fun j => schedule (laneBlock w j)) (laneState iv) 1 := by
+    intro j; rw [ha0, ht0, List.range_succ, List.foldl_append]; rfl
+  step as ⟨mi1, hmi1⟩
+  step as ⟨k1, hk1⟩
+  step with round_spec a0 mi1 k1 (fun j => schedule (laneBlock w j)) 1
+    (by simpa only [hk1, ← getElem!_pos] using constants ⟨1, by decide⟩)
+    (fun j => by unfold laneBlock; rw [hmi1, ← getElem!_pos, slhdsa.schedule_lt16 _ _ (by decide), Leaf.word_blockOf (chainWords w j) 1 (by decide)]; rfl) as ⟨two, htwo_step⟩
+  have htwo : Trace two (fun j => schedule (laneBlock w j)) (laneState iv) 2 := by
+    intro j; rw [htwo_step, ht1, List.range_succ, List.foldl_append]; rfl
   step as ⟨total,htotal⟩
   all_goals try (change len.val*out.length ≤ Usize.max; simpa only [lenOK] using fits)
   step as ⟨it,hit,hstep⟩

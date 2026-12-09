@@ -8,9 +8,9 @@ import tempfile
 
 shared = runpy.run_path(str(Path(__file__).with_name("check-parallel-fors-tickets.py")))
 common, lean, decls = (shared[key] for key in ("common","lean","decls"))
-stem = "crate::shake::slh::parallel::"
-module = "shake.slh.parallel."
-native = module+"shake_fors_simd."
+stem = "crate::slh::parallel::_fors_low::"
+module = "slh.parallel._fors_low."
+native = "shake.fors_simd_"
 cuts = ["crate::shake::batch::short_active","crate::shake::batch::pair_active",
         "crate::shake::fors_batch::fors_leaves_fused","crate::shake::fors_batch::fors_subtree_horiz"]
 
@@ -26,11 +26,11 @@ def extract(tmp,target):
     code=work.split("WorkKind::ForsShakeLow {",1)[1].split("WorkKind::ForsShakeDirect {",1)[0]
     before,body=code.split("let first = first as usize;",1)
     expected='''first, active, low_h, } => { let _ = (first, active, low_h);
-      shake_only! { #[cfg(any( all(target_arch = "aarch64", target_endian = "little"),
-      all(target_arch = "x86_64", target_feature = "sse2") ))] {'''
+      #[cfg(all( feature = "simd", any( all(target_arch = "aarch64", target_endian = "little"),
+      all(target_arch = "x86_64", target_feature = "sse2") ) ))] {'''
     if before.split()!=expected.split() or not body.rstrip().endswith("}"):
         raise ValueError("worker arm or cfg guard changed")
-    body,n=re.subn(r'\s*}\s*}\s*}\s*$',"",body)
+    body,n=re.subn(r'\s*}\s*}\s*$',"",body)
     for name,value in (("sk","secret"),("low","sibs")):
         pattern=r'fors_direct\[([^\]]+)\]\s*\.set\('+value+r'\[lane\]\)\s*\.expect\("unique SHAKE FORS '+name+r' slot"\);'
         body,changed=re.subn(pattern,lambda m:"journal.push(("+m[1]+", "+value+"[lane]));",body)
@@ -38,9 +38,12 @@ def extract(tmp,target):
             raise ValueError(f"{name} row publication changed")
     if n!=1 or ".set(" in body:
         raise ValueError("unexpected publication or worker suffix")
+    body = body.replace("F::shake_fors_simd_secrets(", "crate::shake::fors_simd_secrets(").replace("F::shake_fors_simd_nodes_active(", "crate::shake::fors_simd_nodes_active(")
     path.write_text(src+'''
-shake_only! {
-    fn low_ticket<const N: usize>(sk: &[u8; N], seed: &[u8; N], fors_addr: Adrs,
+#[cfg(all(feature = "simd", any(all(target_arch = "aarch64", target_endian = "little"), all(target_arch = "x86_64", target_feature = "sse2"))))]
+mod _fors_low {
+    use super::*;
+    pub(crate) fn low_ticket<const N: usize>(sk: &[u8; N], seed: &[u8; N], fors_addr: Adrs,
         fors_indices: &Vec<u32>, a: u32, first: u16, active: u8, low_h: u8, fors_stride: usize)
         -> Vec<(usize,[u8;N])> {
         let mut journal=Vec::new();
@@ -56,7 +59,7 @@ shake_only! {
 def program(pkg,width):
     text=[]
     extern=set(re.findall(r"^axiom ([\w.]+)",(pkg/"FunsExternal_Template.lean").read_text(),re.M))
-    allowed={"core.array.Array.map",*(c.replace("crate::","").replace("::",".") for c in cuts)}
+    allowed={*(c.replace("crate::","").replace("::",".") for c in cuts)}
     if extern!=allowed:
         raise ValueError(f"unexpected native calls {extern ^ allowed}")
     w="@[global_simps, irreducible] def shake256.parallel.WIDTH : Std.Usize := "+str(width)+"#usize"
@@ -64,7 +67,7 @@ def program(pkg,width):
     for name in ("Types","Funs"):
         known=set(decls(lean.parent/f"lean/Slhdsa/{name}.lean","slhdsa"))
         for d in decls(pkg/(name+".lean"),"CacheopsRust"):
-            if re.search(r"\bdef\s+"+re.escape(module),d):
+            if re.search(r"\bdef\s+(?:"+re.escape(module)+"|"+re.escape(native)+")",d):
                 text.append(d)
             elif d==w:
                 seen=True

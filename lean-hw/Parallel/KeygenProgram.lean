@@ -83,59 +83,21 @@ def slh.slh_keygen_internal
   Result ((Slice Std.U8) × (Slice Std.U8))
   := do
   let a ← address.Adrs.new
-  let i ← p.d - 1#u32
+  let o ← lift (U32.checked_sub p.d 1#u32)
+  let i ← core.option.Option.expect o (toStr "FIPS 205 sets have d >= 1")
   let adrs ← address.Adrs.with_layer a i
   let seed ← hash.seed_ctx pk_seed
-  let o ← slh.parallel.keygen p sk_seed seed adrs
+  let o1 ← slh.parallel.keygen p sk_seed seed adrs
   let pk_root ←
     core.option.Option.unwrap_or_else
       (slh.slh_keygen_internal.closure.Insts.CoreOpsFunctionFnOnceTupleArrayU8N
-      N) o (sk_seed, p, seed, adrs)
-  let (s, index_mut_back) ←
-    core.slice.index.Slice.index_mut
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) sk
-      { start := 0#usize, «end» := N }
-  let s1 ← lift (Array.to_slice sk_seed)
-  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
-  let sk1 := index_mut_back s2
-  let i1 ← 2#usize * N
-  let (s3, index_mut_back1) ←
-    core.slice.index.Slice.index_mut
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) sk1
-      { start := N, «end» := i1 }
-  let s4 ← lift (Array.to_slice sk_prf)
-  let s5 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s3 s4
-  let sk2 := index_mut_back1 s5
-  let i2 ← 3#usize * N
-  let (s6, index_mut_back2) ←
-    core.slice.index.Slice.index_mut
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) sk2
-      { start := i1, «end» := i2 }
-  let s7 ← lift (Array.to_slice pk_seed)
-  let s8 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s6 s7
-  let sk3 := index_mut_back2 s8
-  let i3 ← 4#usize * N
-  let (s9, index_mut_back3) ←
-    core.slice.index.Slice.index_mut
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) sk3
-      { start := i2, «end» := i3 }
-  let s10 ← lift (Array.to_slice pk_root)
-  let s11 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s9 s10
-  let (s12, index_mut_back4) ←
-    core.slice.index.Slice.index_mut
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) pk
-      { start := 0#usize, «end» := N }
-  let s13 ← lift (Array.to_slice pk_seed)
-  let s14 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s12 s13
-  let pk1 := index_mut_back4 s14
-  let (s15, index_mut_back5) ←
-    core.slice.index.Slice.index_mut
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) pk1
-      { start := N, «end» := i1 }
-  let s16 ← lift (Array.to_slice pk_root)
-  let s17 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s15 s16
-  let sk4 := index_mut_back3 s11
-  let pk2 := index_mut_back5 s17
+      N) o1 (sk_seed, p, seed, adrs)
+  let sk1 ← util.set_block sk 0#usize sk_seed
+  let sk2 ← util.set_block sk1 1#usize sk_prf
+  let sk3 ← util.set_block sk2 2#usize pk_seed
+  let sk4 ← util.set_block sk3 3#usize pk_root
+  let pk1 ← util.set_block pk 0#usize pk_seed
+  let pk2 ← util.set_block pk1 1#usize pk_root
   ok (sk4, pk2)
 end S2
 
@@ -177,59 +139,21 @@ def shake.slh.slh_keygen_internal
   Result ((Slice Std.U8) × (Slice Std.U8))
   := do
   let a ← address.Adrs.new
-  let i ← p.d - 1#u32
+  let o ← lift (U32.checked_sub p.d 1#u32)
+  let i ← core.option.Option.expect o (toStr "FIPS 205 sets have d >= 1")
   let adrs ← address.Adrs.with_layer a i
   let seed ← shake.hash.seed_ctx pk_seed
-  let o ← shake.slh.parallel.keygen p sk_seed seed adrs
+  let o1 ← shake.slh.parallel.keygen p sk_seed seed adrs
   let pk_root ←
     core.option.Option.unwrap_or_else
       (shake.slh.slh_keygen_internal.closure.Insts.CoreOpsFunctionFnOnceTupleArrayU8N
-      N) o (sk_seed, p, seed, adrs)
-  let (s, index_mut_back) ←
-    core.slice.index.Slice.index_mut
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) sk
-      { start := 0#usize, «end» := N }
-  let s1 ← lift (Array.to_slice sk_seed)
-  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
-  let sk1 := index_mut_back s2
-  let i1 ← 2#usize * N
-  let (s3, index_mut_back1) ←
-    core.slice.index.Slice.index_mut
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) sk1
-      { start := N, «end» := i1 }
-  let s4 ← lift (Array.to_slice sk_prf)
-  let s5 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s3 s4
-  let sk2 := index_mut_back1 s5
-  let i2 ← 3#usize * N
-  let (s6, index_mut_back2) ←
-    core.slice.index.Slice.index_mut
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) sk2
-      { start := i1, «end» := i2 }
-  let s7 ← lift (Array.to_slice pk_seed)
-  let s8 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s6 s7
-  let sk3 := index_mut_back2 s8
-  let i3 ← 4#usize * N
-  let (s9, index_mut_back3) ←
-    core.slice.index.Slice.index_mut
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) sk3
-      { start := i2, «end» := i3 }
-  let s10 ← lift (Array.to_slice pk_root)
-  let s11 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s9 s10
-  let (s12, index_mut_back4) ←
-    core.slice.index.Slice.index_mut
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) pk
-      { start := 0#usize, «end» := N }
-  let s13 ← lift (Array.to_slice pk_seed)
-  let s14 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s12 s13
-  let pk1 := index_mut_back4 s14
-  let (s15, index_mut_back5) ←
-    core.slice.index.Slice.index_mut
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) pk1
-      { start := N, «end» := i1 }
-  let s16 ← lift (Array.to_slice pk_root)
-  let s17 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s15 s16
-  let sk4 := index_mut_back3 s11
-  let pk2 := index_mut_back5 s17
+      N) o1 (sk_seed, p, seed, adrs)
+  let sk1 ← util.set_block sk 0#usize sk_seed
+  let sk2 ← util.set_block sk1 1#usize sk_prf
+  let sk3 ← util.set_block sk2 2#usize pk_seed
+  let sk4 ← util.set_block sk3 3#usize pk_root
+  let pk1 ← util.set_block pk 0#usize pk_seed
+  let pk2 ← util.set_block pk1 1#usize pk_root
   ok (sk4, pk2)
 end Sh
 

@@ -8,18 +8,6 @@ public import Slhdsa.Funs
 open Aeneas Aeneas.Std Result ControlFlow Error
 set_option linter.dupNamespace false
 
-/-- Rust `Vec::truncate`: keeps at most `len` elements without reallocation. -/
-@[reducible]
-def alloc.vec.Vec.truncate {T : Type _} (_A : Type _)
-    (v : alloc.vec.Vec T) (len : Std.Usize) : Result (alloc.vec.Vec T) :=
-  ok (alloc.vec.Vec.from (v.val.take len.val) (by simp [v.property]))
-
-/-- Rust `Vec::as_slice`: views the vector's backing buffer as a slice. -/
-@[reducible]
-def alloc.vec.Vec.as_slice {T : Type _} (_A : Type _)
-    (v : alloc.vec.Vec T) : Result (Slice T) :=
-  ok (alloc.vec.Vec.deref v)
-
 namespace CacheopsRust
 
 @[reducible]
@@ -122,5 +110,10 @@ def cache.shake_ops.fors_sign {N : Std.Usize} (p : params.Params) (md : Slice St
     (sk_seed : Array Std.U8 N) (seed : Array Std.U8 N) (a : address.Adrs) :
     Result (alloc.vec.Vec Std.U8) :=
   slhdsa.shake.fors.fors_sign (toSlhParams p) md sk_seed seed (toSlhAdrs a)
+
+/-- `util::bytes_eq` is shared with the core translation. -/
+@[reducible]
+def util.bytes_eq (x y : Slice Std.U8) : Result Bool :=
+  slhdsa.util.bytes_eq x y
 
 end CacheopsRust

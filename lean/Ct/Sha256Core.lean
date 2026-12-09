@@ -1,5 +1,6 @@
 import Ct.Funs
 import Ct.Tactic
+import Ct.Util
 import Ct.Facts
 import Ct.Erase
 
@@ -76,23 +77,28 @@ theorem expand_loop_body (t : Usize) (w w' : Array U32 64#usize) (i : Usize) :
   unfold sha256.round
   ct_steps
 
-theorem compress_portable_loop_body (w w' : Array U32 64#usize)
-    (a b c d e f g h a' b' c' d' e' f' g' h' : U32) (i : Usize) :
-    Rel (sha256.compress_portable_loop.body w a b c d e f g h i)
-      (sha256.compress_portable_loop.body w' a' b' c' d' e' f' g' h' i)
-      (CFRel (fun p q => p.2.2.2.2.2.2.2.2.2 = q.2.2.2.2.2.2.2.2.2) (fun _ _ => True)) := by
+set_option maxHeartbeats 1600000 in
+@[ct_rel] theorem rounds8 (s s' : Array U32 8#usize) (w w' : Array U32 64#usize) (i : Usize) :
+    Rel (sha256.rounds8 s w i) (sha256.rounds8 s' w' i) (fun _ _ => True) := by
+  unfold sha256.rounds8
+  ct_steps
+
+theorem compress_portable_loop_body (w w' : Array U32 64#usize) (s s' : Array U32 8#usize)
+    (i : Usize) :
+    Rel (sha256.compress_portable_loop.body w s i) (sha256.compress_portable_loop.body w' s' i)
+      (CFRel (fun p q => p.2.2 = q.2.2) (fun _ _ => True)) := by
   unfold sha256.compress_portable_loop.body
   ct_steps
   all_goals simp_all
 
-@[ct_rel] theorem compress_portable_loop (w w' : Array U32 64#usize)
-    (a b c d e f g h a' b' c' d' e' f' g' h' : U32) (i : Usize) :
-    Rel (sha256.compress_portable_loop w a b c d e f g h i)
-      (sha256.compress_portable_loop w' a' b' c' d' e' f' g' h' i) (fun _ _ => True) := by
+@[ct_rel] theorem compress_portable_loop (w w' : Array U32 64#usize) (s s' : Array U32 8#usize)
+    (i : Usize) :
+    Rel (sha256.compress_portable_loop w s i) (sha256.compress_portable_loop w' s' i)
+      (fun _ _ => True) := by
   unfold sha256.compress_portable_loop
-  refine Rel.loop (fun p q => p.2.2.2.2.2.2.2.2.2 = q.2.2.2.2.2.2.2.2.2) ?_ rfl
-  rintro ⟨w, a, b, c, d, e, f, g, h, i⟩ ⟨w', a', b', c', d', e', f', g', h', i'⟩ (rfl : i = i')
-  exact compress_portable_loop_body w w' a b c d e f g h a' b' c' d' e' f' g' h' i
+  refine Rel.loop (fun p q => p.2.2 = q.2.2) ?_ rfl
+  rintro ⟨w, s, i⟩ ⟨w', s', i'⟩ (rfl : i = i')
+  exact compress_portable_loop_body w w' s s' i
 
 @[ct_rel] theorem compress_portable (state state' : Array U32 8#usize) (data data' : Slice U8)
     (off : Usize) (h : data.length = data'.length) :

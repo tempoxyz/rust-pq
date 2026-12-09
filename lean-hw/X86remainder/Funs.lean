@@ -25,20 +25,20 @@ noncomputable section
 
 namespace X86RemainderRust
 
-/-- [slhdsa::sha256::stream::FORCE_SOFT]
-    Source: 'src/sha256/stream.rs', lines 115:0-115:85 -/
-@[global_simps, irreducible] def sha256.stream.FORCE_SOFT : Bool := false
-
 /-- [slhdsa::sha256::stream::scalar_bmi2]:
-    Source: 'src/sha256/stream.rs', lines 131:0-133:1 -/
+    Source: 'src/sha256/stream.rs', lines 150:0-152:1 -/
 def sha256.stream.scalar_bmi2
   (state : Array Std.U32 8#usize) (blocks : Slice (Array Std.U8 64#usize)) :
   Result (Array Std.U32 8#usize)
   := do
   sha256.stream.scalar state blocks
 
+/-- [slhdsa::sha256::stream::FORCE_SOFT]
+    Source: 'src/sha256/stream.rs', lines 134:0-134:85 -/
+@[global_simps, irreducible] def sha256.stream.FORCE_SOFT : Bool := false
+
 /-- [slhdsa::sha256::stream::remainder]:
-    Source: 'src/sha256/stream.rs', lines 117:0-128:1 -/
+    Source: 'src/sha256/stream.rs', lines 136:0-147:1 -/
 def sha256.stream.remainder
   (state : Array Std.U32 8#usize) (blocks : Slice (Array Std.U8 64#usize)) :
   Result (Array Std.U32 8#usize)
@@ -55,39 +55,40 @@ def sha256.stream.remainder
       then sha256.stream.scalar_bmi2 state blocks
       else sha256.stream.scalar state blocks
 
-/-- [slhdsa::sha256::compress]:
-    Source: 'src/sha256.rs', lines 1022:0-1030:1
-    Visibility: public -/
-def sha256.compress
+/-- [slhdsa::backend::sha256_compress]:
+    Source: 'src/backend.rs', lines 15:0-32:1 -/
+def backend.sha256_compress
   (state : Array Std.U32 8#usize) (data : Slice Std.U8) (off : Std.Usize) :
   Result (Array Std.U32 8#usize)
   := do
+  let i := Slice.len data
+  massert (off <= i)
+  let i1 := Slice.len data
+  let i2 ← i1 - off
+  massert (i2 >= 64#usize)
+  let i3 ← off + 64#usize
   let s ←
-    core.slice.index.Slice.index
-      (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8) data
-      { start := off }
-  let s1 ←
-    core.slice.index.Slice.index (core.slice.index.SliceIndexRangeToUsizeSlice
-      Std.U8) s { «end» := 64#usize }
-  let r ← core.array.TryFromSharedArraySlice.try_from 64#usize s1
+    core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
+      Std.U8) data { start := off, «end» := i3 }
+  let r ← core.array.TryFromSharedArraySlice.try_from 64#usize s
   let block ← core.result.Result.unwrap core.fmt.DebugTryFromSliceError r
-  let s2 ← core.slice.raw.from_ref block
-  sha256.stream.remainder state s2
-
-/-- [slhdsa::sha512::stream::FORCE_SOFT]
-    Source: 'src/sha512/stream.rs', lines 128:0-128:85 -/
-@[global_simps, irreducible] def sha512.stream.FORCE_SOFT : Bool := false
+  let s1 ← core.slice.raw.from_ref block
+  sha256.stream.remainder state s1
 
 /-- [slhdsa::sha512::stream::scalar_bmi2]:
-    Source: 'src/sha512/stream.rs', lines 144:0-146:1 -/
+    Source: 'src/sha512/stream.rs', lines 151:0-153:1 -/
 def sha512.stream.scalar_bmi2
   (state : Array Std.U64 8#usize) (blocks : Slice (Array Std.U8 128#usize)) :
   Result (Array Std.U64 8#usize)
   := do
   sha512.stream.scalar state blocks
 
+/-- [slhdsa::sha512::stream::FORCE_SOFT]
+    Source: 'src/sha512/stream.rs', lines 135:0-135:85 -/
+@[global_simps, irreducible] def sha512.stream.FORCE_SOFT : Bool := false
+
 /-- [slhdsa::sha512::stream::remainder]:
-    Source: 'src/sha512/stream.rs', lines 130:0-141:1 -/
+    Source: 'src/sha512/stream.rs', lines 137:0-148:1 -/
 def sha512.stream.remainder
   (state : Array Std.U64 8#usize) (blocks : Slice (Array Std.U8 128#usize)) :
   Result (Array Std.U64 8#usize)
@@ -112,23 +113,42 @@ def sha512.stream.remainder
       then sha2.sha512.compress512 state blocks
       else sha512.stream.scalar state blocks
 
+/-- [slhdsa::backend::sha512_compress]:
+    Source: 'src/backend.rs', lines 75:0-95:1 -/
+def backend.sha512_compress
+  (state : Array Std.U64 8#usize) (data : Slice Std.U8) (off : Std.Usize) :
+  Result (Array Std.U64 8#usize)
+  := do
+  let i := Slice.len data
+  massert (off <= i)
+  let i1 := Slice.len data
+  let i2 ← i1 - off
+  massert (i2 >= 128#usize)
+  let i3 ← off + 128#usize
+  let s ←
+    core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
+      Std.U8) data { start := off, «end» := i3 }
+  let r ← core.array.TryFromSharedArraySlice.try_from 128#usize s
+  let block ← core.result.Result.unwrap core.fmt.DebugTryFromSliceError r
+  let s1 ← core.slice.raw.from_ref block
+  sha512.stream.remainder state s1
+
+/-- [slhdsa::sha256::compress]:
+    Source: 'src/sha256.rs', lines 1059:0-1061:1
+    Visibility: public -/
+def sha256.compress
+  (state : Array Std.U32 8#usize) (data : Slice Std.U8) (off : Std.Usize) :
+  Result (Array Std.U32 8#usize)
+  := do
+  backend.sha256_compress state data off
+
 /-- [slhdsa::sha512::compress]:
-    Source: 'src/sha512.rs', lines 411:0-419:1
+    Source: 'src/sha512.rs', lines 441:0-443:1
     Visibility: public -/
 def sha512.compress
   (state : Array Std.U64 8#usize) (data : Slice Std.U8) (off : Std.Usize) :
   Result (Array Std.U64 8#usize)
   := do
-  let s ←
-    core.slice.index.Slice.index
-      (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8) data
-      { start := off }
-  let s1 ←
-    core.slice.index.Slice.index (core.slice.index.SliceIndexRangeToUsizeSlice
-      Std.U8) s { «end» := 128#usize }
-  let r ← core.array.TryFromSharedArraySlice.try_from 128#usize s1
-  let block ← core.result.Result.unwrap core.fmt.DebugTryFromSliceError r
-  let s2 ← core.slice.raw.from_ref block
-  sha512.stream.remainder state s2
+  backend.sha512_compress state data off
 
 end X86RemainderRust

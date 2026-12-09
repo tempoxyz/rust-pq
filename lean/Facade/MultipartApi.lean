@@ -16,8 +16,8 @@ theorem multipart.join_single (parts : Slice (Slice U8)) (m : Slice U8)
 
 /-- All part boundaries, including empty slices, give the same signature as the
 single-message trait implementation on their concatenation. -/
-theorem multipart_sign_eq {P Sk Vk Sig : Type} (C : params.Core P Sk Vk Sig)
-    (sk : signing_key.SigningKey P Sk Vk Sig) (parts : Slice (Slice U8)) (m : Slice U8)
+theorem multipart_sign_eq {P Sk Vk Sig Rand : Type} (C : params.Core P Sk Vk Sig Rand)
+    (sk : signing_key.SigningKey P Sk Vk Sig Rand) (parts : Slice (Slice U8)) (m : Slice U8)
     (h : parts.val.flatMap (·.val) = m.val) :
     signing_key.SigningKey.Insts.SignatureSignerMultipartSignerSignature.try_multipart_sign C sk parts =
     signing_key.SigningKey.Insts.SignatureSignerSignerSignature.try_sign C sk m := by
@@ -25,9 +25,9 @@ theorem multipart_sign_eq {P Sk Vk Sig : Type} (C : params.Core P Sk Vk Sig)
     signing_key.SigningKey.Insts.SignatureSignerMultipartSignerSignature.try_multipart_sign,
     lift, bind_ok, signing_key.SigningKey.raw_try_sign_with_context, multipart.join_single parts m h]
 
-theorem multipart_verify_eq {P Sk Vk Sig : Type} (C : params.Core P Sk Vk Sig)
-    (vk : verifying_key.VerifyingKey P Sk Vk Sig) (parts : Slice (Slice U8)) (m : Slice U8)
-    (sig : signature_encoding.Signature P Sk Vk Sig) (h : parts.val.flatMap (·.val) = m.val) :
+theorem multipart_verify_eq {P Sk Vk Sig Rand : Type} (C : params.Core P Sk Vk Sig Rand)
+    (vk : verifying_key.VerifyingKey P Sk Vk Sig Rand) (parts : Slice (Slice U8)) (m : Slice U8)
+    (sig : signature_encoding.Signature P Sk Vk Sig Rand) (h : parts.val.flatMap (·.val) = m.val) :
     verifying_key.VerifyingKey.Insts.SignatureVerifierMultipartVerifierSignature.multipart_verify C vk parts sig =
     verifying_key.VerifyingKey.Insts.SignatureVerifierVerifierSignature.verify C vk m sig := by
   simp only [verifying_key.VerifyingKey.Insts.SignatureVerifierVerifierSignature.verify,
@@ -35,8 +35,8 @@ theorem multipart_verify_eq {P Sk Vk Sig : Type} (C : params.Core P Sk Vk Sig)
     lift, bind_ok, verifying_key.VerifyingKey.raw_try_verify_with_context, multipart.join_single parts m h]
 
 /-- Equality includes errors and the RNG state returned by the translated method. -/
-theorem multipart_randomized_eq {P Sk Vk Sig R E : Type} (C : params.Core P Sk Vk Sig)
-    (rng : rand_core.TryCryptoRng R E) (sk : signing_key.SigningKey P Sk Vk Sig)
+theorem multipart_randomized_eq {P Sk Vk Sig R E Rand : Type} (C : params.Core P Sk Vk Sig Rand)
+    (rng : rand_core.TryCryptoRng R E) (sk : signing_key.SigningKey P Sk Vk Sig Rand)
     (r : R) (parts : Slice (Slice U8)) (m : Slice U8) (h : parts.val.flatMap (·.val) = m.val) :
     signing_key.SigningKey.Insts.SignatureSignerRandomizedMultipartSignerSignature.try_multipart_sign_with_rng C rng sk r parts =
     signing_key.SigningKey.Insts.SignatureSignerRandomizedSignerSignature.try_sign_with_rng C rng sk r m := by

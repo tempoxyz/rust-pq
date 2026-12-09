@@ -409,24 +409,37 @@ theorem lane_tick_spec (hw : Arm.haveSha2 = true) (N : Usize) (hN : KN N.val) (L
     simp only [hl, ↓reduceIte]
     have hph' := hph
     unfold PhaseOk at hph'
-    step*
-    all_goals rw [i_post] at off_post
-    · -- active
+    step as ⟨i, i_post⟩
+    step as ⟨off, off_post⟩
+    rw [i_post] at off_post
+    split
+    · rename_i hph0
+      simp only [bind_ok]
+      by_cases hact : J >= off
+      · simp only [decide_eq_true hact, ↓reduceIte]
+        have ha := active_arith (15 * LANE.val / L.val) steps p.val J.val PHASE.val hoff hJ hs hph
+          (fun _ => by scalar_tac) (fun _ => by scalar_tac)
+        exact lane_tick_active hw N hN L J LANE abcd0 efgh0 slots p s steps hL hlv hJ hov ha
+      · simp only [decide_eq_false hact, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
+        have e := inactive_arith (15 * LANE.val / L.val) steps p.val J.val PHASE.val hoff hJ hph
+          (by scalar_tac)
+        exact ⟨fun _ _ => trivial, fun _ hg => e ▸ hg, fun _ => trivial⟩
+    · rename_i hph1
+      simp only [bind_ok, ↓reduceIte]
       have ha := active_arith (15 * LANE.val / L.val) steps p.val J.val PHASE.val hoff hJ hs hph
         (fun _ => by scalar_tac) (fun _ => by scalar_tac)
       exact lane_tick_active hw N hN L J LANE abcd0 efgh0 slots p s steps hL hlv hJ hov ha
-    · have e := inactive_arith (15 * LANE.val / L.val) steps p.val J.val PHASE.val hoff hJ hph
-        (by scalar_tac)
-      exact ⟨fun _ _ => trivial, fun _ hg => e ▸ hg, fun _ => trivial⟩
-    · have ha := active_arith (15 * LANE.val / L.val) steps p.val J.val PHASE.val hoff hJ hs hph
-        (fun _ => by scalar_tac) (fun _ => by scalar_tac)
-      exact lane_tick_active hw N hN L J LANE abcd0 efgh0 slots p s steps hL hlv hJ hov ha
-    · have ha := active_arith (15 * LANE.val / L.val) steps p.val J.val PHASE.val hoff hJ hs hph
-        (fun _ => by scalar_tac) (fun _ => by scalar_tac)
-      exact lane_tick_active hw N hN L J LANE abcd0 efgh0 slots p s steps hL hlv hJ hov ha
-    · have e := inactive_arith (15 * LANE.val / L.val) steps p.val J.val PHASE.val hoff hJ hph
-        (by scalar_tac)
-      exact ⟨fun _ _ => trivial, fun _ hg => e ▸ hg, fun _ => trivial⟩
+    · rename_i hph0 hph1
+      simp only [bind_ok]
+      by_cases hact : J < off
+      · simp only [decide_eq_true hact, ↓reduceIte]
+        have ha := active_arith (15 * LANE.val / L.val) steps p.val J.val PHASE.val hoff hJ hs hph
+          (fun _ => by scalar_tac) (fun _ => by scalar_tac)
+        exact lane_tick_active hw N hN L J LANE abcd0 efgh0 slots p s steps hL hlv hJ hov ha
+      · simp only [decide_eq_false hact, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
+        have e := inactive_arith (15 * LANE.val / L.val) steps p.val J.val PHASE.val hoff hJ hph
+          (by scalar_tac)
+        exact ⟨fun _ _ => trivial, fun _ hg => e ▸ hg, fun _ => trivial⟩
   · simp only [hl, ↓reduceIte]
     have hlv : ¬ LANE.val < L.val := by scalar_tac
     exact (WP.spec_ok _).mpr ⟨fun _ _ => rfl, fun h => absurd h hlv, fun _ => rfl⟩

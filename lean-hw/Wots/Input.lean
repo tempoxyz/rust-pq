@@ -24,18 +24,9 @@ theorem words_spec (N L : Usize) (b : Array U8 64#usize) :
       ⦃ w => ∀ k, k < 16 → ∀ j : Fin 16, w.val[k]! j = Spec.SHA256.word (bytes b.val) (4*k) ⦄ :=
   Leaf.words_spec N b
 
-theorem first_two (iv : Array Reg 8#usize) (w : Array Reg 16#usize) (blocks : Fin 16 → Spec.Bytes)
-    (hw : ∀ k, k < 2 → ∀ j, w.val[k]! j = Spec.SHA256.word (blocks j) (4*k)) :
-    wots_endpoints_loop0 ⟨0#usize,2#usize⟩ w iv ⦃ s =>
-      Trace s (fun j => Spec.SHA256.schedule (blocks j)) (laneState iv) 2 ⦄ := by
-  have body : wots_endpoints_loop0.body w = LeafRust.sha256.x86.avx512.fors_leaves_loop0.body w := by
-    funext it s
-    simp only [wots_endpoints_loop0.body,LeafRust.sha256.x86.avx512.fors_leaves_loop0.body,
-      show WotsRust.sha256.K = LeafRust.sha256.K from by unfold WotsRust.sha256.K LeafRust.sha256.K; rfl]
-    rfl
-  unfold wots_endpoints_loop0
-  simp_rw [body]
-  exact Leaf.first_two iv w blocks hw
+theorem constants : ∀ i : Fin 64, (WotsRust.sha256.K.val[i.val]!).bv = Spec.SHA256.K[i.val]! := by
+  unfold WotsRust.sha256.K Spec.SHA256.K
+  decide
 
 theorem recovery_words (N : Usize) (b : Array U8 64#usize) :
     core.array.from_fn 16#usize (recover.closure.Insts.CoreOpsFunctionFnMutTupleUsize__m512i N) b

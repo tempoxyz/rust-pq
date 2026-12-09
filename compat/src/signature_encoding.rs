@@ -73,6 +73,10 @@ impl<P: Core> TryFrom<&[u8]> for Signature<P> {
     type Error = Error;
 
     fn try_from(bytes: &[u8]) -> Result<Self, Self::Error> {
+        // Refuse a wrong length before writing a signature-sized buffer.
+        if bytes.len() != <P::Sig as Buffer>::LEN {
+            return Err(Error::new());
+        }
         let mut sig = P::Sig::zeroed();
         if !P::sig_from(bytes, sig.as_mut_slice()) {
             return Err(Error::new());

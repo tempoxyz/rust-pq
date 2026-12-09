@@ -2,61 +2,66 @@
 //! Lanes use the index x + 5*y. Within a lane, byte zero is least significant.
 
 #[cfg(all(
-    feature = "platform-sha2",
+    feature = "simd",
     any(
         all(target_arch = "aarch64", target_endian = "little"),
         all(target_arch = "x86_64", target_feature = "sse2")
     )
 ))]
 #[allow(unsafe_code)]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
 pub(crate) mod parallel;
 
 #[cfg(all(
-    feature = "platform-sha2",
+    feature = "simd",
     target_arch = "x86_64",
     target_feature = "sse2"
 ))]
 #[allow(unsafe_code)]
-mod stream_x86;
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
+pub(crate) mod stream_x86;
 
 #[cfg(all(
-    feature = "platform-sha2",
+    feature = "simd",
     target_arch = "aarch64",
     target_endian = "little",
     not(target_vendor = "apple")
 ))]
-mod oriented;
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
+pub(crate) mod oriented;
+
 
 const RATE: usize = 136;
 const RC: [u64; 24] = [
-    0x0000000000000001,
-    0x0000000000008082,
-    0x800000000000808a,
-    0x8000000080008000,
-    0x000000000000808b,
-    0x0000000080000001,
-    0x8000000080008081,
-    0x8000000000008009,
-    0x000000000000008a,
-    0x0000000000000088,
-    0x0000000080008009,
-    0x000000008000000a,
-    0x000000008000808b,
-    0x800000000000008b,
-    0x8000000000008089,
-    0x8000000000008003,
-    0x8000000000008002,
-    0x8000000000000080,
-    0x000000000000800a,
-    0x800000008000000a,
-    0x8000000080008081,
-    0x8000000000008080,
-    0x0000000080000001,
-    0x8000000080008008,
+    0x0000_0000_0000_0001,
+    0x0000_0000_0000_8082,
+    0x8000_0000_0000_808a,
+    0x8000_0000_8000_8000,
+    0x0000_0000_0000_808b,
+    0x0000_0000_8000_0001,
+    0x8000_0000_8000_8081,
+    0x8000_0000_0000_8009,
+    0x0000_0000_0000_008a,
+    0x0000_0000_0000_0088,
+    0x0000_0000_8000_8009,
+    0x0000_0000_8000_000a,
+    0x0000_0000_8000_808b,
+    0x8000_0000_0000_008b,
+    0x8000_0000_0000_8089,
+    0x8000_0000_0000_8003,
+    0x8000_0000_0000_8002,
+    0x8000_0000_0000_0080,
+    0x0000_0000_0000_800a,
+    0x8000_0000_8000_000a,
+    0x8000_0000_8000_8081,
+    0x8000_0000_0000_8080,
+    0x0000_0000_8000_0001,
+    0x8000_0000_8000_8008,
 ];
 
 // FIPS 202 rho and pi. Fixed offsets let the compiler emit immediate rotations.
-#[inline(always)]
+// Linux AArch64 with `platform-sha2` permutes in `oriented` instead.
+#[inline]
 fn rho_pi(a: &[u64; 25], d: &[u64; 5]) -> [u64; 25] {
     [
         (a[0] ^ d[0]).rotate_left(0),
@@ -87,7 +92,7 @@ fn rho_pi(a: &[u64; 25], d: &[u64; 5]) -> [u64; 25] {
     ]
 }
 
-#[inline(always)]
+#[inline]
 fn chi(b: &[u64; 25]) -> [u64; 25] {
     [
         b[0] ^ (!b[1] & b[2]),
@@ -118,17 +123,26 @@ fn chi(b: &[u64; 25]) -> [u64; 25] {
     ]
 }
 
+/// # Panics
+///
+/// Panics if internal Keccak lane indexing exceeds 25 (unreachable).
 fn round(a: &[u64; 25], rc: u64) -> [u64; 25] {
     let mut parity = [0u64; 5];
-    let mut x = 0;
+    let mut x: usize = 0;
     while x < 5 {
-        parity[x] = a[x] ^ a[x + 5] ^ a[x + 10] ^ a[x + 15] ^ a[x + 20];
+        let v = *a.get(x).expect("x < 5")
+            ^ *a.get(x + 5).expect("x + 5 < 25")
+            ^ *a.get(x + 10).expect("x + 10 < 25")
+            ^ *a.get(x + 15).expect("x + 15 < 25")
+            ^ *a.get(x + 20).expect("x + 20 < 25");
+        *parity.get_mut(x).expect("x < 5") = v;
         x += 1;
     }
     let mut d = [0u64; 5];
-    let mut x = 0;
+    let mut x: usize = 0;
     while x < 5 {
-        d[x] = parity[(x + 4) % 5] ^ parity[(x + 1) % 5].rotate_left(1);
+        let v = *parity.get((x + 4) % 5).expect("mod 5 < 5") ^ (*parity.get((x + 1) % 5).expect("mod 5 < 5")).rotate_left(1);
+        *d.get_mut(x).expect("x < 5") = v;
         x += 1;
     }
 
@@ -138,42 +152,18 @@ fn round(a: &[u64; 25], rc: u64) -> [u64; 25] {
     out
 }
 
+/// # Panics
+///
+/// Panics if internal Keccak round indexing exceeds 24 (unreachable).
 fn permute(state: &mut [u64; 25]) {
-    #[cfg(all(feature = "parallel", target_arch = "x86_64", target_feature = "sse2"))]
-    if crate::sha256::x86::avx512_available() {
-        // Absorbing an all-zero rate block applies exactly one Keccak permutation.
-        stream_x86::blocks(state, &[0; RATE]);
+    #[cfg(feature = "simd")]
+    if crate::backend::shake_permute(state) {
         return;
     }
-    #[cfg(all(
-        feature = "platform-sha2",
-        target_arch = "aarch64",
-        target_endian = "little",
-        target_vendor = "apple"
-    ))]
-    if crate::sha512::hw::arm::available() {
-        parallel::single(state);
-        return;
-    }
-    #[cfg(all(
-        feature = "platform-sha2",
-        target_arch = "aarch64",
-        target_endian = "little",
-        not(target_vendor = "apple")
-    ))]
     {
-        oriented::permute(state);
-    }
-    #[cfg(not(all(
-        feature = "platform-sha2",
-        target_arch = "aarch64",
-        target_endian = "little",
-        not(target_vendor = "apple")
-    )))]
-    {
-        let mut i = 0;
+        let mut i: usize = 0;
         while i < 24 {
-            *state = round(state, RC[i]);
+            *state = round(state, *RC.get(i).expect("i < 24"));
             i += 1;
         }
     }
@@ -193,12 +183,16 @@ impl Sponge {
         }
     }
 
+    /// # Panics
+    ///
+    /// Panics if internal sponge indexing exceeds `data.len()` or rate bounds (unreachable).
     pub(crate) fn absorb(&mut self, data: &[u8]) {
         let mut i = 0;
-        #[cfg(feature = "platform-sha2")]
+        #[cfg(feature = "simd")]
+        #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
         {
             // Reach a lane boundary before reading successive little-endian words.
-            while self.pos % 8 != 0 && i < data.len() {
+            while !self.pos.is_multiple_of(8) && i < data.len() {
                 self.lanes[self.pos / 8] ^= (data[i] as u64) << (8 * (self.pos % 8));
                 self.pos += 1;
                 i += 1;
@@ -207,11 +201,7 @@ impl Sponge {
                     self.pos = 0;
                 }
             }
-            #[cfg(any(
-                all(target_arch = "x86_64", target_feature = "sse2"),
-                all(target_arch = "aarch64", target_endian = "little")
-            ))]
-            if data.len() - i >= 2 * RATE {
+            if crate::backend::shake_has_block_kernel() && data.len() - i >= 2 * RATE {
                 // Complete the partially absorbed block before passing consecutive
                 // full blocks to the architecture-specific message kernel.
                 while self.pos != 0 {
@@ -225,19 +215,7 @@ impl Sponge {
                     }
                 }
                 let used = (data.len() - i) / RATE * RATE;
-                #[cfg(all(target_arch = "x86_64", target_feature = "sse2"))]
-                if crate::sha256::x86::avx512_available() {
-                    stream_x86::blocks(&mut self.lanes, &data[i..i + used]);
-                    i += used;
-                }
-                #[cfg(all(target_arch = "aarch64", target_vendor = "apple"))]
-                if crate::sha512::hw::arm::available() {
-                    parallel::blocks(&mut self.lanes, &data[i..i + used]);
-                    i += used;
-                }
-                #[cfg(all(target_arch = "aarch64", not(target_vendor = "apple")))]
-                {
-                    oriented::blocks(&mut self.lanes, &data[i..i + used]);
+                if crate::backend::shake_absorb_blocks(&mut self.lanes, &data[i..i + used]) {
                     i += used;
                 }
             }
@@ -253,7 +231,8 @@ impl Sponge {
             }
         }
         while i < data.len() {
-            self.lanes[self.pos / 8] ^= (data[i] as u64) << (8 * (self.pos % 8));
+            let v = u64::from(data.get(i).copied().expect("i < data.len()")) << ((self.pos % 8) * 8);
+            *self.lanes.get_mut(self.pos / 8).expect("pos < RATE") ^= v;
             self.pos += 1;
             if self.pos == RATE {
                 permute(&mut self.lanes);
@@ -263,18 +242,23 @@ impl Sponge {
         }
     }
 
+    /// # Panics
+    ///
+    /// Panics if internal sponge lane indexing exceeds rate bounds (unreachable).
     pub(crate) fn finish(mut self, out: &mut [u8]) {
-        self.lanes[self.pos / 8] ^= 0x1fu64 << (8 * (self.pos % 8));
+        let pad = 0x1fu64 << ((self.pos % 8) * 8);
+        *self.lanes.get_mut(self.pos / 8).expect("pos < RATE") ^= pad;
         self.lanes[RATE / 8 - 1] ^= 1u64 << 63;
         permute(&mut self.lanes);
-        let mut pos = 0;
-        let mut i = 0;
+        let mut pos: usize = 0;
+        let mut i: usize = 0;
         while i < out.len() {
             if pos == RATE {
                 permute(&mut self.lanes);
                 pos = 0;
             }
-            out[i] = (self.lanes[pos / 8] >> (8 * (pos % 8))) as u8;
+            let b = (*self.lanes.get(pos / 8).expect("pos < RATE") >> ((pos % 8) * 8)).to_le_bytes()[0];
+            *out.get_mut(i).expect("i < out.len()") = b;
             pos += 1;
             i += 1;
         }
@@ -290,6 +274,17 @@ pub fn shake256(input: &[u8], output: &mut [u8]) {
 
 #[cfg(test)]
 mod tests {
+    #![allow(
+        clippy::arithmetic_side_effects,
+        clippy::indexing_slicing,
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        clippy::cast_possible_wrap,
+        reason = "test and benchmark code: a panic is a failure report, and every input is fixed"
+    )]
     use super::{Sponge, RATE};
     use sha3::digest::{ExtendableOutput, Update};
 

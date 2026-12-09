@@ -13,7 +13,7 @@ facade, decls, lean = construction["facade"], construction["decls"], constructio
 
 
 def linked_caller(target, scratch, crate="rust", *, features="platform-sha2"):
-    cuts = construction["constructor_cuts"]
+    cuts = construction["keygen_cuts"]
     package = facade["extract"](crate, target, "Keygen", scratch, ["crate::cache::keygen_with_cache"], cuts,
                                 features=features)
     if set(decls(package / "Types.lean", "slhdsa")) - set(decls(lean / "Cacheops/Types.lean", "CacheopsRust")):
@@ -28,7 +28,7 @@ def linked_caller(target, scratch, crate="rust", *, features="platform-sha2"):
 
 def replay(target, scratch, *, features="platform-sha2"):
     caller, package = linked_caller(target, scratch, features=features)
-    cuts = construction["constructor_cuts"]
+    cuts = construction["keygen_cuts"]
     if [caller] != decls(lean / "Cachepath/KeygenProgram.lean", "CacheopsRust.cache.generatedKeys"):
         raise ValueError(f"keygen_with_cache differs from the proved caller on {target}")
     checks = ["import Cachepath.Keygen", "open Aeneas Aeneas.Std Result CacheopsRust"]
@@ -78,10 +78,10 @@ abbrev shake {N : Usize} : cache.mutation.Builder N := PortableSession.slhdsa.ca
 abbrev cache.TopTreeCache.new (N : Usize) := CacheopsRust.cache.constructor.newCache N sha2 shake
 abbrev cache.keygen_with_cache (N : Usize) := CacheopsRust.cache.generatedKeys.keygen N sha2 shake
 
-theorem produces {N : Usize} (p : params.Params) (hp : slhdsa.PN (toSlhParams p) N) (f : cache.HashFamily)
+theorem produces {N : Usize} (p : params.Params) (hp : slhdsa.PN (toSlhParams p) N) (f : family.HashFamily)
     (seed sk pk : Slice U8) (hs : seed.length = 3*N.val) (hk : sk.length = 4*N.val) (hp' : pk.length = 2*N.val) :
-    cache.keygen_with_cache N f p seed sk pk ⦃ out =>
-      CacheopsRust.cache.generatedKeys.Generated (Public.familyParams p f) f seed out ⦄ := by
+    cache.keygen_with_cache N f p seed sk pk ⦃ out => ∃ c, out.1 = some c ∧
+      CacheopsRust.cache.generatedKeys.Generated (Public.familyParams p f) f seed (c, out.2.1, out.2.2) ⦄ := by
   apply CacheopsRust.cache.generatedKeys.keygen_spec _ _ _ _ _ hp.n_eq.symm
   · cases f <;> exact hp.n
   · cases f <;> rfl
@@ -135,17 +135,20 @@ theorem copy_back {n : Usize} (a : Array U8 n) (s : Slice U8) (sz : s.length = n
             (pk : Array U8 {2*n}#usize) (m ctx : Slice U8) (rnd : Array U8 {n}#usize) (short : ctx.length ≤ 255)
             (room : slhdsa.Room m.length (slhdsa.msgSlack {n}+257)) :
             (do let (c,secret,pub) ← {keygen} seeds sk pk
-                let sig ← @PortableSession.CacheopsRust.Public.cache.sign_cached CacheopsRust.Closed.scalar {n}#usize
-                  {param} m ctx secret.to_slice rnd c
-                match sig with
+                match c with
                 | none => ok false
-                | some s => @CacheopsRust.Public.verifyGenerated {n}#usize .{tag} (toSlhParams {param}) m s.deref ctx pub.to_slice) =
+                | some c => do
+                  let sig ← @PortableSession.CacheopsRust.Public.cache.sign_cached CacheopsRust.Closed.scalar {n}#usize
+                    {param} m ctx secret.to_slice rnd c
+                  match sig with
+                  | none => ok false
+                  | some s => @CacheopsRust.Public.verifyGenerated {n}#usize .{tag} (toSlhParams {param}) m s.deref ctx pub.to_slice) =
               ok true := by
             have pn : slhdsa.PN (toSlhParams {param}) {n}#usize := by with_unfolding_all exact slhdsa.sha2_{bits}{speed}.pn
             have hs : seeds.to_slice.length = 3*({n}#usize).val := by simp [Slice.length]
             have hk : sk.to_slice.length = 4*({n}#usize).val := by simp [Slice.length]
             have hp : pk.to_slice.length = 2*({n}#usize).val := by simp [Slice.length]
-            obtain ⟨⟨c,secret,pub⟩,run,g⟩ := slhdsa.spec_imp_exists (produces {param} pn .{tag}
+            obtain ⟨⟨_,secret,pub⟩,run,c,rfl,g⟩ := slhdsa.spec_imp_exists (produces {param} pn .{tag}
               seeds.to_slice sk.to_slice pk.to_slice hs hk hp)
             have roundtrip := PortableSession.CacheopsRust.Public.scalar_keygen_sign_verify {param} pn .{tag}
               seeds.to_slice sk.to_slice pk.to_slice m ctx rnd hs hk hp short room

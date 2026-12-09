@@ -38,7 +38,15 @@ theorem kernel_spec (N : Usize) (s : Array U32 8#usize) (sk : Array U8 N) (a : L
   step as ⟨chg,hchg⟩
   let B := fun j => blockOf (laneWords w j)
   let C := fun j => blockOf (withType (laneWords w j) chg.bv)
-  step with first_two st w B (fun k hk j => (word_blockOf (laneWords w j) k (by omega)).symm) as ⟨prefixState,pre⟩
+  have ht0 : Trace st (fun j => schedule (B j)) (laneState st) 0 := by simp [Trace]
+  step as ⟨v0, h0⟩
+  step as ⟨k0, c0⟩
+  step with trace_round st v0 k0 B _ 0 (by decide) (by rw [c0, ← getElem!_pos]; exact constants ⟨0, by decide⟩)
+    (fun j => by rw [word_blockOf _ _ (by decide), h0, ← getElem!_pos] <;> rfl) ht0 as ⟨p1, hp1⟩
+  step as ⟨v1, h1⟩
+  step as ⟨k1, c1⟩
+  step with trace_round p1 v1 k1 B _ 1 (by decide) (by rw [c1, ← getElem!_pos]; exact constants ⟨1, by decide⟩)
+    (fun j => by rw [word_blockOf _ _ (by decide), h1, ← getElem!_pos] <;> rfl) hp1 as ⟨prefixState, pre⟩
   have preF : Trace prefixState (fun j => schedule (C j)) (laneState st) 2 := by
     apply transfer_prefix (by decide) _ pre
     intro j k hk; simp (disch := omega) only [B,C,word_blockOf,withType,if_neg]

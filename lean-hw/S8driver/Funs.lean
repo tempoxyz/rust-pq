@@ -26,7 +26,7 @@ noncomputable section
 namespace S8driverRust
 
 /-- [slhdsa::sha256::stream::prescheduled]: loop body 2:
-    Source: 'src/sha256/stream.rs', lines 123:12-125:13 -/
+    Source: 'src/sha256/stream.rs', lines 124:12-126:13 -/
 @[rust_loop_body]
 def sha256.stream.prescheduled_loop0_loop0_loop0.body
   (v : Array Std.U32 8#usize) (iter : core.ops.range.Range Std.Usize)
@@ -46,7 +46,7 @@ def sha256.stream.prescheduled_loop0_loop0_loop0.body
     ok (cont (iter1, a))
 
 /-- [slhdsa::sha256::stream::prescheduled]: loop 2:
-    Source: 'src/sha256/stream.rs', lines 123:12-125:13 -/
+    Source: 'src/sha256/stream.rs', lines 124:12-126:13 -/
 @[rust_loop]
 def sha256.stream.prescheduled_loop0_loop0_loop0
   (iter : core.ops.range.Range Std.Usize) (state : Array Std.U32 8#usize)
@@ -59,7 +59,7 @@ def sha256.stream.prescheduled_loop0_loop0_loop0
     (iter, state)
 
 /-- [slhdsa::sha256::stream::prescheduled]: loop body 1:
-    Source: 'src/sha256/stream.rs', lines 115:8-126:9 -/
+    Source: 'src/sha256/stream.rs', lines 116:8-127:9 -/
 @[rust_loop_body]
 def sha256.stream.prescheduled_loop0_loop0.body
   (ordered : Array (Array Std.U32 8#usize) 64#usize)
@@ -326,7 +326,7 @@ def sha256.stream.prescheduled_loop0_loop0.body
     ok (cont (iter1, state1))
 
 /-- [slhdsa::sha256::stream::prescheduled]: loop 1:
-    Source: 'src/sha256/stream.rs', lines 115:8-126:9 -/
+    Source: 'src/sha256/stream.rs', lines 116:8-127:9 -/
 @[rust_loop]
 def sha256.stream.prescheduled_loop0_loop0
   (iter : core.ops.range.Range Std.Usize) (state : Array Std.U32 8#usize)
@@ -339,7 +339,7 @@ def sha256.stream.prescheduled_loop0_loop0
     (iter, state)
 
 /-- [slhdsa::sha256::stream::prescheduled]: loop body 0:
-    Source: 'src/sha256/stream.rs', lines 113:4-127:5 -/
+    Source: 'src/sha256/stream.rs', lines 113:4-128:5 -/
 @[rust_loop_body]
 def sha256.stream.prescheduled_loop0.body
   (iter : core.slice.iter.Iter (Array (Array Std.U8 64#usize) 8#usize))
@@ -358,7 +358,7 @@ def sha256.stream.prescheduled_loop0.body
     ok (cont (iter1, state1))
 
 /-- [slhdsa::sha256::stream::prescheduled]: loop 0:
-    Source: 'src/sha256/stream.rs', lines 113:4-127:5 -/
+    Source: 'src/sha256/stream.rs', lines 113:4-128:5 -/
 @[rust_loop]
 def sha256.stream.prescheduled_loop0
   (iter : core.slice.iter.Iter (Array (Array Std.U8 64#usize) 8#usize))
@@ -370,7 +370,7 @@ def sha256.stream.prescheduled_loop0
     (iter, state)
 
 /-- [slhdsa::sha256::stream::prescheduled]:
-    Source: 'src/sha256/stream.rs', lines 112:0-128:1 -/
+    Source: 'src/sha256/stream.rs', lines 112:0-129:1 -/
 def sha256.stream.prescheduled
   (state : Array Std.U32 8#usize)
   (groups : Slice (Array (Array Std.U8 64#usize) 8#usize)) :

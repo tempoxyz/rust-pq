@@ -5,7 +5,7 @@ open Aeneas Aeneas.Std Result slhdsa slhdsa.cache.endtoend
 namespace CacheopsRust.Public
 set_option linter.concreteInstances false
 
-def rawDigest {N : Usize} (family : CacheopsRust.cache.HashFamily) (p : CacheopsRust.params.Params)
+def rawDigest {N : Usize} (family : CacheopsRust.family.HashFamily) (p : CacheopsRust.params.Params)
     (prf seed root rnd : Array U8 N) (message : Slice U8) : Result (Array U8 N × alloc.vec.Vec U8) :=
   match family with
   | .Sha2 => do
@@ -18,7 +18,7 @@ def rawDigest {N : Usize} (family : CacheopsRust.cache.HashFamily) (p : Cacheops
     ok (r,digest)
 
 theorem raw_digest_spec {N : Usize} (p : CacheopsRust.params.Params) (pn : PN (toSlhParams p) N)
-    (family : CacheopsRust.cache.HashFamily) (prf seed root rnd : Array U8 N) (m : Slice U8)
+    (family : CacheopsRust.family.HashFamily) (prf seed root rnd : Array U8 N) (m : Slice U8)
     (room : family=.Sha2 → Room m.length (msgSlack N.val)) :
     rawDigest family p prf seed root rnd m ⦃ out =>
       bytes out.1.val = Spec.PRFmsg (familyParams p family) (bytes prf.val) (bytes rnd.val) (bytes m.val) ∧

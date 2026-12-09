@@ -15,16 +15,16 @@ jobs:
   check:
     name: committed translations match the Rust sources
     # The hw-sha2 translation is committed as extracted on aarch64.
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 120
+    runs-on: depot-ubuntu-latest-arm-16
+    timeout-minutes: 60
     permissions:
       id-token: write
       contents: read
     steps:
       - name: Secure runner
-        uses: tempoxyz/gh-actions/actions/secure-runner@0bc385d1bd6112f7373c419b234dd1ff862948a1 # main
+        uses: tempoxyz/gh-actions/actions/secure-runner@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
 
-      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # main
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -33,16 +33,26 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes opam
 
-      - name: Cache Aeneas and Charon
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore Aeneas and Charon cache
+        id: aeneas-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.opam
             .tools/aeneas
-          key: aeneas-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/setup-aeneas.sh') }}
+          key: aeneas-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/setup-aeneas.sh', 'aeneas-patches/**') }}
 
       - name: Build Aeneas and Charon
         run: ./scripts/setup-aeneas.sh
 
       - name: Check translations
         run: ./scripts/check-translations.sh
+
+      - name: Save Aeneas and Charon cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.aeneas-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.opam
+            .tools/aeneas
+          key: aeneas-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/setup-aeneas.sh', 'aeneas-patches/**') }}

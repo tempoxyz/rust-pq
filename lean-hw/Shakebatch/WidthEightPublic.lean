@@ -12,8 +12,10 @@ run_cmd liftTermElabM do
   let mapping := [
     (`slhdsa.shake.fors.fors_sign,`slhdsa.WidthEight.forsSign),
     (`slhdsa.Shake.fors_sign_domain,`slhdsa.WidthEight.forsSign_spec),
+    (`slhdsa.Shake.shake_inst_fors_sign_spec,`slhdsa.WidthEight.forsSign_spec),
     (`slhdsa.shake.fors.fors_pk_from_sig,`slhdsa.WidthEight.forsRecover),
     (`slhdsa.Shake.fors_verify_spec,`slhdsa.WidthEight.forsRecoverSpec),
+    (`slhdsa.Shake.shake_inst_fors_pk_from_sig_spec,`slhdsa.WidthEight.forsRecoverSpec),
     (`slhdsa.shake.xmss.xmss_pk_from_sig,`slhdsa.WidthEight.xmssRecover),
     (`slhdsa.Shake.xmss_pk_from_sig_spec,`slhdsa.WidthEight.xmssRecoverSpec),
     (`slhdsa.shake.ht.ht_sign,`slhdsa.WidthEight.htSign),

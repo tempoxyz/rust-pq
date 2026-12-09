@@ -1,4 +1,5 @@
 import Shakeabs.Prefix
+import Shakeabs.Finish
 open Aeneas Aeneas.Std Result
 namespace slhdsa.PlatformShake
 open Keccak (words)
@@ -13,13 +14,6 @@ theorem absorb (s : ShakeAbsRust.shake256.Sponge) (data : Slice U8) (rate : s.po
   step with tail data st' p' k' ki' pr' as ⟨out,pos,last,done⟩
   exact ⟨last,by simpa [remaining,Keccak.view,asScalar] using done.trans (middle.trans first)⟩
 
-theorem finish_eq (s : ShakeAbsRust.shake256.Sponge) (out : Slice U8) :
-    ShakeAbsRust.shake256.Sponge.finish s out=shake256.Sponge.finish (asScalar s) out := by
-  unfold ShakeAbsRust.shake256.Sponge.finish shake256.Sponge.finish
-    ShakeAbsRust.shake256.Sponge.finish_loop shake256.Sponge.finish_loop
-    ShakeAbsRust.shake256.Sponge.finish_loop.body shake256.Sponge.finish_loop.body
-  simp only [ShakeAbsRust.shake256.RATE,shake256.RATE,ShakeAbsRust.shake256.permute,scalar_eq,asScalar]
-
 /-- The aligned scalar SHAKE sponge consumes and emits the FIPS 202 bytes for
 arbitrary input and output lengths, including complete rate blocks. -/
 theorem shake256_fips (input out : Slice U8) :
@@ -27,9 +21,10 @@ theorem shake256_fips (input out : Slice U8) :
   unfold ShakeAbsRust.shake256.shake256
   simp only [ShakeAbsRust.shake256.Sponge.new,bind_ok]
   step with absorb ⟨Array.repeat 25#usize 0#u64,0#usize⟩ input (by decide) as ⟨s,rate,feed⟩
-  rw [finish_eq]
-  apply WP.spec_mono (Keccak.finish_spec _ _ rate)
+  apply WP.spec_mono (finish_view_spec _ _ rate)
   intro r eq
-  rw [eq,feed]
+  rw [eq]
+  change Spec.Keccak.squeeze (Spec.Keccak.finalize (Keccak.view (asScalar s))) 0 _ = _
+  rw [feed]
   rfl
 end slhdsa.PlatformShake

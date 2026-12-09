@@ -162,8 +162,8 @@ theorem signWith_spec [fallback : Fallback] [worker : Worker ShakeSeed] {N : Usi
   let* ⟨ pk_root, pk_root_post ⟩ ← block_spec
   let* ⟨ r, r_post ⟩ ← prf_ok
   let* ⟨ digest, digest_post, digest_len ⟩ ← hash_ok
-  let* ⟨ idx_tree, idx_tree_post, idx_tree_lt ⟩ ← Shake.digest_tree_spec
-  let* ⟨ idx_leaf, idx_leaf_post, idx_leaf_lt ⟩ ← Shake.digest_leaf_spec
+  let* ⟨ idx_tree, idx_tree_post, idx_tree_lt ⟩ ← digest_tree_spec
+  let* ⟨ idx_leaf, idx_leaf_post, idx_leaf_lt ⟩ ← digest_leaf_spec
   let* ⟨ a, a_post ⟩ ← adrs_new_spec
   let* ⟨ a1, a1_post ⟩ ← with_tree_spec
   let* ⟨ a2, a2_post, a2_post1 ⟩ ← with_type_spec

@@ -1,4 +1,17 @@
 //! Compile identical generic callers and compare the feature-independent API.
+#![allow(
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    clippy::as_conversions,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::too_many_lines,
+    reason = "test code: a panic is a failed test"
+)]
 mod common;
 
 macro_rules! caller {

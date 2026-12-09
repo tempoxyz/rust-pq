@@ -1,3 +1,4 @@
+import Chainwide.Prefix
 import Wots.Bypass
 open Aeneas Aeneas.Std Result
 namespace slhdsa.X86.Wots
@@ -47,9 +48,7 @@ def runRecovery (N : Usize) (state : Array U32 8#usize) (adrs : WotsRust.address
     core.array.Array.map
       (sha256.x86.avx512.recover.closure_1.Insts.CoreOpsFunctionFnMutTupleU32__m512i
       N) state ()
-  let «prefix» ←
-    sha256.x86.avx512.recover_loop4 { start := 0#usize, «end» := 4#usize } w
-      initial
+  let «prefix» ← slhdsa.X86.Chain.prefixFour initial w
   let half ← core.core_arch.x86.avx512f._mm512_set1_epi32 65535#i32
   let mi ←
     core.core_arch.x86.sse2._mm_set_epi32 202182159#i32 134810123#i32
@@ -59,7 +58,7 @@ def runRecovery (N : Usize) (state : Array U32 8#usize) (adrs : WotsRust.address
   let starts := Array.repeat 16#usize 0#i32
   let idx ← core.core_arch.x86.avx512f._mm512_setzero_si512
   let hash := Array.repeat 8#usize idx
-  sha256.x86.avx512.recover_loop5 N idx sig digits out1 order1 workload w
+  sha256.x86.avx512.recover_loop4 N idx sig digits out1 order1 workload w
     initial «prefix» half swap indices starts idx idx 0#u16 0#usize hash
 
 
@@ -68,8 +67,10 @@ theorem recover_eq (N : Usize) (state : Array U32 8#usize) (a : WotsRust.address
     WotsRust.sha256.x86.avx512.recover N state a sig digits out = (do
       let (order,workload,buf) ← prepareRecovery N sig digits out
       runRecovery N state a sig digits order workload buf) := by
-  unfold WotsRust.sha256.x86.avx512.recover prepareRecovery runRecovery
-  simp only [bind_tc_eq,Std.bind_assoc,bind_ok]
+  have hK : WotsRust.sha256.K = ChainWideRust.sha256.K := by
+    unfold WotsRust.sha256.K ChainWideRust.sha256.K; rfl
+  unfold WotsRust.sha256.x86.avx512.recover prepareRecovery runRecovery slhdsa.X86.Chain.prefixFour
+  simp only [bind_tc_eq,Std.bind_assoc,bind_ok,hK]
   rfl
 
 def initialized (N : Usize) (digits : Slice U32) (sig : Slice U8) (out buf : Buffers) :=

@@ -15,80 +15,34 @@ abbrev fors.fors_pk_from_sig {N : Usize} := @WideFors.dispatch N (ok cpu.wide) f
 abbrev hash.prf_msg {N : Usize} := @AppleInternal.slhdsa.hash.prf_msg N
 abbrev hash.h_msg {N : Usize} := @AppleInternal.slhdsa.hash.h_msg N
 
-def slh.slh_sign_internal
-  {N : Std.Usize} (p : params.Params) (m : Slice Std.U8) (sk : Slice Std.U8)
-  (addrnd : Array Std.U8 N) :
-  Result (alloc.vec.Vec Std.U8)
-  := do
-  let sk_seed ← util.block N sk 0#usize
-  let sk_prf ← util.block N sk 1#usize
-  let pk_seed ← util.block N sk 2#usize
-  let pk_root ← util.block N sk 3#usize
-  let r ← hash.prf_msg sk_prf addrnd m
-  let digest ← hash.h_msg p r pk_seed pk_root m
-  let s := alloc.vec.Vec.deref digest
-  let idx_tree ← slh.digest_tree p s
-  let s1 := alloc.vec.Vec.deref digest
-  let idx_leaf ← slh.digest_leaf p s1
-  let a ← address.Adrs.new
-  let a1 ← address.Adrs.with_tree a idx_tree
-  let a2 ← address.Adrs.with_type a1 address.FORS_TREE
-  let adrs ← address.Adrs.with_keypair a2 idx_leaf
-  let seed ← hash.seed_ctx pk_seed
-  let i ← params.Params.md_bytes p
-  let md ←
-    alloc.vec.Vec.index (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)
-      digest { start := 0#usize, «end» := i }
-  let sig_fors ← fors.fors_sign p md sk_seed seed adrs
-  let s2 := alloc.vec.Vec.deref sig_fors
-  let pk_fors ← fors.fors_pk_from_sig p s2 md seed adrs
-  let sig_ht ← ht.ht_sign p pk_fors sk_seed seed idx_tree idx_leaf
-  let s3 ← lift (Array.to_slice r)
-  let sig ←
-    alloc.vec.Vec.extend_from_slice core.clone.CloneU8 (alloc.vec.Vec.new
-      Std.U8) s3
-  let s4 := alloc.vec.Vec.deref sig_fors
-  let sig1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig s4
-  let s5 := alloc.vec.Vec.deref sig_ht
-  alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig1 s5
+def family.Sha2.Insts.SlhdsaFamilyFamilySeedN.prf_msg {N : Std.Usize} := @hash.prf_msg N
+def family.Sha2.Insts.SlhdsaFamilyFamilySeedN.h_msg {N : Std.Usize} := @hash.h_msg N
+def family.Sha2.Insts.SlhdsaFamilyFamilySeedN.fors_sign {N : Std.Usize} := @fors.fors_sign cpu features N
+def family.Sha2.Insts.SlhdsaFamilyFamilySeedN.fors_pk_from_sig {N : Std.Usize} := @fors.fors_pk_from_sig cpu features N
+def family.Sha2.Insts.SlhdsaFamilyFamilySeedN (N : Std.Usize) : family.Family family.Sha2 (slhdsa.hash.Seed N) N := {
+  seed_ctx := slhdsa.family.Sha2.Insts.SlhdsaFamilyFamilySeedN.seed_ctx
+  thash_pair := slhdsa.family.Sha2.Insts.SlhdsaFamilyFamilySeedN.thash_pair
+  prf_msg := @family.Sha2.Insts.SlhdsaFamilyFamilySeedN.prf_msg N
+  h_msg := @family.Sha2.Insts.SlhdsaFamilyFamilySeedN.h_msg N
+  wots_pk_gen := slhdsa.family.Sha2.Insts.SlhdsaFamilyFamilySeedN.wots_pk_gen
+  wots_sign := slhdsa.family.Sha2.Insts.SlhdsaFamilyFamilySeedN.wots_sign
+  wots_pk_from_sig := slhdsa.family.Sha2.Insts.SlhdsaFamilyFamilySeedN.wots_pk_from_sig
+  fors_sign := @family.Sha2.Insts.SlhdsaFamilyFamilySeedN.fors_sign cpu features N
+  fors_pk_from_sig := @family.Sha2.Insts.SlhdsaFamilyFamilySeedN.fors_pk_from_sig cpu features N
+}
+def family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN.ht_sign {N : Std.Usize} := @ht.ht_sign cpu features N
+def family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN.ht_verify {N : Std.Usize} := @ht.ht_verify cpu features N
+def family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN (N : Std.Usize) : family.HtOps family.Sha2 (slhdsa.hash.Seed N) N := {
+  FamilyInst := family.Sha2.Insts.SlhdsaFamilyFamilySeedN N
+  ht_sign := @family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN.ht_sign cpu features N
+  ht_verify := @family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN.ht_verify cpu features N
+}
 
-def slh.slh_verify_internal
-  (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8)
-  (pk : Slice Std.U8) :
-  Result Bool
-  := do
-  let sig_bytes ← params.Params.sig_bytes p
-  let i := Slice.len sig
-  if i != sig_bytes
-  then ok false
-  else
-    let i1 ← params.Params.fors_sig_bytes p
-    let fors_end ← N + i1
-    let pk_seed ← util.block N pk 0#usize
-    let pk_root ← util.block N pk 1#usize
-    let r ← util.block N sig 0#usize
-    let digest ← hash.h_msg p r pk_seed pk_root m
-    let s := alloc.vec.Vec.deref digest
-    let idx_tree ← slh.digest_tree p s
-    let s1 := alloc.vec.Vec.deref digest
-    let idx_leaf ← slh.digest_leaf p s1
-    let a ← address.Adrs.new
-    let a1 ← address.Adrs.with_tree a idx_tree
-    let a2 ← address.Adrs.with_type a1 address.FORS_TREE
-    let adrs ← address.Adrs.with_keypair a2 idx_leaf
-    let seed ← hash.seed_ctx pk_seed
-    let s2 ←
-      core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
-        Std.U8) sig { start := N, «end» := fors_end }
-    let i2 ← params.Params.md_bytes p
-    let s3 ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)
-        digest { start := 0#usize, «end» := i2 }
-    let pk_fors ← fors.fors_pk_from_sig p s2 s3 seed adrs
-    let s4 ←
-      core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
-        Std.U8) sig { start := fors_end, «end» := sig_bytes }
-    ht.ht_verify p pk_fors s4 seed idx_tree idx_leaf pk_root
+def slh.slh_sign_internal {N : Std.Usize} (p : params.Params) (m : Slice Std.U8) (sk : Slice Std.U8) (addrnd : Array Std.U8 N) : Result (alloc.vec.Vec Std.U8) :=
+  slhdsa.slh.slh_sign_internal_with (family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN N) p m sk addrnd
+
+def slh.slh_verify_internal (N : Std.Usize) (p : params.Params) (m : Slice Std.U8) (sig : Slice Std.U8) (pk : Slice Std.U8) : Result Bool :=
+  slhdsa.slh.slh_verify_internal_with (family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN N) p m sig pk
 
 set_option maxHeartbeats 2000000 in
 @[step]
@@ -104,7 +58,8 @@ theorem slh_sign_internal_spec {N : Usize} (p : params.Params) (hp : PN p N) (m 
   simp only [paramsS_m] at hmq
   have hfl := fors_len_le p hp
   have hhl := ht_len_le p hp
-  unfold slh.slh_sign_internal
+  unfold slh.slh_sign_internal slhdsa.slh.slh_sign_internal_with
+  dsimp only [family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN, family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN.ht_sign, family.Sha2.Insts.SlhdsaFamilyFamilySeedN, family.Sha2.Insts.SlhdsaFamilyFamilySeedN.prf_msg, family.Sha2.Insts.SlhdsaFamilyFamilySeedN.h_msg, family.Sha2.Insts.SlhdsaFamilyFamilySeedN.fors_sign, family.Sha2.Insts.SlhdsaFamilyFamilySeedN.fors_pk_from_sig, slhdsa.family.Sha2.Insts.SlhdsaFamilyFamilySeedN.seed_ctx]
   let* ⟨ sk_seed, sk_seed_post ⟩ ← block_spec
   let* ⟨ sk_prf, sk_prf_post ⟩ ← block_spec
   let* ⟨ pk_seed, pk_seed_post ⟩ ← block_spec
@@ -174,7 +129,8 @@ theorem slh_verify_internal_spec {N : Usize} (p : params.Params) (hp : PN p N) (
   have hhl := ht_len_le p hp
   have hfe := forsSigBytes_eq p hp
   have hxe := xmssSigBytes_eq p hp
-  unfold slh.slh_verify_internal
+  unfold slh.slh_verify_internal slhdsa.slh.slh_verify_internal_with
+  dsimp only [family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN, family.Sha2.Insts.SlhdsaFamilyHtOpsSeedN.ht_verify, family.Sha2.Insts.SlhdsaFamilyFamilySeedN, family.Sha2.Insts.SlhdsaFamilyFamilySeedN.h_msg, family.Sha2.Insts.SlhdsaFamilyFamilySeedN.fors_pk_from_sig, slhdsa.family.Sha2.Insts.SlhdsaFamilyFamilySeedN.seed_ctx]
   let* ⟨ sig_bytes, sig_bytes_post, sig_bytes_post1 ⟩ ← sig_bytes_spec
   split
   · rename_i hlen

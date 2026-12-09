@@ -9,6 +9,7 @@ from pathlib import Path
 
 here = Path(__file__).resolve().parent
 facade = runpy.run_path(str(here / "check-platform-facade.py"))
+pins = runpy.run_path(str(here / "pins.py"))
 root, lean = facade["ROOT"], facade["LEAN"]
 program_path = lean / "Armwide/RecoveryRoutesProgram.lean"
 
@@ -162,11 +163,13 @@ def fresh_wrappers(tmp, target):
         fresh=set(declarations(body(package/"Funs.lean")))
         selected=[d for d in fresh if "def "+entry.replace("::",".")+"\n" in d]
         if len(selected)!=1: raise ValueError(f"{target}: missing entry {entry}")
-        for decl in fresh-shared:
+        stale=[]
+        for decl in sorted(fresh-shared):
             decl=decl.replace("sha256.arm_wide.prepare_recovery","prepare").replace("wots.arm.compress_tlen_1","Keygen.wots.arm.compress_tlen_1") if name!="Gate" else decl
             if decl in text: continue
             if name=="Gate" and re.sub(r"wots_pk_from_sig_loop[01]","wots_pk_from_sig_loop",decl) in shared: continue
-            raise ValueError(f"{target}/{name}: unmatched source {decl[:110]}")
+            stale.append(decl)
+        pins["pin_decls"](stale,lean/"Armwide"/(model+".lean"),f"{target}/{name}")
     callees = ("ht::ht_sign","ht::ht_verify","xmss::xmss_pk_from_sig")
     package = facade["extract"](crate,target,"Hyper",tmp,["crate::"+x for x in callees],
         ["crate::"+x for x in ("wots::wots_pk_from_sig","xmss::xmss_sign","hash::thash_pair","util::block")])

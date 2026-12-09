@@ -1,4 +1,4 @@
-import Slhdsa.Proofs.Basic
+import Slhdsa.Proofs.SafeOps
 open Aeneas Aeneas.Std Result
 
 /-! The Rust SHA-256 computes `Spec.sha256`. -/
@@ -24,11 +24,27 @@ theorem be32_eq (a b c d : BitVec 8) :
 theorem load_be32_spec (data : Slice U8) (off : Usize) (h : off.val + 3 < data.length) :
     sha256.load_be32 data off ⦃ r => r.bv = word (bytes data.val) off.val ⦄ := by
   unfold sha256.load_be32
-  step*
+  simp only [lift, bind_ok, Array.to_slice_mut]
+  let* ⟨ i, i_post ⟩ ← Usize.add_spec
+  rw [slice_get_range_some data off i (by rw [UScalar.le_equiv]; omega) (by omega)]
+  simp only [bind_ok, core.option.Option.expect, Result.ofOption]
+  have hlen : (Array.repeat 4#usize 0#u8).to_slice.length =
+      (Slice.from (data.val.slice off.val i.val) (by scalar_tac) : Slice U8).length := by
+    simp [Slice.length, Array.repeat_val, List.slice, i_post]; simp only [Slice.length] at h; omega
+  let* ⟨ s2, s2_post ⟩ ← core.slice.Slice.copy_from_slice.step_spec
+  have a_post : (Array.from_slice (Array.repeat 4#usize 0#u8) s2).val = data.val.slice off.val (off.val + 4) := by
+    rw [Array.from_slice_val _ _ (by rw [s2_post]; simpa using hlen.symm), s2_post, Slice.from_val, i_post]
   simp only [word]
+  rw [u32_from_be_bytes_bv, a_post]
   rw [bytes_getElem! _ _ (by scalar_tac), bytes_getElem! _ _ (by scalar_tac),
     bytes_getElem! _ _ (by scalar_tac), bytes_getElem! _ _ (by scalar_tac)]
-  simp [*, be32_eq]
+  have hl : off.val + 4 ≤ data.val.length := by simp only [Slice.length] at h; omega
+  simp [List.slice, List.getElem!_eq_getElem?_getD, List.getElem?_take, List.getElem?_drop,
+    List.getElem?_eq_getElem (show off.val < data.val.length by omega),
+    List.getElem?_eq_getElem (show off.val + 1 < data.val.length by omega),
+    List.getElem?_eq_getElem (show off.val + 2 < data.val.length by omega),
+    List.getElem?_eq_getElem (show off.val + 3 < data.val.length by omega)]
+
 
 theorem load_block_loop_spec (block : Slice U8) (w : Array U32 64#usize) (i : Usize)
     (hb : 64 ≤ block.length) (hi : i.val ≤ 16)
@@ -42,16 +58,32 @@ theorem load_block_loop_spec (block : Slice U8) (w : Array U32 64#usize) (i : Us
   · rintro ⟨w, i⟩ ⟨hi, hinv⟩
     simp only [sha256.load_block_loop.body]
     simp only at hi hinv
-    step*
-    · subst a_post
-      refine ⟨by scalar_tac, ?_, by scalar_tac⟩
+    split
+    · rename_i hlt
+      have hi16 : i.val < 16 := by scalar_tac
+      have hil : i.val < w.val.length := by simp; omega
+      step*
+      rw [slice_get_mut_usize_some s i (by simp [Slice.length, s_post]; omega)]
+      simp only [core.option.Option.expect_mut, bind_ok]
+      step*
+      have hv : (to_slice_mut_back (s.set_opt i (some word))).val = w.val.set i.val word := by
+        rw [to_slice_mut_back_post, Array.from_slice_val _ _ (by simp [s_post]), slice_set_opt_some_val, s_post]
+      refine ⟨by omega, ?_, by omega⟩
       intro j hj
+      rw [hv]
       by_cases hji : j = i.val
-      · subst hji; simp_lists; simp [*]
-      · have : j < i.val := by scalar_tac
-        have h' := hinv j this
-        rw [getElem!_eq _ _ (by scalar_tac)] at h'
-        simp_lists; exact h'
+      · subst hji
+        have h64 : i.val < 64 := by omega
+        have hset : (w.val.set i.val word)[i.val]! = word := by simp [List.getElem?_set, h64]
+        rw [hset, word_post, i1_post, Nat.mul_comm]
+      · have hj' : j < i.val := by omega
+        have hset : (w.val.set i.val word)[j]! = w.val[j]! := by
+          simp [List.getElem!_eq_getElem?_getD, List.getElem?_set, show i.val ≠ j by omega]
+        rw [hset]
+        exact hinv j hj'
+    · simp only [WP.spec_ok]
+      have : i.val = 16 := by scalar_tac
+      rw [← this]; exact hinv
   · exact ⟨hi, hinv⟩
 
 /-- The spec-level view of a list of machine words. -/
@@ -125,13 +157,20 @@ theorem expand_loop_spec (B : List Word) (w : Array U32 64#usize) (t i : Usize)
   · rintro ⟨w, i⟩ ⟨hi, hinv⟩
     simp only [sha256.expand_loop.body]
     simp only at hi hinv
-    step*
-    · subst a_post
+    split
+    · rename_i hlt
+      have hil : i.val < 64 := by scalar_tac
+      step*
+      rw [slice_get_mut_usize_some s4 i (by simp [Slice.length, s4_post]; omega)]
+      simp only [core.option.Option.expect_mut, bind_ok]
+      step as ⟨i_next, i_next_post⟩
       refine ⟨by scalar_tac, by scalar_tac, ?_, by scalar_tac⟩
-      have e : i18.val - 16 = (i.val - 16) + 1 := by scalar_tac
-      rw [e, repeat_succ, ← hinv, i18_post]
-      simp only [Array.set_val_eq]
-      rw [take_set_succ _ _ _ (by scalar_tac)]
+      have hv : (to_slice_mut_back (s4.set_opt i (some word))).val = w.val.set i.val word := by
+        rw [to_slice_mut_back_post, Array.from_slice_val _ _ (by simp [s4_post]),
+          slice_set_opt_some_val, s4_post]
+      have e : i_next.val - 16 = (i.val - 16) + 1 := by omega
+      rw [e, repeat_succ, ← hinv, hv, i_next_post]
+      rw [take_set_succ _ _ _ (by simp; omega)]
       simp only [scheduleStep, wv_length, List.length_take]
       have hl : min i.val w.val.length = i.val := by scalar_tac
       rw [hl]
@@ -141,9 +180,11 @@ theorem expand_loop_spec (B : List Word) (w : Array U32 64#usize) (t i : Usize)
       congr 2
       simp [*, ssig0, ssig1, rotr_xor, rotr_11_7, rotr_2_17]
       ac_rfl
+    · simp only [WP.spec_ok]
+      have h1 : i.val = t.val := by scalar_tac
+      rw [← h1]; exact hinv
   · exact ⟨hi, hinv⟩
 
-@[step]
 theorem expand_spec (B : List Word) (w : Array U32 64#usize) (fr t : Usize)
     (ht : t.val ≤ 64) (hi : 16 ≤ fr.val ∧ fr.val ≤ t.val)
     (hinv : wv (w.val.take fr.val) = Nat.repeat scheduleStep (fr.val - 16) B) :
@@ -174,12 +215,24 @@ theorem schedule_repeat_take (B : List Word) (n k : Nat) (hk : k ≤ n) :
       rw [List.take_append_of_le_length (by rw [schedule_repeat_length]; omega)]
       exact ih (by omega)
 
+theorem getElem!_take_drop {α} [Inhabited α] (l : List α) (off n k : Nat) (hk : k < n) :
+    ((l.drop off).take n)[k]! = l[off + k]! := by
+  simp [List.getElem?_drop, hk]
+
+theorem word_block (l : Spec.Bytes) (off i : Nat) (hi : i + 3 < 64) :
+    word ((l.drop off).take 64) i = word l (off + i) := by
+  simp only [word]
+  rw [getElem!_take_drop _ _ _ _ (by omega), getElem!_take_drop _ _ _ _ (by omega),
+    getElem!_take_drop _ _ _ _ (by omega), getElem!_take_drop _ _ _ _ (by omega)]
+  simp [Nat.add_assoc]
+
 @[step]
 theorem load_block_spec (data : Slice U8) (off : Usize) (hoff : off.val + 64 ≤ data.length) :
     sha256.load_block data off ⦃ r =>
       wv (r.val.take 16) = blockWords (((bytes data.val).drop off.val).take 64) ⦄ := by
   unfold sha256.load_block
   step as ⟨e, he⟩
+  step as ⟨o, ho⟩
   step as ⟨block, hblock, hlen⟩
   have hbe : bytes block.val = ((bytes data.val).drop off.val).take 64 := by
     rw [hblock]
@@ -207,6 +260,11 @@ def st8 (p : U32 × U32 × U32 × U32 × U32 × U32 × U32 × U32) : State :=
   (p.1.bv, p.2.1.bv, p.2.2.1.bv, p.2.2.2.1.bv, p.2.2.2.2.1.bv, p.2.2.2.2.2.1.bv,
     p.2.2.2.2.2.2.1.bv, p.2.2.2.2.2.2.2.bv)
 
+/-- The spec-level view of the working variables held in an array. -/
+def sv (s : Array U32 8#usize) : State :=
+  ((wv s.val)[0]!, (wv s.val)[1]!, (wv s.val)[2]!, (wv s.val)[3]!, (wv s.val)[4]!,
+    (wv s.val)[5]!, (wv s.val)[6]!, (wv s.val)[7]!)
+
 @[step]
 theorem round_spec (a b c d e f g h k w : U32) :
     sha256.round a b c d e f g h k w ⦃ r => ∀ (W : List Word) (t : Nat),
@@ -221,79 +279,89 @@ theorem round_spec (a b c d e f g h k w : U32) :
 theorem K_get (j : Nat) (h : j < sha256.K.val.length) : K[j]! = (sha256.K.val[j]'h).bv := by
   rw [← K_eq, wv_getElem!]
 
-theorem foldl_range_add8 {β} (f : β → Nat → β) (x : β) (i : Nat) :
-    (List.range (i + 8)).foldl f x =
-      f (f (f (f (f (f (f (f ((List.range i).foldl f x) i) (i + 1)) (i + 2)) (i + 3)) (i + 4))
-        (i + 5)) (i + 6)) (i + 7) := by
-  simp only [show i + 8 = i + 7 + 1 from rfl, show i + 7 = i + 6 + 1 from rfl,
-    show i + 6 = i + 5 + 1 from rfl, show i + 5 = i + 4 + 1 from rfl,
-    show i + 4 = i + 3 + 1 from rfl, show i + 3 = i + 2 + 1 from rfl,
-    show i + 2 = i + 1 + 1 from rfl, List.range_succ, List.foldl_append, List.foldl_cons,
-    List.foldl_nil]
-
 theorem wv_take_getElem! (l : List U32) (m t : Nat) (ht : t < m) (hl : t < l.length) :
     (wv (l.take m))[t]! = (l[t]'hl).bv := by
   rw [wv_getElem! _ _ (by simp; omega)]
   simp
 
+theorem rounds8_spec (S : List Word) (s : Array U32 8#usize) (w : Array U32 64#usize) (i : Usize)
+    (hi : i.val + 8 ≤ 64)
+    (hS : ∀ t (ht : t < 64), i.val ≤ t → t < i.val + 8 → S[t]! = (w.val[t]'(by scalar_tac)).bv) :
+    sha256.rounds8 s w i ⦃ r => sv r = (List.range' i.val 8).foldl (round S) (sv s) ⦄ := by
+  unfold sha256.rounds8
+  step*
+  have h0 : sv s = st8 (a, b, c, d, e, f, g, h) := by
+    have hl : s.val.length = 8 := by simp
+    simp [sv, st8, wv, *]
+  have hK : ∀ j (hj : j < 64), K[j]! = (sha256.K.to_slice.val[j]'(by simp; omega)).bv := by
+    intro j hj; rw [K_get j (by simp; omega)]; simp
+  have hW : ∀ j (hj : j < 64), i.val ≤ j → j < i.val + 8 →
+      S[j]! = (w.to_slice.val[j]'(by simp; omega)).bv := by
+    intro j hj h1 h2; rw [hS j hj h1 h2]; simp
+  have hr : List.range' i.val 8 = [i.val, i.val+1, i.val+2, i.val+3, i.val+4, i.val+5, i.val+6, i.val+7] := by
+    simp [List.range'_succ]
+  rw [hr, h0]
+  simp only [List.foldl_cons, List.foldl_nil]
+  rw [e1_post S i.val (by rw [hK _ (by omega)]; simp [*]) (by rw [hW _ (by omega) (by omega) (by omega)]; simp [*])]
+  rw [e2_post S (i.val+1) (by rw [hK _ (by omega)]; simp [*]) (by rw [hW _ (by omega) (by omega) (by omega)]; simp [*])]
+  rw [e3_post S (i.val+2) (by rw [hK _ (by omega)]; simp [*]) (by rw [hW _ (by omega) (by omega) (by omega)]; simp [*])]
+  rw [e4_post S (i.val+3) (by rw [hK _ (by omega)]; simp [*]) (by rw [hW _ (by omega) (by omega) (by omega)]; simp [*])]
+  rw [e5_post S (i.val+4) (by rw [hK _ (by omega)]; simp [*]) (by rw [hW _ (by omega) (by omega) (by omega)]; simp [*])]
+  rw [e6_post S (i.val+5) (by rw [hK _ (by omega)]; simp [*]) (by rw [hW _ (by omega) (by omega) (by omega)]; simp [*])]
+  rw [e7_post S (i.val+6) (by rw [hK _ (by omega)]; simp [*]) (by rw [hW _ (by omega) (by omega) (by omega)]; simp [*])]
+  rw [e8_post S (i.val+7) (by rw [hK _ (by omega)]; simp [*]) (by rw [hW _ (by omega) (by omega) (by omega)]; simp [*])]
+  simp [sv, st8, wv]
+
+theorem foldl_range_add_range' {β} (f : β → Nat → β) (x : β) (i n : Nat) :
+    (List.range (i + n)).foldl f x = (List.range' i n).foldl f ((List.range i).foldl f x) := by
+  rw [List.range_add, List.foldl_append, List.range'_eq_map_range]
+
 theorem compress_loop_spec (B : List Word) (hB : B.length = 16) (init : State)
-    (w : Array U32 64#usize) (a b c d e f g h : U32) (i : Usize) (hi : i.val ≤ 64)
-    (h8 : i.val % 8 = 0)
-    (hw : wv (w.val.take (min (i.val + 16) 64)) = Nat.repeat scheduleStep (min (i.val + 16) 64 - 16) B)
-    (hinv : st8 (a, b, c, d, e, f, g, h) =
-      (List.range i.val).foldl (round (Nat.repeat scheduleStep 48 B)) init) :
-    sha256.compress_portable_loop w a b c d e f g h i ⦃ r =>
-      st8 r = (List.range 64).foldl (round (Nat.repeat scheduleStep 48 B)) init ⦄ := by
+    (w : Array U32 64#usize) (s : Array U32 8#usize) (i : Usize)
+    (hi : i.val ≤ 48) (h8 : i.val % 8 = 0)
+    (hw : wv (w.val.take (i.val + 16)) = Nat.repeat scheduleStep i.val B)
+    (hinv : sv s = (List.range i.val).foldl (round (Nat.repeat scheduleStep 48 B)) init) :
+    sha256.compress_portable_loop w s i ⦃ r =>
+      wv (r.1.val.take 64) = Nat.repeat scheduleStep 48 B ∧
+      sv r.2 = (List.range 48).foldl (round (Nat.repeat scheduleStep 48 B)) init ⦄ := by
   unfold sha256.compress_portable_loop
   apply loop.spec_decr_nat
-    (measure := fun (p : Array U32 64#usize × U32 × U32 × U32 × U32 × U32 × U32 × U32 × U32 × Usize) =>
-      64 - p.2.2.2.2.2.2.2.2.2.val)
-    (inv := fun p => (p.2.2.2.2.2.2.2.2.2.val ≤ 64 ∧ p.2.2.2.2.2.2.2.2.2.val % 8 = 0) ∧
-      wv (p.1.val.take (min (p.2.2.2.2.2.2.2.2.2.val + 16) 64)) =
-        Nat.repeat scheduleStep (min (p.2.2.2.2.2.2.2.2.2.val + 16) 64 - 16) B ∧
-      st8 (p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2.1, p.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.1,
-        p.2.2.2.2.2.2.2.2.1) =
-        (List.range p.2.2.2.2.2.2.2.2.2.val).foldl (round (Nat.repeat scheduleStep 48 B)) init)
-  · rintro ⟨w, a, b, c, d, e, f, g, h, i⟩ ⟨⟨hi, h8⟩, hw, hinv⟩
+    (measure := fun (p : Array U32 64#usize × Array U32 8#usize × Usize) => 48 - p.2.2.val)
+    (inv := fun p => (p.2.2.val ≤ 48 ∧ p.2.2.val % 8 = 0) ∧
+      wv (p.1.val.take (p.2.2.val + 16)) = Nat.repeat scheduleStep p.2.2.val B ∧
+      sv p.2.1 = (List.range p.2.2.val).foldl (round (Nat.repeat scheduleStep 48 B)) init)
+  · rintro ⟨w, s, i⟩ ⟨⟨hi, h8⟩, hw, hinv⟩
     simp only [sha256.compress_portable_loop.body]
     simp only at hi hinv h8 hw
-    have hi7 : i.val + 7 < 64 ∨ 64 ≤ i.val := by omega
     generalize hS : Nat.repeat scheduleStep 48 B = S at *
-    have hWt : ∀ t (ht : t < min (i.val + 16) 64) (hl : t < w.val.length),
+    have hWt : ∀ t (ht : t < i.val + 16) (hl : t < w.val.length),
         S[t]! = (w.val[t]'hl).bv := by
       intro t ht hl
-      have e1 : (min (i.val + 16) 64) = B.length + (min (i.val + 16) 64 - 16) := by omega
-      have := schedule_repeat_take B 48 (min (i.val + 16) 64 - 16) (by omega)
+      have e1 : i.val + 16 = B.length + i.val := by omega
+      have := schedule_repeat_take B 48 i.val (by omega)
       rw [← e1, hS, ← hw] at this
-      rw [← wv_take_getElem! w.val (min (i.val + 16) 64) t ht hl, ← this]
+      rw [← wv_take_getElem! w.val (i.val + 16) t ht hl, ← this]
       simp [ht]
-    step*
-    have hst : st8 (a8, a7, a6, a5, e8, e7, e6, e5) =
-        List.foldl (round S) init (List.range (i.val + 8)) := by
-      rw [foldl_range_add8, ← hinv, ← i3_post, ← i6_post, ← i9_post, ← i12_post,
-        ← i15_post, ← i18_post, ← i21_post]
-      rw [e1_post S i.val (by rw [i1_post]; exact K_get _ _) (by rw [i2_post]; exact hWt _ (by scalar_tac) _)]
-      rw [e2_post S i3.val (by rw [i4_post]; exact K_get _ _) (by rw [i5_post]; exact hWt _ (by scalar_tac) _)]
-      rw [e3_post S i6.val (by rw [i7_post]; exact K_get _ _) (by rw [i8_post]; exact hWt _ (by scalar_tac) _)]
-      rw [e4_post S i9.val (by rw [i10_post]; exact K_get _ _) (by rw [i11_post]; exact hWt _ (by scalar_tac) _)]
-      rw [e5_post S i12.val (by rw [i13_post]; exact K_get _ _) (by rw [i14_post]; exact hWt _ (by scalar_tac) _)]
-      rw [e6_post S i15.val (by rw [i16_post]; exact K_get _ _) (by rw [i17_post]; exact hWt _ (by scalar_tac) _)]
-      rw [e7_post S i18.val (by rw [i19_post]; exact K_get _ _) (by rw [i20_post]; exact hWt _ (by scalar_tac) _)]
-      rw [e8_post S i21.val (by rw [i22_post]; exact K_get _ _) (by rw [i23_post]; exact hWt _ (by scalar_tac) _)]
-    clear e1_post e2_post e3_post e4_post e5_post e6_post e7_post e8_post i1_post i2_post i4_post i5_post i7_post i8_post i10_post i11_post i13_post i14_post i16_post i17_post i19_post i20_post i22_post i23_post hWt hinv
     split
-    · step as ⟨j, hj⟩
-      step with expand_spec B as ⟨w1, hw1⟩
-      step*
+    · rename_i hlt
+      have hi40 : i.val + 8 ≤ 48 := by scalar_tac
+      step with rounds8_spec S s w i (by omega) (fun t ht h1 h2 => hWt t (by omega) _) as ⟨s1, hs1⟩
+      step as ⟨i1, hi1⟩
+      step as ⟨i2, hi2⟩
+      step with expand_spec B w i1 i2 as ⟨w1, hw1⟩
+      · rw [hi1]; simpa using hw
+      step as ⟨i3, hi3⟩
       refine ⟨by scalar_tac, by scalar_tac, ?_, ?_, by scalar_tac⟩
-      · have hm : min (i25.val + 16) 64 = j.val := by scalar_tac
-        rw [hm]; exact hw1
-      · rw [i25_post]; exact hst
-    · step*
-      refine ⟨by scalar_tac, by scalar_tac, ?_, ?_, by scalar_tac⟩
-      · have hm : min (i25.val + 16) 64 = min (i.val + 16) 64 := by scalar_tac
-        rw [hm]; exact hw
-      · rw [i25_post]; exact hst
+      · have e2 : i3.val + 16 = i2.val := by scalar_tac
+        have e3 : i2.val - 16 = i3.val := by scalar_tac
+        rw [e2, hw1, e3]
+      · rw [hi3, foldl_range_add_range', ← hinv, hs1]
+    · simp only [WP.spec_ok]
+      have h1 : i.val = 48 := by scalar_tac
+      rw [h1, show (48 : Nat) + 16 = 64 from rfl] at hw
+      rw [h1] at hinv
+      rw [hS] at hw
+      exact ⟨hw, hinv⟩
   · exact ⟨⟨hi, h8⟩, hw, hinv⟩
 
 @[step]
@@ -302,26 +370,34 @@ theorem compress_portable_spec (state : Array U32 8#usize) (data : Slice U8) (of
     sha256.compress_portable state data off ⦃ r =>
       wv r.val = compress (wv state.val) (((bytes data.val).drop off.val).take 64) ⦄ := by
   unfold sha256.compress_portable
-  step as ⟨w, hw⟩
-  step*
-  step with compress_loop_spec (blockWords (((bytes data.val).drop off.val).take 64))
-      (by simp [blockWords]) (st8 (a, b, c, d, e, f, g, h))
-    as ⟨a1, b1, c1, d1, e1, f1, g1, h1, hr⟩
-  · simpa [Nat.repeat] using hw
-  · simp
+  step as ⟨e, he⟩
+  step
+  step with load_block_spec as ⟨w, hw⟩
+  generalize hB : blockWords (((bytes data.val).drop off.val).take 64) = B at *
+  have hBl : B.length = 16 := by rw [← hB]; simp [blockWords]
+  step with compress_loop_spec B hBl (sv state) w state 0#usize (by simp) (by simp)
+    (by simpa [Nat.repeat] using hw) (by simp) as ⟨w1, s, hw1, hs⟩
+  generalize hS : Nat.repeat scheduleStep 48 B = S at *
+  have hWt : ∀ t (ht : t < 64) (hl : t < w1.val.length), S[t]! = (w1.val[t]'hl).bv := by
+    intro t ht hl
+    rw [← hw1, wv_take_getElem! w1.val 64 t ht hl]
+  step with rounds8_spec S s w1 48#usize (by simp) (fun t ht _ _ => hWt t ht _) as ⟨s1, hs1⟩
+  step with rounds8_spec S s1 w1 56#usize (by simp) (fun t ht _ _ => hWt t ht _) as ⟨s2, hs2⟩
+  have hfold : sv s2 = (List.range 64).foldl (round S) (sv state) := by
+    rw [hs2, hs1, hs]
+    rw [show (64 : Nat) = 56 + 8 from rfl, foldl_range_add_range' _ _ 56 8,
+      show (56 : Nat) = 48 + 8 from rfl, foldl_range_add_range' _ _ 48 8]
   step*
   simp only [Spec.SHA256.compress, schedule]
-  have hs : ∀ j (hj : j < 8), (wv state.val)[j]! = (state.val[j]'(by scalar_tac)).bv :=
-    fun j hj => wv_getElem! _ _ _
-  rw [hs 0 (by omega), hs 1 (by omega), hs 2 (by omega), hs 3 (by omega), hs 4 (by omega),
-    hs 5 (by omega), hs 6 (by omega), hs 7 (by omega)]
-  simp only [st8] at hr
-  simp only [a_post, b_post, c_post, d_post, e_post, f_post, g_post, h_post] at hr
-  rw [← hr]
-  simp [wv, *]
-
-theorem getElem!_take_drop {α} [Inhabited α] (l : List α) (off n k : Nat) (hk : k < n) :
-    ((l.drop off).take n)[k]! = l[off + k]! := by
-  simp [List.getElem?_drop, hk]
+  rw [hB, hS]
+  change _ = (match (List.range 64).foldl (round S) (sv state) with
+    | (a, b, c, d, e, f, g, h) => _)
+  rw [← hfold]
+  have hl : s2.val.length = 8 := by simp
+  have hl2 : state.val.length = 8 := by simp
+  simp [sv, wv, hl, hl2] at hfold
+  simp [wv, hl, hl2, *]
+  rw [← hfold]
+  simp
 
 end slhdsa

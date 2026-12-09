@@ -32,6 +32,6 @@ run_cmd liftCoreM do
     compat [`Cachepath,`Shakeopt]
   for entry in [`WidthThreeLinux.slhdsa.ParallelCaller.Sh.shake.slh.slh_sign_internal,
       `WidthThreeLinux.slhdsa.ParallelCaller.Sh.shake.slh.shake_sign_ctx,
-      `WidthThreeLinuxSDK.WidthThreeSDK.SegmentedPublic.slhdsa.sets.shake_128s.sign,
-      `WidthThreeLinuxSDK.WidthThreeSDK.slhdsa.sets.shake_128s.keygen] do
+      `WidthThreeLinuxSDK.WidthThreeSDK.SegmentedPublic.slhdsa.sets.shake_128s.api.sign,
+      `WidthThreeLinuxSDK.WidthThreeSDK.slhdsa.sets.shake_128s.api.keygen] do
     unless (← getEnv).contains entry do throwError "missing native sponge in {entry}"

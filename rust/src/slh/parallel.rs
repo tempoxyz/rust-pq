@@ -4,21 +4,24 @@
 // XMSS authentication nodes (splitting tall subtrees), and XMSS signing-leaf
 // public keys — into one lock-free work queue ordered largest-work-first, then
 // runs all `d` WOTS+ signatures in parallel once the layer roots are climbed.
-use super::super::fors::{fors_node, fors_sk_gen};
-use super::super::hash::Seed;
-use super::super::wots::wots_sign;
-use super::super::xmss::hash2;
-use super::*;
-use crate::address::{TREE, WOTS_HASH};
+use crate::address::{Adrs, TREE, WOTS_HASH};
+use crate::family::Family;
+use crate::params::Params;
 use crate::util::base_2b;
+use crate::xmss::{hash2_with, xmss_node_with};
+use alloc::vec::Vec;
 use core::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
 use std::sync::{Condvar, Mutex, OnceLock};
 
 /// Reduce `1 << split_depth` subtree roots at height `sub_h` up to `(root_idx, height)`.
+///
+/// # Panics
+///
+/// Panics if any input slot was not initialized before reduction (unreachable).
 #[inline]
-fn reduce_tree<const N: usize>(
+fn reduce_tree<F: Family<N>, const N: usize>(
     slots: &[OnceLock<[u8; N]>],
-    seed: &Seed<N>,
+    seed: &F::Seed,
     adrs: Adrs,
     root_idx: u32,
     sub_h: u32,
@@ -34,7 +37,7 @@ fn reduce_tree<const N: usize>(
         let next_len = cur.len() / 2;
         for idx in 0..next_len {
             let a = adrs.with_word2(lvl).with_word3(base + idx as u32);
-            cur[idx] = hash2::<N>(seed, &a, &cur[2 * idx], &cur[2 * idx + 1]);
+            cur[idx] = hash2_with::<F, N>(seed, &a, &cur[2 * idx], &cur[2 * idx + 1]);
         }
         cur.truncate(next_len);
     }
@@ -42,12 +45,19 @@ fn reduce_tree<const N: usize>(
 }
 
 /// Parallel top-tree key generation for `slh_keygen_internal`.
-pub(super) fn keygen<const N: usize>(
+///
+/// # Panics
+///
+/// Panics if a unique keygen subtree slot is written more than once (unreachable).
+pub(crate) fn keygen<F: Family<N>, const N: usize>(
     p: &Params,
     sk_seed: &[u8; N],
-    seed: &Seed<N>,
+    seed: &F::Seed,
     adrs: Adrs,
-) -> Option<[u8; N]> {
+) -> Option<[u8; N]>
+where
+    F::Seed: Sync,
+{
     let threads = crate::pool::available_threads();
     if threads < 2 || p.hp < 3 {
         return None;
@@ -78,11 +88,11 @@ pub(super) fn keygen<const N: usize>(
     let fill = || loop {
         let job = next.fetch_add(1, Ordering::Relaxed);
         let Some(slot) = nodes.get(job) else { break };
-        let value = xmss_node::<N>(sk_seed, job as u32, sub_h, seed, adrs);
+        let value = xmss_node_with::<F, N>(sk_seed, job as u32, sub_h, seed, adrs);
         slot.set(value).expect("unique keygen subtree job");
     };
     crate::pool::execute(threads.min(count), true, &fill);
-    Some(reduce_tree(
+    Some(reduce_tree::<F, N>(
         &nodes,
         seed,
         adrs.with_type(TREE),
@@ -90,65 +100,6 @@ pub(super) fn keygen<const N: usize>(
         sub_h,
         p.hp,
     ))
-}
-
-shake_only! {
-    #[cfg(any(
-        all(target_arch = "aarch64", target_endian = "little"),
-        all(target_arch = "x86_64", target_feature = "sse2")
-    ))]
-    mod shake_fors_simd {
-        use super::super::super::batch::{pair_active, short_active};
-        use super::super::super::fors_batch::{fors_leaves_fused, fors_subtree_horiz};
-        use crate::address::{Adrs, FORS_PRF};
-        use crate::shake256::parallel::WIDTH;
-
-        pub(super) fn secrets<const N: usize>(
-            sk: &[u8; N],
-            seed: &[u8; N],
-            addr: Adrs,
-            indices: [u32; WIDTH],
-            active: usize,
-        ) -> [[u8; N]; WIDTH] {
-            let prf = addr.with_type(FORS_PRF).with_keypair(addr.keypair);
-            short_active(seed, &indices.map(|i| prf.with_word3(i)), &[*sk; WIDTH], active)
-        }
-
-        /// Compute `active` (`1..=WIDTH`) FORS nodes at `level`. When `WIDTH == 8`
-        /// and `level >= 3`, run each active subtree horizontally at full 8-way SIMD
-        /// width with zero wasted lanes.
-        pub(super) fn nodes_active<const N: usize>(
-            sk: &[u8; N],
-            seed: &[u8; N],
-            addr: Adrs,
-            indices: [u32; WIDTH],
-            active: usize,
-            level: u32,
-        ) -> [[u8; N]; WIDTH] {
-            if WIDTH == 8 && level >= 3 {
-                let mut out = [[0u8; N]; WIDTH];
-                for lane in 0..active {
-                    out[lane] = fors_subtree_horiz(sk, seed, addr, indices[lane], level);
-                }
-                return out;
-            }
-            if level == 0 {
-                fors_leaves_fused(sk, seed, addr, &indices, active)
-            } else {
-                let left = nodes_active(sk, seed, addr, indices.map(|i| i * 2), active, level - 1);
-                let right = nodes_active(
-                    sk,
-                    seed,
-                    addr,
-                    indices.map(|i| i * 2 + 1),
-                    active,
-                    level - 1,
-                );
-                let addresses = indices.map(|i| addr.with_word2(level).with_word3(i));
-                pair_active(seed, &addresses, &left, &right, active)
-            }
-        }
-    }
 }
 
 struct XmssAuthMeta {
@@ -217,16 +168,20 @@ struct WorkItem {
     kind: WorkKind,
 }
 
-pub(super) fn sign<const N: usize>(
+#[allow(clippy::too_many_arguments, reason = "the signing state of `slh_sign_internal`, passed through unchanged")]
+pub(crate) fn sign<F: Family<N>, const N: usize>(
     p: &Params,
     md: &[u8],
     sk: &[u8; N],
-    seed: &Seed<N>,
+    seed: &F::Seed,
     fors_addr: Adrs,
     r: &[u8; N],
     mut tree: u64,
     mut leaf: u32,
-) -> Option<Vec<u8>> {
+) -> Option<Vec<u8>>
+where
+    F::Seed: Sync,
+{
     let threads = crate::pool::available_threads();
     if threads < 2 || p.hp == 0 {
         return None;
@@ -299,12 +254,14 @@ pub(super) fn sign<const N: usize>(
     #[allow(unused_mut)]
     let mut built_shake_simd_fors = false;
 
-    shake_only! {
-        #[cfg(any(
+    #[cfg(all(
+        feature = "simd",
+        any(
             all(target_arch = "aarch64", target_endian = "little"),
             all(target_arch = "x86_64", target_feature = "sse2")
-        ))]
-        if super::super::batch::available::<N>() {
+        )
+    ))]
+    if F::shake_fors_simd_available() {
             use crate::shake256::parallel::WIDTH;
             built_shake_simd_fors = true;
             if WIDTH == 8 {
@@ -432,7 +389,6 @@ pub(super) fn sign<const N: usize>(
                     }
                 }
             }
-        }
     }
 
     if !built_shake_simd_fors {
@@ -485,7 +441,7 @@ pub(super) fn sign<const N: usize>(
     }
 
     // Order largest-work-first so slow/straggler cores finish on small tail jobs.
-    jobs.sort_unstable_by(|x, y| y.weight.cmp(&x.weight));
+    jobs.sort_unstable_by_key(|x| core::cmp::Reverse(x.weight));
 
     let xmss_slots: Vec<OnceLock<[u8; N]>> = (0..xmss_slot_count).map(|_| OnceLock::new()).collect();
     let leaf_pks: Vec<OnceLock<[u8; N]>> = (0..leaf_pk_count).map(|_| OnceLock::new()).collect();
@@ -506,6 +462,9 @@ pub(super) fn sign<const N: usize>(
         armed: bool,
     }
     impl Drop for AbortGuard<'_> {
+        /// # Panics
+        ///
+        /// Panics if the phase-2 coordination mutex is poisoned.
         fn drop(&mut self) {
             if self.armed {
                 let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
@@ -547,12 +506,12 @@ pub(super) fn sign<const N: usize>(
                     slot,
                 } => {
                     let (addr, _) = layers[layer as usize];
-                    let val = xmss_node::<N>(sk, idx, height, seed, addr);
+                    let val = xmss_node_with::<F, N>(sk, idx, height, seed, addr);
                     xmss_slots[slot].set(val).expect("unique XMSS subtree slot");
                 }
                 WorkKind::XmssLeafPk { layer } => {
                     let (addr, index) = layers[layer as usize];
-                    let val = xmss_node::<N>(sk, index, 0, seed, addr);
+                    let val = xmss_node_with::<F, N>(sk, index, 0, seed, addr);
                     leaf_pks[layer as usize]
                         .set(val)
                         .expect("unique XMSS leaf PK slot");
@@ -560,24 +519,24 @@ pub(super) fn sign<const N: usize>(
                 WorkKind::ForsTreeLow { tree: t, low_h } => {
                     let idx = fors_indices[t as usize];
                     let base = t as usize * fors_stride;
-                    let secret = fors_sk_gen::<N>(sk, seed, fors_addr, (t << a) + idx);
+                    let secret = F::fors_sk_gen(sk, seed, fors_addr, (t << a) + idx);
                     fors_direct[base].set(secret).expect("unique FORS sk slot");
                     for j in 0..low_h {
                         let s = (idx >> j) ^ 1;
-                        let node = fors_node::<N>(sk, (t << (a - j)) + s, j, seed, fors_addr);
+                        let node = F::fors_node(sk, (t << (a - j)) + s, j, seed, fors_addr);
                         fors_direct[base + 1 + j as usize]
                             .set(node)
                             .expect("unique FORS low node slot");
                     }
                 }
                 WorkKind::ForsNodeDirect { idx, height, slot } => {
-                    let node = fors_node::<N>(sk, idx, height, seed, fors_addr);
+                    let node = F::fors_node(sk, idx, height, seed, fors_addr);
                     fors_direct[slot]
                         .set(node)
                         .expect("unique FORS direct slot");
                 }
                 WorkKind::ForsNodeSplit { idx, height, slot } => {
-                    let node = fors_node::<N>(sk, idx, height, seed, fors_addr);
+                    let node = F::fors_node(sk, idx, height, seed, fors_addr);
                     fors_split[slot].set(node).expect("unique FORS split slot");
                 }
                 WorkKind::ForsShakeLow {
@@ -586,39 +545,40 @@ pub(super) fn sign<const N: usize>(
                     low_h,
                 } => {
                     let _ = (first, active, low_h);
-                    shake_only! {
-                        #[cfg(any(
+                    #[cfg(all(
+                        feature = "simd",
+                        any(
                             all(target_arch = "aarch64", target_endian = "little"),
                             all(target_arch = "x86_64", target_feature = "sse2")
-                        ))]
-                        {
-                            let first = first as usize;
-                            let active = active as usize;
-                            let indices = core::array::from_fn(|lane| {
-                                let t = first + lane.min(active - 1);
-                                ((t as u32) << a) + fors_indices[t]
-                            });
-                            let secret =
-                                shake_fors_simd::secrets(sk, seed, fors_addr, indices, active);
+                        )
+                    ))]
+                    {
+                        let first = first as usize;
+                        let active = active as usize;
+                        let indices = core::array::from_fn(|lane| {
+                            let t = first + lane.min(active - 1);
+                            ((t as u32) << a) + fors_indices[t]
+                        });
+                        let secret =
+                            F::shake_fors_simd_secrets(sk, seed, fors_addr, indices, active);
+                        for lane in 0..active {
+                            fors_direct[(first + lane) * fors_stride]
+                                .set(secret[lane])
+                                .expect("unique SHAKE FORS sk slot");
+                        }
+                        for j in 0..u32::from(low_h) {
+                            let sibs = F::shake_fors_simd_nodes_active(
+                                sk,
+                                seed,
+                                fors_addr,
+                                indices.map(|i| (i >> j) ^ 1),
+                                active,
+                                j,
+                            );
                             for lane in 0..active {
-                                fors_direct[(first + lane) * fors_stride]
-                                    .set(secret[lane])
-                                    .expect("unique SHAKE FORS sk slot");
-                            }
-                            for j in 0..u32::from(low_h) {
-                                let sibs = shake_fors_simd::nodes_active(
-                                    sk,
-                                    seed,
-                                    fors_addr,
-                                    indices.map(|i| (i >> j) ^ 1),
-                                    active,
-                                    j,
-                                );
-                                for lane in 0..active {
-                                    fors_direct[(first + lane) * fors_stride + 1 + j as usize]
-                                        .set(sibs[lane])
-                                        .expect("unique SHAKE FORS low slot");
-                                }
+                                fors_direct[(first + lane) * fors_stride + 1 + j as usize]
+                                    .set(sibs[lane])
+                                    .expect("unique SHAKE FORS low slot");
                             }
                         }
                     }
@@ -629,27 +589,28 @@ pub(super) fn sign<const N: usize>(
                     height,
                 } => {
                     let _ = (first, active, height);
-                    shake_only! {
-                        #[cfg(any(
+                    #[cfg(all(
+                        feature = "simd",
+                        any(
                             all(target_arch = "aarch64", target_endian = "little"),
                             all(target_arch = "x86_64", target_feature = "sse2")
-                        ))]
-                        {
-                            let first = first as usize;
-                            let active = active as usize;
-                            let j = u32::from(height);
-                            let indices = core::array::from_fn(|lane| {
-                                let t = first + lane.min(active - 1);
-                                ((t as u32) << (a - j)) + ((fors_indices[t] >> j) ^ 1)
-                            });
-                            let sibs = shake_fors_simd::nodes_active(
-                                sk, seed, fors_addr, indices, active, j,
-                            );
-                            for lane in 0..active {
-                                fors_direct[(first + lane) * fors_stride + 1 + j as usize]
-                                    .set(sibs[lane])
-                                    .expect("unique SHAKE FORS direct slot");
-                            }
+                        )
+                    ))]
+                    {
+                        let first = first as usize;
+                        let active = active as usize;
+                        let j = u32::from(height);
+                        let indices = core::array::from_fn(|lane| {
+                            let t = first + lane.min(active - 1);
+                            ((t as u32) << (a - j)) + ((fors_indices[t] >> j) ^ 1)
+                        });
+                        let sibs = F::shake_fors_simd_nodes_active(
+                            sk, seed, fors_addr, indices, active, j,
+                        );
+                        for lane in 0..active {
+                            fors_direct[(first + lane) * fors_stride + 1 + j as usize]
+                                .set(sibs[lane])
+                                .expect("unique SHAKE FORS direct slot");
                         }
                     }
                 }
@@ -663,31 +624,32 @@ pub(super) fn sign<const N: usize>(
                     chunks,
                 } => {
                     let _ = (first, active, height, sub_h, chunk, split_base, chunks);
-                    shake_only! {
-                        #[cfg(any(
+                    #[cfg(all(
+                        feature = "simd",
+                        any(
                             all(target_arch = "aarch64", target_endian = "little"),
                             all(target_arch = "x86_64", target_feature = "sse2")
-                        ))]
-                        {
-                            let first = first as usize;
-                            let active = active as usize;
-                            let j = u32::from(height);
-                            let sub = u32::from(sub_h);
-                            let split = j - sub;
-                            let indices = core::array::from_fn(|lane| {
-                                let t = first + lane.min(active - 1);
-                                let root_idx =
-                                    ((t as u32) << (a - j)) + ((fors_indices[t] >> j) ^ 1);
-                                (root_idx << split) + chunk
-                            });
-                            let vals = shake_fors_simd::nodes_active(
-                                sk, seed, fors_addr, indices, active, sub,
-                            );
-                            for lane in 0..active {
-                                fors_split[split_base + lane * chunks + chunk as usize]
-                                    .set(vals[lane])
-                                    .expect("unique SHAKE FORS split slot");
-                            }
+                        )
+                    ))]
+                    {
+                        let first = first as usize;
+                        let active = active as usize;
+                        let j = u32::from(height);
+                        let sub = u32::from(sub_h);
+                        let split = j - sub;
+                        let indices = core::array::from_fn(|lane| {
+                            let t = first + lane.min(active - 1);
+                            let root_idx =
+                                ((t as u32) << (a - j)) + ((fors_indices[t] >> j) ^ 1);
+                            (root_idx << split) + chunk
+                        });
+                        let vals = F::shake_fors_simd_nodes_active(
+                            sk, seed, fors_addr, indices, active, sub,
+                        );
+                        for lane in 0..active {
+                            fors_split[split_base + lane * chunks + chunk as usize]
+                                .set(vals[lane])
+                                .expect("unique SHAKE FORS split slot");
                         }
                     }
                 }
@@ -698,7 +660,7 @@ pub(super) fn sign<const N: usize>(
             // releases Phase 2 to all waiting threads with zero extra OS wakeups.
             if phase1_done.fetch_add(1, Ordering::AcqRel) + 1 == total_phase1 {
                 for meta in &fors_split_meta {
-                    let val = reduce_tree(
+                    let val = reduce_tree::<F, N>(
                         &fors_split[meta.slot_start..meta.slot_start + meta.chunks],
                         seed,
                         fors_addr,
@@ -728,7 +690,7 @@ pub(super) fn sign<const N: usize>(
                                 .expect("XMSS auth slot filled")
                         } else {
                             let count = 1usize << meta.split;
-                            reduce_tree(
+                            reduce_tree::<F, N>(
                                 &xmss_slots[meta.slot_start..meta.slot_start + count],
                                 seed,
                                 tree_addr,
@@ -742,7 +704,7 @@ pub(super) fn sign<const N: usize>(
                 }
 
                 let mut roots: Vec<[u8; N]> = Vec::with_capacity(d);
-                roots.push(fors_pk_from_sig(p, &sig_fors, md, seed, fors_addr));
+                roots.push(F::fors_pk_from_sig(p, &sig_fors, md, seed, fors_addr));
                 for j in 0..leaf_pk_count {
                     let (addr, leaf_idx) = layers[j];
                     let tree_addr = addr.with_type(TREE);
@@ -753,9 +715,9 @@ pub(super) fn sign<const N: usize>(
                         let parent = index >> 1;
                         let a_node = tree_addr.with_word2(h + 1).with_word3(parent);
                         node = if index & 1 == 0 {
-                            hash2::<N>(seed, &a_node, &node, sibling)
+                            hash2_with::<F, N>(seed, &a_node, &node, sibling)
                         } else {
-                            hash2::<N>(seed, &a_node, sibling, &node)
+                            hash2_with::<F, N>(seed, &a_node, sibling, &node)
                         };
                         index = parent;
                     }
@@ -806,7 +768,7 @@ pub(super) fn sign<const N: usize>(
                 break;
             };
             let (addr, index) = layers[j];
-            let sig = wots_sign(
+            let sig = F::wots_sign(
                 &roots[j],
                 sk,
                 seed,

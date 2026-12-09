@@ -1,4 +1,5 @@
 import Ct.ChainTop
+import Ct.Util
 
 /-!
 # Constant time: `util.rs` and `wots.rs`
@@ -20,12 +21,6 @@ namespace Ct.Wots
 open slhdsa_leak
 
 /-! ## `util.rs` -/
-
-@[ct_rel] theorem block (N : Usize) (s s' : Slice U8) (i : Usize) (h : s.length = s'.length) :
-    Rel (util.block N s i) (util.block N s' i) (fun _ _ => True) := by
-  unfold util.block
-  ct_steps
-  all_goals (ct_facts; simp_all)
 
 theorem to_int_loop_body (x x' : Slice U8) (t t' : U64) (i : Usize)
     (h : x.length = x'.length) :
@@ -67,11 +62,11 @@ theorem base_2b_loop0_loop0_body (x x' : Slice U8) (b : U32) (input : Usize) (bi
   rintro ⟨a, c, d⟩ ⟨a', c', d'⟩ ⟨(rfl : a = a'), (rfl : c = c')⟩
   exact base_2b_loop0_loop0_body x x' b a c d d' h
 
-theorem base_2b_loop0_body (x x' : Slice U8) (b : U32) (n : Usize) (input : Usize) (bits : U32)
-    (t t' : U32) (out out' : alloc.vec.Vec U32) (i : Usize) (h : x.length = x'.length)
-    (ho : out.length = out'.length) :
-    Rel (util.base_2b_loop0.body x b n input bits t out i)
-      (util.base_2b_loop0.body x' b n input bits t' out' i)
+theorem base_2b_loop0_body (x x' : Slice U8) (b : U32) (n : Usize) (mask : U32)
+    (input : Usize) (bits : U32) (t t' : U32) (out out' : alloc.vec.Vec U32) (i : Usize)
+    (h : x.length = x'.length) (ho : out.length = out'.length) :
+    Rel (util.base_2b_loop0.body x b n mask input bits t out i)
+      (util.base_2b_loop0.body x' b n mask input bits t' out' i)
       (CFRel (fun p q => p.1 = q.1 ∧ p.2.1 = q.2.1 ∧ p.2.2.2.1.length = q.2.2.2.1.length ∧
           p.2.2.2.2 = q.2.2.2.2)
         (fun p q => p.length = q.length)) := by
@@ -80,73 +75,41 @@ theorem base_2b_loop0_body (x x' : Slice U8) (b : U32) (n : Usize) (input : Usiz
   all_goals (ct_facts; simp_all)
 
 @[ct_rel] theorem base_2b_loop0 (x x' : Slice U8) (b : U32) (n : Usize) (input : Usize)
-    (bits : U32) (t t' : U32) (out out' : alloc.vec.Vec U32) (i : Usize)
+    (bits : U32) (t t' : U32) (out out' : alloc.vec.Vec U32) (mask : U32) (i : Usize)
     (h : x.length = x'.length) (ho : out.length = out'.length) :
-    Rel (util.base_2b_loop0 x b n input bits t out i) (util.base_2b_loop0 x' b n input bits t' out' i)
+    Rel (util.base_2b_loop0 x b n input bits t out mask i)
+      (util.base_2b_loop0 x' b n input bits t' out' mask i)
       (fun p q => p.length = q.length) := by
   unfold util.base_2b_loop0
   refine Rel.loop (fun p q => p.1 = q.1 ∧ p.2.1 = q.2.1 ∧ p.2.2.2.1.length = q.2.2.2.1.length ∧
           p.2.2.2.2 = q.2.2.2.2) ?_ ⟨rfl, rfl, ho, rfl⟩
   rintro ⟨a, c, d, o, j⟩ ⟨a', c', d', o', j'⟩ ⟨(rfl : a = a'), (rfl : c = c'), hoo, (rfl : j = j')⟩
-  exact base_2b_loop0_body x x' b n a c d d' o o' j h hoo
+  exact base_2b_loop0_body x x' b n mask a c d d' o o' j h hoo
 
 /-- `base_2b`: the trace depends on the length of the input only (the values decide the digits,
 not the accesses). -/
 @[ct_rel] theorem base_2b (x x' : Slice U8) (b : U32) (n : Usize) (h : x.length = x'.length) :
     Rel (util.base_2b x b n) (util.base_2b x' b n) (fun p q => p.length = q.length) := by
   unfold util.base_2b
-  exact base_2b_loop0 x x' b n _ _ _ _ _ _ _ h rfl
-
-theorem bytes_eq_loop_body (x y x' y' : Slice U8) (hx : x.length = x'.length)
-    (hy : y.length = y'.length) (d d' : U8) (i : Usize) :
-    Rel (util.bytes_eq_loop.body x y d i) (util.bytes_eq_loop.body x' y' d' i)
-      (CFRel (fun p q => p.2 = q.2) (fun _ _ => True)) := by
-  unfold util.bytes_eq_loop.body
-  simp only [(Ct.Facts.slice_len_congr hx).symm]
   ct_steps
-  all_goals simp_all
+  all_goals (ct_facts; simp_all)
 
-@[ct_rel] theorem bytes_eq_loop (x y x' y' : Slice U8) (hx : x.length = x'.length)
-    (hy : y.length = y'.length) (d d' : U8) (i : Usize) :
-    Rel (util.bytes_eq_loop x y d i) (util.bytes_eq_loop x' y' d' i) (fun _ _ => True) := by
-  unfold util.bytes_eq_loop
-  refine Rel.loop (fun p q => p.2 = q.2) ?_ rfl
-  rintro ⟨a, j⟩ ⟨a', j'⟩ (rfl : j = j')
-  exact bytes_eq_loop_body x y x' y' hx hy a a' j
-
-/-- `bytes_eq` (not called by the crate's other functions): only the lengths matter. -/
+/-- `bytes_eq`: compares via `ctutils::CtEq`; only whether the lengths agree can leak. -/
 @[ct_rel] theorem bytes_eq (x y x' y' : Slice U8) (hx : x.length = x'.length)
     (hy : y.length = y'.length) :
     Rel (util.bytes_eq x y) (util.bytes_eq x' y') (fun _ _ => True) := by
   unfold util.bytes_eq
-  simp only [(Ct.Facts.slice_len_congr hx).symm, (Ct.Facts.slice_len_congr hy).symm]
-  ct_steps
+  simp only [slhdsa_leak.Slice.Insts.CtutilsTraitsCt_eqCtEqSlice.ct_eq,
+    slhdsa_leak.ctutils.choice.Choice.to_bool]
+  refine Rel.bind_prim (by simp [hx, hy]) (fun _ _ _ _ => ?_)
+  intro a t₁ b t₂ h1 h2; obtain ⟨_, rfl⟩ := Leak.prim_eq_ok.mp h1; obtain ⟨_, rfl⟩ := Leak.prim_eq_ok.mp h2; exact ⟨rfl, trivial⟩
 
 /-! ## `wots.rs` -/
 
-theorem wots_digits_loop_body (len1 : Usize) (msg msg' : alloc.vec.Vec U32) (c c' : U32)
-    (i : Usize) (h : msg.length = msg'.length) :
-    Rel (wots.wots_digits_loop.body len1 msg c i) (wots.wots_digits_loop.body len1 msg' c' i)
-      (CFRel (fun p q => p.2 = q.2) (fun _ _ => True)) := by
-  unfold wots.wots_digits_loop.body
-  ct_steps
-  all_goals simp_all
-
-@[ct_rel] theorem wots_digits_loop (len1 : Usize) (msg msg' : alloc.vec.Vec U32) (c c' : U32)
-    (i : Usize) (h : msg.length = msg'.length) :
-    Rel (wots.wots_digits_loop len1 msg c i) (wots.wots_digits_loop len1 msg' c' i)
-      (fun _ _ => True) := by
-  unfold wots.wots_digits_loop
-  refine Rel.loop (fun p q => p.2 = q.2) ?_ rfl
-  rintro ⟨a, j⟩ ⟨a', j'⟩ (rfl : j = j')
-  exact wots_digits_loop_body len1 msg msg' a a' j h
-
-/-- The digits' trace does not depend on the message. -/
-@[ct_rel] theorem wots_digits {N : Usize} (m m' : Array U8 N) :
-    Rel (wots.wots_digits m) (wots.wots_digits m') (fun p q => p.length = q.length) := by
-  unfold wots.wots_digits
-  ct_steps
-  all_goals (ct_facts; simp_all)
+/-- The digits of a public message have identical traces (used by `wots_sign` and `wots_pk_from_sig`). -/
+@[ct_rel] theorem wots_digits {N : Usize} (m : Array U8 N) :
+    Rel (wots.wots_digits m) (wots.wots_digits m) (fun p q => p = q) :=
+  (Rel.refl _).mono fun _ _ h => h.1
 
 /-! The block arrays below are secret except for their heads (`Ct/Heads.lean`), which are
 built from the public address and are the same in the two runs: the precondition of
@@ -158,8 +121,14 @@ theorem sk_blocks_loop0_body {N : Usize} (sk sk' : Array U8 N) (len : Usize)
     Rel (wots.sk_blocks_loop0.body sk len a b i) (wots.sk_blocks_loop0.body sk' len a b' i)
       (CFRel (fun p q => HeadsEq p.1.val q.1.val ∧ p.2 = q.2) (fun p q => HeadsEq p.val q.val)) := by
   unfold wots.sk_blocks_loop0.body
-  ct_steps
-  all_goals first | (simp only [CFRel_cont_cont, CFRel_done_done, and_true]; heads_tac) | simp_all
+  ct_steps_rel (fun p q => HeadsEq p.val q.val)
+  all_goals first
+    | assumption
+    | (simp only [Aeneas.Std.Array.length_to_slice]; done)
+    | (simp only [CFRel_cont_cont, CFRel_done_done, and_true]; assumption)
+    | heads_getmut
+    | ((try simp only [CFRel_cont_cont, CFRel_done_done, and_true]); heads_tac)
+    | simp_all
 
 @[ct_rel] theorem sk_blocks_loop0 {N : Usize} (sk sk' : Array U8 N) (len : Usize)
     (a : slhdsa.address.Adrs) (b b' : Array (Array U8 64#usize) 67#usize) (i : Usize)
@@ -171,38 +140,53 @@ theorem sk_blocks_loop0_body {N : Usize} (sk sk' : Array U8 N) (len : Usize)
   rintro ⟨x, j⟩ ⟨x', j'⟩ ⟨hx, (rfl : j = j')⟩
   exact sk_blocks_loop0_body sk sk' len a x x' j hx
 
-theorem sk_blocks_loop1_body (t : U32) (len : Usize) (b b' : Array (Array U8 64#usize) 67#usize)
+theorem sk_blocks_loop1_body (len : Usize) (t : U8) (b b' : Array (Array U8 64#usize) 67#usize)
     (i : Usize) (h : HeadsEq b.val b'.val) :
-    Rel (wots.sk_blocks_loop1.body t len b i) (wots.sk_blocks_loop1.body t len b' i)
+    Rel (wots.sk_blocks_loop1.body len t b i) (wots.sk_blocks_loop1.body len t b' i)
       (CFRel (fun p q => HeadsEq p.1.val q.1.val ∧ p.2 = q.2) (fun p q => HeadsEq p.val q.val)) := by
   unfold wots.sk_blocks_loop1.body
-  ct_steps
-  all_goals first | (simp only [CFRel_cont_cont, CFRel_done_done, and_true]; heads_tac) | simp_all
+  ct_steps_rel (fun p q => HeadsEq p.val q.val)
+  all_goals first
+    | assumption
+    | (simp only [Aeneas.Std.Array.length_to_slice]; done)
+    | (simp only [CFRel_cont_cont, CFRel_done_done, and_true]; assumption)
+    | heads_getmut
+    | ((try simp only [CFRel_cont_cont, CFRel_done_done, and_true]); heads_tac)
+    | simp_all
 
-@[ct_rel] theorem sk_blocks_loop1 (t : U32) (len : Usize) (b b' : Array (Array U8 64#usize) 67#usize)
+@[ct_rel] theorem sk_blocks_loop1 (len : Usize) (t : U8) (b b' : Array (Array U8 64#usize) 67#usize)
     (i : Usize) (h : HeadsEq b.val b'.val) :
-    Rel (wots.sk_blocks_loop1 t len b i) (wots.sk_blocks_loop1 t len b' i)
+    Rel (wots.sk_blocks_loop1 len b t i) (wots.sk_blocks_loop1 len b' t i)
       (fun p q => HeadsEq p.val q.val) := by
   unfold wots.sk_blocks_loop1
   refine Rel.loop (fun p q => HeadsEq p.1.val q.1.val ∧ p.2 = q.2) ?_ ⟨h, rfl⟩
   rintro ⟨x, j⟩ ⟨x', j'⟩ ⟨hx, (rfl : j = j')⟩
-  exact sk_blocks_loop1_body t len x x' j hx
+  exact sk_blocks_loop1_body len t x x' j hx
 
 @[ct_rel] theorem sk_blocks {N : Usize} (sk sk' : Array U8 N) (seed seed' : slhdsa.hash.Seed N)
     (adrs : slhdsa.address.Adrs) :
     Rel (wots.sk_blocks sk seed adrs) (wots.sk_blocks sk' seed' adrs)
       (fun p q => HeadsEq p.val q.val) := by
   unfold wots.sk_blocks
-  ct_steps
-  all_goals first | (ct_facts; simp_all; done) | heads_tac
+  ct_steps_rel (fun p q => HeadsEq p.val q.val)
+  all_goals first
+    | assumption
+    | heads_getmut
+    | (ct_facts; simp_all; done)
+    | heads_tac
 
 /-- `wots_pkGen`: nothing secret (seed, `PK.seed` state) reaches the trace. -/
 @[ct_rel] theorem wots_pk_gen {N : Usize} (sk sk' : Array U8 N) (seed seed' : slhdsa.hash.Seed N)
     (adrs : slhdsa.address.Adrs) :
     Rel (wots.wots_pk_gen sk seed adrs) (wots.wots_pk_gen sk' seed' adrs) (fun _ _ => True) := by
   unfold wots.wots_pk_gen
-  ct_steps
-  all_goals first | (ct_facts; simp_all; done) | heads_tac
+  ct_steps_rel (fun p q => HeadsEq p.2.val q.2.val)
+  all_goals (try beta_reduce)
+  all_goals first
+    | assumption
+    | heads_getmut
+    | (ct_facts; simp_all; done)
+    | (ct_facts_get; simp_all; done)
 
 theorem wots_pk_from_sig_loop_body (N : Usize) (sig sig' : Slice U8) (a : slhdsa.address.Adrs)
     (len : Usize) (b b' : Array (Array U8 64#usize) 67#usize) (i : Usize)
@@ -211,8 +195,14 @@ theorem wots_pk_from_sig_loop_body (N : Usize) (sig sig' : Slice U8) (a : slhdsa
       (wots.wots_pk_from_sig_loop.body N sig' a len b' i)
       (CFRel (fun p q => HeadsEq p.1.val q.1.val ∧ p.2 = q.2) (fun p q => HeadsEq p.val q.val)) := by
   unfold wots.wots_pk_from_sig_loop.body
-  ct_steps
-  all_goals first | (simp only [CFRel_cont_cont, CFRel_done_done, and_true]; heads_tac) | simp_all
+  ct_steps_rel (fun p q => HeadsEq p.val q.val)
+  all_goals first
+    | assumption
+    | (simp only [Aeneas.Std.Array.length_to_slice]; done)
+    | (simp only [CFRel_cont_cont, CFRel_done_done, and_true]; assumption)
+    | heads_getmut
+    | ((try simp only [CFRel_cont_cont, CFRel_done_done, and_true]); heads_tac)
+    | simp_all
 
 @[ct_rel] theorem wots_pk_from_sig_loop (N : Usize) (sig sig' : Slice U8) (a : slhdsa.address.Adrs)
     (len : Usize) (b b' : Array (Array U8 64#usize) 67#usize) (i : Usize)
@@ -232,25 +222,68 @@ values only matter through their length. -/
     Rel (wots.wots_pk_from_sig sig m seed adrs) (wots.wots_pk_from_sig sig' m seed' adrs)
       (fun _ _ => True) := by
   unfold wots.wots_pk_from_sig
-  ct_steps
-  all_goals first | (ct_facts; simp_all; done) | heads_tac
+  ct_steps_rel (fun p q => HeadsEq p.2.val q.2.val)
+  all_goals (try beta_reduce)
+  all_goals first
+    | assumption
+    | heads_getmut
+    | (ct_facts; simp_all; done)
+    | (ct_facts_get; simp_all; done)
+    | heads_tac
 
-theorem wots_sign_loop_body (N len : Usize) (b b' : Array (Array U8 64#usize) 67#usize)
-    (sig sig' : alloc.vec.Vec U8) (i : Usize) (h : sig.length = sig'.length) :
-    Rel (wots.wots_sign_loop.body N len b sig i) (wots.wots_sign_loop.body N len b' sig' i)
-      (CFRel (fun p q => p.1.length = q.1.length ∧ p.2 = q.2) (fun p q => p.length = q.length)) := by
+@[ct_rel] theorem slice_into_iter {T : Type _} (s s' : Slice T)
+    (h : s.length = s'.length) :
+    Rel (slhdsa_leak.SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter s)
+        (slhdsa_leak.SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter s')
+        (fun p q => p.slice.length = q.slice.length ∧ p.i = q.i) := by
+  refine Rel.mono (Rel.prim rfl) ?_
+  rintro a b ⟨ha, hb⟩
+  simp only [Aeneas.Std.SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter,
+    Aeneas.Std.Result.ok.injEq] at ha hb
+  subst ha; subst hb
+  exact ⟨h, rfl⟩
+
+theorem wots_sign_loop_body (N : Usize)
+    (it it' : core.slice.iter.Iter (Array U8 64#usize))
+    (sig sig' : alloc.vec.Vec U8)
+    (hl : it.slice.length = it'.slice.length) (hi : it.i = it'.i) (h : sig.length = sig'.length) :
+    Rel (wots.wots_sign_loop.body N it sig) (wots.wots_sign_loop.body N it' sig')
+      (CFRel (fun p q => p.1.slice.length = q.1.slice.length ∧ p.1.i = q.1.i ∧ p.2.length = q.2.length)
+        (fun p q => p.length = q.length)) := by
   unfold wots.wots_sign_loop.body
-  ct_steps
-  all_goals (ct_facts; simp_all)
+  refine Rel.bind_prim (by simp [hl, hi]) fun ⟨o, iter1⟩ ⟨o', iter1'⟩ hp hp' => ?_
+  change Rel (Leak.matchOpt o _ _) (Leak.matchOpt o' _ _) _
+  dsimp only [Aeneas.Std.core.slice.iter.IteratorSliceIter.next] at hp hp'
+  have hlen : it.slice.len.val = it'.slice.len.val := by simpa [Slice.len, Slice.length] using hl
+  by_cases hlt : it.i < it.slice.len.val
+  · have hlt' : it'.i < it'.slice.len.val := by rw [← hi, ← hlen]; exact hlt
+    simp only [hlt, hlt', _root_.dite_true, Aeneas.Std.Result.ok.injEq, Prod.mk.injEq] at hp hp'
+    rcases hp with ⟨rfl, rfl⟩; rcases hp' with ⟨rfl, rfl⟩
+    apply Rel.matchOpt
+    · rfl
+    · intro h1; cases h1
+    · intro a b ha hb
+      simp only [Option.some.injEq] at ha hb; subst ha; subst hb
+      ct_steps
+      all_goals (ct_facts; ct_facts_get; simp_all)
+  · have hlt' : ¬ it'.i < it'.slice.len.val := by rw [← hi, ← hlen]; exact hlt
+    simp only [hlt, hlt', _root_.dite_false, Aeneas.Std.Result.ok.injEq, Prod.mk.injEq] at hp hp'
+    rcases hp with ⟨rfl, rfl⟩; rcases hp' with ⟨rfl, rfl⟩
+    apply Rel.matchOpt
+    · rfl
+    · intro _ _; exact Rel.pure h
+    · intro _ _ ha; cases ha
 
-@[ct_rel] theorem wots_sign_loop (N len : Usize) (b b' : Array (Array U8 64#usize) 67#usize)
-    (sig sig' : alloc.vec.Vec U8) (i : Usize) (h : sig.length = sig'.length) :
-    Rel (wots.wots_sign_loop N len b sig i) (wots.wots_sign_loop N len b' sig' i)
+@[ct_rel] theorem wots_sign_loop (N : Usize)
+    (it it' : core.slice.iter.Iter (Array U8 64#usize))
+    (sig sig' : alloc.vec.Vec U8)
+    (hl : it.slice.length = it'.slice.length) (hi : it.i = it'.i) (h : sig.length = sig'.length) :
+    Rel (wots.wots_sign_loop N it sig) (wots.wots_sign_loop N it' sig')
       (fun p q => p.length = q.length) := by
   unfold wots.wots_sign_loop
-  refine Rel.loop (fun p q => p.1.length = q.1.length ∧ p.2 = q.2) ?_ ⟨h, rfl⟩
-  rintro ⟨x, j⟩ ⟨x', j'⟩ ⟨hx, (rfl : j = j')⟩
-  exact wots_sign_loop_body N len b b' x x' j hx
+  refine Rel.loop (fun p q => p.1.slice.length = q.1.slice.length ∧ p.1.i = q.1.i ∧ p.2.length = q.2.length) ?_ ⟨hl, hi, h⟩
+  rintro ⟨it1, x⟩ ⟨it1', x'⟩ ⟨hl1, hi1, hx⟩
+  exact wots_sign_loop_body N it1 it1' x x' hl1 hi1 hx
 
 /-- `wots_sign`: the message is public (its digits are the chain lengths). -/
 @[ct_rel] theorem wots_sign {N : Usize} (m : Array U8 N) (sk sk' : Array U8 N)
@@ -259,6 +292,6 @@ theorem wots_sign_loop_body (N len : Usize) (b b' : Array (Array U8 64#usize) 67
       (fun p q => p.length = q.length) := by
   unfold wots.wots_sign
   ct_steps
-  all_goals first | (ct_facts; simp_all; done) | heads_tac
+  all_goals first | (ct_facts; ct_facts_get; simp_all; done) | heads_tac
 
 end Ct.Wots

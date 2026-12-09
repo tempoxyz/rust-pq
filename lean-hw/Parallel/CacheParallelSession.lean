@@ -15,14 +15,17 @@ the same cached hardware-thread query as the signer. -/
 noncomputable def ParallelSigningSession [machine : Machine] (probe : Result Bool) (flag : Bool)
     {N : Usize} (runtime : CacheRuntime N) (p : CacheopsRust.params.Params) : Prop :=
   let b := @Vector.backend machine (@Vector.Fused.leaves machine) (ShakeBatch.shake.batch.available probe)
-  ∀ (family : CacheopsRust.cache.HashFamily) (capacity : Usize) (sk : Slice U8) (qs : List (Request N)),
+  ∀ (family : CacheopsRust.family.HashFamily) (capacity : Usize) (sk : Slice U8) (qs : List (Request N)),
     sk.length=4*N.val → Spec.KeyOk (familyParams p family) (bytes sk.val) →
     (∀ q∈qs, family = .Sha2 → Room q.message.length (msgSlack N.val+257)) →
     let pool := @fill.pool b runtime.available
     let builders : Builders N := ⟨@sha2Tree pool N,@shakeTree pool b N⟩
-    (do let cache ← CacheopsRust.cache.constructor.newCache N (@sha2Tree pool N) (@shakeTree pool b N) family p sk
-        let next ← CacheopsRust.cache.TopTreeCache.with_layer_d2_capacity cache capacity
-        @runRequestsWith N builders (parallelDigestSigner runtime flag) p sk next qs) ⦃ out =>
+    (do let cache ← @configuredCache N builders p family capacity sk
+        match cache with
+        | some next => do
+          let out ← @runRequestsWith N builders (parallelDigestSigner runtime flag) p sk next qs
+          ok (some out)
+        | none => ok none) ⦃ r => ∃ out, r = some out ∧
       out.1.map (fun v => v.map fun sig => bytes sig.val) = qs.map (requestSpec (familyParams p family) sk) ∧
       out.2.family=family ∧ out.2.layer_d2_capacity=capacity ∧
       CacheValid out.2 (familyParams p family) (Spec.block (familyParams p family) (bytes sk.val) 0)
@@ -35,7 +38,7 @@ noncomputable def GeneratedParallelSigningSession [machine : Machine] (probe : R
   let b := @Vector.backend machine (@Vector.Fused.leaves machine) (ShakeBatch.shake.batch.available probe)
   let pool := @fill.pool b runtime.available
   let builders : Builders N := ⟨@sha2Tree pool N,@shakeTree pool b N⟩
-  ∀ (family : CacheopsRust.cache.HashFamily) (seeds sk pk : Slice U8) (capacity : Usize) (qs : List (Request N)),
+  ∀ (family : CacheopsRust.family.HashFamily) (seeds sk pk : Slice U8) (capacity : Usize) (qs : List (Request N)),
     seeds.length=3*N.val → sk.length=4*N.val → pk.length=2*N.val →
     (∀ q∈qs, family = .Sha2 → Room q.message.length (msgSlack N.val+257)) →
     @generatedSessionWith N builders (parallelDigestSigner runtime flag) family p seeds sk pk capacity qs ⦃ out =>
@@ -48,15 +51,18 @@ noncomputable def ParallelSigningRoundTrip [machine : Machine] (probe : Result B
   let b := @Vector.backend machine (@Vector.Fused.leaves machine) (ShakeBatch.shake.batch.available probe)
   let pool := @fill.pool b runtime.available
   let builders : Builders N := ⟨@sha2Tree pool N,@shakeTree pool b N⟩
-  ∀ (eager : Bool) (family : CacheopsRust.cache.HashFamily) (seeds sk pk m ctx : Slice U8) (rnd : Array U8 N),
+  ∀ (eager : Bool) (family : CacheopsRust.family.HashFamily) (seeds sk pk m ctx : Slice U8) (rnd : Array U8 N),
     seeds.length=3*N.val → sk.length=4*N.val → pk.length=2*N.val →
     ctx.length≤255 → Room m.length (msgSlack N.val+257) →
     (do let (c,secret,pub) ← CacheopsRust.cache.generatedKeys.keygen N builders.sha2 builders.shake family p seeds sk pk
-        let warm ← if eager then @cache.TopTreeCache.precompute_layer_d2 N builders c p secret else ok c
-        let sig ← signParallelCached runtime flag p warm m ctx secret rnd
-        match sig with
+        match c with
         | none => ok false
-        | some signature => verify family p m signature.deref ctx pub) = ok true
+        | some c => do
+            let warm ← if eager then @cache.TopTreeCache.precompute_layer_d2 N builders c p secret else ok c
+            let sig ← signParallelCached runtime flag p warm m ctx secret rnd
+            match sig with
+            | none => ok false
+            | some signature => verify family p m signature.deref ctx pub) = ok true
 
 theorem parallelSigningSessionsWith [machine : Machine] [stream : Stream] [StreamCorrect] {N : Usize}
     (runtime : CacheRuntime N) (p : CacheopsRust.params.Params) (pn : PN (toSlhParams p) N)

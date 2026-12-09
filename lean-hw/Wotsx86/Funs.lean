@@ -26,12 +26,12 @@ noncomputable section
 namespace WotsX86Rust
 
 /-- [slhdsa::sha256::x86::avx512_available]:
-    Source: 'src/sha256/x86.rs', lines 12:0-14:1 -/
+    Source: 'src/sha256/x86.rs', lines 14:0-16:1 -/
 def sha256.x86.avx512_available : Result Bool := do
   sha256.x86.has_avx512.get
 
 /-- [slhdsa::sha256::x86::wots_endpoints]:
-    Source: 'src/sha256/x86.rs', lines 248:0-262:1 -/
+    Source: 'src/sha256/x86.rs', lines 250:0-264:1 -/
 def sha256.x86.wots_endpoints
   {N : Std.Usize} {L : Std.Usize} (state : Array Std.U32 8#usize)
   (sk_seed : Array Std.U8 N) (adrs : address.Adrs) (first : Std.U32)
@@ -58,7 +58,7 @@ def sha256.x86.wots_endpoints
   sha256.x86.avx512.wots_endpoints state sk_seed adrs first out
 
 /-- [slhdsa::sha256::x86::recover]:
-    Source: 'src/sha256/x86.rs', lines 264:0-282:1 -/
+    Source: 'src/sha256/x86.rs', lines 266:0-284:1 -/
 def sha256.x86.recover
   (N : Std.Usize) (state : Array Std.U32 8#usize) (adrs : address.Adrs)
   (sig : Slice Std.U8) (digits : Slice Std.U32)

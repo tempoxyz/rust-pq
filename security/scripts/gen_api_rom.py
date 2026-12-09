@@ -51,7 +51,7 @@ def tr(b, name, ctor, n, k):
     ri, rp = rooms(n)
     b = re.sub(r'\bS\b', 'F', b)
     b = b.replace('slhdsa.slh.slh_', 'slhdsa.sets.sha2_%s.slh_' % name)
-    b = b.replace('slhdsa.api.', 'slhdsa.sets.sha2_%s.' % name)
+    b = b.replace('slhdsa.api.', 'slhdsa.sets.sha2_%s.api.' % name)
     b = re.sub(r'Array U8 (16|32|48|64)#usize',
                lambda mm: 'Array U8 %d#usize' % (int(mm.group(1)) // 16 * n), b)
     b = b.replace('Room m.length 152', 'Room m.length %d' % ri).replace('Room m.length 409', 'Room m.length %d' % rp)
@@ -73,7 +73,7 @@ def tr(b, name, ctor, n, k):
 
 
 def untr128(u):
-    u = u.replace('slhdsa.sets.sha2_128s.slh_', 'slhdsa.slh.slh_').replace('slhdsa.sets.sha2_128s.', 'slhdsa.api.')
+    u = u.replace('slhdsa.sets.sha2_128s.slh_', 'slhdsa.slh.slh_').replace('slhdsa.sets.sha2_128s.api.', 'slhdsa.api.')
     u = u.replace('(codec Sha2Set.s128s)', 'codec128s').replace('node Sha2Set.s128s ', 'node ')
     u = u.replace('secretKey Sha2Set.s128s ', 'secretKey ')
     u = u.replace('MLink.decodePk Sha2Set.s128s ', 'Link.decodePk ').replace('MLink.decodeSig Sha2Set.s128s ', 'Link.decodeSig ')
@@ -115,7 +115,7 @@ def proofs(P):
     sp = 'Spec.sha2_%s' % s
     hN = '(show (%d#usize : Usize).val = %s.n by rfl)' % (P['n'], sp)
     return {
-        'api_sign_eq': ' := by\n  unfold %ssign %sslh_sign slhdsa.api.sign; rfl' % (R, R),
+        'api_sign_eq': ' := by\n  unfold %sapi.sign %sslh_sign slhdsa.api.sign; rfl' % (R, R),
         'api_verify_eq': ' :=\n  %sverify_eq m sig ctx pk' % L,
         'api_keygen_eq': ''' := by
   obtain ⟨sk', pk', h1, e1⟩ := %(L)sapi_keygen_correct seeds sk0 pk0

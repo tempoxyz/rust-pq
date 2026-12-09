@@ -104,9 +104,9 @@ Details, design decisions and measurements: [STATUS.md](STATUS.md).
   of every set (`lake build spectest`; `scripts/check.sh full` also runs the slow key generation
   and signing cases).
 - The adapter crate `compat/` is compared with RustCrypto's `slh-dsa` call for call: one piece of
-  source compiled against both must give the same 1,056 results; and its wiping is checked by
-  searching the stack and freed heap memory for the secrets of the six SHA-2 sets
-  (`cd compat && cargo test`).
+  source compiled against both must give the same 1,056 results; and its `SigningKey` drop
+  zeroization (`zeroize::ZeroizeOnDrop`) and freed-heap checks are tested via
+  `cd compat && cargo test`.
 
 ## Performance
 
@@ -418,7 +418,7 @@ wiping have separate trust assumptions. [Adapter proof scope](compat/README.md#p
 ## Reproducing
 
 Needs Rust (rustup), Lean (elan), Aeneas with Charon built under `.tools/aeneas` (OCaml 5.3 via
-opam; `scripts/setup-aeneas.sh` builds it), and, for `security/`, VCVio at `.tools/VCVio-upstream`
+opam; `scripts/setup-aeneas.sh` builds it with [the patches in `aeneas-patches/`](aeneas-patches/README.md)), and, for `security/`, VCVio at `.tools/VCVio-upstream`
 ([security/README.md](security/README.md)). The platform proof compares extractions for the Rust targets
 `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, and `aarch64-apple-darwin`. Then:
 

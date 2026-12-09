@@ -31,7 +31,7 @@ def batchK {N : Usize} {α : Type} (base : Array Reg 16#usize) (state prefix_prf
   let a ← Array.update base3 5#usize mi11
   let i6 ← N / 4#usize
   let w ←
-    LeafRust.sha256.x86.avx512.fors_leaves_loop1_loop0
+    LeafRust.sha256.x86.avx512.fors_leaves_loop0_loop0
     { start := 1#usize, «end» := i6 } a prf
   let i7 ← i6 - 1#usize
   let mi12 ← Array.index_usize prf i7
@@ -84,16 +84,16 @@ theorem batches_spec {N : Usize} (first : U32) (base : VecBlock) (s pp pf : VecS
     (bound : first.val + out.length ≤ 2^32)
     (hp : Trace pp (fun j => schedule (blockOf (laneWords base j))) (laneState s) 4)
     (hf : Trace pf (fun j => schedule (blockOf (withType (laneWords base j) (change j)))) (laneState s) 4) :
-    fors_leaves_loop1 ⟨⟨0#usize,out.len⟩,16#usize⟩ first out base s change pp pf
+    fors_leaves_loop0 ⟨⟨0#usize,out.len⟩,16#usize⟩ first out base s change pp pf
       (fun j => BitVec.ofNat 32 j.val) (fun _ => 0xffff) ⦃ r => Processed s base first change out r out.length ⦄ := by
-  unfold fors_leaves_loop1
+  unfold fors_leaves_loop0
   apply loop.spec_decr_nat (measure := fun p : Iter × Nodes N => out.length-p.1.iter.start.val)
     (inv := fun p => p.1.iter.end = out.len ∧ p.1.step_by = 16#usize ∧ p.1.iter.start.val ≤ out.length ∧
       (p.1.iter.start.val%16 = 0 ∨ p.1.iter.start.val = out.length) ∧
       Processed s base first change out p.2 p.1.iter.start.val)
   · rintro ⟨it,buf⟩ ⟨he,hs,hle,ha,hlen,hr⟩
     simp only at he hs hle ha hlen hr
-    unfold fors_leaves_loop1.body
+    unfold fors_leaves_loop0.body
     by_cases hlt : it.iter.start.val < it.iter.end.val
     · have lt : it.iter.start.val < out.length := by rw [he] at hlt; exact hlt
       have align : it.iter.start.val%16 = 0 := ha.resolve_right (by omega)

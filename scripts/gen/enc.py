@@ -7,7 +7,7 @@ import subprocess
 def old(path): return subprocess.run(['git', '-C', ROOT, 'show', '26aa3d8:' + path], check=True, capture_output=True, text=True).stdout
 FUNS = open(os.path.join(ROOT, 'lean/Slhdsa/Funs.lean')).read()
 def prefix_bytes(S, name):
-    m = re.search(r'def sets\.sha2_%s\.%s : Array Std\.U8 (\d+)#usize :=\s*Array\.make \d+#usize \[(.*?)\]' % (S,name), FUNS, re.S)
+    m = re.search(r'def sets\.sha2_%s\.encoding\.%s : Array Std\.U8 (\d+)#usize :=\s*Array\.make \d+#usize \[(.*?)\]' % (S,name), FUNS, re.S)
     return int(m.group(1)), [int(x.strip()[:-3]) for x in m.group(2).replace('\n',' ').split(',')]
 def lit(bs):
     items = ['0x%02x#u8' % b for b in bs]
@@ -31,7 +31,7 @@ t = t.replace('b.length = 64','b.length = {SK}').replace('b.length = 32','b.leng
 t = t.replace('the 64-byte strings','the {SK}-byte strings').replace('the 32-byte strings','the {PK}-byte strings')
 t = t.replace('64 / 32 of them','{SK} / {PK} of them').replace('7856 bytes','{SIG} bytes')
 t = t.replace('20-byte prefix','{PFX}-byte prefix').replace('18-byte prefix','{SPFX}-byte prefix')
-t = re.sub(r'encoding\.(\w+)', r'sets.sha2_{S}.\1', t)
+t = re.sub(r'encoding\.(\w+)', r'sets.sha2_{S}.encoding.\1', t)
 for f in ['secret_key_from_spec','public_key_from_spec','signature_len_ok_eq','secret_keys_equal_spec',
           'pkcs8_encode_spec','pkcs8_decode_spec','spki_encode_spec','spki_decode_spec','pkcs8_prefix_val','spki_prefix_val']:
     t = re.sub(r'(?<![\w.])%s(?=[ \n\]])' % f, 'sha2_{S}.%s' % f, t)

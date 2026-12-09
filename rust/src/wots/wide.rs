@@ -1,6 +1,6 @@
 use super::*;
 
-pub(super) fn recover<const N: usize>(
+pub(crate) fn recover<const N: usize>(
     seed: &Seed<N>,
     adrs: Adrs,
     sig: &[u8],

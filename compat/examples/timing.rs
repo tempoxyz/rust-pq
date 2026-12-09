@@ -9,6 +9,19 @@
 //!
 //! Optional arguments: the number of repetitions for key generation and
 //! signing (default 7) and for verification (default 31).
+#![allow(
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    clippy::as_conversions,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::too_many_lines,
+    reason = "test code: a panic is a failed test"
+)]
 
 use std::hint::black_box;
 use std::time::Instant;
@@ -23,7 +36,7 @@ fn ms(f: impl FnOnce()) -> f64 {
 fn stats(mut v: Vec<f64>) -> (f64, f64, f64) {
     v.sort_by(|a, b| a.partial_cmp(b).unwrap());
     let mid = v.len() / 2;
-    let med = if v.len() % 2 == 1 { v[mid] } else { (v[mid - 1] + v[mid]) / 2.0 };
+    let med = if v.len() % 2 == 1 { v[mid] } else { f64::midpoint(v[mid - 1], v[mid]) };
     (med, v[0], v[v.len() - 1])
 }
 
@@ -55,10 +68,10 @@ macro_rules! time_set {
         let vk_o = ours.verifying_key();
         let vk_t = upstream::signature::Keypair::verifying_key(&theirs);
         for _ in 0..$reps {
-            ko.push(ms(|| drop(black_box(slh_dsa::SigningKey::<slh_dsa::$P>::slh_keygen_internal(s1, s2, s3)))));
-            kt.push(ms(|| drop(black_box(upstream::SigningKey::<upstream::$P>::slh_keygen_internal(s1, s2, s3)))));
-            so.push(ms(|| drop(black_box(ours.sign(black_box(msg))))));
-            st.push(ms(|| drop(black_box(upstream::signature::Signer::sign(&theirs, black_box(msg))))));
+            ko.push(ms(|| { black_box(slh_dsa::SigningKey::<slh_dsa::$P>::slh_keygen_internal(s1, s2, s3)); }));
+            kt.push(ms(|| { black_box(upstream::SigningKey::<upstream::$P>::slh_keygen_internal(s1, s2, s3)); }));
+            so.push(ms(|| { black_box(ours.sign(black_box(msg))); }));
+            st.push(ms(|| { black_box(upstream::signature::Signer::sign(&theirs, black_box(msg))); }));
         }
         for _ in 0..$vreps {
             vo.push(ms(|| assert!(vk_o.verify(black_box(msg), &sig_o).is_ok())));

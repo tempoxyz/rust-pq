@@ -99,7 +99,8 @@ run_cmd liftTermElabM do
   let pairs := [(`slhdsa.shake.xmss.xmss_pk_from_sig,`CacheopsRust.NativeVerifier.xmssPk),
     (`slhdsa.Shake.xmss_pk_from_sig_spec,`CacheopsRust.NativeVerifier.xmssSpec),
     (`slhdsa.shake.fors.fors_pk_from_sig,`CacheopsRust.NativeVerifier.Recovery.fors),
-    (`slhdsa.Shake.fors_verify_spec,`CacheopsRust.NativeVerifier.Recovery.fors_spec)]
+    (`slhdsa.Shake.fors_verify_spec,`CacheopsRust.NativeVerifier.Recovery.fors_spec),
+    (`slhdsa.Shake.shake_inst_fors_pk_from_sig_spec,`CacheopsRust.NativeVerifier.Recovery.fors_spec)]
   let names ← IO.mkRef (Std.HashMap.ofList pairs)
   let _ ← abstractCalls `VerifierWithRecovery [`Slhdsa,`Shakebatch,`Shakeopt] `SegmentedPublic.slhdsa.Shake.api_verify_spec names
   pure ()

@@ -29,7 +29,7 @@ def leafMessage (N : Usize) (base2 : Array Reg 16#usize) (high half change : Reg
   let a ← Array.update base3 5#usize mi11
   let i6 ← N / 4#usize
   let w ←
-    fors_leaves_loop1_loop0
+    fors_leaves_loop0_loop0
     { start := 1#usize, «end» := i6 } a prf
   let i7 ← i6 - 1#usize
   let mi12 ← Array.index_usize prf i7

@@ -16,7 +16,7 @@ def packHigh (N : Usize) (w : Words) (hash : Hash) (mi half : Reg) : Result Word
   let mi3 ← _mm512_or_si512 mi mi2
   let a ← Array.update w 5#usize mi3
   let i1 ← N / 4#usize
-  let w1 ← wots_endpoints_loop1_loop0_loop0 ⟨1#usize,i1⟩ a hash
+  let w1 ← wots_endpoints_loop0_loop0_loop0 ⟨1#usize,i1⟩ a hash
   let i2 ← i1 - 1#usize
   let mi4 ← Array.index_usize hash i2
   let mi5 ← _mm512_slli_epi32 16#u32 mi4
@@ -48,7 +48,7 @@ theorem pack_high_spec (N : Usize) (w : Words) (hash : Hash) (counter : Reg)
   step as ⟨a,ha⟩
   step as ⟨lim,hl⟩
   have bounds : 1 ≤ lim.val ∧ lim.val ≤ 8 := by omega
-  rw [show wots_endpoints_loop1_loop0_loop0 = ChainVectorRust.sha256.x86.avx512.chain_value_loop by rfl]
+  rw [show wots_endpoints_loop0_loop0_loop0 = ChainVectorRust.sha256.x86.avx512.chain_value_loop by rfl]
   step with Chain.interior_spec a hash lim (by omega) (by omega) as ⟨middle,hm⟩
   step as ⟨last,hn⟩
   step as ⟨h,hh⟩

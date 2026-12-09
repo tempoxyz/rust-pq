@@ -26,7 +26,7 @@ noncomputable section
 namespace ChainX86Rust
 
 /-- [slhdsa::sha256::x86::chain_blocks]:
-    Source: 'src/sha256/x86.rs', lines 18:0-39:1
+    Source: 'src/sha256/x86.rs', lines 20:0-41:1
     Visibility: public -/
 def sha256.x86.chain_blocks
   (N : Std.Usize) (state : Array Std.U32 8#usize)

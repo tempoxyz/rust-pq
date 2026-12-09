@@ -126,7 +126,8 @@ pub(crate) fn randomizer<const N: usize>(key: &[u8; N], random: &[u8; N], ctx: &
     }
 }
 
-pub(super) fn sign<const N: usize>(
+#[cfg(feature = "simd")]
+pub(crate) fn sign<const N: usize>(
     p: &Params,
     m: &[u8],
     ctx: &[u8],
@@ -139,10 +140,11 @@ pub(super) fn sign<const N: usize>(
     let pk_root = block::<N>(sk, 3);
     let r = randomizer(&sk_prf, addrnd, ctx, m);
     let digest = digest(p, &r, &pk_seed, &pk_root, ctx, m);
-    sign_digest!(N, p, sk_seed, pk_seed, r, digest)
+    sign_digest!(crate::family::Sha2, N, p, sk_seed, pk_seed, r, digest)
 }
 
-pub(super) fn verify<const N: usize>(
+#[cfg(feature = "simd")]
+pub(crate) fn verify<const N: usize>(
     p: &Params,
     m: &[u8],
     ctx: &[u8],
@@ -158,12 +160,13 @@ pub(super) fn verify<const N: usize>(
     let pk_root = block::<N>(pk, 1);
     let r = block::<N>(sig, 0);
     let digest = digest(p, &r, &pk_seed, &pk_root, ctx, m);
-    verify_digest!(N, p, pk_seed, pk_root, sig, sig_bytes, fors_end, digest)
+    verify_digest!(crate::family::Sha2, N, p, pk_seed, pk_root, sig, sig_bytes, fors_end, digest)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::hash::{h_msg, prf_msg};
 
     fn check<const N: usize>(p: &Params) {
         let r = [0xab; N];

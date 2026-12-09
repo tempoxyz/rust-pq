@@ -20,6 +20,10 @@ theorem keyBlock {N : Usize} (p : Spec.Params) (hn : p.n = N.val) (sk : Slice U8
   intro a ha
   simp [Spec.block, hn, ha, bytes, List.map_take, List.map_drop]
 
+private theorem util_bytes_eq_spec (x y : Slice U8) :
+    CacheopsRust.util.bytes_eq x y ⦃ r => r = (bytes x.val == bytes y.val) ⦄ :=
+  slhdsa.bytes_eq_spec x y
+
 private theorem setup {N : Usize} (builder : mutation.Builder N) (params : CacheopsRust.params.Params)
     (p : Spec.Params) (hd : params.d.val = p.d) (hp : params.hp.val = p.hp) (pos : 0 < p.d)
     (sk pk : Array U8 N) (kernel : TreeKernel builder p) :
@@ -32,51 +36,56 @@ private theorem setup {N : Usize} (builder : mutation.Builder N) (params : Cache
 
 /-- Public cache construction both establishes the invariant and accepts the same key on reuse.
 The selected kernel is required only at the hash family actually dispatched. -/
-theorem valid {N : Usize} (sha2 shake : mutation.Builder N) (family : HashFamily)
+theorem valid {N : Usize} (sha2 shake : mutation.Builder N) (fam : family.HashFamily)
     (params : CacheopsRust.params.Params) (p : Spec.Params)
     (hn : N = params.n) (hnSpec : p.n = N.val) (hd : params.d.val = p.d)
     (hp : params.hp.val = p.hp) (pos : 0 < p.d)
     (sk : Slice U8) (len : sk.length = 4 * N.val) (key : Spec.KeyOk p (bytes sk.val))
-    (hsha2 : family = .Sha2 → TreeKernel sha2 p)
-    (hshake : family = .Shake → TreeKernel shake p) :
-    newCache N sha2 shake family params sk ⦃ c =>
+    (hsha2 : fam = .Sha2 → TreeKernel sha2 p)
+    (hshake : fam = .Shake → TreeKernel shake p) :
+    newCache N sha2 shake fam params sk ⦃ r => ∃ c, r = some c ∧
       CacheValid c p (Spec.block p (bytes sk.val) 0) (Spec.block p (bytes sk.val) 2) ∧
-      c.family = family ∧ c.layer_d2.val = [] ∧ c.layer_d2_capacity = 0#usize ∧
+      c.family = fam ∧ c.layer_d2.val = [] ∧ c.layer_d2_capacity = 0#usize ∧
       TopTreeCache.matches_key c sk = ok true ⦄ := by
   have bound : 4 * N.val ≤ Usize.max := len ▸ sk.property
-  have hwrap : Slice.len sk = Usize.wrapping_mul 4#usize N := by
-    apply UScalar.eq_of_val_eq
-    simp [len, Nat.mod_eq_of_lt (by scalar_tac : 4 * N.val < Usize.size)]
+  have same : (N != params.n) = false := by simp [hn]
+  have layers : ¬params.d < 1#u32 := by
+    intro h; have : params.d.val < 1 := h; omega
   unfold newCache
-  simp only [ite_eq_left hn, lift, bind_ok, ite_eq_left hwrap]
-  step as ⟨_,_⟩
+  simp only [same, Bool.false_eq_true, ↓reduceIte]
+  step as ⟨total, htotal⟩
+  have fits : (Slice.len sk != total) = false := by
+    have : Slice.len sk = total := UScalar.eq_of_val_eq (by scalar_tac)
+    simp [this]
+  simp only [fits, Bool.false_eq_true, ↓reduceIte, layers]
   step with keyBlock p hnSpec sk 0#usize (by scalar_tac) as ⟨secret, hs⟩
   step with keyBlock p hnSpec sk 2#usize (by scalar_tac) as ⟨pub, hpk⟩
   step with keyBlock p hnSpec sk 3#usize (by scalar_tac) as ⟨root, hr⟩
   have build :
-      (match family with
+      (match fam with
         | .Sha2 => do let l ← params.d - 1#u32; sha2 params.hp l 0#u64 secret pub
         | .Shake => do let l ← params.d - 1#u32; shake params.hp l 0#u64 secret pub) ⦃ nodes =>
       nodes.length = treeSize p.hp ∧ slhdsa.cache.Built (alloc.vec.Vec.deref nodes) p
         (bytes secret.val) (bytes pub.val) (layerAdrs (p.d - 1) 0) ⦄ := by
-    cases family
+    cases fam
     · exact setup _ _ _ hd hp pos _ _ (hsha2 rfl)
     · exact setup _ _ _ hd hp pos _ _ (hshake rfl)
   step with build as ⟨nodes, hnlen, hb⟩
   rw [hs, hpk] at hb
-  let c : TopTreeCache N := ⟨family, params.hp, params.d, pub, nodes, alloc.vec.Vec.new _, 0#usize⟩
+  let c : TopTreeCache N := ⟨fam, params.hp, params.d, pub, nodes, alloc.vec.Vec.new _, 0#usize⟩
   have hc : CacheValid c p (Spec.block p (bytes sk.val) 0) (Spec.block p (bytes sk.val) 2) :=
     ⟨hp,hd,hpk,hnlen,hb,by intro e he; change e ∈ ([] : List _) at he; simp at he⟩
   have link := matches_key_valid_key c p sk hnSpec bound len key hc
   step with slhdsa.cache.root (alloc.vec.Vec.deref nodes)
     (by rw [vec_deref_len,hnlen]; exact treeSize_pos _) as ⟨actual,ha⟩
-  step with slhdsa.ht_array_eq_spec actual root as ⟨same,hsame⟩
-  have heq : actual.val = root.val := by
-    apply slhdsa.ht_bytes_injective
+  simp only [lift, bind_ok]
+  step with util_bytes_eq_spec (Array.to_slice actual) (Array.to_slice root) as ⟨same,hsame⟩
+  have hbytes : bytes actual.val = bytes root.val := by
     rw [ha, vec_deref_len, slhdsa.vec_deref_val,hr]
     exact link.1
-  simp only [hsame,heq,decide_true,↓reduceIte,WP.spec_ok]
-  exact ⟨hc, trivial, rfl, trivial, link.2⟩
+  have hsame_true : same = true := by simpa [Array.val_to_slice, hbytes] using hsame
+  simp only [hsame_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
+  exact ⟨c, rfl, hc, rfl, rfl, rfl, link.2⟩
 
 /-- An arbitrary finite sequence of requests to the extracted d-2 lookup/update. -/
 def populate {N : Usize} (sha2 shake : mutation.Builder N) (params : CacheopsRust.params.Params)

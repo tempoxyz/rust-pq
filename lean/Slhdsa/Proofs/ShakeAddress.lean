@@ -49,7 +49,8 @@ private theorem full_eq (x : Spec.Adrs) : x.bytes =
     apply Nat.div_eq_of_lt
     have bound : a.tree.val < 2^64 := a.tree.hBounds
     exact lt_of_lt_of_le bound (Nat.pow_le_pow_right (by decide) hk)
-  simp [bytes, adrsS, setWidth_shr64, setWidth_shr32, high _ (by decide : 64 ≤ 88),
+  subst_vars
+  simp [bytes, adrsS, slhdsa.toBEBytes_getElem_ofNat, high _ (by decide : 64 ≤ 88),
     high _ (by decide : 64 ≤ 80), high _ (by decide : 64 ≤ 72), high _ (by decide : 64 ≤ 64), *]
 
 #print axioms adrs_full_spec

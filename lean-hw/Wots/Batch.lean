@@ -128,7 +128,7 @@ def batch (N len atSlot : Usize) (first : U32) (lanes half change : Reg) (iv two
   let (pre,x,c,d) ← prepare w two
   let secret ← PlatformRust.sha256.x86.avx512.compress iv pre w
   let (w,pre) ← switchPrefix w two x change c d
-  wots_endpoints_loop1_loop0 N ⟨0#i32,15#i32⟩ iv half w secret pre
+  wots_endpoints_loop0_loop0 N ⟨0#i32,15#i32⟩ iv half w secret pre
 
 private theorem sameBind {A B : Type} (x : Result A) {f g : A → Result B}
     (h : ∀ a, f a = g a) : Std.bind x f = Std.bind x g := by rw [funext h]
@@ -143,7 +143,7 @@ set_option maxRecDepth 10000 in
 set_option maxHeartbeats 4000000 in
 theorem batch_body_eq {L : Usize} (N len : Usize) (first : U32) (lanes half change : Reg)
     (iv two : Hash) (base : Words) (it : Leaf.Iter) (out : Slice (Array U8 L)) :
-    wots_endpoints_loop1.body N first base iv lanes half change len two it out = (do
+    wots_endpoints_loop0.body N first base iv lanes half change len two it out = (do
       let (o,nxt) ← core.iter.adapters.step_by.IteratorStepBy.next
         (core.iter.traits.iterator.IteratorRange core.iter.range.StepUsize) it
       match o with
@@ -154,7 +154,7 @@ theorem batch_body_eq {L : Usize} (N len : Usize) (first : U32) (lanes half chan
         let used ← lift (core.cmp.impls.OrdUsize.min 16#usize rem)
         let hash ← batch N len atSlot first lanes half change iv two base
         storeBatch N len atSlot used hash out fun v => ok (cont (nxt,v))) := by
-  unfold wots_endpoints_loop1.body
+  unfold wots_endpoints_loop0.body
   apply sameBind
   rintro ⟨o,nxt⟩
   cases o with

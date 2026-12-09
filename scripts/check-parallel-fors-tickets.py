@@ -21,14 +21,14 @@ def region(body, kind):
     if re.findall(r"\w+", pattern) != expected:
         raise ValueError(f"{kind}: ticket destructuring changed")
     pre, raw = raw.split("let first = first as usize;", 1)
-    guard = "let _ = (" + ", ".join(expected) + "); shake_only! { #[cfg(any( all(target_arch = \"aarch64\", target_endian = \"little\"), all(target_arch = \"x86_64\", target_feature = \"sse2\") ))] {"
+    guard = "let _ = (" + ", ".join(expected) + "); #[cfg(all( feature = \"simd\", any( all(target_arch = \"aarch64\", target_endian = \"little\"), all(target_arch = \"x86_64\", target_feature = \"sse2\") ) ))] {"
     if pre.split() != guard.split():
         raise ValueError(f"{kind}: unexpected worker availability guard")
     table = "fors_" + kind.lower()
     prefix, store = raw.split("for lane in 0..active {", 1)
     value = "sibs" if kind == "Direct" else "vals"
     m = re.match(r'\s*' + table + r'\[([^\]]+)\]\s*\.set\(' + value +
-                 r'\[lane\]\)\s*\.expect\("unique SHAKE FORS ' + kind.lower() + r' slot"\);\s*}\s*}\s*}\s*}', store)
+                 r'\[lane\]\)\s*\.expect\("unique SHAKE FORS ' + kind.lower() + r' slot"\);\s*}\s*}\s*}', store)
     if not m:
         raise ValueError(f"{kind}: destination or once-cell publication changed")
     suffix = store[m.end():].lstrip()
@@ -59,12 +59,13 @@ def extract(folder, target):
         if not declaration or declaration[1].strip().removesuffix(",").split() != expected.split():
             raise ValueError(f"{kind}: production ticket field types changed")
     body = shared["shared"]["signer"].function(source, "sign").split("match item.kind {")[-1]
-    path.write_text(source + "\nshake_only! {\n" + "\n".join(region(body, k) for k in fields) + "}\n")
-    stem = "crate::shake::slh::parallel::"
+    tickets = "\n".join(region(body, k) for k in fields).replace("F::shake_fors_simd_nodes_active(", "crate::shake::fors_simd_nodes_active(")
+    path.write_text(source + '\n#[cfg(all(feature = "simd", any(all(target_arch = "aarch64", target_endian = "little"), all(target_arch = "x86_64", target_feature = "sse2"))))]\nmod _fors_tickets {\n    use super::*;\n' + tickets + "}\n")
+    stem = "crate::slh::parallel::_fors_tickets::"
     return common["extract_target"](target, folder / "generated", [stem + k.lower() + "_ticket" for k in fields],
-                                  [stem + "shake_fors_simd::nodes_active"], crate=crate, features="parallel,platform-sha2")
+                                  ["crate::shake::fors_simd_nodes_active"], crate=crate, features="parallel,platform-sha2")
 
-node_name = "shake.slh.parallel.shake_fors_simd.nodes_active"
+node_name = "shake.fors_simd_nodes_active"
 decls = runpy.run_path(str(Path(__file__).with_name("check-cache-construction.py")))["decls"]
 
 
@@ -87,7 +88,7 @@ def nodes_program(pkg):
     width = "@[global_simps, irreducible] def shake256.parallel.WIDTH : Std.Usize := 3#usize"
     if width not in decls(pkg / "Funs.lean", "CacheopsRust"):
         raise ValueError("actual parallel::WIDTH did not evaluate to three")
-    raw = declarations(pkg, node_name, {"core.array.Array.map", "shake.batch.pair_active", "shake.fors_batch.fors_subtree_horiz",
+    raw = declarations(pkg, node_name, {"shake.batch.pair_active", "shake.fors_batch.fors_subtree_horiz",
                                        "shake.fors_batch.fors_leaves_fused"}, {width})
     for old, new in [(node_name, "nodes"), ("shake256.parallel.WIDTH", "3#usize"), ("shake.fors_batch.fors_subtree_horiz", "wide.run"),
                      ("shake.fors_batch.fors_leaves_fused", "(ForsFused.fused activeHash)"),
@@ -109,8 +110,8 @@ variable [wide : Wide]
 
 
 def ticket_program(pkg):
-    defs = declarations(pkg, "shake.slh.parallel.", {node_name}, set())
-    raw = defs.replace(node_name, "nodes").replace("shake.slh.parallel.", "")
+    defs = declarations(pkg, "slh.parallel._fors_tickets.", {node_name}, set())
+    raw = defs.replace(node_name, "nodes").replace("slh.parallel._fors_tickets.", "")
     return ("""import Parallel.ForsTicketNodesProgram
 open Aeneas Aeneas.Std Result ControlFlow
 namespace slhdsa.ParallelForsTicket
@@ -126,7 +127,7 @@ def main():
         target = "aarch64-unknown-linux-gnu"
         pkg = extract(folder / "tickets", target)
         nodes = common["extract_target"](
-            target, folder / "nodes", ["crate::shake::slh::parallel::shake_fors_simd::nodes_active"],
+            target, folder / "nodes", ["crate::shake::fors_simd_nodes_active"],
             ["crate::shake::fors_batch::fors_leaves_fused", "crate::shake::fors_batch::fors_subtree_horiz",
              "crate::shake::batch::pair_active"], crate=folder / "tickets/rust", features="parallel,platform-sha2")
         for name, source in [("ForsTicketNodesProgram", nodes_program(nodes)), ("ForsTicketProgram", ticket_program(pkg))]:

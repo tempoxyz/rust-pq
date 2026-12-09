@@ -29,7 +29,9 @@ theorem chains_spec (N : Usize) (state : Array U32 8#usize) (blocks : Intel.Chai
   have ub := blocks.property
   step as ⟨off,hoff⟩
   have pos : off.val = 8*(blocks.length/8) := by rw [hoff]; change 8*(fullChunks 8#usize blocks).length = _; rw [gs]
-  step with groups_spec N iv starts ends (fullChunks 8#usize blocks) hn (by omega) (by omega) as ⟨g,hg⟩
+  simp only [core.slice.MutSlice.Insts.CoreIterTraitsCollectIntoIteratorMutIterMut.into_iter, bind_ok]
+  step with groups_spec N iv starts ends (fullChunks 8#usize blocks) hn (by omega) (by omega) as ⟨im,hg⟩
+  let g := im.slice
   step as ⟨ss,hss,ls⟩
   step as ⟨es,hes,le⟩
   have tailVal : (remainder 8#usize blocks).val = blocks.val.drop off.val := by

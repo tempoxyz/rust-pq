@@ -39,7 +39,7 @@ impl_def core.array.iter.IntoIter.Insts.CoreIterTraitsIteratorIterator (T :
 }
 
 /-- [slhdsa::sha512::K]
-    Source: 'src/sha512.rs', lines 9:0-30:2 -/
+    Source: 'src/sha512.rs', lines 10:0-31:2 -/
 @[global_simps, irreducible]
 def sha512.K : Array Std.U64 80#usize :=
   Array.make 80#usize [

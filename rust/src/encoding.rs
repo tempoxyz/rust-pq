@@ -38,46 +38,63 @@ pub fn public_key_from(bytes: &[u8], pk: &mut [u8]) -> bool {
 
 /// Whether `bytes` has the length of a signature. (Nothing else about a
 /// signature can be checked without verifying it.)
+#[must_use]
 pub fn signature_len_ok(p: &Params, bytes: &[u8]) -> bool {
     bytes.len() == p.sig_bytes()
 }
 
-/// Whether two private keys (of the same length) are equal. Looks at every
-/// byte, wherever they differ.
+/// Whether two private keys are equal: the same length and the same bytes.
+/// Looks at every byte, wherever they differ. (The lengths are public.)
+/// Always inlined: at the fixed key sizes of each set the loop unrolls to
+/// straight-line code, which `ct-evidence/scripts/ci_disasm_gate.py` checks.
+#[must_use]
+#[inline(always)]
+#[allow(clippy::inline_always, reason = "constant-time: see above")]
 pub fn secret_keys_equal(a: &[u8], b: &[u8]) -> bool {
-    let mut diff: u8 = 0;
-    let mut i = 0;
-    while i < a.len() {
-        diff |= a[i] ^ b[i];
-        i += 1;
-    }
-    diff == 0
+    ctutils::CtEq::ct_eq(a, b).to_bool()
 }
 
 /// `prefix ‖ key`, written to `out` (of length `|prefix| + |key|`): the
 /// PKCS#8 encoding of a private key, or the `SubjectPublicKeyInfo` encoding
 /// of a public key, given the set's prefix.
+///
+/// # Panics
+///
+/// If `out.len() < prefix.len() + key.len()`.
 pub fn der_encode(prefix: &[u8], key: &[u8], out: &mut [u8]) {
     let l = prefix.len();
-    out[0..l].copy_from_slice(prefix);
-    out[l..l + key.len()].copy_from_slice(key);
+    out.get_mut(0..l).expect("out holds prefix").copy_from_slice(prefix);
+    let end = l.checked_add(key.len()).expect("DER length fits in usize");
+    out.get_mut(l..end).expect("out holds prefix + key").copy_from_slice(key);
 }
 
 /// The key in a DER encoding that [`der_encode`] produces with `prefix`,
 /// written to `key`. `false`, with `key` untouched, unless `der` is exactly
 /// `prefix` followed by `|key|` bytes.
+///
+/// # Panics
+///
+/// Panics if internal slice indexing exceeds `der` or `prefix` (unreachable).
 pub fn der_decode(prefix: &[u8], der: &[u8], key: &mut [u8]) -> bool {
     let l = prefix.len();
-    if der.len() != l + key.len() {
+    let Some(total) = l.checked_add(key.len()) else {
+        return false;
+    };
+    if der.len() != total {
         return false;
     }
     let mut i = 0;
     while i < l {
-        if der[i] != prefix[i] {
+        if *der.get(i).expect("i < l <= der.len()") != *prefix.get(i).expect("i < l == prefix.len()") {
             return false;
         }
         i += 1;
     }
-    key.copy_from_slice(&der[l..der.len()]);
-    true
+    match der.get(l..) {
+        Some(rest) => {
+            key.copy_from_slice(rest);
+            true
+        }
+        None => false,
+    }
 }

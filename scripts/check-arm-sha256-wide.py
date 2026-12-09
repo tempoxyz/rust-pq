@@ -67,7 +67,7 @@ def check_sha256_k() -> None:
     if not m:
         raise ValueError("could not find SHA-256 K in rust/src/sha256.rs")
     words = [
-        re.fullmatch(r"0x[0-9a-f]+", k.strip())[0]
+        re.fullmatch(r"0x[0-9a-f]+", k.strip().replace("_", ""))[0]
         for k in m.group(1).strip().rstrip(",").split(",")
     ]
     if len(words) != 64:

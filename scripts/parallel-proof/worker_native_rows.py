@@ -143,9 +143,9 @@ theorem {name}_fips_row {{N : Usize}} (draft : WorkerSetup.Draft) (forest : Usiz
 
 
 def native_group_rows(target, width, machine, perm, wide):
-    # The x86 eight-lane queue only executes after the AVX-512 probe succeeds.
+    # The x86 eight-lane queue only executes after the AVX-512 or AVX2 probe succeeds.
     x86 = target == "x86_64-unknown-linux-gnu"
-    probe = "(detected : _root_.GatherRust.avx512Available=true)" if x86 else ""
+    probe = "(detected : _root_.slhdsa.Kxdispatch.detected=true)" if x86 else ""
     feature = "detected" if x86 else ""
     law = {
         "aarch64-apple-darwin": "(_root_.slhdsa.NativeVerify.apple specialization.sha3)",
@@ -295,7 +295,7 @@ theorem group_{name}_fips_rows {{N : Usize}} (draft : WorkerSetup.Draft) (forest
         .replace("WIDTH", str(width))
         .replace(
             "TARGET_FEATURE",
-            "_root_.GatherRust.avx512Available=true" if x86 else "True",
+            "_root_.slhdsa.Kxdispatch.detected=true" if x86 else "True",
         )
         .replace("ITEM_GUARD", "(enabled : RowFeature item)" if x86 else "")
         .replace(

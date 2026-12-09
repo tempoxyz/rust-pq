@@ -33,7 +33,7 @@ python3 -I scripts/check_ideal128s.py || { echo "FAIL: MIdeal textual check"; fa
 
 echo "== 0c. root files import every module of their directory; the generic libraries are Spec-free =="
 python3 -I - <<'EOP' || fail=1
-import os, re, sys, tomllib
+import json, os, re, subprocess, sys, tomllib
 ok = True
 def strip_comments(t):
     out, i, n, depth = [], 0, len(t), 0
@@ -59,16 +59,27 @@ def strip_comments(t):
         else:
             out.append(t[i]); i += 1
     return "".join(out)
-imp = lambda f: re.findall(r"^\s*import\s+(\S+)", strip_comments(open(f).read()), re.M)
+def parse_imports(paths):
+    res = {}
+    unique = sorted(set(paths))
+    for i in range(0, len(unique), 200):
+        batch = unique[i:i+200]
+        proc = subprocess.run(["lean", "--deps-json", *batch], capture_output=True, text=True)
+        if proc.returncode != 0:
+            raise RuntimeError(f"lean --deps-json failed (rc={proc.returncode}): {proc.stderr.strip()}")
+        entries = json.loads(proc.stdout)["imports"]
+        if len(entries) != len(batch):
+            raise RuntimeError(f"lean --deps-json count mismatch: {len(entries)} != {len(batch)}")
+        for path, entry in zip(batch, entries):
+            if entry.get("errors") or not entry.get("result"):
+                raise RuntimeError(f"lean --deps-json errors in {path}: {entry.get('errors')}")
+            res[path] = [item["module"] for item in entry["result"]["imports"]]
+    return res
 def mods(d):
     return sorted(os.path.relpath(os.path.join(r, f), ".")[:-5].replace("/", ".")
                   for r, _, fs in os.walk(d) for f in fs if f.endswith(".lean"))
-for lib in ("Link", "Reduction", "E2E", "Ideal", "MLink", "MReduction", "ME2E", "MIdeal"):
-    have, want = sorted(set(imp(lib + ".lean"))), mods(lib)
-    missing = sorted(set(want) - set(have))
-    if missing: print(f"FAIL: {lib}.lean does not import", missing); ok = False
-    else: print(f"{lib}: {len(want)} modules, all imported by {lib}.lean")
 # Build module -> file map for every local [[lean_lib]] so the isolation check walks transitive imports.
+all_libs = ("Link", "Reduction", "E2E", "Ideal", "MLink", "MReduction", "ME2E", "MIdeal")
 generic_libs = {"Link", "Reduction", "E2E", "Ideal"}
 forbidden_roots = {"Spec", "ProofCommon", "Slhdsa", "MLink", "MReduction", "ME2E", "MIdeal", "Aeneas"}
 mod_file = {}
@@ -90,6 +101,12 @@ for lib_cfg in tomllib.load(open("lakefile.toml", "rb")).get("lean_lib", []):
                     if f.endswith(".lean"):
                         rel = os.path.relpath(os.path.join(r, f), src)[:-5].replace(os.sep, ".")
                         mod_file[rel] = os.path.join(r, f)
+imports_by_file = parse_imports([lib + ".lean" for lib in all_libs] + list(mod_file.values()))
+for lib in all_libs:
+    have, want = sorted(set(imports_by_file[lib + ".lean"])), mods(lib)
+    missing = sorted(set(want) - set(have))
+    if missing: print(f"FAIL: {lib}.lean does not import", missing); ok = False
+    else: print(f"{lib}: {len(want)} modules, all imported by {lib}.lean")
 # The generic libraries (Link, Reduction, E2E, Ideal) import nothing of Spec, ProofCommon, Slhdsa,
 # Aeneas, M*, or any other non-generic workspace library — directly or transitively.
 for lib in sorted(generic_libs):
@@ -100,16 +117,17 @@ for lib in sorted(generic_libs):
             if cur in seen or cur not in mod_file:
                 continue
             seen.add(cur)
-            for nxt in imp(mod_file[cur]):
+            for nxt in imports_by_file[mod_file[cur]]:
                 if nxt.split(".")[0] in forbidden_roots:
                     print(f"FAIL: {' -> '.join(chain + [nxt])}"); ok = False
                 elif nxt in mod_file and nxt not in seen:
                     stack.append((nxt, chain + [nxt]))
 # The SLH-DSA-SHA2-128s vocabulary in Link/ mentions no Spec or ProofCommon (outside comments).
-for f in sorted(os.listdir("Link")):
-    t = strip_comments(open(os.path.join("Link", f)).read())
+for m in mods("Link"):
+    p = os.path.join(*m.split(".")) + ".lean"
+    t = strip_comments(open(p).read())
     if re.search(r"\bSpec\b|\bProofCommon\b|\bspA?\b", t):
-        print(f"FAIL: Link/{f} mentions Spec / ProofCommon / sp / spA"); ok = False
+        print(f"FAIL: {p} mentions Spec / ProofCommon / sp / spA"); ok = False
 if ok: print("Link, Reduction, E2E, Ideal import none of Spec, ProofCommon, Slhdsa, Aeneas, M* (transitively); Link/ mentions no Spec / ProofCommon / sp / spA")
 sys.exit(0 if ok else 1)
 EOP

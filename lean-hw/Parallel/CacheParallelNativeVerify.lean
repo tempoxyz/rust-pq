@@ -89,25 +89,26 @@ theorem linuxX86_parallelSigningNativeRoundTrip {N : Usize} (runtime : CacheRunt
       Kxdispatch.detected N runtime p (linuxX86CachedVerifier N) :=
   x86_parallelSigningNativeRoundTrip runtime p pn
 
-/-- The cached worker can use an explicit detector sample as its shared
-decision, including the scalar branch when the detector returns false. -/
+/-- The cached worker can use explicit AVX-512 and AVX2 detector samples as its
+shared decision, including the scalar branch when both detectors return false. -/
 theorem x86_detected_digest_correct {N : Usize} (runtime : CacheRuntime N)
-    (sample : Kxdispatch.FeatureSample) :
-    DigestSignerCorrect (@parallelDigestSigner (Kxdispatch.machineWith (Kxdispatch.detector sample))
-      N runtime (Kxdispatch.detector sample)) := by
-  apply @parallel_digest_correct (Kxdispatch.machineWith (Kxdispatch.detector sample)) N runtime
-    (Kxdispatch.detector sample)
-  · generalize Kxdispatch.detector sample = supported
+    (sample : Kxdispatch.FeatureSample) (avx2 : Kxdispatch.Avx2Sample) :
+    DigestSignerCorrect (@parallelDigestSigner (Kxdispatch.machineWith (Kxdispatch.fullDetector sample avx2))
+      N runtime (Kxdispatch.fullDetector sample avx2)) := by
+  apply @parallel_digest_correct (Kxdispatch.machineWith (Kxdispatch.fullDetector sample avx2)) N runtime
+    (Kxdispatch.fullDetector sample avx2)
+  · generalize Kxdispatch.fullDetector sample avx2 = supported
     cases supported <;> decide
   · exact Kxdispatch.machineWith_correct _
 
 /-- The native verifier dictionary and signer use the same detector
 decision, as supplied by the runtime observation. -/
 theorem x86_detected_parallelSigningNativeRoundTrip {N : Usize} (runtime : CacheRuntime N)
-    (sample : Kxdispatch.FeatureSample) (observed : Kxdispatch.detected = Kxdispatch.detector sample)
+    (sample : Kxdispatch.FeatureSample) (avx2 : Kxdispatch.Avx2Sample)
+    (observed : Kxdispatch.detected = Kxdispatch.fullDetector sample avx2)
     (p : CacheopsRust.params.Params) (pn : PN (toSlhParams p) N) :
-    @ParallelSigningRoundTrip Kxdispatch.machine (ok (Kxdispatch.detector sample))
-      (Kxdispatch.detector sample) N runtime p (x86CachedVerifier N) := by
+    @ParallelSigningRoundTrip Kxdispatch.machine (ok (Kxdispatch.fullDetector sample avx2))
+      (Kxdispatch.fullDetector sample avx2) N runtime p (x86CachedVerifier N) := by
   rw [← observed, ← Kxdispatch.available_eq]
   exact x86_parallelSigningNativeRoundTrip runtime p pn
 

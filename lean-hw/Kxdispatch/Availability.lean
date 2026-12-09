@@ -48,6 +48,34 @@ theorem detector_true (sample : FeatureSample) : detector sample = true ↔
   unfold detector
   split <;> simp_all [passesTest_iff]; tauto
 
+/-- Register observations of a fresh `has_avx2` detector invocation. Its
+single XGETBV read uses index zero and is guarded by the same XSAVE test. -/
+structure Avx2Sample where
+  leaf1Ecx : BitVec 32
+  leaf7Ebx : BitVec 32
+  xcr0 : BitVec 64
+
+/-- The compiled `has_avx2` acceptance: XSAVE and OSXSAVE, then the AVX
+bit of leaf one, the AVX2 bit of leaf seven and the XMM/YMM state in XCR0. -/
+def avx2Detector (sample : Avx2Sample) : Bool :=
+  if passesTest sample.leaf1Ecx 201326592 then
+    (sample.leaf1Ecx >>> 28).getLsbD 0 && (sample.leaf7Ebx >>> 5).getLsbD 0 && passesTest sample.xcr0 6
+  else false
+
+theorem avx2Detector_true (sample : Avx2Sample) : avx2Detector sample = true ↔
+    sample.leaf1Ecx &&& 0x0c000000 = 0x0c000000 ∧ sample.leaf1Ecx.getLsbD 28 = true ∧
+    sample.leaf7Ebx.getLsbD 5 = true ∧ sample.xcr0 &&& 0x6 = 0x6 := by
+  unfold avx2Detector
+  split <;> simp_all [passesTest_iff]
+
+/-- The width-eight decision Rust takes: either detector enables a kernel. -/
+def fullDetector (sample : FeatureSample) (avx2 : Avx2Sample) : Bool :=
+  detector sample || avx2Detector avx2
+
+theorem fullDetector_true (sample : FeatureSample) (avx2 : Avx2Sample) :
+    fullDetector sample avx2 = true ↔ detector sample = true ∨ avx2Detector avx2 = true := by
+  simp [fullDetector]
+
 /-- Relaxed loads may observe an earlier initial sentinel. If all samples
 agree, that observation can only cause another identical detection. -/
 def readDetector (cached : UInt8) (sample : FeatureSample) : Bool :=

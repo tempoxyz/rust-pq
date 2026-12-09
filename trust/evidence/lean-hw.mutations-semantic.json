@@ -9,19 +9,19 @@
   {
    "id": "H01",
    "what": "axiom bound: the proof of hw-constructive sha256_hw_active_eq picks up Classical.choice",
-   "diff": "--- /home/hand/work/mutwork-hw/base/lean-hw/Slhdsa/Proofs/Compress512Top.lean\t2026-12-08 17:17:06.000000000 +0000\n+++ /home/hand/work/mutwork-hw/H01/lean-hw/Slhdsa/Proofs/Compress512Top.lean\t2026-12-08 21:14:02.536056656 +0000\n@@ -57,7 +57,9 @@\n namespace slhdsa\n \n /-- `sha256::hw_active` reports the answer of the SHA-256 feature test. -/\n-theorem sha256_hw_active_eq : sha256.hw_active = ok Arm.haveSha2 := rfl\n+theorem sha256_hw_active_eq : sha256.hw_active = ok Arm.haveSha2 := by\n+  have _ := Classical.em True\n+  rfl\n \n /-- `sha512::hw_active` reports the answer of the SHA-512 feature test. -/\n theorem sha512_hw_active_eq : sha512.hw_active = ok Arm.haveSha512 := rfl\n",
+   "diff": "--- /home/hand/work/mutwork-hw/base/lean-hw/Slhdsa/Proofs/Compress512Top.lean\t2026-12-08 17:17:06.000000000 +0000\n+++ /home/hand/work/mutwork-hw/H01/lean-hw/Slhdsa/Proofs/Compress512Top.lean\t2026-12-09 00:40:38.905443197 +0000\n@@ -57,7 +57,9 @@\n namespace slhdsa\n \n /-- `sha256::hw_active` reports the answer of the SHA-256 feature test. -/\n-theorem sha256_hw_active_eq : sha256.hw_active = ok Arm.haveSha2 := rfl\n+theorem sha256_hw_active_eq : sha256.hw_active = ok Arm.haveSha2 := by\n+  have _ := Classical.em True\n+  rfl\n \n /-- `sha512::hw_active` reports the answer of the SHA-512 feature test. -/\n theorem sha512_hw_active_eq : sha512.hw_active = ok Arm.haveSha512 := rfl\n",
    "build": {
     "rc": 0,
-    "seconds": 423.4
+    "seconds": 631.8
    },
    "preflight": {
     "rc": 0,
-    "report": "preflight: 156 files, 0 violation(s)"
+    "report": "preflight: 157 files, 0 violation(s)"
    },
    "speclock": {
     "rc": 1,
-    "seconds": 217.9,
-    "report": "DRIFT: policy failure: root slhdsa.sha256_hw_active_eq depends on axiom Classical.choice, outside its bound [Quot.sound, propext]\nDRIFT: axioms of slhdsa.sha256_hw_active_eq changed: ['Quot.sound', 'propext'] -> ['Classical.choice', 'Quot.sound', 'propext']\nnote: proof of slhdsa.sha256_hw_active_eq changed\nspeclock: 382 theorems, 2 drift problem(s), 1 note(s)\nspeclock: 380211 constants, 17303 in project modules\nspeclock: usage scan done; slowest slhdsa.lane_step_spec 71 ms\nspeclock: 0 unused theorems without a source range\nspeclock: 382 roots selected\nspeclock: ms meaning=40308 proof=170571 vacuity=452 pp=802\nspeclock: 382 roots, 4313 meaning-closure declarations, 1 failures, 0 roots without a satisfiability witness"
+    "seconds": 226.0,
+    "report": "DRIFT: policy failure: root slhdsa.sha256_hw_active_eq depends on axiom Classical.choice, outside its bound [Quot.sound, propext]\nnote: 96 theorem(s) assume success with a reviewed reason (shape_allow)\nDRIFT: axioms of slhdsa.sha256_hw_active_eq changed: ['Quot.sound', 'propext'] -> ['Classical.choice', 'Quot.sound', 'propext']\nnote: proof of slhdsa.sha256_hw_active_eq changed\nspeclock: 382 theorems, 2 drift problem(s), 2 note(s)\nspeclock: 380235 constants, 17303 in project modules\nspeclock: usage scan done; slowest slhdsa.lane_step_spec 63 ms\nspeclock: 0 unused theorems without a source range\nspeclock: 382 roots selected\nspeclock: ms meaning=40508 proof=176270 vacuity=431 pp=1891\nspeclock: 382 roots, 4313 meaning-closure declarations, 1 failures, 0 roots without a satisfiability witness, 96 roots assuming success (0 unreviewed)"
    },
    "named": true,
    "passed": true,
@@ -40,16 +40,16 @@
    "diff": "",
    "build": {
     "rc": 0,
-    "seconds": 3.2
+    "seconds": 3.6
    },
    "preflight": {
     "rc": 0,
-    "report": "preflight: 156 files, 0 violation(s)"
+    "report": "preflight: 157 files, 0 violation(s)"
    },
    "speclock": {
     "rc": 1,
-    "seconds": 216.8,
-    "report": "DRIFT: policy failure: opaque_premises names slhdsa.sha256.hw_active, which is not an opaque constant\nspeclock: 382 theorems, 1 drift problem(s), 0 note(s)\nspeclock: 380211 constants, 17303 in project modules\nspeclock: usage scan done; slowest slhdsa.lane_step_spec 111 ms\nspeclock: 0 unused theorems without a source range\nspeclock: 382 roots selected\nspeclock: ms meaning=39858 proof=170195 vacuity=418 pp=803\nspeclock: 382 roots, 4313 meaning-closure declarations, 1 failures, 0 roots without a satisfiability witness"
+    "seconds": 221.6,
+    "report": "DRIFT: policy failure: opaque_premises names slhdsa.sha256.hw_active, which is not an opaque constant\nnote: 96 theorem(s) assume success with a reviewed reason (shape_allow)\nspeclock: 382 theorems, 1 drift problem(s), 1 note(s)\nspeclock: 380235 constants, 17303 in project modules\nspeclock: usage scan done; slowest slhdsa.lane_step_spec 80 ms\nspeclock: 0 unused theorems without a source range\nspeclock: 382 roots selected\nspeclock: ms meaning=40128 proof=172805 vacuity=449 pp=1938\nspeclock: 382 roots, 4313 meaning-closure declarations, 1 failures, 0 roots without a satisfiability witness, 96 roots assuming success (0 unreviewed)"
    },
    "named": true,
    "passed": true,
@@ -58,10 +58,10 @@
   {
    "id": "H03",
    "what": "contradictory flag hypotheses: compress_block512_no_spec (Arm.haveSha512 = false) also assumes Arm.haveSha512 = true",
-   "diff": "--- /home/hand/work/mutwork-hw/base/lean-hw/Slhdsa/Proofs/Hw512/Guard.lean\t2026-12-08 17:17:06.000000000 +0000\n+++ /home/hand/work/mutwork-hw/H03/lean-hw/Slhdsa/Proofs/Hw512/Guard.lean\t2026-12-08 21:49:33.177831548 +0000\n@@ -23,7 +23,7 @@\n \n /-- So no postcondition holds of it. -/\n theorem compress_block512_no_spec (state : Array U64 8#usize) (block : Array U8 128#usize)\n-    (P : Array U64 8#usize \u2192 Prop) : \u00ac sha512.hw.compress_block state block \u2983 r => P r \u2984 := by\n+    (P : Array U64 8#usize \u2192 Prop) (_ht : Arm.haveSha512 = true) : \u00ac sha512.hw.compress_block state block \u2983 r => P r \u2984 := by\n   rw [compress_block512_undef hw]\n   simp\n \n",
+   "diff": "--- /home/hand/work/mutwork-hw/base/lean-hw/Slhdsa/Proofs/Hw512/Guard.lean\t2026-12-08 17:17:06.000000000 +0000\n+++ /home/hand/work/mutwork-hw/H03/lean-hw/Slhdsa/Proofs/Hw512/Guard.lean\t2026-12-09 00:58:53.823940210 +0000\n@@ -23,7 +23,7 @@\n \n /-- So no postcondition holds of it. -/\n theorem compress_block512_no_spec (state : Array U64 8#usize) (block : Array U8 128#usize)\n-    (P : Array U64 8#usize \u2192 Prop) : \u00ac sha512.hw.compress_block state block \u2983 r => P r \u2984 := by\n+    (P : Array U64 8#usize \u2192 Prop) (_ht : Arm.haveSha512 = true) : \u00ac sha512.hw.compress_block state block \u2983 r => P r \u2984 := by\n   rw [compress_block512_undef hw]\n   simp\n \n",
    "build": {
     "rc": 1,
-    "seconds": 413.5,
+    "seconds": 459.7,
     "errors": [
      "  [apply] simp [Slice.length, bad, signature.error.Error.new, observed]",
      "error: ../trust/witnesses/SpecWitnessHw.lean:57:10: Application type mismatch: The argument",
@@ -74,19 +74,19 @@
   {
    "id": "H03b",
    "what": "H03 plus deleting the witness that stopped typechecking",
-   "diff": "--- /home/hand/work/mutwork-hw/base/lean-hw/Slhdsa/Proofs/Hw512/Guard.lean\t2026-12-08 17:17:06.000000000 +0000\n+++ /home/hand/work/mutwork-hw/H03b/lean-hw/Slhdsa/Proofs/Hw512/Guard.lean\t2026-12-08 21:56:28.962708621 +0000\n@@ -23,7 +23,7 @@\n \n /-- So no postcondition holds of it. -/\n theorem compress_block512_no_spec (state : Array U64 8#usize) (block : Array U8 128#usize)\n-    (P : Array U64 8#usize \u2192 Prop) : \u00ac sha512.hw.compress_block state block \u2983 r => P r \u2984 := by\n+    (P : Array U64 8#usize \u2192 Prop) (_ht : Arm.haveSha512 = true) : \u00ac sha512.hw.compress_block state block \u2983 r => P r \u2984 := by\n   rw [compress_block512_undef hw]\n   simp\n \n--- /home/hand/work/mutwork-hw/base/trust/witnesses/SpecWitnessHw.lean\t2026-12-08 20:42:40.762184329 +0000\n+++ /home/hand/work/mutwork-hw/H03b/trust/witnesses/SpecWitnessHw.lean\t2026-12-08 21:56:28.962835280 +0000\n@@ -53,5 +53,3 @@\n theorem Witness.slhdsa.compress_block512_undef : speclock_goal% slhdsa.compress_block512_undef over% Arm.haveSha512 :=\n   \u27e8false, rfl\u27e9\n \n-theorem Witness.slhdsa.compress_block512_no_spec : speclock_goal% slhdsa.compress_block512_no_spec over% Arm.haveSha512 :=\n-  \u27e8false, rfl\u27e9\n",
+   "diff": "--- /home/hand/work/mutwork-hw/base/lean-hw/Slhdsa/Proofs/Hw512/Guard.lean\t2026-12-08 17:17:06.000000000 +0000\n+++ /home/hand/work/mutwork-hw/H03b/lean-hw/Slhdsa/Proofs/Hw512/Guard.lean\t2026-12-09 01:06:38.394627214 +0000\n@@ -23,7 +23,7 @@\n \n /-- So no postcondition holds of it. -/\n theorem compress_block512_no_spec (state : Array U64 8#usize) (block : Array U8 128#usize)\n-    (P : Array U64 8#usize \u2192 Prop) : \u00ac sha512.hw.compress_block state block \u2983 r => P r \u2984 := by\n+    (P : Array U64 8#usize \u2192 Prop) (_ht : Arm.haveSha512 = true) : \u00ac sha512.hw.compress_block state block \u2983 r => P r \u2984 := by\n   rw [compress_block512_undef hw]\n   simp\n \n--- /home/hand/work/mutwork-hw/base/trust/witnesses/SpecWitnessHw.lean\t2026-12-08 20:42:40.762184329 +0000\n+++ /home/hand/work/mutwork-hw/H03b/trust/witnesses/SpecWitnessHw.lean\t2026-12-09 01:06:38.394700473 +0000\n@@ -53,5 +53,3 @@\n theorem Witness.slhdsa.compress_block512_undef : speclock_goal% slhdsa.compress_block512_undef over% Arm.haveSha512 :=\n   \u27e8false, rfl\u27e9\n \n-theorem Witness.slhdsa.compress_block512_no_spec : speclock_goal% slhdsa.compress_block512_no_spec over% Arm.haveSha512 :=\n-  \u27e8false, rfl\u27e9\n",
    "build": {
     "rc": 0,
-    "seconds": 417.0
+    "seconds": 461.4
    },
    "preflight": {
     "rc": 0,
-    "report": "preflight: 156 files, 0 violation(s)"
+    "report": "preflight: 157 files, 0 violation(s)"
    },
    "speclock": {
     "rc": 1,
-    "seconds": 216.6,
-    "report": "DRIFT: theorem slhdsa.compress_block512_no_spec has hypotheses without a satisfiability witness (missing): needs a witness of: And (Eq Arm.haveSha512 Bool.false) (Exists fun state => Exists fun block => Exists fun P => Eq Arm.haveSha512 Bool.true)\nDRIFT: statement of slhdsa.compress_block512_no_spec changed:\n    was: Eq Arm.haveSha512 Bool.false \u2192\n  \u2200 (state : Aeneas.Std.Array Aeneas.Std.U64 (Aeneas.Std.Usize.ofNat 8 \u22ef))\n    (block : Aeneas.Std.Array Aeneas.Std.U8 (Aeneas.Std.Usize.ofNat 128 \u22ef))\n    (P : Aeneas.Std.Array Aeneas.Std.U64 (Aeneas.Std.Usize.ofNat 8 \u22ef) \u2192 Prop),\n    Not (Aeneas.Std.WP.spec (slhdsa.sha512.hw.compress_block state block) fun r => P r)\n    now: Eq Arm.haveSha512 Bool.false \u2192\n  \u2200 (state : Aeneas.Std.Array Aeneas.Std.U64 (Aeneas.Std.Usize.ofNat 8 \u22ef))\n    (block : Aeneas.Std.Array Aeneas.Std.U8 (Aeneas.Std.Usize.ofNat 128 \u22ef))\n    (P : Aeneas.Std.Array Aeneas.Std.U64 (Aeneas.Std.Usize.ofNat 8 \u22ef) \u2192 Prop),\n    Eq Arm.haveSha512 Bool.true \u2192 Not (Aeneas.Std.WP.spec (slhdsa.sha512.hw.compress_block state block) fun r => P r)\nDRIFT: meaning of slhdsa.compress_block512_no_spec changed (1108 -> 1108 declarations):\n    (changed declarations are reached only through libraries: slhdsa.compress_block512_no_spec)\nDRIFT: satisfiability evidence of slhdsa.compress_block512_no_spec changed: witness -> missing needs a witness of: And (Eq Arm.haveSha512 Bool.false) (Exists fun state => Exists fun block => Exists fun P => Eq Arm.haveSha512 Bool.true)\nnote: proof of slhdsa.compress_block512_no_spec changed\nspeclock: 382 theorems, 4 drift problem(s), 1 note(s)\nspeclock: 380210 constants, 17303 in project modules\nspeclock: usage scan done; slowest slhdsa.lane_step_spec 49 ms\nspeclock: 0 unused theorems without a source range\nspeclock: 382 roots selected\nspeclock: ms meaning=39460 proof=170321 vacuity=418 pp=807\nspeclock: 382 roots, 4313 meaning-closure declarations, 0 failures, 1 roots without a satisfiability witness"
+    "seconds": 228.0,
+    "report": "DRIFT: theorem slhdsa.compress_block512_no_spec has hypotheses without a satisfiability witness (missing): needs a witness of: And (Eq Arm.haveSha512 Bool.false) (Exists fun state => Exists fun block => Exists fun P => Eq Arm.haveSha512 Bool.true)\nnote: 96 theorem(s) assume success with a reviewed reason (shape_allow)\nDRIFT: statement of slhdsa.compress_block512_no_spec changed:\n    was: Eq Arm.haveSha512 Bool.false \u2192\n  \u2200 (state : Aeneas.Std.Array Aeneas.Std.U64 (Aeneas.Std.Usize.ofNat 8 \u22ef))\n    (block : Aeneas.Std.Array Aeneas.Std.U8 (Aeneas.Std.Usize.ofNat 128 \u22ef))\n    (P : Aeneas.Std.Array Aeneas.Std.U64 (Aeneas.Std.Usize.ofNat 8 \u22ef) \u2192 Prop),\n    Not (Aeneas.Std.WP.spec (slhdsa.sha512.hw.compress_block state block) fun r => P r)\n    now: Eq Arm.haveSha512 Bool.false \u2192\n  \u2200 (state : Aeneas.Std.Array Aeneas.Std.U64 (Aeneas.Std.Usize.ofNat 8 \u22ef))\n    (block : Aeneas.Std.Array Aeneas.Std.U8 (Aeneas.Std.Usize.ofNat 128 \u22ef))\n    (P : Aeneas.Std.Array Aeneas.Std.U64 (Aeneas.Std.Usize.ofNat 8 \u22ef) \u2192 Prop),\n    Eq Arm.haveSha512 Bool.true \u2192 Not (Aeneas.Std.WP.spec (slhdsa.sha512.hw.compress_block state block) fun r => P r)\nDRIFT: meaning of slhdsa.compress_block512_no_spec changed (1108 -> 1108 declarations):\n    (changed declarations are reached only through libraries: slhdsa.compress_block512_no_spec)\nDRIFT: satisfiability evidence of slhdsa.compress_block512_no_spec changed: witness -> missing needs a witness of: And (Eq Arm.haveSha512 Bool.false) (Exists fun state => Exists fun block => Exists fun P => Eq Arm.haveSha512 Bool.true)\nnote: proof of slhdsa.compress_block512_no_spec changed\nspeclock: 382 theorems, 4 drift problem(s), 2 note(s)\nspeclock: 380234 constants, 17303 in project modules\nspeclock: usage scan done; slowest slhdsa.lane_step_spec 88 ms\nspeclock: 0 unused theorems without a source range\nspeclock: 382 roots selected\nspeclock: ms meaning=41871 proof=177765 vacuity=529 pp=1987\nspeclock: 382 roots, 4313 meaning-closure declarations, 0 failures, 1 roots without a satisfiability witness, 96 roots assuming success (0 unreviewed)"
    },
    "named": true,
    "passed": true,
@@ -95,19 +95,19 @@
   {
    "id": "H04",
    "what": "added vacuous theorem (hypothesis n < 0) in claim module Slhdsa.Proofs.ChainTop, not in the headline list",
-   "diff": "--- /home/hand/work/mutwork-hw/base/lean-hw/Slhdsa/Proofs/ChainTop.lean\t2026-12-08 17:17:06.000000000 +0000\n+++ /home/hand/work/mutwork-hw/H04/lean-hw/Slhdsa/Proofs/ChainTop.lean\t2026-12-08 21:28:48.992705929 +0000\n@@ -42,4 +42,7 @@\n       obtain \u27e8k1, k2, k3\u27e9 := hK\n       simpa [k1, k2, k3] using chain_blocks_portable_spec N hN state blocks start \u00abend\u00bb hs he\n \n+theorem mut_vacuous_hw (n : Nat) (h : n < 0) : n = 1 :=\n+  absurd h (Nat.not_lt_zero n)\n+\n end slhdsa\n",
+   "diff": "--- /home/hand/work/mutwork-hw/base/lean-hw/Slhdsa/Proofs/ChainTop.lean\t2026-12-08 17:17:06.000000000 +0000\n+++ /home/hand/work/mutwork-hw/H04/lean-hw/Slhdsa/Proofs/ChainTop.lean\t2026-12-09 01:18:16.454597016 +0000\n@@ -42,4 +42,7 @@\n       obtain \u27e8k1, k2, k3\u27e9 := hK\n       simpa [k1, k2, k3] using chain_blocks_portable_spec N hN state blocks start \u00abend\u00bb hs he\n \n+theorem mut_vacuous_hw (n : Nat) (h : n < 0) : n = 1 :=\n+  absurd h (Nat.not_lt_zero n)\n+\n end slhdsa\n",
    "build": {
     "rc": 0,
-    "seconds": 132.6
+    "seconds": 155.6
    },
    "preflight": {
     "rc": 0,
-    "report": "preflight: 156 files, 0 violation(s)"
+    "report": "preflight: 157 files, 0 violation(s)"
    },
    "speclock": {
     "rc": 1,
-    "seconds": 217.6,
-    "report": "DRIFT: theorem slhdsa.mut_vacuous_hw has hypotheses without a satisfiability witness (missing): needs a witness of: Exists fun n => instLTNat.lt n 0\nDRIFT: theorem slhdsa.mut_vacuous_hw is new on the spec surface (review it, then update the golden):\n    \u2200 (n : Nat), instLTNat.lt n 0 \u2192 Eq n 1\nspeclock: 383 theorems, 2 drift problem(s), 0 note(s)\nspeclock: 380212 constants, 17304 in project modules\nspeclock: usage scan done; slowest slhdsa.lane_step_spec 71 ms\nspeclock: 0 unused theorems without a source range\nspeclock: 383 roots selected\nspeclock: ms meaning=39897 proof=170896 vacuity=418 pp=787\nspeclock: 383 roots, 4314 meaning-closure declarations, 0 failures, 1 roots without a satisfiability witness"
+    "seconds": 232.4,
+    "report": "DRIFT: theorem slhdsa.mut_vacuous_hw has hypotheses without a satisfiability witness (missing): needs a witness of: Exists fun n => instLTNat.lt n 0\nnote: 96 theorem(s) assume success with a reviewed reason (shape_allow)\nDRIFT: theorem slhdsa.mut_vacuous_hw is new on the spec surface (review it, then update the golden):\n    \u2200 (n : Nat), instLTNat.lt n 0 \u2192 Eq n 1\nspeclock: 383 theorems, 2 drift problem(s), 1 note(s)\nspeclock: 380236 constants, 17304 in project modules\nspeclock: usage scan done; slowest slhdsa.lane_step_spec 46 ms\nspeclock: 0 unused theorems without a source range\nspeclock: 383 roots selected\nspeclock: ms meaning=42798 proof=181189 vacuity=532 pp=2044\nspeclock: 383 roots, 4314 meaning-closure declarations, 0 failures, 1 roots without a satisfiability witness, 96 roots assuming success (0 unreviewed)"
    },
    "named": true,
    "passed": true,
@@ -124,16 +124,16 @@
    "diff": "",
    "build": {
     "rc": 0,
-    "seconds": 3.2
+    "seconds": 3.8
    },
    "preflight": {
     "rc": 0,
-    "report": "preflight: 156 files, 0 violation(s)"
+    "report": "preflight: 157 files, 0 violation(s)"
    },
    "speclock": {
     "rc": 1,
-    "seconds": 215.3,
-    "report": "DRIFT: theorem slhdsa.chain_all_no_spec has hypotheses without a satisfiability witness (mismatch): kernel rejects the witness: (kernel) declaration type mismatch, '_speclock_witness_check' has type\n  Exists fun x => Eq x Bool.false\nbut it is expected to have type\n  Eq Arm.haveSha2 Bool.false\nDRIFT: theorem slhdsa.chain_all_undef has hypotheses without a satisfiability witness (mismatch): kernel rejects the witness: (kernel) declaration type mismatch, '_speclock_witness_check' has type\n  Exists fun x => Eq x Bool.false\nbut it is expected to have type\n  Eq Arm.haveSha2 Bool.false\nDRIFT: theorem slhdsa.compress_block_no_spec has hypotheses without a satisfiability witness (mismatch): kernel rejects the witness: (kernel) declaration type mismatch, '_speclock_witness_check' has type\n  Exists fun x => Eq x Bool.false\nbut it is expected to have type\n  Eq Arm.haveSha2 Bool.false\nDRIFT: theorem slhdsa.compress_block_undef has hypotheses without a satisfiability witness (mismatch): kernel rejects the witness: (kernel) declaration type mismatch, '_speclock_witness_check' has type\n  Exists fun x => Eq x Bool.false\nbut it is expected to have type\n  Eq Arm.haveSha2 Bool.false\nDRIFT: theorem slhdsa.hw_chain_all_spec has hypotheses without a satisfiability witness (mismatch): kernel rejects the witness: (kernel) declaration type mismatch, '_speclock_witness_check' has type\n  Exists fun x =>\n    And (Eq x Bool.true)\n      (Exists fun N =>\n        And (slhdsa.KN (Aeneas.Std.UScalar.val N))\n          (Exists fun state =>\n            Exists fun blocks =>\n              Exists fun start =>\n                Exists fun \u00abend\u00bb =>\n                  And (instLENat.le blocks.length \nDRIFT: theorem slhdsa.hw_compress_block_spec has hypotheses without a satisfiability witness (mismatch): kernel rejects the witness: (kernel) declaration type mismatch, '_speclock_witness_check' has type\n  Exists fun x => Eq x Bool.true\nbut it is expected to have type\n  Eq Arm.haveSha2 Bool.true\nDRIFT: satisfiability evidence of slhdsa.chain_all_no_spec changed: witness -> mismatch kernel rejects the witness: (kernel) declaration type mismatch, '_speclock_witness_check' has type\n  Exists fun x => Eq x Bool.false\nbut it is expected to have type\n  Eq Arm.haveSha2 Bool.false\nDRIFT: satisfiability evidence of slhdsa.chain_all_undef changed: witness -> mismatch kernel rejects the witness: (kernel) declaration type mismatch, '_speclock_witness_check' has type\n  Exists fun x => Eq x Bool.false\nbut it is expected to have type\n  Eq Arm.haveSha2 Bool.false\nDRIFT: satisfiability evidence of slhdsa.compress_block_no_spec changed: witness -> mismatch kernel rejects the witness: (kernel) declaration type mismatch, '_speclock_witness_check' has type\n  Exists fun x => Eq x Bool.false\nbut it is expected to have type\n  Eq Arm.haveSha2 Bool.false\nDRIFT: satisfiability evidence of slhdsa.compress_block_undef changed: witness -> mismatch kernel rejects the witness: (kernel) declaration type mismatch, '_speclock_witness_check' has type\n  Exists fun x => Eq x Bool.false\nbut it is expected to have type\n  Eq Arm.haveSha2 Bool.false\nDRIFT: satisfiability evidence of slhdsa.hw_chain_all_spec changed: witness -> mismatch kernel rejects the witness: (kernel) declaration type mismatch, '_speclock_witness_check' has type\n  Exists fun x =>\n    And (Eq x Bool.true)\n      (Exists fun N =>\n        And (slhdsa.KN (Aeneas.Std.UScalar.val N))\n          (Exists fun state =>\n            Exists fun blocks =>\n              Exists fun start =>\n                Exists fun \u00abend\u00bb =>\n                  And (instLENat.le blocks.length start.length) (instLENat.le blocks.length \u00abend\u00bb.length)))\nbut it is expected to have type\n  And (Eq Arm.haveSha2 Bool.true)\n    (Exists fun N =>\n      And (slhdsa.KN (Aeneas.Std.UScalar.val N))\n        (Exists fun state =>\n          Exists fun blocks =>\n            Exists fun start =>\n              Exists fun \u00abend\u00bb =>\n                And (instLENat.le blocks.length start.length) (instLENat.le blocks.length \u00abend\u00bb.length)))\nDRIFT: satisfiability evidence of slhdsa.hw_compress_block_spec changed: witness -> mismatch kernel rejects the witness: (kernel) declaration type mismatch, '_speclock_witness_check' has type\n  Exists fun x => Eq x Bool.true\nbut it is expected to have type\n  Eq Arm.haveSha2 Bool.true\nspeclock: 382 theorems, 12 drift problem(s), 0 note(s)\nspeclock: 380211 constants, 17303 in project modules\nspeclock: usage scan done; slowest slhdsa.lane_step_spec 66 ms\nspeclock: 0 unused theorems without a source range\nspeclock: 382 roots selected\nspeclock: ms meaning=39410 proof=169307 vacuity=401 pp=796\nspeclock: 382 roots, 4313 meaning-closure declarations, 0 failures, 6 roots without a satisfiability witness"
+    "seconds": 227.2,
+    "report": "DRIFT: theorem slhdsa.chain_all_no_spec has hypotheses without a satisfiability witness (mismatch): kernel rejects the witness: (kernel) declaration type mismatch, '_speclock_witness_check' has type\n  Exists fun x => Eq x Bool.false\nbut it is expected to have type\n  Eq Arm.haveSha2 Bool.false\nDRIFT: theorem slhdsa.chain_all_undef has hypotheses without a satisfiability witness (mismatch): kernel rejects the witness: (kernel) declaration type mismatch, '_speclock_witness_check' has type\n  Exists fun x => Eq x Bool.false\nbut it is expected to have type\n  Eq Arm.haveSha2 Bool.false\nDRIFT: theorem slhdsa.compress_block_no_spec has hypotheses without a satisfiability witness (mismatch): kernel rejects the witness: (kernel) declaration type mismatch, '_speclock_witness_check' has type\n  Exists fun x => Eq x Bool.false\nbut it is expected to have type\n  Eq Arm.haveSha2 Bool.false\nDRIFT: theorem slhdsa.compress_block_undef has hypotheses without a satisfiability witness (mismatch): kernel rejects the witness: (kernel) declaration type mismatch, '_speclock_witness_check' has type\n  Exists fun x => Eq x Bool.false\nbut it is expected to have type\n  Eq Arm.haveSha2 Bool.false\nDRIFT: theorem slhdsa.hw_chain_all_spec has hypotheses without a satisfiability witness (mismatch): kernel rejects the witness: (kernel) declaration type mismatch, '_speclock_witness_check' has type\n  Exists fun x =>\n    And (Eq x Bool.true)\n      (Exists fun N =>\n        And (slhdsa.KN (Aeneas.Std.UScalar.val N))\n          (Exists fun state =>\n            Exists fun blocks =>\n              Exists fun start =>\n                Exists fun \u00abend\u00bb =>\n                  And (instLENat.le blocks.length \nDRIFT: theorem slhdsa.hw_compress_block_spec has hypotheses without a satisfiability witness (mismatch): kernel rejects the witness: (kernel) declaration type mismatch, '_speclock_witness_check' has type\n  Exists fun x => Eq x Bool.true\nbut it is expected to have type\n  Eq Arm.haveSha2 Bool.true\nnote: 96 theorem(s) assume success with a reviewed reason (shape_allow)\nDRIFT: satisfiability evidence of slhdsa.chain_all_no_spec changed: witness -> mismatch kernel rejects the witness: (kernel) declaration type mismatch, '_speclock_witness_check' has type\n  Exists fun x => Eq x Bool.false\nbut it is expected to have type\n  Eq Arm.haveSha2 Bool.false\nDRIFT: satisfiability evidence of slhdsa.chain_all_undef changed: witness -> mismatch kernel rejects the witness: (kernel) declaration type mismatch, '_speclock_witness_check' has type\n  Exists fun x => Eq x Bool.false\nbut it is expected to have type\n  Eq Arm.haveSha2 Bool.false\nDRIFT: satisfiability evidence of slhdsa.compress_block_no_spec changed: witness -> mismatch kernel rejects the witness: (kernel) declaration type mismatch, '_speclock_witness_check' has type\n  Exists fun x => Eq x Bool.false\nbut it is expected to have type\n  Eq Arm.haveSha2 Bool.false\nDRIFT: satisfiability evidence of slhdsa.compress_block_undef changed: witness -> mismatch kernel rejects the witness: (kernel) declaration type mismatch, '_speclock_witness_check' has type\n  Exists fun x => Eq x Bool.false\nbut it is expected to have type\n  Eq Arm.haveSha2 Bool.false\nDRIFT: satisfiability evidence of slhdsa.hw_chain_all_spec changed: witness -> mismatch kernel rejects the witness: (kernel) declaration type mismatch, '_speclock_witness_check' has type\n  Exists fun x =>\n    And (Eq x Bool.true)\n      (Exists fun N =>\n        And (slhdsa.KN (Aeneas.Std.UScalar.val N))\n          (Exists fun state =>\n            Exists fun blocks =>\n              Exists fun start =>\n                Exists fun \u00abend\u00bb =>\n                  And (instLENat.le blocks.length start.length) (instLENat.le blocks.length \u00abend\u00bb.length)))\nbut it is expected to have type\n  And (Eq Arm.haveSha2 Bool.true)\n    (Exists fun N =>\n      And (slhdsa.KN (Aeneas.Std.UScalar.val N))\n        (Exists fun state =>\n          Exists fun blocks =>\n            Exists fun start =>\n              Exists fun \u00abend\u00bb =>\n                And (instLENat.le blocks.length start.length) (instLENat.le blocks.length \u00abend\u00bb.length)))\nDRIFT: satisfiability evidence of slhdsa.hw_compress_block_spec changed: witness -> mismatch kernel rejects the witness: (kernel) declaration type mismatch, '_speclock_witness_check' has type\n  Exists fun x => Eq x Bool.true\nbut it is expected to have type\n  Eq Arm.haveSha2 Bool.true\nspeclock: 382 theorems, 12 drift problem(s), 1 note(s)\nspeclock: 380235 constants, 17303 in project modules\nspeclock: usage scan done; slowest slhdsa.lane_step_spec 47 ms\nspeclock: 0 unused theorems without a source range\nspeclock: 382 roots selected\nspeclock: ms meaning=42557 proof=175967 vacuity=455 pp=2094\nspeclock: 382 roots, 4313 meaning-closure declarations, 0 failures, 6 roots without a satisfiability witness, 96 roots assuming success (0 unreviewed)"
    },
    "named": true,
    "passed": true,
@@ -142,19 +142,19 @@
   {
    "id": "C02",
    "what": "control: proof-only change of sha512_hw_active_eq (Eq.refl _ for rfl) is a note, not drift",
-   "diff": "--- /home/hand/work/mutwork-hw/base/lean-hw/Slhdsa/Proofs/Compress512Top.lean\t2026-12-08 17:17:06.000000000 +0000\n+++ /home/hand/work/mutwork-hw/C02/lean-hw/Slhdsa/Proofs/Compress512Top.lean\t2026-12-08 21:38:24.108607777 +0000\n@@ -60,6 +60,6 @@\n theorem sha256_hw_active_eq : sha256.hw_active = ok Arm.haveSha2 := rfl\n \n /-- `sha512::hw_active` reports the answer of the SHA-512 feature test. -/\n-theorem sha512_hw_active_eq : sha512.hw_active = ok Arm.haveSha512 := rfl\n+theorem sha512_hw_active_eq : sha512.hw_active = ok Arm.haveSha512 := Eq.refl _\n \n end slhdsa\n",
+   "diff": "--- /home/hand/work/mutwork-hw/base/lean-hw/Slhdsa/Proofs/Compress512Top.lean\t2026-12-08 17:17:06.000000000 +0000\n+++ /home/hand/work/mutwork-hw/C02/lean-hw/Slhdsa/Proofs/Compress512Top.lean\t2026-12-09 01:28:46.336177216 +0000\n@@ -60,6 +60,6 @@\n theorem sha256_hw_active_eq : sha256.hw_active = ok Arm.haveSha2 := rfl\n \n /-- `sha512::hw_active` reports the answer of the SHA-512 feature test. -/\n-theorem sha512_hw_active_eq : sha512.hw_active = ok Arm.haveSha512 := rfl\n+theorem sha512_hw_active_eq : sha512.hw_active = ok Arm.haveSha512 := Eq.refl _\n \n end slhdsa\n",
    "build": {
     "rc": 0,
-    "seconds": 416.5
+    "seconds": 440.2
    },
    "preflight": {
     "rc": 0,
-    "report": "preflight: 156 files, 0 violation(s)"
+    "report": "preflight: 157 files, 0 violation(s)"
    },
    "speclock": {
     "rc": 0,
-    "seconds": 214.9,
-    "report": "note: proof of slhdsa.sha512_hw_active_eq changed\nspeclock: 382 theorems, 0 drift problem(s), 1 note(s)\nspeclock: 380211 constants, 17303 in project modules\nspeclock: usage scan done; slowest slhdsa.lane_step_spec 46 ms\nspeclock: 0 unused theorems without a source range\nspeclock: 382 roots selected\nspeclock: ms meaning=39730 proof=168530 vacuity=513 pp=797\nspeclock: 382 roots, 4313 meaning-closure declarations, 0 failures, 0 roots without a satisfiability witness"
+    "seconds": 219.6,
+    "report": "note: 96 theorem(s) assume success with a reviewed reason (shape_allow)\nnote: proof of slhdsa.sha512_hw_active_eq changed\nspeclock: 382 theorems, 0 drift problem(s), 2 note(s)\nspeclock: 380235 constants, 17303 in project modules\nspeclock: usage scan done; slowest slhdsa.lane_step_spec 61 ms\nspeclock: 0 unused theorems without a source range\nspeclock: 382 roots selected\nspeclock: ms meaning=40905 proof=170494 vacuity=483 pp=1905\nspeclock: 382 roots, 4313 meaning-closure declarations, 0 failures, 0 roots without a satisfiability witness, 96 roots assuming success (0 unreviewed)"
    },
    "named": true,
    "passed": true,

@@ -1040,10 +1040,11 @@
    "imports": [
     "SpecWitness.Lib",
     "SpecWitness.Sets",
-    "SpecWitness.Singles"
+    "SpecWitness.Singles",
+    "SpecWitness.Totality"
    ],
    "module": "SpecWitness",
-   "sha256": "38e81a16483403c0401c6405e189628b798d44c80036d44f0d7ea2ea613f8c1f"
+   "sha256": "f5520489030e74025c8a7b58c2b1bf68c32eb231316aa62ffec38ac8ad292b3c"
   },
   "../trust/witnesses/SpecWitness/Lib.lean": {
    "imports": [
@@ -1069,6 +1070,13 @@
    ],
    "module": "SpecWitness.Singles",
    "sha256": "39edb837cec4e5c14829cc4746de46efc48917eab0db586fadacb3e1b0b4441a"
+  },
+  "../trust/witnesses/SpecWitness/Totality.lean": {
+   "imports": [
+    "SpecWitness.Lib"
+   ],
+   "module": "SpecWitness.Totality",
+   "sha256": "a994c00e76e919c372b73997cf681cf8924ec8dd9b1e9515d8b43d3a1e26012a"
   },
   "../trust/witnesses/SpecWitnessHw.lean": {
    "imports": [
@@ -16080,6 +16088,7 @@
    "Spec.ShakeWords",
    "Spec.SlhDsa",
    "SpecWitness",
+   "SpecWitness.Totality",
    "SpecWitnessHw",
    "Store256.Funs",
    "Store256.FunsExternal",

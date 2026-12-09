@@ -98,16 +98,16 @@ Mutation cases (each edits a copy of the tree and expects the pipeline to reject
 | C02 | control: proof-only change of `sha512_hw_active_eq` | passes, reported as a note |
 
 Result: lean/ 11/11 (`evidence/lean.mutations-semantic.json`), lean-hw/ 7/7
-(`evidence/lean-hw.mutations-semantic.json`, last run before the theorem-shape check was added). The preflight, replay, receipt and sandbox mutation
+(`evidence/lean-hw.mutations-semantic.json`), both run against the current speclock and theorem-shape check. The preflight, replay, receipt and sandbox mutation
 suites run against the shared tooling in tempoxyz/minirust-lean (`trust/TRUST.md` there).
 
 ## Not covered
 
-- Of the 1,763 Lean files a build of every `lean-hw/` module reaches, 156 were reached from the
-  headline theorems and their witnesses; those are the ones preflight checks. A scan of all of them
+- Of the 1,764 Lean files a build of every `lean-hw/` module reaches (including
+  `witnesses/SpecWitness/Totality.lean`), 157 are reached from the headline theorems and their
+  witnesses; those are the ones preflight checks. A scan of all of them
   (`evidence/lean-hw.preflight-alltree.json`) reports 259 constructs in 147 files outside that
-  set (`run_cmd`, `partial`, `opaque`, `bv_decide` and others); none of those files is part of
-  what a passing run states. (That scan predates `witnesses/SpecWitness/Totality.lean`; the
-  checked set is now 157 files.)
+  set (`run_cmd`, `partial`, `opaque`, `bv_decide` and others); none is in the checked set,
+  and `Totality.lean` has none.
 - A witness shows the hypotheses can hold together, not that they are as weak as intended; a
   narrowed hypothesis shows in the golden diff and is a review question.

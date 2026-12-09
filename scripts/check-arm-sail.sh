@@ -24,7 +24,8 @@ fi
 
 lake build ArmSailProofs
 
-theorems=(bcax_eq sha512h_eq sha512h2_eq sha512su0_eq sha512su1_eq eor3_eq rax1_eq xar_eq sched0_eq sched1_eq sha256h_eq sha256h2_eq and_eq orr_eq bic_eq eor_eq add4s_eq add2d_eq)
+theorems=(bcax_eq sha512h_eq sha512h2_eq sha512su0_eq sha512su1_eq eor3_eq rax1_eq xar_eq sched0_eq sched1_eq sha256h_eq sha256h2_eq and_eq orr_eq bic_eq eor_eq add4s_eq add2d_eq
+  ext_8h_eq ext_4s_eq ext_2d_eq rev32_16b_eq rev32_8h_eq rev64_16b_eq shl4s_eq shl2d_eq ushr4s_eq sri2d_eq dup8b_eq dup4s_eq dup2d_eq vdup_n_u64_eq vcreate_u64_eq ins_h_eq ins_s_eq umov_d_eq vcombine_u8_eq vcombine_u64_eq vget_low_u8_eq reinterpretq_u16_u32_eq reinterpretq_u16_u64_eq reinterpretq_u32_u16_eq reinterpretq_u32_u8_eq reinterpretq_u64_u8_eq reinterpretq_u8_u32_eq reinterpretq_u8_u64_eq)
 out=$( { echo "import ArmSailProofs"; for t in "${theorems[@]}"; do echo "#print axioms ArmSailProofs.$t"; done; } |
   lake env lean --stdin 2>&1)
 echo "$out"

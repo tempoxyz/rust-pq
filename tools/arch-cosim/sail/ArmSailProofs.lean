@@ -6,3 +6,4 @@ import ArmSailProofs.Lanes32
 import ArmSailProofs.Sha256
 import ArmSailProofs.Sha256Hash
 import ArmSailProofs.Neon
+import ArmSailProofs.Moves

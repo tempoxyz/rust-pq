@@ -61,9 +61,9 @@ axioms, checked in CI):
 
 ## Proofs Against the Official Arm Sail Model (`sail/`)
 
-`sail/` proves 18 of the 46 `Raw.AArch64` intrinsics (SHA-256, SHA-512, SHA-3 and the
-NEON logical/add instructions) equal to the Lean translation of the official Arm Sail
-Armv9.4-A model. Run `./scripts/check-arm-sail.sh`; see `sail/README.md` for the
+`sail/` proves all 46 `Raw.AArch64` intrinsics (SHA-256, SHA-512, SHA-3, the NEON
+logical/add, shift, permute and lane-move instructions, and the register views) equal to the
+Lean translation of the official Arm Sail Armv9.4-A model. Run `./scripts/check-arm-sail.sh`; see `sail/README.md` for the
 per-instruction status and trust base.
 
 ## Formal ISA Model Grounding Boundary

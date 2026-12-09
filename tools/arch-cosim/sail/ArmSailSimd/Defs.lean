@@ -60,6 +60,8 @@ abbrev SCTLRType := (BitVec 64)
 
 abbrev ESRType := (BitVec 64)
 
+abbrev FPCRType := (BitVec 64)
+
 abbrev BRBSRCType := (BitVec 64)
 
 abbrev BRBTGTType := (BitVec 64)
@@ -109,6 +111,10 @@ structure ProcState where
   M : (BitVec 5)
   deriving BEq, Inhabited, Repr
 
+inductive InstrSet where | InstrSet_A64 | InstrSet_A32 | InstrSet_T32
+  deriving BEq, Inhabited, Repr
+  open InstrSet
+
 inductive ExceptionalOccurrenceTargetState where | AArch32_NonDebugState | AArch64_NonDebugState | DebugState
   deriving BEq, Inhabited, Repr
   open ExceptionalOccurrenceTargetState
@@ -129,6 +135,18 @@ inductive Unpredictable where | Unpredictable_VMSR | Unpredictable_WBOVERLAPLD |
 inductive Constraint where | Constraint_NONE | Constraint_UNKNOWN | Constraint_UNDEF | Constraint_UNDEFEL0 | Constraint_NOP | Constraint_TRUE | Constraint_FALSE | Constraint_DISABLED | Constraint_UNCOND | Constraint_COND | Constraint_ADDITIONAL_DECODE | Constraint_WBSUPPRESS | Constraint_FAULT | Constraint_LIMITED_ATOMICITY | Constraint_NVNV1_00 | Constraint_NVNV1_01 | Constraint_NVNV1_11 | Constraint_EL1TIMESTAMP | Constraint_EL2TIMESTAMP | Constraint_OSH | Constraint_ISH | Constraint_NSH | Constraint_NC | Constraint_WT | Constraint_WB | Constraint_FORCE | Constraint_FORCENOSLCHECK | Constraint_MAPTOALLOCATED | Constraint_PMSCR_PCT_VIRT
   deriving BEq, Inhabited, Repr
   open Constraint
+
+inductive FPExc where | FPExc_InvalidOp | FPExc_DivideByZero | FPExc_Overflow | FPExc_Underflow | FPExc_Inexact | FPExc_InputDenorm
+  deriving BEq, Inhabited, Repr
+  open FPExc
+
+inductive FPRounding where | FPRounding_TIEEVEN | FPRounding_POSINF | FPRounding_NEGINF | FPRounding_ZERO | FPRounding_TIEAWAY | FPRounding_ODD
+  deriving BEq, Inhabited, Repr
+  open FPRounding
+
+inductive FPType where | FPType_Zero | FPType_Denormal | FPType_Nonzero | FPType_Infinity | FPType_QNaN | FPType_SNaN
+  deriving BEq, Inhabited, Repr
+  open FPType
 
 inductive BranchType where | BranchType_DIRCALL | BranchType_INDCALL | BranchType_ERET | BranchType_DBGEXIT | BranchType_RET | BranchType_DIR | BranchType_INDIR | BranchType_EXCEPTION | BranchType_TMFAIL | BranchType_RESET | BranchType_UNKNOWN
   deriving BEq, Inhabited, Repr
@@ -197,6 +215,10 @@ inductive OpType where | OpType_Load | OpType_Store | OpType_LoadAtomic | OpType
   deriving BEq, Inhabited, Repr
   open OpType
 
+inductive FPConvOp where | FPConvOp_CVT_FtoI | FPConvOp_CVT_ItoF | FPConvOp_MOV_FtoI | FPConvOp_MOV_ItoF | FPConvOp_CVT_FtoI_JS
+  deriving BEq, Inhabited, Repr
+  open FPConvOp
+
 inductive LogicalOp where | LogicalOp_AND | LogicalOp_EOR | LogicalOp_ORR
   deriving BEq, Inhabited, Repr
   open LogicalOp
@@ -218,6 +240,8 @@ abbrev HCR_EL2_Type := (BitVec 64)
 abbrev SCR_EL3_Type := (BitVec 64)
 
 abbrev SCR_Type := (BitVec 32)
+
+abbrev FPSCR_Type := (BitVec 32)
 
 abbrev CTR_EL0_Type := (BitVec 64)
 
@@ -363,11 +387,15 @@ abbrev GCSCR_EL3_Type := (BitVec 64)
 
 abbrev HCR_Type := (BitVec 32)
 
+abbrev HSCTLR_Type := (BitVec 32)
+
 abbrev SCTLR_EL2_Type := (BitVec 64)
 
 abbrev SCTLR_EL1_Type := (BitVec 64)
 
 abbrev SCTLR_EL3_Type := (BitVec 64)
+
+abbrev SCTLR_Type := (BitVec 32)
 
 abbrev ESR_EL1_Type := (BitVec 64)
 
@@ -427,8 +455,36 @@ abbrev VBAR_EL2_Type := (BitVec 64)
 
 abbrev VBAR_EL3_Type := (BitVec 64)
 
+abbrev VBAR_Type := (BitVec 32)
+
+abbrev HDFAR_Type := (BitVec 32)
+
+abbrev HIFAR_Type := (BitVec 32)
+
+abbrev HPFAR_Type := (BitVec 32)
+
+abbrev HSR_Type := (BitVec 32)
+
+abbrev ELR_hyp_Type := (BitVec 32)
+
+abbrev HVBAR_Type := (BitVec 32)
+
+abbrev FPEXC32_EL2_Type := (BitVec 64)
+
+abbrev FPEXC_Type := (BitVec 32)
+
 inductive Register : Type where
+  | _FPEXC
+  | FPEXC32_EL2
+  | _HVBAR
+  | _ELR_hyp
+  | _HSR
+  | _HPFAR
+  | _HIFAR
+  | _HDFAR
   | __GIC_Pending
+  | VBAR_S
+  | _VBAR_NS
   | VBAR_EL3
   | VBAR_EL2
   | VBAR_EL1
@@ -458,8 +514,11 @@ inductive Register : Type where
   | ESR_EL3
   | ESR_EL2
   | ESR_EL1
+  | SCTLR_S
+  | _SCTLR_NS
   | SCTLR_EL3
   | SCTLR_EL1
+  | _HSCTLR
   | SCTLR_EL2
   | _HCR
   | GCSCR_EL3
@@ -543,6 +602,7 @@ inductive Register : Type where
   | __has_sve_extended_bf16
   | __block_bbm_implemented
   | CTR_EL0
+  | _FPSCR
   | __sme_only
   | __setg_mops_option_a_supported
   | __set_mops_option_a_supported
@@ -562,6 +622,8 @@ inductive Register : Type where
   | SCR
   | SCR_EL3
   | HCR_EL2
+  | LR_mon
+  | SP_mon
   | __highest_el_aarch32
   | __BranchTaken
   | Branchtypetaken
@@ -683,7 +745,17 @@ inductive Register : Type where
 open Register
 
 abbrev RegisterType : Register → Type
+  | ._FPEXC => (BitVec 32)
+  | .FPEXC32_EL2 => (BitVec 64)
+  | ._HVBAR => (BitVec 32)
+  | ._ELR_hyp => (BitVec 32)
+  | ._HSR => (BitVec 32)
+  | ._HPFAR => (BitVec 32)
+  | ._HIFAR => (BitVec 32)
+  | ._HDFAR => (BitVec 32)
   | .__GIC_Pending => (Option InterruptID)
+  | .VBAR_S => (BitVec 32)
+  | ._VBAR_NS => (BitVec 32)
   | .VBAR_EL3 => (BitVec 64)
   | .VBAR_EL2 => (BitVec 64)
   | .VBAR_EL1 => (BitVec 64)
@@ -713,8 +785,11 @@ abbrev RegisterType : Register → Type
   | .ESR_EL3 => (BitVec 64)
   | .ESR_EL2 => (BitVec 64)
   | .ESR_EL1 => (BitVec 64)
+  | .SCTLR_S => (BitVec 32)
+  | ._SCTLR_NS => (BitVec 32)
   | .SCTLR_EL3 => (BitVec 64)
   | .SCTLR_EL1 => (BitVec 64)
+  | ._HSCTLR => (BitVec 32)
   | .SCTLR_EL2 => (BitVec 64)
   | ._HCR => (BitVec 32)
   | .GCSCR_EL3 => (BitVec 64)
@@ -798,6 +873,7 @@ abbrev RegisterType : Register → Type
   | .__has_sve_extended_bf16 => Int
   | .__block_bbm_implemented => Int
   | .CTR_EL0 => (BitVec 64)
+  | ._FPSCR => (BitVec 32)
   | .__sme_only => Bool
   | .__setg_mops_option_a_supported => Bool
   | .__set_mops_option_a_supported => Bool
@@ -817,6 +893,8 @@ abbrev RegisterType : Register → Type
   | .SCR => (BitVec 32)
   | .SCR_EL3 => (BitVec 64)
   | .HCR_EL2 => (BitVec 64)
+  | .LR_mon => (BitVec 32)
+  | .SP_mon => (BitVec 32)
   | .__highest_el_aarch32 => Bool
   | .__BranchTaken => Bool
   | .Branchtypetaken => BranchType
@@ -959,7 +1037,7 @@ instance : Inhabited (RegisterRef RegisterType (BitVec 2)) where
 instance : Inhabited (RegisterRef RegisterType (BitVec 256)) where
   default := .Reg _FFR
 instance : Inhabited (RegisterRef RegisterType (BitVec 32)) where
-  default := .Reg SCR
+  default := .Reg SP_mon
 instance : Inhabited (RegisterRef RegisterType (BitVec 4)) where
   default := .Reg __currentCond
 instance : Inhabited (RegisterRef RegisterType (BitVec 64)) where

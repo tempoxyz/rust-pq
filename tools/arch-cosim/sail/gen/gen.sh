@@ -13,7 +13,9 @@
 #   1. slice the full model to the execute functions listed in slice.isail (Sail :slice),
 #   2. fixslice.py: drop the corelib prefix, flatten include markers, drop the 5 emulator-only
 #      memory primitives the interactive REPL adds (none is reachable from the sliced functions),
-#   3. translate with the Sail Lean backend using the same flags as sail-arm's own `make lean`.
+#   3. translate with the Sail Lean backend using the same flags as sail-arm's own `make lean`,
+#   4. replace the temporary directory in Sail's pattern-match-failure locations with a fixed
+#      name so the output does not depend on `mktemp`.
 # Writes to out-dir (default: the sail/ directory) and checks gen/SHA256SUMS when it matches.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -35,6 +37,7 @@ mkdir -p "$work/lean"
   -o arm_sail_simd -undefined_gen --lean-noncomputable --lean-line-width 100000 \
   --lean-import-file "$here/ArmExtras.lean" "$work/sliced.sail" > "$work/lean.log" 2>&1 ||
   { tail -50 "$work/lean.log"; exit 1; }
+sed -i "s|$work/sliced.sail|gen/sliced.sail|g" "$work/lean/arm_sail_simd/ArmSailSimd.lean" "$work/lean/arm_sail_simd/ArmSailSimd/"*.lean
 mkdir -p "$out/ArmSailSimd"
 cp "$work/lean/arm_sail_simd/ArmSailSimd.lean" "$out/"
 cp "$work/lean/arm_sail_simd/ArmSailSimd/"*.lean "$out/ArmSailSimd/"

@@ -36,7 +36,12 @@ open PASpace
 open OpType
 open LogicalOp
 open InterruptID
+open InstrSet
 open Feature
+open FPType
+open FPRounding
+open FPExc
+open FPConvOp
 open ExceptionalOccurrenceTargetState
 open Exception
 open CrossTriggerIn
@@ -44,7 +49,7 @@ open Constraint
 open BranchType
 open ArchVersion
 
-/-- Type quantifiers: k_ex141519_ : Bool, k_ex141518_ : Bool -/
+/-- Type quantifiers: k_ex158384_ : Bool, k_ex158383_ : Bool -/
 def neq_bool (x : Bool) (y : Bool) : Bool :=
   (! (x == y))
 
@@ -86,6 +91,10 @@ def integer_subrange (i : Int) (hi : Int) (lo : Int) : (BitVec (hi - lo + 1)) :=
 /-- Type quantifiers: i : Int, n : Int -/
 def integer_access (i : Int) (n : Int) : (BitVec 1) :=
   (BitVec.access (integer_subrange i n n) 0)
+
+/-- Type quantifiers: i : Int, hi : Nat, lo : Nat, 0 ≤ lo ∧ lo ≤ hi -/
+def integer_update_subrange (i : Int) (hi : Nat) (lo : Nat) (x : (BitVec (hi - lo + 1))) : Int :=
+  (set_slice_int ((hi -i lo) +i 1) i lo x)
 
 /-- Type quantifiers: n : Nat, n ≥ 0 -/
 def sail_ones (n : Nat) : (BitVec n) :=
@@ -438,6 +447,10 @@ def Zeros {n : _} : (BitVec n) :=
 def IsZero (x : (BitVec k_n)) : Bool :=
   (x == (BitVec.zero (Sail.BitVec.length x)))
 
+/-- Type quantifiers: k_n : Nat, k_n ≥ 0 -/
+def IsOnes (x : (BitVec k_n)) : Bool :=
+  (x == (sail_ones (Sail.BitVec.length x)))
+
 def Bit (b : (BitVec 1)) : (BitVec 1) :=
   (BitVec.access b 0)
 
@@ -445,7 +458,7 @@ def Bit (b : (BitVec 1)) : (BitVec 1) :=
 def Align_int (x : Int) (y : Int) : Int :=
   ((fdiv_int x y) *i y)
 
-/-- Type quantifiers: k_ex141623_ : Bool -/
+/-- Type quantifiers: k_ex158489_ : Bool -/
 def ThrowSError (iesb_req : Bool) : SailM Unit := do
   sailThrow ((Error_SError iesb_req))
 
@@ -762,6 +775,33 @@ def IsFeatureImplemented (feat : Feature) : SailM Bool := do
 def Mk_SCRType (v : (BitVec 64)) : (BitVec 64) :=
   v
 
+def _get_SCRType_EA (v : (BitVec 64)) : (BitVec 1) :=
+  (Sail.BitVec.extractLsb v 3 3)
+
+def _get_SCR_EL3_Type_EA (v : (BitVec 64)) : (BitVec 1) :=
+  (Sail.BitVec.extractLsb v 3 3)
+
+def _get_SCR_Type_EA (v : (BitVec 32)) : (BitVec 1) :=
+  (Sail.BitVec.extractLsb v 3 3)
+
+def _get_SCRType_FIQ (v : (BitVec 64)) : (BitVec 1) :=
+  (Sail.BitVec.extractLsb v 2 2)
+
+def _get_SCR_EL3_Type_FIQ (v : (BitVec 64)) : (BitVec 1) :=
+  (Sail.BitVec.extractLsb v 2 2)
+
+def _get_SCR_Type_FIQ (v : (BitVec 32)) : (BitVec 1) :=
+  (Sail.BitVec.extractLsb v 2 2)
+
+def _get_SCRType_IRQ (v : (BitVec 64)) : (BitVec 1) :=
+  (Sail.BitVec.extractLsb v 1 1)
+
+def _get_SCR_EL3_Type_IRQ (v : (BitVec 64)) : (BitVec 1) :=
+  (Sail.BitVec.extractLsb v 1 1)
+
+def _get_SCR_Type_IRQ (v : (BitVec 32)) : (BitVec 1) :=
+  (Sail.BitVec.extractLsb v 1 1)
+
 def _get_SCRType_NS (v : (BitVec 64)) : (BitVec 1) :=
   (Sail.BitVec.extractLsb v 0 0)
 
@@ -777,6 +817,12 @@ def Mk_SCTLRType (v : (BitVec 64)) : (BitVec 64) :=
 def _get_SCTLRType_DSSBS (v : (BitVec 64)) : (BitVec 1) :=
   (Sail.BitVec.extractLsb v 44 44)
 
+def _get_HSCTLR_Type_DSSBS (v : (BitVec 32)) : (BitVec 1) :=
+  (Sail.BitVec.extractLsb v 31 31)
+
+def _get_SCTLR_Type_DSSBS (v : (BitVec 32)) : (BitVec 1) :=
+  (Sail.BitVec.extractLsb v 31 31)
+
 def _get_SCTLRType_IESB (v : (BitVec 64)) : (BitVec 1) :=
   (Sail.BitVec.extractLsb v 21 21)
 
@@ -786,11 +832,38 @@ def _get_SCTLRType_NMI (v : (BitVec 64)) : (BitVec 1) :=
 def _get_SCTLRType_SPAN (v : (BitVec 64)) : (BitVec 1) :=
   (Sail.BitVec.extractLsb v 23 23)
 
+def _get_SCTLR_Type_SPAN (v : (BitVec 32)) : (BitVec 1) :=
+  (Sail.BitVec.extractLsb v 23 23)
+
 def _get_SCTLRType_SPINTMASK (v : (BitVec 64)) : (BitVec 1) :=
   (Sail.BitVec.extractLsb v 62 62)
 
 def Mk_ESRType (v : (BitVec 64)) : (BitVec 64) :=
   v
+
+def Mk_FPCRType (v : (BitVec 64)) : (BitVec 64) :=
+  v
+
+def _get_FPCRType_AH (v : (BitVec 64)) : (BitVec 1) :=
+  (Sail.BitVec.extractLsb v 1 1)
+
+def _get_FPCRType_AHP (v : (BitVec 64)) : (BitVec 1) :=
+  (Sail.BitVec.extractLsb v 26 26)
+
+def _get_FPCRType_FIZ (v : (BitVec 64)) : (BitVec 1) :=
+  (Sail.BitVec.extractLsb v 0 0)
+
+def _get_FPCRType_FZ (v : (BitVec 64)) : (BitVec 1) :=
+  (Sail.BitVec.extractLsb v 24 24)
+
+def _get_FPCRType_FZ16 (v : (BitVec 64)) : (BitVec 1) :=
+  (Sail.BitVec.extractLsb v 19 19)
+
+def _get_FPCRType_NEP (v : (BitVec 64)) : (BitVec 1) :=
+  (Sail.BitVec.extractLsb v 2 2)
+
+def _get_FPCRType_UFE (v : (BitVec 64)) : (BitVec 1) :=
+  (Sail.BitVec.extractLsb v 11 11)
 
 def undefined_BRBSRCType (_ : Unit) : SailM (BitVec 64) := do
   (undefined_bitvector 64)
@@ -871,6 +944,8 @@ def PMU_EVENT_LL_LFB_HIT_RD : (BitVec 16) := 0x8247#16
 def undefined_SecurityState (_ : Unit) : SailM SecurityState := do
   (internal_pick [SS_NonSecure, SS_Root, SS_Realm, SS_Secure])
 
+def M32_User : (BitVec 5) := 0b10000#5
+
 def M32_FIQ : (BitVec 5) := 0b10001#5
 
 def M32_IRQ : (BitVec 5) := 0b10010#5
@@ -884,6 +959,8 @@ def M32_Abort : (BitVec 5) := 0b10111#5
 def M32_Hyp : (BitVec 5) := 0b11010#5
 
 def M32_Undef : (BitVec 5) := 0b11011#5
+
+def M32_System : (BitVec 5) := 0b11111#5
 
 def EL3 : (BitVec 2) := 0b11#2
 
@@ -927,6 +1004,9 @@ def undefined_ProcState (_ : Unit) : SailM ProcState := do
           E := ← (do (undefined_bitvector 1))
           M := ← (do (undefined_bitvector 5)) })
 
+def undefined_InstrSet (_ : Unit) : SailM InstrSet := do
+  (internal_pick [InstrSet_A64, InstrSet_A32, InstrSet_T32])
+
 def undefined_PASpace (_ : Unit) : SailM PASpace := do
   (internal_pick [PAS_NonSecure, PAS_Secure, PAS_Root, PAS_Realm])
 
@@ -939,6 +1019,9 @@ def undefined_FullAddress (_ : Unit) : SailM FullAddress := do
 
 def undefined_Constraint (_ : Unit) : SailM Constraint := do
   (internal_pick [Constraint_NONE, Constraint_UNKNOWN, Constraint_UNDEF, Constraint_UNDEFEL0, Constraint_NOP, Constraint_TRUE, Constraint_FALSE, Constraint_DISABLED, Constraint_UNCOND, Constraint_COND, Constraint_ADDITIONAL_DECODE, Constraint_WBSUPPRESS, Constraint_FAULT, Constraint_LIMITED_ATOMICITY, Constraint_NVNV1_00, Constraint_NVNV1_01, Constraint_NVNV1_11, Constraint_EL1TIMESTAMP, Constraint_EL2TIMESTAMP, Constraint_OSH, Constraint_ISH, Constraint_NSH, Constraint_NC, Constraint_WT, Constraint_WB, Constraint_FORCE, Constraint_FORCENOSLCHECK, Constraint_MAPTOALLOCATED, Constraint_PMSCR_PCT_VIRT])
+
+def undefined_FPType (_ : Unit) : SailM FPType := do
+  (internal_pick [FPType_Zero, FPType_Denormal, FPType_Nonzero, FPType_Infinity, FPType_QNaN, FPType_SNaN])
 
 /-- Type quantifiers: n : Nat, 0 ≤ n ∧ n ≤ 30 -/
 def read_gpr (n : Nat) : SailM (BitVec 64) := do
@@ -1205,26 +1288,8 @@ def HaveVirtHostExt (_ : Unit) : SailM Bool := do
 def undefined_SCR_EL3_Type (_ : Unit) : SailM (BitVec 64) := do
   (undefined_bitvector 64)
 
-def _get_SCR_EL3_Type_EA (v : (BitVec 64)) : (BitVec 1) :=
-  (Sail.BitVec.extractLsb v 3 3)
-
-def _get_SCR_Type_EA (v : (BitVec 32)) : (BitVec 1) :=
-  (Sail.BitVec.extractLsb v 3 3)
-
 def _get_SCR_EL3_Type_EEL2 (v : (BitVec 64)) : (BitVec 1) :=
   (Sail.BitVec.extractLsb v 18 18)
-
-def _get_SCR_EL3_Type_FIQ (v : (BitVec 64)) : (BitVec 1) :=
-  (Sail.BitVec.extractLsb v 2 2)
-
-def _get_SCR_Type_FIQ (v : (BitVec 32)) : (BitVec 1) :=
-  (Sail.BitVec.extractLsb v 2 2)
-
-def _get_SCR_EL3_Type_IRQ (v : (BitVec 64)) : (BitVec 1) :=
-  (Sail.BitVec.extractLsb v 1 1)
-
-def _get_SCR_Type_IRQ (v : (BitVec 32)) : (BitVec 1) :=
-  (Sail.BitVec.extractLsb v 1 1)
 
 def _get_SCR_EL3_Type_NMEA (v : (BitVec 64)) : (BitVec 1) :=
   (Sail.BitVec.extractLsb v 20 20)
@@ -2640,6 +2705,58 @@ def IsSecureBelowEL3 (_ : Unit) : SailM Bool := do
 
 def ELUsingAArch32 (el : (BitVec 2)) : SailM Bool := do
   (ELStateUsingAArch32 el (← (IsSecureBelowEL3 ())))
+
+def __get_FPCR (value_name : (BitVec 64)) : SailM (BitVec 64) := do
+  let tmp : FPCR_Type := value_name
+  let tmp : FPCR_Type := (Mk_FPCR_Type (tmp &&& (Complement.complement 0xFFFFFFFFF80040F8#64)))
+  let tmp ← (( do
+    if ((! (← (__IMPDEF_boolean "IMPLEMENTED_trapping of Invalid Operation floating-point exceptions"))) : Bool)
+    then (pure (Mk_FPCR_Type (tmp &&& (Complement.complement (Sail.BitVec.zeroExtend 0x100#12 64)))))
+    else (pure tmp) ) : SailM (BitVec 64) )
+  let tmp ← (( do
+    if ((! (← (__IMPDEF_boolean "IMPLEMENTED_trapping of Divide by Zero floating-point exceptions"))) : Bool)
+    then (pure (Mk_FPCR_Type (tmp &&& (Complement.complement (Sail.BitVec.zeroExtend 0x200#12 64)))))
+    else (pure tmp) ) : SailM (BitVec 64) )
+  let tmp ← (( do
+    if ((! (← (__IMPDEF_boolean "IMPLEMENTED_trapping of Overflow floating-point exceptions"))) : Bool)
+    then (pure (Mk_FPCR_Type (tmp &&& (Complement.complement (Sail.BitVec.zeroExtend 0x400#12 64)))))
+    else (pure tmp) ) : SailM (BitVec 64) )
+  let tmp ← (( do
+    if ((! (← (__IMPDEF_boolean "IMPLEMENTED_trapping of Underflow floating-point exceptions"))) : Bool)
+    then (pure (Mk_FPCR_Type (tmp &&& (Complement.complement (Sail.BitVec.zeroExtend 0x800#12 64)))))
+    else (pure tmp) ) : SailM (BitVec 64) )
+  let tmp ← (( do
+    if ((! (← (__IMPDEF_boolean "IMPLEMENTED_trapping of Inexact floating-point exceptions"))) : Bool)
+    then (pure (Mk_FPCR_Type (tmp &&& (Complement.complement (Sail.BitVec.zeroExtend 0x1000#16 64)))))
+    else (pure tmp) ) : SailM (BitVec 64) )
+  let tmp ← (( do
+    if ((! (← (__IMPDEF_boolean "IMPLEMENTED_trapping of Input Denormal floating-point exceptions"))) : Bool)
+    then (pure (Mk_FPCR_Type (tmp &&& (Complement.complement (Sail.BitVec.zeroExtend 0x8000#16 64)))))
+    else (pure tmp) ) : SailM (BitVec 64) )
+  if ((← (__IMPDEF_boolean "IMPLEMENTED_FPSCR.LEN,STRIDE as RAZ")) : Bool)
+  then (pure (Mk_FPCR_Type (tmp &&& (Complement.complement (Sail.BitVec.zeroExtend 0x370000#24 64)))))
+  else (pure tmp)
+
+def FPCR_read (_ : Unit) : SailM (BitVec 64) := do
+  let r ← (( do (__get_FPCR (← readReg FPCR)) ) : SailM (BitVec 64) )
+  (pure (Mk_FPCRType r))
+
+def undefined_FPSCR_Type (_ : Unit) : SailM (BitVec 32) := do
+  (undefined_bitvector 32)
+
+def Mk_FPSCR_Type (v : (BitVec 32)) : (BitVec 32) :=
+  v
+
+def _update_FPSCR_Type_UFC (v : (BitVec 32)) (x : (BitVec 1)) : (BitVec 32) :=
+  (Sail.BitVec.updateSubrange v 3 3 x)
+
+def FPSCR_read__1 (_ : Unit) : SailM (BitVec 32) := do
+  let r ← (( do readReg _FPSCR ) : SailM FPSCR_Type )
+  let r ← do (pure (Sail.BitVec.updateSubrange r 31 27 (BitVec.slice (← readReg FPSR) 27 5)))
+  let r ← do (pure (BitVec.update r 7 (Bit (BitVec.slice (← readReg FPSR) 7 1))))
+  let r ← do (pure (Sail.BitVec.updateSubrange r 4 0 (BitVec.slice (← readReg FPSR) 0 5)))
+  let r ← do (pure (Sail.BitVec.updateSubrange r 26 15 (BitVec.slice (← readReg FPCR) 15 12)))
+  (pure (Sail.BitVec.updateSubrange r 12 8 (BitVec.slice (← readReg FPCR) 8 5)))
 
 def undefined_CTR_EL0_Type (_ : Unit) : SailM (BitVec 64) := do
   (undefined_bitvector 64)
@@ -4285,6 +4402,101 @@ def FilterBranchRecord (br : BranchType) (cond : Bool) : SailM Bool := SailME.ru
 def HaveTME (_ : Unit) : SailM Bool := do
   (IsFeatureImplemented FEAT_TME)
 
+def CurrentInstrSet (_ : Unit) : SailM InstrSet := do
+  let result ← (( do (undefined_InstrSet ()) ) : SailM InstrSet )
+  if ((← (UsingAArch32 ())) : Bool)
+  then
+    (do
+      if (((← readReg PSTATE).T == 0#1) : Bool)
+      then (pure InstrSet_A32)
+      else (pure InstrSet_T32))
+  else (pure InstrSet_A64)
+
+def BadMode (mode : (BitVec 5)) : SailM Bool := do
+  let valid_name ← (( do (undefined_bool ()) ) : SailM Bool )
+  let valid_name : Bool :=
+    let questionMark := mode
+    if ((questionMark == M32_Monitor) : Bool)
+    then (HaveAArch32EL EL3)
+    else
+    (if ((questionMark == M32_Hyp) : Bool)
+    then (HaveAArch32EL EL2)
+    else
+    (if ((questionMark == M32_FIQ) : Bool)
+    then (HaveAArch32EL EL1)
+    else
+    (if ((questionMark == M32_IRQ) : Bool)
+    then (HaveAArch32EL EL1)
+    else
+    (if ((questionMark == M32_Svc) : Bool)
+    then (HaveAArch32EL EL1)
+    else
+    (if ((questionMark == M32_Abort) : Bool)
+    then (HaveAArch32EL EL1)
+    else
+    (if ((questionMark == M32_Undef) : Bool)
+    then (HaveAArch32EL EL1)
+    else
+    (if ((questionMark == M32_System) : Bool)
+    then (HaveAArch32EL EL1)
+    else
+    (if ((questionMark == M32_User) : Bool)
+    then (HaveAArch32EL EL0)
+    else false))))))))
+  let valid_name := valid_name
+  (pure (! valid_name))
+
+/-- Type quantifiers: usr : Int, fiq : Int, irq : Int, svc : Int, abt : Int, und : Int, hyp : Int -/
+def RBankSelect (mode : (BitVec 5)) (usr : Int) (fiq : Int) (irq : Int) (svc : Int) (abt : Int) (und : Int) (hyp : Int) : SailM Int := do
+  let questionMark := mode
+  if ((questionMark == M32_User) : Bool)
+  then (pure usr)
+  else
+  (do
+  if ((questionMark == M32_FIQ) : Bool)
+  then (pure fiq)
+  else
+  (do
+  if ((questionMark == M32_IRQ) : Bool)
+  then (pure irq)
+  else
+  (do
+  if ((questionMark == M32_Svc) : Bool)
+  then (pure svc)
+  else
+  (do
+  if ((questionMark == M32_Abort) : Bool)
+  then (pure abt)
+  else
+  (do
+  if ((questionMark == M32_Hyp) : Bool)
+  then (pure hyp)
+  else
+  (do
+  if ((questionMark == M32_Undef) : Bool)
+  then (pure und)
+  else
+  (do
+  if ((questionMark == M32_System) : Bool)
+  then (pure usr)
+  else
+    (do
+      sail_assert false "Pattern match failure at gen/sliced.sail:6255.18-6264.5"
+      throw Error.Exit))))))))
+
+/-- Type quantifiers: n : Nat, n ≥ 0 ∧ n ≤ 15 -/
+def LookUpRIndex (n : Nat) (mode : (BitVec 5)) : SailM Int := do
+  sail_assert ((n ≥b 0) && (n ≤b 14)) "src/v8_base.sail:6344.27-6344.28"
+  match n with
+  | 8 => (RBankSelect mode 8 24 8 8 8 8 8)
+  | 9 => (RBankSelect mode 9 25 9 9 9 9 9)
+  | 10 => (RBankSelect mode 10 26 10 10 10 10 10)
+  | 11 => (RBankSelect mode 11 27 11 11 11 11 11)
+  | 12 => (RBankSelect mode 12 28 12 12 12 12 12)
+  | 13 => (RBankSelect mode 13 29 17 19 21 23 15)
+  | 14 => (RBankSelect mode 14 30 16 18 20 22 14)
+  | _ => (pure n)
+
 def PC_read (_ : Unit) : SailM (BitVec 64) := do
   readReg _PC
 
@@ -5910,6 +6122,142 @@ def RShr (value_name : Int) (shift : Int) (round : Bool) : SailM Int := do
   then (pure (Int.shiftr (value_name +i (Int.shiftl 1 (shift -i 1))) shift))
   else (pure (Int.shiftr value_name shift))
 
+def EffectiveSCR_EL3_NSE (_ : Unit) : SailM (BitVec 1) := do
+  if ((! (← (HaveRME ()))) : Bool)
+  then (pure 0#1)
+  else (pure (_get_SCR_EL3_Type_NSE (← readReg SCR_EL3)))
+
+def ELFromM32 (mode : (BitVec 5)) : SailM (Bool × (BitVec 2)) := do
+  let el ← (( do (undefined_bitvector 2) ) : SailM (BitVec 2) )
+  let valid_name ← (( do (pure (! (← (BadMode mode)))) ) : SailM Bool )
+  let effective_nse_ns ← (( do (pure ((← (EffectiveSCR_EL3_NSE ())) +++ (← (EffectiveSCR_EL3_NS ())))) ) : SailM (BitVec 2) )
+  let (el, valid_name) ← (( do
+    let questionMark := mode
+    let (el, valid_name) ← (( do
+      if ((questionMark == M32_Monitor) : Bool)
+      then
+        (let el : (BitVec 2) := EL3
+        (pure (el, valid_name)))
+      else
+        (do
+          let (el, valid_name) ← (( do
+            if ((questionMark == M32_Hyp) : Bool)
+            then
+              (let el : (BitVec 2) := EL2
+              (pure (el, valid_name)))
+            else
+              (do
+                let (el, valid_name) ← (( do
+                  if ((questionMark == M32_FIQ) : Bool)
+                  then
+                    (do
+                      let el ← do
+                        if ((←(((pure (HaveEL EL3)) <&&> (do
+                             (pure (! (← (HaveAArch64 ())))))) <&&> (do
+                             (pure ((_get_SCR_Type_NS (← readReg SCR)) == 0#1))))) : Bool)
+                        then (pure EL3)
+                        else (pure EL1)
+                      (pure (el, valid_name)))
+                  else
+                    (do
+                      let (el, valid_name) ← (( do
+                        if ((questionMark == M32_IRQ) : Bool)
+                        then
+                          (do
+                            let el ← do
+                              if ((←(((pure (HaveEL EL3)) <&&> (do
+                                   (pure (! (← (HaveAArch64 ())))))) <&&> (do
+                                   (pure ((_get_SCR_Type_NS (← readReg SCR)) == 0#1))))) : Bool)
+                              then (pure EL3)
+                              else (pure EL1)
+                            (pure (el, valid_name)))
+                        else
+                          (do
+                            let (el, valid_name) ← (( do
+                              if ((questionMark == M32_Svc) : Bool)
+                              then
+                                (do
+                                  let el ← do
+                                    if ((←(((pure (HaveEL EL3)) <&&> (do
+                                         (pure (! (← (HaveAArch64 ())))))) <&&> (do
+                                         (pure ((_get_SCR_Type_NS (← readReg SCR)) == 0#1))))) : Bool)
+                                    then (pure EL3)
+                                    else (pure EL1)
+                                  (pure (el, valid_name)))
+                              else
+                                (do
+                                  let (el, valid_name) ← (( do
+                                    if ((questionMark == M32_Abort) : Bool)
+                                    then
+                                      (do
+                                        let el ← do
+                                          if ((←(((pure (HaveEL EL3)) <&&> (do
+                                               (pure (! (← (HaveAArch64 ())))))) <&&> (do
+                                               (pure ((_get_SCR_Type_NS (← readReg SCR)) == 0#1))))) : Bool)
+                                          then (pure EL3)
+                                          else (pure EL1)
+                                        (pure (el, valid_name)))
+                                    else
+                                      (do
+                                        let (el, valid_name) ← (( do
+                                          if ((questionMark == M32_Undef) : Bool)
+                                          then
+                                            (do
+                                              let el ← do
+                                                if ((←(((pure (HaveEL EL3)) <&&> (do
+                                                     (pure (! (← (HaveAArch64 ())))))) <&&> (do
+                                                     (pure ((_get_SCR_Type_NS (← readReg SCR)) == 0#1))))) : Bool)
+                                                then (pure EL3)
+                                                else (pure EL1)
+                                              (pure (el, valid_name)))
+                                          else
+                                            (do
+                                              let (el, valid_name) ← (( do
+                                                if ((questionMark == M32_System) : Bool)
+                                                then
+                                                  (do
+                                                    let el ← do
+                                                      if ((←(((pure (HaveEL EL3)) <&&> (do
+                                                           (pure (! (← (HaveAArch64 ())))))) <&&> (do
+                                                           (pure ((_get_SCR_Type_NS (← readReg SCR)) == 0#1))))) : Bool)
+                                                      then (pure EL3)
+                                                      else (pure EL1)
+                                                    (pure (el, valid_name)))
+                                                else
+                                                  (let (el, valid_name) : ((BitVec 2) × Bool) :=
+                                                    if ((questionMark == M32_User) : Bool)
+                                                    then
+                                                      (let el : (BitVec 2) := EL0
+                                                      (el, valid_name))
+                                                    else
+                                                      (let valid_name : Bool := false
+                                                      (el, valid_name))
+                                                  (pure (el, valid_name))) ) : SailM ((BitVec 2) × Bool) )
+                                              (pure (el, valid_name))) ) : SailM ((BitVec 2) × Bool) )
+                                        (pure (el, valid_name))) ) : SailM ((BitVec 2) × Bool) )
+                                  (pure (el, valid_name))) ) : SailM ((BitVec 2) × Bool) )
+                            (pure (el, valid_name))) ) : SailM ((BitVec 2) × Bool) )
+                      (pure (el, valid_name))) ) : SailM ((BitVec 2) × Bool) )
+                (pure (el, valid_name))) ) : SailM ((BitVec 2) × Bool) )
+          (pure (el, valid_name))) ) : SailM ((BitVec 2) × Bool) )
+    (pure (el, valid_name)) ) : SailM ((BitVec 2) × Bool) )
+  let valid_name ← (( do
+    if ((←((pure ((valid_name && (el == EL2)) && (HaveEL EL3))) <&&> (do
+         (pure ((_get_SCRType_NS (← (SCR_GEN_read ()))) == 0#1))))) : Bool)
+    then (pure false)
+    else
+    (do
+    if (((←((pure valid_name) <&&> (do
+           (HaveRME ())))) && (effective_nse_ns == 0b10#2)) : Bool)
+    then (pure false)
+    else (pure valid_name)) ) : SailM Bool )
+  let el ← (( do
+    if ((! valid_name) : Bool)
+    then (do (__UNKNOWN_bits 2))
+    else (pure el) ) : SailM (BitVec 2) )
+  let el := el
+  (pure (valid_name, el))
+
 def undefined_GCSCR_EL1_Type (_ : Unit) : SailM (BitVec 64) := do
   (undefined_bitvector 64)
 
@@ -5949,6 +6297,23 @@ def GetCurrentEXLOCKEN (_ : Unit) : SailM Bool := do
   then (pure ((_get_GCSCR_EL3_Type_EXLOCKEN (← readReg GCSCR_EL3)) == 1#1))
   else (do (undefined_bool ())))))
 
+def AArch32_WriteMode (mode : (BitVec 5)) : SailM Unit := do
+  let el ← (( do (undefined_bitvector 2) ) : SailM (BitVec 2) )
+  let valid_name ← (( do (undefined_bool ()) ) : SailM Bool )
+  let (el, valid_name) ← (( do
+    let (tup__0, tup__1) ← do (ELFromM32 mode)
+    let valid_name : Bool := tup__0
+    let el : (BitVec 2) := tup__1
+    (pure (el, valid_name)) ) : SailM ((BitVec 2) × Bool) )
+  sail_assert valid_name "src/v8_base.sail:8277.21-8277.22"
+  writeReg PSTATE { (← readReg PSTATE) with M := mode }
+  writeReg PSTATE { (← readReg PSTATE) with EL := el }
+  writeReg PSTATE { (← readReg PSTATE) with nRW := 1#1 }
+  writeReg PSTATE { (← readReg PSTATE) with SP := 
+    if (((mode == M32_User) || (mode == M32_System)) : Bool)
+    then 0#1
+    else 1#1 }
+
 def undefined_HCR_Type (_ : Unit) : SailM (BitVec 32) := do
   (undefined_bitvector 32)
 
@@ -5956,14 +6321,58 @@ def HCR_read (_ : Unit) : SailM (BitVec 32) := do
   let r ← (( do readReg _HCR ) : SailM HCR_Type )
   (pure (Sail.BitVec.updateSubrange r 31 0 (BitVec.slice (← readReg HCR_EL2) 0 32)))
 
+def undefined_HSCTLR_Type (_ : Unit) : SailM (BitVec 32) := do
+  (undefined_bitvector 32)
+
+def _get_HSCTLR_Type_EE (v : (BitVec 32)) : (BitVec 1) :=
+  (Sail.BitVec.extractLsb v 25 25)
+
+def _get_SCTLR_Type_EE (v : (BitVec 32)) : (BitVec 1) :=
+  (Sail.BitVec.extractLsb v 25 25)
+
+def _get_HSCTLR_Type_TE (v : (BitVec 32)) : (BitVec 1) :=
+  (Sail.BitVec.extractLsb v 30 30)
+
+def _get_SCTLR_Type_TE (v : (BitVec 32)) : (BitVec 1) :=
+  (Sail.BitVec.extractLsb v 30 30)
+
 def undefined_SCTLR_EL2_Type (_ : Unit) : SailM (BitVec 64) := do
   (undefined_bitvector 64)
+
+def HSCTLR_read (_ : Unit) : SailM (BitVec 32) := do
+  let r ← (( do readReg _HSCTLR ) : SailM HSCTLR_Type )
+  (pure (Sail.BitVec.updateSubrange r 31 0 (BitVec.slice (← readReg SCTLR_EL2) 0 32)))
 
 def undefined_SCTLR_EL1_Type (_ : Unit) : SailM (BitVec 64) := do
   (undefined_bitvector 64)
 
 def undefined_SCTLR_EL3_Type (_ : Unit) : SailM (BitVec 64) := do
   (undefined_bitvector 64)
+
+def undefined_SCTLR_Type (_ : Unit) : SailM (BitVec 32) := do
+  (undefined_bitvector 32)
+
+def _get_SCTLR_Type_V (v : (BitVec 32)) : (BitVec 1) :=
+  (Sail.BitVec.extractLsb v 13 13)
+
+def SCTLR_NS_read (_ : Unit) : SailM (BitVec 32) := do
+  let r ← (( do readReg _SCTLR_NS ) : SailM SCTLR_Type )
+  (pure (Sail.BitVec.updateSubrange r 31 0 (BitVec.slice (← readReg SCTLR_EL1) 0 32)))
+
+def SCTLR_read__2 (_ : Unit) : SailM (BitVec 32) := do
+  let r ← (( do (undefined_SCTLR_Type ()) ) : SailM SCTLR_Type )
+  if ((←((ELUsingAArch32 EL3) <&&> (do
+       (pure (BEq.beq (← (CurrentSecurityState ())) SS_Secure))))) : Bool)
+  then
+    (do
+      let r ← do readReg SCTLR_S
+      let r : SCTLR_Type := (BitVec.update r 11 (Bit 1#1))
+      (pure (BitVec.update r 22 (Bit 1#1))))
+  else
+    (do
+      let r ← do (SCTLR_NS_read ())
+      let r : SCTLR_Type := (BitVec.update r 11 (Bit 1#1))
+      (pure (BitVec.update r 22 (Bit 1#1))))
 
 def SCTLR_read (regime : (BitVec 2)) : SailM (BitVec 64) := do
   let r ← (( do (undefined_bitvector 64) ) : SailM (BitVec 64) )
@@ -6971,6 +7380,17 @@ def InsertIESBBeforeException (el : (BitVec 2)) : SailM Bool := do
   ((HaveIESB ()) <&&> (do
     (__IMPDEF_boolean "Has Implicit Error Synchronization Barrier before Exception")))
 
+def VBAR_NS_read (_ : Unit) : SailM (BitVec 32) := do
+  let r ← (( do readReg _VBAR_NS ) : SailM VBAR_Type )
+  (pure (Sail.BitVec.updateSubrange r 31 0 (BitVec.slice (← readReg VBAR_EL1) 0 32)))
+
+def VBAR_read__2 (_ : Unit) : SailM (BitVec 32) := do
+  let r ← (( do (undefined_bitvector 32) ) : SailM VBAR_Type )
+  if ((←((ELUsingAArch32 EL3) <&&> (do
+       (pure (BEq.beq (← (CurrentSecurityState ())) SS_Secure))))) : Bool)
+  then (do readReg VBAR_S)
+  else (do (VBAR_NS_read ()))
+
 def VBAR_read (regime : (BitVec 2)) : SailM (BitVec 64) := do
   let r ← (( do (undefined_bitvector 64) ) : SailM (BitVec 64) )
   let questionMark := regime
@@ -7490,6 +7910,10 @@ def EL3SDDUndef (_ : Unit) : SailM Bool := do
   ((Halted ()) <&&> (do
     (pure ((_get_EDSCR_Type_SDD (← (EDSCR_read ()))) == 1#1))))
 
+def InStreamingMode (_ : Unit) : SailM Bool := do
+  ((HaveSME ()) <&&> (do
+    (pure ((← readReg PSTATE).SM == 1#1))))
+
 /-- Type quantifiers: k_N : Nat, shift : Int, k_N ≥ 0 -/
 def ROL (x : (BitVec k_N)) (shift : Int) : SailM (BitVec k_N) := do
   sail_assert ((shift ≥b 0) && (shift ≤b (Sail.BitVec.length x))) "src/v8_base.sail:12606.35-12606.36"
@@ -7537,6 +7961,589 @@ def SHA256hash (x_in : (BitVec 128)) (y_in : (BitVec 128)) (w : (BitVec 128)) (p
   then (pure x)
   else (pure y)
 
+/-- Type quantifiers: N : Nat, i : Int, 0 ≤ (N - 1) -/
+def SignedSatQ (i : Int) (N : Nat) : SailM ((BitVec N) × Bool) := do
+  let result ← (( do (undefined_int ()) ) : SailM Int )
+  let saturated ← (( do (undefined_bool ()) ) : SailM Bool )
+  let (result, saturated) : (Int × Bool) :=
+    if ((i >b ((2 ^i (N -i 1)) -i 1)) : Bool)
+    then
+      (let result : Int := ((2 ^i (N -i 1)) -i 1)
+      let saturated : Bool := true
+      (result, saturated))
+    else
+      (let (result, saturated) : (Int × Bool) :=
+        if ((i <b (Neg.neg (2 ^i (N -i 1)))) : Bool)
+        then
+          (let result : Int := (Neg.neg (2 ^i (N -i 1)))
+          let saturated : Bool := true
+          (result, saturated))
+        else
+          (let result : Int := i
+          let saturated : Bool := false
+          (result, saturated))
+      (result, saturated))
+  let result := result
+  (pure ((integer_subrange result (N -i 1) 0), saturated))
+
+/-- Type quantifiers: N : Nat, i : Int, 0 ≤ (N - 1) -/
+def UnsignedSatQ (i : Int) (N : Nat) : SailM ((BitVec N) × Bool) := do
+  let result ← (( do (undefined_int ()) ) : SailM Int )
+  let saturated ← (( do (undefined_bool ()) ) : SailM Bool )
+  let (result, saturated) : (Int × Bool) :=
+    if ((i >b ((2 ^i N) -i 1)) : Bool)
+    then
+      (let result : Int := ((2 ^i N) -i 1)
+      let saturated : Bool := true
+      (result, saturated))
+    else
+      (let (result, saturated) : (Int × Bool) :=
+        if ((i <b 0) : Bool)
+        then
+          (let result : Int := 0
+          let saturated : Bool := true
+          (result, saturated))
+        else
+          (let result : Int := i
+          let saturated : Bool := false
+          (result, saturated))
+      (result, saturated))
+  let result := result
+  (pure ((integer_subrange result (N -i 1) 0), saturated))
+
+/-- Type quantifiers: N : Nat, i : Int, k_is_unsigned : Bool, N ≥ 0 -/
+def SatQ (i : Int) (N : Nat) (is_unsigned : Bool) : SailM ((BitVec N) × Bool) := do
+  let result ← (( do (undefined_bitvector N) ) : SailM (BitVec N) )
+  let sat ← (( do (undefined_bool ()) ) : SailM Bool )
+  let (result, sat) ← (( do
+    let (tup__0, tup__1) ← do
+      if (is_unsigned : Bool)
+      then
+        (do
+          sail_assert (0 ≤b (N -i 1)) "src/v8_base.sail:13218.38-13218.39"
+          (UnsignedSatQ i N))
+      else
+        (do
+          sail_assert (0 ≤b (N -i 1)) "src/v8_base.sail:13221.38-13221.39"
+          (SignedSatQ i N))
+    let result : (BitVec N) := tup__0
+    let sat : Bool := tup__1
+    (pure (result, sat)) ) : SailM ((BitVec N) × Bool) )
+  (pure (result, sat))
+
+def AArch32_ExceptionClass (exceptype : Exception) : SailM (Int × (BitVec 1)) := do
+  let il_is_valid : Bool := true
+  let ec ← (( do (undefined_int ()) ) : SailM Int )
+  let (ec, il_is_valid) ← (( do
+    match exceptype with
+    | .Exception_Uncategorized =>
+      (let ec : Int := (BitVec.toNat 0x00#8)
+      let il_is_valid : Bool := false
+      (pure (ec, il_is_valid)))
+    | .Exception_WFxTrap =>
+      (let ec : Int := (BitVec.toNat 0x01#8)
+      (pure (ec, il_is_valid)))
+    | .Exception_CP15RTTrap =>
+      (let ec : Int := (BitVec.toNat 0x03#8)
+      (pure (ec, il_is_valid)))
+    | .Exception_CP15RRTTrap =>
+      (let ec : Int := (BitVec.toNat 0x04#8)
+      (pure (ec, il_is_valid)))
+    | .Exception_CP14RTTrap =>
+      (let ec : Int := (BitVec.toNat 0x05#8)
+      (pure (ec, il_is_valid)))
+    | .Exception_CP14DTTrap =>
+      (let ec : Int := (BitVec.toNat 0x06#8)
+      (pure (ec, il_is_valid)))
+    | .Exception_AdvSIMDFPAccessTrap =>
+      (let ec : Int := (BitVec.toNat 0x07#8)
+      (pure (ec, il_is_valid)))
+    | .Exception_FPIDTrap =>
+      (let ec : Int := (BitVec.toNat 0x08#8)
+      (pure (ec, il_is_valid)))
+    | .Exception_PACTrap =>
+      (let ec : Int := (BitVec.toNat 0x09#8)
+      (pure (ec, il_is_valid)))
+    | .Exception_TSTARTAccessTrap =>
+      (let ec : Int := (BitVec.toNat 0x1B#8)
+      (pure (ec, il_is_valid)))
+    | .Exception_GPC =>
+      (let ec : Int := (BitVec.toNat 0x1E#8)
+      (pure (ec, il_is_valid)))
+    | .Exception_CP14RRTTrap =>
+      (let ec : Int := (BitVec.toNat 0x0C#8)
+      (pure (ec, il_is_valid)))
+    | .Exception_BranchTarget =>
+      (let ec : Int := (BitVec.toNat 0x0D#8)
+      (pure (ec, il_is_valid)))
+    | .Exception_IllegalState =>
+      (let ec : Int := (BitVec.toNat 0x0E#8)
+      let il_is_valid : Bool := false
+      (pure (ec, il_is_valid)))
+    | .Exception_SupervisorCall =>
+      (let ec : Int := (BitVec.toNat 0x11#8)
+      (pure (ec, il_is_valid)))
+    | .Exception_HypervisorCall =>
+      (let ec : Int := (BitVec.toNat 0x12#8)
+      (pure (ec, il_is_valid)))
+    | .Exception_MonitorCall =>
+      (let ec : Int := (BitVec.toNat 0x13#8)
+      (pure (ec, il_is_valid)))
+    | .Exception_InstructionAbort =>
+      (let ec : Int := (BitVec.toNat 0x20#8)
+      let il_is_valid : Bool := false
+      (pure (ec, il_is_valid)))
+    | .Exception_PCAlignment =>
+      (let ec : Int := (BitVec.toNat 0x22#8)
+      let il_is_valid : Bool := false
+      (pure (ec, il_is_valid)))
+    | .Exception_DataAbort =>
+      (let ec : Int := (BitVec.toNat 0x24#8)
+      (pure (ec, il_is_valid)))
+    | .Exception_NV2DataAbort =>
+      (let ec : Int := (BitVec.toNat 0x25#8)
+      (pure (ec, il_is_valid)))
+    | .Exception_FPTrappedException =>
+      (let ec : Int := (BitVec.toNat 0x28#8)
+      (pure (ec, il_is_valid)))
+    | _ =>
+      (do
+        (Unreachable ())
+        (pure (ec, il_is_valid))) ) : SailM (Int × Bool) )
+  let ec ← (( do
+    if ((←((pure ((ec == (BitVec.toNat 0x20#8)) || ((ec == (BitVec.toNat 0x24#8)) : Bool))) <&&> (do
+         (pure ((← readReg PSTATE).EL == EL2))))) : Bool)
+    then (pure (ec +i 1))
+    else (pure ec) ) : SailM Int )
+  let ec := ec
+  let il ← (( do (undefined_bitvector 1) ) : SailM (BitVec 1) )
+  let il ← (( do
+    if (il_is_valid : Bool)
+    then
+      (do
+        if (((← (ThisInstrLength ())) == 32) : Bool)
+        then (pure 1#1)
+        else (pure 0#1))
+    else (pure 1#1) ) : SailM (BitVec 1) )
+  (pure (ec, il))
+
+def HDFAR_write (value_name : (BitVec 32)) : SailM Unit := do
+  let r : HDFAR_Type := value_name
+  writeReg FAR_EL2 (Sail.BitVec.updateSubrange (← readReg FAR_EL2) 31 0 (BitVec.slice r 0 32))
+  writeReg _HDFAR r
+
+def HIFAR_write (value_name : (BitVec 32)) : SailM Unit := do
+  let r : HIFAR_Type := value_name
+  writeReg FAR_EL2 (Sail.BitVec.updateSubrange (← readReg FAR_EL2) 63 32 (BitVec.slice r 0 32))
+  writeReg _HIFAR r
+
+def undefined_HPFAR_Type (_ : Unit) : SailM (BitVec 32) := do
+  (undefined_bitvector 32)
+
+def Mk_HPFAR_Type (v : (BitVec 32)) : (BitVec 32) :=
+  v
+
+def HPFAR_read (_ : Unit) : SailM (BitVec 32) := do
+  let r ← (( do readReg _HPFAR ) : SailM HPFAR_Type )
+  (pure (Sail.BitVec.updateSubrange r 31 0 (BitVec.slice (← readReg HPFAR_EL2) 0 32)))
+
+def HPFAR_write (value_name : (BitVec 32)) : SailM Unit := do
+  let r : HPFAR_Type := value_name
+  writeReg HPFAR_EL2 (Sail.BitVec.updateSubrange (← readReg HPFAR_EL2) 31 0 (BitVec.slice r 0 32))
+  writeReg _HPFAR r
+
+def undefined_HSR_Type (_ : Unit) : SailM (BitVec 32) := do
+  (undefined_bitvector 32)
+
+def Mk_HSR_Type (v : (BitVec 32)) : (BitVec 32) :=
+  v
+
+def HSR_write (value_name : (BitVec 32)) : SailM Unit := do
+  let r : HSR_Type := value_name
+  writeReg ESR_EL2 (Sail.BitVec.updateSubrange (← readReg ESR_EL2) 31 0 (BitVec.slice r 0 32))
+  writeReg _HSR r
+
+def AArch32_ReportHypEntry (except : ExceptionRecord) : SailM Unit := do
+  let ec ← (( do (undefined_int ()) ) : SailM Int )
+  let il ← (( do (undefined_bitvector 1) ) : SailM (BitVec 1) )
+  let exceptype : Exception := except.exceptype
+  let (ec, il) ← (( do
+    let (tup__0, tup__1) ← do (AArch32_ExceptionClass exceptype)
+    let ec : Int := tup__0
+    let il : (BitVec 1) := tup__1
+    (pure (ec, il)) ) : SailM (Int × (BitVec 1)) )
+  let ec := ec
+  let iss : (BitVec 25) := except.syndrome
+  let iss2 : (BitVec 24) := except.syndrome2
+  let il : (BitVec 1) :=
+    if ((((ec == (BitVec.toNat 0x24#8)) || ((ec == (BitVec.toNat 0x25#8)) : Bool)) && ((BitVec.join1 [(BitVec.access iss 24)]) == 0#1)) : Bool)
+    then 1#1
+    else il
+  let il := il
+  (HSR_write (Mk_HSR_Type (((integer_subrange ec 5 0) +++ il) +++ iss)))
+  let _ ← (( do
+    if (((BEq.beq exceptype Exception_InstructionAbort) || (BEq.beq exceptype Exception_PCAlignment)) : Bool)
+    then
+      (do
+        (HIFAR_write (Sail.BitVec.extractLsb except.vaddress 31 0))
+        (HDFAR_write (← (__UNKNOWN_bits 32))))
+    else
+    (do
+    if ((BEq.beq exceptype Exception_DataAbort) : Bool)
+    then
+      (do
+        (HIFAR_write (← (__UNKNOWN_bits 32)))
+        (HDFAR_write (Sail.BitVec.extractLsb except.vaddress 31 0)))
+    else (pure ())) ) : SailM Unit )
+  if (except.ipavalid : Bool)
+  then (HPFAR_write (Mk_HPFAR_Type (Sail.BitVec.updateSubrange (← (HPFAR_read ())) 31 4 (Sail.BitVec.extractLsb except.ipaddress 39 12))))
+  else (HPFAR_write (Mk_HPFAR_Type (Sail.BitVec.updateSubrange (← (HPFAR_read ())) 31 4 (← (__UNKNOWN_bits 28)))))
+
+def ELR_hyp_write (value_name : (BitVec 32)) : SailM Unit := do
+  let r : ELR_hyp_Type := value_name
+  writeReg ELR_EL2 (Sail.BitVec.updateSubrange (← readReg ELR_EL2) 31 0 (BitVec.slice r 0 32))
+  writeReg _ELR_hyp r
+
+def AArch32_EnterHypModeInDebugState (except : ExceptionRecord) : SailM Unit := do
+  let _ : Unit := (SynchronizeContext ())
+  sail_assert (←(((pure (HaveEL EL2)) <&&> (do
+    (pure (BEq.beq (← (CurrentSecurityState ())) SS_NonSecure)))) <&&> (do
+    (ELUsingAArch32 EL2)))) "src/v8_base.sail:13905.87-13905.88"
+  (AArch32_ReportHypEntry except)
+  (AArch32_WriteMode M32_Hyp)
+  (SPSR_set (N := 32) (← (__UNKNOWN_bits 32)))
+  (ELR_hyp_write (← (__UNKNOWN_bits 32)))
+  writeReg PSTATE { (← readReg PSTATE) with T := 1#1 }
+  let split_vec ← do (__UNKNOWN_bits 4)
+  writeReg PSTATE { (← readReg PSTATE) with SS := (Sail.BitVec.extractLsb split_vec 3 3) }
+  writeReg PSTATE { (← readReg PSTATE) with A := (Sail.BitVec.extractLsb split_vec 2 2) }
+  writeReg PSTATE { (← readReg PSTATE) with I := (Sail.BitVec.extractLsb split_vec 1 1) }
+  writeReg PSTATE { (← readReg PSTATE) with F := (Sail.BitVec.extractLsb split_vec 0 0) }
+  (DLR_write (← (__UNKNOWN_bits 32)))
+  (DSPSR_write (Mk_DSPSR_Type (← (__UNKNOWN_bits 32))))
+  writeReg PSTATE { (← readReg PSTATE) with E := ← (do (pure (_get_HSCTLR_Type_EE (← (HSCTLR_read ()))))) }
+  writeReg PSTATE { (← readReg PSTATE) with IL := 0#1 }
+  writeReg PSTATE { (← readReg PSTATE) with IT := 0b00000000#8 }
+  let _ ← (( do
+    if ((← (HaveSSBSExt ())) : Bool)
+    then writeReg PSTATE { (← readReg PSTATE) with SSBS := ← (do (__UNKNOWN_bit ())) }
+    else (pure ()) ) : SailM Unit )
+  (EDSCR_write (_update_EDSCR_Type_ERR (← (EDSCR_read ())) 1#1))
+  (UpdateEDSCRFields ())
+  (EndOfInstruction ())
+
+def HVBAR_read (_ : Unit) : SailM (BitVec 32) := do
+  let r ← (( do readReg _HVBAR ) : SailM HVBAR_Type )
+  (pure (Sail.BitVec.updateSubrange r 31 0 (BitVec.slice (← readReg VBAR_EL2) 0 32)))
+
+/-- Type quantifiers: vect_offset : Int -/
+def AArch32_EnterHypMode (except : ExceptionRecord) (preferred_exception_return : (BitVec 32)) (vect_offset : Int) : SailM Unit := do
+  let _ : Unit := (SynchronizeContext ())
+  sail_assert (←(((pure (HaveEL EL2)) <&&> (do
+    (pure (BEq.beq (← (CurrentSecurityState ())) SS_NonSecure)))) <&&> (do
+    (ELUsingAArch32 EL2)))) "src/v8_base.sail:13942.87-13942.88"
+  if ((← (Halted ())) : Bool)
+  then (do (AArch32_EnterHypModeInDebugState except))
+  else
+    (do
+      let spsr ← (( do (GetPSRFromPSTATE AArch32_NonDebugState 32) ) : SailM (BitVec 32) )
+      let _ ← (( do
+        if ((! ((BEq.beq except.exceptype Exception_IRQ) || (BEq.beq except.exceptype Exception_FIQ))) : Bool)
+        then (AArch32_ReportHypEntry except)
+        else (pure ()) ) : SailM Unit )
+      (AArch32_WriteMode M32_Hyp)
+      (SPSR_set (N := 32) spsr)
+      (ELR_hyp_write preferred_exception_return)
+      writeReg PSTATE { (← readReg PSTATE) with T := ← (do (pure (_get_HSCTLR_Type_TE (← (HSCTLR_read ()))))) }
+      writeReg PSTATE { (← readReg PSTATE) with SS := 0#1 }
+      let _ ← (( do
+        if ((←((pure (! (HaveEL EL3))) <||> (do
+             (pure ((_get_SCRType_EA (← (SCR_GEN_read ()))) == 0#1))))) : Bool)
+        then writeReg PSTATE { (← readReg PSTATE) with A := 1#1 }
+        else (pure ()) ) : SailM Unit )
+      let _ ← (( do
+        if ((←((pure (! (HaveEL EL3))) <||> (do
+             (pure ((_get_SCRType_IRQ (← (SCR_GEN_read ()))) == 0#1))))) : Bool)
+        then writeReg PSTATE { (← readReg PSTATE) with I := 1#1 }
+        else (pure ()) ) : SailM Unit )
+      let _ ← (( do
+        if ((←((pure (! (HaveEL EL3))) <||> (do
+             (pure ((_get_SCRType_FIQ (← (SCR_GEN_read ()))) == 0#1))))) : Bool)
+        then writeReg PSTATE { (← readReg PSTATE) with F := 1#1 }
+        else (pure ()) ) : SailM Unit )
+      writeReg PSTATE { (← readReg PSTATE) with E := ← (do (pure (_get_HSCTLR_Type_EE (← (HSCTLR_read ()))))) }
+      writeReg PSTATE { (← readReg PSTATE) with IL := 0#1 }
+      writeReg PSTATE { (← readReg PSTATE) with IT := 0b00000000#8 }
+      let _ ← (( do
+        if ((← (HaveSSBSExt ())) : Bool)
+        then writeReg PSTATE { (← readReg PSTATE) with SSBS := ← (do (pure (_get_HSCTLR_Type_DSSBS (← (HSCTLR_read ()))))) }
+        else (pure ()) ) : SailM Unit )
+      let branch_conditional : Bool := false
+      (BranchTo ((Sail.BitVec.extractLsb (← (HVBAR_read ())) 31 5) +++ (integer_subrange vect_offset 4 0)) BranchType_EXCEPTION branch_conditional)
+      (CheckExceptionCatch true)
+      (EndOfInstruction ()))
+
+/-- Type quantifiers: n : Int -/
+def Rmode_set (n : Int) (mode : (BitVec 5)) (value_name : (BitVec 32)) : SailM Unit := do
+  sail_assert ((n ≥b 0) && (n ≤b 14)) "src/v8_base.sail:13980.27-13980.28"
+  let _ ← (( do
+    if ((bne (← (CurrentSecurityState ())) SS_Secure) : Bool)
+    then sail_assert (mode != M32_Monitor) "src/v8_base.sail:13982.34-13982.35"
+    else (pure ()) ) : SailM Unit )
+  sail_assert (! (← (BadMode mode))) "src/v8_base.sail:13984.34-13984.35"
+  if ((mode == M32_Monitor) : Bool)
+  then
+    (do
+      if ((n == 13) : Bool)
+      then writeReg SP_mon value_name
+      else
+      (do
+      if ((n == 14) : Bool)
+      then writeReg LR_mon value_name
+      else (set_R_bits n 31 0 value_name)))
+  else
+  (do
+  if ((←((HaveAArch64 ()) <&&> (do
+       (ConstrainUnpredictableBool Unpredictable_ZEROUPPER)))) : Bool)
+  then (set_R (← (LookUpRIndex n mode)) (Sail.BitVec.zeroExtend value_name 64))
+  else (set_R_bits (← (LookUpRIndex n mode)) 31 0 value_name))
+
+/-- Type quantifiers: n : Int -/
+def R_set (n : Int) (value_name : (BitVec 32)) : SailM Unit := do
+  (Rmode_set n (← readReg PSTATE).M value_name)
+
+def AArch32_EnterModeInDebugState (target_mode : (BitVec 5)) : SailM Unit := do
+  let _ : Unit := (SynchronizeContext ())
+  sail_assert (←((ELUsingAArch32 EL1) <&&> (do
+    (pure ((← readReg PSTATE).EL != EL2))))) "src/v8_base.sail:14014.49-14014.50"
+  let _ ← (( do
+    if (((← readReg PSTATE).M == M32_Monitor) : Bool)
+    then writeReg SCR (Sail.BitVec.updateSubrange (← readReg SCR) 0 0 0#1)
+    else (pure ()) ) : SailM Unit )
+  (AArch32_WriteMode target_mode)
+  (SPSR_set (N := 32) (← (__UNKNOWN_bits 32)))
+  (R_set 14 (← (__UNKNOWN_bits 32)))
+  writeReg PSTATE { (← readReg PSTATE) with T := 1#1 }
+  let split_vec ← do (__UNKNOWN_bits 4)
+  writeReg PSTATE { (← readReg PSTATE) with SS := (Sail.BitVec.extractLsb split_vec 3 3) }
+  writeReg PSTATE { (← readReg PSTATE) with A := (Sail.BitVec.extractLsb split_vec 2 2) }
+  writeReg PSTATE { (← readReg PSTATE) with I := (Sail.BitVec.extractLsb split_vec 1 1) }
+  writeReg PSTATE { (← readReg PSTATE) with F := (Sail.BitVec.extractLsb split_vec 0 0) }
+  (DLR_write (← (__UNKNOWN_bits 32)))
+  (DSPSR_write (Mk_DSPSR_Type (← (__UNKNOWN_bits 32))))
+  writeReg PSTATE { (← readReg PSTATE) with E := ← (do (pure (_get_SCTLR_Type_EE (← (SCTLR_read__2 ()))))) }
+  writeReg PSTATE { (← readReg PSTATE) with IL := 0#1 }
+  writeReg PSTATE { (← readReg PSTATE) with IT := 0b00000000#8 }
+  let _ ← (( do
+    if ((←((HavePANExt ()) <&&> (do
+         (pure ((_get_SCTLR_Type_SPAN (← (SCTLR_read__2 ()))) == 0#1))))) : Bool)
+    then writeReg PSTATE { (← readReg PSTATE) with PAN := 1#1 }
+    else (pure ()) ) : SailM Unit )
+  let _ ← (( do
+    if ((← (HaveSSBSExt ())) : Bool)
+    then writeReg PSTATE { (← readReg PSTATE) with SSBS := ← (do (__UNKNOWN_bit ())) }
+    else (pure ()) ) : SailM Unit )
+  (EDSCR_write (_update_EDSCR_Type_ERR (← (EDSCR_read ())) 1#1))
+  (UpdateEDSCRFields ())
+  (EndOfInstruction ())
+
+def ExcVectorBase (_ : Unit) : SailM (BitVec 32) := do
+  if (((_get_SCTLR_Type_V (← (SCTLR_read__2 ()))) == 1#1) : Bool)
+  then (pure ((Ones (n := 16)) +++ (Zeros (n := 16))))
+  else (pure ((Sail.BitVec.extractLsb (← (VBAR_read__2 ())) 31 5) +++ (Zeros (n := 5))))
+
+/-- Type quantifiers: lr_offset : Int, vect_offset : Int -/
+def AArch32_EnterMode (target_mode : (BitVec 5)) (preferred_exception_return : (BitVec 32)) (lr_offset : Int) (vect_offset : Int) : SailM Unit := do
+  let _ : Unit := (SynchronizeContext ())
+  sail_assert (←((ELUsingAArch32 EL1) <&&> (do
+    (pure ((← readReg PSTATE).EL != EL2))))) "src/v8_base.sail:14054.49-14054.50"
+  if ((← (Halted ())) : Bool)
+  then (do (AArch32_EnterModeInDebugState target_mode))
+  else
+    (do
+      let spsr ← (( do (GetPSRFromPSTATE AArch32_NonDebugState 32) ) : SailM (BitVec 32) )
+      let _ ← (( do
+        if (((← readReg PSTATE).M == M32_Monitor) : Bool)
+        then writeReg SCR (Sail.BitVec.updateSubrange (← readReg SCR) 0 0 0#1)
+        else (pure ()) ) : SailM Unit )
+      (AArch32_WriteMode target_mode)
+      (SPSR_set (N := 32) spsr)
+      (R_set 14 (BitVec.addInt preferred_exception_return lr_offset))
+      writeReg PSTATE { (← readReg PSTATE) with T := ← (do (pure (_get_SCTLR_Type_TE (← (SCTLR_read__2 ()))))) }
+      writeReg PSTATE { (← readReg PSTATE) with SS := 0#1 }
+      let _ ← (( do
+        if ((target_mode == M32_FIQ) : Bool)
+        then
+          (do
+            writeReg PSTATE { (← readReg PSTATE) with A := (Sail.BitVec.extractLsb 0b111#3 2 2) }
+            writeReg PSTATE { (← readReg PSTATE) with I := (Sail.BitVec.extractLsb 0b111#3 1 1) }
+            writeReg PSTATE { (← readReg PSTATE) with F := (Sail.BitVec.extractLsb 0b111#3 0 0) })
+        else
+        (do
+        if (((target_mode == M32_Abort) || (target_mode == M32_IRQ)) : Bool)
+        then
+          (do
+            writeReg PSTATE { (← readReg PSTATE) with A := (Sail.BitVec.extractLsb 0b11#2 1 1) }
+            writeReg PSTATE { (← readReg PSTATE) with I := (Sail.BitVec.extractLsb 0b11#2 0 0) })
+        else writeReg PSTATE { (← readReg PSTATE) with I := 1#1 }) ) : SailM Unit )
+      writeReg PSTATE { (← readReg PSTATE) with E := ← (do (pure (_get_SCTLR_Type_EE (← (SCTLR_read__2 ()))))) }
+      writeReg PSTATE { (← readReg PSTATE) with IL := 0#1 }
+      writeReg PSTATE { (← readReg PSTATE) with IT := 0b00000000#8 }
+      let _ ← (( do
+        if ((←((HavePANExt ()) <&&> (do
+             (pure ((_get_SCTLR_Type_SPAN (← (SCTLR_read__2 ()))) == 0#1))))) : Bool)
+        then writeReg PSTATE { (← readReg PSTATE) with PAN := 1#1 }
+        else (pure ()) ) : SailM Unit )
+      let _ ← (( do
+        if ((← (HaveSSBSExt ())) : Bool)
+        then writeReg PSTATE { (← readReg PSTATE) with SSBS := ← (do (pure (_get_SCTLR_Type_DSSBS (← (SCTLR_read__2 ()))))) }
+        else (pure ()) ) : SailM Unit )
+      let branch_conditional : Bool := false
+      (BranchTo ((Sail.BitVec.extractLsb (← (ExcVectorBase ())) 31 5) +++ (integer_subrange vect_offset 4 0)) BranchType_EXCEPTION branch_conditional)
+      (CheckExceptionCatch true)
+      (EndOfInstruction ()))
+
+/-- Type quantifiers: N : Nat, List.elem N [16, 32, 64] -/
+def FPInfinity (sign : (BitVec 1)) (N : Nat) : SailM (BitVec N) := do
+  sail_assert ((N == 16) || ((N == 32) || (N == 64))) "src/v8_base.sail:15378.38-15378.39"
+  let E :=
+    if ((N == 16) : Bool)
+    then 5
+    else
+    (if ((N == 32) : Bool)
+    then 8
+    else 11)
+  let F := (N -i (E +i 1))
+  let exp : (BitVec E) := (Ones (n := E))
+  let frac : (BitVec F) := (Zeros (n := F))
+  (pure ((sign +++ exp) +++ frac))
+
+/-- Type quantifiers: N : Nat, List.elem N [16, 32, 64] -/
+def FPMaxNormal (sign : (BitVec 1)) (N : Nat) : SailM (BitVec N) := do
+  sail_assert ((N == 16) || ((N == 32) || (N == 64))) "src/v8_base.sail:15389.38-15389.39"
+  let E :=
+    if ((N == 16) : Bool)
+    then 5
+    else
+    (if ((N == 32) : Bool)
+    then 8
+    else 11)
+  let F := (N -i (E +i 1))
+  let exp : (BitVec E) := ((Ones (n := (E -i 1))) +++ 0#1)
+  let frac : (BitVec F) := (Ones (n := F))
+  (pure ((sign +++ exp) +++ frac))
+
+def AArch32_GeneralExceptionsToAArch64 (_ : Unit) : SailM Bool := do
+  (((pure ((← readReg PSTATE).EL == EL0)) <&&> (do
+    (pure (! (← (ELUsingAArch32 EL1)))))) <||> (do
+    (((EL2Enabled ()) <&&> (do
+      (pure (! (← (ELUsingAArch32 EL2)))))) <&&> (do
+      (pure ((_get_HCR_EL2_Type_TGE (← readReg HCR_EL2)) == 1#1))))))
+
+def AArch32_TakeUndefInstrException__1 (except : ExceptionRecord) : SailM Unit := do
+  let route_to_hyp ← (( do (((pure ((← readReg PSTATE).EL == EL0)) <&&> (do (EL2Enabled ()))) <&&> (do (pure ((_get_HCR_Type_TGE (← (HCR_read ()))) == 1#1)))) ) : SailM Bool )
+  let preferred_exception_return ← (( do (ThisInstrAddr 32) ) : SailM (BitVec 32) )
+  let vect_offset := (BitVec.toNat 0x04#8)
+  let lr_offset ← do
+    if ((BEq.beq (← (CurrentInstrSet ())) InstrSet_A32) : Bool)
+    then (pure 4)
+    else (pure 2)
+  if (((← readReg PSTATE).EL == EL2) : Bool)
+  then (AArch32_EnterHypMode except preferred_exception_return vect_offset)
+  else
+  (do
+  if (route_to_hyp : Bool)
+  then (AArch32_EnterHypMode except preferred_exception_return (BitVec.toNat 0x14#8))
+  else (AArch32_EnterMode M32_Undef preferred_exception_return lr_offset vect_offset))
+
+def AArch32_TakeUndefInstrException (_ : Unit) : SailM Unit := do
+  let except ← (( do (ExceptionSyndrome Exception_Uncategorized) ) : SailM ExceptionRecord )
+  (AArch32_TakeUndefInstrException__1 except)
+
+/-- Type quantifiers: k_is_ase : Bool -/
+def AArch64_FPTrappedException (is_ase : Bool) (accumulated_exceptions : (BitVec 8)) : SailM Unit := do
+  let except ← (( do (ExceptionSyndrome Exception_FPTrappedException) ) : SailM ExceptionRecord )
+  let except ← (( do
+    if (is_ase : Bool)
+    then
+      (do
+        if ((← (__IMPDEF_boolean "vector instructions set TFV to 1")) : Bool)
+        then (pure { except with syndrome := (BitVec.update except.syndrome 23 (Bit 1#1)) })
+        else (pure { except with syndrome := (BitVec.update except.syndrome 23 (Bit 0#1)) }))
+    else (pure { except with syndrome := (BitVec.update except.syndrome 23 (Bit 1#1)) }) ) : SailM ExceptionRecord )
+  let except ← do (pure { except with syndrome := ← (do (pure (Sail.BitVec.updateSubrange except.syndrome 10 8 (← (__UNKNOWN_bits 3))))) })
+  let except ← (( do
+    if (((BitVec.join1 [(BitVec.access except.syndrome 23)]) == 1#1) : Bool)
+    then
+      (let split_vec := ((BitVec.join1 [(BitVec.access accumulated_exceptions 7)]) +++ (Sail.BitVec.extractLsb accumulated_exceptions 4 0))
+      let except : ExceptionRecord := { except with syndrome := (Sail.BitVec.updateSubrange except.syndrome 7 7 (Sail.BitVec.extractLsb split_vec 5 5)) }
+      (pure { except with syndrome := (Sail.BitVec.updateSubrange except.syndrome 4 0 (Sail.BitVec.extractLsb split_vec 4 0)) }))
+    else
+      (do
+        let split_vec ← do (__UNKNOWN_bits 6)
+        let except : ExceptionRecord := { except with syndrome := (Sail.BitVec.updateSubrange except.syndrome 7 7 (Sail.BitVec.extractLsb split_vec 5 5)) }
+        (pure { except with syndrome := (Sail.BitVec.updateSubrange except.syndrome 4 0 (Sail.BitVec.extractLsb split_vec 4 0)) })) ) : SailM ExceptionRecord )
+  let route_to_el2 ← (( do ((EL2Enabled ()) <&&> (do (pure ((_get_HCR_EL2_Type_TGE (← readReg HCR_EL2)) == 1#1)))) ) : SailM Bool )
+  let preferred_exception_return ← (( do (ThisInstrAddr 64) ) : SailM (BitVec 64) )
+  let vect_offset := (BitVec.toNat 0x0#4)
+  if (((BitVec.toNat (← readReg PSTATE).EL) >b (BitVec.toNat EL1)) : Bool)
+  then (AArch64_TakeException (← readReg PSTATE).EL except preferred_exception_return vect_offset)
+  else
+  (do
+  if (route_to_el2 : Bool)
+  then (AArch64_TakeException EL2 except preferred_exception_return vect_offset)
+  else (AArch64_TakeException EL1 except preferred_exception_return vect_offset))
+
+def undefined_FPEXC32_EL2_Type (_ : Unit) : SailM (BitVec 64) := do
+  (undefined_bitvector 64)
+
+def undefined_FPEXC_Type (_ : Unit) : SailM (BitVec 32) := do
+  (undefined_bitvector 32)
+
+def Mk_FPEXC_Type (v : (BitVec 32)) : (BitVec 32) :=
+  v
+
+def _update_FPEXC_Type_DEX (v : (BitVec 32)) (x : (BitVec 1)) : (BitVec 32) :=
+  (Sail.BitVec.updateSubrange v 29 29 x)
+
+def _update_FPEXC_Type_TFV (v : (BitVec 32)) (x : (BitVec 1)) : (BitVec 32) :=
+  (Sail.BitVec.updateSubrange v 26 26 x)
+
+def FPEXC_read (_ : Unit) : SailM (BitVec 32) := do
+  let r ← (( do readReg _FPEXC ) : SailM FPEXC_Type )
+  (pure (Sail.BitVec.updateSubrange r 31 0 (BitVec.slice (← readReg FPEXC32_EL2) 0 32)))
+
+def FPEXC_write (value_name : (BitVec 32)) : SailM Unit := do
+  let r : FPEXC_Type := value_name
+  writeReg FPEXC32_EL2 (Sail.BitVec.updateSubrange (← readReg FPEXC32_EL2) 31 0 (BitVec.slice r 0 32))
+  writeReg _FPEXC r
+
+def AArch32_FPTrappedException (accumulated_exceptions : (BitVec 8)) : SailM Unit := do
+  let element ← (( do (undefined_int ()) ) : SailM Int )
+  let is_ase ← (( do (undefined_bool ()) ) : SailM Bool )
+  let _ ← (( do
+    if ((← (AArch32_GeneralExceptionsToAArch64 ())) : Bool)
+    then
+      (do
+        let is_ase : Bool := false
+        let element : Int := 0
+        (AArch64_FPTrappedException is_ase accumulated_exceptions))
+    else (pure ()) ) : SailM Unit )
+  (FPEXC_write (_update_FPEXC_Type_DEX (← (FPEXC_read ())) 1#1))
+  (FPEXC_write (_update_FPEXC_Type_TFV (← (FPEXC_read ())) 1#1))
+  (FPEXC_write (Mk_FPEXC_Type (Sail.BitVec.updateSubrange (← (FPEXC_read ())) 7 7 (BitVec.slice ((BitVec.join1 [(BitVec.access accumulated_exceptions 7)]) +++ (Sail.BitVec.extractLsb accumulated_exceptions 4 0)) 5 1))))
+  (FPEXC_write (Mk_FPEXC_Type (Sail.BitVec.updateSubrange (← (FPEXC_read ())) 4 0 (BitVec.slice ((BitVec.join1 [(BitVec.access accumulated_exceptions 7)]) +++ (Sail.BitVec.extractLsb accumulated_exceptions 4 0)) 0 5))))
+  (FPEXC_write (Mk_FPEXC_Type (Sail.BitVec.updateSubrange (← (FPEXC_read ())) 10 8 0b111#3)))
+  (AArch32_TakeUndefInstrException ())
+
+def FPSCR_write (value_name : (BitVec 32)) : SailM Unit := do
+  let r : FPSCR_Type := value_name
+  writeReg FPSR (Sail.BitVec.updateSubrange (← readReg FPSR) 31 27 (BitVec.slice r 27 5))
+  writeReg FPSR (BitVec.update (← readReg FPSR) 7 (Bit (BitVec.slice r 7 1)))
+  writeReg FPSR (Sail.BitVec.updateSubrange (← readReg FPSR) 4 0 (BitVec.slice r 0 5))
+  writeReg FPCR (Sail.BitVec.updateSubrange (← readReg FPCR) 26 15 (BitVec.slice r 15 12))
+  writeReg FPCR (Sail.BitVec.updateSubrange (← readReg FPCR) 12 8 (BitVec.slice r 8 5))
+
 def HaveSMEFullA64 (_ : Unit) : SailM Bool := do
   (IsFeatureImplemented FEAT_SME_FA64)
 
@@ -7576,6 +8583,740 @@ def IsFullA64Enabled (_ : Unit) : SailM Bool := SailME.run do
         else (pure ()) ) : SailME Bool Unit )
       (pure true))
 
+def GetAccumulatedFPExceptions (_ : Unit) : SailM (BitVec 8) := do
+  (__UNKNOWN_bits 8)
+
+def IsASEInstruction (_ : Unit) : SailM Bool := do
+  (__UNKNOWN_boolean ())
+
+def SetAccumulatedFPExceptions (accumulated_exceptions : (BitVec 8)) : Unit :=
+  ()
+
+def FPProcessException (except : FPExc) (fpcr : (BitVec 64)) : SailM Unit := do
+  let is_ase ← (( do (undefined_bool ()) ) : SailM Bool )
+  let cumul : Nat := 0
+  let cumul : Int :=
+    match except with
+    | .FPExc_InvalidOp => 0
+    | .FPExc_DivideByZero => 1
+    | .FPExc_Overflow => 2
+    | .FPExc_Underflow => 3
+    | .FPExc_Inexact => 4
+    | .FPExc_InputDenorm => 7
+  let cumul := cumul
+  let enable := (cumul +i 8)
+  if ((←((pure ((BitVec.join1 [(BitVec.access fpcr enable)]) == 1#1)) <&&> (do
+       (((pure (! (← (HaveSME ())))) <||> (do
+         (pure ((← readReg PSTATE).SM == 0#1)))) <||> (do
+         (IsFullA64Enabled ())))))) : Bool)
+  then
+    (do
+      let accumulated_exceptions ← (( do (GetAccumulatedFPExceptions ()) ) : SailM (BitVec 8) )
+      let accumulated_exceptions : (BitVec 8) := (BitVec.update accumulated_exceptions cumul (Bit 1#1))
+      if ((← (__IMPDEF_boolean "Support trapping of floating-point exceptions")) : Bool)
+      then
+        (do
+          if ((← (UsingAArch32 ())) : Bool)
+          then (AArch32_FPTrappedException accumulated_exceptions)
+          else
+            (do
+              let is_ase ← (( do (IsASEInstruction ()) ) : SailM Bool )
+              (AArch64_FPTrappedException is_ase accumulated_exceptions)))
+      else (pure (SetAccumulatedFPExceptions accumulated_exceptions)))
+  else
+  (do
+  if ((← (UsingAArch32 ())) : Bool)
+  then (FPSCR_write (Mk_FPSCR_Type (Sail.BitVec.updateSubrange (← (FPSCR_read__1 ())) cumul cumul 1#1)))
+  else writeReg FPSR (BitVec.update (← readReg FPSR) cumul (Bit 1#1)))
+
+/-- Type quantifiers: N : Nat, List.elem N [16, 32, 64] -/
+def FPZero (sign : (BitVec 1)) (N : Nat) : SailM (BitVec N) := do
+  sail_assert ((N == 16) || ((N == 32) || (N == 64))) "src/v8_base.sail:15627.38-15627.39"
+  let E :=
+    if ((N == 16) : Bool)
+    then 5
+    else
+    (if ((N == 32) : Bool)
+    then 8
+    else 11)
+  let F := (N -i (E +i 1))
+  let exp : (BitVec E) := (Zeros (n := E))
+  let frac : (BitVec F) := (Zeros (n := F))
+  (pure ((sign +++ exp) +++ frac))
+
+def HaveAltFP (_ : Unit) : SailM Bool := do
+  (IsFeatureImplemented FEAT_AFP)
+
+/-- Type quantifiers: N : Nat, k_fpexc : Bool, k_isbfloat16 : Bool, List.elem N [16, 32, 64] -/
+def FPRoundBase__1 (op : real) (fpcr : (BitVec 64)) (rounding : FPRounding) (isbfloat16 : Bool) (fpexc : Bool) (N : Nat) : SailM (BitVec N) := SailME.run do
+  sail_assert ((N == 16) || ((N == 32) || (N == 64))) "src/v8_base.sail:15647.38-15647.39"
+  sail_assert (bne op (div_real (to_real 0) (to_real 1))) "src/v8_base.sail:15648.20-15648.21"
+  sail_assert (bne rounding FPRounding_TIEAWAY) "src/v8_base.sail:15649.41-15649.42"
+  let result ← (( do (undefined_bitvector N) ) : SailME (BitVec N) (BitVec N) )
+  let minimum_exp ← (( do (undefined_int ()) ) : SailME (BitVec N) Int )
+  let F : Nat := 7
+  let E : Nat := 5
+  let (E, F, minimum_exp) : (Int × Int × Int) :=
+    if ((N == 16) : Bool)
+    then
+      (let minimum_exp : Int := (Neg.neg 14)
+      let E : Nat := 5
+      let F : Nat := 10
+      (E, F, minimum_exp))
+    else
+      (let (E, F, minimum_exp) : (Int × Int × Int) :=
+        if (((N == 32) && isbfloat16) : Bool)
+        then
+          (let minimum_exp : Int := (Neg.neg 126)
+          let E : Nat := 8
+          let F : Nat := 7
+          (E, F, minimum_exp))
+        else
+          (let (E, F, minimum_exp) : (Int × Int × Int) :=
+            if ((N == 32) : Bool)
+            then
+              (let minimum_exp : Int := (Neg.neg 126)
+              let E : Nat := 8
+              let F : Nat := 23
+              (E, F, minimum_exp))
+            else
+              (let minimum_exp : Int := (Neg.neg 1022)
+              let E : Nat := 11
+              let F : Nat := 52
+              (E, F, minimum_exp))
+          (E, F, minimum_exp))
+      (E, F, minimum_exp))
+  let minimum_exp := minimum_exp
+  let F := F
+  let E := E
+  let sign ← (( do (undefined_bitvector 1) ) : SailME (BitVec N) (BitVec 1) )
+  let mantissa ← (( do (undefined_real ()) ) : SailME (BitVec N) real )
+  let (mantissa, sign) : (real × (BitVec 1)) :=
+    if ((lt_real op (div_real (to_real 0) (to_real 1))) : Bool)
+    then
+      (let sign : (BitVec 1) := 1#1
+      let mantissa : real := (neg_real op)
+      (mantissa, sign))
+    else
+      (let sign : (BitVec 1) := 0#1
+      let mantissa : real := op
+      (mantissa, sign))
+  let exponent : Int := 0
+  let (exponent, mantissa) ← (( do
+    let mut loop_vars := (exponent, mantissa)
+    while (λ (exponent, mantissa) => (lt_real mantissa (div_real (to_real 1) (to_real 1)))) loop_vars do
+      let (exponent, mantissa) := loop_vars
+      loop_vars :=
+        (let mantissa : real := (mult_real mantissa (div_real (to_real 2) (to_real 1)))
+        let exponent : Int := (exponent -i 1)
+        (exponent, mantissa) : (Int × real))
+    (pure loop_vars) ) : SailME (BitVec N) (Int × real) )
+  let (exponent, mantissa) ← (( do
+    let mut loop_vars_1 := (exponent, mantissa)
+    while (λ (exponent, mantissa) => (gteq_real mantissa (div_real (to_real 2) (to_real 1)))) loop_vars_1 do
+      let (exponent, mantissa) := loop_vars_1
+      loop_vars_1 :=
+        (let mantissa : real := (div_real mantissa (div_real (to_real 2) (to_real 1)))
+        let exponent : Int := (exponent +i 1)
+        (exponent, mantissa) : (Int × real))
+    (pure loop_vars_1) ) : SailME (BitVec N) (Int × real) )
+  let exponent := exponent
+  let altfp ← (( do (pure ((←((HaveAltFP ()) <&&> (do (pure (! (← (UsingAArch32 ()))))))) && ((_get_FPCRType_AH fpcr) == 1#1))) ) : SailME (BitVec N) Bool )
+  if ((((! altfp) && ((((_get_FPCRType_FZ fpcr) == 1#1) && (N != 16)) || (((_get_FPCRType_FZ16 fpcr) == 1#1) && (N == 16)))) && (exponent <b minimum_exp)) : Bool)
+  then
+    (do
+      let _ ← (( do
+        if ((← (UsingAArch32 ())) : Bool)
+        then (FPSCR_write (_update_FPSCR_Type_UFC (← (FPSCR_read__1 ())) 1#1))
+        else
+          (do
+            if (fpexc : Bool)
+            then writeReg FPSR (Sail.BitVec.updateSubrange (← readReg FPSR) 3 3 1#1)
+            else (pure ())) ) : SailME (BitVec N) Unit )
+      (FPZero sign N))
+  else
+    (do
+      let biased_exp_unconstrained : Int := ((exponent -i minimum_exp) +i 1)
+      let int_mant_unconstrained : Int := (round_down (mult_real mantissa (real_power (div_real (to_real 2) (to_real 1)) F)))
+      let error_unconstrained : real := (sub_real (mult_real mantissa (real_power (div_real (to_real 2) (to_real 1)) F)) (to_real int_mant_unconstrained))
+      let biased_exp : Int := (Max.max ((exponent -i minimum_exp) +i 1) 0)
+      let mantissa : real :=
+        if ((biased_exp == 0) : Bool)
+        then (div_real mantissa (real_power (div_real (to_real 2) (to_real 1)) (minimum_exp -i exponent)))
+        else mantissa
+      let mantissa := mantissa
+      let int_mant : Int := (round_down (mult_real mantissa (real_power (div_real (to_real 2) (to_real 1)) F)))
+      let error : real := (sub_real (mult_real mantissa (real_power (div_real (to_real 2) (to_real 1)) F)) (to_real int_mant))
+      let trapped_UF ← (( do ((pure ((_get_FPCRType_UFE fpcr) == 1#1)) <&&> (do ((pure (! (← (InStreamingMode ())))) <||> (do (IsFullA64Enabled ()))))) ) : SailME (BitVec N) Bool )
+      let _ ← (( do
+        if ((((! altfp) && (biased_exp == 0)) && ((bne error (div_real (to_real 0) (to_real 1))) || trapped_UF)) : Bool)
+        then
+          (do
+            if (fpexc : Bool)
+            then (FPProcessException FPExc_Underflow fpcr)
+            else (pure ()))
+        else (pure ()) ) : SailME (BitVec N) Unit )
+      let round_up_unconstrained ← (( do (undefined_bool ()) ) : SailME (BitVec N) Bool )
+      let round_up ← (( do (undefined_bool ()) ) : SailME (BitVec N) Bool )
+      let overflow_to_inf ← (( do (undefined_bool ()) ) : SailME (BitVec N) Bool )
+      let (overflow_to_inf, round_up) ← (( do
+        if (altfp : Bool)
+        then
+          (do
+            let (overflow_to_inf, round_up, round_up_unconstrained) : (Bool × Bool × Bool) :=
+              match rounding with
+              | .FPRounding_TIEEVEN =>
+                (let round_up_unconstrained : Bool := ((gt_real error_unconstrained (div_real (to_real 1) (to_real 2))) || ((eq_real error_unconstrained (div_real (to_real 1) (to_real 2))) && ((BitVec.join1 [(integer_access int_mant_unconstrained 0)]) == 1#1)))
+                let round_up : Bool := ((gt_real error (div_real (to_real 1) (to_real 2))) || ((eq_real error (div_real (to_real 1) (to_real 2))) && ((BitVec.join1 [(integer_access int_mant 0)]) == 1#1)))
+                let overflow_to_inf : Bool := true
+                (overflow_to_inf, round_up, round_up_unconstrained))
+              | .FPRounding_POSINF =>
+                (let round_up_unconstrained : Bool := ((bne error_unconstrained (div_real (to_real 0) (to_real 1))) && (sign == 0#1))
+                let round_up : Bool := ((bne error (div_real (to_real 0) (to_real 1))) && (sign == 0#1))
+                let overflow_to_inf : Bool := (sign == 0#1)
+                (overflow_to_inf, round_up, round_up_unconstrained))
+              | .FPRounding_NEGINF =>
+                (let round_up_unconstrained : Bool := ((bne error_unconstrained (div_real (to_real 0) (to_real 1))) && (sign == 1#1))
+                let round_up : Bool := ((bne error (div_real (to_real 0) (to_real 1))) && (sign == 1#1))
+                let overflow_to_inf : Bool := (sign == 1#1)
+                (overflow_to_inf, round_up, round_up_unconstrained))
+              | .FPRounding_ZERO =>
+                (let round_up_unconstrained : Bool := false
+                let round_up : Bool := false
+                let overflow_to_inf : Bool := false
+                (overflow_to_inf, round_up, round_up_unconstrained))
+              | .FPRounding_ODD =>
+                (let round_up_unconstrained : Bool := false
+                let round_up : Bool := false
+                let overflow_to_inf : Bool := false
+                (overflow_to_inf, round_up, round_up_unconstrained))
+              | _ => (overflow_to_inf, round_up, round_up_unconstrained)
+            let (biased_exp_unconstrained, int_mant_unconstrained) : (Int × Int) :=
+              if (round_up_unconstrained : Bool)
+              then
+                (let int_mant_unconstrained : Int := (int_mant_unconstrained +i 1)
+                let (biased_exp_unconstrained, int_mant_unconstrained) : (Int × Int) :=
+                  if ((int_mant_unconstrained == (2 ^i (F +i 1))) : Bool)
+                  then
+                    (let biased_exp_unconstrained : Int := (biased_exp_unconstrained +i 1)
+                    let int_mant_unconstrained : Int := (fdiv_int int_mant_unconstrained 2)
+                    (biased_exp_unconstrained, int_mant_unconstrained))
+                  else (biased_exp_unconstrained, int_mant_unconstrained)
+                (biased_exp_unconstrained, int_mant_unconstrained))
+              else (biased_exp_unconstrained, int_mant_unconstrained)
+            let int_mant_unconstrained := int_mant_unconstrained
+            let biased_exp_unconstrained := biased_exp_unconstrained
+            let _ ← (( do
+              if (((biased_exp_unconstrained <b 1) && (int_mant_unconstrained != 0)) : Bool)
+              then
+                (do
+                  if (((((_get_FPCRType_FZ fpcr) == 1#1) && (N != 16)) || (((_get_FPCRType_FZ16 fpcr) == 1#1) && (N == 16))) : Bool)
+                  then
+                    SailME.throw (← (do
+                        let _ ← (( do
+                          if (fpexc : Bool)
+                          then
+                            (do
+                              writeReg FPSR (Sail.BitVec.updateSubrange (← readReg FPSR) 3 3 1#1)
+                              (FPProcessException FPExc_Inexact fpcr))
+                          else (pure ()) ) : SailME (BitVec N) Unit )
+                        (FPZero sign N)))
+                  else
+                  (do
+                  if (((bne error (div_real (to_real 0) (to_real 1))) || trapped_UF) : Bool)
+                  then
+                    (do
+                      if (fpexc : Bool)
+                      then (FPProcessException FPExc_Underflow fpcr)
+                      else (pure ()))
+                  else (pure ())))
+              else (pure ()) ) : SailME (BitVec N) Unit )
+            (pure (overflow_to_inf, round_up)))
+        else
+          (let (overflow_to_inf, round_up) : (Bool × Bool) :=
+            match rounding with
+            | .FPRounding_TIEEVEN =>
+              (let round_up : Bool := ((gt_real error (div_real (to_real 1) (to_real 2))) || ((eq_real error (div_real (to_real 1) (to_real 2))) && ((BitVec.join1 [(integer_access int_mant 0)]) == 1#1)))
+              let overflow_to_inf : Bool := true
+              (overflow_to_inf, round_up))
+            | .FPRounding_POSINF =>
+              (let round_up : Bool := ((bne error (div_real (to_real 0) (to_real 1))) && (sign == 0#1))
+              let overflow_to_inf : Bool := (sign == 0#1)
+              (overflow_to_inf, round_up))
+            | .FPRounding_NEGINF =>
+              (let round_up : Bool := ((bne error (div_real (to_real 0) (to_real 1))) && (sign == 1#1))
+              let overflow_to_inf : Bool := (sign == 1#1)
+              (overflow_to_inf, round_up))
+            | .FPRounding_ZERO =>
+              (let round_up : Bool := false
+              let overflow_to_inf : Bool := false
+              (overflow_to_inf, round_up))
+            | .FPRounding_ODD =>
+              (let round_up : Bool := false
+              let overflow_to_inf : Bool := false
+              (overflow_to_inf, round_up))
+            | _ => (overflow_to_inf, round_up)
+          (pure (overflow_to_inf, round_up))) ) : SailME (BitVec N) (Bool × Bool) )
+      let (biased_exp, int_mant) : (Int × Int) :=
+        if (round_up : Bool)
+        then
+          (let int_mant : Int := (int_mant +i 1)
+          let biased_exp : Int :=
+            if ((int_mant == (2 ^i F)) : Bool)
+            then 1
+            else biased_exp
+          let (biased_exp, int_mant) : (Int × Int) :=
+            if ((int_mant == (2 ^i (F +i 1))) : Bool)
+            then
+              (let biased_exp : Int := (biased_exp +i 1)
+              let int_mant : Int := (fdiv_int int_mant 2)
+              (biased_exp, int_mant))
+            else (biased_exp, int_mant)
+          (biased_exp, int_mant))
+        else (biased_exp, int_mant)
+      let biased_exp := biased_exp
+      let int_mant : Int :=
+        if (((bne error (div_real (to_real 0) (to_real 1))) && (BEq.beq rounding FPRounding_ODD)) : Bool)
+        then (integer_update_subrange int_mant 0 0 1#1)
+        else int_mant
+      let int_mant := int_mant
+      let (error, result) ← (( do
+        if (((N != 16) || ((_get_FPCRType_AHP fpcr) == 0#1)) : Bool)
+        then
+          (do
+            let (error, result) ← (( do
+              if ((biased_exp ≥b ((2 ^i E) -i 1)) : Bool)
+              then
+                (do
+                  let result ← do
+                    if (overflow_to_inf : Bool)
+                    then (FPInfinity sign N)
+                    else (FPMaxNormal sign N)
+                  let _ ← (( do
+                    if (fpexc : Bool)
+                    then (FPProcessException FPExc_Overflow fpcr)
+                    else (pure ()) ) : SailME (BitVec N) Unit )
+                  let error : real := (div_real (to_real 1) (to_real 1))
+                  (pure (error, result)))
+              else
+                (do
+                  sail_assert ((N -i ((E +i F) +i 1)) ≥b 0) "src/v8_base.sail:15829.54-15829.55"
+                  let result : (BitVec N) := (((sign +++ (integer_subrange biased_exp (E -i 1) 0)) +++ (integer_subrange int_mant (F -i 1) 0)) +++ (Zeros (n := (N -i ((E +i F) +i 1)))))
+                  (pure (error, result))) ) : SailME (BitVec N) (real × (BitVec N)) )
+            (pure (error, result)))
+        else
+          (do
+            let (error, result) ← (( do
+              if ((biased_exp ≥b (2 ^i E)) : Bool)
+              then
+                (do
+                  let result : (BitVec N) := (sign +++ (Ones (n := (N -i 1))))
+                  let _ ← (( do
+                    if (fpexc : Bool)
+                    then (FPProcessException FPExc_InvalidOp fpcr)
+                    else (pure ()) ) : SailME (BitVec N) Unit )
+                  let error : real := (div_real (to_real 0) (to_real 1))
+                  (pure (error, result)))
+              else
+                (do
+                  sail_assert ((N -i ((E +i F) +i 1)) ≥b 0) "src/v8_base.sail:15840.54-15840.55"
+                  let result : (BitVec N) := (((sign +++ (integer_subrange biased_exp (E -i 1) 0)) +++ (integer_subrange int_mant (F -i 1) 0)) +++ (Zeros (n := (N -i ((E +i F) +i 1)))))
+                  (pure (error, result))) ) : SailME (BitVec N) (real × (BitVec N)) )
+            (pure (error, result))) ) : SailME (BitVec N) (real × (BitVec N)) )
+      let _ ← (( do
+        if ((bne error (div_real (to_real 0) (to_real 1))) : Bool)
+        then
+          (do
+            if (fpexc : Bool)
+            then (FPProcessException FPExc_Inexact fpcr)
+            else (pure ()))
+        else (pure ()) ) : SailME (BitVec N) Unit )
+      (pure result))
+
+/-- Type quantifiers: N : Nat, k_fpexc : Bool, List.elem N [16, 32, 64] -/
+def FPRound__2 (op : real) (fpcr_in : (BitVec 64)) (rounding : FPRounding) (fpexc : Bool) (N : Nat) : SailM (BitVec N) := do
+  let fpcr : FPCRType := fpcr_in
+  let fpcr : FPCRType := (Sail.BitVec.updateSubrange fpcr 26 26 0#1)
+  let isbfloat16 : Bool := false
+  (FPRoundBase__1 op fpcr rounding isbfloat16 fpexc N)
+
+/-- Type quantifiers: N : Nat, List.elem N [16, 32, 64] -/
+def FPRound__1 (op : real) (fpcr_in : (BitVec 64)) (rounding : FPRounding) (N : Nat) : SailM (BitVec N) := do
+  let fpexc : Bool := true
+  (FPRound__2 op fpcr_in rounding fpexc N)
+
+/-- Type quantifiers: k_M : Nat, N : Nat, fbits : Int, k_is_unsigned : Bool, List.elem N [16, 32, 64] ∧ List.elem k_M [16, 32, 64] -/
+def FixedToFP (op : (BitVec k_M)) (fbits : Int) (is_unsigned : Bool) (fpcr : (BitVec 64)) (rounding : FPRounding) (N : Nat) : SailM (BitVec N) := do
+  sail_assert ((N == 16) || ((N == 32) || (N == 64))) "src/v8_base.sail:15912.38-15912.39"
+  sail_assert (((Sail.BitVec.length op) == 16) || (((Sail.BitVec.length op) == 32) || ((Sail.BitVec.length op) == 64))) "src/v8_base.sail:15913.41-15913.42"
+  let result ← (( do (undefined_bitvector N) ) : SailM (BitVec N) )
+  sail_assert (fbits ≥b 0) "src/v8_base.sail:15915.21-15915.22"
+  sail_assert (bne rounding FPRounding_ODD) "src/v8_base.sail:15916.37-15916.38"
+  let int_operand ← do (asl_Int op is_unsigned)
+  let real_operand : real := (div_real (to_real int_operand) (real_power (div_real (to_real 2) (to_real 1)) fbits))
+  if ((eq_real real_operand (div_real (to_real 0) (to_real 1))) : Bool)
+  then (do (FPZero 0#1 N))
+  else (do (FPRound__1 real_operand fpcr rounding N))
+
+/-- Type quantifiers: k_N : Nat, k_fpexc : Bool, k_isbfloat16 : Bool, List.elem k_N [16, 32, 64] -/
+def FPUnpackBase__1 (fpval : (BitVec k_N)) (fpcr_in : (BitVec 64)) (fpexc : Bool) (isbfloat16 : Bool) : SailM (FPType × (BitVec 1) × real) := do
+  let exp16 ← (( do (undefined_bitvector 5) ) : SailM (BitVec 5) )
+  let exp64 ← (( do (undefined_bitvector 11) ) : SailM (BitVec 11) )
+  let frac16 ← (( do (undefined_bitvector 10) ) : SailM (BitVec 10) )
+  let frac64 ← (( do (undefined_bitvector 52) ) : SailM (BitVec 52) )
+  sail_assert (((Sail.BitVec.length fpval) == 16) || (((Sail.BitVec.length fpval) == 32) || ((Sail.BitVec.length fpval) == 64))) "src/v8_base.sail:15949.41-15949.42"
+  let fpcr : FPCRType := fpcr_in
+  let altfp ← (( do ((HaveAltFP ()) <&&> (do (pure (! (← (UsingAArch32 ())))))) ) : SailM Bool )
+  let fiz : Bool := (altfp && ((_get_FPCRType_FIZ fpcr) == 1#1))
+  let fz : Bool := (((_get_FPCRType_FZ fpcr) == 1#1) && (! (altfp && ((_get_FPCRType_AH fpcr) == 1#1))))
+  let value_name ← (( do (undefined_real ()) ) : SailM real )
+  let sign ← (( do (undefined_bitvector 1) ) : SailM (BitVec 1) )
+  let fptype ← (( do (undefined_FPType ()) ) : SailM FPType )
+  let (fptype, sign, value_name) ← (( do
+    if ((((Sail.BitVec.length fpval) == 16) && (! isbfloat16)) : Bool)
+    then
+      (let sign : (BitVec 1) := (BitVec.join1 [(BitVec.access fpval 15)])
+      let exp16 : (BitVec 5) := (Sail.BitVec.extractLsb fpval 14 10)
+      let frac16 : (BitVec 10) := (Sail.BitVec.extractLsb fpval 9 0)
+      let (fptype, value_name) : (FPType × real) :=
+        if ((IsZero exp16) : Bool)
+        then
+          (let (fptype, value_name) : (FPType × real) :=
+            if (((IsZero frac16) || ((_get_FPCRType_FZ16 fpcr) == 1#1)) : Bool)
+            then
+              (let fptype : FPType := FPType_Zero
+              let value_name : real := (div_real (to_real 0) (to_real 1))
+              (fptype, value_name))
+            else
+              (let fptype : FPType := FPType_Denormal
+              let value_name : real := (mult_real (real_power (div_real (to_real 2) (to_real 1)) (Neg.neg 14)) (mult_real (to_real (BitVec.toNat frac16)) (real_power (div_real (to_real 2) (to_real 1)) (Neg.neg 10))))
+              (fptype, value_name))
+          (fptype, value_name))
+        else
+          (let (fptype, value_name) : (FPType × real) :=
+            if (((IsOnes exp16) && ((_get_FPCRType_AHP fpcr) == 0#1)) : Bool)
+            then
+              (let (fptype, value_name) : (FPType × real) :=
+                if ((IsZero frac16) : Bool)
+                then
+                  (let fptype : FPType := FPType_Infinity
+                  let value_name : real := (real_power (div_real (to_real 2) (to_real 1)) 1000000)
+                  (fptype, value_name))
+                else
+                  (let fptype : FPType :=
+                    if (((BitVec.join1 [(BitVec.access frac16 9)]) == 1#1) : Bool)
+                    then FPType_QNaN
+                    else FPType_SNaN
+                  let value_name : real := (div_real (to_real 0) (to_real 1))
+                  (fptype, value_name))
+              (fptype, value_name))
+            else
+              (let fptype : FPType := FPType_Nonzero
+              let value_name : real := (mult_real (real_power (div_real (to_real 2) (to_real 1)) ((BitVec.toNat exp16) -i 15)) (add_real (div_real (to_real 1) (to_real 1)) (mult_real (to_real (BitVec.toNat frac16)) (real_power (div_real (to_real 2) (to_real 1)) (Neg.neg 10)))))
+              (fptype, value_name))
+          (fptype, value_name))
+      (pure (fptype, sign, value_name)))
+    else
+      (do
+        let (fptype, sign, value_name) ← (( do
+          if ((((Sail.BitVec.length fpval) == 32) || isbfloat16) : Bool)
+          then
+            (do
+              let exp32 ← (( do (undefined_bitvector 8) ) : SailM (BitVec 8) )
+              let frac32 ← (( do (undefined_bitvector 23) ) : SailM (BitVec 23) )
+              let (exp32, frac32, sign) : ((BitVec 8) × (BitVec 23) × (BitVec 1)) :=
+                if (isbfloat16 : Bool)
+                then
+                  (let sign : (BitVec 1) := (BitVec.join1 [(BitVec.access fpval 15)])
+                  let exp32 : (BitVec 8) := (Sail.BitVec.extractLsb fpval 14 7)
+                  let frac32 : (BitVec 23) := ((Sail.BitVec.extractLsb fpval 6 0) +++ (Zeros (n := 16)))
+                  (exp32, frac32, sign))
+                else
+                  (let sign : (BitVec 1) := (BitVec.join1 [(BitVec.access fpval 31)])
+                  let exp32 : (BitVec 8) := (Sail.BitVec.extractLsb fpval 30 23)
+                  let frac32 : (BitVec 23) := (Sail.BitVec.extractLsb fpval 22 0)
+                  (exp32, frac32, sign))
+              let (fptype, value_name) ← (( do
+                if ((IsZero exp32) : Bool)
+                then
+                  (do
+                    let (fptype, value_name) ← (( do
+                      if ((IsZero frac32) : Bool)
+                      then
+                        (let fptype : FPType := FPType_Zero
+                        let value_name : real := (div_real (to_real 0) (to_real 1))
+                        (pure (fptype, value_name)))
+                      else
+                        (do
+                          let (fptype, value_name) ← (( do
+                            if ((fz || fiz) : Bool)
+                            then
+                              (do
+                                let fptype : FPType := FPType_Zero
+                                let value_name : real := (div_real (to_real 0) (to_real 1))
+                                let _ ← (( do
+                                  if (fz : Bool)
+                                  then
+                                    (do
+                                      if (fpexc : Bool)
+                                      then (FPProcessException FPExc_InputDenorm fpcr)
+                                      else (pure ()))
+                                  else (pure ()) ) : SailM Unit )
+                                (pure (fptype, value_name)))
+                            else
+                              (let fptype : FPType := FPType_Denormal
+                              let value_name : real := (mult_real (real_power (div_real (to_real 2) (to_real 1)) (Neg.neg 126)) (mult_real (to_real (BitVec.toNat frac32)) (real_power (div_real (to_real 2) (to_real 1)) (Neg.neg 23))))
+                              (pure (fptype, value_name))) ) : SailM (FPType × real) )
+                          (pure (fptype, value_name))) ) : SailM (FPType × real) )
+                    (pure (fptype, value_name)))
+                else
+                  (let (fptype, value_name) : (FPType × real) :=
+                    if ((IsOnes exp32) : Bool)
+                    then
+                      (let (fptype, value_name) : (FPType × real) :=
+                        if ((IsZero frac32) : Bool)
+                        then
+                          (let fptype : FPType := FPType_Infinity
+                          let value_name : real := (real_power (div_real (to_real 2) (to_real 1)) 1000000)
+                          (fptype, value_name))
+                        else
+                          (let fptype : FPType :=
+                            if (((BitVec.join1 [(BitVec.access frac32 22)]) == 1#1) : Bool)
+                            then FPType_QNaN
+                            else FPType_SNaN
+                          let value_name : real := (div_real (to_real 0) (to_real 1))
+                          (fptype, value_name))
+                      (fptype, value_name))
+                    else
+                      (let fptype : FPType := FPType_Nonzero
+                      let value_name : real := (mult_real (real_power (div_real (to_real 2) (to_real 1)) ((BitVec.toNat exp32) -i 127)) (add_real (div_real (to_real 1) (to_real 1)) (mult_real (to_real (BitVec.toNat frac32)) (real_power (div_real (to_real 2) (to_real 1)) (Neg.neg 23)))))
+                      (fptype, value_name))
+                  (pure (fptype, value_name))) ) : SailM (FPType × real) )
+              (pure (fptype, sign, value_name)))
+          else
+            (do
+              let sign : (BitVec 1) := (BitVec.join1 [(BitVec.access fpval 63)])
+              let exp64 : (BitVec 11) := (Sail.BitVec.extractLsb fpval 62 52)
+              let frac64 : (BitVec 52) := (Sail.BitVec.extractLsb fpval 51 0)
+              let (fptype, value_name) ← (( do
+                if ((IsZero exp64) : Bool)
+                then
+                  (do
+                    let (fptype, value_name) ← (( do
+                      if ((IsZero frac64) : Bool)
+                      then
+                        (let fptype : FPType := FPType_Zero
+                        let value_name : real := (div_real (to_real 0) (to_real 1))
+                        (pure (fptype, value_name)))
+                      else
+                        (do
+                          let (fptype, value_name) ← (( do
+                            if ((fz || fiz) : Bool)
+                            then
+                              (do
+                                let fptype : FPType := FPType_Zero
+                                let value_name : real := (div_real (to_real 0) (to_real 1))
+                                let _ ← (( do
+                                  if (fz : Bool)
+                                  then
+                                    (do
+                                      if (fpexc : Bool)
+                                      then (FPProcessException FPExc_InputDenorm fpcr)
+                                      else (pure ()))
+                                  else (pure ()) ) : SailM Unit )
+                                (pure (fptype, value_name)))
+                            else
+                              (let fptype : FPType := FPType_Denormal
+                              let value_name : real := (mult_real (real_power (div_real (to_real 2) (to_real 1)) (Neg.neg 1022)) (mult_real (to_real (BitVec.toNat frac64)) (real_power (div_real (to_real 2) (to_real 1)) (Neg.neg 52))))
+                              (pure (fptype, value_name))) ) : SailM (FPType × real) )
+                          (pure (fptype, value_name))) ) : SailM (FPType × real) )
+                    (pure (fptype, value_name)))
+                else
+                  (let (fptype, value_name) : (FPType × real) :=
+                    if ((IsOnes exp64) : Bool)
+                    then
+                      (let (fptype, value_name) : (FPType × real) :=
+                        if ((IsZero frac64) : Bool)
+                        then
+                          (let fptype : FPType := FPType_Infinity
+                          let value_name : real := (real_power (div_real (to_real 2) (to_real 1)) 1000000)
+                          (fptype, value_name))
+                        else
+                          (let fptype : FPType :=
+                            if (((BitVec.join1 [(BitVec.access frac64 51)]) == 1#1) : Bool)
+                            then FPType_QNaN
+                            else FPType_SNaN
+                          let value_name : real := (div_real (to_real 0) (to_real 1))
+                          (fptype, value_name))
+                      (fptype, value_name))
+                    else
+                      (let fptype : FPType := FPType_Nonzero
+                      let value_name : real := (mult_real (real_power (div_real (to_real 2) (to_real 1)) ((BitVec.toNat exp64) -i 1023)) (add_real (div_real (to_real 1) (to_real 1)) (mult_real (to_real (BitVec.toNat frac64)) (real_power (div_real (to_real 2) (to_real 1)) (Neg.neg 52)))))
+                      (fptype, value_name))
+                  (pure (fptype, value_name))) ) : SailM (FPType × real) )
+              (pure (fptype, sign, value_name))) ) : SailM (FPType × (BitVec 1) × real) )
+        (pure (fptype, sign, value_name))) ) : SailM (FPType × (BitVec 1) × real) )
+  let value_name : real :=
+    if ((sign == 1#1) : Bool)
+    then (neg_real value_name)
+    else value_name
+  let value_name := value_name
+  (pure (fptype, sign, value_name))
+
+/-- Type quantifiers: k_N : Nat, k_fpexc : Bool, List.elem k_N [16, 32, 64] -/
+def FPUnpackBase (fpval : (BitVec k_N)) (fpcr : (BitVec 64)) (fpexc : Bool) : SailM (FPType × (BitVec 1) × real) := do
+  let fp_type ← (( do (undefined_FPType ()) ) : SailM FPType )
+  let sign ← (( do (undefined_bitvector 1) ) : SailM (BitVec 1) )
+  let value_name ← (( do (undefined_real ()) ) : SailM real )
+  let isbfloat16 : Bool := false
+  let (fp_type, sign, value_name) ← (( do
+    let (tup__0, tup__1, tup__2) ← do (FPUnpackBase__1 fpval fpcr fpexc isbfloat16)
+    let fp_type : FPType := tup__0
+    let sign : (BitVec 1) := tup__1
+    let value_name : real := tup__2
+    (pure (fp_type, sign, value_name)) ) : SailM (FPType × (BitVec 1) × real) )
+  (pure (fp_type, sign, value_name))
+
+/-- Type quantifiers: k_N : Nat, k_fpexc : Bool, List.elem k_N [16, 32, 64] -/
+def FPUnpack__1 (fpval : (BitVec k_N)) (fpcr_in : (BitVec 64)) (fpexc : Bool) : SailM (FPType × (BitVec 1) × real) := do
+  let fp_type ← (( do (undefined_FPType ()) ) : SailM FPType )
+  let sign ← (( do (undefined_bitvector 1) ) : SailM (BitVec 1) )
+  let value_name ← (( do (undefined_real ()) ) : SailM real )
+  let fpcr : FPCRType := fpcr_in
+  let fpcr : FPCRType := (Sail.BitVec.updateSubrange fpcr 26 26 0#1)
+  let (fp_type, sign, value_name) ← (( do
+    let (tup__0, tup__1, tup__2) ← do (FPUnpackBase fpval fpcr fpexc)
+    let fp_type : FPType := tup__0
+    let sign : (BitVec 1) := tup__1
+    let value_name : real := tup__2
+    (pure (fp_type, sign, value_name)) ) : SailM (FPType × (BitVec 1) × real) )
+  (pure (fp_type, sign, value_name))
+
+def IsMerging (fpcr : (BitVec 64)) : SailM Bool := do
+  let nep ← (( do
+    if ((←(((HaveSME ()) <&&> (do
+         (pure ((← readReg PSTATE).SM == 1#1)))) <&&> (do
+         (pure (! (← (IsFullA64Enabled ()))))))) : Bool)
+    then (pure 0#1)
+    else (pure (_get_FPCRType_NEP fpcr)) ) : SailM (BitVec 1) )
+  (pure ((←((HaveAltFP ()) <&&> (do (pure (! (← (UsingAArch32 ()))))))) && (nep == 1#1)))
+
+/-- Type quantifiers: M : Nat, k_N : Nat, fbits : Int, k_is_unsigned : Bool, List.elem k_N [16, 32, 64] ∧ List.elem M [16, 32, 64] -/
+def FPToFixed (op : (BitVec k_N)) (fbits : Int) (is_unsigned : Bool) (fpcr : (BitVec 64)) (rounding : FPRounding) (M : Nat) : SailM (BitVec M) := do
+  let fptype ← (( do (undefined_FPType ()) ) : SailM FPType )
+  let overflow ← (( do (undefined_bool ()) ) : SailM Bool )
+  let result ← (( do (undefined_bitvector M) ) : SailM (BitVec M) )
+  let sign ← (( do (undefined_bitvector 1) ) : SailM (BitVec 1) )
+  let value_name ← (( do (undefined_real ()) ) : SailM real )
+  sail_assert (((Sail.BitVec.length op) == 16) || (((Sail.BitVec.length op) == 32) || ((Sail.BitVec.length op) == 64))) "src/v8_base.sail:17844.41-17844.42"
+  sail_assert ((M == 16) || ((M == 32) || (M == 64))) "src/v8_base.sail:17845.38-17845.39"
+  sail_assert (fbits ≥b 0) "src/v8_base.sail:17846.21-17846.22"
+  sail_assert (bne rounding FPRounding_ODD) "src/v8_base.sail:17847.37-17847.38"
+  let altfp ← (( do (pure ((←((HaveAltFP ()) <&&> (do (pure (! (← (UsingAArch32 ()))))))) && ((_get_FPCRType_AH fpcr) == 1#1))) ) : SailM Bool )
+  let fpexc : Bool := (! altfp)
+  let (fptype, value_name) ← (( do
+    let (tup__0, tup__1, tup__2) ← do (FPUnpack__1 op fpcr fpexc)
+    let fptype : FPType := tup__0
+    let sign : (BitVec 1) := tup__1
+    let value_name : real := tup__2
+    (pure (fptype, value_name)) ) : SailM (FPType × real) )
+  let _ ← (( do
+    if (((BEq.beq fptype FPType_SNaN) || (BEq.beq fptype FPType_QNaN)) : Bool)
+    then (FPProcessException FPExc_InvalidOp fpcr)
+    else (pure ()) ) : SailM Unit )
+  let value_name : real := (mult_real value_name (real_power (div_real (to_real 2) (to_real 1)) fbits))
+  let int_result : Int := (round_down value_name)
+  let error : real := (sub_real value_name (to_real int_result))
+  let round_up ← (( do (undefined_bool ()) ) : SailM Bool )
+  let round_up : Bool :=
+    match rounding with
+    | .FPRounding_TIEEVEN => ((gt_real error (div_real (to_real 1) (to_real 2))) || ((eq_real error (div_real (to_real 1) (to_real 2))) && ((BitVec.join1 [(integer_access int_result 0)]) == 1#1)))
+    | .FPRounding_POSINF => (bne error (div_real (to_real 0) (to_real 1)))
+    | .FPRounding_NEGINF => false
+    | .FPRounding_ZERO => ((bne error (div_real (to_real 0) (to_real 1))) && (int_result <b 0))
+    | .FPRounding_TIEAWAY => ((gt_real error (div_real (to_real 1) (to_real 2))) || ((eq_real error (div_real (to_real 1) (to_real 2))) && (int_result ≥b 0)))
+    | _ => round_up
+  let int_result : Int :=
+    if (round_up : Bool)
+    then (int_result +i 1)
+    else int_result
+  let int_result := int_result
+  let (overflow, result) ← (( do
+    let (tup__0, tup__1) ← do (SatQ int_result M is_unsigned)
+    let result : (BitVec M) := tup__0
+    let overflow : Bool := tup__1
+    (pure (overflow, result)) ) : SailM (Bool × (BitVec M)) )
+  let _ ← (( do
+    if (overflow : Bool)
+    then (FPProcessException FPExc_InvalidOp fpcr)
+    else
+    (do
+    if ((bne error (div_real (to_real 0) (to_real 1))) : Bool)
+    then (FPProcessException FPExc_Inexact fpcr)
+    else (pure ())) ) : SailM Unit )
+  (pure result)
+
+/-- Type quantifiers: k_Is64 : Bool, k_M : Nat, N : Nat, k_M = 64 ∧ N = 32 -/
+def FPToFixedJS (op : (BitVec k_M)) (fpcr : (BitVec 64)) (Is64 : Bool) (N : Nat) : SailM ((BitVec N) × (BitVec 1)) := do
+  let fptype ← (( do (undefined_FPType ()) ) : SailM FPType )
+  let sign ← (( do (undefined_bitvector 1) ) : SailM (BitVec 1) )
+  let value_name ← (( do (undefined_real ()) ) : SailM real )
+  sail_assert (((Sail.BitVec.length op) == 64) && (N == 32)) "src/v8_base.sail:17897.29-17897.30"
+  let fpexc_idenorm ← (( do (pure (! ((←((HaveAltFP ()) <&&> (do (pure (! (← (UsingAArch32 ()))))))) && ((_get_FPCRType_AH fpcr) == 1#1)))) ) : SailM Bool )
+  let (fptype, sign, value_name) ← (( do
+    let (tup__0, tup__1, tup__2) ← do (FPUnpack__1 op fpcr fpexc_idenorm)
+    let fptype : FPType := tup__0
+    let sign : (BitVec 1) := tup__1
+    let value_name : real := tup__2
+    (pure (fptype, sign, value_name)) ) : SailM (FPType × (BitVec 1) × real) )
+  let z : (BitVec 1) := 1#1
+  let z ← (( do
+    if (((BEq.beq fptype FPType_SNaN) || (BEq.beq fptype FPType_QNaN)) : Bool)
+    then
+      (do
+        (FPProcessException FPExc_InvalidOp fpcr)
+        (pure 0#1))
+    else (pure z) ) : SailM (BitVec 1) )
+  let int_result : Int := (round_down value_name)
+  let error : real := (sub_real value_name (to_real int_result))
+  let round_it_up : Bool := ((bne error (div_real (to_real 0) (to_real 1))) && (int_result <b 0))
+  let int_result : Int :=
+    if (round_it_up : Bool)
+    then (int_result +i 1)
+    else int_result
+  let int_result := int_result
+  let result ← (( do (undefined_int ()) ) : SailM Int )
+  let result : Int :=
+    if ((int_result <b 0) : Bool)
+    then (int_result -i ((2 ^i 32) *i (round_up (div_real (to_real int_result) (to_real (2 ^i 32))))))
+    else (int_result -i ((2 ^i 32) *i (round_down (div_real (to_real int_result) (to_real (2 ^i 32))))))
+  let z ← (( do
+    if (((int_result <b (Neg.neg (2 ^i 31))) || (int_result >b ((2 ^i 31) -i 1))) : Bool)
+    then
+      (do
+        (FPProcessException FPExc_InvalidOp fpcr)
+        (pure 0#1))
+    else
+    (do
+    if ((bne error (div_real (to_real 0) (to_real 1))) : Bool)
+    then
+      (do
+        (FPProcessException FPExc_Inexact fpcr)
+        (pure 0#1))
+    else
+    (if (((sign == 1#1) && (eq_real value_name (div_real (to_real 0) (to_real 1)))) : Bool)
+    then (pure 0#1)
+    else
+    (if ((((sign == 0#1) && (eq_real value_name (div_real (to_real 0) (to_real 1)))) && (! (IsZero (Sail.BitVec.extractLsb op 51 0)))) : Bool)
+    then (pure 0#1)
+    else (pure z)))) ) : SailM (BitVec 1) )
+  let result : Int :=
+    if ((BEq.beq fptype FPType_Infinity) : Bool)
+    then 0
+    else result
+  let result := result
+  (pure ((integer_subrange result (N -i 1) 0), z))
+
 /-- Type quantifiers: n : Int, width : Nat, List.elem width [8, 16, 32, 64] -/
 def X_read (n : Int) (width : Nat) : SailM (BitVec width) := do
   sail_assert ((n ≥b 0) && (n ≤b 31)) "src/v8_base.sail:22319.27-22319.28"
@@ -7589,6 +9330,38 @@ def V_read (n : Int) (width : Nat) : SailM (BitVec width) := do
   sail_assert ((n ≥b 0) && (n ≤b 31)) "src/v8_base.sail:22333.27-22333.28"
   sail_assert ((width == 8) || ((width == 16) || ((width == 32) || ((width == 64) || (width == 128))))) "src/v8_base.sail:22334.78-22334.79"
   (pure (Sail.BitVec.extractLsb (GetElem?.getElem! (← readReg _Z) n) (width -i 1) 0))
+
+/-- Type quantifiers: n : Int, part : Int, width : Nat, width ≥ 0 -/
+def Vpart_read (n : Int) (part : Int) (width : Nat) : SailM (BitVec width) := do
+  sail_assert ((n ≥b 0) && (n ≤b 31)) "src/v8_base.sail:22343.27-22343.28"
+  sail_assert ((part == 0) || (part == 1)) "src/v8_base.sail:22344.32-22344.33"
+  if ((part == 0) : Bool)
+  then
+    (do
+      sail_assert (width <b 128) "src/v8_base.sail:22346.26-22346.27"
+      sail_assert (((((width == 8) || (width == 16)) || (width == 32)) || (width == 64)) || (width == 128)) "src/v8_base.sail:22347.57-22347.58"
+      (V_read n width))
+  else
+    (do
+      sail_assert ((width == 32) || (width == 64)) "src/v8_base.sail:22350.40-22350.41"
+      let vreg ← (( do (V_read n 128) ) : SailM (BitVec 128) )
+      (pure (Sail.BitVec.extractLsb vreg ((width *i 2) -i 1) width)))
+
+/-- Type quantifiers: n : Int, part : Int, width : Nat, width ≥ 0 -/
+def Vpart_set (n : Int) (part : Int) (width : Nat) (value_name : (BitVec width)) : SailM Unit := do
+  sail_assert ((n ≥b 0) && (n ≤b 31)) "src/v8_base.sail:22361.27-22361.28"
+  sail_assert ((part == 0) || (part == 1)) "src/v8_base.sail:22362.32-22362.33"
+  if ((part == 0) : Bool)
+  then
+    (do
+      sail_assert (width <b 128) "src/v8_base.sail:22364.26-22364.27"
+      sail_assert (((((width == 8) || (width == 16)) || (width == 32)) || (width == 64)) || (width == 128)) "src/v8_base.sail:22365.57-22365.58"
+      (V_set n width value_name))
+  else
+    (do
+      sail_assert (width == 64) "src/v8_base.sail:22368.26-22368.27"
+      let vreg ← (( do (V_read n 64) ) : SailM (BitVec 64) )
+      (V_set n 128 ((Sail.BitVec.extractLsb value_name 63 0) +++ vreg)))
 
 def AArch64_AdvSIMDFPAccessTrap (target_el : (BitVec 2)) : SailM Unit := do
   let preferred_exception_return ← (( do (ThisInstrAddr 64) ) : SailM (BitVec 64) )
@@ -7836,6 +9609,75 @@ def execute_aarch64_instrs_vector_transfer_vector_extract (d : Nat) (datasize : 
   let concat : (BitVec (datasize * 2)) := (hi +++ lo)
   sail_assert ((0 ≤b position) && (((position +i datasize) -i 1) <b (datasize *i 2))) "src/instrs64.sail:10696.83-10696.84"
   (V_set d datasize (Sail.BitVec.extractLsb concat ((position +i datasize) -i 1) position))
+
+/-- Type quantifiers: d : Nat, fltsize : Nat, intsize : Nat, k_is_unsigned : Bool, n : Nat, part : Nat, List.elem part [0, 1] ∧ 0 ≤ n ∧ n ≤ 31 ∧ List.elem intsize [32, 64] ∧ List.elem fltsize [16, 32, 64, 128] ∧ 0 ≤ d ∧ d ≤ 31 -/
+def execute_aarch64_instrs_float_convert_int (d : Nat) (fltsize : Nat) (intsize : Nat) (n : Nat) (op : FPConvOp) (part : Nat) (rounding : FPRounding) (is_unsigned : Bool) : SailM Unit := do
+  let _ ← (( do
+    if ((BEq.beq op FPConvOp_CVT_FtoI_JS) : Bool)
+    then (CheckFPAdvSIMDEnabled64 ())
+    else (CheckFPEnabled64 ()) ) : SailM Unit )
+  let fpcr ← (( do (FPCR_read ()) ) : SailM FPCRType )
+  let merge ← (( do (IsMerging fpcr) ) : SailM Bool )
+  let fsize :=
+    if (((BEq.beq op FPConvOp_CVT_ItoF) && merge) : Bool)
+    then 128
+    else fltsize
+  let fltval ← (( do (undefined_bitvector fsize) ) : SailM (BitVec fsize) )
+  let intval ← (( do (undefined_bitvector intsize) ) : SailM (BitVec intsize) )
+  match op with
+  | .FPConvOp_CVT_FtoI =>
+    (do
+      let fltval ← (( do (V_read n fsize) ) : SailM (BitVec fsize) )
+      sail_assert ((((fsize == 16) || (fsize == 32)) || (fsize == 64)) && (((intsize == 16) || (intsize == 32)) || (intsize == 64))) "src/instrs64.sail:14270.80-14270.81"
+      let intval ← (( do (FPToFixed fltval 0 is_unsigned fpcr rounding intsize) ) : SailM (BitVec intsize) )
+      (X_set d intsize intval))
+  | .FPConvOp_CVT_ItoF =>
+    (do
+      let intval ← (( do (X_read n intsize) ) : SailM (BitVec intsize) )
+      let fltval ← (( do
+        if (merge : Bool)
+        then (V_read d fsize)
+        else (pure (Zeros (n := fsize))) ) : SailM (BitVec fsize) )
+      sail_assert ((((fltsize == 16) || (fltsize == 32)) || (fltsize == 64)) && (((intsize == 16) || (intsize == 32)) || (intsize == 64))) "src/instrs64.sail:14278.82-14278.83"
+      let fltval ← do (Elem_set fltval 0 fltsize (← (FixedToFP intval 0 is_unsigned fpcr rounding fltsize)))
+      (V_set d fsize fltval))
+  | .FPConvOp_MOV_FtoI =>
+    (do
+      let fltval ← (( do (Vpart_read n part fsize) ) : SailM (BitVec fsize) )
+      sail_assert ((fsize ≥b 0) && (intsize ≥b fsize)) "src/instrs64.sail:14284.63-14284.64"
+      let intval : (BitVec intsize) := (Sail.BitVec.zeroExtend fltval intsize)
+      (X_set d intsize intval))
+  | .FPConvOp_MOV_ItoF =>
+    (do
+      let intval ← (( do (X_read n intsize) ) : SailM (BitVec intsize) )
+      sail_assert ((0 ≤b (fsize -i 1)) && ((fsize -i 1) <b intsize)) "src/instrs64.sail:14290.70-14290.71"
+      let fltval : (BitVec fsize) := (Sail.BitVec.extractLsb intval (fsize -i 1) 0)
+      (Vpart_set d part fsize fltval))
+  | .FPConvOp_CVT_FtoI_JS =>
+    (do
+      let z ← (( do (undefined_bitvector 1) ) : SailM (BitVec 1) )
+      let fltval ← (( do (V_read n fsize) ) : SailM (BitVec fsize) )
+      sail_assert (fsize == 64) "src/instrs64.sail:14297.41-14297.42"
+      sail_assert (intsize == 32) "src/instrs64.sail:14298.43-14298.44"
+      let (intval, z) ← (( do
+        let (tup__0, tup__1) ← do (FPToFixedJS fltval fpcr true intsize)
+        let intval : (BitVec intsize) := tup__0
+        let z : (BitVec 1) := tup__1
+        (pure (intval, z)) ) : SailM ((BitVec intsize) × (BitVec 1)) )
+      let split_vec := ((0#1 +++ z) +++ 0b00#2)
+      writeReg PSTATE { (← readReg PSTATE) with N := (Sail.BitVec.extractLsb split_vec 3 3) }
+      writeReg PSTATE { (← readReg PSTATE) with Z := (Sail.BitVec.extractLsb split_vec 2 2) }
+      writeReg PSTATE { (← readReg PSTATE) with C := (Sail.BitVec.extractLsb split_vec 1 1) }
+      writeReg PSTATE { (← readReg PSTATE) with V := (Sail.BitVec.extractLsb split_vec 0 0) }
+      (X_set d intsize intval))
+
+/-- Type quantifiers: d : Nat, dst_index : Int, esize : Nat, idxdsize : Nat, n : Nat, src_index : Int, 0 ≤ n ∧ n ≤ 31 ∧ List.elem idxdsize [64, 128] ∧ List.elem esize [8, 16, 32, 64, 128, 256] ∧ 0 ≤ d ∧ d ≤ 31 -/
+def execute_aarch64_instrs_vector_transfer_vector_insert (d : Nat) (dst_index : Int) (esize : Nat) (idxdsize : Nat) (n : Nat) (src_index : Int) : SailM Unit := do
+  (CheckFPAdvSIMDEnabled64 ())
+  let operand ← (( do (V_read n idxdsize) ) : SailM (BitVec idxdsize) )
+  let result ← (( do (V_read d 128) ) : SailM (BitVec 128) )
+  let result ← do (Elem_set result dst_index esize (← (Elem_read operand src_index esize)))
+  (V_set d 128 result)
 
 /-- Type quantifiers: d : Nat, datasize : Nat, esize : Nat, index : Int, n : Nat, 0 ≤ n ∧ n ≤ 31 ∧ List.elem esize [8, 16, 32, 64, 128, 256] ∧ datasize = 128 ∧ 0 ≤ d ∧ d ≤ 31 -/
 def execute_aarch64_instrs_vector_transfer_integer_insert (d : Nat) (datasize : Nat) (esize : Nat) (index : Int) (n : Nat) : SailM Unit := do

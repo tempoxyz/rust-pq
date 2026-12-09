@@ -40,7 +40,12 @@ open PASpace
 open OpType
 open LogicalOp
 open InterruptID
+open InstrSet
 open Feature
+open FPType
+open FPRounding
+open FPExc
+open FPConvOp
 open ExceptionalOccurrenceTargetState
 open Exception
 open CrossTriggerIn

@@ -37,7 +37,12 @@ open PASpace
 open OpType
 open LogicalOp
 open InterruptID
+open InstrSet
 open Feature
+open FPType
+open FPRounding
+open FPExc
+open FPConvOp
 open ExceptionalOccurrenceTargetState
 open Exception
 open CrossTriggerIn
@@ -110,9 +115,12 @@ def initialize_registers (_ : Unit) : SailM Unit := do
   writeReg Branchtypetaken (← (undefined_BranchType ()))
   writeReg __BranchTaken (← (undefined_bool ()))
   writeReg __highest_el_aarch32 (← (undefined_bool ()))
+  writeReg SP_mon (← (undefined_bitvector 32))
+  writeReg LR_mon (← (undefined_bitvector 32))
   writeReg HCR_EL2 (← (undefined_HCR_EL2_Type ()))
   writeReg SCR_EL3 (← (undefined_SCR_EL3_Type ()))
   writeReg SCR (← (undefined_SCR_Type ()))
+  writeReg _FPSCR (← (undefined_FPSCR_Type ()))
   writeReg CTR_EL0 (← (undefined_CTR_EL0_Type ()))
   writeReg MDCR_EL2 (← (undefined_MDCR_EL2_Type ()))
   writeReg _HDCR (← (undefined_HDCR_Type ()))
@@ -191,8 +199,11 @@ def initialize_registers (_ : Unit) : SailM Unit := do
   writeReg GCSCR_EL3 (← (undefined_GCSCR_EL3_Type ()))
   writeReg _HCR (← (undefined_HCR_Type ()))
   writeReg SCTLR_EL2 (← (undefined_SCTLR_EL2_Type ()))
+  writeReg _HSCTLR (← (undefined_HSCTLR_Type ()))
   writeReg SCTLR_EL1 (← (undefined_SCTLR_EL1_Type ()))
   writeReg SCTLR_EL3 (← (undefined_SCTLR_EL3_Type ()))
+  writeReg _SCTLR_NS (← (undefined_SCTLR_Type ()))
+  writeReg SCTLR_S (← (undefined_SCTLR_Type ()))
   writeReg ESR_EL1 (← (undefined_ESR_EL1_Type ()))
   writeReg ESR_EL2 (← (undefined_ESR_EL2_Type ()))
   writeReg ESR_EL3 (← (undefined_ESR_EL3_Type ()))
@@ -222,6 +233,16 @@ def initialize_registers (_ : Unit) : SailM Unit := do
   writeReg VBAR_EL1 (← (undefined_bitvector 64))
   writeReg VBAR_EL2 (← (undefined_bitvector 64))
   writeReg VBAR_EL3 (← (undefined_bitvector 64))
+  writeReg _VBAR_NS (← (undefined_bitvector 32))
+  writeReg VBAR_S (← (undefined_bitvector 32))
+  writeReg _HDFAR (← (undefined_bitvector 32))
+  writeReg _HIFAR (← (undefined_bitvector 32))
+  writeReg _HPFAR (← (undefined_HPFAR_Type ()))
+  writeReg _HSR (← (undefined_HSR_Type ()))
+  writeReg _ELR_hyp (← (undefined_bitvector 32))
+  writeReg _HVBAR (← (undefined_bitvector 32))
+  writeReg FPEXC32_EL2 (← (undefined_FPEXC32_EL2_Type ()))
+  writeReg _FPEXC (← (undefined_FPEXC_Type ()))
 
 def sail_model_init (x_0 : Unit) : SailM Unit := do
   writeReg FEAT_AES_IMPLEMENTED true

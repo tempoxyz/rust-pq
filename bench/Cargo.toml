@@ -18,6 +18,8 @@ asm010 = ["sha2_010/asm"]
 # named `verified+hw-sha2`. A separate configuration because Cargo unifies features:
 # one build cannot contain ../rust both with and without it.
 hw = ["slhdsa/hw-sha2", "slhdsa_api/hw-sha2"]
+# The verified crate's runtime-dispatched SHA-2 and SHAKE kernels (benches/shake.rs).
+platform = ["slhdsa/platform-sha2"]
 
 [dependencies]
 slhdsa = { path = "../rust", features = ["hazmat"] }
@@ -41,6 +43,9 @@ pqcrypto-sphincsplus = "=0.7.2"
 pqcrypto-traits = "0.3"
 sha2 = "=0.11.1"
 sha2_010 = { package = "sha2", version = "=0.10.9" }
+sha3_010 = { package = "sha3", version = "=0.10.9" }
+# CRYPTOGAMS Keccak assembly (the keccak-asm backend used by reth), benches/shake.rs.
+sha3-asm = "=0.1.9"
 rand_core_06 = { package = "rand_core", version = "0.6" }
 hex = "0.4"
 serde_json = "1"
@@ -61,6 +66,10 @@ harness = false
 
 [[bench]]
 name = "sets"
+harness = false
+
+[[bench]]
+name = "shake"
 harness = false
 
 [workspace]

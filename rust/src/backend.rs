@@ -315,7 +315,7 @@ pub(crate) fn sha2_fors_pk_from_sig<const N: usize>(
 /// Accelerated single-state Keccak-f[1600]; returns `true` when handled.
 #[inline]
 pub(crate) fn shake_permute(state: &mut [u64; 25]) -> bool {
-    #[cfg(all(feature = "parallel", target_arch = "x86_64", target_feature = "sse2"))]
+    #[cfg(all(target_arch = "x86_64", target_feature = "sse2"))]
     if crate::sha256::x86::avx512_available() {
         // Absorbing an all-zero rate block applies exactly one Keccak permutation.
         crate::shake256::stream_x86::blocks(state, &[0; 136]);

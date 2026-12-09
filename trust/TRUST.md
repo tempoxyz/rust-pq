@@ -12,8 +12,8 @@ python3 mutations/semantic.py OUT.json                # statement-weakening case
 MUT_PROJECT=lean-hw python3 mutations/semantic.py OUT.json
 ```
 
-Lean comes from `../lean/lean-toolchain` (v4.36.0); `bwrap` must be installed: every step that
-elaborates or reads build output refuses to run without it.
+Lean comes from `../lean/lean-toolchain` (v4.36.0); `bwrap` must be installed and the kernel must
+offer Landlock: every step that elaborates or reads build output refuses to run without either.
 
 ## What a passing run says
 
@@ -22,7 +22,11 @@ elaborates or reads build output refuses to run without it.
    `implemented_by`/`extern`, elaboration-time code, local syntax and elaborators), except reviewed
    exceptions pinned to each file's SHA-256 (`config/review_exceptions.py` writes them, with a reason each).
 2. **Sandboxed build.** The project and the satisfiability witnesses were built inside bubblewrap
-   (no network, writes only under `.lake`).
+   (no network, no new user namespaces, writes only under `.lake`), and inside that under a
+   second, independent tier (`confine.py`): Landlock limits writes to the build tree and denies TCP,
+   and a seccomp filter refuses namespace, mount, tracing, BPF and kernel-keyring calls and
+   non-Unix sockets. Either tier missing stops the step (exit 125). Spec extraction and kernel replay
+   run under the same two tiers.
 3. **Spec-surface lock (speclock).** For every root theorem, the kernel term of its statement, the
    transitive meaning closure of the statement (every definition, inductive, instance and library
    declaration it depends on) and, separately, its proof closure hash to what the reviewed golden file
@@ -55,8 +59,13 @@ elaborates or reads build output refuses to run without it.
    lemmas; for each of the six parameter sets `witnesses/SpecWitness/Totality.lean` (written by
    `witnesses/gen_totality.py`) proves the instrumented run returns on every input with room for
    the message, so together they give the result for every such input.
-7. **Receipt.** `out/receipt.json` binds all of the above to the commit, the working-tree delta, every
-   source hash, the golden file and the toolchain binaries; `receipt.py verify` re-checks it.
+7. **Receipt.** `out/receipt.json` (schema `receipt/2`) binds all of the above to the commit, the
+   working-tree delta, every source hash, the golden file, the toolchain binaries and the SHA-256 of
+   each step's report. Every report lists the settings that relaxed its step (a sandbox tier off,
+   fewer kernels, `--accept-vacuity-debt`, a reused export, skipped tool preparation); the receipt
+   collects them as `taint_reasons` and has status `verified` only when there are none, so a run
+   with a relaxed step is `tainted`, never `verified`. A report that does not list its settings counts
+   as relaxed. `receipt.py verify --reports DIR` re-checks the report hashes and re-derives the taint.
 
 It does not say that the `discharged_by` theorems cover every input of the conditional root (that is a
 review question, recorded in each `reason`), that the golden statements are the intended ones (that is what reviewing the golden
@@ -98,8 +107,11 @@ Mutation cases (each edits a copy of the tree and expects the pipeline to reject
 | C02 | control: proof-only change of `sha512_hw_active_eq` | passes, reported as a note |
 
 Result: lean/ 11/11 (`evidence/lean.mutations-semantic.json`), lean-hw/ 7/7
-(`evidence/lean-hw.mutations-semantic.json`), both run against the current speclock and theorem-shape check. The preflight, replay, receipt and sandbox mutation
-suites run against the shared tooling in tempoxyz/minirust-lean (`trust/TRUST.md` there).
+(`evidence/lean-hw.mutations-semantic.json`), both run against the current speclock and theorem-shape check. The preflight, replay, receipt,
+sandbox, speclock-diff and replay-verdict suites, and the guard-code mutation run (which mutates the
+scripts themselves and requires those suites to notice every change), run against the shared
+tooling in tempoxyz/minirust-lean (`trust/TRUST.md` there); the scripts here are byte-identical
+to those (`ci.sh` aside).
 
 ## Not covered
 

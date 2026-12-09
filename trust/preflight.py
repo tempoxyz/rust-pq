@@ -263,23 +263,25 @@ def scan(text, allow_partial=False, allow_opaque=False):
     for idx in range(k, len(toks)):
         if toks[idx][1] == "import" and at_command_start(toks, idx):
             v.append((toks[idx][2], "import", "import after the header"))
-    attr_depth = 0
+    attr_depth, attr_open = 0, ""
     for idx, (kind, val, line) in enumerate(toks):
         prev = toks[idx - 1][1] if idx else ""
         nxt_tok = toks[idx + 1] if idx + 1 < len(toks) else ("", "", 0)
         nxt = nxt_tok[1]
+        # attribute lists: @[...] and the attribute [...] command (nested brackets are arguments)
         if kind == "sym" and val == "@[":
-            attr_depth = 1
+            attr_depth, attr_open = 1, "@["
+            continue
+        if kind == "sym" and val == "[" and prev == "attribute" and not attr_depth:
+            attr_depth, attr_open = 1, "attribute ["
             continue
         if attr_depth:
             if kind == "sym" and val == "[":
                 attr_depth += 1
             elif kind == "sym" and val == "]":
                 attr_depth -= 1
-            elif kind == "ident" and val in BANNED_ATTRS and prev in ("@[", ",", "local", "scoped"):
-                v.append((line, "attribute", f"@[{val}]"))
-        if kind == "ident" and val in BANNED_ATTRS and prev == "[" and idx >= 2 and toks[idx - 2][1] in ("attribute", "local", "scoped"):
-            v.append((line, "attribute", f"attribute [{val}]"))
+            elif kind == "ident" and val in BANNED_ATTRS and prev in ("@[", "[", ",", "local", "scoped"):
+                v.append((line, "attribute", f"{attr_open}{val}]"))
         last = val.rsplit(".", 1)[-1] if kind in ("ident", "qident") else val
         if kind in ("ident", "qident") and last in BANNED_IDENTS:
             v.append((line, "banned", f"{val}: {BANNED_IDENTS[last]}"))
@@ -291,7 +293,9 @@ def scan(text, allow_partial=False, allow_opaque=False):
             if val in NOTATION_CMDS and not at_command_start(toks, idx):
                 continue
             v.append((line, "construct", f"{val}: {BANNED_KEYWORDS[val]}"))
-        if kind == "ident" and val == "native" and (prev in ("+", "-") or nxt == ":="):
+        # the lexer gives ":=" as two symbols
+        if kind == "ident" and val == "native" and (prev in ("+", "-") or (
+                nxt == ":" and idx + 2 < len(toks) and toks[idx + 2][1] == "=")):
             v.append((line, "banned", "decide +native / native := true: trusts compiled code"))
         if kind == "ident" and val == "set_option":
             if nxt.startswith(OPTION_DENY_PREFIXES) or nxt in OPTION_DENY:
@@ -375,6 +379,7 @@ def run(pol, repo):
             violations.append({"file": rel, "line": 0, "rule": "exception",
                                "detail": "reviewed exception no longer needed; remove it from the policy"})
     return {"schema": "preflight/1", "ok": not violations, "files": dict(sorted(files.items())),
+            "relaxations": [],
             "exceptions_used": used_exceptions,
             "external_imports": sorted(external), "violations": violations,
             "policy": pol}

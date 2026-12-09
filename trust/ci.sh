@@ -49,5 +49,5 @@ step "receipt"
 python3 "$HERE/receipt.py" write --project "$PROJECT" --repo "$REPO" --golden "$GOLDEN" \
   --preflight "$OUT/preflight.json" --policy "$POLICY" --replay "$OUT/replay.json" --speclock-check "$OUT/speclock-check.json" \
   ${TRANSLATOR:+--translator-dir "$TRANSLATOR"} --toolchain-bin "$LEAN_BIN" --out "$OUT/receipt.json"
-python3 "$HERE/receipt.py" verify "$OUT/receipt.json" --repo "$REPO" --golden "$GOLDEN" --toolchain-bin "$LEAN_BIN"
+python3 "$HERE/receipt.py" verify "$OUT/receipt.json" --repo "$REPO" --golden "$GOLDEN" --toolchain-bin "$LEAN_BIN" --reports "$OUT"
 echo "trust pipeline passed: $OUT/receipt.json"

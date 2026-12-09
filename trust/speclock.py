@@ -32,17 +32,19 @@ def normalize(doc):
 
 
 def sandbox_prefix(repo, outdir):
-    """bubblewrap: read-only filesystem, writable output directory only, no network."""
+    """bubblewrap: read-only filesystem, writable output directory only, no network; inside it the
+    second tier (confine.py: Landlock and seccomp)."""
+    confine = [sys.executable, os.path.join(HERE, "confine.py"), "--rw", outdir, "--"]
     if os.environ.get("SPECLOCK_NO_SANDBOX"):
-        sys.stderr.write("speclock: SPECLOCK_NO_SANDBOX set, extracting without a sandbox\n")
-        return []
+        sys.stderr.write("speclock: SPECLOCK_NO_SANDBOX set, extracting without bubblewrap\n")
+        return confine
     bwrap = shutil.which("bwrap")
     if not bwrap:
         sys.exit("speclock: bwrap not found; refusing to run without a sandbox "
                  "(set SPECLOCK_NO_SANDBOX=1 to override)")
     return [bwrap, "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
             "--tmpfs", "/tmp", "--bind", outdir, outdir,
-            "--unshare-all", "--die-with-parent", "--new-session", "--chdir", repo]
+            "--unshare-all", "--unshare-user", "--disable-userns", "--die-with-parent", "--new-session", "--chdir", repo, "--"] + confine
 
 
 def generate(config, out, repo, exe=None, lake="lake"):
@@ -259,7 +261,12 @@ def main():
         with open(a.target, "rb") as f:
             gsha = hashlib.sha256(f.read()).hexdigest()
         with open(a.report, "w") as f:
-            json.dump({"rc": code, "problems": problems, "golden_sha256": gsha,
+            sys.path.insert(0, HERE)
+            import taint
+            rel = taint.env_relaxations(["SPECLOCK_NO_SANDBOX", "TRUST_SECCOMP"])
+            if a.accept_vacuity_debt:
+                rel.append(taint.flag("--accept-vacuity-debt", True, "theorems without a satisfiability witness accepted as debt"))
+            json.dump({"rc": code, "problems": problems, "golden_sha256": gsha, "relaxations": rel,
                        "messages": buf.getvalue().splitlines()}, f, indent=1)
     return code
 

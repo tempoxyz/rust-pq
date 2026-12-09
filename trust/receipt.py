@@ -15,7 +15,17 @@ A receipt records, for one run of the trust pipeline:
   results        preflight ok/violations, speclock check exit code and problems, every replay
                  checker's status and time
   trusted        what a reader still has to trust for the result to mean what it says
+  reports_sha256 SHA-256 of each step report the receipt was built from
+  taint_reasons  every relaxation the run used (taint.py): a sandbox switched off, a checker
+                 subset, a lowered checker quorum, a supplied export, accepted vacuity debt, a
+                 reused prepare, or a report that does not record its relaxations
+  status         "failed" if a step failed, else "tainted" if taint_reasons is non-empty, else
+                 "verified"; ok is true only for "verified"
   receipt_sha256 SHA-256 of the canonical JSON of everything above
+
+verify fails unless status is "verified" with no taint reasons. Given --reports DIR it also
+re-reads the step reports, checks their hashes and derives the taint reasons again, so a receipt
+re-sealed with its reasons removed fails against the reports it names.
 
 verify re-derives every input hash from the working tree and checks the receipt's own hash, so a
 receipt cannot be edited, or reused for a different tree, without failing.
@@ -30,7 +40,9 @@ import shutil
 import subprocess
 import sys
 
-SCHEMA = "receipt/1"
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+SCHEMA = "receipt/2"
+import taint  # noqa: E402  (trust/taint.py)
 HERE = os.path.dirname(os.path.abspath(__file__))
 # run outputs are not inputs: the receipt itself is written under trust/out
 OUTPUT_DIRS = ("trust/out/", "trust/evidence/", "trust/.lake/")
@@ -193,7 +205,7 @@ def trusted_list(project):
 
 def scripts():
     out = {}
-    for rel in ["speclock.py", "preflight.py", "replay.py", "receipt.py", "Trust/Hash.lean", "Trust/Main.lean",
+    for rel in ["speclock.py", "preflight.py", "replay.py", "receipt.py", "taint.py", "confine.py", "Trust/Hash.lean", "Trust/Main.lean",
                 "Trust/Sha256.lean", "Trust/SatGoal.lean", "ci.sh", "sandbox.sh"]:
         p = os.path.join(HERE, rel)
         if os.path.isfile(p):
@@ -201,6 +213,32 @@ def scripts():
     exe = os.path.join(HERE, ".lake/build/bin/speclock")
     if os.path.isfile(exe):
         out[".lake/build/bin/speclock"] = sha256_file(exe)
+    return out
+
+
+def report_hashes(a):
+    out = {"preflight": sha256_file(a.preflight)}
+    if a.replay:
+        out["replay"] = sha256_file(a.replay)
+    if a.speclock_check:
+        out["speclock_check"] = sha256_file(a.speclock_check)
+    for i, p in enumerate(a.difftest or []):
+        out[f"difftest_{i}"] = sha256_file(p)
+    return out
+
+
+def taint_reasons(pre, chk, rep, diffs, environ):
+    """Every relaxation behind this run, from the receipt writer's environment and each report."""
+    out = [f"receipt: env {r['name']}={r['value']}: {r['effect']}" for r in taint.env_relaxations(environ=environ)]
+    out += taint.reasons("preflight", pre)
+    if chk is None:
+        out.append("speclock: no spec-surface check bound to the receipt")
+    out += taint.reasons("speclock", chk)
+    if rep is None:
+        out.append("replay: no kernel replay bound to the receipt")
+    out += taint.reasons("replay", rep)
+    for i, d in enumerate(diffs):
+        out += taint.reasons(f"difftest[{d.get('mode', i)}]", d)
     return out
 
 
@@ -233,12 +271,19 @@ def build(a):
                 "checkers": {k: {"status": v["status"], "seconds": v.get("seconds"), "independent": v["independent"]}
                              for k, v in sorted(rep["checkers"].items())}},
         },
-        "sandbox": {"builds": os.environ.get("TRUST_SANDBOX", "on"), "tool": "bubblewrap (trust/sandbox.sh): read-only /, writable .lake only, --unshare-all (no network)"},
+        "sandbox": {"builds": os.environ.get("TRUST_SANDBOX", "on"), "second_tier": os.environ.get("TRUST_SECCOMP", "on"),
+                    "tool": "bubblewrap (trust/sandbox.sh): read-only /, writable .lake only, --unshare-all (no network); "
+                            "second tier (trust/confine.py): seccomp filter and Landlock write ruleset"},
         "trust_scripts_sha256": scripts(),
         "trusted": trusted_list(a.project),
     }
-    ok = os.environ.get("TRUST_SANDBOX", "on") == "on" and pre["ok"] and json.load(open(policy_path)) == pre["policy"] and (chk is None or chk.get("rc") == 0) and (rep is None or rep["ok"])
-    doc["ok"] = bool(ok)
+    diffs = [json.load(open(p)) for p in (a.difftest or [])]
+    doc["reports_sha256"] = report_hashes(a)
+    doc["taint_reasons"] = taint_reasons(pre, chk, rep, diffs, os.environ)
+    passed = (pre["ok"] and json.load(open(policy_path)) == pre["policy"] and (chk is None or chk.get("rc") == 0)
+              and (rep is None or rep["ok"]))
+    doc["status"] = "failed" if not passed else "tainted" if doc["taint_reasons"] else "verified"
+    doc["ok"] = doc["status"] == "verified"
     doc["receipt_sha256"] = sha256_bytes(canon(doc))
     return doc
 
@@ -270,12 +315,40 @@ def verify(a):
     for k, v in doc["toolchain"]["binaries_sha256"].items():
         if tc["binaries_sha256"].get(k) != v:
             problems.append(f"toolchain binary {k} differs from the receipt")
-    if not doc.get("ok"):
+    if doc.get("schema") != SCHEMA:
+        problems.append(f"receipt schema {doc.get('schema')} is not {SCHEMA} (it predates taint recording)")
+    sb = doc.get("sandbox") or {}
+    if sb.get("builds") != "on" or sb.get("second_tier") != "on":
+        problems.append(f"receipt records sandbox builds={sb.get('builds')} second_tier={sb.get('second_tier')}, not both on")
+    if doc.get("taint_reasons"):
+        problems.append("receipt is tainted: " + "; ".join(doc["taint_reasons"]))
+    if doc.get("status") == "failed" or not doc.get("ok"):
         problems.append("receipt records a failed run")
+    elif doc.get("status") != "verified":
+        problems.append(f"receipt records a {doc.get('status')} run, not a verified one")
+    if a.reports:
+        names = {"preflight": "preflight.json", "replay": "replay.json", "speclock_check": "speclock-check.json"}
+        loaded = {}
+        for k, h in sorted(doc.get("reports_sha256", {}).items()):
+            fn = names.get(k)
+            if fn is None:
+                problems.append(f"report {k} cannot be re-read from --reports (only {', '.join(sorted(names))})")
+                continue
+            p = os.path.join(a.reports, fn)
+            if not os.path.isfile(p) or sha256_file(p) != h:
+                problems.append(f"report {fn} in {a.reports} is not the one the receipt was built from")
+                continue
+            loaded[k] = json.load(open(p))
+        if "preflight" in loaded:
+            again = taint_reasons(loaded["preflight"], loaded.get("speclock_check"), loaded.get("replay"), [], {})
+            env_part = [r for r in doc.get("taint_reasons", []) if r.startswith("receipt: env ")]
+            if sorted(again) != sorted(r for r in doc.get("taint_reasons", []) if r not in env_part):
+                problems.append("taint reasons derived from the reports differ from the receipt's: " + "; ".join(again))
     for p in problems:
         print("receipt: " + p)
-    print("receipt: verified" if not problems else f"receipt: {len(problems)} problem(s)")
-    return 0 if not problems else 1
+    ok = not problems
+    print("receipt: verified" if ok else f"receipt: {len(problems)} problem(s)")
+    return 0 if ok else 1
 
 
 def toolchain_check(a):
@@ -307,6 +380,7 @@ def main():
     w.add_argument("--replay", help="replay result JSON")
     w.add_argument("--speclock-check", help="JSON with rc and problems of the speclock check")
     w.add_argument("--translator-dir")
+    w.add_argument("--difftest", action="append", help="difftest summary JSON to bind (repeatable)")
     w.add_argument("--untracked-dirs", default="trust", help="comma-separated untracked dirs to hash")
     w.add_argument("--toolchain-bin", default=os.path.dirname(shutil.which("lean") or "/usr/bin/lean"))
     w.add_argument("--out", required=True)
@@ -314,6 +388,7 @@ def main():
     v.add_argument("receipt")
     v.add_argument("--repo", required=True)
     v.add_argument("--golden")
+    v.add_argument("--reports", help="directory with the step reports; re-derive taint from them")
     v.add_argument("--toolchain-bin", default=os.path.dirname(shutil.which("lean") or "/usr/bin/lean"))
     t = sub.add_parser("toolchain-check")
     t.add_argument("--lock", required=True)
@@ -334,7 +409,9 @@ def main():
         with open(a.out, "w") as f:
             json.dump(doc, f, indent=1, sort_keys=True)
             f.write("\n")
-        print(f"receipt: wrote {a.out} ok={doc['ok']} sha256={doc['receipt_sha256']}")
+        print(f"receipt: wrote {a.out} status={doc['status']} ok={doc['ok']} sha256={doc['receipt_sha256']}")
+        for r in doc["taint_reasons"]:
+            print("receipt: tainted: " + r)
         return 0 if doc["ok"] else 1
     return verify(a)
 

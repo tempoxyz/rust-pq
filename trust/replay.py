@@ -50,6 +50,8 @@ CHECKERS = [
 ]
 
 
+DEFAULT_MIN_CHECKERS = 2
+
 def sha256_file(p):
     h = hashlib.sha256()
     with open(p, "rb") as f:
@@ -59,6 +61,10 @@ def sha256_file(p):
 
 
 def bwrap(argv, ro=(), rw=(), cwd="/"):
+    confine = [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "confine.py")]
+    for p in rw:
+        confine += ["--rw", p]
+    argv = confine + ["--"] + argv
     if os.environ.get("TRUST_NO_SANDBOX"):
         return argv
     cmd = ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp"]
@@ -66,7 +72,7 @@ def bwrap(argv, ro=(), rw=(), cwd="/"):
         cmd += ["--ro-bind", p, p]
     for p in rw:
         cmd += ["--bind", p, p]
-    cmd += ["--unshare-all", "--die-with-parent", "--new-session", "--chdir", cwd, "--"]
+    cmd += ["--unshare-all", "--unshare-user", "--disable-userns", "--die-with-parent", "--new-session", "--chdir", cwd, "--"]
     return cmd + argv
 
 
@@ -110,7 +116,7 @@ def main():
     ap.add_argument("--out", required=True, help="result JSON")
     ap.add_argument("--keep-export", help="also keep the NDJSON export here")
     ap.add_argument("--timeout", type=int, default=3600)
-    ap.add_argument("--min-checkers", type=int, default=2)
+    ap.add_argument("--min-checkers", type=int, default=DEFAULT_MIN_CHECKERS)
     ap.add_argument("--only", help="comma-separated checker names")
     ap.add_argument("--from-export", help="check this NDJSON export instead of exporting the golden roots")
     a = ap.parse_args()
@@ -129,7 +135,17 @@ def main():
     roots = sorted(set(roots) | set(discharging))
     work = tempfile.mkdtemp(prefix="replay-")
     export = os.path.join(work, "export.ndjson")
+    import taint  # next to this script, which Python puts first on sys.path
+    rel = taint.env_relaxations(["TRUST_NO_SANDBOX", "TRUST_SECCOMP"])
+    if a.only:
+        rel.append(taint.flag("--only", a.only, "only the named checkers ran"))
+    if a.min_checkers < DEFAULT_MIN_CHECKERS:
+        rel.append(taint.flag("--min-checkers", a.min_checkers,
+                              f"fewer than {DEFAULT_MIN_CHECKERS} independent checkers required to accept"))
+    if a.from_export:
+        rel.append(taint.flag("--from-export", a.from_export, "checked a supplied export instead of exporting the golden roots"))
     result = {"schema": "kernel-replay/1", "golden": os.path.relpath(os.path.abspath(a.golden), repo),
+              "relaxations": rel,
               "golden_sha256": sha256_file(a.golden), "roots": len(roots) - len(discharging),
               "discharging_theorems": len(discharging), "checkers": {}}
     lake = os.path.join(binp, "lake")

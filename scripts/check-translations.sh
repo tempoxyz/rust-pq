@@ -17,4 +17,5 @@ git diff --exit-code -- \
   lean/Ct/Funs.lean lean-hw/Ct/Funs.lean \
   lean/Facade/Funs.lean lean/Facade/Types.lean \
   || { echo "Committed translations are stale: run scripts/check-translations.sh and commit the result." >&2; exit 1; }
+python3 scripts/check-prehash-digest.py --translations-only
 echo "Committed translations match the Rust sources."

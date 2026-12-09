@@ -19,18 +19,26 @@ open PrehashDigestRust
 
 /-- Specification-level view of `PrehashDigestRust.prehash.PreHash`. -/
 def preHashS : PrehashDigestRust.prehash.PreHash → Spec.PreHash.PreHash
-  | .Sha256   => .sha256
-  | .Sha512   => .sha512
-  | .Shake128 => .shake128
-  | .Shake256 => .shake256
+  | .Sha224     => .sha224
+  | .Sha256     => .sha256
+  | .Sha384     => .sha384
+  | .Sha512     => .sha512
+  | .Sha512_224 => .sha512_224
+  | .Sha512_256 => .sha512_256
+  | .Sha3_224   => .sha3_224
+  | .Sha3_256   => .sha3_256
+  | .Sha3_384   => .sha3_384
+  | .Sha3_512   => .sha3_512
+  | .Shake128   => .shake128
+  | .Shake256   => .shake256
 
 /-- Specification-level parameter set for `(family, p)`. -/
-def familyParams (family : cache.HashFamily) (p : PrehashDigestRust.params.Params) : Spec.Params :=
+def familyParams (family : family.HashFamily) (p : PrehashDigestRust.params.Params) : Spec.Params :=
   match family with
   | .Sha2  => paramsS (toSlhParams p)
   | .Shake => Shake.params (toSlhParams p)
 
-/-! ## Keccak-f[1600] equivalence and SHAKE128 proof (FIPS 202 §6.2) -/
+/-! ## Keccak-f[1600] equivalence and generic Keccak sponge / SHA-3 / SHAKE128 proof (FIPS 202 §6) -/
 
 @[step]
 theorem keccak_f1600_spec (a : Array U64 25#usize) :
@@ -71,23 +79,25 @@ private theorem drop_eight_eq {α : Type} (l : List α) (i : Nat) (h : i + 8 ≤
   rfl
 
 set_option maxHeartbeats 2000000 in
-private theorem shake128_loop0_spec (input : Slice U8) (lanes : Array U64 25#usize)
-    (pos i : Usize) (hi : i.val ≤ input.length) (hpos : pos.val < 168) (hal : pos.val % 8 = 0) :
-    PrehashDigestRust.prehash.shake128_loop0 input lanes pos i ⦃ r =>
-      r.2.2.val ≤ input.length ∧ r.2.1.val < 168 ∧
-      ((bytes input.val).drop r.2.2.val).foldl Spec.PreHash.feed128 (Keccak.words r.1, r.2.1.val) =
-        ((bytes input.val).drop i.val).foldl Spec.PreHash.feed128 (Keccak.words lanes, pos.val) ⦄ := by
+private theorem keccak_sponge_loop0_spec (rate : Usize)
+    (hrate_pos : 8 ≤ rate.val) (hrate_le : rate.val ≤ 200) (hrate_mod : rate.val % 8 = 0)
+    (input : Slice U8) (lanes : Array U64 25#usize)
+    (pos i : Usize) (hi : i.val ≤ input.length) (hpos : pos.val < rate.val) (hal : pos.val % 8 = 0) :
+    PrehashDigestRust.prehash.keccak_sponge_loop0 rate input lanes pos i ⦃ r =>
+      r.2.2.val ≤ input.length ∧ r.2.1.val < rate.val ∧
+      ((bytes input.val).drop r.2.2.val).foldl (Spec.PreHash.feedSponge rate.val) (Keccak.words r.1, r.2.1.val) =
+        ((bytes input.val).drop i.val).foldl (Spec.PreHash.feedSponge rate.val) (Keccak.words lanes, pos.val) ⦄ := by
   let target :=
-    ((bytes input.val).drop i.val).foldl Spec.PreHash.feed128 (Keccak.words lanes, pos.val)
-  unfold PrehashDigestRust.prehash.shake128_loop0
+    ((bytes input.val).drop i.val).foldl (Spec.PreHash.feedSponge rate.val) (Keccak.words lanes, pos.val)
+  unfold PrehashDigestRust.prehash.keccak_sponge_loop0
   apply loop.spec_decr_nat
     (measure := fun (p : Array U64 25#usize × Usize × Usize) => input.length - p.2.2.val)
-    (inv := fun p => p.2.2.val ≤ input.length ∧ p.2.1.val < 168 ∧ p.2.1.val % 8 = 0 ∧
-      ((bytes input.val).drop p.2.2.val).foldl Spec.PreHash.feed128 (Keccak.words p.1, p.2.1.val) =
+    (inv := fun p => p.2.2.val ≤ input.length ∧ p.2.1.val < rate.val ∧ p.2.1.val % 8 = 0 ∧
+      ((bytes input.val).drop p.2.2.val).foldl (Spec.PreHash.feedSponge rate.val) (Keccak.words p.1, p.2.1.val) =
         target)
   · rintro ⟨st, p, k⟩ ⟨hk, hp, hmod, acc⟩
     simp only at hk hp hmod acc
-    simp only [PrehashDigestRust.prehash.shake128_loop0.body, step_simps]
+    simp only [PrehashDigestRust.prehash.keccak_sponge_loop0.body, step_simps]
     step as ⟨i2, hi2⟩
     spec_split
     · step as ⟨i3, hi3⟩
@@ -119,13 +129,14 @@ private theorem shake128_loop0_spec (input : Slice U8) (lanes : Array U64 25#usi
         have hdrop := drop_eight_eq (bytes input.val) k.val hlen
         rw [hdrop, List.foldl_append] at acc
         have hlane : p.val = 8 * (p.val / 8) := by omega
-        have hrate : p.val / 8 < 21 := by omega
+        have hrate : p.val / 8 < rate.val / 8 := by omega
         have hval25 : p.val / 8 < (Keccak.words st).size := by simp [Keccak.words]; omega
         have h8 : ([ (bytes input.val)[k.val], (bytes input.val)[k.val + 1],
             (bytes input.val)[k.val + 2], (bytes input.val)[k.val + 3],
             (bytes input.val)[k.val + 4], (bytes input.val)[k.val + 5],
             (bytes input.val)[k.val + 6], (bytes input.val)[k.val + 7] ]).length = 8 := rfl
-        have hfw := Spec.PreHash.feedWord128 (Keccak.words st) (p.val / 8) _ h8 hval25 hrate
+        have hfw := Spec.PreHash.feedWordSponge rate.val hrate_mod (by omega)
+          (Keccak.words st) (p.val / 8) _ h8 hval25 hrate
         rw [← hlane] at hfw
         rw [hfw] at acc
         have hword : word.bv = Spec.Keccak.laneBytes 0
@@ -146,49 +157,49 @@ private theorem shake128_loop0_spec (input : Slice U8) (lanes : Array U64 25#usi
           rw [hback, words_set]
           simp only [hidx, hxored_bv, hcur,
             Keccak.words_get st (p.val / 8) (by change p.val / 8 < 25; omega)]
-        by_cases hbound : pos1 = PrehashDigestRust.prehash.RATE_SHAKE128
+        by_cases hbound : pos1 = rate
         · simp only [hbound, ↓reduceIte]
-          have hp168 : p.val + 8 = 168 := by
-            rw [← hpos1, hbound]; simp [PrehashDigestRust.prehash.RATE_SHAKE128]
-          have h20 : p.val / 8 = 20 := by omega
+          have hpeq : p.val + 8 = rate.val := by rw [← hpos1, hbound]
           have hilen : input.length = input.val.length := rfl
           step with keccak_f1600_spec as ⟨lanes2, hlanes2⟩
-          refine ⟨by omega, by decide, by decide, ?_, by omega⟩
-          simp only [h20, ↓reduceIte] at acc
-          change ((bytes input.val).drop k8.val).foldl Spec.PreHash.feed128 (Keccak.words lanes2, 0) = target
+          refine ⟨by omega, by simp; omega, by decide, ?_, by omega⟩
+          dsimp only at acc
+          rw [if_pos hpeq] at acc
           rw [hlanes2, hnext, hword]
-          simpa only [hk8', h20] using acc
+          simpa only [hk8', show (0#usize).val = 0 from rfl] using acc
         · simp only [hbound, ↓reduceIte, step_simps]
-          have hpne : p.val + 8 ≠ 168 := by
+          have hpne : p.val + 8 ≠ rate.val := by
             intro bad; apply hbound; apply UScalar.eq_of_val_eq
-            rw [hpos1, bad]; simp [PrehashDigestRust.prehash.RATE_SHAKE128]
-          have hne20 : p.val / 8 ≠ 20 := by omega
+            rw [hpos1]; exact bad
           have hilen : input.length = input.val.length := rfl
-          simp only [hne20, ↓reduceIte] at acc
+          dsimp only at acc
+          rw [if_neg hpne] at acc
           refine ⟨by omega, by omega, by omega, ?_, by omega⟩
           rw [hnext, hword]
-          simpa only [hk8', hpos1, ← hlane] using acc
+          simpa only [hk8', hpos1] using acc
       · simp only [step_simps]; exact ⟨hk, hp, acc⟩
     · simp only [step_simps]; exact ⟨hk, hp, acc⟩
   · exact ⟨hi, hpos, hal, rfl⟩
 
-private theorem shake128_loop1_spec (input : Slice U8) (lanes : Array U64 25#usize)
-    (pos i : Usize) (hi : i.val ≤ input.length) (hpos : pos.val < 168) :
-    PrehashDigestRust.prehash.shake128_loop1 input lanes pos i ⦃ r =>
+private theorem keccak_sponge_loop1_spec (rate : Usize)
+    (hrate_pos : 8 ≤ rate.val) (hrate_le : rate.val ≤ 200)
+    (input : Slice U8) (lanes : Array U64 25#usize)
+    (pos i : Usize) (hi : i.val ≤ input.length) (hpos : pos.val < rate.val) :
+    PrehashDigestRust.prehash.keccak_sponge_loop1 rate input lanes pos i ⦃ r =>
       (Keccak.words r.1, r.2.val) =
-        ((bytes input.val).drop i.val).foldl Spec.PreHash.feed128 (Keccak.words lanes, pos.val) ∧
-      r.2.val < 168 ⦄ := by
+        ((bytes input.val).drop i.val).foldl (Spec.PreHash.feedSponge rate.val) (Keccak.words lanes, pos.val) ∧
+      r.2.val < rate.val ⦄ := by
   let target :=
-    ((bytes input.val).drop i.val).foldl Spec.PreHash.feed128 (Keccak.words lanes, pos.val)
-  unfold PrehashDigestRust.prehash.shake128_loop1
+    ((bytes input.val).drop i.val).foldl (Spec.PreHash.feedSponge rate.val) (Keccak.words lanes, pos.val)
+  unfold PrehashDigestRust.prehash.keccak_sponge_loop1
   apply loop.spec_decr_nat
     (measure := fun (p : Array U64 25#usize × Usize × Usize) => input.length - p.2.2.val)
-    (inv := fun p => p.2.2.val ≤ input.length ∧ p.2.1.val < 168 ∧
-      ((bytes input.val).drop p.2.2.val).foldl Spec.PreHash.feed128 (Keccak.words p.1, p.2.1.val) =
+    (inv := fun p => p.2.2.val ≤ input.length ∧ p.2.1.val < rate.val ∧
+      ((bytes input.val).drop p.2.2.val).foldl (Spec.PreHash.feedSponge rate.val) (Keccak.words p.1, p.2.1.val) =
         target)
   · rintro ⟨st, p, k⟩ ⟨hk, hp, acc⟩
     simp only at hk hp acc
-    simp only [PrehashDigestRust.prehash.shake128_loop1.body, step_simps]
+    simp only [PrehashDigestRust.prehash.keccak_sponge_loop1.body, step_simps]
     spec_split
     · have hkd : k.val < input.val.length := by scalar_tac
       rw [← List.getElem_cons_drop (show k.val < (bytes input.val).length by simpa),
@@ -210,28 +221,27 @@ private theorem shake128_loop1_spec (input : Slice U8) (lanes : Array U64 25#usi
         simp only [hi7, hi9_bv, hi8, hi6_bv, hi3, hi2, hi5, hi4,
           UScalar.cast_bv_eq, Keccak.words_get st (p.val / 8) (by scalar_tac)]
         rfl
-      by_cases boundary : pos1 = PrehashDigestRust.prehash.RATE_SHAKE128
+      by_cases boundary : pos1 = rate
       · simp only [boundary, ↓reduceIte]
         step with keccak_f1600_spec as ⟨lanes3, hlanes3⟩
         step as ⟨k1, hk1⟩
-        have he : p.val + 1 = 168 := by
-          rw [← hpos1, boundary]; simp [PrehashDigestRust.prehash.RATE_SHAKE128]
-        refine ⟨by scalar_tac, by decide, ?_, by scalar_tac⟩
+        have he : p.val + 1 = rate.val := by rw [← hpos1, boundary]
+        refine ⟨by scalar_tac, by scalar_tac, ?_, by scalar_tac⟩
         rw [hk1]
         have hstep : (Keccak.words lanes3, (0#usize).val) =
-            Spec.PreHash.feed128 (Keccak.words st, p.val) (input.val[k.val]).bv := by
-          simp only [Spec.PreHash.feed128, he, ↓reduceIte, hlanes3, inLane]; rfl
+            Spec.PreHash.feedSponge rate.val (Keccak.words st, p.val) (input.val[k.val]).bv := by
+          simp only [Spec.PreHash.feedSponge, he, ↓reduceIte, hlanes3, inLane]; rfl
         simpa only [hstep, bytes] using acc
       · simp only [boundary, ↓reduceIte, bind_ok]
         step as ⟨k1, hk1⟩
-        have he : p.val + 1 ≠ 168 := by
+        have he : p.val + 1 ≠ rate.val := by
           intro bad; apply boundary; apply UScalar.eq_of_val_eq
-          rw [hpos1, bad]; simp [PrehashDigestRust.prehash.RATE_SHAKE128]
+          rw [hpos1, bad]
         refine ⟨by scalar_tac, by scalar_tac, ?_, by scalar_tac⟩
         rw [hk1]
         have hstep : (Keccak.words (back i9), pos1.val) =
-            Spec.PreHash.feed128 (Keccak.words st, p.val) (input.val[k.val]).bv := by
-          simp [Spec.PreHash.feed128, inLane, hpos1, he]
+            Spec.PreHash.feedSponge rate.val (Keccak.words st, p.val) (input.val[k.val]).bv := by
+          simp [Spec.PreHash.feedSponge, inLane, hpos1, he]
         simpa only [hstep, bytes] using acc
     · simp only [step_simps]
       have endAt : k.val = input.val.length := by scalar_tac
@@ -245,61 +255,99 @@ private theorem put_prefix (out : Slice U8) (i : Usize) (x : U8) (hi : i.val < o
     List.take_set_of_le (le_refl i.val), List.getElem_set_self]
   simp
 
-private def emits128 (a : Array U64 25#usize) (out : Slice U8) (pos i : Nat) : Spec.Bytes :=
-  bytes (out.val.take i) ++ Spec.PreHash.squeeze128 (Keccak.words a) pos (out.length - i)
+private def emitsSponge (rate : Nat) (a : Array U64 25#usize) (out : Slice U8) (pos i : Nat) : Spec.Bytes :=
+  bytes (out.val.take i) ++ Spec.PreHash.squeezeSponge rate (Keccak.words a) pos (out.length - i)
 
-private theorem emit128_step (block a : Array U64 25#usize) (buf : Slice U8)
+private theorem emitSponge_step (rate : Nat) (block a : Array U64 25#usize) (buf : Slice U8)
     (pos atPos idx : Usize) (byte : U8) (valid : idx.val < buf.length)
     (next : (Keccak.words block, atPos.val) =
-      (if pos.val = 168 then (Spec.Keccak.permute (Keccak.words a), 0)
+      (if pos.val = rate then (Spec.Keccak.permute (Keccak.words a), 0)
        else (Keccak.words a, pos.val)))
     (byteEq : byte.bv = Spec.Keccak.extractByte (Keccak.words block) atPos.val) :
-    emits128 block (buf.set idx byte) (atPos.val + 1) (idx.val + 1) =
-      emits128 a buf pos.val idx.val := by
-  unfold emits128
+    emitsSponge rate block (buf.set idx byte) (atPos.val + 1) (idx.val + 1) =
+      emitsSponge rate a buf pos.val idx.val := by
+  unfold emitsSponge
   rw [put_prefix _ _ _ valid]
   have count : buf.length - idx.val = (buf.length - (idx.val + 1)) + 1 := by omega
-  rw [count, Spec.PreHash.squeeze128, ← next]
+  rw [count, Spec.PreHash.squeezeSponge, ← next]
   simp [byteEq, Slice.length]
 
-private theorem shake128_loop2_spec (initial : Array U64 25#usize) (out : Slice U8) :
-    PrehashDigestRust.prehash.shake128_loop2 out initial 0#usize 0#usize ⦃ r =>
-      bytes r.val = Spec.PreHash.squeeze128 (Keccak.words initial) 0 out.length ⦄ := by
-  let target := Spec.PreHash.squeeze128 (Keccak.words initial) 0 out.length
-  unfold PrehashDigestRust.prehash.shake128_loop2
+private theorem keccak_sponge_loop2_spec (rate : Usize)
+    (hrate_pos : 8 ≤ rate.val) (hrate_le : rate.val ≤ 200)
+    (initial : Array U64 25#usize) (out : Slice U8) :
+    PrehashDigestRust.prehash.keccak_sponge_loop2 rate out initial 0#usize 0#usize ⦃ r =>
+      bytes r.val = Spec.PreHash.squeezeSponge rate.val (Keccak.words initial) 0 out.length ⦄ := by
+  let target := Spec.PreHash.squeezeSponge rate.val (Keccak.words initial) 0 out.length
+  unfold PrehashDigestRust.prehash.keccak_sponge_loop2
   apply loop.spec_decr_nat
     (measure := fun (p : Slice U8 × Array U64 25#usize × Usize × Usize) => out.length - p.2.2.2.val)
     (inv := fun p => p.1.length = out.length ∧ p.2.2.2.val ≤ out.length ∧
-      p.2.2.1.val ≤ 168 ∧ emits128 p.2.1 p.1 p.2.2.1.val p.2.2.2.val = target)
-  · rintro ⟨buf, a, pos, idx⟩ ⟨len, bound, rate, acc⟩
-    simp only at len bound rate acc
-    simp only [PrehashDigestRust.prehash.shake128_loop2.body, step_simps]
+      p.2.2.1.val ≤ rate.val ∧ emitsSponge rate.val p.2.1 p.1 p.2.2.1.val p.2.2.2.val = target)
+  · rintro ⟨buf, a, pos, idx⟩ ⟨len, bound, hrate, acc⟩
+    simp only at len bound hrate acc
+    simp only [PrehashDigestRust.prehash.keccak_sponge_loop2.body, step_simps]
     spec_split
     · have valid : idx.val < buf.length := by scalar_tac
-      have run : (if pos = PrehashDigestRust.prehash.RATE_SHAKE128 then do
+      have run : (if pos = rate then do
           let a' ← PrehashDigestRust.prehash.keccak_f1600 a
           ok (a', 0#usize) else ok (a, pos)) ⦃ pair =>
-          pair.2.val < 168 ∧ (Keccak.words pair.1, pair.2.val) =
-            (if pos.val = 168 then (Spec.Keccak.permute (Keccak.words a), 0)
+          pair.2.val < rate.val ∧ (Keccak.words pair.1, pair.2.val) =
+            (if pos.val = rate.val then (Spec.Keccak.permute (Keccak.words a), 0)
              else (Keccak.words a, pos.val)) ⦄ := by
-        by_cases atEnd : pos = PrehashDigestRust.prehash.RATE_SHAKE128
-        · subst pos; simp only [↓reduceIte]; step*; simp [PrehashDigestRust.prehash.RATE_SHAKE128, *]
-        · have endNe : pos.val ≠ 168 := by
-            intro he; apply atEnd; apply UScalar.eq_of_val_eq
-            simp [he, PrehashDigestRust.prehash.RATE_SHAKE128]
+        by_cases atEnd : pos = rate
+        · subst pos; simp only [↓reduceIte]; step*
+        · have endNe : pos.val ≠ rate.val := by
+            intro he; apply atEnd; exact UScalar.eq_of_val_eq he
           simp [atEnd, endNe]; omega
       let* ⟨block, atPos, fits, next⟩ ← run
       step*
       refine ⟨by scalar_tac, by scalar_tac, by scalar_tac, ?_, by scalar_tac⟩
       rw [s_post, out_pos2_post, out_i1_post, ← acc]
-      apply emit128_step _ _ _ _ _ _ _ valid next
+      apply emitSponge_step _ _ _ _ _ _ _ _ valid next
       simp only [Spec.Keccak.extractByte, Keccak.words_get block (atPos.val / 8) (by scalar_tac),
         *, UScalar.cast_bv_eq]
       rfl
     · simp only [step_simps]
       have doneAt : idx.val = buf.length := by scalar_tac
-      simpa [emits128, doneAt, Spec.PreHash.squeeze128, Slice.length, target] using acc
-  · simp [emits128, target]
+      simpa [emitsSponge, doneAt, Spec.PreHash.squeezeSponge, Slice.length, target] using acc
+  · simp [emitsSponge, target]
+
+/-- Extracted Rust `prehash::keccak_sponge` computes FIPS 202 `Spec.PreHash.keccakSponge`
+for any valid byte rate `8 ≤ rate ≤ 200` (`rate % 8 = 0`) and domain separator byte. -/
+@[step]
+theorem keccak_sponge_spec (rate : Usize) (domain : U8) (input output : Slice U8)
+    (hrate_pos : 8 ≤ rate.val) (hrate_le : rate.val ≤ 200) (hrate_mod : rate.val % 8 = 0) :
+    PrehashDigestRust.prehash.keccak_sponge rate domain input output ⦃ r =>
+      bytes r.val = Spec.PreHash.keccakSponge rate.val domain.bv (bytes input.val) output.length ⦄ := by
+  unfold PrehashDigestRust.prehash.keccak_sponge
+  let* ⟨lanes1, pos, i, hi, hpos, h0⟩ ←
+    keccak_sponge_loop0_spec rate hrate_pos hrate_le hrate_mod input (Array.repeat 25#usize 0#u64) 0#usize 0#usize
+      (by simp) (by scalar_tac) (by decide)
+  let* ⟨lanes2, pos1, h1, hpos1⟩ ← keccak_sponge_loop1_spec rate hrate_pos hrate_le input lanes1 pos i hi hpos
+  step*
+  apply WP.spec_mono (keccak_sponge_loop2_spec rate hrate_pos hrate_le lanes5 output)
+  intro r hr
+  rw [hr, lanes5_post, Spec.PreHash.keccakSponge, Spec.PreHash.finalizeSponge]
+  congr 2
+  have hinit : (Keccak.words (Array.repeat 25#usize 0#u64), 0) = Spec.Keccak.initial := by
+    simp [Keccak.words, Spec.Keccak.initial, Array.repeat_val]
+    rfl
+  have habsorb : (Keccak.words lanes2, pos1.val) =
+      (bytes input.val).foldl (Spec.PreHash.feedSponge rate.val) Spec.Keccak.initial := by
+    rw [h1, h0]
+    simp only [List.drop_zero, hinit]
+  rw [← habsorb]
+  simp only
+  have ha : Keccak.words lanes3 = Spec.Keccak.xorByte (Keccak.words lanes2) pos1.val domain.bv := by
+    rw [lanes3_post, words_set, Spec.Keccak.xorByte]
+    simp only [*, Keccak.words_get lanes2 (pos1.val / 8) (by scalar_tac)]
+  have hdiv : (rate.val - 1) / 8 = rate.val / 8 - 1 := by omega
+  have hmod : (rate.val - 1) % 8 = 7 := by omega
+  have addr : i10.val = (rate.val - 1) / 8 := by rw [hdiv]; scalar_tac
+  rw [lanes4_post, words_set, ← ha, Spec.Keccak.xorByte]
+  simp only [addr, hmod, Keccak.words_get lanes3 ((rate.val - 1) / 8) (by scalar_tac),
+    i12_post1, i11_post, i8_post1]
+  rfl
 
 /-- Extracted Rust `prehash::shake128` computes FIPS 202 `Spec.PreHash.shake128` for
 arbitrary input slices and arbitrary output buffer lengths. -/
@@ -308,58 +356,54 @@ theorem shake128_spec (input output : Slice U8) :
     PrehashDigestRust.prehash.shake128 input output ⦃ r =>
       bytes r.val = Spec.PreHash.shake128 (bytes input.val) output.length ⦄ := by
   unfold PrehashDigestRust.prehash.shake128
-  let* ⟨lanes1, pos, i, hi, hpos, h0⟩ ←
-    shake128_loop0_spec input (Array.repeat 25#usize 0#u64) 0#usize 0#usize
-      (by simp) (by decide) (by decide)
-  let* ⟨lanes2, pos1, h1, hpos1⟩ ← shake128_loop1_spec input lanes1 pos i hi hpos
-  simp only [PrehashDigestRust.prehash.RATE_SHAKE128]
-  step*
-  apply WP.spec_mono (shake128_loop2_spec lanes5 output)
-  intro r hr
-  rw [hr, lanes5_post, Spec.PreHash.shake128]
-  congr 2
-  have hinit : (Keccak.words (Array.repeat 25#usize 0#u64), 0) = Spec.Keccak.initial := by
-    simp [Keccak.words, Spec.Keccak.initial, Array.repeat_val]
-    rfl
-  have habsorb : (Keccak.words lanes2, pos1.val) =
-      (bytes input.val).foldl Spec.PreHash.feed128 Spec.Keccak.initial := by
-    rw [h1, h0]
-    simp only [List.drop_zero, hinit]
-  rw [← habsorb]
-  simp only
-  have ha : Keccak.words lanes3 = Spec.Keccak.xorByte (Keccak.words lanes2) pos1.val 31 := by
-    rw [lanes3_post, words_set, Spec.Keccak.xorByte]
-    simp only [*, Keccak.words_get lanes2 (pos1.val / 8) (by scalar_tac)]
-    rfl
-  have addr : i9.val = 20 := by scalar_tac
-  rw [lanes4_post, words_set, ← ha, Spec.Keccak.xorByte]
-  simp only [addr, Keccak.words_get lanes3 20 (by decide), i11_post1, i10_post, i7_post1]
-  rfl
+  have h := keccak_sponge_spec PrehashDigestRust.prehash.RATE_SHAKE128 31#u8 input output
+    (by simp [PrehashDigestRust.prehash.RATE_SHAKE128])
+    (by simp [PrehashDigestRust.prehash.RATE_SHAKE128])
+    (by simp [PrehashDigestRust.prehash.RATE_SHAKE128])
+  simpa [PrehashDigestRust.prehash.RATE_SHAKE128, Spec.PreHash.shake128] using h
 
 /-! ## `PreHash::hash_stack` and `PreHash::hash` (`digest_spec`) -/
 
-/-- Sufficient length room for pre-hashing across all four FIPS 205 pre-hash functions. -/
+/-- Sufficient length room for pre-hashing across all twelve FIPS 205 pre-hash functions. -/
 def HashRoom (ph : PrehashDigestRust.prehash.PreHash) (len : Nat) : Prop :=
   match ph with
-  | .Sha256   => Room len 72
-  | .Sha512   => len + 144 ≤ Usize.max
-  | .Shake128 => True
-  | .Shake256 => True
+  | .Sha224     => Room len 72
+  | .Sha256     => Room len 72
+  | .Sha384     => len + 144 ≤ Usize.max
+  | .Sha512     => len + 144 ≤ Usize.max
+  | .Sha512_224 => len + 144 ≤ Usize.max
+  | .Sha512_256 => len + 144 ≤ Usize.max
+  | .Sha3_224   => True
+  | .Sha3_256   => True
+  | .Sha3_384   => True
+  | .Sha3_512   => True
+  | .Shake128   => True
+  | .Shake256   => True
 
 theorem hashRoom_of_room (ph : PrehashDigestRust.prehash.PreHash) (len : Nat)
     (h : Room len 144) : HashRoom ph len := by
   unfold Room at h
-  cases ph
-  · exact ⟨by omega, by omega⟩
-  · exact h.1
-  · trivial
-  · trivial
+  cases ph <;> first | exact ⟨by omega, by omega⟩ | exact h.1 | trivial
 
 private theorem setSlice_zero_take {α : Type} (l s : List α) (h : s.length ≤ l.length) :
     (l.setSlice! 0 s).take s.length = s := by
   simp only [List.setSlice!, Nat.sub_zero, List.take_zero, List.nil_append,
     show min s.length l.length = s.length by omega, List.take_of_length_le (le_refl _)]
   exact List.take_left' rfl
+
+private theorem sha256_ser_hashFrom_eq (iv : List Spec.SHA256.Word) (m : Spec.Bytes) :
+    slhdsa.ser (slhdsa.hashFrom iv (slhdsa.padFrom 0 m)) = Spec.PreHash.sha256With iv m := by
+  rw [slhdsa.padFrom_zero]; rfl
+
+private theorem sha512_ser_hashFrom_eq (iv : List Spec.SHA512.Word) (m : Spec.Bytes) :
+    slhdsa.S512.ser (slhdsa.S512.hashFrom iv (slhdsa.S512.padFrom 0 m)) = Spec.PreHash.sha512With iv m := by
+  rw [slhdsa.S512.padFrom_zero]; rfl
+
+@[step]
+theorem digest_len_spec (ph : PrehashDigestRust.prehash.PreHash) :
+    PrehashDigestRust.prehash.PreHash.digest_len ph ⦃ r => r.val = (preHashS ph).digestLen ⦄ := by
+  cases ph <;> simp [PrehashDigestRust.prehash.PreHash.digest_len, preHashS,
+    Spec.PreHash.PreHash.digestLen]
 
 @[step]
 theorem hash_stack_spec (ph : PrehashDigestRust.prehash.PreHash) (m : Slice U8)
@@ -368,34 +412,133 @@ theorem hash_stack_spec (ph : PrehashDigestRust.prehash.PreHash) (m : Slice U8)
       r.2.val = (preHashS ph).digestLen ∧
       bytes (r.1.val.take r.2.val) = Spec.PreHash.prehashDigest (preHashS ph) (bytes m.val) ⦄ := by
   unfold PrehashDigestRust.prehash.PreHash.hash_stack
+  let* ⟨len, hlen⟩ ← digest_len_spec ph
   cases ph
+  · -- Sha224
+    simp only [preHashS, Spec.PreHash.PreHash.digestLen, Spec.PreHash.prehashDigest] at hlen ⊢
+    have hrm : Room ((0#usize).val + m.length) 72 := by simpa [HashRoom] using hm
+    step with slhdsa.sha256_from_spec PrehashDigestRust.prehash.H0_SHA224 0#usize m (by decide) hrm as ⟨d, hd⟩
+    step*
+    refine ⟨hlen, ?_⟩
+    rw [hlen, s_post2, s2_post, s1_post, List.slice, Array.val_to_slice, Nat.sub_zero, List.drop_zero]
+    have htake : ((Array.repeat 64#usize 0#u8).val.setSlice! 0 (d.val.take 28)).take 28 = d.val.take 28 := by
+      have hl : (d.val.take 28).length = 28 := by simp
+      simpa [hl] using setSlice_zero_take (Array.repeat 64#usize 0#u8).val (d.val.take 28) (by simp)
+    change bytes (((Array.repeat 64#usize 0#u8).val.setSlice! 0 (d.val.take 28)).take 28) = _
+    rw [htake, bytes_take, hd, sha256_ser_hashFrom_eq]
+    congr 2; simp [wv, PrehashDigestRust.prehash.H0_SHA224, Spec.PreHash.h0Sha224, Array.make]
   · -- Sha256
-    simp only [preHashS, Spec.PreHash.PreHash.digestLen, Spec.PreHash.prehashDigest]
-    have hrm : Room m.length 72 := hm
+    simp only [preHashS, Spec.PreHash.PreHash.digestLen, Spec.PreHash.prehashDigest] at hlen ⊢
+    have hrm : Room m.length 72 := by simpa [HashRoom] using hm
+    step
     step with slhdsa.sha256_spec m hrm as ⟨d, hd⟩
     step*
-    refine ⟨rfl, ?_⟩
-    rw [s_post2, s2_post, s1_post, Array.val_to_slice]
+    refine ⟨hlen, ?_⟩
+    rw [hlen, s_post2, s2_post, s1_post, Array.val_to_slice]
     have h32 : d.val.length = 32 := by simp
     have htake : ((Array.repeat 64#usize 0#u8).val.setSlice! 0 d.val).take 32 = d.val := by
       simpa [h32] using setSlice_zero_take (Array.repeat 64#usize 0#u8).val d.val (by simp)
     change bytes (((Array.repeat 64#usize 0#u8).val.setSlice! 0 d.val).take 32) = _
     rw [htake, hd]
+  · -- Sha384
+    simp only [preHashS, Spec.PreHash.PreHash.digestLen, Spec.PreHash.prehashDigest] at hlen ⊢
+    have hrm : (0#usize).val + m.length + 144 ≤ Usize.max := by simpa [HashRoom] using hm
+    step with slhdsa.S512.sha512_from_spec PrehashDigestRust.prehash.H0_SHA384 0#usize m hrm as ⟨d, hd⟩
+    step*
+    refine ⟨hlen, ?_⟩
+    rw [hlen, s_post2, s2_post, s1_post, List.slice, Array.val_to_slice, Nat.sub_zero, List.drop_zero]
+    have htake : ((Array.repeat 64#usize 0#u8).val.setSlice! 0 (d.val.take 48)).take 48 = d.val.take 48 := by
+      have hl : (d.val.take 48).length = 48 := by simp
+      simpa [hl] using setSlice_zero_take (Array.repeat 64#usize 0#u8).val (d.val.take 48) (by simp)
+    change bytes (((Array.repeat 64#usize 0#u8).val.setSlice! 0 (d.val.take 48)).take 48) = _
+    rw [htake, bytes_take, hd, sha512_ser_hashFrom_eq]
+    congr 2; simp [S512.wv, PrehashDigestRust.prehash.H0_SHA384, Spec.PreHash.h0Sha384, Array.make]
   · -- Sha512
-    simp only [preHashS, Spec.PreHash.PreHash.digestLen, Spec.PreHash.prehashDigest]
-    have hrm : m.length + 144 ≤ Usize.max := hm
+    simp only [preHashS, Spec.PreHash.PreHash.digestLen, Spec.PreHash.prehashDigest] at hlen ⊢
+    have hrm : m.length + 144 ≤ Usize.max := by simpa [HashRoom] using hm
+    step
     step with slhdsa.sha512_spec m hrm as ⟨d, hd⟩
     step*
-    refine ⟨rfl, ?_⟩
-    rw [to_slice_mut_back_post, s2_post, s1_post]
+    refine ⟨hlen, ?_⟩
+    rw [hlen, to_slice_mut_back_post, s2_post, s1_post]
     have hfrom : ((Array.repeat 64#usize 0#u8).from_slice d.to_slice).val = d.val := by
       simp [Array.from_slice, Array.to_slice]
     rw [hfrom, List.take_of_length_le (by simp), hd]
-  · -- Shake128
-    simp only [preHashS, Spec.PreHash.PreHash.digestLen, Spec.PreHash.prehashDigest]
+  · -- Sha512_224
+    simp only [preHashS, Spec.PreHash.PreHash.digestLen, Spec.PreHash.prehashDigest] at hlen ⊢
+    have hrm : (0#usize).val + m.length + 144 ≤ Usize.max := by simpa [HashRoom] using hm
+    step with slhdsa.S512.sha512_from_spec PrehashDigestRust.prehash.H0_SHA512_224 0#usize m hrm as ⟨d, hd⟩
     step*
-    refine ⟨rfl, ?_⟩
-    rw [s_post2]
+    refine ⟨hlen, ?_⟩
+    rw [hlen, s_post2, s2_post, s1_post, List.slice, Array.val_to_slice, Nat.sub_zero, List.drop_zero]
+    have htake : ((Array.repeat 64#usize 0#u8).val.setSlice! 0 (d.val.take 28)).take 28 = d.val.take 28 := by
+      have hl : (d.val.take 28).length = 28 := by simp
+      simpa [hl] using setSlice_zero_take (Array.repeat 64#usize 0#u8).val (d.val.take 28) (by simp)
+    change bytes (((Array.repeat 64#usize 0#u8).val.setSlice! 0 (d.val.take 28)).take 28) = _
+    rw [htake, bytes_take, hd, sha512_ser_hashFrom_eq]
+    congr 2; simp [S512.wv, PrehashDigestRust.prehash.H0_SHA512_224, Spec.PreHash.h0Sha512_224, Array.make]
+  · -- Sha512_256
+    simp only [preHashS, Spec.PreHash.PreHash.digestLen, Spec.PreHash.prehashDigest] at hlen ⊢
+    have hrm : (0#usize).val + m.length + 144 ≤ Usize.max := by simpa [HashRoom] using hm
+    step with slhdsa.S512.sha512_from_spec PrehashDigestRust.prehash.H0_SHA512_256 0#usize m hrm as ⟨d, hd⟩
+    step*
+    refine ⟨hlen, ?_⟩
+    rw [hlen, s_post2, s2_post, s1_post, List.slice, Array.val_to_slice, Nat.sub_zero, List.drop_zero]
+    have htake : ((Array.repeat 64#usize 0#u8).val.setSlice! 0 (d.val.take 32)).take 32 = d.val.take 32 := by
+      have hl : (d.val.take 32).length = 32 := by simp
+      simpa [hl] using setSlice_zero_take (Array.repeat 64#usize 0#u8).val (d.val.take 32) (by simp)
+    change bytes (((Array.repeat 64#usize 0#u8).val.setSlice! 0 (d.val.take 32)).take 32) = _
+    rw [htake, bytes_take, hd, sha512_ser_hashFrom_eq]
+    congr 2; simp [S512.wv, PrehashDigestRust.prehash.H0_SHA512_256, Spec.PreHash.h0Sha512_256, Array.make]
+  · -- Sha3_224
+    simp only [preHashS, Spec.PreHash.PreHash.digestLen, Spec.PreHash.prehashDigest] at hlen ⊢
+    step*
+    refine ⟨hlen, ?_⟩
+    rw [hlen, s_post2]
+    have hs1len : s1.val.length = 28 := by
+      have := congrArg List.length s1_post; simp at this; scalar_tac
+    have htake : ((Array.repeat 64#usize 0#u8).val.setSlice! 0 s1.val).take 28 = s1.val := by
+      simpa [hs1len] using setSlice_zero_take (Array.repeat 64#usize 0#u8).val s1.val (by simp [hs1len])
+    change bytes (((Array.repeat 64#usize 0#u8).val.setSlice! 0 s1.val).take 28) = _
+    rw [htake, s1_post]; simp [s_post1, i1_post, i_post]
+  · -- Sha3_256
+    simp only [preHashS, Spec.PreHash.PreHash.digestLen, Spec.PreHash.prehashDigest] at hlen ⊢
+    step*
+    refine ⟨hlen, ?_⟩
+    rw [hlen, s_post2]
+    have hs1len : s1.val.length = 32 := by
+      have := congrArg List.length s1_post; simp at this; scalar_tac
+    have htake : ((Array.repeat 64#usize 0#u8).val.setSlice! 0 s1.val).take 32 = s1.val := by
+      simpa [hs1len] using setSlice_zero_take (Array.repeat 64#usize 0#u8).val s1.val (by simp [hs1len])
+    change bytes (((Array.repeat 64#usize 0#u8).val.setSlice! 0 s1.val).take 32) = _
+    rw [htake, s1_post]; simp [s_post1, i1_post, i_post]
+  · -- Sha3_384
+    simp only [preHashS, Spec.PreHash.PreHash.digestLen, Spec.PreHash.prehashDigest] at hlen ⊢
+    step*
+    refine ⟨hlen, ?_⟩
+    rw [hlen, s_post2]
+    have hs1len : s1.val.length = 48 := by
+      have := congrArg List.length s1_post; simp at this; scalar_tac
+    have htake : ((Array.repeat 64#usize 0#u8).val.setSlice! 0 s1.val).take 48 = s1.val := by
+      simpa [hs1len] using setSlice_zero_take (Array.repeat 64#usize 0#u8).val s1.val (by simp [hs1len])
+    change bytes (((Array.repeat 64#usize 0#u8).val.setSlice! 0 s1.val).take 48) = _
+    rw [htake, s1_post]; simp [s_post1, i1_post, i_post]
+  · -- Sha3_512
+    simp only [preHashS, Spec.PreHash.PreHash.digestLen, Spec.PreHash.prehashDigest] at hlen ⊢
+    step*
+    refine ⟨hlen, ?_⟩
+    rw [hlen, s_post2]
+    have hs1len : s1.val.length = 64 := by
+      have := congrArg List.length s1_post; simp at this; scalar_tac
+    have htake : ((Array.repeat 64#usize 0#u8).val.setSlice! 0 s1.val).take 64 = s1.val := by
+      simpa [hs1len] using setSlice_zero_take (Array.repeat 64#usize 0#u8).val s1.val (by simp [hs1len])
+    change bytes (((Array.repeat 64#usize 0#u8).val.setSlice! 0 s1.val).take 64) = _
+    rw [htake, s1_post]; simp [s_post1, i1_post, i_post]
+  · -- Shake128
+    simp only [preHashS, Spec.PreHash.PreHash.digestLen, Spec.PreHash.prehashDigest] at hlen ⊢
+    step*
+    refine ⟨hlen, ?_⟩
+    rw [hlen, s_post2]
     have hs1len : s1.val.length = 32 := by
       have := congrArg List.length s1_post
       simp at this; scalar_tac
@@ -405,11 +548,11 @@ theorem hash_stack_spec (ph : PrehashDigestRust.prehash.PreHash) (m : Slice U8)
     rw [htake, s1_post]
     simp [s_post1]
   · -- Shake256
-    simp only [preHashS, Spec.PreHash.PreHash.digestLen, Spec.PreHash.prehashDigest]
+    simp only [preHashS, Spec.PreHash.PreHash.digestLen, Spec.PreHash.prehashDigest] at hlen ⊢
     step as ⟨s, back, hs, hslen, hback⟩
     step with slhdsa.Keccak.shake256_spec m s as ⟨s1, hs1⟩
-    refine ⟨rfl, ?_⟩
-    rw [hback]
+    refine ⟨hlen, ?_⟩
+    rw [hlen, hback]
     have hs1len : s1.val.length = 64 := by
       have := congrArg List.length hs1
       simp [hslen] at this; exact this
@@ -420,7 +563,7 @@ theorem hash_stack_spec (ph : PrehashDigestRust.prehash.PreHash) (m : Slice U8)
     simp [hslen]
 
 /-- Extracted Rust `PreHash::hash` computes the exact FIPS 205 pre-hash digest `PH(m)`
-for all four approved pre-hash algorithms (`Sha256`, `Sha512`, `Shake128`, `Shake256`). -/
+for all twelve approved pre-hash algorithms. -/
 @[step]
 theorem digest_spec (ph : PrehashDigestRust.prehash.PreHash) (m : Slice U8)
     (hm : HashRoom ph m.length) :
@@ -445,15 +588,13 @@ theorem digest_spec (ph : PrehashDigestRust.prehash.PreHash) (m : Slice U8)
 theorem oid_spec (ph : PrehashDigestRust.prehash.PreHash) :
     PrehashDigestRust.prehash.PreHash.oid_der ph ⦃ r => bytes r.val = (preHashS ph).oid ⦄ := by
   cases ph <;> simp [PrehashDigestRust.prehash.PreHash.oid_der, preHashS,
-    Spec.PreHash.PreHash.oid, PrehashDigestRust.prehash.OID_SHA256,
-    PrehashDigestRust.prehash.OID_SHA512, PrehashDigestRust.prehash.OID_SHAKE128,
-    PrehashDigestRust.prehash.OID_SHAKE256, bytes]
-
-@[step]
-theorem digest_len_spec (ph : PrehashDigestRust.prehash.PreHash) :
-    PrehashDigestRust.prehash.PreHash.digest_len ph ⦃ r => r.val = (preHashS ph).digestLen ⦄ := by
-  cases ph <;> simp [PrehashDigestRust.prehash.PreHash.digest_len, preHashS,
-    Spec.PreHash.PreHash.digestLen]
+    Spec.PreHash.PreHash.oid, PrehashDigestRust.prehash.oid,
+    PrehashDigestRust.prehash.OID_SHA224, PrehashDigestRust.prehash.OID_SHA256,
+    PrehashDigestRust.prehash.OID_SHA384, PrehashDigestRust.prehash.OID_SHA512,
+    PrehashDigestRust.prehash.OID_SHA512_224, PrehashDigestRust.prehash.OID_SHA512_256,
+    PrehashDigestRust.prehash.OID_SHA3_224, PrehashDigestRust.prehash.OID_SHA3_256,
+    PrehashDigestRust.prehash.OID_SHA3_384, PrehashDigestRust.prehash.OID_SHA3_512,
+    PrehashDigestRust.prehash.OID_SHAKE128, PrehashDigestRust.prehash.OID_SHAKE256, bytes]
 
 private theorem setSlice_gen {α : Type} (pre suf s : List α) (i : Nat)
     (hpre : pre.length = i) (hs : s.length ≤ suf.length) :
@@ -550,18 +691,46 @@ private theorem room_mp {N : Usize} (p : PrehashDigestRust.params.Params)
   have hsl : msgSlack N.val ≤ 304 := by unfold msgSlack; split <;> omega
   exact ⟨by omega, by omega⟩
 
-/-- Extracted Rust `prehash::hash_slh_sign_prehashed` implements FIPS 205 Algorithm 23
+private theorem sk_ok_spec {N : Usize} (p : PrehashDigestRust.params.Params)
+    (hp : PN (toSlhParams p) N) (sk : Slice U8) (hsk : sk.length = 4 * N.val) :
+    PrehashDigestRust.prehash.sk_ok N p sk ⦃ b => b = true ⦄ := by
+  unfold PrehashDigestRust.prehash.sk_ok
+  have hneq : N = p.n := hp.n_eq.symm
+  have hn := hp.le32
+  simp only [hneq, ↓reduceIte]
+  step as ⟨i1, hi1⟩
+  simp only [step_simps, decide_eq_true_eq]
+  apply UScalar.eq_of_val_eq
+  rw [hi1, ← hneq]; exact hsk
+
+private theorem pk_ok_spec {N : Usize} (p : PrehashDigestRust.params.Params)
+    (hp : PN (toSlhParams p) N) (pk : Slice U8) (hpk : pk.length = 2 * N.val) :
+    PrehashDigestRust.prehash.pk_ok N p pk ⦃ b => b = true ⦄ := by
+  unfold PrehashDigestRust.prehash.pk_ok
+  have hneq : N = p.n := hp.n_eq.symm
+  have hn := hp.le32
+  simp only [hneq, ↓reduceIte]
+  step as ⟨i1, hi1⟩
+  simp only [step_simps, decide_eq_true_eq]
+  apply UScalar.eq_of_val_eq
+  rw [hi1, ← hneq]; exact hpk
+
+/-- Extracted Rust `prehash::generic::hash_slh_sign_prehashed` implements FIPS 205 Algorithm 23
 (pre-hashed mode) for both SHA-2 and SHAKE families and all 12 parameter sets. -/
-theorem hash_slh_sign_prehashed_spec {N : Usize} (family : cache.HashFamily)
+theorem hash_slh_sign_prehashed_spec {N : Usize}
+    (inst : PrehashDigestRust.params.ValidSecurityParam (PrehashDigestRust.params.SecurityParam N))
+    (family : family.HashFamily)
     (p : PrehashDigestRust.params.Params)
     (hp : PN (toSlhParams p) N) (digest ctx : Slice U8)
     (ph : PrehashDigestRust.prehash.PreHash)
     (sk : Slice U8) (addrnd : Array U8 N) (hsk : sk.length = 4 * N.val) :
-    PrehashDigestRust.prehash.hash_slh_sign_prehashed family p digest ctx ph sk addrnd ⦃ r =>
+    PrehashDigestRust.prehash.generic.hash_slh_sign_prehashed inst family p digest ctx ph sk addrnd ⦃ r =>
       r.map (fun v => bytes v.val) =
         Spec.PreHash.hashSlhSignPrehashed (familyParams family p)
           (bytes digest.val) (bytes ctx.val) (preHashS ph) (bytes sk.val) (bytes addrnd.val) ⦄ := by
-  unfold PrehashDigestRust.prehash.hash_slh_sign_prehashed
+  unfold PrehashDigestRust.prehash.generic.hash_slh_sign_prehashed
+  step with sk_ok_spec p hp sk hsk as ⟨b, hb⟩
+  subst hb; simp only [↓reduceIte]
   step with format_prehash_message_spec ctx ph digest as ⟨o, ho⟩
   by_cases hbad : ctx.length > 255 ∨ digest.length ≠ (preHashS ph).digestLen
   · simp only [hbad, ↓reduceIte] at ho
@@ -597,7 +766,7 @@ private theorem len_spec' (p : PrehashDigestRust.params.Params) (hv : (paramsS (
   unfold PrehashDigestRust.params.Params.len
   obtain ⟨hn, -⟩ := valid_bounds _ hv
   rw [len_eq _ hv]
-  simp only [toSlhParams] at hn ⊢
+  simp only at hn ⊢
   have hn32 : p.n.val ≤ 32 := by omega
   simp only [global_simps]
   step*
@@ -629,15 +798,15 @@ private theorem fors_sig_bytes_spec' (p : PrehashDigestRust.params.Params)
   simp only [Spec.Params.forsSigBytes, paramsS_a, paramsS_k, paramsS_n]
   simp only [toSlhParams] at *
   have hn32 : p.n.val ≤ 32 := by omega
-  let* ⟨ i, i_post ⟩ ← U32.add_spec
-  have hi1 : p.k.val * i.val ≤ 525 := by rw [i_post]; exact hka1
-  let* ⟨ i1, i1_post ⟩ ← U32.mul_spec
-  have hc : (UScalar.cast UScalarTy.Usize i1).val = i1.val := by
-    rw [UScalar.cast_val_eq]; apply Nat.mod_eq_of_lt; scalar_tac
-  let* ⟨ i2, i2_post ⟩ ← UScalar.cast_inBounds_spec
-  have hm : i2.val * p.n.val ≤ 525 * 32 := Nat.mul_le_mul (by scalar_tac) hn32
+  let* ⟨ i, i_post ⟩ ← UScalar.cast_inBounds_spec
+  let* ⟨ i1, i1_post ⟩ ← UScalar.cast_inBounds_spec
+  let* ⟨ i2, i2_post ⟩ ← Usize.add_spec
+  have hi3 : i.val * i2.val ≤ 525 := by rw [i_post, i2_post, i1_post, Nat.add_comm]; exact hka1
+  let* ⟨ i3, i3_post ⟩ ← Usize.mul_spec
+  have hm : i3.val * p.n.val ≤ 525 * 32 := Nat.mul_le_mul (by scalar_tac) hn32
   let* ⟨ r, r_post ⟩ ← Usize.mul_spec
-  simp [r_post, i2_post, i1_post, i_post]
+  simp [r_post, i3_post, i2_post, i1_post, i_post]
+  omega
 
 private theorem sig_bytes_spec' (p : PrehashDigestRust.params.Params)
     (hv : (paramsS (toSlhParams p)).Valid) :
@@ -665,23 +834,21 @@ private theorem sig_bytes_spec' (p : PrehashDigestRust.params.Params)
   let* ⟨ r, r_post ⟩ ← Usize.add_spec
   simp [r_post, i4_post, i1_post, i2_post, ← i_post', ← i3_post']
 
-/-- Extracted Rust `prehash::hash_slh_verify_prehashed` implements FIPS 205 Algorithm 25
+/-- Extracted Rust `prehash::generic::hash_slh_verify_prehashed` implements FIPS 205 Algorithm 25
 (pre-hashed mode) for both SHA-2 and SHAKE families and all 12 parameter sets. -/
-theorem hash_slh_verify_prehashed_spec (N : Usize) (family : cache.HashFamily)
+theorem hash_slh_verify_prehashed_spec {N : Usize}
+    (inst : PrehashDigestRust.params.ValidSecurityParam (PrehashDigestRust.params.SecurityParam N))
+    (family : family.HashFamily)
     (p : PrehashDigestRust.params.Params)
     (hp : PN (toSlhParams p) N) (digest sig ctx : Slice U8)
     (ph : PrehashDigestRust.prehash.PreHash)
     (pk : Slice U8) (hpk : pk.length = 2 * N.val) :
-    PrehashDigestRust.prehash.hash_slh_verify_prehashed N family p digest sig ctx ph pk ⦃ b =>
+    PrehashDigestRust.prehash.generic.hash_slh_verify_prehashed inst family p digest sig ctx ph pk ⦃ b =>
       b = Spec.PreHash.hashSlhVerifyPrehashed (familyParams family p)
           (bytes digest.val) (bytes sig.val) (bytes ctx.val) (preHashS ph) (bytes pk.val) ⦄ := by
-  unfold PrehashDigestRust.prehash.hash_slh_verify_prehashed
-  have hn := hp.le32
-  step as ⟨i1, hi1⟩
-  have hpkeq : Slice.len pk = i1 :=
-    UScalar.eq_of_val_eq (by rw [hi1]; exact hpk)
-  have hpkne : (Slice.len pk != i1) = false := by simp [hpkeq]
-  simp only [hpkne, Bool.false_eq_true, ↓reduceIte]
+  unfold PrehashDigestRust.prehash.generic.hash_slh_verify_prehashed
+  step with pk_ok_spec p hp pk hpk as ⟨bpk, hbpk⟩
+  subst hbpk; simp only [↓reduceIte]
   step with sig_bytes_spec' p hp.valid as ⟨sb, hsb_eq, _⟩
   split
   · rename_i hlen
@@ -719,19 +886,21 @@ theorem hash_slh_verify_prehashed_spec (N : Usize) (family : cache.HashFamily)
           as ⟨b, hb⟩
         rw [hb, hsb]
 
-/-- Extracted Rust `prehash::hash_slh_sign` implements FIPS 205 Algorithm 23
-for both SHA-2 and SHAKE families, all 4 pre-hash functions, and all 12 parameter sets. -/
-theorem hash_slh_sign_spec {N : Usize} (family : cache.HashFamily)
+/-- Extracted Rust `prehash::generic::hash_slh_sign` implements FIPS 205 Algorithm 23
+for both SHA-2 and SHAKE families, all 12 pre-hash functions, and all 12 parameter sets. -/
+theorem hash_slh_sign_spec {N : Usize}
+    (inst : PrehashDigestRust.params.ValidSecurityParam (PrehashDigestRust.params.SecurityParam N))
+    (family : family.HashFamily)
     (p : PrehashDigestRust.params.Params)
     (hp : PN (toSlhParams p) N) (m ctx : Slice U8)
     (ph : PrehashDigestRust.prehash.PreHash)
     (sk : Slice U8) (addrnd : Array U8 N) (hsk : sk.length = 4 * N.val)
     (hm : HashRoom ph m.length) :
-    PrehashDigestRust.prehash.hash_slh_sign family p m ctx ph sk addrnd ⦃ r =>
+    PrehashDigestRust.prehash.generic.hash_slh_sign inst family p m ctx ph sk addrnd ⦃ r =>
       r.map (fun v => bytes v.val) =
         Spec.PreHash.hashSlhSign (familyParams family p)
           (bytes m.val) (bytes ctx.val) (preHashS ph) (bytes sk.val) (bytes addrnd.val) ⦄ := by
-  unfold PrehashDigestRust.prehash.hash_slh_sign
+  unfold PrehashDigestRust.prehash.generic.hash_slh_sign
   by_cases hctx : ctx.length > 255
   · have hc : (Slice.len ctx) > 255#usize := by scalar_tac
     simp only [hc, ↓reduceIte, Spec.PreHash.hashSlhSign, bytes_length, hctx, step_simps,
@@ -743,31 +912,29 @@ theorem hash_slh_sign_spec {N : Usize} (family : cache.HashFamily)
     step as ⟨s, hs, hslen⟩
     have hsb : bytes s.val = Spec.PreHash.prehashDigest (preHashS ph) (bytes m.val) := by
       rw [hs, List.slice]; simpa using hbytes
-    step with hash_slh_sign_prehashed_spec family p hp s ctx ph sk addrnd hsk as ⟨r, hr⟩
+    step with hash_slh_sign_prehashed_spec inst family p hp s ctx ph sk addrnd hsk as ⟨r, hr⟩
     rw [hr, hsb]
 
-/-- Extracted Rust `prehash::hash_slh_verify` implements FIPS 205 Algorithm 25
-for both SHA-2 and SHAKE families, all 4 pre-hash functions, and all 12 parameter sets. -/
-theorem hash_slh_verify_spec (N : Usize) (family : cache.HashFamily)
+/-- Extracted Rust `prehash::generic::hash_slh_verify` implements FIPS 205 Algorithm 25
+for both SHA-2 and SHAKE families, all 12 pre-hash functions, and all 12 parameter sets. -/
+theorem hash_slh_verify_spec {N : Usize}
+    (inst : PrehashDigestRust.params.ValidSecurityParam (PrehashDigestRust.params.SecurityParam N))
+    (family : family.HashFamily)
     (p : PrehashDigestRust.params.Params)
     (hp : PN (toSlhParams p) N) (m sig ctx : Slice U8)
     (ph : PrehashDigestRust.prehash.PreHash)
     (pk : Slice U8) (hpk : pk.length = 2 * N.val) (hm : HashRoom ph m.length) :
-    PrehashDigestRust.prehash.hash_slh_verify N family p m sig ctx ph pk ⦃ b =>
+    PrehashDigestRust.prehash.generic.hash_slh_verify inst family p m sig ctx ph pk ⦃ b =>
       b = Spec.PreHash.hashSlhVerify (familyParams family p)
           (bytes m.val) (bytes sig.val) (bytes ctx.val) (preHashS ph) (bytes pk.val) ⦄ := by
-  unfold PrehashDigestRust.prehash.hash_slh_verify
+  unfold PrehashDigestRust.prehash.generic.hash_slh_verify
   by_cases hctx : ctx.length > 255
   · have hc : (Slice.len ctx) > 255#usize := by scalar_tac
     simp only [hc, ↓reduceIte, Spec.PreHash.hashSlhVerify, bytes_length, hctx, step_simps]
   · have hc : ¬ ((Slice.len ctx) > 255#usize) := by scalar_tac
     simp only [hc, ↓reduceIte, Spec.PreHash.hashSlhVerify, bytes_length, hctx]
-    have hn := hp.le32
-    step as ⟨i2, hi2⟩
-    have hpkeq : Slice.len pk = i2 :=
-      UScalar.eq_of_val_eq (by rw [hi2]; exact hpk)
-    have hpkne : (Slice.len pk != i2) = false := by simp [hpkeq]
-    simp only [hpkne, Bool.false_eq_true, ↓reduceIte]
+    step with pk_ok_spec p hp pk hpk as ⟨bpk, hbpk⟩
+    subst hbpk; simp only [↓reduceIte]
     step with sig_bytes_spec' p hp.valid as ⟨sb, hsb_eq, _⟩
     split
     · rename_i hlen
@@ -782,13 +949,15 @@ theorem hash_slh_verify_spec (N : Usize) (family : cache.HashFamily)
       step as ⟨s, hs, hslen⟩
       have hsb : bytes s.val = Spec.PreHash.prehashDigest (preHashS ph) (bytes m.val) := by
         rw [hs, List.slice]; simpa using hbytes
-      step with hash_slh_verify_prehashed_spec N family p hp s sig ctx ph pk hpk as ⟨b, hb⟩
+      step with hash_slh_verify_prehashed_spec inst family p hp s sig ctx ph pk hpk as ⟨b, hb⟩
       rw [hb, hsb]
 
 /-- End-to-end completeness of the extracted Rust HashSLH-DSA sign & verify pair:
 for any well-formed key, context `|ctx| ≤ 255`, message `m`, and pre-hash algorithm `ph`,
 signing succeeds and `hash_slh_verify` returns `true`. -/
-theorem hash_slh_complete_rust {N : Usize} (family : cache.HashFamily)
+theorem hash_slh_complete_rust {N : Usize}
+    (inst : PrehashDigestRust.params.ValidSecurityParam (PrehashDigestRust.params.SecurityParam N))
+    (family : family.HashFamily)
     (p : PrehashDigestRust.params.Params)
     (hp : PN (toSlhParams p) N) (m ctx sk pk : Slice U8)
     (ph : PrehashDigestRust.prehash.PreHash)
@@ -797,8 +966,8 @@ theorem hash_slh_complete_rust {N : Usize} (family : cache.HashFamily)
     (hpk_eq : bytes pk.val = Spec.skPk (familyParams family p) (bytes sk.val))
     (hk : Spec.KeyOk (familyParams family p) (bytes sk.val))
     (hc : ctx.length ≤ 255) (hm : HashRoom ph m.length) :
-    ∃ sig, PrehashDigestRust.prehash.hash_slh_sign family p m ctx ph sk addrnd = ok (some sig) ∧
-      PrehashDigestRust.prehash.hash_slh_verify N family p m (alloc.vec.Vec.deref sig) ctx ph pk =
+    ∃ sig, PrehashDigestRust.prehash.generic.hash_slh_sign inst family p m ctx ph sk addrnd = ok (some sig) ∧
+      PrehashDigestRust.prehash.generic.hash_slh_verify inst family p m (alloc.vec.Vec.deref sig) ctx ph pk =
         ok true := by
   have hv : (familyParams family p).Valid := by
     cases family
@@ -807,7 +976,7 @@ theorem hash_slh_complete_rust {N : Usize} (family : cache.HashFamily)
         hp.valid.hp_le, hp.valid.h_eq, hp.valid.tree_le, hp.valid.a_pos, hp.valid.a_le,
         hp.valid.k_pos, hp.valid.k_le, hp.valid.m_eq⟩
   obtain ⟨r, hr_eq, hr_spec⟩ :=
-    spec_imp_exists (hash_slh_sign_spec family p hp m ctx ph sk addrnd hsk hm)
+    spec_imp_exists (hash_slh_sign_spec inst family p hp m ctx ph sk addrnd hsk hm)
   obtain ⟨spec_sig, hspec_sign, hspec_ver⟩ :=
     Spec.PreHash.hashSlh_complete (familyParams family p) hv (bytes m.val) (bytes ctx.val)
       (bytes sk.val) (bytes addrnd.val) (preHashS ph) (by simpa using hc) hk
@@ -817,7 +986,7 @@ theorem hash_slh_complete_rust {N : Usize} (family : cache.HashFamily)
   | some sig =>
     simp only [Option.map_some, Option.some.injEq] at hr_spec
     obtain ⟨b, hb_eq, hb_spec⟩ :=
-      spec_imp_exists (hash_slh_verify_spec N family p hp m (alloc.vec.Vec.deref sig) ctx ph pk
+      spec_imp_exists (hash_slh_verify_spec inst family p hp m (alloc.vec.Vec.deref sig) ctx ph pk
         hpk hm)
     have hb_true : b = true := by
       rw [hb_spec, vec_deref_val, hr_spec, hpk_eq, hspec_ver]

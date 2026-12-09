@@ -1,5 +1,5 @@
 import Cachepath.NativeVerify.WotsRound
-import Cachepath.WotsFusedChain
+import Cachepath.WotsFusedLayout
 open Aeneas Aeneas.Std Result ControlFlow
 namespace slhdsa.NativeVerify.Wots
 open ShakeBatch cache.builder.nativeShake.Vector.Fused

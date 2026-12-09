@@ -1,5 +1,5 @@
 import Cachepath.NativeVerify.ForsLeaf
-import Cachepath.WotsFusedOuter
+import Cachepath.WotsFusedLayout
 
 open Aeneas Aeneas.Std Result ControlFlow
 namespace slhdsa.NativeVerify.Fors

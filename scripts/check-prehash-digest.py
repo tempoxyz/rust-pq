@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Re-extract HashSLH-DSA digest & Alg 23/25 code on all 3 CPU targets and audit Lean proofs."""
+"""Re-extract HashSLH-DSA digest & Alg 23/25 code on CPU targets and audit Lean proofs."""
+import argparse
 from pathlib import Path
 import os
 import re
@@ -18,10 +19,10 @@ STARTS = (
     "crate::prehash::PreHash::hash",
     "crate::prehash::shake128",
     "crate::prehash::format_prehash_message",
-    "crate::prehash::hash_slh_sign_prehashed",
-    "crate::prehash::hash_slh_verify_prehashed",
-    "crate::prehash::hash_slh_sign",
-    "crate::prehash::hash_slh_verify",
+    "crate::prehash::generic::hash_slh_sign_prehashed",
+    "crate::prehash::generic::hash_slh_verify_prehashed",
+    "crate::prehash::generic::hash_slh_sign",
+    "crate::prehash::generic::hash_slh_verify",
 )
 
 OPAQUES = (
@@ -30,14 +31,18 @@ OPAQUES = (
     "crate::shake::slh::slh_sign_internal",
     "crate::shake::slh::slh_verify_internal",
     "crate::sha256::sha256",
+    "crate::sha256::sha256_from",
     "crate::sha512::sha512",
+    "crate::sha512::sha512_from",
     "crate::shake256::shake256",
 )
 
 EXPECTED_EXTERNALS = {
     "shake256.shake256",
     "sha512.sha512",
+    "sha512.sha512_from",
     "sha256.sha256",
+    "sha256.sha256_from",
     "slh.slh_sign_internal",
     "shake.slh.slh_sign_internal",
     "slh.slh_verify_internal",
@@ -47,7 +52,7 @@ EXPECTED_EXTERNALS = {
 FORBIDDEN = ("sorry", "admit", "axiom", "native_decide", "bv_decide")
 
 
-def extract_target(target, scratch):
+def extract_target(target, feature, scratch):
     dest = scratch / "Prehashdigest"
     dest.mkdir(parents=True)
     llbc = scratch / "prehashdigest.llbc"
@@ -63,7 +68,7 @@ def extract_target(target, scratch):
             "--",
             "--locked",
             "--features",
-            "platform-sha2",
+            feature,
             "--target",
             target,
         ],
@@ -74,8 +79,10 @@ def extract_target(target, scratch):
             AENEAS,
             "-backend",
             "lean",
+            
             "-abort-on-error",
             "-no-progress-bar",
+            "-sequential",
             "-split-files",
             "-namespace",
             "PrehashDigestRust",
@@ -97,6 +104,14 @@ def audit_source_clean(paths):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--target", action="append", choices=list(facade["TARGETS"]))
+    parser.add_argument("--feature", default="platform-sha2")
+    parser.add_argument("--translations-only", action="store_true")
+    parser.add_argument("--no-build", action="store_true")
+    parser.add_argument("--bound", metavar="FILE", help="append `Prehashdigest <target>` on match")
+    args = parser.parse_args()
+
     os.environ["PATH"] = os.pathsep.join(
         [
             str(Path.home() / ".elan/bin"),
@@ -104,11 +119,12 @@ def main():
             os.environ["PATH"],
         ]
     )
+    targets = args.target or list(facade["TARGETS"])
     with tempfile.TemporaryDirectory() as tmp:
-        for target in facade["TARGETS"]:
+        for target in targets:
             scratch = Path(tmp) / target
             scratch.mkdir()
-            fresh = extract_target(target, scratch)
+            fresh = extract_target(target, args.feature, scratch)
             names = {p.name for p in fresh.iterdir()}
             if names != {"Types.lean", "Funs.lean", "FunsExternal_Template.lean"}:
                 raise ValueError(f"unexpected Prehashdigest files on {target}: {names}")
@@ -125,7 +141,13 @@ def main():
                 raise ValueError(
                     f"unexpected Prehashdigest externals on {target}: {found} != {EXPECTED_EXTERNALS}"
                 )
+            if args.bound:
+                with open(args.bound, "a") as out:
+                    out.write(f"Prehashdigest {target}\n")
             print(f"{target}: Prehashdigest translation matched byte-for-byte", flush=True)
+
+    if args.translations_only:
+        return
 
     audit_source_clean(
         [
@@ -134,10 +156,12 @@ def main():
             LEAN / "Prehashdigest/FunsExternal.lean",
             LEAN / "Prehashdigest/Funs.lean",
             LEAN / "Prehash/Digest.lean",
+            LEAN / "Prehash/X86Digest.lean",
         ]
     )
 
-    facade["run"](["lake", "build", "Spec.PreHash", "Prehash.Digest"], LEAN)
+    if not args.no_build:
+        facade["run"](["lake", "build", "Spec.PreHash", "Prehash.Digest"], LEAN)
     facade["audit_theorems"](
         "Spec.PreHash",
         [

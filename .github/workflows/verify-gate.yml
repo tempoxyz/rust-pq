@@ -1,0 +1,173 @@
+name: verify-gate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify-audit:
+    name: check-verify (all 12 sets + prehash, x86-64 & AArch64)
+    runs-on: depot-ubuntu-latest-32
+    timeout-minutes: 90
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Secure runner
+        uses: tempoxyz/gh-actions/actions/secure-runner@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        uses: tempoxyz/gh-actions/vendor/dtolnay/rust-toolchain@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+        with:
+          toolchain: stable
+          targets: x86_64-unknown-linux-gnu,aarch64-unknown-linux-gnu
+
+      - name: Install opam
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends opam
+
+      - name: Restore Aeneas and Charon cache
+        id: aeneas-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.opam
+            .tools/aeneas
+          key: aeneas-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/setup-aeneas.sh', 'aeneas-patches/**') }}
+
+      - name: Build Aeneas and Charon
+        run: ./scripts/setup-aeneas.sh
+
+      - name: Ensure Charon Rust targets
+        run: |
+          set -euo pipefail
+          tc_file=""
+          if [ -f .tools/aeneas/charon/rust-toolchain.toml ]; then
+            tc_file=.tools/aeneas/charon/rust-toolchain.toml
+          elif [ -f .tools/aeneas/charon/rust-toolchain ]; then
+            tc_file=.tools/aeneas/charon/rust-toolchain
+          else
+            echo "ERROR: Charon rust-toolchain(.toml) not found under .tools/aeneas/charon" >&2
+            exit 1
+          fi
+          charon_tc=$(sed -nE "s/^[[:space:]]*channel[[:space:]]*=[[:space:]]*['\"]([^'\"]+)['\"].*/\1/p" "$tc_file" | head -n 1)
+          if [ -z "$charon_tc" ] && ! grep -q '^[[:space:]]*\[toolchain\]' "$tc_file"; then
+            charon_tc=$(head -n 1 "$tc_file" | tr -d '[:space:]')
+          fi
+          if [ -z "$charon_tc" ]; then
+            echo "ERROR: failed to parse Rust toolchain channel from $tc_file" >&2
+            exit 1
+          fi
+          rustup target add --toolchain "$charon_tc" x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu aarch64-apple-darwin riscv64gc-unknown-none-elf
+
+      - name: Install elan
+        env:
+          ELAN_VERSION: v4.5.0
+          # elan publishes no checksums or attestations; the release tarball digest is pinned
+          # here and changes together with ELAN_VERSION.
+          ELAN_SHA256: 797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4
+        run: |
+          set -euo pipefail
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/elan.tar.gz" \
+            "https://github.com/leanprover/elan/releases/download/$ELAN_VERSION/elan-x86_64-unknown-linux-gnu.tar.gz"
+          echo "$ELAN_SHA256  $RUNNER_TEMP/elan.tar.gz" | sha256sum -c
+          tar -xzf "$RUNNER_TEMP/elan.tar.gz" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/elan-init" -y --default-toolchain none --no-modify-path
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Restore Lean build cache (lean)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            lean/.lake/build
+            .tools/aeneas/backends/lean/.lake/build
+          key: lake-build-lean-${{ runner.arch }}-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain', 'aeneas-patches/**') }}-${{ github.sha }}
+          restore-keys: |
+            lake-build-lean-${{ runner.arch }}-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain', 'aeneas-patches/**') }}-
+
+      - name: Restore Lean build cache (lean-hw)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            lean-hw/.lake/build
+            .tools/aeneas/backends/lean/.lake/build
+          key: lake-build-lean-hw-${{ runner.arch }}-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain', 'aeneas-patches/**') }}-${{ github.sha }}
+          restore-keys: |
+            lake-build-lean-hw-${{ runner.arch }}-${{ hashFiles('lean/lake-manifest.json', 'lean/lean-toolchain', 'aeneas-patches/**') }}-
+
+      - name: Fetch Mathlib build cache
+        working-directory: lean
+        run: lake exe cache get
+
+      - name: Run scripts/check-verify.sh
+        run: ./scripts/check-verify.sh
+
+      - name: Save Aeneas and Charon cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.aeneas-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.opam
+            .tools/aeneas
+          key: aeneas-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/setup-aeneas.sh', 'aeneas-patches/**') }}
+
+  verify-arm64-native:
+    name: verify crate native tests (ARM64 hw-sha2)
+    runs-on: depot-ubuntu-latest-arm-16
+    timeout-minutes: 15
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Secure runner
+        uses: tempoxyz/gh-actions/actions/secure-runner@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        uses: tempoxyz/gh-actions/vendor/dtolnay/rust-toolchain@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+        with:
+          toolchain: stable
+
+      - name: Restore Cargo cache
+        id: cargo-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            verify/target
+          key: cargo-verify-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('verify/Cargo.lock') }}
+          restore-keys: |
+            cargo-verify-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Test slhdsa-verify on ARM64
+        working-directory: verify
+        run: cargo test --locked --release
+
+      - name: Save Cargo cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cargo-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            verify/target
+          key: cargo-verify-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('verify/Cargo.lock') }}

@@ -286,7 +286,7 @@ def check_target(prod, crate, tagged, tmp, target):
             common["AENEAS"],
             "-backend",
             "lean",
-            "-sequential",
+            
             "-abort-on-error",
             "-no-progress-bar",
             "-split-files",

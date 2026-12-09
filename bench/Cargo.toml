@@ -18,7 +18,8 @@ asm010 = ["sha2_010/asm"]
 # named `verified+hw-sha2`. A separate configuration because Cargo unifies features:
 # one build cannot contain ../rust both with and without it.
 hw = ["slhdsa/hw-sha2", "slhdsa_api/hw-sha2"]
-# The verified crate's runtime-dispatched SHA-2 and SHAKE kernels (benches/shake.rs).
+# The verified crate's runtime-dispatched SHA-2 and SHAKE kernels (benches/shake.rs). Its
+# entries are then named `verified+platform-sha2` (and `verified-api+platform-sha2`).
 platform = ["slhdsa/platform-sha2"]
 
 [dependencies]

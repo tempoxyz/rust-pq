@@ -4,7 +4,7 @@
   "Quot.sound",
   "propext"
  ],
- "created_utc": "2026-12-09T14:47:36Z",
+ "created_utc": "2026-12-09T19:26:06Z",
  "host": {
   "machine": "x86_64",
   "release": "6.18.56",
@@ -179,15 +179,15 @@
  },
  "ok": true,
  "project": "lean-hw",
- "receipt_sha256": "6f6e12453305fbbee6805820b817930b96d377e7480a16b45a2e0664e5121ab0",
+ "receipt_sha256": "3a4704ab59e89f21ce22287edf30e0dd8a5e1f59215c68ef894dfd5200962cb8",
  "reports_sha256": {
   "preflight": "8741eda0ee0a4e587dd4700d7ac12ca2268352dfe88ce79bbc300224b46d15be",
-  "replay": "926cef4833427f31a882a0459103b5adbdd7115ee9a5fef3a674a2ee1ffc8f29",
+  "replay": "26409a5128f91690ae64911f3567f4f4497f29003f39d35186edc0fd3e2dd132",
   "speclock_check": "b4cc077b7c47817b9ab1abce0506faeb7bfd06e3b90fa6cee49b6de4b5da90de"
  },
  "repository": {
   "branch": "trust/spec-surface",
-  "commit": "980bba1c7157efb1ad4a6bb565d8b57f0d9f7d7b",
+  "commit": "90286fcef4bb7b0a33071802f441cae91f534e34",
   "dirty": false,
   "tracked_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "untracked_dirs": [
@@ -231,7 +231,7 @@
    "checkers": {
     "con-leche": {
      "independent": true,
-     "seconds": 26.7,
+     "seconds": 32.0,
      "status": "accepted"
     },
     "con-pastel": {
@@ -241,27 +241,27 @@
     },
     "con-ron": {
      "independent": true,
-     "seconds": 30.4,
+     "seconds": 32.7,
      "status": "accepted"
     },
     "lean4lean": {
      "independent": true,
-     "seconds": 73.7,
+     "seconds": 78.6,
      "status": "accepted"
     },
     "leanchecker": {
      "independent": false,
-     "seconds": 49.5,
+     "seconds": 53.7,
      "status": "accepted"
     },
     "leanchecker-paranoid": {
      "independent": false,
-     "seconds": 56.7,
+     "seconds": 65.4,
      "status": "accepted"
     },
     "nanoda": {
      "independent": true,
-     "seconds": 11.8,
+     "seconds": 12.5,
      "status": "accepted"
     }
    },

@@ -24,11 +24,11 @@ def linux_arm_digest_signature {N : Usize} (simd : Bool) :=
   @digest_signature Kldisp.machine N simd
     (by cases simd <;> decide) (fun _ => Kldisp.permutation_correct)
 
-/-- The x86 model takes the runtime AVX-512 result as its dispatch decision.
+/-- The x86 model takes the runtime AVX-512 or AVX2 result as its dispatch decision.
 When the result is false the proof needs no native permutation law. -/
 def linux_x86_digest_signature {N : Usize} (simd : Bool)
-    (feature : GatherRust.avx512Available=simd) :=
+    (feature : Kxdispatch.detected=simd) :=
   @digest_signature Kxdispatch.machine N simd
-    (by cases simd <;> decide) (fun yes => Kxdispatch.permutation_correct (feature.trans yes))
+    (by cases simd <;> decide) (fun yes => Kxdispatch.permutation_correct_detected (feature.trans yes))
 
 end CacheopsRust.cache.parallelSign.shakePlan

@@ -33,9 +33,9 @@ theorem apple_nodes {N : Usize} (sha3 : Bool) (p : params.Params) (hp : PN p N) 
     @Fused.SubtreeAt (apple sha3 p) N p sk seed a :=
   signing_subtree _ p hp sk seed a (AppleHybrid.permutation_correct sha3) (NativeVerify.apple sha3)
 
-theorem x86_nodes {N : Usize} (on : GatherRust.avx512Available=true) (p : params.Params) (hp : PN p N)
+theorem x86_nodes {N : Usize} (on : Kxdispatch.detected=true) (p : params.Params) (hp : PN p N)
     (sk seed : Array U8 N) (a : address.Adrs) : @Fused.SubtreeAt (x86 p) N p sk seed a :=
-  signing_subtree _ p hp sk seed a (Kxdispatch.permutation_correct on) (NativeVerify.x86 on)
+  signing_subtree _ p hp sk seed a (Kxdispatch.permutation_correct_detected on) (NativeVerify.x86 on)
 
 end
 end slhdsa.Buffered.Host

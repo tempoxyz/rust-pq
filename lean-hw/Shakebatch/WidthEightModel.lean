@@ -15,7 +15,7 @@ inductive Platform where
 
 def Platform.wide : Platform → Bool
   | .apple _ => true
-  | .x86 => GatherRust.avx512Available
+  | .x86 => Kxdispatch.detected
 
 /-- The Rust dispatcher accepts only the three FIPS byte lengths. -/
 def Platform.available (host : Platform) (N : Usize) : Bool :=
@@ -32,7 +32,7 @@ def Platform.probe (host : Platform) : Usize → Result Bool :=
 
 theorem probe_eq (host : Platform) (n : Usize) : host.probe n=ok (host.available n) := by
   cases host <;> unfold Platform.probe Platform.available Platform.wide <;>
-    simp only [ShakeBatch.X86.available,ShakeBatch.shake.batch.available,KxdispatchRust.shake256.parallel.available]
+    simp only [ShakeBatch.X86.available,ShakeBatch.shake.batch.available,Kxdispatch.available_eq]
   all_goals split <;> simp_all <;> rfl
 
 @[instance_reducible] noncomputable def Platform.fused (host : Platform) (p : params.Params) : Fused.Kernel :=
@@ -41,7 +41,7 @@ theorem probe_eq (host : Platform) (n : Usize) : host.probe n=ok (host.available
   | .x86 => BufferedX86.slhdsa.Buffered.Host.x86 p
 
 /-- The eight-lane branch runs the complete extracted fused signer. The feature
-test retains the portable implementation on x86 hosts without AVX-512. -/
+test retains the portable implementation on x86 hosts without AVX-512 or AVX2. -/
 noncomputable def xmssSign (host : Platform) {N : Usize} (p : params.Params) (m sk : Array U8 N)
     (idx : U32) (seed : Array U8 N) (a : address.Adrs) : Result (alloc.vec.Vec U8) :=
   if 3≤p.hp.val && host.available N then
@@ -65,9 +65,9 @@ theorem xmssSign_spec (host : Platform) {N : Usize} (p : params.Params) (hp : PN
           (AppleHybrid.permutation_correct sha3) (NativeVerify.apple sha3)
           (BufferedApple.slhdsa.Buffered.Host.apple_nodes sha3 p hp sk seed a)
       | x86 =>
-        have cpu : GatherRust.avx512Available=true := (Bool.and_eq_true_iff.mp feature).2
+        have cpu : Kxdispatch.detected=true := (Bool.and_eq_true_iff.mp feature).2
         exact @Fused.sign_spec (BufferedX86.slhdsa.Buffered.Host.x86 p) N p hp m sk idx seed a height fits
-          (Kxdispatch.permutation_correct cpu) (NativeVerify.x86 cpu)
+          (Kxdispatch.permutation_correct_detected cpu) (NativeVerify.x86 cpu)
           (BufferedX86.slhdsa.Buffered.Host.x86_nodes cpu p hp sk seed a)
     apply WP.spec_mono byteProof
     intro r eq
@@ -91,7 +91,7 @@ theorem apple_fast {N : Usize} (sha3 : Bool) (p : params.Params) (hp : PN p N)
 theorem x86_select {N : Usize} (p : params.Params) (hp : PN p N)
     (m sk : Array U8 N) (idx : U32) (seed : Array U8 N) (a : address.Adrs) (height : 3≤p.hp.val) :
     xmssSign .x86 p m sk idx seed a =
-      if GatherRust.avx512Available then
+      if Kxdispatch.detected then
         @Fused.xmss_sign_batch (BufferedX86.slhdsa.Buffered.Host.x86 p) N p m sk idx seed a
       else shake.xmss.xmss_sign p m sk idx seed a := by
   have geom := hp.nok

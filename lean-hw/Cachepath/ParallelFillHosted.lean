@@ -50,7 +50,7 @@ theorem linuxArm_parallelBuild {N : Usize} (p : CacheopsRust.params.Params) (hp 
 theorem linuxX86_parallelBuild {N : Usize} (p : CacheopsRust.params.Params) (hp : PN (toSlhParams p) N) :
     @ParallelBuild Kxdispatch.machine ShakeForestX86.slhdsa.ShakeBatch.scalarStream KxdispatchRust.shake256.parallel.available N p :=
   @parallelBuild Kxdispatch.machine ShakeForestX86.slhdsa.ShakeBatch.scalarStream ShakeForestX86.slhdsa.ShakeBatch.scalarStreamCorrect
-    N p hp _ GatherRust.avx512Available rfl (by decide) (by decide) Kxdispatch.permutation_correct
+    N p hp _ Kxdispatch.detected Kxdispatch.available_eq (by decide) (by decide) Kxdispatch.permutation_correct_detected
 
 theorem apple_parallelBuild (sha3 : Bool) {N : Usize} (p : CacheopsRust.params.Params) (hp : PN (toSlhParams p) N) :
     @ParallelBuild (AppleHybrid.machine sha3) ShakeForestApple.slhdsa.ShakeBatch.scalarStream (ok true) N p :=

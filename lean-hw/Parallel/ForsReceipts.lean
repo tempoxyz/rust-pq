@@ -7,7 +7,7 @@ inductive Mode where
   | fallback (host : ParallelScalarFors.Platform)
   | linux
   | apple (sha3 : Bool)
-  | x86 (available : GatherRust.avx512Available=true)
+  | x86 (available : Kxdispatch.detected=true)
 
 def Mode.policy : Mode → Policy
   | .fallback _ => .scalar | .linux => .three | .apple _ | .x86 _ => .eight

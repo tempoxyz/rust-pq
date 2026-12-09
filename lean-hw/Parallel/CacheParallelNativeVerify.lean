@@ -77,16 +77,16 @@ by the target replay. The hardware probe and pool remain runtime parameters. -/
 theorem x86_parallelSigningNativeRoundTrip {N : Usize} (runtime : CacheRuntime N)
     (p : CacheopsRust.params.Params) (pn : PN (toSlhParams p) N) :
     @ParallelSigningRoundTrip Kxdispatch.machine KxdispatchRust.shake256.parallel.available
-      GatherRust.avx512Available N runtime p (x86CachedVerifier N) :=
+      Kxdispatch.detected N runtime p (x86CachedVerifier N) :=
   (@parallelSigningSessionsWith Kxdispatch.machine ShakeForestX86.slhdsa.ShakeBatch.scalarStream
-    ShakeForestX86.slhdsa.ShakeBatch.scalarStreamCorrect N runtime p pn _ GatherRust.avx512Available rfl
-    (by decide) (by decide) Kxdispatch.permutation_correct
+    ShakeForestX86.slhdsa.ShakeBatch.scalarStreamCorrect N runtime p pn _ Kxdispatch.detected Kxdispatch.available_eq
+    (by decide) (by decide) Kxdispatch.permutation_correct_detected
     (x86CachedVerifier N) (x86CachedVerifier_correct N)).2.2
 
 theorem linuxX86_parallelSigningNativeRoundTrip {N : Usize} (runtime : CacheRuntime N)
     (p : CacheopsRust.params.Params) (pn : PN (toSlhParams p) N) :
     @ParallelSigningRoundTrip Kxdispatch.machine KxdispatchRust.shake256.parallel.available
-      GatherRust.avx512Available N runtime p (linuxX86CachedVerifier N) :=
+      Kxdispatch.detected N runtime p (linuxX86CachedVerifier N) :=
   x86_parallelSigningNativeRoundTrip runtime p pn
 
 /-- The cached worker can use an explicit detector sample as its shared
@@ -104,11 +104,11 @@ theorem x86_detected_digest_correct {N : Usize} (runtime : CacheRuntime N)
 /-- The native verifier dictionary and signer use the same detector
 decision, as supplied by the runtime observation. -/
 theorem x86_detected_parallelSigningNativeRoundTrip {N : Usize} (runtime : CacheRuntime N)
-    (sample : Kxdispatch.FeatureSample) (observed : GatherRust.avx512Available = Kxdispatch.detector sample)
+    (sample : Kxdispatch.FeatureSample) (observed : Kxdispatch.detected = Kxdispatch.detector sample)
     (p : CacheopsRust.params.Params) (pn : PN (toSlhParams p) N) :
     @ParallelSigningRoundTrip Kxdispatch.machine (ok (Kxdispatch.detector sample))
       (Kxdispatch.detector sample) N runtime p (x86CachedVerifier N) := by
-  rw [← observed]
+  rw [← observed, ← Kxdispatch.available_eq]
   exact x86_parallelSigningNativeRoundTrip runtime p pn
 
 end CacheopsRust.NativeSession

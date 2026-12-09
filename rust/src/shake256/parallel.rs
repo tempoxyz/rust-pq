@@ -239,33 +239,30 @@ mod avx2 {
     }
     round_function!("avx2");
 
-    #[inline]
-    #[target_feature(enable = "avx2")]
-    fn load4(w: &[u64]) -> __m256i {
-        _mm256_setr_epi64x(w[0] as i64, w[1] as i64, w[2] as i64, w[3] as i64)
-    }
-
-    #[inline]
-    #[target_feature(enable = "avx2")]
-    fn store4(x: __m256i, w: &mut [u64]) {
-        w[0] = _mm256_extract_epi64::<0>(x) as u64;
-        w[1] = _mm256_extract_epi64::<1>(x) as u64;
-        w[2] = _mm256_extract_epi64::<2>(x) as u64;
-        w[3] = _mm256_extract_epi64::<3>(x) as u64;
-    }
-
     #[target_feature(enable = "avx2")]
     pub(super) fn permute(words: &mut States) {
-        let mut a: [V; 25] = core::array::from_fn(|i| V {
-            lo: load4(&words[i][0..4]),
-            hi: load4(&words[i][4..8]),
+        let mut a: [V; 25] = core::array::from_fn(|i| {
+            let w = words[i];
+            V {
+                lo: _mm256_setr_epi64x(w[0] as i64, w[1] as i64, w[2] as i64, w[3] as i64),
+                hi: _mm256_setr_epi64x(w[4] as i64, w[5] as i64, w[6] as i64, w[7] as i64),
+            }
         });
         for &rc in &RC {
             a = round(a, rc);
         }
         for i in 0..25 {
-            store4(a[i].lo, &mut words[i][0..4]);
-            store4(a[i].hi, &mut words[i][4..8]);
+            let v = a[i];
+            words[i] = [
+                _mm256_extract_epi64::<0>(v.lo) as u64,
+                _mm256_extract_epi64::<1>(v.lo) as u64,
+                _mm256_extract_epi64::<2>(v.lo) as u64,
+                _mm256_extract_epi64::<3>(v.lo) as u64,
+                _mm256_extract_epi64::<0>(v.hi) as u64,
+                _mm256_extract_epi64::<1>(v.hi) as u64,
+                _mm256_extract_epi64::<2>(v.hi) as u64,
+                _mm256_extract_epi64::<3>(v.hi) as u64,
+            ];
         }
     }
 }

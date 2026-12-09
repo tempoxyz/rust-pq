@@ -7,12 +7,12 @@ noncomputable section
 abbrev available := ShakeBatch.shake.batch.available KxdispatchRust.shake256.parallel.available
 
 theorem available_spec {N : Usize} (p : slhdsa.params.Params) (hp : PN p N) :
-    available N=.ok GatherRust.avx512Available := by
+    available N=.ok Kxdispatch.detected := by
   rw [available,available_for_fips _ p hp]
-  rfl
+  exact Kxdispatch.available_eq
 
-theorem permutation (enabled : GatherRust.avx512Available=true) :
-    @PermutationCorrect Kxdispatch.machine := Kxdispatch.permutation_correct enabled
+theorem permutation (enabled : Kxdispatch.detected=true) :
+    @PermutationCorrect Kxdispatch.machine := Kxdispatch.permutation_correct_detected enabled
 
 end
 end slhdsa.ShakeBatch.X86

@@ -78,24 +78,23 @@ theorem stable_cache (answer : Bool) (cached : UInt8) (sample : FeatureSample)
 explicitly. A false decision selects the portable caller's fallback. -/
 @[instance_reducible] def machineWith (available : Bool) : ShakeBatch.Machine := ⟨8#usize,fun words => do
   massert available
-  KavxpermRust.shake256.parallel.avx512.permute words⟩
+  if GatherRust.avx512Available then KavxpermRust.shake256.parallel.avx512.permute words
+  else Kavx2permRust.shake256.parallel.avx2.permute words⟩
 
-theorem machineWith_original : machineWith GatherRust.avx512Available = machine := by
+theorem machineWith_original : machineWith detected = machine := by
   unfold machineWith machine
   congr 1
   funext words
   unfold KxdispatchRust.shake256.parallel.permute
-  simp only [KxdispatchRust.shake256.parallel.available,KxdispatchRust.sha256.x86.avx512_available,
-    GatherRust.sha256.x86.avx512_available,bind_ok]
+  rw [available_eq]
+  simp only [KxdispatchRust.sha256.x86.avx512_available,GatherRust.sha256.x86.avx512_available,bind_ok]
 
 theorem machineWith_correct (available : Bool) (enabled : available = true) :
     @ShakeBatch.PermutationCorrect (machineWith available) := by
   intro s
   subst available
-  change (do massert true; KavxpermRust.shake256.parallel.avx512.permute s) ⦃ _ => _ ⦄
+  change (do massert true; (if GatherRust.avx512Available then KavxpermRust.shake256.parallel.avx512.permute s else Kavx2permRust.shake256.parallel.avx2.permute s)) ⦃ _ => _ ⦄
   simp only [massert,ite_true,bind_ok]
-  apply WP.spec_mono (Kavxperm.permute_fips s)
-  intro out eq j hj
-  exact eq ⟨j,hj⟩
+  exact branch_correct s
 
 end slhdsa.Kxdispatch

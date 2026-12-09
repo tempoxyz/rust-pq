@@ -26,18 +26,24 @@ noncomputable section
 namespace KxdispatchRust
 
 /-- [slhdsa::shake256::parallel::available]:
-    Source: 'src/shake256/parallel.rs', lines 311:0-320:1 -/
+    Source: 'src/shake256/parallel.rs', lines 775:0-784:1 -/
 def shake256.parallel.available : Result Bool := do
-  sha256.x86.avx512_available
+  let b ← sha256.x86.avx512_available
+  if b
+  then ok true
+  else sha256.x86.avx2_available
 
 /-- [slhdsa::shake256::parallel::permute]:
-    Source: 'src/shake256/parallel.rs', lines 322:0-339:1 -/
+    Source: 'src/shake256/parallel.rs', lines 787:0-806:1 -/
 def shake256.parallel.permute
   (words : Array (Array Std.U64 8#usize) 25#usize) :
   Result (Array (Array Std.U64 8#usize) 25#usize)
   := do
   let b ← shake256.parallel.available
   massert b
-  shake256.parallel.avx512.permute words
+  let b1 ← sha256.x86.avx512_available
+  if b1
+  then shake256.parallel.avx512.permute words
+  else shake256.parallel.avx2.permute words
 
 end KxdispatchRust

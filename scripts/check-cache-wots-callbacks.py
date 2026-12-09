@@ -116,7 +116,8 @@ def check_permutation(target, scratch):
     unit = "avx512" if x86 else "mixed"
     prefix = "crate::shake256::parallel::"
     kernel = prefix + unit + "::"
-    cuts = (kernel + "permute",) + (("crate::sha256::x86::avx512_available",) if x86 else ())
+    cuts = (kernel + "permute",) + ((prefix + "avx2::permute", "crate::sha256::x86::avx512_available",
+                                     "crate::sha256::x86::avx2_available") if x86 else ())
     dispatch = shared["extract_target"](target, scratch / "dispatch", (prefix + "permute",), cuts)
     wrapper = shared["generated_declarations"](dispatch / "Funs.lean", "CacheopsRust", strict=True)
     if x86:

@@ -238,6 +238,12 @@ name = "Kadisp"
 name = "Kavx"
 
 [[lean_lib]]
+name = "Kavx2"
+
+[[lean_lib]]
+name = "Kavx2perm"
+
+[[lean_lib]]
 name = "Ksha3"
 
 [[lean_lib]]

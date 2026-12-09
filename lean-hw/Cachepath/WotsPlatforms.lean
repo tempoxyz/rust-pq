@@ -14,10 +14,10 @@ theorem linux_fields [stream : Stream] [StreamCorrect] {N : Usize} (p : slhdsa.p
     @Fields Kldisp.machine stream N :=
   @fields Kldisp.machine stream _ N p hp (by decide) Kldisp.permutation_correct
 
-/-- The production Linux x86 eight-lane AVX-512 kernel supplies Keccak when selected. -/
+/-- The production Linux x86 eight-lane AVX-512 or AVX2 kernel supplies Keccak when selected. -/
 theorem x86_fields [stream : Stream] [StreamCorrect] {N : Usize} (p : slhdsa.params.Params) (hp : PN p N)
-    (enabled : GatherRust.avx512Available = true) : @Fields Kxdispatch.machine stream N :=
-  @fields Kxdispatch.machine stream _ N p hp (by decide) (Kxdispatch.permutation_correct enabled)
+    (enabled : Kxdispatch.detected = true) : @Fields Kxdispatch.machine stream N :=
+  @fields Kxdispatch.machine stream _ N p hp (by decide) (Kxdispatch.permutation_correct_detected enabled)
 
 /-- Both the packed rounds and incremental sponge are the Linux Arm implementations. -/
 theorem linux_native_fields {N : Usize} (p : slhdsa.params.Params) (hp : PN p N) :
@@ -25,7 +25,7 @@ theorem linux_native_fields {N : Usize} (p : slhdsa.params.Params) (hp : PN p N)
   @linux_fields ShakeForestLinux.slhdsa.ShakeBatch.scalarStream ShakeForestLinux.slhdsa.ShakeBatch.scalarStreamCorrect _ p hp
 
 theorem x86_native_fields {N : Usize} (p : slhdsa.params.Params) (hp : PN p N)
-    (enabled : GatherRust.avx512Available = true) :
+    (enabled : Kxdispatch.detected = true) :
     @Fields Kxdispatch.machine ShakeForestX86.slhdsa.ShakeBatch.scalarStream N :=
   @x86_fields ShakeForestX86.slhdsa.ShakeBatch.scalarStream ShakeForestX86.slhdsa.ShakeBatch.scalarStreamCorrect _ p hp enabled
 

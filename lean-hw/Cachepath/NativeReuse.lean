@@ -37,7 +37,7 @@ theorem linuxArm_reuse {N : Usize} (p : CacheopsRust.params.Params) (hp : PN (to
 theorem linuxX86_reuse {N : Usize} (p : CacheopsRust.params.Params) (hp : PN (toSlhParams p) N) :
     @Reuse Kxdispatch.machine ShakeForestX86.slhdsa.ShakeBatch.scalarStream KxdispatchRust.shake256.parallel.available N p :=
   @reuse Kxdispatch.machine ShakeForestX86.slhdsa.ShakeBatch.scalarStream ShakeForestX86.slhdsa.ShakeBatch.scalarStreamCorrect
-    N p hp _ GatherRust.avx512Available rfl (by decide) (by decide) Kxdispatch.permutation_correct
+    N p hp _ Kxdispatch.detected Kxdispatch.available_eq (by decide) (by decide) Kxdispatch.permutation_correct_detected
 
 theorem apple_reuse (sha3 : Bool) {N : Usize} (p : CacheopsRust.params.Params) (hp : PN (toSlhParams p) N) :
     @Reuse (AppleHybrid.machine sha3) ShakeForestApple.slhdsa.ShakeBatch.scalarStream (ok true) N p :=

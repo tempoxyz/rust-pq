@@ -28,16 +28,16 @@ theorem apple_eight (sha3 : Bool) (small : Small) {N : Usize} (p : params.Params
     @FullLeaves (kernel (FusedApple.slhdsa.Fused.Host.apple sha3 p) @small) N p sk seed a :=
   all_eight _ @small p hp sk seed a (AppleHybrid.permutation_correct sha3)
 
-theorem x86_eight (on : GatherRust.avx512Available=true) (small : Small) {N : Usize} (p : params.Params) (hp : PN p N)
+theorem x86_eight (on : Kxdispatch.detected=true) (small : Small) {N : Usize} (p : params.Params) (hp : PN p N)
     (sk seed : Array U8 N) (a : address.Adrs) :
     @FullLeaves (kernel (FusedX86.slhdsa.Fused.Host.x86 p) @small) N p sk seed a :=
-  all_eight _ @small p hp sk seed a (Kxdispatch.permutation_correct on)
+  all_eight _ @small p hp sk seed a (Kxdispatch.permutation_correct_detected on)
 
 theorem apple_active (sha3 : Bool) (p : params.Params) (small : Small) :
     let k := kernel (FusedApple.slhdsa.Fused.Host.apple sha3 p) @small
     ActiveCorrect (machine k) k.active := NativeVerify.apple sha3
 
-theorem x86_active (on : GatherRust.avx512Available=true) (p : params.Params) (small : Small) :
+theorem x86_active (on : Kxdispatch.detected=true) (p : params.Params) (small : Small) :
     let k := kernel (FusedX86.slhdsa.Fused.Host.x86 p) @small
     ActiveCorrect (machine k) k.active := NativeVerify.x86 on
 

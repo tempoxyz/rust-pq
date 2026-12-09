@@ -6,12 +6,12 @@ namespace slhdsa.RawFors
 noncomputable def modeFor : ParallelRootWalk.Host → Mode
   | .apple sha3 => .apple sha3
   | .linuxArm => .linux
-  | .x86 => if available : GatherRust.avx512Available=true then .x86 available else .fallback .x86
+  | .x86 => if available : Kxdispatch.detected=true then .x86 available else .fallback .x86
 
 theorem host_mode (host : ParallelRootWalk.Host) : (modeFor host).rootHost=host := by
   cases host with
   | apple _ | linuxArm => rfl
-  | x86 => cases e : GatherRust.avx512Available <;> simp [modeFor,e,Mode.rootHost]
+  | x86 => cases e : Kxdispatch.detected <;> simp [modeFor,e,Mode.rootHost]
 
 noncomputable def probe : ParallelRootWalk.Host → Usize → Result Bool
   | .apple sha3 => (WidthEight.Platform.apple sha3).probe
@@ -30,7 +30,7 @@ theorem mode_for_host {N : Usize} (host : ParallelRootWalk.Host) (p : params.Par
   | x86 =>
     change ShakeBatch.X86.available N=_
     rw [ShakeBatch.X86.available_spec p hp]
-    cases eq : GatherRust.avx512Available <;> simp [modeFor,eq,Mode.policy]
+    cases eq : Kxdispatch.detected <;> simp [modeFor,eq,Mode.policy]
 
 noncomputable def selectMode (host : ParallelRootWalk.Host) (on : Bool) : Mode :=
   if on then modeFor host else .fallback (modeFor host).host
@@ -39,7 +39,7 @@ theorem selected (host : ParallelRootWalk.Host) :
     selectMode host (decide ((modeFor host).policy≠Policy.scalar))=modeFor host := by
   cases host with
   | apple _ | linuxArm => rfl
-  | x86 => cases e : GatherRust.avx512Available <;> simp [selectMode,modeFor,e,Mode.host,Mode.policy]
+  | x86 => cases e : Kxdispatch.detected <;> simp [selectMode,modeFor,e,Mode.host,Mode.policy]
 
 abbrev ActionSource := {N : Usize} → Mode → Data N → Action N
 

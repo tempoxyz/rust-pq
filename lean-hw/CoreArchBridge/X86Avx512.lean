@@ -12,6 +12,7 @@ public import Chainwide.FunsExternal
 public import Chainvectors.FunsExternal
 public import Wots.FunsExternal
 public import Streamvector.FunsExternal
+public import S512driver.FunsExternal
 
 @[expose] public section
 
@@ -21,7 +22,7 @@ Pure kernel-checked proofs (standard Lean axioms only)
 verifying EVERY AVX-512 Keccak, gather, digest, leaf, store, chain, WOTS, and
 stream `*FunsExternal.lean` model (`Kavx`, `Kdiag`, `Kgridbulk`, `Gather512`,
 `Digest256`, `Leaf256`, `Store256`, `Chainwide`, `Chainvectors`, `Wots`,
-`Streamvector`) against the hardware-cosimulated `Aeneas.Std.CoreArch.Raw.X86`
+`Streamvector`, `S512driver`) against the hardware-cosimulated `Aeneas.Std.CoreArch.Raw.X86`
 and `Aeneas.Std.CoreArch.Raw.Memory`.
 -/
 
@@ -621,5 +622,161 @@ theorem streamvector_mm512_i32gather_epi64_eq (scale : I32) (v : Fin 8 → BitVe
     intro i; rw [getLane_u32x16, getLane_zero_ofNat]
   rw [mm512_i32gather_epi64, ← hz]
   exact heq
+
+/-! ## Additional AVX-512 Models (`PSHUFB`, `_mm512_set_epi32`, `S512driver` Gathers) -/
+
+private theorem getLane8_u32x16 (x : Fin 16 → BitVec 32) (i : Nat) (hi : i < 64) :
+    getLane (u32x16ToBV x) 8 i = GatherRust.core.core_arch.x86.byteAt x i := by
+  have hdiv : i / 4 < 16 := by omega
+  have hmod : i % 4 < 4 := Nat.mod_lt i (by decide)
+  apply BitVec.eq_of_getLsbD_eq; intro b hb
+  have hbit : 8 * (i % 4) + b < 32 := by omega
+  have hpos : i * 8 + b = (i / 4) * 32 + (8 * (i % 4) + b) := by omega
+  have hlane := congrArg (fun v => v.getLsbD (8 * (i % 4) + b)) (getLane_u32x16 x ⟨i / 4, hdiv⟩)
+  simp only [getLane, BitVec.getLsbD_extractLsb', hbit, decide_true, Bool.true_and] at hlane
+  simp only [getLane, GatherRust.core.core_arch.x86.byteAt, BitVec.getLsbD_extractLsb',
+             hb, decide_true, Bool.true_and, Nat.mod_eq_of_lt hdiv]
+  rw [hpos, hlane]
+
+theorem gather512_mm512_shuffle_epi8_eq (a ctrl : Fin 16 → BitVec 32) :
+    ∃ r, GatherRust.core.core_arch.x86.avx512bw._mm512_shuffle_epi8 a ctrl = .ok r ∧
+      u32x16ToBV r = mm512_shuffle_epi8 (u32x16ToBV a) (u32x16ToBV ctrl) := by
+  refine ⟨_, rfl, ?_⟩
+  apply bv_eq_of_getLane (w := 8) (count := 64) rfl (by decide)
+  intro ⟨i, hi⟩
+  have hq : i / 4 < 16 := by omega
+  rw [getLane8_u32x16 _ i hi]
+  unfold GatherRust.core.core_arch.x86.byteAt
+  simp only [Nat.mod_eq_of_lt hq]
+  have hr : i % 4 < 4 := Nat.mod_lt i (by decide)
+  have hpack4 : ∀ (b3 b2 b1 b0 : BitVec 8) (r : Nat), r < 4 →
+      (b3 ++ b2 ++ b1 ++ b0).extractLsb' (8 * r) 8 = [b0, b1, b2, b3][r]! := by
+    intro b3 b2 b1 b0 r hr'
+    have : r = 0 ∨ r = 1 ∨ r = 2 ∨ r = 3 := by omega
+    rcases this with rfl | rfl | rfl | rfl
+    · change getLane (b3 ++ b2 ++ b1 ++ b0) 8 0 = _; rw [getLane_append_lo _ _ 0 (by decide), getLane_self]; rfl
+    · change getLane (b3 ++ b2 ++ b1 ++ b0) 8 1 = _
+      rw [getLane_append_hi _ _ 1 1 (by decide) (by decide), getLane_append_lo _ _ 0 (by decide), getLane_self]; rfl
+    · change getLane (b3 ++ b2 ++ b1 ++ b0) 8 2 = _
+      rw [getLane_append_hi _ _ 2 1 (by decide) (by decide), getLane_append_hi _ _ 1 1 (by decide) (by decide),
+          getLane_append_lo _ _ 0 (by decide), getLane_self]; rfl
+    · change getLane (b3 ++ b2 ++ b1 ++ b0) 8 3 = _
+      rw [getLane_append_hi _ _ 3 1 (by decide) (by decide), getLane_append_hi _ _ 2 1 (by decide) (by decide),
+          getLane_append_hi _ _ 1 1 (by decide) (by decide), getLane_self]; rfl
+  have hbyte :
+      ∀ (f : Nat → BitVec 8),
+        (f (4 * (i / 4) + 3) ++ f (4 * (i / 4) + 2) ++ f (4 * (i / 4) + 1) ++ f (4 * (i / 4))).extractLsb'
+          (8 * (i % 4)) 8 = f i := by
+    intro f
+    rw [hpack4 _ _ _ _ (i % 4) hr]
+    have hcases : i % 4 = 0 ∨ i % 4 = 1 ∨ i % 4 = 2 ∨ i % 4 = 3 := by omega
+    rcases hcases with h0 | h1 | h2 | h3
+    · rw [h0]; change f (4 * (i / 4)) = f i; congr 1; omega
+    · rw [h1]; change f (4 * (i / 4) + 1) = f i; congr 1; omega
+    · rw [h2]; change f (4 * (i / 4) + 2) = f i; congr 1; omega
+    · rw [h3]; change f (4 * (i / 4) + 3) = f i; congr 1; omega
+  let byte : Nat → BitVec 8 := fun k =>
+    let sel := GatherRust.core.core_arch.x86.byteAt ctrl k
+    if sel.getLsbD 7 then 0#8
+    else GatherRust.core.core_arch.x86.byteAt a (16 * (k / 16) + sel.toNat % 16)
+  change (byte (4 * (i / 4) + 3) ++ byte (4 * (i / 4) + 2) ++ byte (4 * (i / 4) + 1) ++ byte (4 * (i / 4))).extractLsb'
+      (8 * (i % 4)) 8 = _
+  rw [hbyte byte]
+  dsimp only [byte]
+  have hgl : ∀ (v : BitVec 512) (l k : Nat), l < 4 → k < 16 →
+      getLane (getLane v 128 l) 8 k = getLane v 8 (16 * l + k) := by
+    intro v l k hl hk; apply BitVec.eq_of_getLsbD_eq; intro b hb
+    simp [getLane, hb, show k * 8 + b < 128 by omega,
+          show l * 128 + (k * 8 + b) = (16 * l + k) * 8 + b by omega]
+  unfold mm512_shuffle_epi8
+  by_cases h32 : i < 32
+  · rw [getLane_append_lo _ _ i (by omega)]
+    by_cases h16 : i < 16
+    · rw [getLane_append_lo _ _ i (by omega), pshufb128, getLane_packLanes _ i h16 (by omega)]
+      dsimp only
+      rw [hgl _ 0 i (by decide) h16, show 16 * 0 + i = i by omega, getLane8_u32x16 ctrl i hi]
+      split
+      · rfl
+      · next hsel =>
+        have hm : (GatherRust.core.core_arch.x86.byteAt ctrl i).toNat % 16 < 16 := Nat.mod_lt _ (by decide)
+        rw [hgl _ 0 _ (by decide) hm, getLane8_u32x16 a _ (by omega)]
+        have hdiv0 : i / 16 = 0 := Nat.div_eq_of_lt h16
+        simp [hdiv0]
+    · rw [getLane_append_hi _ _ i 16 (by decide) (by omega), pshufb128,
+          getLane_packLanes _ (i - 16) (by omega) (by omega)]
+      dsimp only
+      rw [hgl _ 1 (i - 16) (by decide) (by omega), show 16 * 1 + (i - 16) = i by omega,
+          getLane8_u32x16 ctrl i hi]
+      split
+      · rfl
+      · next hsel =>
+        have hm : (GatherRust.core.core_arch.x86.byteAt ctrl i).toNat % 16 < 16 := Nat.mod_lt _ (by decide)
+        rw [hgl _ 1 _ (by decide) hm, getLane8_u32x16 a _ (by omega)]
+        have hdiv1 : i / 16 = 1 := by omega
+        simp [hdiv1]
+  · rw [getLane_append_hi _ _ i 32 (by decide) (by omega)]
+    by_cases h48 : i < 48
+    · rw [getLane_append_lo _ _ (i - 32) (by omega), pshufb128,
+          getLane_packLanes _ (i - 32) (by omega) (by omega)]
+      dsimp only
+      rw [hgl _ 2 (i - 32) (by decide) (by omega), show 16 * 2 + (i - 32) = i by omega,
+          getLane8_u32x16 ctrl i hi]
+      split
+      · rfl
+      · next hsel =>
+        have hm : (GatherRust.core.core_arch.x86.byteAt ctrl i).toNat % 16 < 16 := Nat.mod_lt _ (by decide)
+        rw [hgl _ 2 _ (by decide) hm, getLane8_u32x16 a _ (by omega)]
+        have hdiv2 : i / 16 = 2 := by omega
+        simp [hdiv2]
+    · rw [getLane_append_hi _ _ (i - 32) 16 (by decide) (by omega), pshufb128,
+          getLane_packLanes _ (i - 32 - 16) (by omega) (by omega)]
+      dsimp only
+      rw [hgl _ 3 (i - 32 - 16) (by decide) (by omega), show 16 * 3 + (i - 32 - 16) = i by omega,
+          getLane8_u32x16 ctrl i hi]
+      split
+      · rfl
+      · next hsel =>
+        have hm : (GatherRust.core.core_arch.x86.byteAt ctrl i).toNat % 16 < 16 := Nat.mod_lt _ (by decide)
+        rw [hgl _ 3 _ (by decide) hm, getLane8_u32x16 a _ (by omega)]
+        have hdiv3 : i / 16 = 3 := by omega
+        simp [hdiv3]
+
+theorem digest256_mm512_set_epi32_eq (p o n m l k j i h g f e d c b a : I32) :
+    ∃ r, DigestRust.core.core_arch.x86.avx512f._mm512_set_epi32 p o n m l k j i h g f e d c b a = .ok r ∧
+      u32x16ToBV r = mm512_set_epi32 p.bv o.bv n.bv m.bv l.bv k.bv j.bv i.bv h.bv g.bv f.bv e.bv d.bv c.bv b.bv a.bv := by
+  refine ⟨_, rfl, ?_⟩
+  apply bv_eq_of_getLane (w := 32) (count := 16) rfl (by decide)
+  intro ⟨idx, hidx⟩
+  rw [getLane_u32x16, mm512_set_epi32, ofU32x16]
+  by_cases h8 : idx < 8
+  · rw [getLane_append_lo _ _ idx (by omega), getLane_ofU32x8 (i := ⟨idx, h8⟩)]
+    have : idx = 0 ∨ idx = 1 ∨ idx = 2 ∨ idx = 3 ∨ idx = 4 ∨ idx = 5 ∨ idx = 6 ∨ idx = 7 := by omega
+    rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+  · rw [getLane_append_hi _ _ idx 8 (by decide) (by omega),
+        getLane_ofU32x8 (i := ⟨idx - 8, by omega⟩)]
+    have : idx = 8 ∨ idx = 9 ∨ idx = 10 ∨ idx = 11 ∨ idx = 12 ∨ idx = 13 ∨ idx = 14 ∨ idx = 15 := by omega
+    rcases this with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+
+theorem s512driver_mm512_i32gather_epi32_eq (scale : I32) (v : Fin 16 → BitVec 32)
+    (p : GatherRust.ReadPtr I32)
+    (hscale : scale.val ∈ ([1, 2, 4, 8] : List Int))
+    (hbounds : ∀ j : Fin 16,
+      0 ≤ DigestRust.core.core_arch.x86.address p scale v j ∧
+      DigestRust.core.core_arch.x86.address p scale v j + 4 ≤ (p.allocation.length : Int)) :
+    ∃ r, S512driverRust.core.core_arch.x86.avx512f._mm512_i32gather_epi32 scale v p = .ok r ∧
+      mm512_i32gather_epi32 scale.val (u32x16ToBV v) (u8Bytes p.allocation) p.offset =
+        some (u32x16ToBV r) :=
+  streamvector_mm512_i32gather_epi32_eq scale v p hscale hbounds
+
+theorem s512driver_mm512_i32gather_epi64_eq (scale : I32) (v : Fin 8 → BitVec 32)
+    (p : GatherRust.ReadPtr I64)
+    (hscale : scale.val ∈ ([1, 2, 4, 8] : List Int))
+    (hbounds : ∀ j : Fin 8,
+      0 ≤ GatherRust.core.core_arch.x86.address p scale v j ∧
+      GatherRust.core.core_arch.x86.address p scale v j + 8 ≤ (p.allocation.length : Int)) :
+    ∃ r, S512driverRust.core.core_arch.x86.avx512f._mm512_i32gather_epi64 scale v p = .ok r ∧
+      mm512_i32gather_epi64 scale.val (u32x8ToBV v) (u8Bytes p.allocation) p.offset =
+        some (u32x16ToBV r) :=
+  streamvector_mm512_i32gather_epi64_eq scale v p hscale hbounds
 
 end CoreArchBridge.X86Avx512

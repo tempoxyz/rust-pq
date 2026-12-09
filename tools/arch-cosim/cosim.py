@@ -236,12 +236,12 @@ def gen_x86_vectors(rng: SplitMix64, per_op: int) -> list[str]:
             vecs.append(f"_mm512_permutex2var_epi32 {a} {rng.hex_bytes(64)} {b}")
     for _ in range(per_op):
         vecs.append(f"_mm512_permutex2var_epi32 {rng.hex_bytes(64)} {rng.hex_bytes(64)} {rng.hex_bytes(64)}")
-    for imm in range(34):
+    for imm in list(range(34)) + [65, 128, 255]:
         for _ in range(4):
             vecs.append(f"_mm512_slli_epi32 {imm} {rng.hex_bytes(64)}")
             vecs.append(f"_mm512_srli_epi32 {imm} {rng.hex_bytes(64)}")
             vecs.append(f"_mm512_ror_epi32 {imm} {rng.hex_bytes(64)}")
-    for imm in range(65):
+    for imm in list(range(65)) + [65, 128, 255]:
         for _ in range(3):
             vecs.append(f"_mm512_srli_epi64 {imm} {rng.hex_bytes(64)}")
             vecs.append(f"_mm512_ror_epi64 {imm} {rng.hex_bytes(64)}")

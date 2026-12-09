@@ -215,7 +215,13 @@ theorem arm_sha256h_eq_x86_shani_4rounds (a b c d e f g h wk0 wk1 wk2 wk3 : BitV
   simp only [getLane_ofU32x4_0, getLane_ofU32x4_1, getLane_ofU32x4_2, getLane_ofU32x4_3]
   trivial
 
-/-! ## 6. ARMv8.2 SHA-512 & NEON Bridge to `lean-hw/Arm.lean` -/
+/-! ## 6. ARMv8.2 SHA-512 & NEON Standalone Algebraic Identities
+
+These theorems check `CoreArch.Raw.AArch64` directly against the ARM ARM / FIPS 180-4
+round equations without depending on `lean-hw`. Direct equivalence against the imported
+`lean-hw/Arm.lean` declarations (`Arm.SHA512H`, `Arm.SHA512H2`, `Arm.SHA512SU0`,
+`Arm.SHA512SU1`, `Arm.EXT1/2/3`, `Arm.ADD/ADD2`) is proved in
+`lean-hw/CoreArchBridge/ArmSha.lean`. -/
 
 private theorem shaChoose64_eq (e f g : BitVec 64) :
     AArch64.shaChoose64 e f g = (e &&& f) ^^^ (~~~e &&& g) := by
@@ -230,8 +236,8 @@ private theorem shaMajority64_eq (a b c : BitVec 64) :
   simp only [AArch64.shaMajority64, BitVec.getLsbD_or, BitVec.getLsbD_xor, BitVec.getLsbD_and]
   cases a.getLsbD i <;> cases b.getLsbD i <;> cases c.getLsbD i <;> decide
 
-/-- Exact mirror of `lean-hw/Arm.lean`'s `Arm.SHA512H` (proving bit-equivalence
-between `CoreArch.Raw.AArch64.vsha512hq_u64` and `lean-hw/Arm.lean`). -/
+/-- Standalone ARM ARM / FIPS 180-4 round identity for `vsha512hq_u64`.
+See `CoreArchBridge.ArmSha.arm_sha512h_eq` for direct equivalence with `Arm.SHA512H`. -/
 theorem vsha512hq_matches_arm_lean (w0 w1 x0 x1 y0 y1 : BitVec 64) :
     let sig1 := fun z : BitVec 64 => z.rotateRight 14 ^^^ z.rotateRight 18 ^^^ z.rotateRight 41
     let hi := ((y1 &&& x0) ^^^ (~~~y1 &&& x1)) + sig1 y1 + w1

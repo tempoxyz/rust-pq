@@ -392,7 +392,8 @@ mod generic {
         if !sk_ok::<N>(p, sk) {
             return None;
         }
-        let (mp, len) = format_prehash_message(ctx, ph, digest)?;
+        #[allow(clippy::question_mark)]
+        let Some((mp, len)) = format_prehash_message(ctx, ph, digest) else { return None; };
         let sig = match family {
             HashFamily::Sha2 => crate::slh::slh_sign_internal::<N>(p, &mp[..len], sk, addrnd),
             HashFamily::Shake => crate::shake::slh::slh_sign_internal::<N>(p, &mp[..len], sk, addrnd),

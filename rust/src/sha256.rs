@@ -1051,7 +1051,9 @@ pub(crate) mod hw {
             // The `platform-sha2` wrapper is compiled with the SHA-512 features too.
             let platform = (has512 && cfg!(feature = "platform-sha2")).then(platform_cases);
             if write {
-                assert!(cfg!(feature = "platform-sha2"), "write the record from a platform-sha2 build");
+                #[cfg(not(feature = "platform-sha2"))]
+                panic!("write the record from a platform-sha2 build");
+                #[cfg(feature = "platform-sha2")]
                 std::fs::write(
                     path,
                     format!("{}{}{}", v256.as_ref().unwrap(), v512.as_ref().unwrap(), platform.as_ref().unwrap()),

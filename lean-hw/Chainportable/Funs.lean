@@ -26,7 +26,7 @@ noncomputable section
 namespace ChainPortableRust
 
 /-- [slhdsa::sha256::digest]: loop body 0:
-    Source: 'src/sha256.rs', lines 132:4-139:5
+    Source: 'src/sha256.rs', lines 150:4-153:5
     Visibility: public -/
 @[rust_loop_body]
 def sha256.digest_loop.body
@@ -37,28 +37,29 @@ def sha256.digest_loop.body
   := do
   if i < 8#usize
   then
-    let s ← Array.index_usize state i
-    let i1 ← s >>> 24#i32
-    let i2 ← 4#usize * i
-    let i3 ← lift (UScalar.cast .U8 i1)
-    let out1 ← Array.update out i2 i3
-    let i4 ← s >>> 16#i32
-    let i5 ← i2 + 1#usize
-    let i6 ← lift (UScalar.cast .U8 i4)
-    let out2 ← Array.update out1 i5 i6
-    let i7 ← s >>> 8#i32
-    let i8 ← i2 + 2#usize
-    let i9 ← lift (UScalar.cast .U8 i7)
-    let out3 ← Array.update out2 i8 i9
-    let i10 ← i2 + 3#usize
-    let i11 ← lift (UScalar.cast .U8 s)
-    let a ← Array.update out3 i10 i11
-    let i12 ← i + 1#usize
-    ok (cont (a, i12))
+    let (s, to_slice_mut_back) ← lift (Array.to_slice_mut out)
+    let i1 ← i * 4#usize
+    let i2 ← i1 + 4#usize
+    let (o, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+        Std.U8) s { start := i1, «end» := i2 }
+    let (s1, expect_back) ← core.option.Option.expect_mut o (toStr "i < 8")
+    let s2 ← lift (Array.to_slice state)
+    let o1 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U32) s2 i
+    let i3 ← core.option.Option.expect o1 (toStr "i < 8")
+    let a ← lift (core.num.U32.to_be_bytes i3)
+    let s3 ← lift (Array.to_slice a)
+    let s4 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s1 s3
+    let i4 ← i + 1#usize
+    let o2 := expect_back s4
+    let s5 := get_mut_back o2
+    let a1 := to_slice_mut_back s5
+    ok (cont (a1, i4))
   else ok (done out)
 
 /-- [slhdsa::sha256::digest]: loop 0:
-    Source: 'src/sha256.rs', lines 132:4-139:5
+    Source: 'src/sha256.rs', lines 150:4-153:5
     Visibility: public -/
 @[rust_loop]
 def sha256.digest_loop
@@ -71,7 +72,7 @@ def sha256.digest_loop
     (out, i)
 
 /-- [slhdsa::sha256::digest]:
-    Source: 'src/sha256.rs', lines 129:0-141:1
+    Source: 'src/sha256.rs', lines 147:0-155:1
     Visibility: public -/
 def sha256.digest
   (state : Array Std.U32 8#usize) : Result (Array Std.U8 32#usize) := do
@@ -79,87 +80,77 @@ def sha256.digest
   sha256.digest_loop state out 0#usize
 
 /-- [slhdsa::hash::trunc]:
-    Source: 'src/hash.rs', lines 60:0-65:1
+    Source: 'src/hash.rs', lines 76:0-81:1
     Visibility: public -/
 def hash.trunc
   (N : Std.Usize) (st : Array Std.U32 8#usize) : Result (Array Std.U8 N) := do
   let d ← sha256.digest st
   let out := Array.repeat N 0#u8
   let (s, to_slice_mut_back) ← lift (Array.to_slice_mut out)
-  let s1 ←
-    core.array.Array.index (core.ops.index.IndexSlice
-      (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) d
+  let s1 ← lift (Array.to_slice d)
+  let o ←
+    core.slice.Slice.get (core.slice.index.SliceIndexRangeUsizeSlice Std.U8) s1
       { start := 0#usize, «end» := N }
-  let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
-  ok (to_slice_mut_back s2)
+  let s2 ← core.option.Option.expect o (toStr "N <= 32")
+  let s3 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s2
+  ok (to_slice_mut_back s3)
 
 /-- [slhdsa::hash::chain_blocks_portable]: loop body 1:
-    Source: 'src/hash.rs', lines 104:8-113:9
+    Source: 'src/hash.rs', lines 132:8-141:9
     Visibility: public -/
 @[rust_loop_body]
 def hash.chain_blocks_portable_loop0_loop0.body
-  (N : Std.Usize) (state : Array Std.U32 8#usize) («end» : Slice Std.U32)
-  (i : Std.Usize) (blocks : Slice (Array Std.U8 64#usize)) (t : Std.U32) :
-  Result (ControlFlow ((Slice (Array Std.U8 64#usize)) × Std.U32) (Slice
-    (Array Std.U8 64#usize)))
+  (N : Std.Usize) (state : Array Std.U32 8#usize) (stop : Std.U32)
+  (blk : Array Std.U8 64#usize) (t : Std.U32) :
+  Result (ControlFlow ((Array Std.U8 64#usize) × Std.U32) (Array Std.U8
+    64#usize))
   := do
-  let i1 ← Slice.index_usize «end» i
-  if t < i1
+  if t < stop
   then
-    let i2 ← t >>> 24#i32
-    let (a, index_mut_back) ← Slice.index_mut_usize blocks i
-    let i3 ← lift (UScalar.cast .U8 i2)
-    let a1 ← Array.update a 18#usize i3
-    let i4 ← t >>> 16#i32
-    let blocks1 := index_mut_back a1
-    let (a2, index_mut_back1) ← Slice.index_mut_usize blocks1 i
-    let i5 ← lift (UScalar.cast .U8 i4)
-    let a3 ← Array.update a2 19#usize i5
-    let i6 ← t >>> 8#i32
-    let blocks2 := index_mut_back1 a3
-    let (a4, index_mut_back2) ← Slice.index_mut_usize blocks2 i
-    let i7 ← lift (UScalar.cast .U8 i6)
-    let a5 ← Array.update a4 20#usize i7
-    let blocks3 := index_mut_back2 a5
-    let (a6, index_mut_back3) ← Slice.index_mut_usize blocks3 i
-    let i8 ← lift (UScalar.cast .U8 t)
-    let a7 ← Array.update a6 21#usize i8
-    let blocks4 := index_mut_back3 a7
-    let a8 ← Slice.index_usize blocks4 i
-    let s ← lift (Array.to_slice a8)
+    let tb ← lift (core.num.U32.to_be_bytes t)
+    let i ← Array.index_usize tb 0#usize
+    let blk1 ← Array.update blk 18#usize i
+    let i1 ← Array.index_usize tb 1#usize
+    let blk2 ← Array.update blk1 19#usize i1
+    let i2 ← Array.index_usize tb 2#usize
+    let blk3 ← Array.update blk2 20#usize i2
+    let i3 ← Array.index_usize tb 3#usize
+    let blk4 ← Array.update blk3 21#usize i3
+    let s ← lift (Array.to_slice blk4)
     let st ← sha256.compress state s 0#usize
-    let d ← hash.trunc N st
-    let (a9, index_mut_back4) ← Slice.index_mut_usize blocks4 i
-    let i9 ← 22#usize + N
-    let (s1, index_mut_back5) ←
-      core.array.Array.index_mut (core.ops.index.IndexMutSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice Std.U8)) a9
-        { start := 22#usize, «end» := i9 }
-    let s2 ← lift (Array.to_slice d)
-    let s3 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s1 s2
+    let (s1, to_slice_mut_back) ← lift (Array.to_slice_mut blk4)
+    let i4 ← 22#usize + N
+    let (o, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexRangeUsizeSlice
+        Std.U8) s1 { start := 22#usize, «end» := i4 }
+    let (s2, expect_back) ←
+      core.option.Option.expect_mut o (toStr "22 + N <= 64")
+    let a ← hash.trunc N st
+    let s3 ← lift (Array.to_slice a)
+    let s4 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s2 s3
     let t1 ← t + 1#u32
-    let a10 := index_mut_back5 s3
-    let s4 := index_mut_back4 a10
-    ok (cont (s4, t1))
-  else ok (done blocks)
+    let o1 := expect_back s4
+    let s5 := get_mut_back o1
+    let a1 := to_slice_mut_back s5
+    ok (cont (a1, t1))
+  else ok (done blk)
 
 /-- [slhdsa::hash::chain_blocks_portable]: loop 1:
-    Source: 'src/hash.rs', lines 104:8-113:9
+    Source: 'src/hash.rs', lines 132:8-141:9
     Visibility: public -/
 @[rust_loop]
 def hash.chain_blocks_portable_loop0_loop0
-  (N : Std.Usize) (state : Array Std.U32 8#usize)
-  (blocks : Slice (Array Std.U8 64#usize)) («end» : Slice Std.U32)
-  (i : Std.Usize) (t : Std.U32) :
-  Result (Slice (Array Std.U8 64#usize))
+  (N : Std.Usize) (state : Array Std.U32 8#usize) (blk : Array Std.U8 64#usize)
+  (t : Std.U32) (stop : Std.U32) :
+  Result (Array Std.U8 64#usize)
   := do
   loop
-    (fun (blocks1, t1) => hash.chain_blocks_portable_loop0_loop0.body N state
-      «end» i blocks1 t1)
-    (blocks, t)
+    (fun (blk1, t1) => hash.chain_blocks_portable_loop0_loop0.body N state stop
+      blk1 t1)
+    (blk, t)
 
 /-- [slhdsa::hash::chain_blocks_portable]: loop body 0:
-    Source: 'src/hash.rs', lines 102:4-115:5
+    Source: 'src/hash.rs', lines 128:4-144:5
     Visibility: public -/
 @[rust_loop_body]
 def hash.chain_blocks_portable_loop0.body
@@ -172,15 +163,32 @@ def hash.chain_blocks_portable_loop0.body
   let i1 := Slice.len blocks
   if i < i1
   then
-    let t ← Slice.index_usize start i
-    let blocks1 ←
-      hash.chain_blocks_portable_loop0_loop0 N state blocks «end» i t
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice (Array Std.U8
+        64#usize)) blocks i
+    let blk ← core.option.Option.expect o (toStr "i < blocks.len()")
+    let o1 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U32)
+        start i
+    let t ← core.option.Option.expect o1 (toStr "i < start.len()")
+    let o2 ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U32)
+        «end» i
+    let stop ← core.option.Option.expect o2 (toStr "i < end.len()")
+    let blk1 ← hash.chain_blocks_portable_loop0_loop0 N state blk t stop
+    let (o3, get_mut_back) ←
+      core.slice.Slice.get_mut (core.slice.index.SliceIndexUsizeSlice (Array
+        Std.U8 64#usize)) blocks i
+    let (_, expect_back) ←
+      core.option.Option.expect_mut o3 (toStr "i < blocks.len()")
     let i2 ← i + 1#usize
-    ok (cont (blocks1, i2))
+    let o4 := expect_back blk1
+    let s := get_mut_back o4
+    ok (cont (s, i2))
   else ok (done blocks)
 
 /-- [slhdsa::hash::chain_blocks_portable]: loop 0:
-    Source: 'src/hash.rs', lines 102:4-115:5
+    Source: 'src/hash.rs', lines 128:4-144:5
     Visibility: public -/
 @[rust_loop]
 def hash.chain_blocks_portable_loop0
@@ -195,15 +203,20 @@ def hash.chain_blocks_portable_loop0
     (blocks, i)
 
 /-- [slhdsa::hash::chain_blocks_portable]:
-    Source: 'src/hash.rs', lines 100:0-116:1
+    Source: 'src/hash.rs', lines 125:0-145:1
     Visibility: public -/
-@[reducible]
 def hash.chain_blocks_portable
   (N : Std.Usize) (state : Array Std.U32 8#usize)
   (blocks : Slice (Array Std.U8 64#usize)) (start : Slice Std.U32)
   («end» : Slice Std.U32) :
   Result (Slice (Array Std.U8 64#usize))
   := do
+  let i := Slice.len start
+  let i1 := Slice.len blocks
+  massert (decide (i >= i1))
+  let i2 := Slice.len «end»
+  let i3 := Slice.len blocks
+  massert (decide (i2 >= i3))
   hash.chain_blocks_portable_loop0 N state blocks start «end» 0#usize
 
 end ChainPortableRust

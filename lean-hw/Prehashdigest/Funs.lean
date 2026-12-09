@@ -26,19 +26,19 @@ noncomputable section
 namespace PrehashDigestRust
 
 /-- [slhdsa::params::LEN2]
-    Source: 'src/params.rs', lines 11:0-11:26
+    Source: 'src/params.rs', lines 88:0-88:26
     Visibility: public -/
 @[global_simps, irreducible] def params.LEN2 : Std.Usize := 3#usize
 
 /-- [slhdsa::params::{slhdsa::params::Params}::len]:
-    Source: 'src/params.rs', lines 55:4-57:5
+    Source: 'src/params.rs', lines 195:4-197:5
     Visibility: public -/
 def params.Params.len (self : params.Params) : Result Std.Usize := do
   let i ← 2#usize * self.n
   i + params.LEN2
 
 /-- [slhdsa::params::{slhdsa::params::Params}::xmss_sig_bytes]:
-    Source: 'src/params.rs', lines 80:4-82:5
+    Source: 'src/params.rs', lines 225:4-227:5
     Visibility: public -/
 def params.Params.xmss_sig_bytes
   (self : params.Params) : Result Std.Usize := do
@@ -48,17 +48,18 @@ def params.Params.xmss_sig_bytes
   i2 * self.n
 
 /-- [slhdsa::params::{slhdsa::params::Params}::fors_sig_bytes]:
-    Source: 'src/params.rs', lines 85:4-87:5
+    Source: 'src/params.rs', lines 231:4-233:5
     Visibility: public -/
 def params.Params.fors_sig_bytes
   (self : params.Params) : Result Std.Usize := do
-  let i ← 1#u32 + self.a
-  let i1 ← self.k * i
-  let i2 ← lift (UScalar.cast .Usize i1)
-  i2 * self.n
+  let i ← lift (UScalar.cast .Usize self.k)
+  let i1 ← lift (UScalar.cast .Usize self.a)
+  let i2 ← i1 + 1#usize
+  let i3 ← i * i2
+  i3 * self.n
 
 /-- [slhdsa::params::{slhdsa::params::Params}::sig_bytes]:
-    Source: 'src/params.rs', lines 90:4-92:5
+    Source: 'src/params.rs', lines 237:4-239:5
     Visibility: public -/
 def params.Params.sig_bytes (self : params.Params) : Result Std.Usize := do
   let i ← params.Params.fors_sig_bytes self
@@ -68,66 +69,165 @@ def params.Params.sig_bytes (self : params.Params) : Result Std.Usize := do
   let i4 ← i2 * i3
   i1 + i4
 
+/-- [slhdsa::prehash::oid]:
+    Source: 'src/prehash.rs', lines 49:0-51:1 -/
+def prehash.oid (arc : Std.U8) : Result (Array Std.U8 11#usize) := do
+  ok
+    (Array.make 11#usize [
+      6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 2#u8, arc
+      ])
+
 /-- [slhdsa::prehash::OID_SHA256]
-    Source: 'src/prehash.rs', lines 26:0-26:100
+    Source: 'src/prehash.rs', lines 24:0-24:43
     Visibility: public -/
 @[global_simps, irreducible]
-def prehash.OID_SHA256 : Array Std.U8 11#usize :=
-  Array.make 11#usize [
-    6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 2#u8, 1#u8
-    ]
+def prehash.OID_SHA256 : Result (Array Std.U8 11#usize) := prehash.oid 1#u8
+
+/-- [slhdsa::prehash::OID_SHA384]
+    Source: 'src/prehash.rs', lines 26:0-26:43
+    Visibility: public -/
+@[global_simps, irreducible]
+def prehash.OID_SHA384 : Result (Array Std.U8 11#usize) := prehash.oid 2#u8
 
 /-- [slhdsa::prehash::OID_SHA512]
-    Source: 'src/prehash.rs', lines 28:0-28:100
+    Source: 'src/prehash.rs', lines 28:0-28:43
     Visibility: public -/
 @[global_simps, irreducible]
-def prehash.OID_SHA512 : Array Std.U8 11#usize :=
-  Array.make 11#usize [
-    6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 2#u8, 3#u8
-    ]
+def prehash.OID_SHA512 : Result (Array Std.U8 11#usize) := prehash.oid 3#u8
+
+/-- [slhdsa::prehash::OID_SHA224]
+    Source: 'src/prehash.rs', lines 30:0-30:43
+    Visibility: public -/
+@[global_simps, irreducible]
+def prehash.OID_SHA224 : Result (Array Std.U8 11#usize) := prehash.oid 4#u8
+
+/-- [slhdsa::prehash::OID_SHA512_224]
+    Source: 'src/prehash.rs', lines 32:0-32:47
+    Visibility: public -/
+@[global_simps, irreducible]
+def prehash.OID_SHA512_224 : Result (Array Std.U8 11#usize) := prehash.oid 5#u8
+
+/-- [slhdsa::prehash::OID_SHA512_256]
+    Source: 'src/prehash.rs', lines 34:0-34:47
+    Visibility: public -/
+@[global_simps, irreducible]
+def prehash.OID_SHA512_256 : Result (Array Std.U8 11#usize) := prehash.oid 6#u8
+
+/-- [slhdsa::prehash::OID_SHA3_224]
+    Source: 'src/prehash.rs', lines 36:0-36:45
+    Visibility: public -/
+@[global_simps, irreducible]
+def prehash.OID_SHA3_224 : Result (Array Std.U8 11#usize) := prehash.oid 7#u8
+
+/-- [slhdsa::prehash::OID_SHA3_256]
+    Source: 'src/prehash.rs', lines 38:0-38:45
+    Visibility: public -/
+@[global_simps, irreducible]
+def prehash.OID_SHA3_256 : Result (Array Std.U8 11#usize) := prehash.oid 8#u8
+
+/-- [slhdsa::prehash::OID_SHA3_384]
+    Source: 'src/prehash.rs', lines 40:0-40:45
+    Visibility: public -/
+@[global_simps, irreducible]
+def prehash.OID_SHA3_384 : Result (Array Std.U8 11#usize) := prehash.oid 9#u8
+
+/-- [slhdsa::prehash::OID_SHA3_512]
+    Source: 'src/prehash.rs', lines 42:0-42:45
+    Visibility: public -/
+@[global_simps, irreducible]
+def prehash.OID_SHA3_512 : Result (Array Std.U8 11#usize) := prehash.oid 10#u8
 
 /-- [slhdsa::prehash::OID_SHAKE128]
-    Source: 'src/prehash.rs', lines 30:0-30:102
+    Source: 'src/prehash.rs', lines 44:0-44:45
     Visibility: public -/
 @[global_simps, irreducible]
-def prehash.OID_SHAKE128 : Array Std.U8 11#usize :=
-  Array.make 11#usize [
-    6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 2#u8, 11#u8
-    ]
+def prehash.OID_SHAKE128 : Result (Array Std.U8 11#usize) := prehash.oid 11#u8
 
 /-- [slhdsa::prehash::OID_SHAKE256]
-    Source: 'src/prehash.rs', lines 32:0-32:102
+    Source: 'src/prehash.rs', lines 46:0-46:45
     Visibility: public -/
 @[global_simps, irreducible]
-def prehash.OID_SHAKE256 : Array Std.U8 11#usize :=
-  Array.make 11#usize [
-    6#u8, 9#u8, 96#u8, 134#u8, 72#u8, 1#u8, 101#u8, 3#u8, 4#u8, 2#u8, 12#u8
+def prehash.OID_SHAKE256 : Result (Array Std.U8 11#usize) := prehash.oid 12#u8
+
+/-- [slhdsa::prehash::H0_SHA224]
+    Source: 'src/prehash.rs', lines 58:0-60:2 -/
+@[global_simps, irreducible]
+def prehash.H0_SHA224 : Array Std.U32 8#usize :=
+  Array.make 8#usize [
+    3238371032#u32, 914150663#u32, 812702999#u32, 4144912697#u32,
+    4290775857#u32, 1750603025#u32, 1694076839#u32, 3204075428#u32
+    ]
+
+/-- [slhdsa::prehash::H0_SHA384]
+    Source: 'src/prehash.rs', lines 62:0-65:2 -/
+@[global_simps, irreducible]
+def prehash.H0_SHA384 : Array Std.U64 8#usize :=
+  Array.make 8#usize [
+    14680500436340154072#u64, 7105036623409894663#u64,
+    10473403895298186519#u64, 1526699215303891257#u64, 7436329637833083697#u64,
+    10282925794625328401#u64, 15784041429090275239#u64, 5167115440072839076#u64
+    ]
+
+/-- [slhdsa::prehash::H0_SHA512_224]
+    Source: 'src/prehash.rs', lines 67:0-70:2 -/
+@[global_simps, irreducible]
+def prehash.H0_SHA512_224 : Array Std.U64 8#usize :=
+  Array.make 8#usize [
+    10105294471447203234#u64, 8350123849800275158#u64, 2160240930085379202#u64,
+    7466358040605728719#u64, 1111592415079452072#u64, 8638871050018654530#u64,
+    4583966954114332360#u64, 1230299281376055969#u64
+    ]
+
+/-- [slhdsa::prehash::H0_SHA512_256]
+    Source: 'src/prehash.rs', lines 72:0-75:2 -/
+@[global_simps, irreducible]
+def prehash.H0_SHA512_256 : Array Std.U64 8#usize :=
+  Array.make 8#usize [
+    2463787394917988140#u64, 11481187982095705282#u64, 2563595384472711505#u64,
+    10824532655140301501#u64, 10819967247969091555#u64,
+    13717434660681038226#u64, 3098927326965381290#u64, 1060366662362279074#u64
     ]
 
 /-- [slhdsa::prehash::{slhdsa::prehash::PreHash}::oid_der]:
-    Source: 'src/prehash.rs', lines 54:4-61:5
+    Source: 'src/prehash.rs', lines 113:4-128:5
     Visibility: public -/
 def prehash.PreHash.oid_der
   (self : prehash.PreHash) : Result (Array Std.U8 11#usize) := do
   match self with
-  | prehash.PreHash.Sha256 => ok prehash.OID_SHA256
-  | prehash.PreHash.Sha512 => ok prehash.OID_SHA512
-  | prehash.PreHash.Shake128 => ok prehash.OID_SHAKE128
-  | prehash.PreHash.Shake256 => ok prehash.OID_SHAKE256
+  | prehash.PreHash.Sha224 => prehash.OID_SHA224
+  | prehash.PreHash.Sha256 => prehash.OID_SHA256
+  | prehash.PreHash.Sha384 => prehash.OID_SHA384
+  | prehash.PreHash.Sha512 => prehash.OID_SHA512
+  | prehash.PreHash.Sha512_224 => prehash.OID_SHA512_224
+  | prehash.PreHash.Sha512_256 => prehash.OID_SHA512_256
+  | prehash.PreHash.Sha3_224 => prehash.OID_SHA3_224
+  | prehash.PreHash.Sha3_256 => prehash.OID_SHA3_256
+  | prehash.PreHash.Sha3_384 => prehash.OID_SHA3_384
+  | prehash.PreHash.Sha3_512 => prehash.OID_SHA3_512
+  | prehash.PreHash.Shake128 => prehash.OID_SHAKE128
+  | prehash.PreHash.Shake256 => prehash.OID_SHAKE256
 
 /-- [slhdsa::prehash::{slhdsa::prehash::PreHash}::digest_len]:
-    Source: 'src/prehash.rs', lines 65:4-70:5
+    Source: 'src/prehash.rs', lines 133:4-140:5
     Visibility: public -/
 def prehash.PreHash.digest_len
   (self : prehash.PreHash) : Result Std.Usize := do
   match self with
+  | prehash.PreHash.Sha224 => ok 28#usize
   | prehash.PreHash.Sha256 => ok 32#usize
+  | prehash.PreHash.Sha384 => ok 48#usize
   | prehash.PreHash.Sha512 => ok 64#usize
+  | prehash.PreHash.Sha512_224 => ok 28#usize
+  | prehash.PreHash.Sha512_256 => ok 32#usize
+  | prehash.PreHash.Sha3_224 => ok 28#usize
+  | prehash.PreHash.Sha3_256 => ok 32#usize
+  | prehash.PreHash.Sha3_384 => ok 48#usize
+  | prehash.PreHash.Sha3_512 => ok 64#usize
   | prehash.PreHash.Shake128 => ok 32#usize
   | prehash.PreHash.Shake256 => ok 64#usize
 
 /-- [slhdsa::prehash::chi]:
-    Source: 'src/prehash.rs', lines 133:0-141:1 -/
+    Source: 'src/prehash.rs', lines 223:0-231:1 -/
 def prehash.chi
   (b : Array Std.U64 25#usize) : Result (Array Std.U64 25#usize) := do
   let i ← Array.index_usize b 0#usize
@@ -237,7 +337,7 @@ def prehash.chi
       ])
 
 /-- [slhdsa::prehash::rho_pi]:
-    Source: 'src/prehash.rs', lines 122:0-130:1 -/
+    Source: 'src/prehash.rs', lines 212:0-220:1 -/
 def prehash.rho_pi
   (a : Array Std.U64 25#usize) (d : Array Std.U64 5#usize) :
   Result (Array Std.U64 25#usize)
@@ -329,7 +429,7 @@ def prehash.rho_pi
       ])
 
 /-- [slhdsa::prehash::round]: loop body 0:
-    Source: 'src/prehash.rs', lines 146:4-149:5 -/
+    Source: 'src/prehash.rs', lines 236:4-239:5 -/
 @[rust_loop_body]
 def prehash.round_loop0.body
   (a : Array Std.U64 25#usize) (parity : Array Std.U64 5#usize) (x : Std.Usize)
@@ -358,7 +458,7 @@ def prehash.round_loop0.body
   else ok (done parity)
 
 /-- [slhdsa::prehash::round]: loop 0:
-    Source: 'src/prehash.rs', lines 146:4-149:5 -/
+    Source: 'src/prehash.rs', lines 236:4-239:5 -/
 @[rust_loop]
 def prehash.round_loop0
   (a : Array Std.U64 25#usize) (parity : Array Std.U64 5#usize) (x : Std.Usize)
@@ -370,7 +470,7 @@ def prehash.round_loop0
     (parity, x)
 
 /-- [slhdsa::prehash::round]: loop body 1:
-    Source: 'src/prehash.rs', lines 152:4-155:5 -/
+    Source: 'src/prehash.rs', lines 242:4-245:5 -/
 @[rust_loop_body]
 def prehash.round_loop1.body
   (parity : Array Std.U64 5#usize) (d : Array Std.U64 5#usize) (x : Std.Usize)
@@ -393,7 +493,7 @@ def prehash.round_loop1.body
   else ok (done d)
 
 /-- [slhdsa::prehash::round]: loop 1:
-    Source: 'src/prehash.rs', lines 152:4-155:5 -/
+    Source: 'src/prehash.rs', lines 242:4-245:5 -/
 @[rust_loop]
 def prehash.round_loop1
   (parity : Array Std.U64 5#usize) (d : Array Std.U64 5#usize) (x : Std.Usize)
@@ -405,7 +505,7 @@ def prehash.round_loop1
     (d, x)
 
 /-- [slhdsa::prehash::round]:
-    Source: 'src/prehash.rs', lines 143:0-160:1 -/
+    Source: 'src/prehash.rs', lines 233:0-250:1 -/
 def prehash.round
   (a : Array Std.U64 25#usize) (rc : Std.U64) :
   Result (Array Std.U64 25#usize)
@@ -421,7 +521,7 @@ def prehash.round
   Array.update out 0#usize i1
 
 /-- [slhdsa::prehash::RC]
-    Source: 'src/prehash.rs', lines 112:0-119:2 -/
+    Source: 'src/prehash.rs', lines 202:0-209:2 -/
 @[global_simps, irreducible]
 def prehash.RC : Array Std.U64 24#usize :=
   Array.make 24#usize [
@@ -435,7 +535,7 @@ def prehash.RC : Array Std.U64 24#usize :=
     ]
 
 /-- [slhdsa::prehash::keccak_f1600_portable]: loop body 0:
-    Source: 'src/prehash.rs', lines 165:4-168:5 -/
+    Source: 'src/prehash.rs', lines 255:4-258:5 -/
 @[rust_loop_body]
 def prehash.keccak_f1600_portable_loop.body
   (state : Array Std.U64 25#usize) (i : Std.Usize) :
@@ -451,7 +551,7 @@ def prehash.keccak_f1600_portable_loop.body
   else ok (done state)
 
 /-- [slhdsa::prehash::keccak_f1600_portable]: loop 0:
-    Source: 'src/prehash.rs', lines 165:4-168:5 -/
+    Source: 'src/prehash.rs', lines 255:4-258:5 -/
 @[rust_loop]
 def prehash.keccak_f1600_portable_loop
   (state : Array Std.U64 25#usize) (i : Std.Usize) :
@@ -462,29 +562,24 @@ def prehash.keccak_f1600_portable_loop
     (state, i)
 
 /-- [slhdsa::prehash::keccak_f1600_portable]:
-    Source: 'src/prehash.rs', lines 163:0-169:1 -/
+    Source: 'src/prehash.rs', lines 253:0-259:1 -/
 @[reducible]
 def prehash.keccak_f1600_portable
   (state : Array Std.U64 25#usize) : Result (Array Std.U64 25#usize) := do
   prehash.keccak_f1600_portable_loop state 0#usize
 
 /-- [slhdsa::prehash::keccak_f1600]:
-    Source: 'src/prehash.rs', lines 173:0-175:1 -/
+    Source: 'src/prehash.rs', lines 263:0-265:1 -/
 def prehash.keccak_f1600
   (state : Array Std.U64 25#usize) : Result (Array Std.U64 25#usize) := do
   prehash.keccak_f1600_portable state
 
-/-- [slhdsa::prehash::RATE_SHAKE128]
-    Source: 'src/prehash.rs', lines 110:0-110:33 -/
-@[global_simps, irreducible] def prehash.RATE_SHAKE128 : Std.Usize := 168#usize
-
-/-- [slhdsa::prehash::shake128]: loop body 0:
-    Source: 'src/prehash.rs', lines 186:4-204:5
-    Visibility: public -/
+/-- [slhdsa::prehash::keccak_sponge]: loop body 0:
+    Source: 'src/prehash.rs', lines 283:4-301:5 -/
 @[rust_loop_body]
-def prehash.shake128_loop0.body
-  (input : Slice Std.U8) (lanes : Array Std.U64 25#usize) (pos : Std.Usize)
-  (i : Std.Usize) :
+def prehash.keccak_sponge_loop0.body
+  (rate : Std.Usize) (input : Slice Std.U8) (lanes : Array Std.U64 25#usize)
+  (pos : Std.Usize) (i : Std.Usize) :
   Result (ControlFlow ((Array Std.U64 25#usize) × Std.Usize × Std.Usize)
     ((Array Std.U64 25#usize) × Std.Usize × Std.Usize))
   := do
@@ -492,64 +587,62 @@ def prehash.shake128_loop0.body
   let i2 ← i1 - i
   if i2 >= 8#usize
   then
-    let i3 ← pos % 8#usize
-    if i3 = 0#usize
+    let b ← core.num.Usize.is_multiple_of pos 8#usize
+    if b
     then
-      let i4 ← Slice.index_usize input i
-      let i5 ← i + 1#usize
-      let i6 ← Slice.index_usize input i5
-      let i7 ← i + 2#usize
-      let i8 ← Slice.index_usize input i7
-      let i9 ← i + 3#usize
-      let i10 ← Slice.index_usize input i9
-      let i11 ← i + 4#usize
-      let i12 ← Slice.index_usize input i11
-      let i13 ← i + 5#usize
-      let i14 ← Slice.index_usize input i13
-      let i15 ← i + 6#usize
-      let i16 ← Slice.index_usize input i15
-      let i17 ← i + 7#usize
-      let i18 ← Slice.index_usize input i17
+      let i3 ← Slice.index_usize input i
+      let i4 ← i + 1#usize
+      let i5 ← Slice.index_usize input i4
+      let i6 ← i + 2#usize
+      let i7 ← Slice.index_usize input i6
+      let i8 ← i + 3#usize
+      let i9 ← Slice.index_usize input i8
+      let i10 ← i + 4#usize
+      let i11 ← Slice.index_usize input i10
+      let i12 ← i + 5#usize
+      let i13 ← Slice.index_usize input i12
+      let i14 ← i + 6#usize
+      let i15 ← Slice.index_usize input i14
+      let i16 ← i + 7#usize
+      let i17 ← Slice.index_usize input i16
       let word ←
         lift (core.num.U64.from_le_bytes
-          (Array.make 8#usize [ i4, i6, i8, i10, i12, i14, i16, i18 ]))
-      let i19 ← pos / 8#usize
-      let i20 ← Array.index_usize lanes i19
-      let i21 ← lift (i20 ^^^ word)
-      let (_, index_mut_back) ← Array.index_mut_usize lanes i19
+          (Array.make 8#usize [ i3, i5, i7, i9, i11, i13, i15, i17 ]))
+      let i18 ← pos / 8#usize
+      let i19 ← Array.index_usize lanes i18
+      let i20 ← lift (i19 ^^^ word)
+      let (_, index_mut_back) ← Array.index_mut_usize lanes i18
       let pos1 ← pos + 8#usize
-      let i22 ← i + 8#usize
-      if pos1 = prehash.RATE_SHAKE128
+      let i21 ← i + 8#usize
+      if pos1 = rate
       then
-        let lanes1 := index_mut_back i21
+        let lanes1 := index_mut_back i20
         let lanes2 ← prehash.keccak_f1600 lanes1
-        ok (cont (lanes2, 0#usize, i22))
-      else let a := index_mut_back i21
-           ok (cont (a, pos1, i22))
+        ok (cont (lanes2, 0#usize, i21))
+      else let a := index_mut_back i20
+           ok (cont (a, pos1, i21))
     else ok (done (lanes, pos, i))
   else ok (done (lanes, pos, i))
 
-/-- [slhdsa::prehash::shake128]: loop 0:
-    Source: 'src/prehash.rs', lines 186:4-204:5
-    Visibility: public -/
+/-- [slhdsa::prehash::keccak_sponge]: loop 0:
+    Source: 'src/prehash.rs', lines 283:4-301:5 -/
 @[rust_loop]
-def prehash.shake128_loop0
-  (input : Slice Std.U8) (lanes : Array Std.U64 25#usize) (pos : Std.Usize)
-  (i : Std.Usize) :
+def prehash.keccak_sponge_loop0
+  (rate : Std.Usize) (input : Slice Std.U8) (lanes : Array Std.U64 25#usize)
+  (pos : Std.Usize) (i : Std.Usize) :
   Result ((Array Std.U64 25#usize) × Std.Usize × Std.Usize)
   := do
   loop
-    (fun (lanes1, pos1, i1) => prehash.shake128_loop0.body input lanes1 pos1
-      i1)
+    (fun (lanes1, pos1, i1) => prehash.keccak_sponge_loop0.body rate input
+      lanes1 pos1 i1)
     (lanes, pos, i)
 
-/-- [slhdsa::prehash::shake128]: loop body 1:
-    Source: 'src/prehash.rs', lines 205:4-213:5
-    Visibility: public -/
+/-- [slhdsa::prehash::keccak_sponge]: loop body 1:
+    Source: 'src/prehash.rs', lines 302:4-310:5 -/
 @[rust_loop_body]
-def prehash.shake128_loop1.body
-  (input : Slice Std.U8) (lanes : Array Std.U64 25#usize) (pos : Std.Usize)
-  (i : Std.Usize) :
+def prehash.keccak_sponge_loop1.body
+  (rate : Std.Usize) (input : Slice Std.U8) (lanes : Array Std.U64 25#usize)
+  (pos : Std.Usize) (i : Std.Usize) :
   Result (ControlFlow ((Array Std.U64 25#usize) × Std.Usize × Std.Usize)
     ((Array Std.U64 25#usize) × Std.Usize))
   := do
@@ -567,7 +660,7 @@ def prehash.shake128_loop1.body
     let (_, index_mut_back) ← Array.index_mut_usize lanes i7
     let pos1 ← pos + 1#usize
     let (lanes1, pos2) ←
-      if pos1 = prehash.RATE_SHAKE128
+      if pos1 = rate
       then
         do
         let lanes2 := index_mut_back i9
@@ -579,26 +672,24 @@ def prehash.shake128_loop1.body
     ok (cont (lanes1, pos2, i10))
   else ok (done (lanes, pos))
 
-/-- [slhdsa::prehash::shake128]: loop 1:
-    Source: 'src/prehash.rs', lines 205:4-213:5
-    Visibility: public -/
+/-- [slhdsa::prehash::keccak_sponge]: loop 1:
+    Source: 'src/prehash.rs', lines 302:4-310:5 -/
 @[rust_loop]
-def prehash.shake128_loop1
-  (input : Slice Std.U8) (lanes : Array Std.U64 25#usize) (pos : Std.Usize)
-  (i : Std.Usize) :
+def prehash.keccak_sponge_loop1
+  (rate : Std.Usize) (input : Slice Std.U8) (lanes : Array Std.U64 25#usize)
+  (pos : Std.Usize) (i : Std.Usize) :
   Result ((Array Std.U64 25#usize) × Std.Usize)
   := do
   loop
-    (fun (lanes1, pos1, i1) => prehash.shake128_loop1.body input lanes1 pos1
-      i1)
+    (fun (lanes1, pos1, i1) => prehash.keccak_sponge_loop1.body rate input
+      lanes1 pos1 i1)
     (lanes, pos, i)
 
-/-- [slhdsa::prehash::shake128]: loop body 2:
-    Source: 'src/prehash.rs', lines 223:4-231:5
-    Visibility: public -/
+/-- [slhdsa::prehash::keccak_sponge]: loop body 2:
+    Source: 'src/prehash.rs', lines 320:4-328:5 -/
 @[rust_loop_body]
-def prehash.shake128_loop2.body
-  (output : Slice Std.U8) (lanes : Array Std.U64 25#usize)
+def prehash.keccak_sponge_loop2.body
+  (rate : Std.Usize) (output : Slice Std.U8) (lanes : Array Std.U64 25#usize)
   (out_pos : Std.Usize) (out_i : Std.Usize) :
   Result (ControlFlow ((Slice Std.U8) × (Array Std.U64 25#usize) × Std.Usize
     × Std.Usize) (Slice Std.U8))
@@ -607,7 +698,7 @@ def prehash.shake128_loop2.body
   if out_i < i
   then
     let (lanes1, out_pos1) ←
-      if out_pos = prehash.RATE_SHAKE128
+      if out_pos = rate
       then do
            let lanes2 ← prehash.keccak_f1600 lanes
            ok (lanes2, 0#usize)
@@ -624,69 +715,176 @@ def prehash.shake128_loop2.body
     ok (cont (s, lanes1, out_pos2, out_i1))
   else ok (done output)
 
-/-- [slhdsa::prehash::shake128]: loop 2:
-    Source: 'src/prehash.rs', lines 223:4-231:5
-    Visibility: public -/
+/-- [slhdsa::prehash::keccak_sponge]: loop 2:
+    Source: 'src/prehash.rs', lines 320:4-328:5 -/
 @[rust_loop]
-def prehash.shake128_loop2
-  (output : Slice Std.U8) (lanes : Array Std.U64 25#usize)
+def prehash.keccak_sponge_loop2
+  (rate : Std.Usize) (output : Slice Std.U8) (lanes : Array Std.U64 25#usize)
   (out_pos : Std.Usize) (out_i : Std.Usize) :
   Result (Slice Std.U8)
   := do
   loop
-    (fun (output1, lanes1, out_pos1, out_i1) => prehash.shake128_loop2.body
-      output1 lanes1 out_pos1 out_i1)
+    (fun (output1, lanes1, out_pos1, out_i1) =>
+      prehash.keccak_sponge_loop2.body rate output1 lanes1 out_pos1 out_i1)
     (output, lanes, out_pos, out_i)
 
+/-- [slhdsa::prehash::keccak_sponge]:
+    Source: 'src/prehash.rs', lines 277:0-329:1 -/
+def prehash.keccak_sponge
+  (rate : Std.Usize) (domain : Std.U8) (input : Slice Std.U8)
+  (output : Slice Std.U8) :
+  Result (Slice Std.U8)
+  := do
+  let lanes := Array.repeat 25#usize 0#u64
+  let (lanes1, pos, i) ←
+    prehash.keccak_sponge_loop0 rate input lanes 0#usize 0#usize
+  let (lanes2, pos1) ← prehash.keccak_sponge_loop1 rate input lanes1 pos i
+  let i1 ← lift (core.convert.num.FromU64U8.from domain)
+  let i2 ← pos1 % 8#usize
+  let i3 ← 8#usize * i2
+  let i4 ← i1 <<< i3
+  let i5 ← pos1 / 8#usize
+  let i6 ← Array.index_usize lanes2 i5
+  let i7 ← lift (i6 ^^^ i4)
+  let lanes3 ← Array.update lanes2 i5 i7
+  let i8 ← 1#u64 <<< 63#i32
+  let i9 ← rate / 8#usize
+  let i10 ← i9 - 1#usize
+  let i11 ← Array.index_usize lanes3 i10
+  let i12 ← lift (i11 ^^^ i8)
+  let lanes4 ← Array.update lanes3 i10 i12
+  let lanes5 ← prehash.keccak_f1600 lanes4
+  prehash.keccak_sponge_loop2 rate output lanes5 0#usize 0#usize
+
+/-- [slhdsa::prehash::RATE_SHAKE128]
+    Source: 'src/prehash.rs', lines 200:0-200:33 -/
+@[global_simps, irreducible] def prehash.RATE_SHAKE128 : Std.Usize := 168#usize
+
 /-- [slhdsa::prehash::shake128]:
-    Source: 'src/prehash.rs', lines 180:0-232:1
+    Source: 'src/prehash.rs', lines 270:0-272:1
     Visibility: public -/
 def prehash.shake128
   (input : Slice Std.U8) (output : Slice Std.U8) : Result (Slice Std.U8) := do
-  let lanes := Array.repeat 25#usize 0#u64
-  let (lanes1, pos, i) ← prehash.shake128_loop0 input lanes 0#usize 0#usize
-  let (lanes2, pos1) ← prehash.shake128_loop1 input lanes1 pos i
-  let i1 ← pos1 % 8#usize
-  let i2 ← 8#usize * i1
-  let i3 ← 31#u64 <<< i2
-  let i4 ← pos1 / 8#usize
-  let i5 ← Array.index_usize lanes2 i4
-  let i6 ← lift (i5 ^^^ i3)
-  let lanes3 ← Array.update lanes2 i4 i6
-  let i7 ← 1#u64 <<< 63#i32
-  let i8 ← prehash.RATE_SHAKE128 / 8#usize
-  let i9 ← i8 - 1#usize
-  let i10 ← Array.index_usize lanes3 i9
-  let i11 ← lift (i10 ^^^ i7)
-  let lanes4 ← Array.update lanes3 i9 i11
-  let lanes5 ← prehash.keccak_f1600 lanes4
-  prehash.shake128_loop2 output lanes5 0#usize 0#usize
+  prehash.keccak_sponge prehash.RATE_SHAKE128 31#u8 input output
 
 /-- [slhdsa::prehash::{slhdsa::prehash::PreHash}::hash_stack]:
-    Source: 'src/prehash.rs', lines 81:4-103:5 -/
+    Source: 'src/prehash.rs', lines 163:4-193:5 -/
 def prehash.PreHash.hash_stack
   (self : prehash.PreHash) (message : Slice Std.U8) :
   Result ((Array Std.U8 64#usize) × Std.Usize)
   := do
   let out := Array.repeat 64#usize 0#u8
+  let len ← prehash.PreHash.digest_len self
   match self with
+  | prehash.PreHash.Sha224 =>
+    let d ← sha256.sha256_from prehash.H0_SHA224 0#usize message
+    let (s, index_mut_back) ←
+      core.array.Array.index_mut (core.ops.index.IndexMutSlice
+        (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) out
+        { «end» := 28#usize }
+    let s1 ←
+      core.array.Array.index (core.ops.index.IndexSlice
+        (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) d
+        { «end» := 28#usize }
+    let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
+    let out1 := index_mut_back s2
+    ok (out1, len)
   | prehash.PreHash.Sha256 =>
-    let d ← sha256.sha256 message
     let (s, index_mut_back) ←
       core.array.Array.index_mut (core.ops.index.IndexMutSlice
         (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) out
         { «end» := 32#usize }
-    let s1 ← lift (Array.to_slice d)
+    let a ← sha256.sha256 message
+    let s1 ← lift (Array.to_slice a)
     let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
     let out1 := index_mut_back s2
-    ok (out1, 32#usize)
+    ok (out1, len)
+  | prehash.PreHash.Sha384 =>
+    let d ← sha512.sha512_from prehash.H0_SHA384 0#usize message
+    let (s, index_mut_back) ←
+      core.array.Array.index_mut (core.ops.index.IndexMutSlice
+        (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) out
+        { «end» := 48#usize }
+    let s1 ←
+      core.array.Array.index (core.ops.index.IndexSlice
+        (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) d
+        { «end» := 48#usize }
+    let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
+    let out1 := index_mut_back s2
+    ok (out1, len)
   | prehash.PreHash.Sha512 =>
-    let d ← sha512.sha512 message
     let (s, to_slice_mut_back) ← lift (Array.to_slice_mut out)
-    let s1 ← lift (Array.to_slice d)
+    let a ← sha512.sha512 message
+    let s1 ← lift (Array.to_slice a)
     let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
     let out1 := to_slice_mut_back s2
-    ok (out1, 64#usize)
+    ok (out1, len)
+  | prehash.PreHash.Sha512_224 =>
+    let d ← sha512.sha512_from prehash.H0_SHA512_224 0#usize message
+    let (s, index_mut_back) ←
+      core.array.Array.index_mut (core.ops.index.IndexMutSlice
+        (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) out
+        { «end» := 28#usize }
+    let s1 ←
+      core.array.Array.index (core.ops.index.IndexSlice
+        (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) d
+        { «end» := 28#usize }
+    let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
+    let out1 := index_mut_back s2
+    ok (out1, len)
+  | prehash.PreHash.Sha512_256 =>
+    let d ← sha512.sha512_from prehash.H0_SHA512_256 0#usize message
+    let (s, index_mut_back) ←
+      core.array.Array.index_mut (core.ops.index.IndexMutSlice
+        (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) out
+        { «end» := 32#usize }
+    let s1 ←
+      core.array.Array.index (core.ops.index.IndexSlice
+        (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) d
+        { «end» := 32#usize }
+    let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
+    let out1 := index_mut_back s2
+    ok (out1, len)
+  | prehash.PreHash.Sha3_224 =>
+    let i ← 2#usize * 28#usize
+    let i1 ← 200#usize - i
+    let (s, index_mut_back) ←
+      core.array.Array.index_mut (core.ops.index.IndexMutSlice
+        (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) out
+        { «end» := 28#usize }
+    let s1 ← prehash.keccak_sponge i1 6#u8 message s
+    let out1 := index_mut_back s1
+    ok (out1, len)
+  | prehash.PreHash.Sha3_256 =>
+    let i ← 2#usize * 32#usize
+    let i1 ← 200#usize - i
+    let (s, index_mut_back) ←
+      core.array.Array.index_mut (core.ops.index.IndexMutSlice
+        (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) out
+        { «end» := 32#usize }
+    let s1 ← prehash.keccak_sponge i1 6#u8 message s
+    let out1 := index_mut_back s1
+    ok (out1, len)
+  | prehash.PreHash.Sha3_384 =>
+    let i ← 2#usize * 48#usize
+    let i1 ← 200#usize - i
+    let (s, index_mut_back) ←
+      core.array.Array.index_mut (core.ops.index.IndexMutSlice
+        (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) out
+        { «end» := 48#usize }
+    let s1 ← prehash.keccak_sponge i1 6#u8 message s
+    let out1 := index_mut_back s1
+    ok (out1, len)
+  | prehash.PreHash.Sha3_512 =>
+    let i ← 2#usize * 64#usize
+    let i1 ← 200#usize - i
+    let (s, index_mut_back) ←
+      core.array.Array.index_mut (core.ops.index.IndexMutSlice
+        (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) out
+        { «end» := 64#usize }
+    let s1 ← prehash.keccak_sponge i1 6#u8 message s
+    let out1 := index_mut_back s1
+    ok (out1, len)
   | prehash.PreHash.Shake128 =>
     let (s, index_mut_back) ←
       core.array.Array.index_mut (core.ops.index.IndexMutSlice
@@ -694,7 +892,7 @@ def prehash.PreHash.hash_stack
         { «end» := 32#usize }
     let s1 ← prehash.shake128 message s
     let out1 := index_mut_back s1
-    ok (out1, 32#usize)
+    ok (out1, len)
   | prehash.PreHash.Shake256 =>
     let (s, index_mut_back) ←
       core.array.Array.index_mut (core.ops.index.IndexMutSlice
@@ -702,10 +900,10 @@ def prehash.PreHash.hash_stack
         { «end» := 64#usize }
     let s1 ← shake256.shake256 message s
     let out1 := index_mut_back s1
-    ok (out1, 64#usize)
+    ok (out1, len)
 
 /-- [slhdsa::prehash::{slhdsa::prehash::PreHash}::hash]:
-    Source: 'src/prehash.rs', lines 73:4-78:5
+    Source: 'src/prehash.rs', lines 155:4-160:5
     Visibility: public -/
 def prehash.PreHash.hash
   (self : prehash.PreHash) (message : Slice Std.U8) :
@@ -722,7 +920,7 @@ def prehash.PreHash.hash
   ok (deref_mut_back s2)
 
 /-- [slhdsa::prehash::format_prehash_message]:
-    Source: 'src/prehash.rs', lines 241:0-257:1 -/
+    Source: 'src/prehash.rs', lines 338:0-354:1 -/
 def prehash.format_prehash_message
   (ctx : Slice Std.U8) (ph : prehash.PreHash) (digest : Slice Std.U8) :
   Result (Option ((Array Std.U8 332#usize) × Std.Usize))
@@ -782,43 +980,71 @@ def prehash.format_prehash_message
       let mp5 := index_mut_back2 s9
       ok (some (mp5, total))
 
-/-- [slhdsa::prehash::hash_slh_sign_prehashed]:
-    Source: 'src/prehash.rs', lines 267:0-284:1
+/-- [slhdsa::prehash::sk_ok]:
+    Source: 'src/prehash.rs', lines 356:0-358:1 -/
+def prehash.sk_ok
+  (N : Std.Usize) (p : params.Params) (sk : Slice Std.U8) : Result Bool := do
+  if N = p.n
+  then let i := Slice.len sk
+       let i1 ← 4#usize * N
+       ok (decide (i = i1))
+  else ok false
+
+/-- [slhdsa::prehash::pk_ok]:
+    Source: 'src/prehash.rs', lines 360:0-362:1 -/
+def prehash.pk_ok
+  (N : Std.Usize) (p : params.Params) (pk : Slice Std.U8) : Result Bool := do
+  if N = p.n
+  then let i := Slice.len pk
+       let i1 ← 2#usize * N
+       ok (decide (i = i1))
+  else ok false
+
+/-- [slhdsa::prehash::generic::hash_slh_sign_prehashed]:
+    Source: 'src/prehash.rs', lines 380:4-401:5
     Visibility: public -/
-def prehash.hash_slh_sign_prehashed
-  {N : Std.Usize} (family : cache.HashFamily) (p : params.Params)
-  (digest : Slice Std.U8) (ctx : Slice Std.U8) (ph : prehash.PreHash)
-  (sk : Slice Std.U8) (addrnd : Array Std.U8 N) :
+def prehash.generic.hash_slh_sign_prehashed
+  {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
+  params.ValidSecurityParam (params.SecurityParam N))
+  (family1 : family.HashFamily) (p : params.Params) (digest : Slice Std.U8)
+  (ctx : Slice Std.U8) (ph : prehash.PreHash) (sk : Slice Std.U8)
+  (addrnd : Array Std.U8 N) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
-  let o ← prehash.format_prehash_message ctx ph digest
-  match o with
-  | none => ok none
-  | some p1 =>
-    let (mp, len) := p1
-    match family with
-    | cache.HashFamily.Sha2 =>
-      let s ←
-        core.array.Array.index (core.ops.index.IndexSlice
-          (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) mp
-          { «end» := len }
-      let sig ← slh.slh_sign_internal p s sk addrnd
-      ok (some sig)
-    | cache.HashFamily.Shake =>
-      let s ←
-        core.array.Array.index (core.ops.index.IndexSlice
-          (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) mp
-          { «end» := len }
-      let sig ← shake.slh.slh_sign_internal p s sk addrnd
-      ok (some sig)
+  let b ← prehash.sk_ok N p sk
+  if b
+  then
+    let o ← prehash.format_prehash_message ctx ph digest
+    match o with
+    | none => ok none
+    | some p1 =>
+      let (mp, len) := p1
+      match family1 with
+      | family.HashFamily.Sha2 =>
+        let s ←
+          core.array.Array.index (core.ops.index.IndexSlice
+            (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) mp
+            { «end» := len }
+        let sig ← slh.slh_sign_internal p s sk addrnd
+        ok (some sig)
+      | family.HashFamily.Shake =>
+        let s ←
+          core.array.Array.index (core.ops.index.IndexSlice
+            (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) mp
+            { «end» := len }
+        let sig ← shake.slh.slh_sign_internal p s sk addrnd
+        ok (some sig)
+  else ok none
 
-/-- [slhdsa::prehash::hash_slh_sign]:
-    Source: 'src/prehash.rs', lines 304:0-318:1
+/-- [slhdsa::prehash::generic::hash_slh_sign]:
+    Source: 'src/prehash.rs', lines 429:4-446:5
     Visibility: public -/
-def prehash.hash_slh_sign
-  {N : Std.Usize} (family : cache.HashFamily) (p : params.Params)
-  (m : Slice Std.U8) (ctx : Slice Std.U8) (ph : prehash.PreHash)
-  (sk : Slice Std.U8) (addrnd : Array Std.U8 N) :
+def prehash.generic.hash_slh_sign
+  {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
+  params.ValidSecurityParam (params.SecurityParam N))
+  (family1 : family.HashFamily) (p : params.Params) (m : Slice Std.U8)
+  (ctx : Slice Std.U8) (ph : prehash.PreHash) (sk : Slice Std.U8)
+  (addrnd : Array Std.U8 N) :
   Result (Option (alloc.vec.Vec Std.U8))
   := do
   let i := Slice.len ctx
@@ -830,25 +1056,26 @@ def prehash.hash_slh_sign
       core.array.Array.index (core.ops.index.IndexSlice
         (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) digest
         { «end» := dlen }
-    prehash.hash_slh_sign_prehashed family p s ctx ph sk addrnd
+    prehash.generic.hash_slh_sign_prehashed
+      paramsValidSecurityParamSecurityParamInst family1 p s ctx ph sk addrnd
 
-/-- [slhdsa::prehash::hash_slh_verify_prehashed]:
-    Source: 'src/prehash.rs', lines 341:0-360:1
+/-- [slhdsa::prehash::generic::hash_slh_verify_prehashed]:
+    Source: 'src/prehash.rs', lines 474:4-496:5
     Visibility: public -/
-def prehash.hash_slh_verify_prehashed
-  (N : Std.Usize) (family : cache.HashFamily) (p : params.Params)
-  (digest : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
-  (ph : prehash.PreHash) (pk : Slice Std.U8) :
+def prehash.generic.hash_slh_verify_prehashed
+  {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
+  params.ValidSecurityParam (params.SecurityParam N))
+  (family1 : family.HashFamily) (p : params.Params) (digest : Slice Std.U8)
+  (sig : Slice Std.U8) (ctx : Slice Std.U8) (ph : prehash.PreHash)
+  (pk : Slice Std.U8) :
   Result Bool
   := do
-  let i := Slice.len pk
-  let i1 ← 2#usize * N
-  if i != i1
-  then ok false
-  else
-    let i2 := Slice.len sig
-    let i3 ← params.Params.sig_bytes p
-    if i2 != i3
+  let b ← prehash.pk_ok N p pk
+  if b
+  then
+    let i := Slice.len sig
+    let i1 ← params.Params.sig_bytes p
+    if i != i1
     then ok false
     else
       let o ← prehash.format_prehash_message ctx ph digest
@@ -856,41 +1083,42 @@ def prehash.hash_slh_verify_prehashed
       | none => ok false
       | some p1 =>
         let (mp, len) := p1
-        match family with
-        | cache.HashFamily.Sha2 =>
+        match family1 with
+        | family.HashFamily.Sha2 =>
           let s ←
             core.array.Array.index (core.ops.index.IndexSlice
               (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) mp
               { «end» := len }
           slh.slh_verify_internal N p s sig pk
-        | cache.HashFamily.Shake =>
+        | family.HashFamily.Shake =>
           let s ←
             core.array.Array.index (core.ops.index.IndexSlice
               (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) mp
               { «end» := len }
           shake.slh.slh_verify_internal N p s sig pk
+  else ok false
 
-/-- [slhdsa::prehash::hash_slh_verify]:
-    Source: 'src/prehash.rs', lines 365:0-379:1
+/-- [slhdsa::prehash::generic::hash_slh_verify]:
+    Source: 'src/prehash.rs', lines 502:4-519:5
     Visibility: public -/
-def prehash.hash_slh_verify
-  (N : Std.Usize) (family : cache.HashFamily) (p : params.Params)
-  (m : Slice Std.U8) (sig : Slice Std.U8) (ctx : Slice Std.U8)
-  (ph : prehash.PreHash) (pk : Slice Std.U8) :
+def prehash.generic.hash_slh_verify
+  {N : Std.Usize} (paramsValidSecurityParamSecurityParamInst :
+  params.ValidSecurityParam (params.SecurityParam N))
+  (family1 : family.HashFamily) (p : params.Params) (m : Slice Std.U8)
+  (sig : Slice Std.U8) (ctx : Slice Std.U8) (ph : prehash.PreHash)
+  (pk : Slice Std.U8) :
   Result Bool
   := do
   let i := Slice.len ctx
   if i > 255#usize
   then ok false
   else
-    let i1 := Slice.len pk
-    let i2 ← 2#usize * N
-    if i1 != i2
-    then ok false
-    else
-      let i3 := Slice.len sig
-      let i4 ← params.Params.sig_bytes p
-      if i3 != i4
+    let b ← prehash.pk_ok N p pk
+    if b
+    then
+      let i1 := Slice.len sig
+      let i2 ← params.Params.sig_bytes p
+      if i1 != i2
       then ok false
       else
         let (digest, dlen) ← prehash.PreHash.hash_stack ph m
@@ -898,6 +1126,8 @@ def prehash.hash_slh_verify
           core.array.Array.index (core.ops.index.IndexSlice
             (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) digest
             { «end» := dlen }
-        prehash.hash_slh_verify_prehashed N family p s sig ctx ph pk
+        prehash.generic.hash_slh_verify_prehashed
+          paramsValidSecurityParamSecurityParamInst family1 p s sig ctx ph pk
+    else ok false
 
 end PrehashDigestRust

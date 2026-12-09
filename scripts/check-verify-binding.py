@@ -250,8 +250,8 @@ def x86_prehash(target, feature, scratch):
     sets_ns = "X86PrehashSets"
     verify_ns = "X86PrehashVerify"
     orig_entries = [
-        "X86Prehash.PrehashDigestRust.prehash.hash_slh_verify",
-        "X86Prehash.PrehashDigestRust.prehash.hash_slh_verify_prehashed",
+        "X86Prehash.PrehashDigestRust.prehash.generic.hash_slh_verify",
+        "X86Prehash.PrehashDigestRust.prehash.generic.hash_slh_verify_prehashed",
     ]
     bound_entries = [f"{bound_ns}.{e}" for e in orig_entries]
     orig_theorems = [f"X86Prehash.{t}" for t in PREHASH_THEOREMS]
@@ -260,15 +260,15 @@ def x86_prehash(target, feature, scratch):
         f"{verify_ns}.hash_slh_verify_prehashed_fips",
     ]
     set_roots = [f"crate::prehash::{s}::{fn}" for s in ALL_SETS for fn in ("hash_slh_verify", "hash_slh_verify_prehashed")]
-    set_opaque = ["crate::prehash::hash_slh_verify", "crate::prehash::hash_slh_verify_prehashed"]
+    set_opaque = ["crate::prehash::generic::hash_slh_verify", "crate::prehash::generic::hash_slh_verify_prehashed"]
     sets_fresh = translate(sets_dir, target, feature, set_roots, set_opaque)
     prehash_types = set(common["declarations"](body(LEAN / "Prehashdigest/Types.lean", "PrehashDigestRust")))
     sets_types = set(common["declarations"](body(sets_fresh / "Types.lean")))
     if sets_types - prehash_types:
         raise ValueError(f"unmatched prehash set wrapper types: {sets_types - prehash_types}")
     set_bindings = {
-        "prehash.hash_slh_verify": bound_entries[0],
-        "prehash.hash_slh_verify_prehashed": bound_entries[1],
+        "prehash.generic.hash_slh_verify": bound_entries[0],
+        "prehash.generic.hash_slh_verify_prehashed": bound_entries[1],
     }
     set_aliases = []
     for path in sets_fresh.glob("*External_Template.lean"):
@@ -311,7 +311,7 @@ def x86_prehash(target, feature, scratch):
     for s in ALL_SETS:
         n, pk_bytes, fam, sha2_spec = SET_META[s]
         params_ref = f"{sets_ns}.sets.{s}.params.PARAMS"
-        fam_ref = f"PrehashDigestRust.cache.HashFamily.{fam}"
+        fam_ref = f"PrehashDigestRust.family.HashFamily.{fam}"
         hf_proof = (
             f"simp [slhdsa.prehash.digest.familyParams, hP]"
             if fam == "Sha2"

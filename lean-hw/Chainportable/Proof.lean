@@ -40,10 +40,28 @@ theorem trunc_eq : @ChainPortableRust.hash.trunc = @slhdsa.hash.trunc := by
 theorem inner_body_eq :
     @ChainPortableRust.hash.chain_blocks_portable_loop0_loop0.body =
       @slhdsa.hash.chain_blocks_portable_loop0_loop0.body := by
-  funext N state e i blocks t
+  funext N state stop blk t
   unfold ChainPortableRust.hash.chain_blocks_portable_loop0_loop0.body
     slhdsa.hash.chain_blocks_portable_loop0_loop0.body
   simp only [lift, bind_ok, ChainPortableRust.sha256.compress, compress_block_eq, trunc_eq]
+
+theorem outer_body_eq :
+    @ChainPortableRust.hash.chain_blocks_portable_loop0.body =
+      @slhdsa.hash.chain_blocks_portable_loop0.body := by
+  funext N state start «end» blocks i
+  unfold ChainPortableRust.hash.chain_blocks_portable_loop0.body
+    slhdsa.hash.chain_blocks_portable_loop0.body
+    ChainPortableRust.hash.chain_blocks_portable_loop0_loop0
+    slhdsa.hash.chain_blocks_portable_loop0_loop0
+  simp only [inner_body_eq]
+
+theorem outer_loop_eq :
+    @ChainPortableRust.hash.chain_blocks_portable_loop0 =
+      @slhdsa.hash.chain_blocks_portable_loop0 := by
+  funext N state blocks start «end» i
+  unfold ChainPortableRust.hash.chain_blocks_portable_loop0
+    slhdsa.hash.chain_blocks_portable_loop0
+  simp only [outer_body_eq]
 
 /-- The x86-64 translation and the `hw-sha2` translation are the same function. -/
 theorem portable_eq (N : Usize) (state : Array U32 8#usize) (blocks : Slice (Array U8 64#usize))
@@ -51,12 +69,7 @@ theorem portable_eq (N : Usize) (state : Array U32 8#usize) (blocks : Slice (Arr
     ChainPortableRust.hash.chain_blocks_portable N state blocks start «end» =
       slhdsa.hash.chain_blocks_portable N state blocks start «end» := by
   unfold ChainPortableRust.hash.chain_blocks_portable slhdsa.hash.chain_blocks_portable
-    ChainPortableRust.hash.chain_blocks_portable_loop0 slhdsa.hash.chain_blocks_portable_loop0
-  congr 1
-  funext ⟨b, i⟩
-  unfold ChainPortableRust.hash.chain_blocks_portable_loop0.body slhdsa.hash.chain_blocks_portable_loop0.body
-    ChainPortableRust.hash.chain_blocks_portable_loop0_loop0 slhdsa.hash.chain_blocks_portable_loop0_loop0
-  simp only [inner_body_eq]
+  simp only [outer_loop_eq]
 
 /-- `chain_blocks_portable`: block `i` takes the steps `start[i]`, …, `end[i] − 1`. -/
 theorem chain_blocks_portable_spec (N : Usize) (hN : N.val ≤ 32) (state : Array U32 8#usize)

@@ -20,16 +20,33 @@ set_option maxRecDepth 2048
 
 namespace PrehashDigestRust
 
-/-- [slhdsa::cache::HashFamily]
-    Source: 'src/cache.rs', lines 32:0-37:1
+/-- [slhdsa::family::HashFamily]
+    Source: 'src/family.rs', lines 10:0-15:1
     Visibility: public -/
 @[discriminant isize]
-inductive cache.HashFamily where
-| Sha2 : cache.HashFamily
-| Shake : cache.HashFamily
+inductive family.HashFamily where
+| Sha2 : family.HashFamily
+| Shake : family.HashFamily
+
+/-- Trait declaration: [slhdsa::params::sealed::Sealed]
+    Source: 'src/params.rs', lines 32:4-32:23
+    Visibility: public -/
+structure params.sealed.Sealed (Self : Type _) where
+
+/-- [slhdsa::params::SecurityParam]
+    Source: 'src/params.rs', lines 41:0-41:41
+    Visibility: public -/
+@[reducible]
+def params.SecurityParam (N : Std.Usize) := Unit
+
+/-- Trait declaration: [slhdsa::params::ValidSecurityParam]
+    Source: 'src/params.rs', lines 45:0-45:47
+    Visibility: public -/
+structure params.ValidSecurityParam (Self : Type _) where
+  sealedSealedInst : params.sealed.Sealed Self
 
 /-- [slhdsa::params::Params]
-    Source: 'src/params.rs', lines 24:0-39:1
+    Source: 'src/params.rs', lines 101:0-116:1
     Visibility: public -/
 structure params.Params where
   n : Std.Usize
@@ -41,12 +58,20 @@ structure params.Params where
   m : Std.Usize
 
 /-- [slhdsa::prehash::PreHash]
-    Source: 'src/prehash.rs', lines 40:0-49:1
+    Source: 'src/prehash.rs', lines 82:0-107:1
     Visibility: public -/
 @[discriminant isize]
 inductive prehash.PreHash where
+| Sha224 : prehash.PreHash
 | Sha256 : prehash.PreHash
+| Sha384 : prehash.PreHash
 | Sha512 : prehash.PreHash
+| Sha512_224 : prehash.PreHash
+| Sha512_256 : prehash.PreHash
+| Sha3_224 : prehash.PreHash
+| Sha3_256 : prehash.PreHash
+| Sha3_384 : prehash.PreHash
+| Sha3_512 : prehash.PreHash
 | Shake128 : prehash.PreHash
 | Shake256 : prehash.PreHash
 

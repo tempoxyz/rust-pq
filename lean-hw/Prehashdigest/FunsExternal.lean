@@ -16,8 +16,18 @@ def shake256.shake256 (input output : Slice Std.U8) : Result (Slice Std.U8) :=
   slhdsa.shake256.shake256 input output
 
 @[reducible]
+def sha512.sha512_from (h0 : Array Std.U64 8#usize) (prior : Std.Usize) (msg : Slice Std.U8) :
+    Result (Array Std.U8 64#usize) :=
+  slhdsa.sha512.sha512_from h0 prior msg
+
+@[reducible]
 def sha512.sha512 (msg : Slice Std.U8) : Result (Array Std.U8 64#usize) :=
   slhdsa.sha512.sha512 msg
+
+@[reducible]
+def sha256.sha256_from (h0 : Array Std.U32 8#usize) (prior : Std.Usize) (msg : Slice Std.U8) :
+    Result (Array Std.U8 32#usize) :=
+  slhdsa.sha256.sha256_from h0 prior msg
 
 @[reducible]
 def sha256.sha256 (msg : Slice Std.U8) : Result (Array Std.U8 32#usize) :=

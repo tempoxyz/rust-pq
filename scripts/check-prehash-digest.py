@@ -19,10 +19,10 @@ STARTS = (
     "crate::prehash::PreHash::hash",
     "crate::prehash::shake128",
     "crate::prehash::format_prehash_message",
-    "crate::prehash::hash_slh_sign_prehashed",
-    "crate::prehash::hash_slh_verify_prehashed",
-    "crate::prehash::hash_slh_sign",
-    "crate::prehash::hash_slh_verify",
+    "crate::prehash::generic::hash_slh_sign_prehashed",
+    "crate::prehash::generic::hash_slh_verify_prehashed",
+    "crate::prehash::generic::hash_slh_sign",
+    "crate::prehash::generic::hash_slh_verify",
 )
 
 OPAQUES = (
@@ -31,14 +31,18 @@ OPAQUES = (
     "crate::shake::slh::slh_sign_internal",
     "crate::shake::slh::slh_verify_internal",
     "crate::sha256::sha256",
+    "crate::sha256::sha256_from",
     "crate::sha512::sha512",
+    "crate::sha512::sha512_from",
     "crate::shake256::shake256",
 )
 
 EXPECTED_EXTERNALS = {
     "shake256.shake256",
     "sha512.sha512",
+    "sha512.sha512_from",
     "sha256.sha256",
+    "sha256.sha256_from",
     "slh.slh_sign_internal",
     "shake.slh.slh_sign_internal",
     "slh.slh_verify_internal",
@@ -78,6 +82,7 @@ def extract_target(target, feature, scratch):
             
             "-abort-on-error",
             "-no-progress-bar",
+            "-sequential",
             "-split-files",
             "-namespace",
             "PrehashDigestRust",

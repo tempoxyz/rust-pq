@@ -88,10 +88,12 @@ def shake.fors.fors_sign_loop0_loop0.body
   if j < a
   then
     let i1 ← idx >>> j
-    let s ← lift (i1 ^^^ 1#u32)
+    let sib ← lift (i1 ^^^ 1#u32)
     let i2 ← a - j
     let i3 ← i <<< i2
-    let i4 ← i3 + s
+    let o ← lift (U32.checked_add i3 sib)
+    let i4 ←
+      core.option.Option.expect o (toStr "FORS node index fits in u32")
     let node ← shake.fors.fors_node available lanes sk_seed i4 j seed adrs
     let s1 ← lift (Array.to_slice node)
     let sig1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig s1
@@ -120,12 +122,15 @@ def shake.fors.fors_sign_loop0.body
   := do
   if i1 < i
   then
+    let s := alloc.vec.Vec.deref indices
     let i2 ← lift (UScalar.cast .Usize i1)
-    let idx ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U32)
-        indices i2
+    let o ←
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice Std.U32) s i2
+    let idx ← core.option.Option.expect o (toStr "i < p.k == indices.len()")
     let i3 ← i1 <<< a
-    let i4 ← i3 + idx
+    let o1 ← lift (U32.checked_add i3 idx)
+    let i4 ←
+      core.option.Option.expect o1 (toStr "FORS leaf index fits in u32")
     let sk ← shake.fors.fors_sk_gen sk_seed seed adrs i4
     let s ← lift (Array.to_slice sk)
     let sig1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 sig s

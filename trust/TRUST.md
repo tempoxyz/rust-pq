@@ -115,11 +115,16 @@ to those (`ci.sh` aside).
 
 ## Not covered
 
-- Of the 1,764 Lean files a build of every `lean-hw/` module reaches (including
-  `witnesses/SpecWitness/Totality.lean`), 157 are reached from the headline theorems and their
+- Of the 1,770 Lean files a build of every `lean-hw/` module and every trust-side module
+  (`witnesses/SpecWitness/*` including `Totality.lean`, the speclock tool's own `Trust/*`,
+  `ArmTest`, `SpecTest`) reaches, 157 are reached from the headline theorems and their
   witnesses; those are the ones preflight checks. A scan of all of them
-  (`evidence/lean-hw.preflight-alltree.json`) reports 259 constructs in 147 files outside that
-  set (`run_cmd`, `partial`, `opaque`, `bv_decide` and others); none is in the checked set,
-  and `Totality.lean` has none.
+  (`evidence/lean-hw.preflight-alltree.json`, run at d79632cf with
+  `config/lean-hw.preflight-alltree.json`: the checked policy with every module as a root) reports 276 constructs in 153
+  files outside that set (`run_cmd`, `partial`, `opaque`, `bv_decide`, `import Lean` in the
+  speclock tool and others); none is in the checked set, and `Totality.lean` has none. Three of
+  the 276 are over-matches of the `decide +native` rule on a local named `native`
+  (`let native :=` / `have native :=` in `Armwide/CachedReachability.lean`,
+  `Armwide/NativeWots.lean`, `Parallel/WorkerPrepared.lean`); the rule is left matching them.
 - A witness shows the hypotheses can hold together, not that they are as weak as intended; a
   narrowed hypothesis shows in the golden diff and is a review question.

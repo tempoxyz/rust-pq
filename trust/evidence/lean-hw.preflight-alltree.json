@@ -1029,12 +1029,50 @@
    "module": "Spec.SlhDsa",
    "sha256": "1a7d5083c64c828289c256270a97b849c910ad1671622b3379a730488f555fcc"
   },
+  "../lean/SpecTest.lean": {
+   "imports": [
+    "Spec",
+    "Lean.Data.Json"
+   ],
+   "module": "SpecTest",
+   "sha256": "d1b67c39321574e263db20521c336e853dd20f65625d4575eed761dd6b56e80a"
+  },
+  "../trust/Trust/Hash.lean": {
+   "imports": [
+    "Lean",
+    "Trust.Sha256"
+   ],
+   "module": "Trust.Hash",
+   "sha256": "9abba851acea9e3d0d1e5f77b73f3120927025d4eb6d1a23164c60aae8046880"
+  },
+  "../trust/Trust/Main.lean": {
+   "imports": [
+    "Lean",
+    "Trust.Hash",
+    "Trust.SatGoal",
+    "Trust.Shape"
+   ],
+   "module": "Trust.Main",
+   "sha256": "116b7a8f2a215493f65b941484b3a781451310673a37ef4d96eb124cbcafd646"
+  },
   "../trust/Trust/SatGoal.lean": {
    "imports": [
     "Lean"
    ],
    "module": "Trust.SatGoal",
    "sha256": "daa0542a08bdfeae4c5241046c70714698a44fb39f3746978d6f03eb13cde57d"
+  },
+  "../trust/Trust/Sha256.lean": {
+   "imports": [],
+   "module": "Trust.Sha256",
+   "sha256": "12053e887be04d75a1759e9256c5cbc585291bcf8fbfdd293f152241666b2069"
+  },
+  "../trust/Trust/Shape.lean": {
+   "imports": [
+    "Lean"
+   ],
+   "module": "Trust.Shape",
+   "sha256": "fcf021ad5666441c2edd85b3918cd45483339a30e6ad569a708930d4de659a35"
   },
   "../trust/witnesses/SpecWitness.lean": {
    "imports": [
@@ -1092,6 +1130,14 @@
    "imports": [],
    "module": "Arm",
    "sha256": "bf580749ba19893d30da306aa91e32f71c536911ea4be98ea594e2912984632c"
+  },
+  "ArmTest.lean": {
+   "imports": [
+    "Slhdsa.Proofs.Hw.Wrappers",
+    "Slhdsa.Proofs.Hw512.Wrappers"
+   ],
+   "module": "ArmTest",
+   "sha256": "6bdbc45db14d37f5f5d4f46bf12af45c4ba8c1c7f23cceef4b5f05fc49ead99f"
   },
   "Armplatform/AppleContext.lean": {
    "imports": [
@@ -14480,6 +14526,7 @@
   },
   "roots": [
    "Arm",
+   "ArmTest",
    "Armplatform.AppleContext",
    "Armplatform.Context",
    "Armplatform.ForsLoops",
@@ -16087,7 +16134,11 @@
    "Spec.Shake256",
    "Spec.ShakeWords",
    "Spec.SlhDsa",
+   "SpecTest",
    "SpecWitness",
+   "SpecWitness.Lib",
+   "SpecWitness.Sets",
+   "SpecWitness.Singles",
    "SpecWitness.Totality",
    "SpecWitnessHw",
    "Store256.Funs",
@@ -16133,6 +16184,11 @@
    "Treehash.FunsExternal",
    "Treehash.Proof",
    "Treehash.Types",
+   "Trust.Hash",
+   "Trust.Main",
+   "Trust.SatGoal",
+   "Trust.Sha256",
+   "Trust.Shape",
    "Wots.Address",
    "Wots.Assigned",
    "Wots.Batch",
@@ -16247,6 +16303,7 @@
    "../trust/witnesses"
   ]
  },
+ "relaxations": [],
  "schema": "preflight/1",
  "violations": [
   {
@@ -16490,6 +16547,90 @@
    "rule": "construct"
   },
   {
+   "detail": "partial: partial definition",
+   "file": "../trust/Trust/Shape.lean",
+   "line": 59,
+   "rule": "construct"
+  },
+  {
+   "detail": "import Lean is outside the allowlist",
+   "file": "../trust/Trust/Shape.lean",
+   "line": 9,
+   "rule": "import"
+  },
+  {
+   "detail": "partial: partial definition",
+   "file": "../trust/Trust/Main.lean",
+   "line": 151,
+   "rule": "construct"
+  },
+  {
+   "detail": "unsafe: unsafe definition",
+   "file": "../trust/Trust/Main.lean",
+   "line": 292,
+   "rule": "construct"
+  },
+  {
+   "detail": "unsafe: unsafe definition",
+   "file": "../trust/Trust/Main.lean",
+   "line": 581,
+   "rule": "construct"
+  },
+  {
+   "detail": "import Lean is outside the allowlist",
+   "file": "../trust/Trust/Main.lean",
+   "line": 21,
+   "rule": "import"
+  },
+  {
+   "detail": "partial: partial definition",
+   "file": "../trust/Trust/Hash.lean",
+   "line": 56,
+   "rule": "construct"
+  },
+  {
+   "detail": "partial: partial definition",
+   "file": "../trust/Trust/Hash.lean",
+   "line": 77,
+   "rule": "construct"
+  },
+  {
+   "detail": "partial: partial definition",
+   "file": "../trust/Trust/Hash.lean",
+   "line": 93,
+   "rule": "construct"
+  },
+  {
+   "detail": "partial: partial definition",
+   "file": "../trust/Trust/Hash.lean",
+   "line": 102,
+   "rule": "construct"
+  },
+  {
+   "detail": "unsafe: unsafe definition",
+   "file": "../trust/Trust/Hash.lean",
+   "line": 139,
+   "rule": "construct"
+  },
+  {
+   "detail": "partial: partial definition",
+   "file": "../trust/Trust/Hash.lean",
+   "line": 139,
+   "rule": "construct"
+  },
+  {
+   "detail": "import Lean is outside the allowlist",
+   "file": "../trust/Trust/Hash.lean",
+   "line": 15,
+   "rule": "import"
+  },
+  {
+   "detail": "import Lean.Data.Json is outside the allowlist",
+   "file": "../lean/SpecTest.lean",
+   "line": 2,
+   "rule": "import"
+  },
+  {
    "detail": "run_cmd: runs code during elaboration",
    "file": "../lean/Spec/AppleSha2NativeSession.lean",
    "line": 134,
@@ -16638,6 +16779,12 @@
    "file": "Armwide/HypertreeReplay.lean",
    "line": 4,
    "rule": "import"
+  },
+  {
+   "detail": "decide +native / native := true: trusts compiled code",
+   "file": "Armwide/NativeWots.lean",
+   "line": 23,
+   "rule": "banned"
   },
   {
    "detail": "run_cmd: runs code during elaboration",
@@ -17282,6 +17429,12 @@
    "rule": "construct"
   },
   {
+   "detail": "decide +native / native := true: trusts compiled code",
+   "file": "Parallel/WorkerPrepared.lean",
+   "line": 134,
+   "rule": "banned"
+  },
+  {
    "detail": "initialize: runs code at load time",
    "file": "Parallel/PoolVisibleLease.lean",
    "line": 9,
@@ -17754,6 +17907,12 @@
    "file": "Armwide/CachedReachability.lean",
    "line": 28,
    "rule": "construct"
+  },
+  {
+   "detail": "decide +native / native := true: trusts compiled code",
+   "file": "Armwide/CachedReachability.lean",
+   "line": 31,
+   "rule": "banned"
   },
   {
    "detail": "decide +native / native := true: trusts compiled code",

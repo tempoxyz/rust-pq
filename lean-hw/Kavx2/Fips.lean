@@ -1,8 +1,8 @@
 import Kavx2.Operations
-import Spec.KeccakLaneGeneric
+import ProofCommon.KeccakLaneGeneric
 open Aeneas Aeneas.Std Result
 open Spec.Keccak
-open Spec.KeccakLaneGeneric
+open ProofCommon.KeccakLaneGeneric
 namespace slhdsa.Kavx2
 set_option maxRecDepth 65536
 set_option maxHeartbeats 6000000

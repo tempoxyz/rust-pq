@@ -3,7 +3,7 @@ import Spec.Sha256
 
 open Aeneas Aeneas.Std Result
 
-namespace Spec.Sha256LaneGeneric
+namespace ProofCommon.Sha256LaneGeneric
 
 open Spec.SHA256
 
@@ -158,4 +158,4 @@ theorem StepState.bind {W : Nat} {α : Type}
     (stepFn state w >>= k) ⦃ P ⦄ :=
   WP.spec_bind hstep (fun ⟨s, r⟩ h => hk s r h)
 
-end Spec.Sha256LaneGeneric
+end ProofCommon.Sha256LaneGeneric

@@ -131,7 +131,7 @@ macro_rules! dispatch_const_256 {
     }};
 }
 
-macro_rules! dispatch_const_u32_65 {
+macro_rules! dispatch_const_u32_256 {
     ($imm:expr, |$c:ident| $body:expr) => {{
         macro_rules! arm16 {
             ($base:expr) => {
@@ -156,13 +156,24 @@ macro_rules! dispatch_const_u32_65 {
                 }
             };
         }
-        match $imm {
-            0..=15 => arm16!(0),
-            16..=31 => arm16!(16),
-            32..=47 => arm16!(32),
-            48..=63 => arm16!(48),
-            64 => { const $c: u32 = 64; $body }
-            _ => panic!("u32 imm out of 0..64: {}", $imm),
+        match $imm & !15 {
+            0   => arm16!(0),
+            16  => arm16!(16),
+            32  => arm16!(32),
+            48  => arm16!(48),
+            64  => arm16!(64),
+            80  => arm16!(80),
+            96  => arm16!(96),
+            112 => arm16!(112),
+            128 => arm16!(128),
+            144 => arm16!(144),
+            160 => arm16!(160),
+            176 => arm16!(176),
+            192 => arm16!(192),
+            208 => arm16!(208),
+            224 => arm16!(224),
+            240 => arm16!(240),
+            _ => panic!("u32 imm out of 0..255: {}", $imm),
         }
     }};
 }
@@ -295,17 +306,17 @@ unsafe fn eval_x86(parts: &[&str]) -> String {
         ["_mm512_slli_epi32", imm, a] => {
             let i: u32 = imm.parse().unwrap();
             let va = p512(a);
-            f512(dispatch_const_u32_65!(i, |C| _mm512_slli_epi32::<C>(va)))
+            f512(dispatch_const_u32_256!(i, |C| _mm512_slli_epi32::<C>(va)))
         }
         ["_mm512_srli_epi32", imm, a] => {
             let i: u32 = imm.parse().unwrap();
             let va = p512(a);
-            f512(dispatch_const_u32_65!(i, |C| _mm512_srli_epi32::<C>(va)))
+            f512(dispatch_const_u32_256!(i, |C| _mm512_srli_epi32::<C>(va)))
         }
         ["_mm512_srli_epi64", imm, a] => {
             let i: u32 = imm.parse().unwrap();
             let va = p512(a);
-            f512(dispatch_const_u32_65!(i, |C| _mm512_srli_epi64::<C>(va)))
+            f512(dispatch_const_u32_256!(i, |C| _mm512_srli_epi64::<C>(va)))
         }
         ["_mm512_ror_epi32", imm, a] => {
             let i: i32 = imm.parse().unwrap();

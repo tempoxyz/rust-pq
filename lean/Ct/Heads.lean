@@ -1,5 +1,5 @@
 import Ct.Tactic
-import Spec.Frame
+import ProofCommon.Frame
 
 /-!
 # The address part of the blocks of `chain_blocks`
@@ -78,7 +78,7 @@ theorem HeadEq.trans {a b c : Block} (h1 : HeadEq a b) (h2 : HeadEq b c) :
   HeadEq.mk (h1.eq.trans h2.eq)
 
 theorem HeadEq.of_modifiesRange {b b' : Block} {lo hi : Nat}
-    (h : Spec.Frame.ModifiesRange b.val b'.val lo hi) (hlo : 16 ≤ lo) : HeadEq b b' :=
+    (h : ProofCommon.Frame.ModifiesRange b.val b'.val lo hi) (hlo : 16 ≤ lo) : HeadEq b b' :=
   HeadEq.mk (h.take_eq_of_le hlo).symm
 
 namespace Heads
@@ -176,15 +176,15 @@ theorem setSlice {l l' m m' : List Block} (i : Nat) (h : HeadsEq l l')
 
 /-! ## Bytes of a block -/
 
-/-- Writing a byte at position `≥ 16` leaves the head unchanged (via `Spec.Frame.ModifiesRange`). -/
+/-- Writing a byte at position `≥ 16` leaves the head unchanged (via `ProofCommon.Frame.ModifiesRange`). -/
 theorem head_set {b : List U8} {i : Nat} (x : U8) (hi : 16 ≤ i) :
     (b.set i x).take 16 = b.take 16 :=
-  (Spec.Frame.ModifiesRange.of_set b i x).take_eq_of_le hi
+  (ProofCommon.Frame.ModifiesRange.of_set b i x).take_eq_of_le hi
 
-/-- Writing bytes from position `≥ 16` on leaves the head unchanged (via `Spec.Frame.ModifiesRange`). -/
+/-- Writing bytes from position `≥ 16` on leaves the head unchanged (via `ProofCommon.Frame.ModifiesRange`). -/
 theorem head_setSlice {b : List U8} {i : Nat} (s : List U8) (hi : 16 ≤ i) :
     (b.setSlice! i s).take 16 = b.take 16 :=
-  (Spec.Frame.ModifiesRange.of_setSlice! b s i).take_eq_of_le hi
+  (ProofCommon.Frame.ModifiesRange.of_setSlice! b s i).take_eq_of_le hi
 
 /-- Writing the same byte below 16 in two blocks with the same head. -/
 theorem head_set_same {b b' : List U8} {i : Nat} (x : U8) (h : b.take 16 = b'.take 16) :

@@ -1,9 +1,9 @@
 import Kneon.Rows
 import Ksha3.Writes
-import Spec.KeccakLaneGeneric
+import ProofCommon.KeccakLaneGeneric
 open Aeneas Aeneas.Std Result
 open Spec.Keccak
-open Spec.KeccakLaneGeneric
+open ProofCommon.KeccakLaneGeneric
 namespace slhdsa.Kneon
 open Ksha3 (Rows written)
 

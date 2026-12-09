@@ -47,7 +47,7 @@ theorem store_be_ok {b r : Slice U8} {at' : Usize} {v : Vec}
 
 theorem take_ite_setSlice (c : Prop) [Decidable c] (l s : List U8) (i : Nat) (hi : 16 ≤ i) :
     List.take 16 (if c then l.setSlice! i s else l) = l.take 16 :=
-  (Spec.Frame.ModifiesRange.of_ite_setSlice! c l s i).take_eq_of_le hi
+  (ProofCommon.Frame.ModifiesRange.of_ite_setSlice! c l s i).take_eq_of_le hi
 
 /-- Storing a vector at a position `≥ 16` of two blocks with the same head, through
 `to_slice_mut` and its back function: the heads stay equal. -/

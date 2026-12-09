@@ -175,12 +175,14 @@ case "$ws" in
     if grep -nE "^(axiom|opaque|noncomputable opaque)|sorry" lean/Slhdsa/Funs.lean lean/Slhdsa/Types.lean; then
       echo "FOUND an axiom or opaque declaration in the extraction" >&2; exit 1
     fi
-    if grep -rnwE "sorry|sorryAx|admit|native_decide|bv_decide|ofReduceBool|skipKernelTC" lean/Slhdsa lean/Spec lean/Spec.lean lean/Slhdsa.lean       || grep -rnE "^[[:space:]]*(axiom|opaque) " lean/Slhdsa lean/Spec; then
+    if grep -rnwE "sorry|sorryAx|admit|native_decide|bv_decide|ofReduceBool|skipKernelTC" lean/Slhdsa lean/Spec lean/ProofCommon lean/Spec.lean lean/ProofCommon.lean lean/Slhdsa.lean       || grep -rnE "^[[:space:]]*(axiom|opaque) " lean/Slhdsa lean/Spec lean/ProofCommon; then
       echo "FOUND forbidden token in lean proofs" >&2; exit 1
     fi
     if grep -RnwE "sorry|sorryAx|admit|native_decide|bv_decide|ofReduceBool|skipKernelTC" lean/Ct lean/Ct.lean       || grep -RnE "^[[:space:]]*(axiom|opaque) " lean/Ct lean/Ct.lean; then
       echo "FOUND forbidden token in lean/Ct proofs" >&2; exit 1
     fi
+    ./scripts/kernel-bypass-ban.sh lean/ProofCommon lean/ProofCommon.lean
+    ./scripts/axiom-sweep.sh lean .:ProofCommon
 
     verify_headline_axioms lean
 
@@ -211,9 +213,12 @@ case "$ws" in
     if grep -nwE "sorry|sorryAx|admit|native_decide|bv_decide|ofReduceBool|skipKernelTC" $hwsrc lean-hw/Arm.lean       || grep -nE "^[[:space:]]*(axiom|opaque) " $hwsrc       || grep -nE "^[[:space:]]*axiom " lean-hw/Arm.lean; then
       echo "FOUND forbidden token in lean-hw proofs" >&2; exit 1
     fi
-    if grep -RnwE "sorry|sorryAx|admit|native_decide|bv_decide|ofReduceBool|skipKernelTC" lean-hw/Ct lean-hw/Ct.lean       || grep -RnE "^[[:space:]]*(axiom|opaque) " lean-hw/Ct lean-hw/Ct.lean; then
-      echo "FOUND forbidden token in lean-hw/Ct proofs" >&2; exit 1
+    if grep -RnwE "sorry|sorryAx|admit|native_decide|bv_decide|ofReduceBool|skipKernelTC" lean-hw/Ct lean-hw/Ct.lean lean-hw/CoreArchBridge lean-hw/CoreArchBridge.lean \
+       || grep -RnE "^[[:space:]]*(axiom|opaque) " lean-hw/Ct lean-hw/Ct.lean lean-hw/CoreArchBridge lean-hw/CoreArchBridge.lean; then
+      echo "FOUND forbidden token in lean-hw/Ct or CoreArchBridge proofs" >&2; exit 1
     fi
+    ./scripts/kernel-bypass-ban.sh lean-hw/CoreArchBridge lean-hw/CoreArchBridge.lean
+    ./scripts/axiom-sweep.sh lean-hw .:CoreArchBridge
 
     verify_headline_axioms lean-hw
 

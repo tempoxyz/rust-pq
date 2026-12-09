@@ -45,11 +45,13 @@ python3 tools/arch-cosim/cosim.py \
 
 ## Machine-Checked Equivalence Proofs (`lean/Proofs.lean`)
 
-`tools/arch-cosim/lean/Proofs.lean` proves (with zero `sorry` and zero custom
-axioms, checked in CI):
-- **ARMv8 / ARMv8.2 ↔ `lean-hw/Arm.lean`**: bit-exact equivalence between
-  `Aeneas.Std.CoreArch.Raw.AArch64` and `lean-hw/Arm.lean` for SHA-512,
-  SHA-256, NEON `vaddq`, and `vextq`.
+`tools/arch-cosim/lean/Proofs.lean` proves (with standard Lean kernel axioms
+only — `propext`, `Classical.choice`, `Quot.sound` — checked in CI):
+- **ARMv8 / ARMv8.2 standalone algebraic identities**: lane-level identities for
+  `Aeneas.Std.CoreArch.Raw.AArch64` SHA-512, SHA-256, NEON `vaddq`, and
+  `vextq` against the ARM ARM / FIPS 180-4 equations. Direct equivalence against
+  the imported `lean-hw/Arm.lean` declarations and all hand-written SIMD
+  `FunsExternal.lean` models lives in `lean-hw/CoreArchBridge/`.
 - **ARMv8.2 SHA-3 ↔ scalar Keccak-f[1600]**: lane-level specs for `veor3q_u64`,
   `vbcaxq_u64`, `vrax1q_u64`, `vxarq_u64`.
 - **AVX-512 `VPTERNLOG` identities**: `0x96` (XOR3), `0xca` (SHA Ch),

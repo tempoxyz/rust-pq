@@ -1,5 +1,5 @@
 import Platform.Funs
-import Spec.Sha256LaneGeneric
+import ProofCommon.Sha256LaneGeneric
 
 open Aeneas Aeneas.Std Result
 open core.core_arch.x86.avx512f
@@ -35,11 +35,11 @@ theorem majority (a b c : BitVec 32) : ternary 232 a b c = Spec.SHA256.maj a b c
 open Spec.SHA256
 abbrev Reg := core.core_arch.x86.__m512i
 
-export Spec.Sha256LaneGeneric (laneState laneState_make)
+export ProofCommon.Sha256LaneGeneric (laneState laneState_make)
 
 theorem read_lane (a : Array Reg 8#usize) (i : Usize) (h : i.val < 8) :
     a.index_usize i = ok (a.val[i.val]!) :=
-  Spec.Sha256LaneGeneric.readSlotOk a i h
+  ProofCommon.Sha256LaneGeneric.readSlotOk a i h
 
 /-- Each register lane performs the FIPS 180-4 step for its own message schedule. -/
 theorem round_spec (a : Array Reg 8#usize) (w : Reg) (k : U32)
@@ -50,7 +50,7 @@ theorem round_spec (a : Array Reg 8#usize) (w : Reg) (k : U32)
     _mm512_ternarylogic_epi32, _mm512_add_epi32, _mm512_set1_epi32, lift, bind_ok, step_simps]
   intro j
   rw [laneState_make]
-  simp only [Spec.Sha256LaneGeneric.laneState, Spec.SHA256.round, bsig0, bsig1,
+  simp only [ProofCommon.Sha256LaneGeneric.laneState, Spec.SHA256.round, bsig0, bsig1,
     show (2#i32).bv.toNat % 32 = 2 by decide,
     show (13#i32).bv.toNat % 32 = 13 by decide,
     show (22#i32).bv.toNat % 32 = 22 by decide,

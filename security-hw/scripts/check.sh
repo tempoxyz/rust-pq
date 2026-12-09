@@ -35,7 +35,7 @@ for l in libs:
     print(l["name"], src, ",".join(l.get("roots", [l["name"]])))
 EOP
 }
-libs ../security/lakefile.toml | sed "s|$(cd ../lean && pwd)\( \)|$(cd ../lean-hw && pwd)\1|; /^Spec /s|$(cd ../lean-hw && pwd)|$(cd ../lean && pwd)|" | sort > "$out/libs.expected"
+libs ../security/lakefile.toml | sed "s|$(cd ../lean && pwd)\( \)|$(cd ../lean-hw && pwd)\1|; /^Spec /s|$(cd ../lean-hw && pwd)|$(cd ../lean && pwd)|; /^ProofCommon /s|$(cd ../lean-hw && pwd)|$(cd ../lean && pwd)|" | sort > "$out/libs.expected"
 libs lakefile.toml | grep -v '^Arm ' | sort > "$out/libs.here"
 if diff "$out/libs.expected" "$out/libs.here" > "$out/libs.diff"; then
   echo "same ($(wc -l < "$out/libs.here" | tr -d ' ') libraries, plus Arm from $(libs lakefile.toml | awk '$1=="Arm"{print $2}'))"
@@ -240,7 +240,7 @@ echo "== 5. axiom sweep: every declaration of the ../security libraries, over th
   ../security:MLink ../security:MReduction ../security:ME2E ../security:MIdeal || { echo "FAIL: axiom sweep"; fail=1; }
 
 echo "== 6. no kernel bypass or trusted-compiler escape in any source =="
-../scripts/kernel-bypass-ban.sh ../security ../lean/Spec ../lean-hw || fail=1
+../scripts/kernel-bypass-ban.sh ../security ../lean/Spec ../lean/ProofCommon ../lean/ProofCommon.lean ../lean-hw || fail=1
 
 if [ $fail -eq 0 ]; then echo "CHECK PASSED"; else echo "CHECK FAILED"; fi
 exit $fail

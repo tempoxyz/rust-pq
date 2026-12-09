@@ -1,8 +1,9 @@
 {
  "rc": 0,
  "problems": 0,
- "golden_sha256": "e3a749f7dbfde14bde3632c676431247647d5947a1986f8ee6e89eee770803b7",
+ "golden_sha256": "118b25967aa067dde6fefd4055037f6079a664abe394026d501599b5aed2a87c",
  "messages": [
-  "speclock: 367 theorems, 0 drift problem(s), 0 note(s)"
+  "note: 96 theorem(s) assume success with a reviewed reason (shape_allow)",
+  "speclock: 367 theorems, 0 drift problem(s), 1 note(s)"
  ]
 }

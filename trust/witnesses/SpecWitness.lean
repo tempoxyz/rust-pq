@@ -9,3 +9,4 @@ the kernel check Witness.T against it, so a witness only counts while it still m
 import SpecWitness.Lib
 import SpecWitness.Sets
 import SpecWitness.Singles
+import SpecWitness.Totality

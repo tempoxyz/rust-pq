@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Replay the spec roots and everything they depend on through independent kernels.
 
-1. Export: leanexport writes the roots of a speclock golden file and their whole dependency
+1. Export: leanexport writes the roots of a speclock golden file (and the theorems their
+   shape_allow entries are discharged_by) and their whole dependency
    closure (definitions, theorems with proofs, inductives, axioms) to NDJSON. The export runs
    inside bubblewrap with the project read-only, so building or loading .olean files cannot write
    anywhere but the output directory.
@@ -14,6 +15,8 @@
      con-ron                port of con-leche to Rust
      lean4lean              Lean kernel reimplemented in Lean (run; recorded as unavailable when it
                             cannot read this toolchain's files)
+     con-pastel             optional CakeML build of con-leche; unavailable unless a binary is
+                            placed in the toolchain (see TRUST.md, Lean trust)
 3. Axioms: the export's axiom records are listed by name; anything outside propext,
    Classical.choice and Quot.sound fails the run.
 
@@ -40,6 +43,10 @@ CHECKERS = [
     ("con-leche", True, lambda b, e, c: [f"{b}/con-leche", "--verified", e]),
     ("con-ron", True, lambda b, e, c: [f"{b}/con-ron", "--verified", e]),
     ("lean4lean", True, lambda b, e, c: [f"{b}/lean4lean", "--import", e]),
+    # Optional: CakeML build of con-leche (github.com/flamingoponderado/con-pastel). Not required: upstream marks it
+    # deprecated, its CakeML semantics port is unreviewed, and a build needs ~30 GB of heap. When a
+    # binary is placed in the toolchain it runs like the others and its hash enters the receipt.
+    ("con-pastel", True, lambda b, e, c: [f"{b}/con-pastel", e]),
 ]
 
 
@@ -115,10 +122,16 @@ def main():
     with open(a.golden) as f:
         g = json.load(f)
     roots, imports = sorted(g["roots"]), g["imports"]
+    # theorems named in shape_allow discharged_by are replayed with the roots: a conditional root's
+    # review rests on them, so they get the same kernels
+    discharging = sorted({d["name"] for v in g["roots"].values() if isinstance(v, dict)
+                          for d in (v.get("shape") or {}).get("discharged_by", [])} - set(roots))
+    roots = sorted(set(roots) | set(discharging))
     work = tempfile.mkdtemp(prefix="replay-")
     export = os.path.join(work, "export.ndjson")
     result = {"schema": "kernel-replay/1", "golden": os.path.relpath(os.path.abspath(a.golden), repo),
-              "golden_sha256": sha256_file(a.golden), "roots": len(roots), "checkers": {}}
+              "golden_sha256": sha256_file(a.golden), "roots": len(roots) - len(discharging),
+              "discharging_theorems": len(discharging), "checkers": {}}
     lake = os.path.join(binp, "lake")
     if a.from_export:
         shutil.copyfile(a.from_export, export)
@@ -152,7 +165,8 @@ def main():
             continue
         exe = argv(binp, export, cfg)[0]
         if not os.path.exists(exe):
-            result["checkers"][name] = {"status": "unavailable", "detail": "not in toolchain"}
+            result["checkers"][name] = {"status": "unavailable", "independent": indep,
+                                        "detail": "not in toolchain"}
             continue
         env = dict(os.environ, LEAN_ABORT_ON_PANIC="1")
         rc, secs, out, err = run(bwrap(argv(binp, export, cfg), ro=[work], cwd=work), a.timeout, env=env)

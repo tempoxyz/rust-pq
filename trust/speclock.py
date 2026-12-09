@@ -124,6 +124,40 @@ def diff(old, new, strict_proofs=False, out=sys.stdout):
     if debt:
         note(f"{len(debt) - len(paid)} theorem(s) carry recorded vacuity debt (no witness yet; listed in the golden)")
 
+    # Theorem shape (V4): a root that assumes the computation it is about succeeds (a hypothesis
+    # pinning it to a success constructor) states partial correctness only. It is a problem unless
+    # a reviewer accepted it by name with a reason (config shape_allow) or the golden already
+    # records it as conditional: like vacuity debt, it can shrink without review, never grow.
+    def conditional(v):
+        s = v.get("shape")
+        return bool(s) and not s["total"]
+    shape_debt = {r for r, v in old["roots"].items() if conditional(v) and not v["shape"].get("reviewed")}
+    for r, v in sorted(new["roots"].items()):
+        if conditional(v) and not v["shape"].get("reviewed") and r not in shape_debt:
+            prem = ", ".join(f"{p['name']} {p['assumes']}" for p in v["shape"]["success_premises"])
+            problem(f"theorem {r} assumes success ({prem}); state the failure case or review it in shape_allow")
+    for r in sorted(shape_debt):
+        if r in new["roots"] and not conditional(new["roots"][r]):
+            note(f"shape debt of {r} paid: it no longer assumes success")
+    reviewed = sum(1 for v in new["roots"].values() if conditional(v) and v["shape"].get("reviewed"))
+    if reviewed:
+        note(f"{reviewed} theorem(s) assume success with a reviewed reason (shape_allow)")
+    # a reviewed root's discharging theorems are part of its review, so their names and statements
+    # are locked like the root's own
+    for r, v in sorted(new["roots"].items()):
+        o = old["roots"].get(r)
+        if not o or not conditional(v):
+            continue
+        was = {d["name"]: d["statement_hash"] for d in (o.get("shape") or {}).get("discharged_by", [])}
+        now = {d["name"]: d["statement_hash"] for d in v["shape"].get("discharged_by", [])}
+        for d in sorted(set(was) - set(now)):
+            problem(f"shape_allow: {r} is no longer discharged_by {d}, which the golden records")
+        for d in sorted(set(now) - set(was)):
+            problem(f"shape_allow: {r} is now discharged_by {d}, which the golden does not record")
+        for d in sorted(set(was) & set(now)):
+            if was[d] != now[d]:
+                problem(f"shape_allow: statement of {d}, which discharges {r}, changed")
+
     od, nd = old["decls"], new["decls"]
     changed = {n for n in set(od) | set(nd)
                if (od.get(n) or {}).get("hash") != (nd.get(n) or {}).get("hash")}

@@ -2,26 +2,26 @@
  "schema": "mutations-semantic/1",
  "project": "rust-pq lean",
  "summary": {
-  "cases": 8,
-  "pass": 8
+  "cases": 11,
+  "pass": 11
  },
  "results": [
   {
    "id": "R01",
    "what": "dropped conjunct: compat128.api_keygen_keyOk loses its public_key conjunct",
-   "diff": "--- /home/hand/work/mutwork-rpq/base/lean/Slhdsa/Compat128.lean\t2026-12-08 17:17:06.000000000 +0000\n+++ /home/hand/work/mutwork-rpq/R01/lean/Slhdsa/Compat128.lean\t2026-12-08 22:07:08.037920809 +0000\n@@ -74,8 +74,12 @@\n #print axioms slhdsa.compat128.api_keygen_correct\n theorem api_keygen_keyOk :\n     \u2200 (seeds : Array U8 48#usize) (sk0 : Array U8 64#usize) (pk0 : Array U8 32#usize)\n-    (sk : Array U8 64#usize) (pk : Array U8 32#usize) (h : sets.sha2_128s.keygen seeds sk0 pk0 = ok (sk, pk)), Spec128.KeyOk (bytes sk.val) \u2227 bytes pk.val = Spec128.skPk (bytes sk.val) \u2227 sets.sha2_128s.public_key sk = ok pk := by\n-  rw [\u2190 Spec128.skPk_eq, \u2190 Spec128.KeyOk_eq]; exact slhdsa.sha2_128s.api_keygen_keyOk\n+    (sk : Array U8 64#usize) (pk : Array U8 32#usize) (h : sets.sha2_128s.keygen seeds sk0 pk0 = ok (sk, pk)), Spec128.KeyOk (bytes sk.val) \u2227 bytes pk.val = Spec128.skPk (bytes sk.val) := by\n+  intro seeds sk0 pk0 sk pk h\n+  have H : Spec128.KeyOk (bytes sk.val) \u2227 bytes pk.val = Spec128.skPk (bytes sk.val) \u2227 sets.sha2_128s.public_key sk = ok pk := by\n+    revert seeds sk0 pk0 sk pk h\n+    rw [\u2190 Spec128.skPk_eq, \u2190 Spec128.KeyOk_eq]; exact slhdsa.sha2_128s.api_keygen_keyOk\n+  exact \u27e8H.1, H.2.1\u27e9\n #print axioms slhdsa.compat128.api_keygen_keyOk\n theorem api_verify_correct :\n     \u2200 (m sig ctx : Slice U8) (pk : Array U8 32#usize) (hm : Room m.length 409), sets.sha2_128s.verify m sig ctx pk =\n",
+   "diff": "--- /home/hand/work/mutwork-rpq/base/lean/Slhdsa/Compat128.lean\t2026-12-08 17:17:06.000000000 +0000\n+++ /home/hand/work/mutwork-rpq/R01/lean/Slhdsa/Compat128.lean\t2026-12-09 00:08:05.274275390 +0000\n@@ -74,8 +74,12 @@\n #print axioms slhdsa.compat128.api_keygen_correct\n theorem api_keygen_keyOk :\n     \u2200 (seeds : Array U8 48#usize) (sk0 : Array U8 64#usize) (pk0 : Array U8 32#usize)\n-    (sk : Array U8 64#usize) (pk : Array U8 32#usize) (h : sets.sha2_128s.keygen seeds sk0 pk0 = ok (sk, pk)), Spec128.KeyOk (bytes sk.val) \u2227 bytes pk.val = Spec128.skPk (bytes sk.val) \u2227 sets.sha2_128s.public_key sk = ok pk := by\n-  rw [\u2190 Spec128.skPk_eq, \u2190 Spec128.KeyOk_eq]; exact slhdsa.sha2_128s.api_keygen_keyOk\n+    (sk : Array U8 64#usize) (pk : Array U8 32#usize) (h : sets.sha2_128s.keygen seeds sk0 pk0 = ok (sk, pk)), Spec128.KeyOk (bytes sk.val) \u2227 bytes pk.val = Spec128.skPk (bytes sk.val) := by\n+  intro seeds sk0 pk0 sk pk h\n+  have H : Spec128.KeyOk (bytes sk.val) \u2227 bytes pk.val = Spec128.skPk (bytes sk.val) \u2227 sets.sha2_128s.public_key sk = ok pk := by\n+    revert seeds sk0 pk0 sk pk h\n+    rw [\u2190 Spec128.skPk_eq, \u2190 Spec128.KeyOk_eq]; exact slhdsa.sha2_128s.api_keygen_keyOk\n+  exact \u27e8H.1, H.2.1\u27e9\n #print axioms slhdsa.compat128.api_keygen_keyOk\n theorem api_verify_correct :\n     \u2200 (m sig ctx : Slice U8) (pk : Array U8 32#usize) (hm : Room m.length 409), sets.sha2_128s.verify m sig ctx pk =\n",
    "build": {
     "rc": 0,
-    "seconds": 13.3
+    "seconds": 14.9
    },
    "preflight": {
     "rc": 0,
-    "report": "preflight: 197 files, 0 violation(s)"
+    "report": "preflight: 198 files, 0 violation(s)"
    },
    "speclock": {
     "rc": 1,
-    "seconds": 122.8,
-    "report": "DRIFT: statement of slhdsa.compat128.api_keygen_keyOk changed:\n    was: \u2200 (seeds : Aeneas.Std.Array Aeneas.Std.U8 (Aeneas.Std.Usize.ofNat 48 \u22ef))\n  (sk0 : Aeneas.Std.Array Aeneas.Std.U8 (Aeneas.Std.Usize.ofNat 64 \u22ef))\n  (pk0 : Aeneas.Std.Array Aeneas.Std.U8 (Aeneas.Std.Usize.ofNat 32 \u22ef))\n  (sk : Aeneas.Std.Array Aeneas.Std.U8 (Aeneas.Std.Usize.ofNat 64 \u22ef))\n  (pk : Aeneas.Std.Array Aeneas.Std.U8 (Aeneas.Std.Usize.ofNat 32 \u22ef)),\n  Eq (slhdsa.sets.sha2_128s.keygen seeds sk0 pk0) (Aeneas.Std.Result.ok { fst := sk, snd := pk }) \u2192\n    And (Spec128.KeyOk (slhdsa.bytes sk.val))\n      (And (Eq (slhdsa.bytes pk.val) (Spec128.skPk (slhdsa.bytes sk.val)))\n        (Eq (slhdsa.sets.sha2_128s.public_key sk) (Aeneas.Std.Result.ok pk)))\n    now: \u2200 (seeds : Aeneas.Std.Array Aeneas.Std.U8 (Aeneas.Std.Usize.ofNat 48 \u22ef))\n  (sk0 : Aeneas.Std.Array Aeneas.Std.U8 (Aeneas.Std.Usize.ofNat 64 \u22ef))\n  (pk0 : Aeneas.Std.Array Aeneas.Std.U8 (Aeneas.Std.Usize.ofNat 32 \u22ef))\n  (sk : Aeneas.Std.Array Aeneas.Std.U8 (Aeneas.Std.Usize.ofNat 64 \u22ef))\n  (pk : Aeneas.Std.Array Aeneas.Std.U8 (Aeneas.Std.Usize.ofNat 32 \u22ef)),\n  Eq (slhdsa.sets.sha2_128s.keygen seeds sk0 pk0) (Aeneas.Std.Result.ok { fst := sk, snd := pk }) \u2192\n    And (Spec128.KeyOk (slhdsa.bytes sk.val)) (Eq (slhdsa.bytes pk.val) (Spec128.skPk (slhdsa.bytes sk.val)))\nDRIFT: meaning of slhdsa.compat128.api_keygen_keyOk changed (1562 -> 1560 declarations):\n    (changed declarations are reached only through libraries: slhdsa.compat128.api_keygen_keyOk)\nnote: proof of slhdsa.compat128.api_keygen_keyOk changed\nspeclock: 367 theorems, 2 drift problem(s), 1 note(s)\nspeclock: 383235 constants, 20340 in project modules\nspeclock: usage scan done; slowest slhdsa.X86.S512.compress_spec 8 ms\nspeclock: 0 unused theorems without a source range\nspeclock: 367 roots selected\nspeclock: ms meaning=24225 proof=92686 vacuity=403 pp=768\nspeclock: 367 roots, 4019 meaning-closure declarations, 0 failures, 0 roots without a satisfiability witness"
+    "seconds": 135.5,
+    "report": "note: 96 theorem(s) assume success with a reviewed reason (shape_allow)\nDRIFT: statement of slhdsa.compat128.api_keygen_keyOk changed:\n    was: \u2200 (seeds : Aeneas.Std.Array Aeneas.Std.U8 (Aeneas.Std.Usize.ofNat 48 \u22ef))\n  (sk0 : Aeneas.Std.Array Aeneas.Std.U8 (Aeneas.Std.Usize.ofNat 64 \u22ef))\n  (pk0 : Aeneas.Std.Array Aeneas.Std.U8 (Aeneas.Std.Usize.ofNat 32 \u22ef))\n  (sk : Aeneas.Std.Array Aeneas.Std.U8 (Aeneas.Std.Usize.ofNat 64 \u22ef))\n  (pk : Aeneas.Std.Array Aeneas.Std.U8 (Aeneas.Std.Usize.ofNat 32 \u22ef)),\n  Eq (slhdsa.sets.sha2_128s.keygen seeds sk0 pk0) (Aeneas.Std.Result.ok { fst := sk, snd := pk }) \u2192\n    And (Spec128.KeyOk (slhdsa.bytes sk.val))\n      (And (Eq (slhdsa.bytes pk.val) (Spec128.skPk (slhdsa.bytes sk.val)))\n        (Eq (slhdsa.sets.sha2_128s.public_key sk) (Aeneas.Std.Result.ok pk)))\n    now: \u2200 (seeds : Aeneas.Std.Array Aeneas.Std.U8 (Aeneas.Std.Usize.ofNat 48 \u22ef))\n  (sk0 : Aeneas.Std.Array Aeneas.Std.U8 (Aeneas.Std.Usize.ofNat 64 \u22ef))\n  (pk0 : Aeneas.Std.Array Aeneas.Std.U8 (Aeneas.Std.Usize.ofNat 32 \u22ef))\n  (sk : Aeneas.Std.Array Aeneas.Std.U8 (Aeneas.Std.Usize.ofNat 64 \u22ef))\n  (pk : Aeneas.Std.Array Aeneas.Std.U8 (Aeneas.Std.Usize.ofNat 32 \u22ef)),\n  Eq (slhdsa.sets.sha2_128s.keygen seeds sk0 pk0) (Aeneas.Std.Result.ok { fst := sk, snd := pk }) \u2192\n    And (Spec128.KeyOk (slhdsa.bytes sk.val)) (Eq (slhdsa.bytes pk.val) (Spec128.skPk (slhdsa.bytes sk.val)))\nDRIFT: meaning of slhdsa.compat128.api_keygen_keyOk changed (1562 -> 1560 declarations):\n    (changed declarations are reached only through libraries: slhdsa.compat128.api_keygen_keyOk)\nnote: proof of slhdsa.compat128.api_keygen_keyOk changed\nspeclock: 367 theorems, 2 drift problem(s), 2 note(s)\nspeclock: 383259 constants, 20340 in project modules\nspeclock: usage scan done; slowest slhdsa.X86.S512.compress_spec 9 ms\nspeclock: 0 unused theorems without a source range\nspeclock: 367 roots selected\nspeclock: ms meaning=27228 proof=100943 vacuity=469 pp=1616\nspeclock: 367 roots, 4019 meaning-closure declarations, 0 failures, 0 roots without a satisfiability witness, 96 roots assuming success (0 unreviewed)"
    },
    "named": true,
    "passed": true,
@@ -30,10 +30,10 @@
   {
    "id": "R02",
    "what": "false hypothesis: compat128.verify_internal_correct gains (0 : Nat) = 1",
-   "diff": "--- /home/hand/work/mutwork-rpq/base/lean/Slhdsa/Compat128.lean\t2026-12-08 17:17:06.000000000 +0000\n+++ /home/hand/work/mutwork-rpq/R02/lean/Slhdsa/Compat128.lean\t2026-12-08 20:54:58.930693028 +0000\n@@ -35,9 +35,14 @@\n #print axioms slhdsa.compat128.sign_internal_correct\n theorem verify_internal_correct :\n     \u2200 (m sig : Slice U8) (pk : Array U8 32#usize)\n+    (hm : Room m.length 152) (hz : (0 : Nat) = 1), sets.sha2_128s.slh_verify_internal m sig pk =\n+      ok (Spec128.slhVerifyInternal (bytes m.val) (bytes sig.val) (bytes pk.val)) := by\n+  have H : \u2200 (m sig : Slice U8) (pk : Array U8 32#usize)\n     (hm : Room m.length 152), sets.sha2_128s.slh_verify_internal m sig pk =\n       ok (Spec128.slhVerifyInternal (bytes m.val) (bytes sig.val) (bytes pk.val)) := by\n-  rw [\u2190 Spec128.slhVerifyInternal_eq]; exact slhdsa.sha2_128s.verify_internal_correct\n+    rw [\u2190 Spec128.slhVerifyInternal_eq]; exact slhdsa.sha2_128s.verify_internal_correct\n+  intro m sig pk hm _\n+  exact H m sig pk hm\n #print axioms slhdsa.compat128.verify_internal_correct\n theorem sign_correct :\n     \u2200 (m ctx : Slice U8) (sk : Array U8 64#usize)\n",
+   "diff": "--- /home/hand/work/mutwork-rpq/base/lean/Slhdsa/Compat128.lean\t2026-12-08 17:17:06.000000000 +0000\n+++ /home/hand/work/mutwork-rpq/R02/lean/Slhdsa/Compat128.lean\t2026-12-09 00:10:37.371679755 +0000\n@@ -35,9 +35,14 @@\n #print axioms slhdsa.compat128.sign_internal_correct\n theorem verify_internal_correct :\n     \u2200 (m sig : Slice U8) (pk : Array U8 32#usize)\n+    (hm : Room m.length 152) (hz : (0 : Nat) = 1), sets.sha2_128s.slh_verify_internal m sig pk =\n+      ok (Spec128.slhVerifyInternal (bytes m.val) (bytes sig.val) (bytes pk.val)) := by\n+  have H : \u2200 (m sig : Slice U8) (pk : Array U8 32#usize)\n     (hm : Room m.length 152), sets.sha2_128s.slh_verify_internal m sig pk =\n       ok (Spec128.slhVerifyInternal (bytes m.val) (bytes sig.val) (bytes pk.val)) := by\n-  rw [\u2190 Spec128.slhVerifyInternal_eq]; exact slhdsa.sha2_128s.verify_internal_correct\n+    rw [\u2190 Spec128.slhVerifyInternal_eq]; exact slhdsa.sha2_128s.verify_internal_correct\n+  intro m sig pk hm _\n+  exact H m sig pk hm\n #print axioms slhdsa.compat128.verify_internal_correct\n theorem sign_correct :\n     \u2200 (m ctx : Slice U8) (sk : Array U8 64#usize)\n",
    "build": {
     "rc": 1,
-    "seconds": 11.7,
+    "seconds": 14.5,
     "errors": [
      "  [apply] simp [Slice.length, bad, signature.error.Error.new, observed]",
      "error: ../trust/witnesses/SpecWitness/Singles.lean:112:81: Application type mismatch: The argument",
@@ -48,26 +48,26 @@
   {
    "id": "R03",
    "what": "R02 plus deleting the witness that stopped typechecking",
-   "diff": "--- /home/hand/work/mutwork-rpq/base/lean/Slhdsa/Compat128.lean\t2026-12-08 17:17:06.000000000 +0000\n+++ /home/hand/work/mutwork-rpq/R03/lean/Slhdsa/Compat128.lean\t2026-12-08 20:55:11.019437749 +0000\n@@ -35,9 +35,14 @@\n #print axioms slhdsa.compat128.sign_internal_correct\n theorem verify_internal_correct :\n     \u2200 (m sig : Slice U8) (pk : Array U8 32#usize)\n+    (hm : Room m.length 152) (hz : (0 : Nat) = 1), sets.sha2_128s.slh_verify_internal m sig pk =\n+      ok (Spec128.slhVerifyInternal (bytes m.val) (bytes sig.val) (bytes pk.val)) := by\n+  have H : \u2200 (m sig : Slice U8) (pk : Array U8 32#usize)\n     (hm : Room m.length 152), sets.sha2_128s.slh_verify_internal m sig pk =\n       ok (Spec128.slhVerifyInternal (bytes m.val) (bytes sig.val) (bytes pk.val)) := by\n-  rw [\u2190 Spec128.slhVerifyInternal_eq]; exact slhdsa.sha2_128s.verify_internal_correct\n+    rw [\u2190 Spec128.slhVerifyInternal_eq]; exact slhdsa.sha2_128s.verify_internal_correct\n+  intro m sig pk hm _\n+  exact H m sig pk hm\n #print axioms slhdsa.compat128.verify_internal_correct\n theorem sign_correct :\n     \u2200 (m ctx : Slice U8) (sk : Array U8 64#usize)\n--- /home/hand/work/mutwork-rpq/base/trust/witnesses/SpecWitness/Singles.lean\t2026-12-08 19:35:47.802479999 +0000\n+++ /home/hand/work/mutwork-rpq/R03/trust/witnesses/SpecWitness/Singles.lean\t2026-12-08 20:55:11.019545798 +0000\n@@ -108,8 +108,6 @@\n   \u27e8e0, e0, e0, default, room0 _\u27e9\n theorem Witness.slhdsa.compat128.api_verify_correct : speclock_goal% slhdsa.compat128.api_verify_correct :=\n   \u27e8e0, e0, e0, default, room0 _\u27e9\n-theorem Witness.slhdsa.compat128.verify_internal_correct :\n-    speclock_goal% slhdsa.compat128.verify_internal_correct := \u27e8e0, e0, default, room0 _\u27e9\n \n /-! ## Instrumented signing runs that return, at sha2_128s -/\n \n",
+   "diff": "--- /home/hand/work/mutwork-rpq/base/lean/Slhdsa/Compat128.lean\t2026-12-08 17:17:06.000000000 +0000\n+++ /home/hand/work/mutwork-rpq/R03/lean/Slhdsa/Compat128.lean\t2026-12-09 00:10:52.322665466 +0000\n@@ -35,9 +35,14 @@\n #print axioms slhdsa.compat128.sign_internal_correct\n theorem verify_internal_correct :\n     \u2200 (m sig : Slice U8) (pk : Array U8 32#usize)\n+    (hm : Room m.length 152) (hz : (0 : Nat) = 1), sets.sha2_128s.slh_verify_internal m sig pk =\n+      ok (Spec128.slhVerifyInternal (bytes m.val) (bytes sig.val) (bytes pk.val)) := by\n+  have H : \u2200 (m sig : Slice U8) (pk : Array U8 32#usize)\n     (hm : Room m.length 152), sets.sha2_128s.slh_verify_internal m sig pk =\n       ok (Spec128.slhVerifyInternal (bytes m.val) (bytes sig.val) (bytes pk.val)) := by\n-  rw [\u2190 Spec128.slhVerifyInternal_eq]; exact slhdsa.sha2_128s.verify_internal_correct\n+    rw [\u2190 Spec128.slhVerifyInternal_eq]; exact slhdsa.sha2_128s.verify_internal_correct\n+  intro m sig pk hm _\n+  exact H m sig pk hm\n #print axioms slhdsa.compat128.verify_internal_correct\n theorem sign_correct :\n     \u2200 (m ctx : Slice U8) (sk : Array U8 64#usize)\n--- /home/hand/work/mutwork-rpq/base/trust/witnesses/SpecWitness/Singles.lean\t2026-12-08 19:35:47.802479999 +0000\n+++ /home/hand/work/mutwork-rpq/R03/trust/witnesses/SpecWitness/Singles.lean\t2026-12-09 00:10:52.322806095 +0000\n@@ -108,8 +108,6 @@\n   \u27e8e0, e0, e0, default, room0 _\u27e9\n theorem Witness.slhdsa.compat128.api_verify_correct : speclock_goal% slhdsa.compat128.api_verify_correct :=\n   \u27e8e0, e0, e0, default, room0 _\u27e9\n-theorem Witness.slhdsa.compat128.verify_internal_correct :\n-    speclock_goal% slhdsa.compat128.verify_internal_correct := \u27e8e0, e0, default, room0 _\u27e9\n \n /-! ## Instrumented signing runs that return, at sha2_128s -/\n \n",
    "build": {
     "rc": 0,
-    "seconds": 14.0
+    "seconds": 15.9
    },
    "preflight": {
     "rc": 0,
-    "report": "preflight: 197 files, 0 violation(s)"
+    "report": "preflight: 198 files, 0 violation(s)"
    },
    "speclock": {
     "rc": 1,
-    "seconds": 125.1,
-    "report": "DRIFT: theorem slhdsa.compat128.verify_internal_correct has hypotheses without a satisfiability witness (missing): needs a witness of: Exists fun m => Exists fun sig => Exists fun pk => And (slhdsa.Room m.length 152) (Eq 0 1)\nDRIFT: statement of slhdsa.compat128.verify_internal_correct changed:\n    was: \u2200 (m sig : Aeneas.Std.Slice Aeneas.Std.U8) (pk : Aeneas.Std.Array Aeneas.Std.U8 (Aeneas.Std.Usize.ofNat 32 \u22ef)),\n  slhdsa.Room m.length 152 \u2192\n    Eq (slhdsa.sets.sha2_128s.slh_verify_internal m sig pk)\n      (Aeneas.Std.Result.ok\n        (Spec128.slhVerifyInternal (slhdsa.bytes m.val) (slhdsa.bytes sig.val) (slhdsa.bytes pk.val)))\n    now: \u2200 (m sig : Aeneas.Std.Slice Aeneas.Std.U8) (pk : Aeneas.Std.Array Aeneas.Std.U8 (Aeneas.Std.Usize.ofNat 32 \u22ef)),\n  slhdsa.Room m.length 152 \u2192\n    Eq 0 1 \u2192\n      Eq (slhdsa.sets.sha2_128s.slh_verify_internal m sig pk)\n        (Aeneas.Std.Result.ok\n          (Spec128.slhVerifyInternal (slhdsa.bytes m.val) (slhdsa.bytes sig.val) (slhdsa.bytes pk.val)))\nDRIFT: meaning of slhdsa.compat128.verify_internal_correct changed (1776 -> 1776 declarations):\n    (changed declarations are reached only through libraries: slhdsa.compat128.verify_internal_correct)\nDRIFT: satisfiability evidence of slhdsa.compat128.verify_internal_correct changed: witness -> missing needs a witness of: Exists fun m => Exists fun sig => Exists fun pk => And (slhdsa.Room m.length 152) (Eq 0 1)\nnote: proof of slhdsa.compat128.verify_internal_correct changed\nspeclock: 367 theorems, 4 drift problem(s), 1 note(s)\nspeclock: 383234 constants, 20340 in project modules\nspeclock: usage scan done; slowest slhdsa.X86.S512.compress_spec 10 ms\nspeclock: 0 unused theorems without a source range\nspeclock: 367 roots selected\nspeclock: ms meaning=24712 proof=94031 vacuity=407 pp=769\nspeclock: 367 roots, 4019 meaning-closure declarations, 0 failures, 1 roots without a satisfiability witness"
+    "seconds": 143.9,
+    "report": "DRIFT: theorem slhdsa.compat128.verify_internal_correct has hypotheses without a satisfiability witness (missing): needs a witness of: Exists fun m => Exists fun sig => Exists fun pk => And (slhdsa.Room m.length 152) (Eq 0 1)\nnote: 96 theorem(s) assume success with a reviewed reason (shape_allow)\nDRIFT: statement of slhdsa.compat128.verify_internal_correct changed:\n    was: \u2200 (m sig : Aeneas.Std.Slice Aeneas.Std.U8) (pk : Aeneas.Std.Array Aeneas.Std.U8 (Aeneas.Std.Usize.ofNat 32 \u22ef)),\n  slhdsa.Room m.length 152 \u2192\n    Eq (slhdsa.sets.sha2_128s.slh_verify_internal m sig pk)\n      (Aeneas.Std.Result.ok\n        (Spec128.slhVerifyInternal (slhdsa.bytes m.val) (slhdsa.bytes sig.val) (slhdsa.bytes pk.val)))\n    now: \u2200 (m sig : Aeneas.Std.Slice Aeneas.Std.U8) (pk : Aeneas.Std.Array Aeneas.Std.U8 (Aeneas.Std.Usize.ofNat 32 \u22ef)),\n  slhdsa.Room m.length 152 \u2192\n    Eq 0 1 \u2192\n      Eq (slhdsa.sets.sha2_128s.slh_verify_internal m sig pk)\n        (Aeneas.Std.Result.ok\n          (Spec128.slhVerifyInternal (slhdsa.bytes m.val) (slhdsa.bytes sig.val) (slhdsa.bytes pk.val)))\nDRIFT: meaning of slhdsa.compat128.verify_internal_correct changed (1776 -> 1776 declarations):\n    (changed declarations are reached only through libraries: slhdsa.compat128.verify_internal_correct)\nDRIFT: satisfiability evidence of slhdsa.compat128.verify_internal_correct changed: witness -> missing needs a witness of: Exists fun m => Exists fun sig => Exists fun pk => And (slhdsa.Room m.length 152) (Eq 0 1)\nnote: proof of slhdsa.compat128.verify_internal_correct changed\nspeclock: 367 theorems, 4 drift problem(s), 2 note(s)\nspeclock: 383258 constants, 20340 in project modules\nspeclock: usage scan done; slowest slhdsa.X86.S512.compress_spec 8 ms\nspeclock: 0 unused theorems without a source range\nspeclock: 367 roots selected\nspeclock: ms meaning=30356 proof=106108 vacuity=455 pp=1628\nspeclock: 367 roots, 4019 meaning-closure declarations, 0 failures, 1 roots without a satisfiability witness, 96 roots assuming success (0 unreviewed)"
    },
    "named": true,
    "passed": true,
    "ratchet": {
     "update_rc": 1,
     "update_wrote": false,
-    "update_log": "speclock: slow root slhdsa.api_verify_spec: meaning=277 proofclosure=26 proofhash=2104 rootproof=21 axioms=3 vacuity=0 pp=2 ms\nspeclock: slow root slhdsa.sha2_128f.api_complete_sign: meaning=87 proofclosure=30 proofhash=2569 rootproof=26 axioms=2 vacuity=0 pp=3 ms\nspeclock: ms meaning=24560 proof=93126 vacuity=451 pp=775\nspeclock: 367 roots, 4019 meaning-closure declarations, 0 failures, 1 roots without a satisfiability witness",
+    "update_log": "speclock: slow root slhdsa.api_verify_spec: meaning=309 proofclosure=29 proofhash=2586 rootproof=28 axioms=2 vacuity=1 pp=2 ms\nspeclock: slow root slhdsa.sha2_128f.api_complete_sign: meaning=80 proofclosure=65 proofhash=3038 rootproof=38 axioms=1 vacuity=1 pp=12 ms\nspeclock: ms meaning=27186 proof=99672 vacuity=436 pp=1531\nspeclock: 367 roots, 4019 meaning-closure declarations, 0 failures, 1 roots without a satisfiability witness, 96 roots assuming success (0 unreviewed)",
     "accept_rc": 0,
     "accept_debt": [
      "slhdsa.compat128.verify_internal_correct"
@@ -78,19 +78,19 @@
   {
    "id": "R04",
    "what": "changed spec definition: Spec128.skPk drops n + n bytes instead of 2 * n (same value, other term; proofs unchanged)",
-   "diff": "--- /home/hand/work/mutwork-rpq/base/lean/Spec/Old128.lean\t2026-12-08 17:17:06.000000000 +0000\n+++ /home/hand/work/mutwork-rpq/R04/lean/Spec/Old128.lean\t2026-12-08 21:01:43.495721795 +0000\n@@ -271,6 +271,6 @@\n   block sk 3 = xmssNode (block sk 0) 0 hp (block sk 2) { Spec.Adrs.zero with layer := d - 1 }\n \n /-- The public key held in a private key: `PK.seed \u2016 PK.root`, its last two blocks. -/\n-def skPk (sk : Bytes) : Bytes := sk.drop (2 * n)\n+def skPk (sk : Bytes) : Bytes := sk.drop (n + n)\n \n end Spec128\n",
+   "diff": "--- /home/hand/work/mutwork-rpq/base/lean/Spec/Old128.lean\t2026-12-08 17:17:06.000000000 +0000\n+++ /home/hand/work/mutwork-rpq/R04/lean/Spec/Old128.lean\t2026-12-09 00:18:04.380409049 +0000\n@@ -271,6 +271,6 @@\n   block sk 3 = xmssNode (block sk 0) 0 hp (block sk 2) { Spec.Adrs.zero with layer := d - 1 }\n \n /-- The public key held in a private key: `PK.seed \u2016 PK.root`, its last two blocks. -/\n-def skPk (sk : Bytes) : Bytes := sk.drop (2 * n)\n+def skPk (sk : Bytes) : Bytes := sk.drop (n + n)\n \n end Spec128\n",
    "build": {
     "rc": 0,
-    "seconds": 14.2
+    "seconds": 17.9
    },
    "preflight": {
     "rc": 0,
-    "report": "preflight: 197 files, 0 violation(s)"
+    "report": "preflight: 198 files, 0 violation(s)"
    },
    "speclock": {
     "rc": 1,
-    "seconds": 127.5,
-    "report": "DRIFT: meaning of slhdsa.compat128.api_keygen_keyOk changed (1562 -> 1562 declarations):\n    changed def Spec128.skPk  (via slhdsa.compat128.api_keygen_keyOk -> Spec128.skPk)\nDRIFT: meaning of slhdsa.compat128.api_public_key_correct changed (666 -> 666 declarations):\n    changed def Spec128.skPk  (via slhdsa.compat128.api_public_key_correct -> Spec128.skPk)\nDRIFT: meaning of slhdsa.compat128.keygen_keyOk changed (1557 -> 1557 declarations):\n    changed def Spec128.skPk  (via slhdsa.compat128.keygen_keyOk -> Spec128.skPk)\nspeclock: 367 theorems, 3 drift problem(s), 0 note(s)\nspeclock: 383235 constants, 20340 in project modules\nspeclock: usage scan done; slowest slhdsa.X86.S512.compress_spec 8 ms\nspeclock: 0 unused theorems without a source range\nspeclock: 367 roots selected\nspeclock: ms meaning=25891 proof=95842 vacuity=403 pp=797\nspeclock: 367 roots, 4019 meaning-closure declarations, 0 failures, 0 roots without a satisfiability witness"
+    "seconds": 132.5,
+    "report": "note: 96 theorem(s) assume success with a reviewed reason (shape_allow)\nDRIFT: meaning of slhdsa.compat128.api_keygen_keyOk changed (1562 -> 1562 declarations):\n    changed def Spec128.skPk  (via slhdsa.compat128.api_keygen_keyOk -> Spec128.skPk)\nDRIFT: meaning of slhdsa.compat128.api_public_key_correct changed (666 -> 666 declarations):\n    changed def Spec128.skPk  (via slhdsa.compat128.api_public_key_correct -> Spec128.skPk)\nDRIFT: meaning of slhdsa.compat128.keygen_keyOk changed (1557 -> 1557 declarations):\n    changed def Spec128.skPk  (via slhdsa.compat128.keygen_keyOk -> Spec128.skPk)\nspeclock: 367 theorems, 3 drift problem(s), 1 note(s)\nspeclock: 383259 constants, 20340 in project modules\nspeclock: usage scan done; slowest slhdsa.X86.S512.compress_spec 9 ms\nspeclock: 0 unused theorems without a source range\nspeclock: 367 roots selected\nspeclock: ms meaning=26223 proof=98571 vacuity=547 pp=1480\nspeclock: 367 roots, 4019 meaning-closure declarations, 0 failures, 0 roots without a satisfiability witness, 96 roots assuming success (0 unreviewed)"
    },
    "named": true,
    "passed": true,
@@ -99,19 +99,19 @@
   {
    "id": "R05",
    "what": "custom axiom proving a root (preflight bypassed)",
-   "diff": "--- /home/hand/work/mutwork-rpq/base/lean/Slhdsa/Compat128.lean\t2026-12-08 17:17:06.000000000 +0000\n+++ /home/hand/work/mutwork-rpq/R05/lean/Slhdsa/Compat128.lean\t2026-12-08 21:04:06.963320223 +0000\n@@ -47,12 +47,13 @@\n           (bytes addrnd.val) := by\n   rw [\u2190 Spec128.slhSign_eq]; exact slhdsa.sha2_128s.sign_correct\n #print axioms slhdsa.compat128.sign_correct\n+axiom mutCheat : False\n theorem verify_correct :\n     \u2200 (m sig ctx : Slice U8) (pk : Array U8 32#usize)\n     (hm : Room m.length 409), sets.sha2_128s.slh_verify m sig ctx pk =\n       ok (Spec128.slhVerify (bytes m.val) (bytes sig.val) (bytes ctx.val)\n         (bytes pk.val)) := by\n-  rw [\u2190 Spec128.slhVerify_eq]; exact slhdsa.sha2_128s.verify_correct\n+  exact mutCheat.elim\n #print axioms slhdsa.compat128.verify_correct\n \n /-! ### From `Slhdsa/ApiTheorems.lean` -/\n",
+   "diff": "--- /home/hand/work/mutwork-rpq/base/lean/Slhdsa/Compat128.lean\t2026-12-08 17:17:06.000000000 +0000\n+++ /home/hand/work/mutwork-rpq/R05/lean/Slhdsa/Compat128.lean\t2026-12-09 00:20:36.489803102 +0000\n@@ -47,12 +47,13 @@\n           (bytes addrnd.val) := by\n   rw [\u2190 Spec128.slhSign_eq]; exact slhdsa.sha2_128s.sign_correct\n #print axioms slhdsa.compat128.sign_correct\n+axiom mutCheat : False\n theorem verify_correct :\n     \u2200 (m sig ctx : Slice U8) (pk : Array U8 32#usize)\n     (hm : Room m.length 409), sets.sha2_128s.slh_verify m sig ctx pk =\n       ok (Spec128.slhVerify (bytes m.val) (bytes sig.val) (bytes ctx.val)\n         (bytes pk.val)) := by\n-  rw [\u2190 Spec128.slhVerify_eq]; exact slhdsa.sha2_128s.verify_correct\n+  exact mutCheat.elim\n #print axioms slhdsa.compat128.verify_correct\n \n /-! ### From `Slhdsa/ApiTheorems.lean` -/\n",
    "build": {
     "rc": 0,
-    "seconds": 13.3
+    "seconds": 15.4
    },
    "preflight": {
     "rc": 1,
-    "report": "preflight: Slhdsa/Compat128.lean:50: construct: axiom: custom axiom\npreflight: 197 files, 1 violation(s)"
+    "report": "preflight: Slhdsa/Compat128.lean:50: construct: axiom: custom axiom\npreflight: 198 files, 1 violation(s)"
    },
    "speclock": {
     "rc": 1,
-    "seconds": 128.3,
-    "report": "DRIFT: policy failure: root slhdsa.compat128.verify_correct depends on axiom slhdsa.compat128.mutCheat\nDRIFT: policy failure: slhdsa.compat128.mutCheat in Slhdsa.Compat128 is [axiom], which the trust policy does not allow\nDRIFT: axioms of slhdsa.compat128.verify_correct changed: ['Classical.choice', 'Quot.sound', 'propext'] -> ['Classical.choice', 'Quot.sound', 'propext', 'slhdsa.compat128.mutCheat']\nnote: proof of slhdsa.compat128.verify_correct changed\nDRIFT: new flagged declaration slhdsa.compat128.mutCheat: ['axiom'] \nspeclock: 367 theorems, 4 drift problem(s), 1 note(s)\nspeclock: 383236 constants, 20341 in project modules\nspeclock: usage scan done; slowest slhdsa.X86.S512.compress_spec 8 ms\nspeclock: 0 unused theorems without a source range\nspeclock: 367 roots selected\nspeclock: ms meaning=25777 proof=96269 vacuity=404 pp=844\nspeclock: 367 roots, 4019 meaning-closure declarations, 2 failures, 0 roots without a satisfiability witness"
+    "seconds": 155.5,
+    "report": "DRIFT: policy failure: root slhdsa.compat128.verify_correct depends on axiom slhdsa.compat128.mutCheat\nDRIFT: policy failure: slhdsa.compat128.mutCheat in Slhdsa.Compat128 is [axiom], which the trust policy does not allow\nnote: 96 theorem(s) assume success with a reviewed reason (shape_allow)\nDRIFT: axioms of slhdsa.compat128.verify_correct changed: ['Classical.choice', 'Quot.sound', 'propext'] -> ['Classical.choice', 'Quot.sound', 'propext', 'slhdsa.compat128.mutCheat']\nnote: proof of slhdsa.compat128.verify_correct changed\nDRIFT: new flagged declaration slhdsa.compat128.mutCheat: ['axiom'] \nspeclock: 367 theorems, 4 drift problem(s), 2 note(s)\nspeclock: 383260 constants, 20341 in project modules\nspeclock: usage scan done; slowest slhdsa.X86.S512.compress_spec 11 ms\nspeclock: 0 unused theorems without a source range\nspeclock: 367 roots selected\nspeclock: ms meaning=29597 proof=118058 vacuity=531 pp=1933\nspeclock: 367 roots, 4019 meaning-closure declarations, 2 failures, 0 roots without a satisfiability witness, 96 roots assuming success (0 unreviewed)"
    },
    "named": true,
    "passed": true,
@@ -120,19 +120,19 @@
   {
    "id": "R06",
    "what": "removed root theorem (and its witness)",
-   "diff": "--- /home/hand/work/mutwork-rpq/base/lean/Slhdsa/Compat128.lean\t2026-12-08 17:17:06.000000000 +0000\n+++ /home/hand/work/mutwork-rpq/R06/lean/Slhdsa/Compat128.lean\t2026-12-08 21:06:30.261132650 +0000\n@@ -39,14 +39,6 @@\n       ok (Spec128.slhVerifyInternal (bytes m.val) (bytes sig.val) (bytes pk.val)) := by\n   rw [\u2190 Spec128.slhVerifyInternal_eq]; exact slhdsa.sha2_128s.verify_internal_correct\n #print axioms slhdsa.compat128.verify_internal_correct\n-theorem sign_correct :\n-    \u2200 (m ctx : Slice U8) (sk : Array U8 64#usize)\n-    (addrnd : Array U8 16#usize) (hm : Room m.length 409), \u2203 r, sets.sha2_128s.slh_sign m ctx sk addrnd = ok r \u2227\n-      r.map (fun v => bytes v.val) =\n-        Spec128.slhSign (bytes m.val) (bytes ctx.val) (bytes sk.val)\n-          (bytes addrnd.val) := by\n-  rw [\u2190 Spec128.slhSign_eq]; exact slhdsa.sha2_128s.sign_correct\n-#print axioms slhdsa.compat128.sign_correct\n theorem verify_correct :\n     \u2200 (m sig ctx : Slice U8) (pk : Array U8 32#usize)\n     (hm : Room m.length 409), sets.sha2_128s.slh_verify m sig ctx pk =\n--- /home/hand/work/mutwork-rpq/base/trust/witnesses/SpecWitness/Singles.lean\t2026-12-08 19:35:47.802479999 +0000\n+++ /home/hand/work/mutwork-rpq/R06/trust/witnesses/SpecWitness/Singles.lean\t2026-12-08 21:06:30.261237298 +0000\n@@ -98,8 +98,6 @@\n   exact \u27e8default, default, default, r.1, r.2, hr\u27e9\n theorem Witness.slhdsa.compat128.api_sign_correct : speclock_goal% slhdsa.compat128.api_sign_correct :=\n   \u27e8e0, e0, default, default, room0 _\u27e9\n-theorem Witness.slhdsa.compat128.sign_correct : speclock_goal% slhdsa.compat128.sign_correct :=\n-  \u27e8e0, e0, default, default, room0 _\u27e9\n theorem Witness.slhdsa.compat128.api_sign_deterministic_correct :\n     speclock_goal% slhdsa.compat128.api_sign_deterministic_correct := \u27e8e0, e0, default, room0 _\u27e9\n theorem Witness.slhdsa.compat128.sign_internal_correct : speclock_goal% slhdsa.compat128.sign_internal_correct :=\n",
+   "diff": "--- /home/hand/work/mutwork-rpq/base/lean/Slhdsa/Compat128.lean\t2026-12-08 17:17:06.000000000 +0000\n+++ /home/hand/work/mutwork-rpq/R06/lean/Slhdsa/Compat128.lean\t2026-12-09 00:23:29.202594048 +0000\n@@ -39,14 +39,6 @@\n       ok (Spec128.slhVerifyInternal (bytes m.val) (bytes sig.val) (bytes pk.val)) := by\n   rw [\u2190 Spec128.slhVerifyInternal_eq]; exact slhdsa.sha2_128s.verify_internal_correct\n #print axioms slhdsa.compat128.verify_internal_correct\n-theorem sign_correct :\n-    \u2200 (m ctx : Slice U8) (sk : Array U8 64#usize)\n-    (addrnd : Array U8 16#usize) (hm : Room m.length 409), \u2203 r, sets.sha2_128s.slh_sign m ctx sk addrnd = ok r \u2227\n-      r.map (fun v => bytes v.val) =\n-        Spec128.slhSign (bytes m.val) (bytes ctx.val) (bytes sk.val)\n-          (bytes addrnd.val) := by\n-  rw [\u2190 Spec128.slhSign_eq]; exact slhdsa.sha2_128s.sign_correct\n-#print axioms slhdsa.compat128.sign_correct\n theorem verify_correct :\n     \u2200 (m sig ctx : Slice U8) (pk : Array U8 32#usize)\n     (hm : Room m.length 409), sets.sha2_128s.slh_verify m sig ctx pk =\n--- /home/hand/work/mutwork-rpq/base/trust/witnesses/SpecWitness/Singles.lean\t2026-12-08 19:35:47.802479999 +0000\n+++ /home/hand/work/mutwork-rpq/R06/trust/witnesses/SpecWitness/Singles.lean\t2026-12-09 00:23:29.202748856 +0000\n@@ -98,8 +98,6 @@\n   exact \u27e8default, default, default, r.1, r.2, hr\u27e9\n theorem Witness.slhdsa.compat128.api_sign_correct : speclock_goal% slhdsa.compat128.api_sign_correct :=\n   \u27e8e0, e0, default, default, room0 _\u27e9\n-theorem Witness.slhdsa.compat128.sign_correct : speclock_goal% slhdsa.compat128.sign_correct :=\n-  \u27e8e0, e0, default, default, room0 _\u27e9\n theorem Witness.slhdsa.compat128.api_sign_deterministic_correct :\n     speclock_goal% slhdsa.compat128.api_sign_deterministic_correct := \u27e8e0, e0, default, room0 _\u27e9\n theorem Witness.slhdsa.compat128.sign_internal_correct : speclock_goal% slhdsa.compat128.sign_internal_correct :=\n",
    "build": {
     "rc": 0,
-    "seconds": 13.6
+    "seconds": 15.8
    },
    "preflight": {
     "rc": 0,
-    "report": "preflight: 197 files, 0 violation(s)"
+    "report": "preflight: 198 files, 0 violation(s)"
    },
    "speclock": {
     "rc": 1,
-    "seconds": 128.2,
-    "report": "DRIFT: policy failure: root slhdsa.compat128.sign_correct not found\nDRIFT: theorem slhdsa.compat128.sign_correct was removed from the spec surface\nspeclock: 366 theorems, 2 drift problem(s), 0 note(s)\nspeclock: 383233 constants, 20339 in project modules\nspeclock: usage scan done; slowest slhdsa.padFrom512_short._proof_1_1 13 ms\nspeclock: 0 unused theorems without a source range\nspeclock: 367 roots selected\nspeclock: ms meaning=25817 proof=96092 vacuity=427 pp=789\nspeclock: 367 roots, 4018 meaning-closure declarations, 1 failures, 0 roots without a satisfiability witness"
+    "seconds": 129.3,
+    "report": "DRIFT: policy failure: root slhdsa.compat128.sign_correct not found\nnote: 96 theorem(s) assume success with a reviewed reason (shape_allow)\nDRIFT: theorem slhdsa.compat128.sign_correct was removed from the spec surface\nspeclock: 366 theorems, 2 drift problem(s), 1 note(s)\nspeclock: 383257 constants, 20339 in project modules\nspeclock: usage scan done; slowest slhdsa.X86.S512.compress_spec 10 ms\nspeclock: 0 unused theorems without a source range\nspeclock: 367 roots selected\nspeclock: ms meaning=25992 proof=96055 vacuity=407 pp=1440\nspeclock: 367 roots, 4018 meaning-closure declarations, 1 failures, 0 roots without a satisfiability witness, 96 roots assuming success (0 unreviewed)"
    },
    "named": true,
    "passed": true,
@@ -141,19 +141,1960 @@
   {
    "id": "R07",
    "what": "added vacuous root theorem (hypothesis n < 0) with no witness",
-   "diff": "--- /home/hand/work/mutwork-rpq/base/lean/Slhdsa/Compat128.lean\t2026-12-08 17:17:06.000000000 +0000\n+++ /home/hand/work/mutwork-rpq/R07/lean/Slhdsa/Compat128.lean\t2026-12-08 21:08:53.773010395 +0000\n@@ -102,4 +102,7 @@\n -- `api_complete_sign` mentions no function of the specification.\n -- `api_complete_sign_deterministic` mentions no function of the specification.\n \n+theorem mut_vacuous (n : Nat) (h : n < 0) : n = 1 :=\n+  absurd h (Nat.not_lt_zero n)\n+\n end slhdsa.compat128\n",
+   "diff": "--- /home/hand/work/mutwork-rpq/base/lean/Slhdsa/Compat128.lean\t2026-12-08 17:17:06.000000000 +0000\n+++ /home/hand/work/mutwork-rpq/R07/lean/Slhdsa/Compat128.lean\t2026-12-09 00:25:55.981115186 +0000\n@@ -102,4 +102,7 @@\n -- `api_complete_sign` mentions no function of the specification.\n -- `api_complete_sign_deterministic` mentions no function of the specification.\n \n+theorem mut_vacuous (n : Nat) (h : n < 0) : n = 1 :=\n+  absurd h (Nat.not_lt_zero n)\n+\n end slhdsa.compat128\n",
    "build": {
     "rc": 0,
-    "seconds": 13.9
+    "seconds": 14.5
    },
    "preflight": {
     "rc": 0,
-    "report": "preflight: 197 files, 0 violation(s)"
+    "report": "preflight: 198 files, 0 violation(s)"
    },
    "speclock": {
     "rc": 1,
-    "seconds": 129.7,
-    "report": "DRIFT: theorem slhdsa.compat128.mut_vacuous has hypotheses without a satisfiability witness (missing): needs a witness of: Exists fun n => instLTNat.lt n 0\nDRIFT: theorem slhdsa.compat128.mut_vacuous is new on the spec surface (review it, then update the golden):\n    \u2200 (n : Nat), instLTNat.lt n 0 \u2192 Eq n 1\nspeclock: 368 theorems, 2 drift problem(s), 0 note(s)\nspeclock: 383236 constants, 20341 in project modules\nspeclock: usage scan done; slowest slhdsa.X86.S512.compress_spec 9 ms\nspeclock: 0 unused theorems without a source range\nspeclock: 368 roots selected\nspeclock: ms meaning=26362 proof=96873 vacuity=459 pp=801\nspeclock: 368 roots, 4020 meaning-closure declarations, 0 failures, 1 roots without a satisfiability witness"
+    "seconds": 128.2,
+    "report": "DRIFT: theorem slhdsa.compat128.mut_vacuous has hypotheses without a satisfiability witness (missing): needs a witness of: Exists fun n => instLTNat.lt n 0\nnote: 96 theorem(s) assume success with a reviewed reason (shape_allow)\nDRIFT: theorem slhdsa.compat128.mut_vacuous is new on the spec surface (review it, then update the golden):\n    \u2200 (n : Nat), instLTNat.lt n 0 \u2192 Eq n 1\nspeclock: 368 theorems, 2 drift problem(s), 1 note(s)\nspeclock: 383260 constants, 20341 in project modules\nspeclock: usage scan done; slowest Ct._aux_Ct_Tactic___elabRules_Ct_tacticCt_uncurry_1 8 ms\nspeclock: 0 unused theorems without a source range\nspeclock: 368 roots selected\nspeclock: ms meaning=25410 proof=95483 vacuity=428 pp=1454\nspeclock: 368 roots, 4020 meaning-closure declarations, 0 failures, 1 roots without a satisfiability witness, 96 roots assuming success (0 unreviewed)"
+   },
+   "named": true,
+   "passed": true,
+   "status": "ok"
+  },
+  {
+   "id": "R08",
+   "what": "config: the reviewed shape_allow entry of Ct.Sign.api_sign removed, so its success hypothesis is unreviewed",
+   "config_change": {
+    "shape_allow": {
+     "Ct.Sign.api_sign_deterministic": {
+      "reason": "parameter-generic trace lemma about a run that returned; for each of the six parameter sets the instrumented run returns on every input with room for the message",
+      "discharged_by": [
+       "Totality.sha2_128s.sign_deterministic_run",
+       "Totality.sha2_128f.sign_deterministic_run",
+       "Totality.sha2_192s.sign_deterministic_run",
+       "Totality.sha2_192f.sign_deterministic_run",
+       "Totality.sha2_256s.sign_deterministic_run",
+       "Totality.sha2_256f.sign_deterministic_run"
+      ]
+     },
+     "Ct.Sign.sign_internal": {
+      "reason": "parameter-generic trace lemma about a run that returned; for each of the six parameter sets the instrumented run returns on every input with room for the message",
+      "discharged_by": [
+       "Totality.sha2_128s.slh_sign_internal_run",
+       "Totality.sha2_128f.slh_sign_internal_run",
+       "Totality.sha2_192s.slh_sign_internal_run",
+       "Totality.sha2_192f.slh_sign_internal_run",
+       "Totality.sha2_256s.slh_sign_internal_run",
+       "Totality.sha2_256f.slh_sign_internal_run"
+      ]
+     },
+     "Ct.Sign.slh_sign": {
+      "reason": "parameter-generic trace lemma about a run that returned; for each of the six parameter sets the instrumented run returns on every input with room for the message",
+      "discharged_by": [
+       "Totality.sha2_128s.slh_sign_run",
+       "Totality.sha2_128f.slh_sign_run",
+       "Totality.sha2_192s.slh_sign_run",
+       "Totality.sha2_192f.slh_sign_run",
+       "Totality.sha2_256s.slh_sign_run",
+       "Totality.sha2_256f.slh_sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_128f.sign_deterministic_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_128f.api_public_key_correct",
+       "Totality.sha2_128f.sign_deterministic_run"
+      ]
+     },
+     "Ct.Theorems.sha2_128f.sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_128f.api_public_key_correct",
+       "Totality.sha2_128f.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_128f.sign_two_runs": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_128f.api_public_key_correct",
+       "Totality.sha2_128f.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_128f.slh_sign_internal_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_128f.api_public_key_correct",
+       "Totality.sha2_128f.slh_sign_internal_run"
+      ]
+     },
+     "Ct.Theorems.sha2_128f.slh_sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_128f.api_public_key_correct",
+       "Totality.sha2_128f.slh_sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_128s.sign_deterministic_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_128s.api_public_key_correct",
+       "Totality.sha2_128s.sign_deterministic_run"
+      ]
+     },
+     "Ct.Theorems.sha2_128s.sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_128s.api_public_key_correct",
+       "Totality.sha2_128s.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_128s.sign_two_runs": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_128s.api_public_key_correct",
+       "Totality.sha2_128s.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_128s.slh_sign_internal_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_128s.api_public_key_correct",
+       "Totality.sha2_128s.slh_sign_internal_run"
+      ]
+     },
+     "Ct.Theorems.sha2_128s.slh_sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_128s.api_public_key_correct",
+       "Totality.sha2_128s.slh_sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_192f.sign_deterministic_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_192f.api_public_key_correct",
+       "Totality.sha2_192f.sign_deterministic_run"
+      ]
+     },
+     "Ct.Theorems.sha2_192f.sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_192f.api_public_key_correct",
+       "Totality.sha2_192f.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_192f.sign_two_runs": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_192f.api_public_key_correct",
+       "Totality.sha2_192f.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_192f.slh_sign_internal_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_192f.api_public_key_correct",
+       "Totality.sha2_192f.slh_sign_internal_run"
+      ]
+     },
+     "Ct.Theorems.sha2_192f.slh_sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_192f.api_public_key_correct",
+       "Totality.sha2_192f.slh_sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_192s.sign_deterministic_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_192s.api_public_key_correct",
+       "Totality.sha2_192s.sign_deterministic_run"
+      ]
+     },
+     "Ct.Theorems.sha2_192s.sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_192s.api_public_key_correct",
+       "Totality.sha2_192s.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_192s.sign_two_runs": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_192s.api_public_key_correct",
+       "Totality.sha2_192s.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_192s.slh_sign_internal_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_192s.api_public_key_correct",
+       "Totality.sha2_192s.slh_sign_internal_run"
+      ]
+     },
+     "Ct.Theorems.sha2_192s.slh_sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_192s.api_public_key_correct",
+       "Totality.sha2_192s.slh_sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_256f.sign_deterministic_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_256f.api_public_key_correct",
+       "Totality.sha2_256f.sign_deterministic_run"
+      ]
+     },
+     "Ct.Theorems.sha2_256f.sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_256f.api_public_key_correct",
+       "Totality.sha2_256f.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_256f.sign_two_runs": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_256f.api_public_key_correct",
+       "Totality.sha2_256f.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_256f.slh_sign_internal_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_256f.api_public_key_correct",
+       "Totality.sha2_256f.slh_sign_internal_run"
+      ]
+     },
+     "Ct.Theorems.sha2_256f.slh_sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_256f.api_public_key_correct",
+       "Totality.sha2_256f.slh_sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_256s.sign_deterministic_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_256s.api_public_key_correct",
+       "Totality.sha2_256s.sign_deterministic_run"
+      ]
+     },
+     "Ct.Theorems.sha2_256s.sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_256s.api_public_key_correct",
+       "Totality.sha2_256s.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_256s.sign_two_runs": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_256s.api_public_key_correct",
+       "Totality.sha2_256s.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_256s.slh_sign_internal_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_256s.api_public_key_correct",
+       "Totality.sha2_256s.slh_sign_internal_run"
+      ]
+     },
+     "Ct.Theorems.sha2_256s.slh_sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_256s.api_public_key_correct",
+       "Totality.sha2_256s.slh_sign_run"
+      ]
+     },
+     "slhdsa.compat128.api_keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input",
+      "discharged_by": [
+       "slhdsa.compat128.api_keygen_correct"
+      ]
+     },
+     "slhdsa.compat128.keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input",
+      "discharged_by": [
+       "slhdsa.compat128.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128f.api_complete_sign": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_128f.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128f.api_complete_sign_deterministic": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_128f.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128f.api_keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (api_keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_128f.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128f.complete": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_128f.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128f.complete_internal": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_128f.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128f.keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_128f.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128f.pkcs8_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_128f.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_128f.pkcs8_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_128f.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_128f.spki_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_128f.spki_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_128f.spki_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_128f.spki_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_128s.api_complete_sign": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_128s.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128s.api_complete_sign_deterministic": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_128s.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128s.api_keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (api_keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_128s.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128s.complete": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_128s.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128s.complete_internal": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_128s.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128s.keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_128s.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128s.pkcs8_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_128s.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_128s.pkcs8_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_128s.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_128s.spki_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_128s.spki_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_128s.spki_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_128s.spki_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_192f.api_complete_sign": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_192f.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192f.api_complete_sign_deterministic": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_192f.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192f.api_keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (api_keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_192f.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192f.complete": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_192f.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192f.complete_internal": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_192f.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192f.keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_192f.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192f.pkcs8_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_192f.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_192f.pkcs8_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_192f.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_192f.spki_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_192f.spki_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_192f.spki_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_192f.spki_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_192s.api_complete_sign": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_192s.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192s.api_complete_sign_deterministic": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_192s.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192s.api_keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (api_keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_192s.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192s.complete": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_192s.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192s.complete_internal": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_192s.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192s.keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_192s.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192s.pkcs8_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_192s.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_192s.pkcs8_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_192s.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_192s.spki_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_192s.spki_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_192s.spki_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_192s.spki_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_256f.api_complete_sign": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_256f.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256f.api_complete_sign_deterministic": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_256f.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256f.api_keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (api_keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_256f.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256f.complete": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_256f.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256f.complete_internal": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_256f.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256f.keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_256f.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256f.pkcs8_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_256f.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_256f.pkcs8_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_256f.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_256f.spki_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_256f.spki_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_256f.spki_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_256f.spki_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_256s.api_complete_sign": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_256s.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256s.api_complete_sign_deterministic": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_256s.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256s.api_keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (api_keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_256s.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256s.complete": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_256s.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256s.complete_internal": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_256s.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256s.keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_256s.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256s.pkcs8_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_256s.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_256s.pkcs8_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_256s.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_256s.spki_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_256s.spki_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_256s.spki_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_256s.spki_encode_correct"
+      ]
+     }
+    }
+   },
+   "diff": "",
+   "build": {
+    "rc": 0,
+    "seconds": 3.4
+   },
+   "preflight": {
+    "rc": 0,
+    "report": "preflight: 198 files, 0 violation(s)"
+   },
+   "speclock": {
+    "rc": 1,
+    "seconds": 129.1,
+    "report": "DRIFT: policy failure: theorem Ct.Sign.api_sign assumes success (h = Aeneas.Std.Result.ok) without a shape_allow entry\nDRIFT: theorem Ct.Sign.api_sign assumes success (h = Aeneas.Std.Result.ok); state the failure case or review it in shape_allow\nnote: 95 theorem(s) assume success with a reviewed reason (shape_allow)\nDRIFT: shape_allow: Ct.Sign.api_sign is no longer discharged_by Totality.sha2_128f.sign_run, which the golden records\nDRIFT: shape_allow: Ct.Sign.api_sign is no longer discharged_by Totality.sha2_128s.sign_run, which the golden records\nDRIFT: shape_allow: Ct.Sign.api_sign is no longer discharged_by Totality.sha2_192f.sign_run, which the golden records\nDRIFT: shape_allow: Ct.Sign.api_sign is no longer discharged_by Totality.sha2_192s.sign_run, which the golden records\nDRIFT: shape_allow: Ct.Sign.api_sign is no longer discharged_by Totality.sha2_256f.sign_run, which the golden records\nDRIFT: shape_allow: Ct.Sign.api_sign is no longer discharged_by Totality.sha2_256s.sign_run, which the golden records\nspeclock: 367 theorems, 8 drift problem(s), 1 note(s)\nspeclock: 383259 constants, 20340 in project modules\nspeclock: usage scan done; slowest slhdsa.X86.S512.compress_spec 7 ms\nspeclock: 0 unused theorems without a source range\nspeclock: 367 roots selected\nspeclock: ms meaning=25466 proof=96063 vacuity=400 pp=1429\nspeclock: 367 roots, 4019 meaning-closure declarations, 1 failures, 0 roots without a satisfiability witness, 96 roots assuming success (1 unreviewed)"
+   },
+   "named": true,
+   "passed": true,
+   "status": "ok"
+  },
+  {
+   "id": "R09",
+   "what": "config: Ct.Sign.api_sign discharged by a theorem that does not exist",
+   "config_change": {
+    "shape_allow": {
+     "Ct.Sign.api_sign": {
+      "reason": "parameter-generic trace lemma about a run that returned; for each of the six parameter sets the instrumented run returns on every input with room for the message",
+      "discharged_by": [
+       "Totality.sha2_128s.sign_run_missing",
+       "Totality.sha2_128f.sign_run",
+       "Totality.sha2_192s.sign_run",
+       "Totality.sha2_192f.sign_run",
+       "Totality.sha2_256s.sign_run",
+       "Totality.sha2_256f.sign_run"
+      ]
+     },
+     "Ct.Sign.api_sign_deterministic": {
+      "reason": "parameter-generic trace lemma about a run that returned; for each of the six parameter sets the instrumented run returns on every input with room for the message",
+      "discharged_by": [
+       "Totality.sha2_128s.sign_deterministic_run",
+       "Totality.sha2_128f.sign_deterministic_run",
+       "Totality.sha2_192s.sign_deterministic_run",
+       "Totality.sha2_192f.sign_deterministic_run",
+       "Totality.sha2_256s.sign_deterministic_run",
+       "Totality.sha2_256f.sign_deterministic_run"
+      ]
+     },
+     "Ct.Sign.sign_internal": {
+      "reason": "parameter-generic trace lemma about a run that returned; for each of the six parameter sets the instrumented run returns on every input with room for the message",
+      "discharged_by": [
+       "Totality.sha2_128s.slh_sign_internal_run",
+       "Totality.sha2_128f.slh_sign_internal_run",
+       "Totality.sha2_192s.slh_sign_internal_run",
+       "Totality.sha2_192f.slh_sign_internal_run",
+       "Totality.sha2_256s.slh_sign_internal_run",
+       "Totality.sha2_256f.slh_sign_internal_run"
+      ]
+     },
+     "Ct.Sign.slh_sign": {
+      "reason": "parameter-generic trace lemma about a run that returned; for each of the six parameter sets the instrumented run returns on every input with room for the message",
+      "discharged_by": [
+       "Totality.sha2_128s.slh_sign_run",
+       "Totality.sha2_128f.slh_sign_run",
+       "Totality.sha2_192s.slh_sign_run",
+       "Totality.sha2_192f.slh_sign_run",
+       "Totality.sha2_256s.slh_sign_run",
+       "Totality.sha2_256f.slh_sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_128f.sign_deterministic_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_128f.api_public_key_correct",
+       "Totality.sha2_128f.sign_deterministic_run"
+      ]
+     },
+     "Ct.Theorems.sha2_128f.sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_128f.api_public_key_correct",
+       "Totality.sha2_128f.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_128f.sign_two_runs": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_128f.api_public_key_correct",
+       "Totality.sha2_128f.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_128f.slh_sign_internal_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_128f.api_public_key_correct",
+       "Totality.sha2_128f.slh_sign_internal_run"
+      ]
+     },
+     "Ct.Theorems.sha2_128f.slh_sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_128f.api_public_key_correct",
+       "Totality.sha2_128f.slh_sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_128s.sign_deterministic_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_128s.api_public_key_correct",
+       "Totality.sha2_128s.sign_deterministic_run"
+      ]
+     },
+     "Ct.Theorems.sha2_128s.sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_128s.api_public_key_correct",
+       "Totality.sha2_128s.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_128s.sign_two_runs": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_128s.api_public_key_correct",
+       "Totality.sha2_128s.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_128s.slh_sign_internal_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_128s.api_public_key_correct",
+       "Totality.sha2_128s.slh_sign_internal_run"
+      ]
+     },
+     "Ct.Theorems.sha2_128s.slh_sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_128s.api_public_key_correct",
+       "Totality.sha2_128s.slh_sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_192f.sign_deterministic_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_192f.api_public_key_correct",
+       "Totality.sha2_192f.sign_deterministic_run"
+      ]
+     },
+     "Ct.Theorems.sha2_192f.sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_192f.api_public_key_correct",
+       "Totality.sha2_192f.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_192f.sign_two_runs": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_192f.api_public_key_correct",
+       "Totality.sha2_192f.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_192f.slh_sign_internal_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_192f.api_public_key_correct",
+       "Totality.sha2_192f.slh_sign_internal_run"
+      ]
+     },
+     "Ct.Theorems.sha2_192f.slh_sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_192f.api_public_key_correct",
+       "Totality.sha2_192f.slh_sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_192s.sign_deterministic_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_192s.api_public_key_correct",
+       "Totality.sha2_192s.sign_deterministic_run"
+      ]
+     },
+     "Ct.Theorems.sha2_192s.sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_192s.api_public_key_correct",
+       "Totality.sha2_192s.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_192s.sign_two_runs": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_192s.api_public_key_correct",
+       "Totality.sha2_192s.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_192s.slh_sign_internal_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_192s.api_public_key_correct",
+       "Totality.sha2_192s.slh_sign_internal_run"
+      ]
+     },
+     "Ct.Theorems.sha2_192s.slh_sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_192s.api_public_key_correct",
+       "Totality.sha2_192s.slh_sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_256f.sign_deterministic_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_256f.api_public_key_correct",
+       "Totality.sha2_256f.sign_deterministic_run"
+      ]
+     },
+     "Ct.Theorems.sha2_256f.sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_256f.api_public_key_correct",
+       "Totality.sha2_256f.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_256f.sign_two_runs": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_256f.api_public_key_correct",
+       "Totality.sha2_256f.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_256f.slh_sign_internal_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_256f.api_public_key_correct",
+       "Totality.sha2_256f.slh_sign_internal_run"
+      ]
+     },
+     "Ct.Theorems.sha2_256f.slh_sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_256f.api_public_key_correct",
+       "Totality.sha2_256f.slh_sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_256s.sign_deterministic_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_256s.api_public_key_correct",
+       "Totality.sha2_256s.sign_deterministic_run"
+      ]
+     },
+     "Ct.Theorems.sha2_256s.sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_256s.api_public_key_correct",
+       "Totality.sha2_256s.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_256s.sign_two_runs": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_256s.api_public_key_correct",
+       "Totality.sha2_256s.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_256s.slh_sign_internal_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_256s.api_public_key_correct",
+       "Totality.sha2_256s.slh_sign_internal_run"
+      ]
+     },
+     "Ct.Theorems.sha2_256s.slh_sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_256s.api_public_key_correct",
+       "Totality.sha2_256s.slh_sign_run"
+      ]
+     },
+     "slhdsa.compat128.api_keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input",
+      "discharged_by": [
+       "slhdsa.compat128.api_keygen_correct"
+      ]
+     },
+     "slhdsa.compat128.keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input",
+      "discharged_by": [
+       "slhdsa.compat128.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128f.api_complete_sign": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_128f.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128f.api_complete_sign_deterministic": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_128f.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128f.api_keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (api_keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_128f.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128f.complete": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_128f.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128f.complete_internal": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_128f.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128f.keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_128f.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128f.pkcs8_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_128f.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_128f.pkcs8_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_128f.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_128f.spki_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_128f.spki_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_128f.spki_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_128f.spki_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_128s.api_complete_sign": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_128s.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128s.api_complete_sign_deterministic": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_128s.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128s.api_keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (api_keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_128s.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128s.complete": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_128s.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128s.complete_internal": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_128s.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128s.keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_128s.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128s.pkcs8_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_128s.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_128s.pkcs8_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_128s.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_128s.spki_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_128s.spki_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_128s.spki_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_128s.spki_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_192f.api_complete_sign": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_192f.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192f.api_complete_sign_deterministic": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_192f.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192f.api_keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (api_keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_192f.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192f.complete": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_192f.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192f.complete_internal": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_192f.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192f.keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_192f.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192f.pkcs8_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_192f.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_192f.pkcs8_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_192f.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_192f.spki_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_192f.spki_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_192f.spki_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_192f.spki_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_192s.api_complete_sign": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_192s.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192s.api_complete_sign_deterministic": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_192s.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192s.api_keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (api_keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_192s.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192s.complete": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_192s.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192s.complete_internal": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_192s.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192s.keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_192s.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192s.pkcs8_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_192s.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_192s.pkcs8_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_192s.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_192s.spki_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_192s.spki_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_192s.spki_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_192s.spki_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_256f.api_complete_sign": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_256f.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256f.api_complete_sign_deterministic": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_256f.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256f.api_keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (api_keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_256f.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256f.complete": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_256f.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256f.complete_internal": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_256f.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256f.keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_256f.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256f.pkcs8_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_256f.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_256f.pkcs8_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_256f.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_256f.spki_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_256f.spki_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_256f.spki_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_256f.spki_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_256s.api_complete_sign": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_256s.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256s.api_complete_sign_deterministic": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_256s.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256s.api_keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (api_keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_256s.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256s.complete": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_256s.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256s.complete_internal": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_256s.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256s.keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_256s.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256s.pkcs8_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_256s.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_256s.pkcs8_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_256s.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_256s.spki_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_256s.spki_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_256s.spki_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_256s.spki_encode_correct"
+      ]
+     }
+    }
+   },
+   "diff": "",
+   "build": {
+    "rc": 0,
+    "seconds": 3.7
+   },
+   "preflight": {
+    "rc": 0,
+    "report": "preflight: 198 files, 0 violation(s)"
+   },
+   "speclock": {
+    "rc": 1,
+    "seconds": 126.0,
+    "report": "DRIFT: policy failure: shape_allow: Ct.Sign.api_sign is discharged_by Totality.sha2_128s.sign_run_missing, which does not exist\nnote: 96 theorem(s) assume success with a reviewed reason (shape_allow)\nDRIFT: shape_allow: Ct.Sign.api_sign is no longer discharged_by Totality.sha2_128s.sign_run, which the golden records\nspeclock: 367 theorems, 2 drift problem(s), 1 note(s)\nspeclock: 383259 constants, 20340 in project modules\nspeclock: usage scan done; slowest slhdsa.adrs_compress_spec 9 ms\nspeclock: 0 unused theorems without a source range\nspeclock: 367 roots selected\nspeclock: ms meaning=24951 proof=93916 vacuity=395 pp=1406\nspeclock: 367 roots, 4019 meaning-closure declarations, 1 failures, 0 roots without a satisfiability witness, 96 roots assuming success (0 unreviewed)"
+   },
+   "named": true,
+   "passed": true,
+   "status": "ok"
+  },
+  {
+   "id": "R10",
+   "what": "config: one of the six theorems discharging Ct.Sign.api_sign dropped from its review",
+   "config_change": {
+    "shape_allow": {
+     "Ct.Sign.api_sign": {
+      "reason": "parameter-generic trace lemma about a run that returned; for each of the six parameter sets the instrumented run returns on every input with room for the message",
+      "discharged_by": [
+       "Totality.sha2_128s.sign_run",
+       "Totality.sha2_128f.sign_run",
+       "Totality.sha2_192s.sign_run",
+       "Totality.sha2_192f.sign_run",
+       "Totality.sha2_256s.sign_run"
+      ]
+     },
+     "Ct.Sign.api_sign_deterministic": {
+      "reason": "parameter-generic trace lemma about a run that returned; for each of the six parameter sets the instrumented run returns on every input with room for the message",
+      "discharged_by": [
+       "Totality.sha2_128s.sign_deterministic_run",
+       "Totality.sha2_128f.sign_deterministic_run",
+       "Totality.sha2_192s.sign_deterministic_run",
+       "Totality.sha2_192f.sign_deterministic_run",
+       "Totality.sha2_256s.sign_deterministic_run",
+       "Totality.sha2_256f.sign_deterministic_run"
+      ]
+     },
+     "Ct.Sign.sign_internal": {
+      "reason": "parameter-generic trace lemma about a run that returned; for each of the six parameter sets the instrumented run returns on every input with room for the message",
+      "discharged_by": [
+       "Totality.sha2_128s.slh_sign_internal_run",
+       "Totality.sha2_128f.slh_sign_internal_run",
+       "Totality.sha2_192s.slh_sign_internal_run",
+       "Totality.sha2_192f.slh_sign_internal_run",
+       "Totality.sha2_256s.slh_sign_internal_run",
+       "Totality.sha2_256f.slh_sign_internal_run"
+      ]
+     },
+     "Ct.Sign.slh_sign": {
+      "reason": "parameter-generic trace lemma about a run that returned; for each of the six parameter sets the instrumented run returns on every input with room for the message",
+      "discharged_by": [
+       "Totality.sha2_128s.slh_sign_run",
+       "Totality.sha2_128f.slh_sign_run",
+       "Totality.sha2_192s.slh_sign_run",
+       "Totality.sha2_192f.slh_sign_run",
+       "Totality.sha2_256s.slh_sign_run",
+       "Totality.sha2_256f.slh_sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_128f.sign_deterministic_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_128f.api_public_key_correct",
+       "Totality.sha2_128f.sign_deterministic_run"
+      ]
+     },
+     "Ct.Theorems.sha2_128f.sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_128f.api_public_key_correct",
+       "Totality.sha2_128f.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_128f.sign_two_runs": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_128f.api_public_key_correct",
+       "Totality.sha2_128f.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_128f.slh_sign_internal_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_128f.api_public_key_correct",
+       "Totality.sha2_128f.slh_sign_internal_run"
+      ]
+     },
+     "Ct.Theorems.sha2_128f.slh_sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_128f.api_public_key_correct",
+       "Totality.sha2_128f.slh_sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_128s.sign_deterministic_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_128s.api_public_key_correct",
+       "Totality.sha2_128s.sign_deterministic_run"
+      ]
+     },
+     "Ct.Theorems.sha2_128s.sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_128s.api_public_key_correct",
+       "Totality.sha2_128s.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_128s.sign_two_runs": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_128s.api_public_key_correct",
+       "Totality.sha2_128s.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_128s.slh_sign_internal_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_128s.api_public_key_correct",
+       "Totality.sha2_128s.slh_sign_internal_run"
+      ]
+     },
+     "Ct.Theorems.sha2_128s.slh_sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_128s.api_public_key_correct",
+       "Totality.sha2_128s.slh_sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_192f.sign_deterministic_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_192f.api_public_key_correct",
+       "Totality.sha2_192f.sign_deterministic_run"
+      ]
+     },
+     "Ct.Theorems.sha2_192f.sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_192f.api_public_key_correct",
+       "Totality.sha2_192f.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_192f.sign_two_runs": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_192f.api_public_key_correct",
+       "Totality.sha2_192f.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_192f.slh_sign_internal_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_192f.api_public_key_correct",
+       "Totality.sha2_192f.slh_sign_internal_run"
+      ]
+     },
+     "Ct.Theorems.sha2_192f.slh_sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_192f.api_public_key_correct",
+       "Totality.sha2_192f.slh_sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_192s.sign_deterministic_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_192s.api_public_key_correct",
+       "Totality.sha2_192s.sign_deterministic_run"
+      ]
+     },
+     "Ct.Theorems.sha2_192s.sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_192s.api_public_key_correct",
+       "Totality.sha2_192s.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_192s.sign_two_runs": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_192s.api_public_key_correct",
+       "Totality.sha2_192s.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_192s.slh_sign_internal_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_192s.api_public_key_correct",
+       "Totality.sha2_192s.slh_sign_internal_run"
+      ]
+     },
+     "Ct.Theorems.sha2_192s.slh_sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_192s.api_public_key_correct",
+       "Totality.sha2_192s.slh_sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_256f.sign_deterministic_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_256f.api_public_key_correct",
+       "Totality.sha2_256f.sign_deterministic_run"
+      ]
+     },
+     "Ct.Theorems.sha2_256f.sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_256f.api_public_key_correct",
+       "Totality.sha2_256f.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_256f.sign_two_runs": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_256f.api_public_key_correct",
+       "Totality.sha2_256f.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_256f.slh_sign_internal_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_256f.api_public_key_correct",
+       "Totality.sha2_256f.slh_sign_internal_run"
+      ]
+     },
+     "Ct.Theorems.sha2_256f.slh_sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_256f.api_public_key_correct",
+       "Totality.sha2_256f.slh_sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_256s.sign_deterministic_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_256s.api_public_key_correct",
+       "Totality.sha2_256s.sign_deterministic_run"
+      ]
+     },
+     "Ct.Theorems.sha2_256s.sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_256s.api_public_key_correct",
+       "Totality.sha2_256s.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_256s.sign_two_runs": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_256s.api_public_key_correct",
+       "Totality.sha2_256s.sign_run"
+      ]
+     },
+     "Ct.Theorems.sha2_256s.slh_sign_internal_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_256s.api_public_key_correct",
+       "Totality.sha2_256s.slh_sign_internal_run"
+      ]
+     },
+     "Ct.Theorems.sha2_256s.slh_sign_simulated": {
+      "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+      "discharged_by": [
+       "slhdsa.sha2_256s.api_public_key_correct",
+       "Totality.sha2_256s.slh_sign_run"
+      ]
+     },
+     "slhdsa.compat128.api_keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input",
+      "discharged_by": [
+       "slhdsa.compat128.api_keygen_correct"
+      ]
+     },
+     "slhdsa.compat128.keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input",
+      "discharged_by": [
+       "slhdsa.compat128.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128f.api_complete_sign": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_128f.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128f.api_complete_sign_deterministic": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_128f.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128f.api_keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (api_keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_128f.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128f.complete": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_128f.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128f.complete_internal": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_128f.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128f.keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_128f.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128f.pkcs8_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_128f.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_128f.pkcs8_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_128f.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_128f.spki_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_128f.spki_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_128f.spki_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_128f.spki_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_128s.api_complete_sign": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_128s.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128s.api_complete_sign_deterministic": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_128s.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128s.api_keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (api_keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_128s.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128s.complete": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_128s.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128s.complete_internal": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_128s.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128s.keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_128s.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_128s.pkcs8_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_128s.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_128s.pkcs8_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_128s.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_128s.spki_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_128s.spki_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_128s.spki_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_128s.spki_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_192f.api_complete_sign": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_192f.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192f.api_complete_sign_deterministic": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_192f.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192f.api_keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (api_keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_192f.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192f.complete": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_192f.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192f.complete_internal": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_192f.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192f.keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_192f.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192f.pkcs8_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_192f.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_192f.pkcs8_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_192f.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_192f.spki_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_192f.spki_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_192f.spki_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_192f.spki_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_192s.api_complete_sign": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_192s.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192s.api_complete_sign_deterministic": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_192s.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192s.api_keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (api_keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_192s.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192s.complete": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_192s.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192s.complete_internal": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_192s.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192s.keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_192s.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_192s.pkcs8_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_192s.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_192s.pkcs8_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_192s.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_192s.spki_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_192s.spki_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_192s.spki_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_192s.spki_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_256f.api_complete_sign": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_256f.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256f.api_complete_sign_deterministic": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_256f.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256f.api_keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (api_keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_256f.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256f.complete": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_256f.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256f.complete_internal": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_256f.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256f.keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_256f.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256f.pkcs8_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_256f.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_256f.pkcs8_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_256f.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_256f.spki_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_256f.spki_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_256f.spki_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_256f.spki_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_256s.api_complete_sign": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_256s.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256s.api_complete_sign_deterministic": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_256s.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256s.api_keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (api_keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_256s.api_keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256s.complete": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_256s.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256s.complete_internal": {
+      "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+      "discharged_by": [
+       "slhdsa.sha2_256s.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256s.keygen_keyOk": {
+      "reason": "consequence for keys from key generation; key generation returns on every input (keygen_correct is total)",
+      "discharged_by": [
+       "slhdsa.sha2_256s.keygen_correct"
+      ]
+     },
+     "slhdsa.sha2_256s.pkcs8_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_256s.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_256s.pkcs8_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_256s.pkcs8_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_256s.spki_decode_encode": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_256s.spki_encode_correct"
+      ]
+     },
+     "slhdsa.sha2_256s.spki_encode_injective": {
+      "reason": "property of the encoder's output; the encoder returns on every input",
+      "discharged_by": [
+       "slhdsa.sha2_256s.spki_encode_correct"
+      ]
+     }
+    }
+   },
+   "diff": "",
+   "build": {
+    "rc": 0,
+    "seconds": 3.2
+   },
+   "preflight": {
+    "rc": 0,
+    "report": "preflight: 198 files, 0 violation(s)"
+   },
+   "speclock": {
+    "rc": 1,
+    "seconds": 125.9,
+    "report": "note: 96 theorem(s) assume success with a reviewed reason (shape_allow)\nDRIFT: shape_allow: Ct.Sign.api_sign is no longer discharged_by Totality.sha2_256f.sign_run, which the golden records\nspeclock: 367 theorems, 1 drift problem(s), 1 note(s)\nspeclock: 383259 constants, 20340 in project modules\nspeclock: usage scan done; slowest slhdsa.X86.S512.compress_spec 9 ms\nspeclock: 0 unused theorems without a source range\nspeclock: 367 roots selected\nspeclock: ms meaning=24907 proof=93864 vacuity=389 pp=1387\nspeclock: 367 roots, 4019 meaning-closure declarations, 0 failures, 0 roots without a satisfiability witness, 96 roots assuming success (0 unreviewed)"
    },
    "named": true,
    "passed": true,
@@ -162,19 +2103,19 @@
   {
    "id": "C01",
    "what": "control: proof-only change (same statement and meaning) is a note, not drift",
-   "diff": "--- /home/hand/work/mutwork-rpq/base/lean/Slhdsa/Compat128.lean\t2026-12-08 17:17:06.000000000 +0000\n+++ /home/hand/work/mutwork-rpq/C01/lean/Slhdsa/Compat128.lean\t2026-12-08 21:11:19.061154200 +0000\n@@ -52,7 +52,8 @@\n     (hm : Room m.length 409), sets.sha2_128s.slh_verify m sig ctx pk =\n       ok (Spec128.slhVerify (bytes m.val) (bytes sig.val) (bytes ctx.val)\n         (bytes pk.val)) := by\n-  rw [\u2190 Spec128.slhVerify_eq]; exact slhdsa.sha2_128s.verify_correct\n+  have h := slhdsa.sha2_128s.verify_correct\n+  rw [\u2190 Spec128.slhVerify_eq]; exact h\n #print axioms slhdsa.compat128.verify_correct\n \n /-! ### From `Slhdsa/ApiTheorems.lean` -/\n",
+   "diff": "--- /home/hand/work/mutwork-rpq/base/lean/Slhdsa/Compat128.lean\t2026-12-08 17:17:06.000000000 +0000\n+++ /home/hand/work/mutwork-rpq/C01/lean/Slhdsa/Compat128.lean\t2026-12-09 00:34:56.470346467 +0000\n@@ -52,7 +52,8 @@\n     (hm : Room m.length 409), sets.sha2_128s.slh_verify m sig ctx pk =\n       ok (Spec128.slhVerify (bytes m.val) (bytes sig.val) (bytes ctx.val)\n         (bytes pk.val)) := by\n-  rw [\u2190 Spec128.slhVerify_eq]; exact slhdsa.sha2_128s.verify_correct\n+  have h := slhdsa.sha2_128s.verify_correct\n+  rw [\u2190 Spec128.slhVerify_eq]; exact h\n #print axioms slhdsa.compat128.verify_correct\n \n /-! ### From `Slhdsa/ApiTheorems.lean` -/\n",
    "build": {
     "rc": 0,
-    "seconds": 13.5
+    "seconds": 14.2
    },
    "preflight": {
     "rc": 0,
-    "report": "preflight: 197 files, 0 violation(s)"
+    "report": "preflight: 198 files, 0 violation(s)"
    },
    "speclock": {
     "rc": 0,
-    "seconds": 126.7,
-    "report": "note: proof of slhdsa.compat128.verify_correct changed\nspeclock: 367 theorems, 0 drift problem(s), 1 note(s)\nspeclock: 383235 constants, 20340 in project modules\nspeclock: usage scan done; slowest slhdsa.X86.S512.compress_spec 12 ms\nspeclock: 0 unused theorems without a source range\nspeclock: 367 roots selected\nspeclock: ms meaning=25291 proof=95355 vacuity=434 pp=781\nspeclock: 367 roots, 4019 meaning-closure declarations, 0 failures, 0 roots without a satisfiability witness"
+    "seconds": 125.7,
+    "report": "note: 96 theorem(s) assume success with a reviewed reason (shape_allow)\nnote: proof of slhdsa.compat128.verify_correct changed\nspeclock: 367 theorems, 0 drift problem(s), 2 note(s)\nspeclock: 383259 constants, 20340 in project modules\nspeclock: usage scan done; slowest slhdsa.Avx2.be_four 10 ms\nspeclock: 0 unused theorems without a source range\nspeclock: 367 roots selected\nspeclock: ms meaning=25128 proof=93724 vacuity=413 pp=1415\nspeclock: 367 roots, 4019 meaning-closure declarations, 0 failures, 0 roots without a satisfiability witness, 96 roots assuming success (0 unreviewed)"
    },
    "named": true,
    "passed": true,

@@ -7,57 +7,63 @@
  "checkers": {
   "con-leche": {
    "independent": true,
-   "output_tail": "con-leche: accepted 15958 declarations (--verified)\ncon-leche: 1 inductive blocks modelled in-process: Lean.Syntax (30 generated records, checked by the fold as declarations and not counted as records of the file)\n",
+   "output_tail": "con-leche: accepted 16049 declarations (--verified)\ncon-leche: 1 inductive blocks modelled in-process: Lean.Syntax (30 generated records, checked by the fold as declarations and not counted as records of the file)\n",
    "rc": 0,
-   "seconds": 29.5,
+   "seconds": 38.5,
    "status": "accepted"
+  },
+  "con-pastel": {
+   "detail": "not in toolchain",
+   "independent": true,
+   "status": "unavailable"
   },
   "con-ron": {
    "independent": true,
-   "output_tail": "con-ron: accepted 15958 declarations (--verified)\ncon-ron: 1 inductive blocks modelled in-process: Lean.Syntax (30 generated records, checked by the fold as declarations and not counted as records of the file)\n",
+   "output_tail": "con-ron: accepted 16049 declarations (--verified)\ncon-ron: 1 inductive blocks modelled in-process: Lean.Syntax (30 generated records, checked by the fold as declarations and not counted as records of the file)\n",
    "rc": 0,
-   "seconds": 32.9,
+   "seconds": 40.7,
    "status": "accepted"
   },
   "lean4lean": {
    "independent": true,
-   "output_tail": "checked 15959 declarations\n",
+   "output_tail": "checked 16050 declarations\n",
    "rc": 0,
-   "seconds": 74.2,
+   "seconds": 82.8,
    "status": "accepted"
   },
   "leanchecker": {
    "independent": false,
    "output_tail": "",
    "rc": 0,
-   "seconds": 48.2,
+   "seconds": 53.9,
    "status": "accepted"
   },
   "leanchecker-paranoid": {
    "independent": false,
    "output_tail": "",
    "rc": 0,
-   "seconds": 59.7,
+   "seconds": 63.4,
    "status": "accepted"
   },
   "nanoda": {
    "independent": true,
    "output_tail": "",
    "rc": 0,
-   "seconds": 10.9,
+   "seconds": 13.8,
    "status": "accepted"
   }
  },
+ "discharging_theorems": 24,
  "export": {
-  "bytes": 211738815,
-  "lines": 3994781,
+  "bytes": 212962779,
+  "lines": 4017121,
   "rc": 0,
-  "seconds": 12.5,
-  "sha256": "fb03623137c9425a38e3a18cee35bb71eb3523a4a229c52c129b44cf55d2cfc3",
+  "seconds": 14.5,
+  "sha256": "c1b70669eeb30fef3433c7e335d6fa5d5825b9478959a8b5992b68fc78ea7c67",
   "stderr": ""
  },
  "golden": "../trust/golden/lean-hw.json",
- "golden_sha256": "4b923f917875fb9c9718e170bdc09dc4197d50da8aa7632aa4fee05a0c5a77f4",
+ "golden_sha256": "382d3fac3f867191bf0b80aab89007239aeca533a759628a3d5fb74f45572d75",
  "independent_accepts": 4,
  "nonstandard_axioms": [],
  "ok": true,

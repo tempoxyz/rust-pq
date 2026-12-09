@@ -544,5 +544,634 @@
    "Quot.sound",
    "propext"
   ]
- }
+ },
+ "shape_allow": {
+  "Ct.Sign.api_sign": {
+   "reason": "parameter-generic trace lemma about a run that returned; for each of the six parameter sets the instrumented run returns on every input with room for the message",
+   "discharged_by": [
+    "Totality.sha2_128s.sign_run",
+    "Totality.sha2_128f.sign_run",
+    "Totality.sha2_192s.sign_run",
+    "Totality.sha2_192f.sign_run",
+    "Totality.sha2_256s.sign_run",
+    "Totality.sha2_256f.sign_run"
+   ]
+  },
+  "Ct.Sign.api_sign_deterministic": {
+   "reason": "parameter-generic trace lemma about a run that returned; for each of the six parameter sets the instrumented run returns on every input with room for the message",
+   "discharged_by": [
+    "Totality.sha2_128s.sign_deterministic_run",
+    "Totality.sha2_128f.sign_deterministic_run",
+    "Totality.sha2_192s.sign_deterministic_run",
+    "Totality.sha2_192f.sign_deterministic_run",
+    "Totality.sha2_256s.sign_deterministic_run",
+    "Totality.sha2_256f.sign_deterministic_run"
+   ]
+  },
+  "Ct.Sign.sign_internal": {
+   "reason": "parameter-generic trace lemma about a run that returned; for each of the six parameter sets the instrumented run returns on every input with room for the message",
+   "discharged_by": [
+    "Totality.sha2_128s.slh_sign_internal_run",
+    "Totality.sha2_128f.slh_sign_internal_run",
+    "Totality.sha2_192s.slh_sign_internal_run",
+    "Totality.sha2_192f.slh_sign_internal_run",
+    "Totality.sha2_256s.slh_sign_internal_run",
+    "Totality.sha2_256f.slh_sign_internal_run"
+   ]
+  },
+  "Ct.Sign.slh_sign": {
+   "reason": "parameter-generic trace lemma about a run that returned; for each of the six parameter sets the instrumented run returns on every input with room for the message",
+   "discharged_by": [
+    "Totality.sha2_128s.slh_sign_run",
+    "Totality.sha2_128f.slh_sign_run",
+    "Totality.sha2_192s.slh_sign_run",
+    "Totality.sha2_192f.slh_sign_run",
+    "Totality.sha2_256s.slh_sign_run",
+    "Totality.sha2_256f.slh_sign_run"
+   ]
+  },
+  "Ct.Theorems.sha2_128f.sign_deterministic_simulated": {
+   "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+   "discharged_by": [
+    "slhdsa.sha2_128f.api_public_key_correct",
+    "Totality.sha2_128f.sign_deterministic_run"
+   ]
+  },
+  "Ct.Theorems.sha2_128f.sign_simulated": {
+   "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+   "discharged_by": [
+    "slhdsa.sha2_128f.api_public_key_correct",
+    "Totality.sha2_128f.sign_run"
+   ]
+  },
+  "Ct.Theorems.sha2_128f.sign_two_runs": {
+   "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+   "discharged_by": [
+    "slhdsa.sha2_128f.api_public_key_correct",
+    "Totality.sha2_128f.sign_run"
+   ]
+  },
+  "Ct.Theorems.sha2_128f.slh_sign_internal_simulated": {
+   "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+   "discharged_by": [
+    "slhdsa.sha2_128f.api_public_key_correct",
+    "Totality.sha2_128f.slh_sign_internal_run"
+   ]
+  },
+  "Ct.Theorems.sha2_128f.slh_sign_simulated": {
+   "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+   "discharged_by": [
+    "slhdsa.sha2_128f.api_public_key_correct",
+    "Totality.sha2_128f.slh_sign_run"
+   ]
+  },
+  "Ct.Theorems.sha2_128s.sign_deterministic_simulated": {
+   "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+   "discharged_by": [
+    "slhdsa.sha2_128s.api_public_key_correct",
+    "Totality.sha2_128s.sign_deterministic_run"
+   ]
+  },
+  "Ct.Theorems.sha2_128s.sign_simulated": {
+   "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+   "discharged_by": [
+    "slhdsa.sha2_128s.api_public_key_correct",
+    "Totality.sha2_128s.sign_run"
+   ]
+  },
+  "Ct.Theorems.sha2_128s.sign_two_runs": {
+   "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+   "discharged_by": [
+    "slhdsa.sha2_128s.api_public_key_correct",
+    "Totality.sha2_128s.sign_run"
+   ]
+  },
+  "Ct.Theorems.sha2_128s.slh_sign_internal_simulated": {
+   "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+   "discharged_by": [
+    "slhdsa.sha2_128s.api_public_key_correct",
+    "Totality.sha2_128s.slh_sign_internal_run"
+   ]
+  },
+  "Ct.Theorems.sha2_128s.slh_sign_simulated": {
+   "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+   "discharged_by": [
+    "slhdsa.sha2_128s.api_public_key_correct",
+    "Totality.sha2_128s.slh_sign_run"
+   ]
+  },
+  "Ct.Theorems.sha2_192f.sign_deterministic_simulated": {
+   "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+   "discharged_by": [
+    "slhdsa.sha2_192f.api_public_key_correct",
+    "Totality.sha2_192f.sign_deterministic_run"
+   ]
+  },
+  "Ct.Theorems.sha2_192f.sign_simulated": {
+   "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+   "discharged_by": [
+    "slhdsa.sha2_192f.api_public_key_correct",
+    "Totality.sha2_192f.sign_run"
+   ]
+  },
+  "Ct.Theorems.sha2_192f.sign_two_runs": {
+   "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+   "discharged_by": [
+    "slhdsa.sha2_192f.api_public_key_correct",
+    "Totality.sha2_192f.sign_run"
+   ]
+  },
+  "Ct.Theorems.sha2_192f.slh_sign_internal_simulated": {
+   "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+   "discharged_by": [
+    "slhdsa.sha2_192f.api_public_key_correct",
+    "Totality.sha2_192f.slh_sign_internal_run"
+   ]
+  },
+  "Ct.Theorems.sha2_192f.slh_sign_simulated": {
+   "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+   "discharged_by": [
+    "slhdsa.sha2_192f.api_public_key_correct",
+    "Totality.sha2_192f.slh_sign_run"
+   ]
+  },
+  "Ct.Theorems.sha2_192s.sign_deterministic_simulated": {
+   "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+   "discharged_by": [
+    "slhdsa.sha2_192s.api_public_key_correct",
+    "Totality.sha2_192s.sign_deterministic_run"
+   ]
+  },
+  "Ct.Theorems.sha2_192s.sign_simulated": {
+   "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+   "discharged_by": [
+    "slhdsa.sha2_192s.api_public_key_correct",
+    "Totality.sha2_192s.sign_run"
+   ]
+  },
+  "Ct.Theorems.sha2_192s.sign_two_runs": {
+   "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+   "discharged_by": [
+    "slhdsa.sha2_192s.api_public_key_correct",
+    "Totality.sha2_192s.sign_run"
+   ]
+  },
+  "Ct.Theorems.sha2_192s.slh_sign_internal_simulated": {
+   "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+   "discharged_by": [
+    "slhdsa.sha2_192s.api_public_key_correct",
+    "Totality.sha2_192s.slh_sign_internal_run"
+   ]
+  },
+  "Ct.Theorems.sha2_192s.slh_sign_simulated": {
+   "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+   "discharged_by": [
+    "slhdsa.sha2_192s.api_public_key_correct",
+    "Totality.sha2_192s.slh_sign_run"
+   ]
+  },
+  "Ct.Theorems.sha2_256f.sign_deterministic_simulated": {
+   "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+   "discharged_by": [
+    "slhdsa.sha2_256f.api_public_key_correct",
+    "Totality.sha2_256f.sign_deterministic_run"
+   ]
+  },
+  "Ct.Theorems.sha2_256f.sign_simulated": {
+   "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+   "discharged_by": [
+    "slhdsa.sha2_256f.api_public_key_correct",
+    "Totality.sha2_256f.sign_run"
+   ]
+  },
+  "Ct.Theorems.sha2_256f.sign_two_runs": {
+   "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+   "discharged_by": [
+    "slhdsa.sha2_256f.api_public_key_correct",
+    "Totality.sha2_256f.sign_run"
+   ]
+  },
+  "Ct.Theorems.sha2_256f.slh_sign_internal_simulated": {
+   "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+   "discharged_by": [
+    "slhdsa.sha2_256f.api_public_key_correct",
+    "Totality.sha2_256f.slh_sign_internal_run"
+   ]
+  },
+  "Ct.Theorems.sha2_256f.slh_sign_simulated": {
+   "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+   "discharged_by": [
+    "slhdsa.sha2_256f.api_public_key_correct",
+    "Totality.sha2_256f.slh_sign_run"
+   ]
+  },
+  "Ct.Theorems.sha2_256s.sign_deterministic_simulated": {
+   "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+   "discharged_by": [
+    "slhdsa.sha2_256s.api_public_key_correct",
+    "Totality.sha2_256s.sign_deterministic_run"
+   ]
+  },
+  "Ct.Theorems.sha2_256s.sign_simulated": {
+   "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+   "discharged_by": [
+    "slhdsa.sha2_256s.api_public_key_correct",
+    "Totality.sha2_256s.sign_run"
+   ]
+  },
+  "Ct.Theorems.sha2_256s.sign_two_runs": {
+   "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+   "discharged_by": [
+    "slhdsa.sha2_256s.api_public_key_correct",
+    "Totality.sha2_256s.sign_run"
+   ]
+  },
+  "Ct.Theorems.sha2_256s.slh_sign_internal_simulated": {
+   "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+   "discharged_by": [
+    "slhdsa.sha2_256s.api_public_key_correct",
+    "Totality.sha2_256s.slh_sign_internal_run"
+   ]
+  },
+  "Ct.Theorems.sha2_256s.slh_sign_simulated": {
+   "reason": "trace statement about a run that returned; the public key and the instrumented run return on every input with room for the message",
+   "discharged_by": [
+    "slhdsa.sha2_256s.api_public_key_correct",
+    "Totality.sha2_256s.slh_sign_run"
+   ]
+  },
+  "slhdsa.compat128.api_keygen_keyOk": {
+   "reason": "consequence for keys from key generation; key generation returns on every input",
+   "discharged_by": [
+    "slhdsa.compat128.api_keygen_correct"
+   ]
+  },
+  "slhdsa.compat128.keygen_keyOk": {
+   "reason": "consequence for keys from key generation; key generation returns on every input",
+   "discharged_by": [
+    "slhdsa.compat128.keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_128f.api_complete_sign": {
+   "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+   "discharged_by": [
+    "slhdsa.sha2_128f.api_keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_128f.api_complete_sign_deterministic": {
+   "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+   "discharged_by": [
+    "slhdsa.sha2_128f.api_keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_128f.api_keygen_keyOk": {
+   "reason": "consequence for keys from key generation; key generation returns on every input (api_keygen_correct is total)",
+   "discharged_by": [
+    "slhdsa.sha2_128f.api_keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_128f.complete": {
+   "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+   "discharged_by": [
+    "slhdsa.sha2_128f.keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_128f.complete_internal": {
+   "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+   "discharged_by": [
+    "slhdsa.sha2_128f.keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_128f.keygen_keyOk": {
+   "reason": "consequence for keys from key generation; key generation returns on every input (keygen_correct is total)",
+   "discharged_by": [
+    "slhdsa.sha2_128f.keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_128f.pkcs8_decode_encode": {
+   "reason": "property of the encoder's output; the encoder returns on every input",
+   "discharged_by": [
+    "slhdsa.sha2_128f.pkcs8_encode_correct"
+   ]
+  },
+  "slhdsa.sha2_128f.pkcs8_encode_injective": {
+   "reason": "property of the encoder's output; the encoder returns on every input",
+   "discharged_by": [
+    "slhdsa.sha2_128f.pkcs8_encode_correct"
+   ]
+  },
+  "slhdsa.sha2_128f.spki_decode_encode": {
+   "reason": "property of the encoder's output; the encoder returns on every input",
+   "discharged_by": [
+    "slhdsa.sha2_128f.spki_encode_correct"
+   ]
+  },
+  "slhdsa.sha2_128f.spki_encode_injective": {
+   "reason": "property of the encoder's output; the encoder returns on every input",
+   "discharged_by": [
+    "slhdsa.sha2_128f.spki_encode_correct"
+   ]
+  },
+  "slhdsa.sha2_128s.api_complete_sign": {
+   "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+   "discharged_by": [
+    "slhdsa.sha2_128s.api_keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_128s.api_complete_sign_deterministic": {
+   "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+   "discharged_by": [
+    "slhdsa.sha2_128s.api_keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_128s.api_keygen_keyOk": {
+   "reason": "consequence for keys from key generation; key generation returns on every input (api_keygen_correct is total)",
+   "discharged_by": [
+    "slhdsa.sha2_128s.api_keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_128s.complete": {
+   "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+   "discharged_by": [
+    "slhdsa.sha2_128s.keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_128s.complete_internal": {
+   "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+   "discharged_by": [
+    "slhdsa.sha2_128s.keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_128s.keygen_keyOk": {
+   "reason": "consequence for keys from key generation; key generation returns on every input (keygen_correct is total)",
+   "discharged_by": [
+    "slhdsa.sha2_128s.keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_128s.pkcs8_decode_encode": {
+   "reason": "property of the encoder's output; the encoder returns on every input",
+   "discharged_by": [
+    "slhdsa.sha2_128s.pkcs8_encode_correct"
+   ]
+  },
+  "slhdsa.sha2_128s.pkcs8_encode_injective": {
+   "reason": "property of the encoder's output; the encoder returns on every input",
+   "discharged_by": [
+    "slhdsa.sha2_128s.pkcs8_encode_correct"
+   ]
+  },
+  "slhdsa.sha2_128s.spki_decode_encode": {
+   "reason": "property of the encoder's output; the encoder returns on every input",
+   "discharged_by": [
+    "slhdsa.sha2_128s.spki_encode_correct"
+   ]
+  },
+  "slhdsa.sha2_128s.spki_encode_injective": {
+   "reason": "property of the encoder's output; the encoder returns on every input",
+   "discharged_by": [
+    "slhdsa.sha2_128s.spki_encode_correct"
+   ]
+  },
+  "slhdsa.sha2_192f.api_complete_sign": {
+   "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+   "discharged_by": [
+    "slhdsa.sha2_192f.api_keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_192f.api_complete_sign_deterministic": {
+   "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+   "discharged_by": [
+    "slhdsa.sha2_192f.api_keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_192f.api_keygen_keyOk": {
+   "reason": "consequence for keys from key generation; key generation returns on every input (api_keygen_correct is total)",
+   "discharged_by": [
+    "slhdsa.sha2_192f.api_keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_192f.complete": {
+   "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+   "discharged_by": [
+    "slhdsa.sha2_192f.keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_192f.complete_internal": {
+   "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+   "discharged_by": [
+    "slhdsa.sha2_192f.keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_192f.keygen_keyOk": {
+   "reason": "consequence for keys from key generation; key generation returns on every input (keygen_correct is total)",
+   "discharged_by": [
+    "slhdsa.sha2_192f.keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_192f.pkcs8_decode_encode": {
+   "reason": "property of the encoder's output; the encoder returns on every input",
+   "discharged_by": [
+    "slhdsa.sha2_192f.pkcs8_encode_correct"
+   ]
+  },
+  "slhdsa.sha2_192f.pkcs8_encode_injective": {
+   "reason": "property of the encoder's output; the encoder returns on every input",
+   "discharged_by": [
+    "slhdsa.sha2_192f.pkcs8_encode_correct"
+   ]
+  },
+  "slhdsa.sha2_192f.spki_decode_encode": {
+   "reason": "property of the encoder's output; the encoder returns on every input",
+   "discharged_by": [
+    "slhdsa.sha2_192f.spki_encode_correct"
+   ]
+  },
+  "slhdsa.sha2_192f.spki_encode_injective": {
+   "reason": "property of the encoder's output; the encoder returns on every input",
+   "discharged_by": [
+    "slhdsa.sha2_192f.spki_encode_correct"
+   ]
+  },
+  "slhdsa.sha2_192s.api_complete_sign": {
+   "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+   "discharged_by": [
+    "slhdsa.sha2_192s.api_keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_192s.api_complete_sign_deterministic": {
+   "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+   "discharged_by": [
+    "slhdsa.sha2_192s.api_keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_192s.api_keygen_keyOk": {
+   "reason": "consequence for keys from key generation; key generation returns on every input (api_keygen_correct is total)",
+   "discharged_by": [
+    "slhdsa.sha2_192s.api_keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_192s.complete": {
+   "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+   "discharged_by": [
+    "slhdsa.sha2_192s.keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_192s.complete_internal": {
+   "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+   "discharged_by": [
+    "slhdsa.sha2_192s.keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_192s.keygen_keyOk": {
+   "reason": "consequence for keys from key generation; key generation returns on every input (keygen_correct is total)",
+   "discharged_by": [
+    "slhdsa.sha2_192s.keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_192s.pkcs8_decode_encode": {
+   "reason": "property of the encoder's output; the encoder returns on every input",
+   "discharged_by": [
+    "slhdsa.sha2_192s.pkcs8_encode_correct"
+   ]
+  },
+  "slhdsa.sha2_192s.pkcs8_encode_injective": {
+   "reason": "property of the encoder's output; the encoder returns on every input",
+   "discharged_by": [
+    "slhdsa.sha2_192s.pkcs8_encode_correct"
+   ]
+  },
+  "slhdsa.sha2_192s.spki_decode_encode": {
+   "reason": "property of the encoder's output; the encoder returns on every input",
+   "discharged_by": [
+    "slhdsa.sha2_192s.spki_encode_correct"
+   ]
+  },
+  "slhdsa.sha2_192s.spki_encode_injective": {
+   "reason": "property of the encoder's output; the encoder returns on every input",
+   "discharged_by": [
+    "slhdsa.sha2_192s.spki_encode_correct"
+   ]
+  },
+  "slhdsa.sha2_256f.api_complete_sign": {
+   "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+   "discharged_by": [
+    "slhdsa.sha2_256f.api_keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_256f.api_complete_sign_deterministic": {
+   "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+   "discharged_by": [
+    "slhdsa.sha2_256f.api_keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_256f.api_keygen_keyOk": {
+   "reason": "consequence for keys from key generation; key generation returns on every input (api_keygen_correct is total)",
+   "discharged_by": [
+    "slhdsa.sha2_256f.api_keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_256f.complete": {
+   "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+   "discharged_by": [
+    "slhdsa.sha2_256f.keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_256f.complete_internal": {
+   "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+   "discharged_by": [
+    "slhdsa.sha2_256f.keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_256f.keygen_keyOk": {
+   "reason": "consequence for keys from key generation; key generation returns on every input (keygen_correct is total)",
+   "discharged_by": [
+    "slhdsa.sha2_256f.keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_256f.pkcs8_decode_encode": {
+   "reason": "property of the encoder's output; the encoder returns on every input",
+   "discharged_by": [
+    "slhdsa.sha2_256f.pkcs8_encode_correct"
+   ]
+  },
+  "slhdsa.sha2_256f.pkcs8_encode_injective": {
+   "reason": "property of the encoder's output; the encoder returns on every input",
+   "discharged_by": [
+    "slhdsa.sha2_256f.pkcs8_encode_correct"
+   ]
+  },
+  "slhdsa.sha2_256f.spki_decode_encode": {
+   "reason": "property of the encoder's output; the encoder returns on every input",
+   "discharged_by": [
+    "slhdsa.sha2_256f.spki_encode_correct"
+   ]
+  },
+  "slhdsa.sha2_256f.spki_encode_injective": {
+   "reason": "property of the encoder's output; the encoder returns on every input",
+   "discharged_by": [
+    "slhdsa.sha2_256f.spki_encode_correct"
+   ]
+  },
+  "slhdsa.sha2_256s.api_complete_sign": {
+   "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+   "discharged_by": [
+    "slhdsa.sha2_256s.api_keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_256s.api_complete_sign_deterministic": {
+   "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+   "discharged_by": [
+    "slhdsa.sha2_256s.api_keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_256s.api_keygen_keyOk": {
+   "reason": "consequence for keys from key generation; key generation returns on every input (api_keygen_correct is total)",
+   "discharged_by": [
+    "slhdsa.sha2_256s.api_keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_256s.complete": {
+   "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+   "discharged_by": [
+    "slhdsa.sha2_256s.keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_256s.complete_internal": {
+   "reason": "sign-then-verify for keys from key generation; key generation returns on every input, and the conclusion itself proves signing and verification return",
+   "discharged_by": [
+    "slhdsa.sha2_256s.keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_256s.keygen_keyOk": {
+   "reason": "consequence for keys from key generation; key generation returns on every input (keygen_correct is total)",
+   "discharged_by": [
+    "slhdsa.sha2_256s.keygen_correct"
+   ]
+  },
+  "slhdsa.sha2_256s.pkcs8_decode_encode": {
+   "reason": "property of the encoder's output; the encoder returns on every input",
+   "discharged_by": [
+    "slhdsa.sha2_256s.pkcs8_encode_correct"
+   ]
+  },
+  "slhdsa.sha2_256s.pkcs8_encode_injective": {
+   "reason": "property of the encoder's output; the encoder returns on every input",
+   "discharged_by": [
+    "slhdsa.sha2_256s.pkcs8_encode_correct"
+   ]
+  },
+  "slhdsa.sha2_256s.spki_decode_encode": {
+   "reason": "property of the encoder's output; the encoder returns on every input",
+   "discharged_by": [
+    "slhdsa.sha2_256s.spki_encode_correct"
+   ]
+  },
+  "slhdsa.sha2_256s.spki_encode_injective": {
+   "reason": "property of the encoder's output; the encoder returns on every input",
+   "discharged_by": [
+    "slhdsa.sha2_256s.spki_encode_correct"
+   ]
+  }
+ },
+ "shape_enforce": true
 }

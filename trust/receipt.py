@@ -107,7 +107,7 @@ def toolchain(bin_dir):
     _, githash = sh([lean, "--githash"])
     bins = {}
     for name in ["lean", "lake", "leanexport", "leanchecker", "leanchecker-paranoid", "nanoda_bin",
-                 "con-leche", "con-ron", "lean4lean"]:
+                 "con-leche", "con-ron", "lean4lean", "con-pastel"]:
         p = os.path.join(bin_dir, name)
         bins[name] = sha256_file(p) if os.path.isfile(p) else None
     libdir = os.path.join(os.path.dirname(bin_dir.rstrip("/")), "lib", "lean")

@@ -45,10 +45,21 @@ elaborates or reads build output refuses to run without it.
    files and re-checked by six kernels (Lean's C++ checker, in two modes, nanoda, con-leche,
    con-ron, lean4lean), each sandboxed; none rejected, and the export holds no axiom besides the
    three above.
-6. **Receipt.** `out/receipt.json` binds all of the above to the commit, the working-tree delta, every
+6. **Theorem shape.** Every root is classified by `Trust/Shape.lean`: a theorem either states its
+   result for every input, or takes as a hypothesis that the run it is about returned (`= .ok _`,
+   `∃ v, … = some v` and the other forms in `success_patterns`). Such a conditional root fails the
+   run unless `shape_allow` lists it with a reason and the theorems that remove the condition
+   (`discharged_by`); speclock checks each named theorem exists and is itself unconditional, the
+   golden records its statement hash (dropping or restating one is drift), and replay checks it with
+   the roots. lean/ and lean-hw/ each have 96 conditional roots, the parameter-generic `Ct.*` trace
+   lemmas; for each of the six parameter sets `witnesses/SpecWitness/Totality.lean` (written by
+   `witnesses/gen_totality.py`) proves the instrumented run returns on every input with room for
+   the message, so together they give the result for every such input.
+7. **Receipt.** `out/receipt.json` binds all of the above to the commit, the working-tree delta, every
    source hash, the golden file and the toolchain binaries; `receipt.py verify` re-checks it.
 
-It does not say the golden statements are the intended ones (that is what reviewing the golden
+It does not say that the `discharged_by` theorems cover every input of the conditional root (that is a
+review question, recorded in each `reason`), that the golden statements are the intended ones (that is what reviewing the golden
 diff is for), that the Lean model of the Rust code is faithful, or that the translation from Rust
 is correct.
 
@@ -58,9 +69,9 @@ All counts come from the JSON files in `evidence/` (rerun with the commands abov
 
 | Check | lean/ | lean-hw/ |
 | :--- | :--- | :--- |
-| preflight | 197 files, 0 violations, 23 reviewed exceptions | 156 files, 0 violations, 21 reviewed exceptions |
-| speclock | 367 roots (225 with hypotheses, each with a witness), 4,019 meaning declarations, 0 drift | 382 roots (238 with hypotheses, each with a witness, 9 of them over `Arm.haveSha2`/`Arm.haveSha512`), 4,313 meaning declarations, 0 drift |
-| replay | 6/6 accept, export 2,940,508 lines (155 MB), axioms `Classical.choice`, `Quot.sound`, `propext` | 6/6 accept, export 3,994,781 lines (212 MB), same axioms |
+| preflight | 198 files, 0 violations, 23 reviewed exceptions | 157 files, 0 violations, 21 reviewed exceptions |
+| speclock | 367 roots (225 with hypotheses, each with a witness; 96 assume the run returned, all reviewed and discharged by 24 theorems), 4,019 meaning declarations, 0 drift | 382 roots (238 with hypotheses, each with a witness, 9 of them over `Arm.haveSha2`/`Arm.haveSha512`; 96 assume the run returned, all reviewed and discharged by 24 theorems), 4,313 meaning declarations, 0 drift |
+| replay | 6/6 accept (roots and the 24 discharging theorems), export 2,962,861 lines (157 MB), axioms `Classical.choice`, `Quot.sound`, `propext` | 6/6 accept, export 4,017,121 lines (213 MB), same axioms |
 | receipt | `evidence/lean.receipt.json`, `receipt.py verify` accepts | `evidence/lean-hw.receipt.json`, `receipt.py verify` accepts |
 
 Mutation cases (each edits a copy of the tree and expects the pipeline to reject it; controls must pass):
@@ -74,6 +85,9 @@ Mutation cases (each edits a copy of the tree and expects the pipeline to reject
 | R05 | a custom axiom proves a root (preflight skipped) | speclock: axiom outside the allowed set |
 | R06 | a root theorem and its witness removed | speclock: root missing |
 | R07 | a theorem with hypothesis `n < 0` added to a claim module | speclock: new root without a witness |
+| R08 | `shape_allow` entry for `Ct.Sign.api_sign` removed | speclock: the theorem assumes success, no reviewed reason |
+| R09 | `Ct.Sign.api_sign` discharged by a theorem that does not exist | speclock: `discharged_by` names a missing theorem |
+| R10 | one of the six theorems discharging `Ct.Sign.api_sign` dropped from its entry | speclock: no longer discharged by a theorem the golden records |
 | C01 | control: proof-only change | passes, reported as a note |
 | H01 | `sha256_hw_active_eq` picks up `Classical.choice` | speclock: axiom bound |
 | H02 | `opaque_premises` names a definition (`sha256.hw_active`) | speclock: not an opaque constant |
@@ -83,16 +97,17 @@ Mutation cases (each edits a copy of the tree and expects the pipeline to reject
 | H05 | `Arm.haveSha2` dropped from `opaque_premises` | speclock: witnesses over it stop counting |
 | C02 | control: proof-only change of `sha512_hw_active_eq` | passes, reported as a note |
 
-Result: lean/ 8/8 (`evidence/lean.mutations-semantic.json`), lean-hw/ 7/7
-(`evidence/lean-hw.mutations-semantic.json`). The preflight, replay, receipt and sandbox mutation
+Result: lean/ 11/11 (`evidence/lean.mutations-semantic.json`), lean-hw/ 7/7
+(`evidence/lean-hw.mutations-semantic.json`, last run before the theorem-shape check was added). The preflight, replay, receipt and sandbox mutation
 suites run against the shared tooling in tempoxyz/minirust-lean (`trust/TRUST.md` there).
 
 ## Not covered
 
-- Of the 1,763 Lean files a build of every `lean-hw/` module reaches, 156 are reached from the
+- Of the 1,763 Lean files a build of every `lean-hw/` module reaches, 156 were reached from the
   headline theorems and their witnesses; those are the ones preflight checks. A scan of all of them
   (`evidence/lean-hw.preflight-alltree.json`) reports 259 constructs in 147 files outside that
   set (`run_cmd`, `partial`, `opaque`, `bv_decide` and others); none of those files is part of
-  what a passing run states.
+  what a passing run states. (That scan predates `witnesses/SpecWitness/Totality.lean`; the
+  checked set is now 157 files.)
 - A witness shows the hypotheses can hold together, not that they are as weak as intended; a
   narrowed hypothesis shows in the golden diff and is a review question.

@@ -4,7 +4,7 @@
   "Quot.sound",
   "propext"
  ],
- "created_utc": "2026-12-08T22:39:15Z",
+ "created_utc": "2026-12-09T00:23:55Z",
  "host": {
   "machine": "x86_64",
   "release": "6.18.56",
@@ -43,10 +43,11 @@
    "../lean/Spec/ShakeWords.lean": "5a3304a591284acafbfdb95217054a7bffb33b1551e4d603e8d4edf33a8b30d8",
    "../lean/Spec/SlhDsa.lean": "1a7d5083c64c828289c256270a97b849c910ad1671622b3379a730488f555fcc",
    "../trust/Trust/SatGoal.lean": "daa0542a08bdfeae4c5241046c70714698a44fb39f3746978d6f03eb13cde57d",
-   "../trust/witnesses/SpecWitness.lean": "38e81a16483403c0401c6405e189628b798d44c80036d44f0d7ea2ea613f8c1f",
+   "../trust/witnesses/SpecWitness.lean": "f5520489030e74025c8a7b58c2b1bf68c32eb231316aa62ffec38ac8ad292b3c",
    "../trust/witnesses/SpecWitness/Lib.lean": "eb574f4f6e94d7c35cfb6bf0159a6fbc05a581087d5855105f3a66de4e58b0af",
    "../trust/witnesses/SpecWitness/Sets.lean": "baa1f39e72753f9377a948e1ed2a8bed724a529676aa284e6f708ff55edf2b9d",
    "../trust/witnesses/SpecWitness/Singles.lean": "39edb837cec4e5c14829cc4746de46efc48917eab0db586fadacb3e1b0b4441a",
+   "../trust/witnesses/SpecWitness/Totality.lean": "a994c00e76e919c372b73997cf681cf8924ec8dd9b1e9515d8b43d3a1e26012a",
    "../trust/witnesses/SpecWitnessHw.lean": "e02d4451b5d7bec3a56898076b1c27c26cadeb8fae87ca90f93d81c84ee406e0",
    "Arm.lean": "bf580749ba19893d30da306aa91e32f71c536911ea4be98ea594e2912984632c",
    "Ct.lean": "3c46155767b4e8923334490254e2e9c5c04929da1516de3972a8c3546d80cfdb",
@@ -174,21 +175,21 @@
    "Slhdsa/Types.lean": "5816eb1e40702041e6d5dd55a04612618db99f00ace63df4514e3f07889bec99",
    "Slhdsa/TypesExternal.lean": "be5feae84fe837d5a52dc98b68e560998e0821b1e46c73b795b6c974a7656033"
   },
-  "lean_sources_sha256": "4f40a5deb68c850d9aafd4a42e1eb1edcb0986b419d6785910ebcd672e1223e5"
+  "lean_sources_sha256": "38d958d8b75bab3eb054c078c318403fdf13b9d809ab12a4eaf923c5aac51b66"
  },
  "ok": true,
  "project": "lean-hw",
- "receipt_sha256": "eca8d2b411240d7bfb1415e4e665a2f72c3c2983d89e6f31dfc3c824c900af5b",
+ "receipt_sha256": "ee10b713ca94af3d01d1a7c4cd1c2219773b064aff8c162b75ad83a77af1f10d",
  "repository": {
   "branch": "trust/spec-surface",
-  "commit": "5219dfb894caf1c2366661e863c313ea5caaaed9",
-  "dirty": false,
-  "tracked_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "commit": "8f07a9ae997d6cad579a52b14970f0c307d4814d",
+  "dirty": true,
+  "tracked_diff_sha256": "fda3e1df78939c6727c019df43dec331dc5bf82fb62850dc3cfe17ac19e62d48",
   "untracked_dirs": [
    "trust"
   ],
-  "untracked_files_hashed": 0,
-  "worktree_delta_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  "untracked_files_hashed": 4,
+  "worktree_delta_sha256": "4211716886cf3ac057afaad94f396ef8dde8f2d62b8953e2d99396fd40a113ff"
  },
  "results": {
   "preflight": {
@@ -215,7 +216,7 @@
     "Slhdsa/Proofs/Hw/ChainLane.lean",
     "Slhdsa/Proofs/Hw/ChainModel.lean"
    ],
-   "files": 156,
+   "files": 157,
    "ok": true,
    "policy_matches_report": true,
    "policy_sha256": "1091ef6764f98a56feded373776a8dfa40489276f54b961158f53fc7528adcca",
@@ -225,43 +226,49 @@
    "checkers": {
     "con-leche": {
      "independent": true,
-     "seconds": 29.5,
+     "seconds": 38.5,
      "status": "accepted"
+    },
+    "con-pastel": {
+     "independent": true,
+     "seconds": null,
+     "status": "unavailable"
     },
     "con-ron": {
      "independent": true,
-     "seconds": 32.9,
+     "seconds": 40.7,
      "status": "accepted"
     },
     "lean4lean": {
      "independent": true,
-     "seconds": 74.2,
+     "seconds": 82.8,
      "status": "accepted"
     },
     "leanchecker": {
      "independent": false,
-     "seconds": 48.2,
+     "seconds": 53.9,
      "status": "accepted"
     },
     "leanchecker-paranoid": {
      "independent": false,
-     "seconds": 59.7,
+     "seconds": 63.4,
      "status": "accepted"
     },
     "nanoda": {
      "independent": true,
-     "seconds": 10.9,
+     "seconds": 13.8,
      "status": "accepted"
     }
    },
-   "export_sha256": "fb03623137c9425a38e3a18cee35bb71eb3523a4a229c52c129b44cf55d2cfc3",
+   "export_sha256": "c1b70669eeb30fef3433c7e335d6fa5d5825b9478959a8b5992b68fc78ea7c67",
    "independent_accepts": 4,
    "ok": true
   },
   "speclock": {
-   "golden_sha256": "4b923f917875fb9c9718e170bdc09dc4197d50da8aa7632aa4fee05a0c5a77f4",
+   "golden_sha256": "382d3fac3f867191bf0b80aab89007239aeca533a759628a3d5fb74f45572d75",
    "messages": [
-    "speclock: 382 theorems, 0 drift problem(s), 0 note(s)"
+    "note: 96 theorem(s) assume success with a reviewed reason (shape_allow)",
+    "speclock: 382 theorems, 0 drift problem(s), 1 note(s)"
    ],
    "problems": 0,
    "rc": 0
@@ -277,7 +284,7 @@
  "schema": "receipt/1",
  "spec_surface": {
   "golden_lean_githash": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
-  "golden_sha256": "4b923f917875fb9c9718e170bdc09dc4197d50da8aa7632aa4fee05a0c5a77f4",
+  "golden_sha256": "382d3fac3f867191bf0b80aab89007239aeca533a759628a3d5fb74f45572d75",
   "meaning_decls": 4313,
   "root_count": 382,
   "surface_sha256": "1f672f62bbf8be13dc982d4a6dd66177ea4c27e0469591427cbdd6a1dfc92b2a"
@@ -285,6 +292,7 @@
  "toolchain": {
   "binaries_sha256": {
    "con-leche": "a6380d68b4fb364189821dd4692569c11536de0a1e3aaefea06028c0d67bb193",
+   "con-pastel": null,
    "con-ron": "4e5616d94374cae37324dad2594f6230c2bb2297240249fc78ff508f3bc5acef",
    "lake": "42678ccbc2605e2f892540dc7236e009fdd1224e823d104dfd72725d2f1a52d2",
    "lean": "db7f559d05795e7af52e42bc966c90240a39dcb9712161c54c97afa546e20c00",
@@ -308,17 +316,17 @@
   "lean_version": "Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)"
  },
  "trust_scripts_sha256": {
-  ".lake/build/bin/speclock": "5e1ceb6bd5bece4c5cf00761c48bc36b76f692829ef70653667b7ea8580878ed",
+  ".lake/build/bin/speclock": "ddaa70b9ced229c35c7f0c4af21e8159dd382c8fb3b1dbb7cda0bf4b9e08b951",
   "Trust/Hash.lean": "9abba851acea9e3d0d1e5f77b73f3120927025d4eb6d1a23164c60aae8046880",
-  "Trust/Main.lean": "907361ef4fa0dfadf0145c1c65d427ecee3d8b3bc348c131c8a2331f521917c0",
+  "Trust/Main.lean": "116b7a8f2a215493f65b941484b3a781451310673a37ef4d96eb124cbcafd646",
   "Trust/SatGoal.lean": "daa0542a08bdfeae4c5241046c70714698a44fb39f3746978d6f03eb13cde57d",
   "Trust/Sha256.lean": "12053e887be04d75a1759e9256c5cbc585291bcf8fbfdd293f152241666b2069",
   "ci.sh": "ce1d7b55e89d7ad850cd4cdd60572bad897ab95468a4f1fae6d68aa872303c98",
   "preflight.py": "daa2ccf84998710f8663ac50a4a0eb0a7dfc640a8437a447e04451706fa326f4",
-  "receipt.py": "50d13735d09e48f23e6a1a10159a7725827d39b15d1d93391a6b1fb8dcee015f",
-  "replay.py": "032f519dbbf517dbd2292df021d7f35f67d31860c0d5d9938b60d4a92a81dbc7",
+  "receipt.py": "73494faac7a2ca17fc1c01bf7e6209ec74cd4709dd6df3253d02913007906647",
+  "replay.py": "4aab94240c35bdada70f155bdc02d7ad97bb085678db2319050aa9c474b40fcb",
   "sandbox.sh": "76d75fed8a23e937771c15e2984de2b412ebc4f340517f1458cfa42cada37b5e",
-  "speclock.py": "b326c55d5204dbcffcab11d414840d7ec289713bb204e7aa03e20396b8aba08d"
+  "speclock.py": "fc73def0d320ccd79954382c80f988f64a8e4d86810ebce047166048a71041e3"
  },
  "trusted": [
   "At least one replay checker that accepted is correct (the run needs no rejection and two or more independent acceptances), and leanexport writes the environment the build produced.",

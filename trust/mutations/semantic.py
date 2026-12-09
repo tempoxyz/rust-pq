@@ -84,6 +84,31 @@ VI_WIT = """theorem Witness.slhdsa.compat128.verify_internal_correct :
 """
 V_PROOF = "  rw [← Spec128.slhVerify_eq]; exact slhdsa.sha2_128s.verify_correct\n"
 
+def drop_allow(root):
+    def f(cfg):
+        cfg = json.loads(json.dumps(cfg))
+        del cfg["shape_allow"][root]
+        return cfg
+    return f
+
+
+def drop_discharge(root, name):
+    def f(cfg):
+        cfg = json.loads(json.dumps(cfg))
+        cfg["shape_allow"][root]["discharged_by"].remove(name)
+        return cfg
+    return f
+
+
+def rename_discharge(root, old, new):
+    def f(cfg):
+        cfg = json.loads(json.dumps(cfg))
+        d = cfg["shape_allow"][root]["discharged_by"]
+        d[d.index(old)] = new
+        return cfg
+    return f
+
+
 CASES = [
     {"id": "R01", "what": "dropped conjunct: compat128.api_keygen_keyOk loses its public_key conjunct",
      "edits": [(C128, rep(KEYOK_OLD, KEYOK_NEW))],
@@ -112,6 +137,15 @@ CASES = [
      "edits": [(C128, rep("end slhdsa.compat128", "theorem mut_vacuous (n : Nat) (h : n < 0) : n = 1 :=\n  absurd h (Nat.not_lt_zero n)\n\nend slhdsa.compat128"))],
      "expect": ["theorem slhdsa.compat128.mut_vacuous is new",
                 "theorem slhdsa.compat128.mut_vacuous has hypotheses without a satisfiability witness"]},
+    {"id": "R08", "what": "config: the reviewed shape_allow entry of Ct.Sign.api_sign removed, so its success hypothesis is unreviewed",
+     "edits": [], "config": drop_allow("Ct.Sign.api_sign"),
+     "expect": ["theorem Ct.Sign.api_sign assumes success"]},
+    {"id": "R09", "what": "config: Ct.Sign.api_sign discharged by a theorem that does not exist",
+     "edits": [], "config": rename_discharge("Ct.Sign.api_sign", "Totality.sha2_128s.sign_run", "Totality.sha2_128s.sign_run_missing"),
+     "expect": ["shape_allow: Ct.Sign.api_sign is discharged_by Totality.sha2_128s.sign_run_missing, which does not exist"]},
+    {"id": "R10", "what": "config: one of the six theorems discharging Ct.Sign.api_sign dropped from its review",
+     "edits": [], "config": drop_discharge("Ct.Sign.api_sign", "Totality.sha2_256f.sign_run"),
+     "expect": ["shape_allow: Ct.Sign.api_sign is no longer discharged_by Totality.sha2_256f.sign_run, which the golden records"]},
     {"id": "C01", "what": "control: proof-only change (same statement and meaning) is a note, not drift",
      "edits": [(C128, rep(V_PROOF, "  have h := slhdsa.sha2_128s.verify_correct\n  rw [← Spec128.slhVerify_eq]; exact h\n"))],
      "expect_accept": True,

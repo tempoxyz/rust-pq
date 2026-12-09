@@ -21,6 +21,7 @@ CONFIG.json:
 import Lean
 import Trust.Hash
 import Trust.SatGoal
+import Trust.Shape
 
 open Lean Meta
 
@@ -44,6 +45,18 @@ structure Config where
   rootModules : Array Name := #[]
   /-- Opaque constants a witness may generalize over (`opaque_premises`). -/
   opaquePremises : Array Name := #[]
+  /-- Success constructors a top-level theorem may not assume (`success_patterns`, added to the defaults). -/
+  successPats : Array SuccessPat := defaultSuccessPats
+  /-- Failure constructors a top-level theorem may not rule out by hypothesis (`failure_ctors`, added to the defaults). -/
+  failureCtors : Array Name := defaultFailureCtors
+  /-- Roots a reviewer accepted as conditional on success, with the reason (`shape_allow`: name -> reason). -/
+  shapeAllow : Array (Name × String) := #[]
+  /-- For a reviewed conditional root, the theorems that discharge its success premises
+  (`shape_allow`: name -> {reason, discharged_by}). Each must exist, assume no success itself and
+  stay inside `allowedAxioms`; speclock checks all three, so the review cannot point at nothing. -/
+  shapeDischarge : Array (Name × Array Name) := #[]
+  /-- Fail the run when a root assumes success without a `shape_allow` entry (`shape_enforce`). -/
+  shapeEnforce : Bool := false
 
 def parseName (s : String) : Name := s.toName
 
@@ -68,19 +81,43 @@ def readConfig (path : System.FilePath) : IO Config := do
   let allow ← IO.ofExcept (getStrArr j "flag_allow")
   let rmods ← IO.ofExcept (getStrArr j "root_modules")
   let opq ← IO.ofExcept (getStrArr j "opaque_premises")
+  let spats ← IO.ofExcept (getStrArr j "success_patterns")
+  let fctors ← IO.ofExcept (getStrArr j "failure_ctors")
+  let sallowFull ← match j.getObjVal? "shape_allow" with
+    | .ok (.obj kvs) => kvs.toArray.mapM fun (k, v) => do
+        match v with
+        | .str s => pure (parseName k, s, (#[] : Array Name))
+        | .obj _ =>
+          let s ← IO.ofExcept (v.getObjValAs? String "reason")
+          let ds ← IO.ofExcept (getStrArr v "discharged_by")
+          if ds.isEmpty then
+            throw (IO.userError s!"shape_allow {k}: discharged_by, when given, must name at least one theorem")
+          pure (parseName k, s, ds.map parseName)
+        | _ => throw (IO.userError s!"shape_allow {k}: expected a reason or {"{"}reason, discharged_by}")
+    | .ok _ => throw (IO.userError "shape_allow must be an object of name -> reason")
+    | .error _ => pure #[]
+  let sallow := sallowFull.map fun (n, s, _) => (n, s)
+  let sdis := (sallowFull.filter (!·.2.2.isEmpty)).map fun (n, _, ds) => (n, ds)
   let bounds ← match j.getObjVal? "axiom_bounds" with
     | .ok (.obj kvs) => kvs.toArray.mapM fun (k, v) => do
         let a ← IO.ofExcept (v.getArr? >>= (·.mapM (·.getStr?)))
         pure (parseName k, a.map parseName)
     | .ok _ => throw (IO.userError "axiom_bounds must be an object of name -> [axiom]")
     | .error _ => pure #[]
+  for (n, _) in sallow do
+    unless roots.contains n || auto do
+      throw (IO.userError s!"shape_allow names {n}, which is not a root")
   for (n, _) in bounds do
     unless roots.contains n || auto do
       throw (IO.userError s!"axiom_bounds names {n}, which is not a root")
   return { opaquePremises := opq.map parseName, rootModules := rmods.map parseName, axiomBounds := bounds, imports := imports.map parseName, projectPrefixes := pfx.map parseName,
            autoRoots := auto, roots, excludePrefixes := excl.map parseName,
            witnessPrefix := parseName wp, proofClosure := pc,
-           flagAllow := allow.map parseName }
+           flagAllow := allow.map parseName,
+           successPats := defaultSuccessPats ++ spats.map SuccessPat.parse,
+           failureCtors := defaultFailureCtors ++ fctors.map parseName,
+           shapeAllow := sallow, shapeDischarge := sdis,
+           shapeEnforce := match j.getObjVal? "shape_enforce" with | .ok (.bool b) => b | _ => false }
 
 def moduleOf (env : Environment) (n : Name) : Name :=
   match env.getModuleIdxFor? n with
@@ -354,6 +391,8 @@ unsafe def run (args : List String) : IO UInt32 := do
     | some (.opaqueInfo _) => pure ()
     | _ => failures := failures.push s!"opaque_premises names {c}, which is not an opaque constant"
   let mut vacuityMissing := 0
+  let mut shapeConditional := 0
+  let mut shapeUnreviewed := 0
   -- Axioms reached by statement or proof, transitively through every library, memoized.
   let axMemo ← IO.mkRef ({} : Std.HashMap Name NameSet)
   let axiomsOf (root : Name) : IO NameSet := do
@@ -435,6 +474,38 @@ unsafe def run (args : List String) : IO UInt32 := do
         unless allowedAxioms.contains a do failures := failures.push s!"witness {w} depends on axiom {a}"
     let t3 ← clock
     tVac.modify (· + (t3 - t2))
+    let prem ← runMeta env (successPremises cfg.successPats cfg.failureCtors ci.type)
+    let allowReason := (cfg.shapeAllow.find? (·.1 == r)).map (·.2)
+    unless prem.isEmpty do
+      shapeConditional := shapeConditional + 1
+      if allowReason.isNone then
+        shapeUnreviewed := shapeUnreviewed + 1
+        if cfg.shapeEnforce then
+          let why := ", ".intercalate (prem.toList.map fun (_, n, w) => s!"{n} {w}")
+          failures := failures.push s!"theorem {r} assumes success ({why}) without a shape_allow entry"
+    let discharges := ((cfg.shapeDischarge.find? (·.1 == r)).map (·.2)).getD #[]
+    if !discharges.isEmpty && prem.isEmpty then
+      failures := failures.push s!"shape_allow gives discharged_by for {r}, which assumes no success"
+    let mut dischargeJson : Array Json := #[]
+    for d in discharges do
+      match env.find? d with
+      | none => failures := failures.push s!"shape_allow: {r} is discharged_by {d}, which does not exist"
+      | some dc =>
+        let dprem ← runMeta env (successPremises cfg.successPats cfg.failureCtors dc.type)
+        unless dprem.isEmpty do
+          failures := failures.push s!"shape_allow: {r} is discharged_by {d}, which itself assumes success"
+        let dax := sortNames (← axiomsOf d)
+        for a in dax do
+          unless allowedAxioms.contains a do
+            failures := failures.push s!"shape_allow: discharging theorem {d} depends on axiom {a}"
+        dischargeJson := dischargeJson.push (Json.mkObj [("name", toJson (nameStr d)),
+          ("statement_hash", toJson (hexD (← digest dc))), ("total", toJson dprem.isEmpty)])
+    let shapeJson := Json.mkObj [
+      ("total", toJson prem.isEmpty),
+      ("discharged_by", Json.arr dischargeJson),
+      ("success_premises", toJson (prem.map fun (i, n, w) =>
+        Json.mkObj [("binder", toJson i), ("name", toJson n), ("assumes", toJson w)])),
+      ("reviewed", toJson allowReason)]
     let stmt ← ppType env ci
     let t4 ← clock
     tPp.modify (· + (t4 - t3))
@@ -452,7 +523,8 @@ unsafe def run (args : List String) : IO UInt32 := do
       ("axioms", toJson (axioms.map nameStr)),
       ("vacuity", Json.mkObj [("status", toJson vac.status), ("hypotheses", toJson vac.hyps),
          ("witness", toJson (vac.witness.map nameStr)), ("detail", toJson vac.detail),
-         ("refutation", toJson vac.refutation)])])
+         ("refutation", toJson vac.refutation)]),
+      ("shape", shapeJson)])
   IO.eprintln s!"speclock: ms meaning={← tMeaning.get} proof={← tProof.get} vacuity={← tVac.get} pp={← tPp.get}"
   let mut declsJson : Array (String × Json) := #[]
   for n in sortNames meaningUnion do
@@ -495,9 +567,13 @@ unsafe def run (args : List String) : IO UInt32 := do
     ("flagged_decls", toJson flagged),
     ("meaning_closure_compiled_overrides", toJson compiled),
     ("failures", toJson failures),
-    ("vacuity_missing", toJson vacuityMissing)]
+    ("vacuity_missing", toJson vacuityMissing),
+    ("shape_conditional", toJson shapeConditional),
+    ("shape_unreviewed", toJson shapeUnreviewed),
+    ("success_patterns", toJson (cfg.successPats.map (·.toString))),
+    ("failure_ctors", toJson (cfg.failureCtors.map nameStr))]
   IO.FS.writeFile outPath out.compress
-  IO.eprintln s!"speclock: {roots.size} roots, {declsJson.size} meaning-closure declarations, {failures.size} failures, {vacuityMissing} roots without a satisfiability witness"
+  IO.eprintln s!"speclock: {roots.size} roots, {declsJson.size} meaning-closure declarations, {failures.size} failures, {vacuityMissing} roots without a satisfiability witness, {shapeConditional} roots assuming success ({shapeUnreviewed} unreviewed)"
   return if failures.isEmpty then 0 else 1
 
 end Trust

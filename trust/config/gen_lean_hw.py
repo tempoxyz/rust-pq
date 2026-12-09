@@ -93,6 +93,10 @@ def main():
            # CPU feature flags (opaque Bools in Arm.lean): hw witnesses hold for some value of them
            "opaque_premises": ["Arm.haveSha2", "Arm.haveSha512"],
            "axiom_bounds": {n: ["Quot.sound", "propext"] for n in scopes["hw-constructive"]}}
+    # Reviewed success-shape exceptions (shape_review.py) carry over from lean.json.
+    for k in ("shape_allow", "shape_enforce"):
+        if k in lean_cfg:
+            cfg[k] = lean_cfg[k]
     json.dump(cfg, open(os.path.join(HERE, "lean-hw.json"), "w"), indent=1)
     # preflight follows imports from the speclock imports (the headline closure and the witnesses);
     # --all-modules scans every module of every library instead (informational: most are outside the claim)

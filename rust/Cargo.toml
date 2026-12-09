@@ -11,6 +11,7 @@ name = "slhdsa"
 [dependencies]
 ctutils = { version = "0.4", default-features = false }
 zeroize = { version = "1.8", default-features = false }
+rayon = { version = "1.11", optional = true }
 
 [features]
 default = []
@@ -21,7 +22,7 @@ default = []
 # vectors, benchmarks and the proof tooling; do not enable in applications.
 hazmat = []
 
-# Standard library support on hosted targets (enables threading and OS CPU probes).
+# Standard library support on hosted targets.
 std = []
 
 # Pure-Rust top-tree caching for repeated signing (`cache::TopTreeCache`).
@@ -41,9 +42,9 @@ hw-sha2 = []
 # message hashing. The Lean proofs cover the default and `hw-sha2` configurations.
 simd = ["hw-sha2", "dep:sha2-platform", "dep:cpufeatures"]
 
-# Hosted CPU worker pool for parallel tree signing and batch verification (`batch_api`).
+# Parallel tree signing and batch verification (`batch_api`) on the rayon global thread pool.
 # Independent of `simd`; runs over portable kernels when `simd` is disabled.
-threads = ["std"]
+threads = ["std", "dep:rayon"]
 
 # Compatibility umbrella preserving the historical bundle (SIMD kernels + cache + prehash).
 platform-sha2 = ["simd", "cache", "prehash"]

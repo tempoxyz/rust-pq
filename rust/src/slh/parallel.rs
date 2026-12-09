@@ -2,7 +2,7 @@
 //
 // Signing decomposes ALL independent work — FORS trees (splitting tall subtrees),
 // XMSS authentication nodes (splitting tall subtrees), and XMSS signing-leaf
-// public keys — into one lock-free work queue ordered largest-work-first, then
+// public keys — into one rayon parallel iterator ordered largest-work-first, then
 // runs all `d` WOTS+ signatures in parallel once the layer roots are climbed.
 use crate::address::{Adrs, TREE, WOTS_HASH};
 use crate::family::Family;
@@ -10,27 +10,31 @@ use crate::params::Params;
 use crate::util::base_2b;
 use crate::xmss::{hash2_with, xmss_node_with};
 use alloc::vec::Vec;
-use core::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
-use std::sync::{Condvar, Mutex, OnceLock};
+use core::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::OnceLock;
 
-/// Reduce `1 << split_depth` subtree roots at height `sub_h` up to `(root_idx, height)`.
+/// Read every slot written by a completed parallel phase.
 ///
 /// # Panics
 ///
-/// Panics if any input slot was not initialized before reduction (unreachable).
+/// Panics if any slot was not initialized before the phase joined (unreachable).
+fn filled<const N: usize>(slots: &[OnceLock<[u8; N]>]) -> Vec<[u8; N]> {
+    slots
+        .iter()
+        .map(|slot| *slot.get().expect("subtree job completed"))
+        .collect()
+}
+
+/// Reduce `1 << split_depth` subtree roots at height `sub_h` up to `(root_idx, height)`.
 #[inline]
 fn reduce_tree<F: Family<N>, const N: usize>(
-    slots: &[OnceLock<[u8; N]>],
+    mut cur: Vec<[u8; N]>,
     seed: &F::Seed,
     adrs: Adrs,
     root_idx: u32,
     sub_h: u32,
     height: u32,
 ) -> [u8; N] {
-    let mut cur: Vec<[u8; N]> = slots
-        .iter()
-        .map(|slot| *slot.get().expect("subtree job completed"))
-        .collect();
     for lvl in (sub_h + 1)..=height {
         let shift = height - lvl;
         let base = root_idx << shift;
@@ -45,10 +49,6 @@ fn reduce_tree<F: Family<N>, const N: usize>(
 }
 
 /// Parallel top-tree key generation for `slh_keygen_internal`.
-///
-/// # Panics
-///
-/// Panics if a unique keygen subtree slot is written more than once (unreachable).
 pub(crate) fn keygen<F: Family<N>, const N: usize>(
     p: &Params,
     sk_seed: &[u8; N],
@@ -58,8 +58,7 @@ pub(crate) fn keygen<F: Family<N>, const N: usize>(
 where
     F::Seed: Sync,
 {
-    let threads = crate::pool::available_threads();
-    if threads < 2 || p.hp < 3 {
+    if crate::par::threads() < 2 || p.hp < 3 {
         return None;
     }
     // Split tall trees (`hp >= 8`) into 64 balanced subtrees (height 3 for hp=9,
@@ -84,16 +83,12 @@ where
     let split = p.hp - sub_h;
     let count = 1usize << split;
     let nodes: Vec<OnceLock<[u8; N]>> = (0..count).map(|_| OnceLock::new()).collect();
-    let next = AtomicUsize::new(0);
-    let fill = || loop {
-        let job = next.fetch_add(1, Ordering::Relaxed);
-        let Some(slot) = nodes.get(job) else { break };
+    crate::par::for_each_index(count, |job| {
         let value = xmss_node_with::<F, N>(sk_seed, job as u32, sub_h, seed, adrs);
-        slot.set(value).expect("unique keygen subtree job");
-    };
-    crate::pool::execute(threads.min(count), true, &fill);
+        nodes[job].set(value).expect("unique keygen subtree job");
+    });
     Some(reduce_tree::<F, N>(
-        &nodes,
+        filled(&nodes),
         seed,
         adrs.with_type(TREE),
         0,
@@ -182,8 +177,7 @@ pub(crate) fn sign<F: Family<N>, const N: usize>(
 where
     F::Seed: Sync,
 {
-    let threads = crate::pool::available_threads();
-    if threads < 2 || p.hp == 0 {
+    if crate::par::threads() < 2 || p.hp == 0 {
         return None;
     }
 
@@ -453,54 +447,102 @@ where
     let fors_split: Vec<OnceLock<[u8; N]>> =
         (0..fors_split_count).map(|_| OnceLock::new()).collect();
 
-    // --- Phase 1 + Phase 2 fused in ONE pool dispatch (single barrier & stack scrub) ---
-    const PHASE1_RUNNING: u8 = 0;
-    const PHASE2_READY: u8 = 1;
-    const PHASE_ABORTED: u8 = 2;
-
-    struct AbortGuard<'a> {
-        state: &'a AtomicU8,
-        lock: &'a Mutex<()>,
-        cv: &'a Condvar,
-        armed: bool,
+    // Group 0 is FORS, group `1 + j` is XMSS layer `j`. The thread that finishes a
+    // group's last job reduces it and immediately signs the next layer's root
+    // with WOTS+, so the hypertree climb overlaps the remaining tree work
+    // instead of waiting behind one global barrier.
+    let group_of = |kind: &WorkKind| match *kind {
+        WorkKind::XmssSubtree { layer, .. } | WorkKind::XmssLeafPk { layer } => 1 + layer as usize,
+        _ => 0,
+    };
+    let mut group_sizes = alloc::vec![0usize; d + 1];
+    for item in &jobs {
+        group_sizes[group_of(&item.kind)] += 1;
     }
-    impl Drop for AbortGuard<'_> {
-        /// # Panics
-        ///
-        /// Panics if the phase-2 coordination mutex is poisoned.
-        fn drop(&mut self) {
-            if self.armed {
-                let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
-                self.state.store(PHASE_ABORTED, Ordering::Release);
-                self.cv.notify_all();
-            }
-        }
-    }
+    let pending: Vec<AtomicUsize> = group_sizes.into_iter().map(AtomicUsize::new).collect();
 
-    let total_phase1 = jobs.len();
-    let phase1_next = AtomicUsize::new(0);
-    let phase1_done = AtomicUsize::new(0);
-    let phase2_state = AtomicU8::new(PHASE1_RUNNING);
-    let phase2_lock = Mutex::new(());
-    let phase2_cv = Condvar::new();
     let sig_fors_cell: OnceLock<Vec<u8>> = OnceLock::new();
-    let xmss_auth_cell: OnceLock<Vec<[u8; N]>> = OnceLock::new();
-    let roots_cell: OnceLock<Vec<[u8; N]>> = OnceLock::new();
-    let phase2_next = AtomicUsize::new(0);
+    let xmss_auth: Vec<OnceLock<Vec<[u8; N]>>> = (0..d).map(|_| OnceLock::new()).collect();
     let wots_sigs: Vec<OnceLock<Vec<u8>>> = (0..d).map(|_| OnceLock::new()).collect();
 
-    let run = || {
-        let mut abort_guard = AbortGuard {
-            state: &phase2_state,
-            lock: &phase2_lock,
-            cv: &phase2_cv,
-            armed: true,
-        };
-        loop {
-            let job_idx = phase1_next.fetch_add(1, Ordering::Relaxed);
-            let Some(&item) = jobs.get(job_idx) else {
-                break;
-            };
+    // Sign layer `j`'s message (the FORS public key or the root below it) with WOTS+.
+    let sign_layer = |j: usize, root: [u8; N]| {
+        #[cfg(all(feature = "ct-declassify", not(target_os = "none")))]
+        crate::ct_declassify::public(&root);
+        let (addr, index) = layers[j];
+        let sig = F::wots_sign(&root, sk, seed, addr.with_type(WOTS_HASH).with_keypair(index));
+        wots_sigs[j].set(sig).expect("unique WOTS sign job");
+    };
+
+    let finish_fors = || {
+        for meta in &fors_split_meta {
+            let val = reduce_tree::<F, N>(
+                filled(&fors_split[meta.slot_start..meta.slot_start + meta.chunks]),
+                seed,
+                fors_addr,
+                meta.root_idx,
+                meta.sub_h,
+                meta.height,
+            );
+            fors_direct[meta.tree as usize * fors_stride + 1 + meta.height as usize]
+                .set(val)
+                .expect("unique reduced FORS slot");
+        }
+        let mut sig_fors = Vec::with_capacity(p.fors_sig_bytes());
+        for slot in &fors_direct {
+            sig_fors.extend_from_slice(slot.get().expect("all FORS slots filled"));
+        }
+        let root = F::fors_pk_from_sig(p, &sig_fors, md, seed, fors_addr);
+        sig_fors_cell.set(sig_fors).expect("FORS signature assembled once");
+        sign_layer(0, root);
+    };
+
+    let finish_layer = |j: usize| {
+        let (addr, leaf_idx) = layers[j];
+        let tree_addr = addr.with_type(TREE);
+        let auth: Vec<[u8; N]> = xmss_meta[j * hp..(j + 1) * hp]
+            .iter()
+            .map(|meta| {
+                if meta.split == 0 {
+                    *xmss_slots[meta.slot_start]
+                        .get()
+                        .expect("XMSS auth slot filled")
+                } else {
+                    let count = 1usize << meta.split;
+                    reduce_tree::<F, N>(
+                        filled(&xmss_slots[meta.slot_start..meta.slot_start + count]),
+                        seed,
+                        tree_addr,
+                        meta.root_idx,
+                        meta.height - meta.split,
+                        meta.height,
+                    )
+                }
+            })
+            .collect();
+        if j < leaf_pk_count {
+            let mut node = *leaf_pks[j].get().expect("leaf PK filled");
+            let mut index = leaf_idx;
+            for (h, sibling) in (0..p.hp).zip(&auth) {
+                let parent = index >> 1;
+                let a_node = tree_addr.with_word2(h + 1).with_word3(parent);
+                node = if index & 1 == 0 {
+                    hash2_with::<F, N>(seed, &a_node, &node, sibling)
+                } else {
+                    hash2_with::<F, N>(seed, &a_node, sibling, &node)
+                };
+                index = parent;
+            }
+            xmss_auth[j].set(auth).expect("unique XMSS auth path");
+            sign_layer(j + 1, node);
+        } else {
+            xmss_auth[j].set(auth).expect("unique XMSS auth path");
+        }
+    };
+
+    // Jobs are coarse and sorted largest-first; threads claim them in that order.
+    crate::par::for_each_index(jobs.len(), |job_idx| {
+            let item = jobs[job_idx];
             match item.kind {
                 WorkKind::XmssSubtree {
                     layer,
@@ -657,148 +699,25 @@ where
                     }
                 }
             }
-
-            // The thread that completes the final Phase 1 job immediately reduces
-            // split subtrees, computes the FORS PK, climbs all layer roots, and
-            // releases Phase 2 to all waiting threads with zero extra OS wakeups.
-            if phase1_done.fetch_add(1, Ordering::AcqRel) + 1 == total_phase1 {
-                for meta in &fors_split_meta {
-                    let val = reduce_tree::<F, N>(
-                        &fors_split[meta.slot_start..meta.slot_start + meta.chunks],
-                        seed,
-                        fors_addr,
-                        meta.root_idx,
-                        meta.sub_h,
-                        meta.height,
-                    );
-                    fors_direct[meta.tree as usize * fors_stride + 1 + meta.height as usize]
-                        .set(val)
-                        .expect("unique reduced FORS slot");
+            let group = group_of(&item.kind);
+            if pending[group].fetch_sub(1, Ordering::AcqRel) == 1 {
+                if group == 0 {
+                    finish_fors();
+                } else {
+                    finish_layer(group - 1);
                 }
-
-                let mut sig_fors = Vec::with_capacity(p.fors_sig_bytes());
-                for slot in &fors_direct {
-                    sig_fors.extend_from_slice(slot.get().expect("all FORS slots filled"));
-                }
-
-                let mut xmss_auth: Vec<[u8; N]> = Vec::with_capacity(d * hp);
-                for j in 0..d {
-                    let (addr, _) = layers[j];
-                    let tree_addr = addr.with_type(TREE);
-                    for h in 0..hp {
-                        let meta = &xmss_meta[j * hp + h];
-                        let node = if meta.split == 0 {
-                            *xmss_slots[meta.slot_start]
-                                .get()
-                                .expect("XMSS auth slot filled")
-                        } else {
-                            let count = 1usize << meta.split;
-                            reduce_tree::<F, N>(
-                                &xmss_slots[meta.slot_start..meta.slot_start + count],
-                                seed,
-                                tree_addr,
-                                meta.root_idx,
-                                meta.height - meta.split,
-                                meta.height,
-                            )
-                        };
-                        xmss_auth.push(node);
-                    }
-                }
-
-                let mut roots: Vec<[u8; N]> = Vec::with_capacity(d);
-                roots.push(F::fors_pk_from_sig(p, &sig_fors, md, seed, fors_addr));
-                for j in 0..leaf_pk_count {
-                    let (addr, leaf_idx) = layers[j];
-                    let tree_addr = addr.with_type(TREE);
-                    let mut node = *leaf_pks[j].get().expect("leaf PK filled");
-                    let mut index = leaf_idx;
-                    for h in 0..p.hp {
-                        let sibling = &xmss_auth[j * hp + h as usize];
-                        let parent = index >> 1;
-                        let a_node = tree_addr.with_word2(h + 1).with_word3(parent);
-                        node = if index & 1 == 0 {
-                            hash2_with::<F, N>(seed, &a_node, &node, sibling)
-                        } else {
-                            hash2_with::<F, N>(seed, &a_node, sibling, &node)
-                        };
-                        index = parent;
-                    }
-                    roots.push(node);
-                }
-                #[cfg(all(feature = "ct-declassify", not(target_os = "none")))]
-                for r in &roots {
-                    crate::ct_declassify::public(r);
-                }
-
-                let _ = sig_fors_cell.set(sig_fors);
-                let _ = xmss_auth_cell.set(xmss_auth);
-                let _ = roots_cell.set(roots);
-                let _g = phase2_lock.lock().unwrap_or_else(|e| e.into_inner());
-                phase2_state.store(PHASE2_READY, Ordering::Release);
-                phase2_cv.notify_all();
             }
-        }
-
-        // Wait briefly for Phase 2 readiness (then park cleanly on Condvar so
-        // waiting threads never starve a preempted worker on the last Phase 1 job).
-        let mut spins = 0u32;
-        loop {
-            let st = phase2_state.load(Ordering::Acquire);
-            if st == PHASE2_READY {
-                break;
-            }
-            if st == PHASE_ABORTED {
-                abort_guard.armed = false;
-                return;
-            }
-            if spins < 256 {
-                core::hint::spin_loop();
-                spins += 1;
-            } else {
-                let mut g = phase2_lock.lock().unwrap_or_else(|e| e.into_inner());
-                while phase2_state.load(Ordering::Acquire) == PHASE1_RUNNING {
-                    g = phase2_cv.wait(g).unwrap_or_else(|e| e.into_inner());
-                }
-                if phase2_state.load(Ordering::Acquire) != PHASE2_READY {
-                    abort_guard.armed = false;
-                    return;
-                }
-                break;
-            }
-        }
-
-        let roots = roots_cell.get().expect("roots ready");
-        loop {
-            let j = phase2_next.fetch_add(1, Ordering::Relaxed);
-            let Some(slot) = wots_sigs.get(j) else {
-                break;
-            };
-            let (addr, index) = layers[j];
-            let sig = F::wots_sign(
-                &roots[j],
-                sk,
-                seed,
-                addr.with_type(WOTS_HASH).with_keypair(index),
-            );
-            slot.set(sig).expect("unique WOTS sign job");
-        }
-        abort_guard.armed = false;
-    };
-
-    crate::pool::execute(threads.min(total_phase1), true, &run);
-
-    let sig_fors = sig_fors_cell.get().expect("FORS sig assembled");
-    let xmss_auth = xmss_auth_cell.get().expect("XMSS auth assembled");
+    });
+    let sig_fors = sig_fors_cell.into_inner().expect("FORS sig assembled");
 
     // --- Assemble final FIPS 205 signature ---
     let mut signature = Vec::with_capacity(p.sig_bytes());
     signature.extend_from_slice(r);
-    signature.extend_from_slice(sig_fors);
-    for j in 0..d {
-        signature.extend_from_slice(wots_sigs[j].get().expect("all WOTS sigs filled"));
-        for h in 0..hp {
-            signature.extend_from_slice(&xmss_auth[j * hp + h]);
+    signature.extend_from_slice(&sig_fors);
+    for (wots, auth) in wots_sigs.into_iter().zip(xmss_auth) {
+        signature.extend_from_slice(&wots.into_inner().expect("all WOTS sigs filled"));
+        for node in auth.into_inner().expect("all XMSS auth paths filled") {
+            signature.extend_from_slice(&node);
         }
     }
     Some(signature)

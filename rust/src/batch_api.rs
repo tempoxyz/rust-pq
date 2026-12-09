@@ -1,13 +1,14 @@
 //! Parallel batch signature verification across all twelve SLH-DSA parameter sets.
 //!
 //! Distributes independent pure SLH-DSA verifications (`Algorithm 24, slh_verify`)
-//! across the shared worker pool via a lock-free work-stealing counter.
+//! across the rayon global thread pool.
 
 use alloc::vec::Vec;
-use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use core::sync::atomic::{AtomicBool, Ordering};
+
+use crate::par;
 
 use crate::params::{Params, SecurityParam, ValidSecurityParam};
-use crate::pool;
 
 /// One signature verification input for parallel batch verification.
 #[derive(Clone, Copy)]
@@ -35,27 +36,13 @@ fn verify_batch_with<F>(items: &[VerifyItem<'_>], verify_one: F) -> Vec<bool>
 where
     F: Fn(&VerifyItem<'_>) -> bool + Sync,
 {
-    if items.is_empty() {
-        return Vec::new();
-    }
-    if items.len() == 1 {
-        return alloc::vec![verify_one(&items[0])];
-    }
-    let threads = pool::available_threads().min(items.len());
-    if threads < 2 {
+    if items.len() < 2 || par::threads() < 2 {
         return items.iter().map(&verify_one).collect();
     }
-
-    let results: Vec<AtomicBool> = (0..items.len()).map(|_| AtomicBool::new(false)).collect();
-    let next = AtomicUsize::new(0);
-    let work = || loop {
-        let idx = next.fetch_add(1, Ordering::Relaxed);
-        let Some(item) = items.get(idx) else { break };
-        let ok = verify_one(item);
-        results[idx].store(ok, Ordering::Relaxed);
-    };
-    // Public verification handles no secret key material, so stack scrubbing is unnecessary.
-    pool::execute(threads, false, &work);
+    let results: Vec<AtomicBool> = items.iter().map(|_| AtomicBool::new(false)).collect();
+    par::for_each_index(items.len(), |i| {
+        results[i].store(verify_one(&items[i]), Ordering::Relaxed);
+    });
     results.into_iter().map(AtomicBool::into_inner).collect()
 }
 
@@ -66,29 +53,17 @@ where
     if items.is_empty() {
         return false;
     }
-    if items.len() == 1 {
-        return verify_one(&items[0]);
-    }
-    let threads = pool::available_threads().min(items.len());
-    if threads < 2 {
+    if items.len() < 2 || par::threads() < 2 {
         return items.iter().all(&verify_one);
     }
-
+    // Once any verification fails, the remaining items are skipped.
     let all_ok = AtomicBool::new(true);
-    let next = AtomicUsize::new(0);
-    let work = || loop {
-        if !all_ok.load(Ordering::Relaxed) {
-            break;
-        }
-        let idx = next.fetch_add(1, Ordering::Relaxed);
-        let Some(item) = items.get(idx) else { break };
-        if !verify_one(item) {
+    par::for_each_index(items.len(), |i| {
+        if all_ok.load(Ordering::Relaxed) && !verify_one(&items[i]) {
             all_ok.store(false, Ordering::Relaxed);
-            break;
         }
-    };
-    pool::execute(threads, false, &work);
-    all_ok.load(Ordering::Relaxed)
+    });
+    all_ok.into_inner()
 }
 
 /// Verify a batch of SHA-2 SLH-DSA signatures in parallel, returning one `bool`

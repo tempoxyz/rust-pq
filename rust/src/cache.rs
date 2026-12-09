@@ -228,9 +228,6 @@ mod sha2_ops {
         nodes
     }
 
-    /// # Panics
-    ///
-    /// Panics if a unique leaf slot is written more than once (unreachable).
     #[cfg(all(feature = "threads", not(target_os = "none")))]
     fn build_leaves_parallel<const N: usize>(
         num_leaves: usize,
@@ -239,44 +236,27 @@ mod sha2_ops {
         adrs: Adrs,
         leaves: &mut [[u8; N]],
     ) -> bool {
-        use core::sync::atomic::{AtomicUsize, Ordering};
+        use rayon::prelude::*;
 
-        if num_leaves < 16 {
+        let threads = crate::par::threads();
+        if num_leaves < 16 || threads < 2 {
             return false;
         }
-        let workers = crate::pool::available_threads().min(num_leaves / 4);
-        if workers < 2 {
-            return false;
-        }
-        // Chunk into small contiguous slices so each worker writes disjoint memory cleanly.
-        let chunk = (num_leaves / (workers * 4)).max(4);
-        let num_chunks = num_leaves.div_ceil(chunk);
-        let slots: Vec<std::sync::OnceLock<Vec<[u8; N]>>> =
-            (0..num_chunks).map(|_| std::sync::OnceLock::new()).collect();
-        let next = AtomicUsize::new(0);
-        let fill = || loop {
-            let id = next.fetch_add(1, Ordering::Relaxed);
-            let Some(slot) = slots.get(id) else { break };
-            let start = id * chunk;
-            let end = (start + chunk).min(num_leaves);
-            let mut out = Vec::with_capacity(end - start);
-            for i in start..end {
-                out.push(wots_pk_gen::<N>(
-                    sk_seed,
-                    seed,
-                    adrs.with_type(WOTS_HASH).with_keypair(i as u32),
-                ));
-            }
-            let _ = slot.set(out);
-        };
-
-        crate::pool::execute(workers, true, &fill);
-
-        for (id, slot) in slots.into_iter().enumerate() {
-            let start = id * chunk;
-            let batch = slot.into_inner().expect("all leaf chunks completed");
-            leaves[start..start + batch.len()].copy_from_slice(&batch);
-        }
+        // Small contiguous chunks written in place, several per thread for balance.
+        let chunk = (num_leaves / (threads * 4)).max(4);
+        leaves
+            .par_chunks_mut(chunk)
+            .enumerate()
+            .for_each(|(id, out)| {
+                let start = id * chunk;
+                for (k, leaf) in out.iter_mut().enumerate() {
+                    *leaf = wots_pk_gen::<N>(
+                        sk_seed,
+                        seed,
+                        adrs.with_type(WOTS_HASH).with_keypair((start + k) as u32),
+                    );
+                }
+            });
         true
     }
 
@@ -427,13 +407,11 @@ mod sha2_ops {
         top_tree: &[[u8; N]],
         layer_d2_hit: Option<&[[u8; N]]>,
     ) -> Option<Vec<u8>> {
-        use core::sync::atomic::{AtomicUsize, Ordering};
         use std::sync::OnceLock;
 
         let cached_layers = if layer_d2_hit.is_some() && p.d >= 2 { 2 } else { 1 };
         let active_layers = (p.d as usize).saturating_sub(cached_layers);
-        let workers = crate::pool::available_threads();
-        if workers < 2 || p.hp == 0 {
+        if crate::par::threads() < 2 || p.hp == 0 {
             return None;
         }
 
@@ -517,11 +495,7 @@ mod sha2_ops {
         let fors_slots: Vec<OnceLock<[u8; N]>> =
             (0..fors_total_nodes).map(|_| OnceLock::new()).collect();
 
-        let active_workers = workers.min(jobs.len().max(1));
-        let next = AtomicUsize::new(0);
-        let fill = || loop {
-            let id = next.fetch_add(1, Ordering::Relaxed);
-            let Some(job) = jobs.get(id) else { break };
+        let fill = |job: &Job| {
             match *job {
                 Job::XmssSubtree { layer, idx, height, slot } => {
                     let (addr, _) = layers[layer];
@@ -547,7 +521,7 @@ mod sha2_ops {
             }
         };
 
-        crate::pool::execute(active_workers, true, &fill);
+        crate::par::for_each_index(jobs.len(), |i| fill(&jobs[i]));
 
         let reduce_xmss = |meta: &XmssMeta, addr: Adrs| -> [u8; N] {
             if meta.split == 0 {
@@ -1559,9 +1533,6 @@ mod shake_ops {
         nodes
     }
 
-    /// # Panics
-    ///
-    /// Panics if a unique leaf slot is written more than once (unreachable).
     #[cfg(all(feature = "threads", not(target_os = "none")))]
     fn build_leaves_parallel<const N: usize>(
         num_leaves: usize,
@@ -1570,37 +1541,21 @@ mod shake_ops {
         adrs: Adrs,
         leaves: &mut [[u8; N]],
     ) -> bool {
-        use core::sync::atomic::{AtomicUsize, Ordering};
+        use rayon::prelude::*;
 
-        if num_leaves < 16 {
+        let threads = crate::par::threads();
+        if num_leaves < 16 || threads < 2 {
             return false;
         }
-        let workers = crate::pool::available_threads().min(num_leaves / 4);
-        if workers < 2 {
-            return false;
-        }
-        let chunk = (num_leaves / (workers * 4)).max(4);
-        let num_chunks = num_leaves.div_ceil(chunk);
-        let slots: Vec<std::sync::OnceLock<Vec<[u8; N]>>> =
-            (0..num_chunks).map(|_| std::sync::OnceLock::new()).collect();
-        let next = AtomicUsize::new(0);
-        let fill = || loop {
-            let id = next.fetch_add(1, Ordering::Relaxed);
-            let Some(slot) = slots.get(id) else { break };
-            let start = id * chunk;
-            let end = (start + chunk).min(num_leaves);
-            let mut out = vec![[0u8; N]; end - start];
-            fill_leaves_chunk(sk_seed, pk_seed, adrs, start, &mut out);
-            let _ = slot.set(out);
-        };
-
-        crate::pool::execute(workers, true, &fill);
-
-        for (id, slot) in slots.into_iter().enumerate() {
-            let start = id * chunk;
-            let batch = slot.into_inner().expect("all leaf chunks completed");
-            leaves[start..start + batch.len()].copy_from_slice(&batch);
-        }
+        // Small contiguous chunks written in place, several per thread for balance.
+        let chunk = (num_leaves / (threads * 4)).max(4);
+        leaves
+            .par_chunks_mut(chunk)
+            .enumerate()
+            .for_each(|(id, out)| {
+                let start = id * chunk;
+                fill_leaves_chunk(sk_seed, pk_seed, adrs, start, out);
+            });
         true
     }
 
@@ -1701,13 +1656,11 @@ mod shake_ops {
         top_tree: &[[u8; N]],
         layer_d2_hit: Option<&[[u8; N]]>,
     ) -> Option<Vec<u8>> {
-        use core::sync::atomic::{AtomicUsize, Ordering};
         use std::sync::OnceLock;
 
         let cached_layers = if layer_d2_hit.is_some() && p.d >= 2 { 2 } else { 1 };
         let active_layers = (p.d as usize).saturating_sub(cached_layers);
-        let workers = crate::pool::available_threads();
-        if workers < 2 || p.hp == 0 {
+        if crate::par::threads() < 2 || p.hp == 0 {
             return None;
         }
 
@@ -1789,11 +1742,7 @@ mod shake_ops {
         let fors_slots: Vec<OnceLock<[u8; N]>> =
             (0..fors_total_nodes).map(|_| OnceLock::new()).collect();
 
-        let active_workers = workers.min(jobs.len().max(1));
-        let next = AtomicUsize::new(0);
-        let fill = || loop {
-            let id = next.fetch_add(1, Ordering::Relaxed);
-            let Some(job) = jobs.get(id) else { break };
+        let fill = |job: &Job| {
             match *job {
                 Job::Xmss { layer, height, slot } => {
                     let (addr, index) = layers[layer];
@@ -1823,7 +1772,7 @@ mod shake_ops {
                             let slot = (first + lane) * fors_stride + 1 + height as usize;
                             fors_slots[slot].set(val).expect("unique FORS slot");
                         }
-                        continue;
+                        return;
                     }
                     for lane in 0..active {
                         let t = (first + lane) as u32;
@@ -1879,7 +1828,7 @@ mod shake_ops {
                                 fors_slots[slot].set(val).expect("unique FORS small slot");
                             }
                         }
-                        continue;
+                        return;
                     }
                     for lane in 0..active {
                         let t = (first + lane) as u32;
@@ -1905,7 +1854,7 @@ mod shake_ops {
             }
         };
 
-        crate::pool::execute(active_workers, true, &fill);
+        crate::par::for_each_index(jobs.len(), |i| fill(&jobs[i]));
 
         let mut sig = Vec::with_capacity(p.sig_bytes());
         sig.extend_from_slice(r);

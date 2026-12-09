@@ -98,6 +98,8 @@ hazmat_mod! {
 #[cfg(all(feature = "threads", not(target_os = "none")))]
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in module not yet converted to the strict lint set; see rust/Cargo.toml [lints]")]
 pub mod batch_api;
+#[cfg(all(feature = "threads", not(target_os = "none")))]
+pub(crate) mod par;
 #[cfg(all(feature = "ct-declassify", not(target_os = "none")))]
 #[doc(hidden)]
 pub mod ct_declassify {
@@ -118,9 +120,6 @@ pub mod ct_declassify {
         }
     }
 }
-#[cfg(all(feature = "threads", not(target_os = "none")))]
-#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
-pub(crate) mod pool;
 #[cfg(feature = "cache")]
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in module not yet converted to the strict lint set; see rust/Cargo.toml [lints]")]
 pub mod cache;

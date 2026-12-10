@@ -5,7 +5,8 @@
 //! (PK.seed ‖ ADRS ‖ M). The 1 KiB and 16 KiB groups measure streaming absorption.
 //!
 //! Build with `--features platform` to bench the crate's runtime-dispatched
-//! kernels; the default build benches the portable permutation.
+//! kernels (entry `verified+platform-sha2`); the default build benches the
+//! portable permutation (entry `verified`).
 //! `keccak-asm` is the CRYPTOGAMS assembly used by reth; its kernel is chosen
 //! at compile time (`keccak1600-avx512vl` with `-Ctarget-cpu=native` on AVX-512
 //! hosts other than Zen 5, `keccak1600-x86_64` otherwise; override with
@@ -46,7 +47,7 @@ fn benches(c: &mut Criterion) {
             .sample_size(50)
             .warm_up_time(Duration::from_millis(500))
             .measurement_time(Duration::from_secs(2));
-        g.bench_with_input(BenchmarkId::from_parameter("verified"), &m, |b, m| {
+        g.bench_with_input(BenchmarkId::from_parameter(if cfg!(feature = "platform") { "verified+platform-sha2" } else { "verified" }), &m, |b, m| {
             let mut out = [0u8; 32];
             b.iter(|| {
                 slhdsa::shake256::shake256(black_box(m), &mut out);

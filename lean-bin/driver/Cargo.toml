@@ -9,5 +9,5 @@ slhdsa = { path = "../../rust", features = ["platform-sha2", "hazmat"] }
 
 [profile.release]
 codegen-units = 1
-lto = "fat"
+lto = false
 panic = "abort"

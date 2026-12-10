@@ -9,6 +9,6 @@ namespace Harness
 
 set_option maxRecDepth 2000000 in
 noncomputable def elfBytes : List (BitVec 8) :=
-  file_bytes% "../bin/slhdsa-harness.elf" sha256 "ae89adf4a668b24dfdbc74ddb658ee3bd082a760f032a172e7fce7e8c09dc2f1"
+  file_bytes% "../bin/slhdsa-harness.elf" sha256 "70a6f9e5268d1894321fe38dea1de734311c82de4ca63a92e731e42770cc2665"
 
 end Harness

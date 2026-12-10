@@ -21,7 +21,7 @@ set_option maxHeartbeats 16000000 in
 theorem round_step (s : State) (sp p t1 t2 t3 t4 lr rck : BitVec 64) (k : Nat)
     (l0 l1 l2 l3 l4 l5 l6 l7 l8 l9 l10 l11 l12 l13 l14 l15 l16 l17 l18 l19 l20 l21 l22 l23 l24 : BitVec 64)
     (R : SepProp) (target : BitVec 64) (post : State → SepProp → Prop)
-    (hpc : s.pc = 0x22e634#64) (hrun : s.status = .Running) (hsp : s.sp = sp) (hal : s.spAligned = true)
+    (hpc : s.pc = 0x225064#64) (hrun : s.status = .Running) (hsp : s.sp = sp) (hal : s.spAligned = true)
     (h5 : s.readReg64 .x5 = rotl l0 0)
     (h6 : s.readReg64 .x6 = rotl l1 20)
     (h18 : s.readReg64 .x18 = rotl l2 21)
@@ -48,7 +48,7 @@ theorem round_step (s : State) (sp p t1 t2 t3 t4 lr rck : BitVec 64) (k : Nat)
     (h19 : s.readReg64 .x19 = rotl l24 62)
     (hpost : ∀ (s' : State) (t1' t2' t3' t4' v56 : BitVec 64),
       v56 = rotl ((Ref.round [l0, l1, l2, l3, l4, l5, l6, l7, l8, l9, l10, l11, l12, l13, l14, l15, l16, l17, l18, l19, l20, l21, l22, l23, l24] rck).getD 9 0) 3 →
-      s'.pc = (if (BitVec.ofNat 64 (8 * k) + 8#64 != 192#64) = true then 0x22e634#64 else 0x22e894#64) →
+      s'.pc = (if (BitVec.ofNat 64 (8 * k) + 8#64 != 192#64) = true then 0x225064#64 else 0x2252c4#64) →
       s'.status = .Running → s'.spAligned = true → s'.sp = sp →
       s'.readReg64 .fp = s.readReg64 .fp → calleeSavedVRegs s' = calleeSavedVRegs s →
       s'.readReg64 .x5 = rotl ((Ref.round [l0, l1, l2, l3, l4, l5, l6, l7, l8, l9, l10, l11, l12, l13, l14, l15, l16, l17, l18, l19, l20, l21, l22, l23, l24] rck).getD 0 0) 0 →
@@ -79,12 +79,12 @@ theorem round_step (s : State) (sp p t1 t2 t3 t4 lr rck : BitVec 64) (k : Nat)
         ((sp ↦₆₄ p) ∗ ((sp + 8#64) ↦₆₄ t1') ∗ ((sp + 16#64) ↦₆₄ t2') ∗ ((sp + 24#64) ↦₆₄ t3') ∗
          ((sp + 32#64) ↦₆₄ t4') ∗ ((sp + 40#64) ↦₆₄ (BitVec.ofNat 64 (8 * k) + 8#64)) ∗
          ((sp + 48#64) ↦₆₄ lr) ∗ ((sp + 56#64) ↦₆₄ v56) ∗
-         ((0x204038#64 + BitVec.ofNat 64 (8 * k)) ↦₆₄ᵣ rck) ∗ R) post) :
+         ((0x201938#64 + BitVec.ofNat 64 (8 * k)) ↦₆₄ᵣ rck) ∗ R) post) :
     SepWP permuteProg target s
       ((sp ↦₆₄ p) ∗ ((sp + 8#64) ↦₆₄ t1) ∗ ((sp + 16#64) ↦₆₄ t2) ∗ ((sp + 24#64) ↦₆₄ t3) ∗
        ((sp + 32#64) ↦₆₄ t4) ∗ ((sp + 40#64) ↦₆₄ BitVec.ofNat 64 (8 * k)) ∗
        ((sp + 48#64) ↦₆₄ lr) ∗ ((sp + 56#64) ↦₆₄ rotl l9 3) ∗
-       ((0x204038#64 + BitVec.ofNat 64 (8 * k)) ↦₆₄ᵣ rck) ∗ R)
+       ((0x201938#64 + BitVec.ofNat 64 (8 * k)) ↦₆₄ᵣ rck) ∗ R)
       post := by
   have hcode := permuteProg_hasCode
   wp_sym_steps 151

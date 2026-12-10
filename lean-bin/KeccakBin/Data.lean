@@ -15,8 +15,8 @@ def rcBytes : List (BitVec 8) :=
   Ref.rc.flatMap fun w => (List.range 8).map fun i => w.extractLsb' (8 * i) 8
 
 set_option maxRecDepth 4000000 in
-/-- The ELF's bytes at file offset `0x4038` (link address `0x204038`) are `Ref.rc`. -/
-theorem rcTable_eq_elf : (Code.elfBytes.drop 0x4038).take 192 = rcBytes := by
+/-- The ELF's bytes at file offset `0x1938` (link address `0x201938`) are `Ref.rc`. -/
+theorem rcTable_eq_elf : (Code.elfBytes.drop 0x1938).take 192 = rcBytes := by
   rfl_kernel
 
 end KeccakBin.Data

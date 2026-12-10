@@ -1,9 +1,9 @@
 /-
 Machine code of `slhdsa::shake256::permute` (with `oriented::permute` inlined) from the
-static `aarch64-unknown-linux-musl` release build of `lean-bin/driver` (rust-pq `rust/` at
-`main` @ 456f185, rustc 1.97.1, features `platform-sha2`, fat LTO, codegen-units 1; rebuild with
-`lean-bin/build-elf.sh`). The ELF is pinned by SHA-256 below and
-`permuteWords_eq_elf` proves these words are its bytes at the linked address.
+static `aarch64-unknown-linux-musl` release build of `lean-bin/driver` (rust-pq `rust/`,
+rustc 1.97.1, features `platform-sha2`, codegen-units 1, `lto = false` for cross-path
+reproducibility; rebuild with `lean-bin/build-elf.sh`). The ELF is pinned by SHA-256 below
+and `permuteCode_eq_elf` proves these words are its bytes at the linked address.
 -/
 import Arm64
 import Arm64.Trusted.Surface.FileBytes
@@ -15,12 +15,12 @@ open Arm64
 set_option maxRecDepth 2000000 in
 /-- The whole linked ELF, checked against its SHA-256 when this file is elaborated. -/
 noncomputable def elfBytes : List (BitVec 8) :=
-  file_bytes% "../bin/keccak-driver.elf" sha256 "8a20c03b3bef14a3771af25a5ef400051e352426fc2fc6cac4f4fffb223b7494"
+  file_bytes% "../bin/keccak-driver.elf" sha256 "5fcbb99970a9da565ebd9ef8e0ef29541b1618af9822af093777f43c8569cb65"
 
-/-- Link address of `_RNvNtCs3Sgj6bBZb40_6slhdsa8shake2567permute` (file offset 0x1e57c). -/
-def permuteBase : BitVec 64 := 0x22e57c#64
-/-- Link address of the 24-entry round-constant table read by `adr x12` (file offset 0x4038). -/
-def rcBase : BitVec 64 := 0x204038#64
+/-- Link address of `slhdsa::shake256::permute` (file offset 0x14fac). -/
+def permuteBase : BitVec 64 := 0x224fac#64
+/-- Link address of the 24-entry round-constant table read by `adr x12` (file offset 0x1938). -/
+def rcBase : BitVec 64 := 0x201938#64
 
 /-- The 244 instruction words of `permute`. -/
 def permuteWords : List (BitVec 32) := [
@@ -41,7 +41,7 @@ def permuteWords : List (BitVec 32) := [
     0xca1900e7#32, 0x93dc5f99#32, 0xca030000#32, 0x93ccf983#32, 0xca1302cc#32, 0xca1b0035#32,
     0xca15018c#32, 0xca0f02f7#32, 0xca09035a#32, 0xca0200e7#32, 0xca190000#32, 0xca03018c#32,
     0xcadafd88#32, 0xcac0ff55#32, 0xcaccfcfa#32, 0xcac7fee9#32, 0xcad7fc00#32, 0xf94017f7#32,
-    0xd503201f#32, 0x10eac90c#32, 0xaa0f03fc#32, 0xca0e02ae#32, 0xca0202af#32, 0xca1e02a2#32,
+    0xd503201f#32, 0x10ee3f8c#32, 0xaa0f03fc#32, 0xca0e02ae#32, 0xca0202af#32, 0xca1e02a2#32,
     0xca1402a7#32, 0xca1102b5#32, 0xf8776991#32, 0xca04034c#32, 0xca120344#32, 0xca130014#32,
     0xa9414bf3#32, 0xca0a013e#32, 0xca03000a#32, 0xca160016#32, 0xca180137#32, 0xca1b0018#32,
     0xca100350#32, 0xca060106#32, 0xca13013b#32, 0xca190353#32, 0xca010019#32, 0xf94013e0#32,
@@ -66,7 +66,7 @@ def permuteWords : List (BitVec 32) := [
     0xa94567fa#32, 0xa90a21aa#32, 0x93dc5f88#32, 0x93d3fa6a#32, 0xa9484ff4#32, 0xa9446ffc#32,
     0xa90b21a9#32, 0xf90061aa#32, 0x910243ff#32, 0xd65f03c0#32]
 
-def permuteProg : Program := Program.ofWords 0x22e57c#64 permuteWords
+def permuteProg : Program := Program.ofWords 0x224fac#64 permuteWords
 
 open ProofLib.ProgramReflection ProofLib.GenDecodes
 
@@ -92,15 +92,15 @@ theorem permuteProg_fetch_addr {off : Nat} {addr : BitVec 64} {inst : Instr}
 
 -- One `@[simp, arm64_norm]` fetch theorem per instruction. Generation fails if any word
 -- does not decode, so this line is also the instruction-coverage check.
-gen_concrete_fetches permute permuteProg_tree permuteProg_fetch_addr 0x22e57c [(0x0, 0x3cc)]
+gen_concrete_fetches permute permuteProg_tree permuteProg_fetch_addr 0x224fac [(0x0, 0x3cc)]
 
 set_option maxRecDepth 100000 in
 /-- All 244 words sit at their link addresses: the hypothesis the symbolic stepper fetches from. -/
-theorem permuteProg_hasCode : permuteProg.hasCode 0x22e57c#64 permuteWords := by decide +kernel
+theorem permuteProg_hasCode : permuteProg.hasCode 0x224fac#64 permuteWords := by decide +kernel
 
 set_option maxRecDepth 4000000 in
-/-- The words proved about are the bytes of the pinned ELF at file offset 0x1e57c. -/
-theorem permuteCode_eq_elf : permuteProg.code = (elfBytes.drop 0x1e57c).take 976 := by
+/-- The words proved about are the bytes of the pinned ELF at file offset 0x14fac. -/
+theorem permuteCode_eq_elf : permuteProg.code = (elfBytes.drop 0x14fac).take 976 := by
   rfl_kernel
 
 end KeccakBin.Code

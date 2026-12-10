@@ -23,10 +23,10 @@ theorem prologue (s : State) (p b : BitVec 64)
     (l0 l1 l2 l3 l4 l5 l6 l7 l8 l9 l10 l11 l12 l13 l14 l15 l16 l17 l18 l19 l20 l21 l22 l23 l24 : BitVec 64)
     (w0 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w14 w15 w16 w17 : BitVec 64)
     (R : SepProp) (target : BitVec 64) (post : State → SepProp → Prop)
-    (hpc : s.pc = 0x22e57c#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
+    (hpc : s.pc = 0x224fac#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
     (hb : b = s.sp - 144#64) (hx0 : s.readReg64 .x0 = p)
     (hpost : ∀ (s' : State) (c v56 : BitVec 64), c = 0#64 → v56 = rotl l9 3 →
-      s'.pc = 0x22e634#64 → s'.status = .Running → s'.spAligned = true → s'.sp = b →
+      s'.pc = 0x225064#64 → s'.status = .Running → s'.spAligned = true → s'.sp = b →
       s'.readReg64 .fp = s.readReg64 .fp → calleeSavedVRegs s' = calleeSavedVRegs s →
       s'.readReg64 .x5 = rotl l0 0 →
       s'.readReg64 .x6 = rotl l1 20 →

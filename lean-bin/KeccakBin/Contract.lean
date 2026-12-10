@@ -29,7 +29,7 @@ def permuteSpec : Spec (BitVec 64 × List (BitVec 64)) where
     (p ↦₆₄* Ref.keccakF L) ∗ (rcBase ↦₆₄ᵣ* Ref.rc) ∗ stackFrameAt s0.sp 0x90
 
 /-- The top-level statement: the 244 words of `permute`, placed at their link address
-    `0x22e57c` (`permuteProg`, equal to the pinned ELF's bytes by `permuteCode_eq_elf`),
+    `0x224fac` (`permuteProg`, equal to the pinned ELF's bytes by `permuteCode_eq_elf`),
     implement Keccak-f[1600]. Proved by `KeccakBin.Proof.permute_ok`. -/
 def PermuteOk : Prop := subroutine_ok permuteProg permuteBase permuteSpec
 

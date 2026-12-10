@@ -145,16 +145,16 @@ theorem loop (n : Nat) : ∀ (k : Nat) (s : State) (L : Ref.Lanes)
     (sp p t1 t2 t3 t4 lr v56 : BitVec 64) (R : SepProp) (target : BitVec 64)
     (post : State → SepProp → Prop),
     k + (n + 1) = 24 → L.length = 25 →
-    s.pc = 0x22e634#64 → s.status = .Running → s.sp = sp → s.spAligned = true →
+    s.pc = 0x225064#64 → s.status = .Running → s.sp = sp → s.spAligned = true →
     HeaderRegs s L → v56 = rotl (L.getD 9 0) 3 →
     (∀ (s' : State) (t1' t2' t3' t4' c' v56' : BitVec 64),
-      s'.pc = 0x22e894#64 → s'.status = .Running → s'.spAligned = true → s'.sp = sp →
+      s'.pc = 0x2252c4#64 → s'.status = .Running → s'.spAligned = true → s'.sp = sp →
       s'.readReg64 .fp = s.readReg64 .fp → calleeSavedVRegs s' = calleeSavedVRegs s →
       HeaderRegs s' (roundsFrom k L) → v56' = rotl ((roundsFrom k L).getD 9 0) 3 →
       SepWP permuteProg target s'
-        (frame sp p t1' t2' t3' t4' c' lr v56' ∗ (0x204038#64 ↦₆₄ᵣ* Ref.rc) ∗ R) post) →
+        (frame sp p t1' t2' t3' t4' c' lr v56' ∗ (0x201938#64 ↦₆₄ᵣ* Ref.rc) ∗ R) post) →
     SepWP permuteProg target s
-      (frame sp p t1 t2 t3 t4 (BitVec.ofNat 64 (8 * k)) lr v56 ∗ (0x204038#64 ↦₆₄ᵣ* Ref.rc) ∗ R)
+      (frame sp p t1 t2 t3 t4 (BitVec.ofNat 64 (8 * k)) lr v56 ∗ (0x201938#64 ↦₆₄ᵣ* Ref.rc) ∗ R)
       post := by
   induction n with
   | zero =>
@@ -162,18 +162,18 @@ theorem loop (n : Nat) : ∀ (k : Nat) (s : State) (L : Ref.Lanes)
     obtain ⟨h5, h6, h18, h12, h21, h1, h17, h16, h22, h10, h14, h4, h2, h9, h24, h23, h20, h7, h3, h27, h26, h25, h28, h19⟩ := hregs
     subst hv56
     have hk : k < 24 := by omega
-    rw [table_focus 0x204038#64 Ref.rc k (by simpa [Ref.rc] using hk)]
+    rw [table_focus 0x201938#64 Ref.rc k (by simpa [Ref.rc] using hk)]
     unfold frame
     simp only [sepConj_assoc]
     refine round_step s sp p t1 t2 t3 t4 lr (Ref.rc.getD k 0#64) k (L.getD 0 0) (L.getD 1 0) (L.getD 2 0) (L.getD 3 0) (L.getD 4 0) (L.getD 5 0) (L.getD 6 0) (L.getD 7 0) (L.getD 8 0) (L.getD 9 0) (L.getD 10 0) (L.getD 11 0) (L.getD 12 0) (L.getD 13 0) (L.getD 14 0) (L.getD 15 0) (L.getD 16 0) (L.getD 17 0) (L.getD 18 0) (L.getD 19 0) (L.getD 20 0) (L.getD 21 0) (L.getD 22 0) (L.getD 23 0) (L.getD 24 0) _ target post
       hpc hrun hsp hal h5 h6 h18 h12 h21 h1 h17 h16 h22 h10 h14 h4 h2 h9 h24 h23 h20 h7 h3 h27 h26 h25 h28 h19 ?_
     intro s' t1' t2' t3' t4' v56' hv56' hpc' hrun' hal' hsp' hfp' hvr' g5 g6 g18 g12 g21 g1 g17 g16 g22 g10 g14 g4 g2 g9 g24 g23 g20 g7 g3 g27 g26 g25 g28 g19 
     simp only [round_norm] at g5 g6 g18 g12 g21 g1 g17 g16 g22 g10 g14 g4 g2 g9 g24 g23 g20 g7 g3 g27 g26 g25 g28 g19 hv56'
-    have hrefold : ((0x204038#64 + BitVec.ofNat 64 (8 * k)) ↦₆₄ᵣ Ref.rc.getD k 0#64) ∗
-        (pointsToArray 8 (· ↦₆₄ᵣ ·) 0x204038#64 (Ref.rc.take k) ∗
-         (pointsToArray 8 (· ↦₆₄ᵣ ·) (0x204038#64 + BitVec.ofNat 64 (8 * (k + 1))) (Ref.rc.drop (k + 1)) ∗ R)) =
-        (0x204038#64 ↦₆₄ᵣ* Ref.rc) ∗ R := by
-      rw [table_focus 0x204038#64 Ref.rc k (by simpa [Ref.rc] using hk)]; simp only [sepConj_assoc]
+    have hrefold : ((0x201938#64 + BitVec.ofNat 64 (8 * k)) ↦₆₄ᵣ Ref.rc.getD k 0#64) ∗
+        (pointsToArray 8 (· ↦₆₄ᵣ ·) 0x201938#64 (Ref.rc.take k) ∗
+         (pointsToArray 8 (· ↦₆₄ᵣ ·) (0x201938#64 + BitVec.ofNat 64 (8 * (k + 1))) (Ref.rc.drop (k + 1)) ∗ R)) =
+        (0x201938#64 ↦₆₄ᵣ* Ref.rc) ∗ R := by
+      rw [table_focus 0x201938#64 Ref.rc k (by simpa [Ref.rc] using hk)]; simp only [sepConj_assoc]
     rw [hrefold]
     have hk23 : k = 23 := by omega
     subst hk23
@@ -189,18 +189,18 @@ theorem loop (n : Nat) : ∀ (k : Nat) (s : State) (L : Ref.Lanes)
     obtain ⟨h5, h6, h18, h12, h21, h1, h17, h16, h22, h10, h14, h4, h2, h9, h24, h23, h20, h7, h3, h27, h26, h25, h28, h19⟩ := hregs
     subst hv56
     have hk : k < 24 := by omega
-    rw [table_focus 0x204038#64 Ref.rc k (by simpa [Ref.rc] using hk)]
+    rw [table_focus 0x201938#64 Ref.rc k (by simpa [Ref.rc] using hk)]
     unfold frame
     simp only [sepConj_assoc]
     refine round_step s sp p t1 t2 t3 t4 lr (Ref.rc.getD k 0#64) k (L.getD 0 0) (L.getD 1 0) (L.getD 2 0) (L.getD 3 0) (L.getD 4 0) (L.getD 5 0) (L.getD 6 0) (L.getD 7 0) (L.getD 8 0) (L.getD 9 0) (L.getD 10 0) (L.getD 11 0) (L.getD 12 0) (L.getD 13 0) (L.getD 14 0) (L.getD 15 0) (L.getD 16 0) (L.getD 17 0) (L.getD 18 0) (L.getD 19 0) (L.getD 20 0) (L.getD 21 0) (L.getD 22 0) (L.getD 23 0) (L.getD 24 0) _ target post
       hpc hrun hsp hal h5 h6 h18 h12 h21 h1 h17 h16 h22 h10 h14 h4 h2 h9 h24 h23 h20 h7 h3 h27 h26 h25 h28 h19 ?_
     intro s' t1' t2' t3' t4' v56' hv56' hpc' hrun' hal' hsp' hfp' hvr' g5 g6 g18 g12 g21 g1 g17 g16 g22 g10 g14 g4 g2 g9 g24 g23 g20 g7 g3 g27 g26 g25 g28 g19 
     simp only [round_norm] at g5 g6 g18 g12 g21 g1 g17 g16 g22 g10 g14 g4 g2 g9 g24 g23 g20 g7 g3 g27 g26 g25 g28 g19 hv56'
-    have hrefold : ((0x204038#64 + BitVec.ofNat 64 (8 * k)) ↦₆₄ᵣ Ref.rc.getD k 0#64) ∗
-        (pointsToArray 8 (· ↦₆₄ᵣ ·) 0x204038#64 (Ref.rc.take k) ∗
-         (pointsToArray 8 (· ↦₆₄ᵣ ·) (0x204038#64 + BitVec.ofNat 64 (8 * (k + 1))) (Ref.rc.drop (k + 1)) ∗ R)) =
-        (0x204038#64 ↦₆₄ᵣ* Ref.rc) ∗ R := by
-      rw [table_focus 0x204038#64 Ref.rc k (by simpa [Ref.rc] using hk)]; simp only [sepConj_assoc]
+    have hrefold : ((0x201938#64 + BitVec.ofNat 64 (8 * k)) ↦₆₄ᵣ Ref.rc.getD k 0#64) ∗
+        (pointsToArray 8 (· ↦₆₄ᵣ ·) 0x201938#64 (Ref.rc.take k) ∗
+         (pointsToArray 8 (· ↦₆₄ᵣ ·) (0x201938#64 + BitVec.ofNat 64 (8 * (k + 1))) (Ref.rc.drop (k + 1)) ∗ R)) =
+        (0x201938#64 ↦₆₄ᵣ* Ref.rc) ∗ R := by
+      rw [table_focus 0x201938#64 Ref.rc k (by simpa [Ref.rc] using hk)]; simp only [sepConj_assoc]
     rw [hrefold]
     have hk23 : k < 23 := by omega
     rw [counter_ne k hk23] at hpc'

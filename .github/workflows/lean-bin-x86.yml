@@ -24,7 +24,7 @@ concurrency:
 jobs:
   verify:
     name: x86-64 ${{ matrix.kernel }}
-    runs-on: ubuntu-24.04
+    runs-on: depot-ubuntu-latest-16
     timeout-minutes: 45
     permissions:
       id-token: write
@@ -46,7 +46,9 @@ jobs:
           persist-credentials: false
 
       - name: Install Rust 1.99.0
-        run: rustup toolchain install 1.99.0 --profile minimal
+        uses: tempoxyz/gh-actions/vendor/dtolnay/rust-toolchain@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+        with:
+          toolchain: "1.99.0"
 
       - name: Install elan
         env:
@@ -61,11 +63,21 @@ jobs:
           "$RUNNER_TEMP/elan-init" -y --default-toolchain none --no-modify-path
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
+      # The native tests run the exact code bytes in-process and fail (never skip) without the
+      # instructions they use; fail early with a clear message if the runner lacks them.
+      - name: Require SHA-NI and AVX-512 on the runner
+        run: |
+          set -euo pipefail
+          for f in sha_ni ssse3 sse4_1 avx512f avx512bw avx512vl; do
+            grep -qw "$f" /proc/cpuinfo || { echo "::error::runner CPU lacks $f"; exit 1; }
+          done
+          grep -m1 'model name' /proc/cpuinfo
+
       - name: Cache Janus build
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: lean-bin-x86/${{ matrix.kernel }}/.lake
-          key: lean-bin-x86-${{ matrix.kernel }}-${{ hashFiles('lean-bin-x86/' + matrix.kernel + '/lean-toolchain', 'lean-bin-x86/' + matrix.kernel + '/lake-manifest.json') }}
+          key: lean-bin-x86-${{ matrix.kernel }}-${{ hashFiles('lean-bin-x86/*/lean-toolchain', 'lean-bin-x86/*/lake-manifest.json') }}
 
       - name: Run fail-closed check.py
         working-directory: lean-bin-x86/${{ matrix.kernel }}

@@ -5,7 +5,9 @@ checked in Lean 4 (`v4.34.1`) against the pinned **Janus** x86-64 ISA semantics
 ([`Giulio2002/Janus`](https://github.com/Giulio2002/Janus) @ `119fcccaf1e89c5599a0507948c2ff8a45bd4e47`, MIT).
 
 Each directory is self-contained and verified end-to-end by its fail-closed `check.py`:
-1. Reproducible double-build of a static, no-PIE `no_std` x86-64 ELF directly from `../../rust` (`rustc 1.99.0`).
+1. Reproducible double-build of a static, no-PIE `no_std` x86-64 ELF directly from `../../rust` (`rustc 1.99.0`),
+   with its loaded image (every allocated section) pinned; paths are remapped and Rust crate
+   disambiguators (checkout-path dependent, `.symtab` only) are elided, so any checkout path gives the same result.
 2. Exact ELF / symbol / `.text` / `.rodata` byte binding against Lean `Code.lean`.
 3. Verbatim spec check against `../../lean/Spec/`.
 4. Live execution test of the pinned ELF / bytes against FIPS references.

@@ -7,7 +7,7 @@ are given.
 
 - Fixture: `fixture/` (links the repository's `rust/` crate with the `simd` feature), built by
   `build.sh` with rustc 1.99.0, `-C target-cpu=x86-64 -C target-feature=+sha,+ssse3,+sse4.1,-avx,-avx2`,
-  static non-PIE. ELF sha256 `a16adb8eb003a71c25f26c32bff31bf6c6119e8367d64846ba507d93e820956d`,
+  static non-PIE. Load-image sha256 (allocated sections) `136d6676e105d8d24180b339e7f8bab507fcac67631697f6651fb2b114640315`,
   symbol at `0x2012c0`, `.rodata` (round constants and the byte-swap mask, 272 bytes) at
   `0x200160`; hashes in `fixture.json`.
 - `Sha256X86/Code.lean` is generated from the ELF by `gen/emit_lean.py` (code and `.rodata`).

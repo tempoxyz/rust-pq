@@ -6,7 +6,7 @@ A Lean proof, over the Janus x86-64 semantics, that the 1382 bytes (348 instruct
 
 - Fixture: `fixture/` (links the repository's `rust/` crate), built by `build.sh` with
   rustc 1.99.0, `-C target-cpu=x86-64 -C target-feature=-avx,-avx2`, static non-PIE.
-  ELF sha256 `cfdd9435e6683dd8a4ff385e6b1c7e268ad46761ec4600b47c0c60c739f3707b`, symbol at
+  Load-image sha256 (allocated sections) `088df174a2c8ff479c76a9f4cf4da0213aad4f84163028cf5de59f877c5f2f48`, symbol at
   `0x201680`; hashes in `fixture.json`.
 - `KeccakX86/Code.lean` is generated from the ELF by `gen/emit_lean.py` (code and `.rodata`).
 - `KeccakX86/Spec.lean` is a verbatim copy of the Keccak part of `lean/Spec/Shake256.lean`.

@@ -4,7 +4,7 @@
     python3 -I lean-bin-x86/slhdsa-harness/check.py [--skip-build] [--skip-negative]
 
 1. builds the fixture twice (two target directories) and requires identical ELFs whose hashes
-   (whole ELF, every verified function, the round-constant table) match fixture.json;
+   (loaded image, every verified function, the round-constant table) match fixture.json;
 2. regenerates HarnessX86/Code.lean from the ELF and requires it to equal the checked-in file;
 3. requires each VERBATIM block of HarnessX86/Spec.lean to be a verbatim copy of the named
    repository file: the lean/Spec/Shake256.lean block must equal that whole file after its
@@ -79,7 +79,10 @@ def check_build(fx, elf, args):
 
 def check_hashes(fx, elf):
     info = load_elf(elf)
-    step('ELF sha256', info['elf_sha256'] == fx['elf_sha256'], info['elf_sha256'])
+    # The whole file embeds checkout-path-dependent crate disambiguators in .symtab/.strtab;
+    # the loaded image (every allocated section) must match fixture.json exactly.
+    step('load image sha256 (allocated sections)', info['load_sha256'] == fx['load_sha256'],
+         '%s (whole ELF %s)' % (info['load_sha256'], info['elf_sha256']))
     want = {f['lean']: f for f in fx['functions']}
     ok = len(info['funcs']) == len(want)
     for f in info['funcs']:

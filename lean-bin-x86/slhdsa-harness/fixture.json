@@ -1,10 +1,10 @@
 {
   "elf": "fixture/target/x86_64-unknown-linux-gnu/release/slhdsa-harness",
-  "elf_sha256": "d88c51b2b46f6f839eadf2ec1053fbbf0b9dcf60c6b431de6231bc8a4922e09f",
+  "load_sha256": "28c8f617ebac568aa9efa4ab201d49077952801d2eeff28323c04befad97032a",
   "functions": [
     {
       "lean": "permute",
-      "symbol": "_RNvNtCsdLNaA3BJlmE_6slhdsa8shake2567permute",
+      "symbol": "_RNvNtCs_6slhdsa8shake2567permute",
       "addr": "0x21a3c0",
       "bytes": 1382,
       "sha256": "1df04473fb7be9f02434604aee815ec70771e7c344b8453d3b8d91fd74a3a215",
@@ -12,7 +12,7 @@
     },
     {
       "lean": "finish",
-      "symbol": "_RNvMNtCsdLNaA3BJlmE_6slhdsa8shake256NtB2_6Sponge6finish",
+      "symbol": "_RNvMNtCs_6slhdsa8shake256NtB2_6Sponge6finish",
       "addr": "0x21a930",
       "bytes": 162,
       "sha256": "450f3b72b74d463c975051797e95e50232cdfcbfeafc05cc99c2215c606d7a62",

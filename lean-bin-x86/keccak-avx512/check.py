@@ -3,9 +3,9 @@
 
     python3 -I -B lean-bin-x86/keccak-avx512/check.py [--skip-build] [--skip-negative]
 
-1. builds the fixture twice (two target directories) and requires identical ELFs whose hashes
-   match fixture.json;
-2. ELF / code / .rodata hashes, symbol address and size, objdump instruction count match fixture.json;
+1. builds the fixture twice (two target directories) and requires identical ELFs whose loaded
+   image (every allocated section) matches fixture.json;
+2. loaded-image / code / .rodata hashes, symbol address and size, objdump instruction count match fixture.json;
 3. KeccakAvx/Code.lean regenerated from the ELF equals the checked-in file;
 4. the KeccakAvx/Spec.lean block appears verbatim in the repository's lean/Spec/Shake256.lean;
 5. runs the exact code bytes natively against a FIPS 202 Python reference;
@@ -69,7 +69,10 @@ def main():
         shutil.rmtree(tmp, ignore_errors=True)
         step('reproducible build', ok and h1 == h2, '%s / %s' % (h1, h2))
     info = load_elf(elf)
-    step('ELF sha256', info['elf_sha256'] == fx['elf_sha256'], info['elf_sha256'])
+    # The whole file embeds checkout-path-dependent crate disambiguators in .symtab/.strtab;
+    # the loaded image (every allocated section) must match fixture.json exactly.
+    step('load image sha256 (allocated sections)', info['load_sha256'] == fx['load_sha256'],
+         '%s (whole ELF %s)' % (info['load_sha256'], info['elf_sha256']))
     step('symbol address/size', info['sym_addr'] == int(fx['symbol_addr'], 16) and len(info['code']) == fx['code_bytes'],
          '%#x, %d bytes' % (info['sym_addr'], len(info['code'])))
     step('code/rodata sha256', info['code_sha256'] == fx['code_sha256'] and info['rodata_sha256'] == fx['rodata_sha256'])

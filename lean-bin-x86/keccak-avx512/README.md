@@ -35,8 +35,8 @@ theorem absorb_correct (s0 : State) (P I n F : Nat) (hS : Setup P I n F s0.mem)
 
 ## Proof structure
 
-- `fixture/`, `build.sh`: rustc 1.99.0 (`compiler.txt`), static non-PIE, reproducible. ELF sha256
-  `61125f3e3167a37aa5e060c39cc5b04d76a0b2b1fc14b0451c8f29e00deb4cd7`; symbol at `0x2023c0`, 1172 bytes,
+- `fixture/`, `build.sh`: rustc 1.99.0 (`compiler.txt`), static non-PIE, reproducible. Load-image sha256 (allocated sections)
+  `9dc57c5d3b730611fe14c2763c7b2ddf63b01d03d78c528daa974afa617b6cd1`; symbol at `0x2023c0`, 1172 bytes,
   180 instructions (EVEX/AVX-512 vmovdqu64, vpternlogq, vprolq/vprolvq, vpermq/vpermt2q,
   vshufi64x2, vinserti64x2/x4, masked loads, kmovw; AVX vpxor/vpblendd; scalar control flow).
   `.rodata` at `0x2001c0`, 1792 bytes. Hashes in `fixture.json`.

@@ -11,7 +11,7 @@ pad/permute/squeeze `finish`) and its comparison routines compute their specific
 - `fixture/` links `../../../rust` (the `slhdsa` crate, default features), built by `build.sh` with
   rustc 1.99.0 (pinned in `compiler.txt`), `-C target-cpu=x86-64 -C target-feature=-avx,-avx2`,
   static non-PIE, fat LTO, no build id, remapped paths.
-- ELF sha256 `d88c51b2b46f6f839eadf2ec1053fbbf0b9dcf60c6b431de6231bc8a4922e09f`; per-function hashes and
+- Load-image sha256 (allocated sections) `28c8f617ebac568aa9efa4ab201d49077952801d2eeff28323c04befad97032a`; per-function hashes and
   addresses in `fixture.json`:
 
 | function | address | bytes | instructions |

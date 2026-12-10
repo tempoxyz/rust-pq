@@ -1,9 +1,9 @@
 {
-  "symbol": "_RNvNtNtCsaULGL9MIYPk_6slhdsa8shake25610stream_x866absorb",
+  "symbol": "_RNvNtNtCs_6slhdsa8shake25610stream_x866absorb",
   "symbol_addr": "0x2023c0",
   "code_bytes": 1172,
   "instructions": 180,
-  "elf_sha256": "61125f3e3167a37aa5e060c39cc5b04d76a0b2b1fc14b0451c8f29e00deb4cd7",
+  "load_sha256": "9dc57c5d3b730611fe14c2763c7b2ddf63b01d03d78c528daa974afa617b6cd1",
   "code_sha256": "ab144cd6b35d4931af557a834ec76bf8f50695f8f61ab180d355bd245c11ea7f",
   "rodata_addr": "0x2001c0",
   "rodata_bytes": 1792,

@@ -5,12 +5,15 @@ export CARGO_BUILD_JOBS=1
 unset RUSTC_WRAPPER RUSTC_WORKSPACE_WRAPPER RUSTFLAGS CARGO_ENCODED_RUSTFLAGS
 if (( $# > 1 )); then echo "usage: $0 [target-directory]" >&2; exit 2; fi
 target_dir="${1:-$PWD/fixture/target}"
+repo_root="$(cd ../.. && pwd)"
 flags=(
   -C target-cpu=x86-64 -C target-feature=+sha,+ssse3,+sse4.1,-avx,-avx2
   -C relocation-model=static
   -C link-arg=-nostdlib -C link-arg=-static -C link-arg=-no-pie
   -C link-arg=-Wl,-e,rust_pq_sha256_compress -C link-arg=-Wl,--build-id=none
-  "--remap-path-prefix=$HOME=/home/build" "--remap-path-prefix=$PWD=/rust-pq-x86"
+  # rustc applies the last matching prefix: $PWD (this suite) inside $repo_root inside $HOME.
+  "--remap-path-prefix=$HOME=/home/build" "--remap-path-prefix=$repo_root=/src"
+  "--remap-path-prefix=$PWD=/rust-pq-x86"
 )
 printf -v CARGO_ENCODED_RUSTFLAGS '%s\x1f' "${flags[@]}"
 export CARGO_ENCODED_RUSTFLAGS="${CARGO_ENCODED_RUSTFLAGS%$'\x1f'}"
@@ -18,4 +21,4 @@ mkdir -p artifacts
 rustc +1.99.0 --version --verbose > artifacts/rustc.txt
 cmp compiler.txt artifacts/rustc.txt
 printf '%s\n' "${flags[@]}" > artifacts/flags.txt
-cargo +1.99.0 build --locked --offline --release --target x86_64-unknown-linux-gnu --manifest-path fixture/Cargo.toml --target-dir "$target_dir"
+cargo +1.99.0 build --locked --release --target x86_64-unknown-linux-gnu --manifest-path fixture/Cargo.toml --target-dir "$target_dir"

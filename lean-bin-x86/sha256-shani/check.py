@@ -3,8 +3,8 @@
 
     python3 -I lean-bin-x86/sha256-shani/check.py [--skip-build] [--skip-negative]
 
-1. builds the fixture twice (two target directories) and requires identical ELFs whose hashes
-   match fixture.json;
+1. builds the fixture twice (two target directories) and requires identical ELFs whose loaded
+   image (every allocated section) matches fixture.json;
 2. regenerates Sha256X86/Code.lean from the ELF and requires it to equal the checked-in file;
 3. requires the specification block in Sha256X86/Spec.lean to appear verbatim in the
    repository's lean/Spec/Sha256.lean;
@@ -58,7 +58,10 @@ def main():
         shutil.rmtree(tmp, ignore_errors=True)
         step('reproducible build', ok and h1 == h2, '%s / %s' % (h1, h2))
     info = load_elf(elf)
-    step('ELF sha256', info['elf_sha256'] == fx['elf_sha256'], info['elf_sha256'])
+    # The whole file embeds checkout-path-dependent crate disambiguators in .symtab/.strtab;
+    # the loaded image (every allocated section) must match fixture.json exactly.
+    step('load image sha256 (allocated sections)', info['load_sha256'] == fx['load_sha256'],
+         '%s (whole ELF %s)' % (info['load_sha256'], info['elf_sha256']))
     step('symbol address/size', info['sym_addr'] == int(fx['symbol_addr'], 16) and len(info['code']) == fx['code_bytes'],
          '%#x, %d bytes' % (info['sym_addr'], len(info['code'])))
     step('code/rodata sha256', info['code_sha256'] == fx['code_sha256'] and info['rodata_sha256'] == fx['rodata_sha256'])

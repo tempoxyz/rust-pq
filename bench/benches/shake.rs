@@ -7,7 +7,7 @@
 //! Build with `--features platform` to bench the crate's runtime-dispatched
 //! kernels (entry `verified+platform-sha2`); the default build benches the
 //! portable permutation (entry `verified`).
-//! `keccak-asm` is the CRYPTOGAMS assembly used by reth; its kernel is chosen
+//! `keccak-asm` (x86-64 and AArch64 only) is the CRYPTOGAMS assembly used by reth; its kernel is chosen
 //! at compile time (`keccak1600-avx512vl` with `-Ctarget-cpu=native` on AVX-512
 //! hosts other than Zen 5, `keccak1600-x86_64` otherwise; override with
 //! `SHA3_ASM_SCRIPT`).
@@ -18,6 +18,7 @@ use std::time::Duration;
 const RATE: usize = 136;
 
 /// SHAKE256 over the CRYPTOGAMS absorb/squeeze entry points.
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
 fn keccak_asm_shake256(input: &[u8], out: &mut [u8; 32]) {
     let mut state = [0u64; 25];
     let rem = sha3_asm::sha3_absorb(&mut state, input, RATE);
@@ -30,17 +31,21 @@ fn keccak_asm_shake256(input: &[u8], out: &mut [u8; 32]) {
 }
 
 fn benches(c: &mut Criterion) {
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
     eprintln!("keccak-asm kernel: {}", sha3_asm::IMPL);
     for len in [64usize, 96, 135, 1024, 16384] {
         let m = slhdsa_bench::message(len);
         let mut expected = [0u8; 32];
         slhdsa::shake256::shake256(&m, &mut expected);
-        let mut asm = [0u8; 32];
-        keccak_asm_shake256(&m, &mut asm);
-        assert_eq!(
-            asm, expected,
-            "keccak-asm SHAKE256 wrapper disagrees at {len} B"
-        );
+        #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+        {
+            let mut asm = [0u8; 32];
+            keccak_asm_shake256(&m, &mut asm);
+            assert_eq!(
+                asm, expected,
+                "keccak-asm SHAKE256 wrapper disagrees at {len} B"
+            );
+        }
 
         let mut g = c.benchmark_group(format!("shake256_{len}B"));
         g.throughput(Throughput::Bytes(len as u64))
@@ -64,6 +69,7 @@ fn benches(c: &mut Criterion) {
                 black_box(out)
             })
         });
+        #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
         g.bench_with_input(BenchmarkId::from_parameter("keccak-asm"), &m, |b, m| {
             let mut out = [0u8; 32];
             b.iter(|| {

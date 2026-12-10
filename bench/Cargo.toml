@@ -45,11 +45,15 @@ pqcrypto-traits = "0.3"
 sha2 = "=0.11.1"
 sha2_010 = { package = "sha2", version = "=0.10.9" }
 sha3_010 = { package = "sha3", version = "=0.10.9" }
-# CRYPTOGAMS Keccak assembly (the keccak-asm backend used by reth), benches/shake.rs.
-sha3-asm = "=0.1.9"
 rand_core_06 = { package = "rand_core", version = "0.6" }
 hex = "0.4"
 serde_json = "1"
+
+# CRYPTOGAMS Keccak assembly (the keccak-asm backend used by reth), benches/shake.rs. Only on
+# the 64-bit targets reth ships: its build script panics on other targets (32-bit x86 without
+# a detected MMX feature, and every architecture CRYPTOGAMS lacks).
+[target.'cfg(any(target_arch = "x86_64", target_arch = "aarch64"))'.dependencies]
+sha3-asm = "=0.1.9"
 
 [build-dependencies]
 cc = "1"

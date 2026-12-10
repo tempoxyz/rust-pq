@@ -165,3 +165,52 @@ pub(crate) fn blocks(state: &mut [u64; 25], blocks: &[u8]) {
     assert!(crate::sha256::x86::avx512_available() && blocks.len().is_multiple_of(RATE));
     unsafe { absorb(state, blocks) }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::RC;
+    use proptest::prelude::*;
+
+    /// The 24 rounds `shake256::permute` runs when no kernel takes the state, composed
+    /// from the crate's own `round` and `RC`. `permute` itself cannot serve as the
+    /// oracle here: in a `simd` build it dispatches to the kernel under test, and
+    /// splitting it would change its Aeneas extraction.
+    fn reference_permute(state: &mut [u64; 25]) {
+        for &rc in &RC {
+            *state = super::super::round(state, rc);
+        }
+    }
+
+    /// Every build with `simd` (not only `parallel`) must permute single states with
+    /// the AVX-512 kernel when the CPU has it, and agree with the portable rounds.
+    #[test]
+    fn single_permute_dispatches_to_avx512_and_matches_portable() {
+        if !crate::sha256::x86::avx512_available() {
+            return;
+        }
+        let init: [u64; 25] =
+            core::array::from_fn(|w| (w as u64 + 1).wrapping_mul(0x9e37_79b9_7f4a_7c15));
+        let mut expected = init;
+        reference_permute(&mut expected);
+        let mut actual = init;
+        assert!(crate::backend::shake_permute(&mut actual));
+        assert_eq!(actual, expected);
+    }
+
+    proptest! {
+        /// The AVX-512 single-state kernel agrees with the portable rounds on arbitrary states.
+        #[test]
+        fn single_permute_matches_portable_on_arbitrary_states(
+            words in proptest::collection::vec(any::<u64>(), 25)
+        ) {
+            if crate::sha256::x86::avx512_available() {
+                let init: [u64; 25] = words.try_into().expect("25 words");
+                let mut expected = init;
+                reference_permute(&mut expected);
+                let mut actual = init;
+                prop_assert!(crate::backend::shake_permute(&mut actual));
+                prop_assert_eq!(actual, expected);
+            }
+        }
+    }
+}

@@ -18,7 +18,7 @@ use std::time::Duration;
 const RATE: usize = 136;
 
 /// SHAKE256 over the CRYPTOGAMS absorb/squeeze entry points.
-#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+#[cfg(any(all(target_arch = "x86_64", any(unix, windows)), all(target_arch = "aarch64", any(target_os = "linux", target_os = "macos", target_os = "ios", target_os = "windows"))))]
 fn keccak_asm_shake256(input: &[u8], out: &mut [u8; 32]) {
     let mut state = [0u64; 25];
     let rem = sha3_asm::sha3_absorb(&mut state, input, RATE);
@@ -31,13 +31,13 @@ fn keccak_asm_shake256(input: &[u8], out: &mut [u8; 32]) {
 }
 
 fn benches(c: &mut Criterion) {
-    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    #[cfg(any(all(target_arch = "x86_64", any(unix, windows)), all(target_arch = "aarch64", any(target_os = "linux", target_os = "macos", target_os = "ios", target_os = "windows"))))]
     eprintln!("keccak-asm kernel: {}", sha3_asm::IMPL);
     for len in [64usize, 96, 135, 1024, 16384] {
         let m = slhdsa_bench::message(len);
         let mut expected = [0u8; 32];
         slhdsa::shake256::shake256(&m, &mut expected);
-        #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+        #[cfg(any(all(target_arch = "x86_64", any(unix, windows)), all(target_arch = "aarch64", any(target_os = "linux", target_os = "macos", target_os = "ios", target_os = "windows"))))]
         {
             let mut asm = [0u8; 32];
             keccak_asm_shake256(&m, &mut asm);
@@ -69,7 +69,7 @@ fn benches(c: &mut Criterion) {
                 black_box(out)
             })
         });
-        #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+        #[cfg(any(all(target_arch = "x86_64", any(unix, windows)), all(target_arch = "aarch64", any(target_os = "linux", target_os = "macos", target_os = "ios", target_os = "windows"))))]
         g.bench_with_input(BenchmarkId::from_parameter("keccak-asm"), &m, |b, m| {
             let mut out = [0u8; 32];
             b.iter(|| {

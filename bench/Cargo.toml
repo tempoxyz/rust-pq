@@ -50,9 +50,10 @@ hex = "0.4"
 serde_json = "1"
 
 # CRYPTOGAMS Keccak assembly (the keccak-asm backend used by reth), benches/shake.rs. Only on
-# the 64-bit targets reth ships: its build script panics on other targets (32-bit x86 without
-# a detected MMX feature, and every architecture CRYPTOGAMS lacks).
-[target.'cfg(any(target_arch = "x86_64", target_arch = "aarch64"))'.dependencies]
+# x86_64 and aarch64 targets whose assembler flavor its build script knows: it panics on 32-bit
+# x86 without MMX and other architectures, and emits untranslated (unassemblable) aarch64 code
+# on OSes it has no flavor for, such as Android and FreeBSD.
+[target.'cfg(any(all(target_arch = "x86_64", any(unix, windows)), all(target_arch = "aarch64", any(target_os = "linux", target_os = "macos", target_os = "ios", target_os = "windows"))))'.dependencies]
 sha3-asm = "=0.1.9"
 
 [build-dependencies]

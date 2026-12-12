@@ -57,3 +57,11 @@ import Harness
 #print axioms Harness.Main.verify_correct_spec_192s
 #print axioms Harness.Main.verify_correct_spec_256f
 #print axioms Harness.Main.verify_correct_spec_256s
+
+-- Portable SHA-256: caller, callee, linked data and the independent inventories
+#print axioms Harness.Sha2.Portable.schedule_ok
+#print axioms Harness.Sha2.Portable.compress_portable_ok
+#print axioms Harness.Sha2.Portable.constants_eq_elf
+#print axioms Harness.Sha2.Portable.constants_loaded
+#print axioms Harness.Sha2.Portable.same_words
+#print axioms Harness.Sha2.Portable.same_constants

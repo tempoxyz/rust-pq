@@ -41,3 +41,15 @@ roots = [
   "VerifiedLibraries.Musl.Proofs.MemsetLargeSym",
   "VerifiedLibraries.Musl.Proofs.MemsetSym",
 ]
+
+# Only the side-by-side inventory theorem imports these independent data
+# modules. Neither of the primary contracts imports the hand semantics.
+[[lean_lib]]
+name = "RpqBinary"
+srcDir = "cross-check"
+roots = ["RpqBinary.Model", "RpqBinary.Attr", "RpqBinary.Program"]
+
+[[lean_lib]]
+name = "Bridge"
+srcDir = "cross-check/sail/bridge"
+roots = ["Bridge.Words"]

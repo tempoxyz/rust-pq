@@ -90,6 +90,8 @@ import Harness.Shake.Vfy16Ok
 import Harness.Shake.Vfy24Ok
 import Harness.Shake.Vfy32Ok
 import Harness.Shake.Sign16Top
+import Harness.Shake.Sign24Top
+import Harness.Shake.Sign32Top
 import Harness.Sha2.SchedOk
 import Harness.Sha2.Portable.Compress
 import Harness.Sha2.Portable.Agreement

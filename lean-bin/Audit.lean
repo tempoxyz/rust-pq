@@ -32,6 +32,12 @@ import Harness
 #print axioms Harness.Shake.Sign16.sign16_ok
 #print axioms Harness.Shake.Sign16.sign16_ok_128s
 #print axioms Harness.Shake.Sign16.sign16_ok_128f
+#print axioms Harness.Shake.Sign24.sign24_ok
+#print axioms Harness.Shake.Sign24.sign24_ok_192s
+#print axioms Harness.Shake.Sign24.sign24_ok_192f
+#print axioms Harness.Shake.Sign32.sign32_ok
+#print axioms Harness.Shake.Sign32.sign32_ok_256s
+#print axioms Harness.Shake.Sign32.sign32_ok_256f
 
 -- SHA-2 core primitives and SHA2-128s/128f keygen
 #print axioms Harness.Sha2.Sched.sched_ok
@@ -59,6 +65,10 @@ import Harness
 #print axioms Harness.Main.verify_correct_spec_256s
 #print axioms Harness.Main.sign_correct_spec_128s
 #print axioms Harness.Main.sign_correct_spec_128f
+#print axioms Harness.Main.sign_correct_spec_192s
+#print axioms Harness.Main.sign_correct_spec_192f
+#print axioms Harness.Main.sign_correct_spec_256s
+#print axioms Harness.Main.sign_correct_spec_256f
 
 -- Portable SHA-256: caller, callee, linked data and the independent inventories
 #print axioms Harness.Sha2.Portable.schedule_ok

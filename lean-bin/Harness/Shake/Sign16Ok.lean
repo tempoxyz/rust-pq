@@ -776,16 +776,16 @@ theorem hpk29 (s : State) (P : BitVec 64) (n m h d hp a k : Nat) (z0 z1 z2 z3 z4
       SepWP Harness.Text.textProg target s'
         (((s.sp + 296#64) ↦ₛ pk) ∗ ((s.sp + 312#64) ↦₆₄ 0#64) ∗ ((s.sp + 320#64) ↦₆₄ 1#64) ∗
          ((s.sp + 328#64) ↦₆₄ 0#64) ∗ ((s.sp + 336#64) ↦ₛ pk) ∗ ((s.sp + 56#64) ↦₆₄ P) ∗
-         Vfy16.Prm P n m h d hp a k ∗ ((s.sp + 48#64) ↦₃₂ BitVec.ofNat 32 d) ∗ F) post) :
+         Vfy16.PrmR P n m h d hp a k ∗ ((s.sp + 48#64) ↦₃₂ BitVec.ofNat 32 d) ∗ F) post) :
     SepWP Harness.Text.textProg target s
       (((s.sp + 296#64) ↦ₛ pk) ∗
        ((s.sp + 312#64) ↦₆₄ z0) ∗ ((s.sp + 320#64) ↦₆₄ z1) ∗ ((s.sp + 328#64) ↦₆₄ z2) ∗
        ((s.sp + 336#64) ↦₆₄ z3) ∗ ((s.sp + 344#64) ↦₆₄ z4) ∗ ((s.sp + 56#64) ↦₆₄ P) ∗
-       Vfy16.Prm P n m h d hp a k ∗ ((s.sp + 48#64) ↦₃₂ o) ∗ F) post := by
+       Vfy16.PrmR P n m h d hp a k ∗ ((s.sp + 48#64) ↦₃₂ o) ∗ F) post := by
   have hcode := sign16_hasCode
   match pk, hpk with
   | [b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15], _ =>
-  simp only [Vfy16.Prm] at hnext ⊢
+  simp only [Vfy16.PrmR] at hnext ⊢
   simp only [pointsToBytes_cons, pointsToBytes_nil, sepConj_emp, BitVec.add_assoc,
     BitVec.reduceAdd] at hnext ⊢
   wp_sym_steps 44
@@ -900,7 +900,7 @@ theorem sign16_4ec (hdr : subroutine_ok Harness.Text.textProg 0x21687c#64 doRese
     SepWP Harness.Text.textProg x30 s
       (((s.sp + 296#64) ↦ₛ pk) ∗ ((s.sp + 312#64) ↦₆₄ c0) ∗ ((s.sp + 320#64) ↦₆₄ c1) ∗
        ((s.sp + 328#64) ↦₆₄ c2) ∗ ((s.sp + 336#64) ↦₆₄ c3) ∗ ((s.sp + 344#64) ↦₆₄ c4) ∗
-       ((s.sp + 56#64) ↦₆₄ P) ∗ Vfy16.Prm P n m h (k + 1) hp a kk ∗ ((s.sp + 48#64) ↦₃₂ o) ∗
+       ((s.sp + 56#64) ↦₆₄ P) ∗ Vfy16.PrmR P n m h (k + 1) hp a kk ∗ ((s.sp + 48#64) ↦₃₂ o) ∗
        ((s.sp + 24#64) ↦₆₄ u0) ∗ ((s.sp + 32#64) ↦₆₄ u1) ∗
        (s.sp ↦₃₂ l0) ∗ ((s.sp + 64#64) ↦₆₄ z3) ∗ ((s.sp + 72#64) ↦₆₄ BitVec.ofNat 64 hp) ∗
        TabG s.sp ∗ ((s.sp + 152#64) ↦₆₄ BitVec.ofNat 64 t) ∗ ((s.sp + 160#64) ↦₆₄ z4) ∗
@@ -927,7 +927,7 @@ theorem sign16_4ec (hdr : subroutine_ok Harness.Text.textProg 0x21687c#64 doRese
   refine sepWP_of_pre_eq ?_ (sign16_htt hdr hmc h16 hwd hxn hxpk seed sk hseed hsk k hp N W mask
     hd hp0 hp32 hN hNf hN64 hmask hW hlen s2 pk t leaf off 0 l0 1#64 z0 z1 z2 z3 z4 P w o0 o1 o2
     o3 o4 o5 R fs hR hfs hfs' fp outp q0 q1 q2 x19 x20 x21 x22 x23 x24 x25 x26 x27 x28 x29 x30
-    (((s1.sp + 296#64) ↦ₛ pk) ∗ Vfy16.Prm P n m h (k + 1) hp a kk ∗ F) post ht hleaf hpk
+    (((s1.sp + 296#64) ↦ₛ pk) ∗ Vfy16.PrmR P n m h (k + 1) hp a kk ∗ F) post ht hleaf hpk
     (vj_empty (s2.sp + 312#64) (560 + 16 * hp)).1 hoff hpc2 hrun2 hal2
     (by rw [h19, hsp2]) (by rw [h20, hsp2]) (by rw [h21, hsp2])
     (by rw [k2.1 22#5 (by decide), k1.1 22#5 (by decide), hx22]) (by rw [h23])

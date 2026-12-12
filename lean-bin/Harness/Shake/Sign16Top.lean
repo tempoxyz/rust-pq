@@ -1,3 +1,4 @@
+import Harness.Shake.Sign16Contract
 import Harness.Shake.Sign16Main
 import Harness.Shake.Sign16Spec
 import Harness.MemOpsProof
@@ -281,34 +282,6 @@ theorem m24 (o : BitVec 64) : memRegion o 24 = (memRegion o 8 ∗ memRegion (o +
   all_goals try simp only [BitVec.add_assoc, BitVec.reduceAdd]
   all_goals try rfl
 
-/-- The returned `Vec<u8>`: capacity, pointer, length, and the bytes. -/
-abbrev OutSig (outp : BitVec 64) (sig : List (BitVec 8)) : SepProp :=
-  ∃∗ cap : BitVec 64, ∃∗ ptr : BitVec 64, ∃∗ Rest : SepProp,
-    (outp ↦₆₄ cap) ∗ ((outp + 8#64) ↦₆₄ ptr) ∗
-    ((outp + 16#64) ↦₆₄ BitVec.ofNat 64 sig.length) ∗ (ptr ↦ₛ sig) ∗ Rest
-
-/-- The heap the signer's per-layer work may use. -/
-abbrev sgW (p : _root_.Spec.Params) : Nat :=
-  2500 + 6 * (560 + 16 * p.hp) + 2 * (p.d * (560 + 16 * p.hp))
-
-/-- `slh_sign_internal_with::<Shake, 16>`: `x0` the return slot, `x1` the parameters, `x2, x3`
-the message; the secret key at `0x1244642`, `addrnd` at `0x1244682`. -/
-def sign16Spec : Arm64.Spec (_root_.Spec.Params × BitVec 64 × BitVec 64 × BitVec 64 ×
-    List (BitVec 8) × List (BitVec 8) × List (BitVec 8) × Nat) where
-  pre := fun (p, outp, P, pm, msg, sk, addrnd, off) s0 =>
-    ⌜s0.readReg64 (.gpr 0#5) = outp ∧ s0.readReg64 (.gpr 1#5) = P ∧
-      s0.readReg64 (.gpr 2#5) = pm ∧ s0.readReg64 (.gpr 3#5) = BitVec.ofNat 64 msg.length ∧
-      p.family = .shake ∧ p.n = 16 ∧ p.Valid ∧ sk.length = 64 ∧ addrnd.length = 16 ∧
-      msg.length < 2 ^ 64 ∧
-      off + p.m + 48 * p.k + 200 + 7 * (p.k * (16 + 16 * p.a)) + p.d * sgW p +
-        p.d * (560 + 16 * p.hp) ≤ 0x1000000⌝ ∗
-    Vfy16.Prm P 16 p.m p.h p.d p.hp p.a p.k ∗ (pm ↦ₛ msg) ∗ (0x1244642#64 ↦ₛ sk) ∗
-    (0x1244682#64 ↦ₛ addrnd) ∗ memRegion outp 24 ∗
-    Tables ∗ Thash16.Tables2 ∗ Xmss16.TreeTyp ∗ TypS ∗ rc ∗ HMsg16.HeapAt off ∗
-    stackFrameAt s0.sp 10768
-  post := fun (p, outp, _P, _pm, msg, sk, addrnd, _off) _s0 _sf =>
-    OutSig outp (Sig16.signB p msg sk addrnd)
-
 theorem tabZ_fold' (sp t0 t1 t2 t3 t4 t5 t6 t7 : BitVec 64) (R : SepProp) :
     (((sp + 80#64) ↦₆₄ t0) ∗ ((sp + 88#64) ↦₆₄ t1) ∗ ((sp + 96#64) ↦₆₄ t2) ∗
       ((sp + 104#64) ↦₆₄ t3) ∗ ((sp + 112#64) ↦₆₄ t4) ∗ ((sp + 120#64) ↦₆₄ t5) ∗
@@ -346,13 +319,17 @@ theorem sf_re (sp : BitVec 64) (R : SepProp) :
 
 theorem mout_sig (b x19 x20 x21 x22 x23 x24 x25 x26 x27 x28 x29 x30 sp outp : BitVec 64)
     (RF ht R fs : List (BitVec 8)) (fp : BitVec 64) (offB capJ' : Nat) (ptrJ' : BitVec 64)
-    (Rest : SepProp) :
+    (Rest : SepProp) (hbo : offB ≤ 0x1000000) (hfs : fs.length < 65536)
+    (hsize : 0 < RF.length + ht.length ∧ RF.length + ht.length < 65536) :
     (Xmss16.Saved b x19 x20 x21 x22 x23 x24 x25 x26 x27 x28 x29 x30 ∗
-      mOut sp outp RF ht R fs fp offB capJ' ptrJ' Rest) ⊢ OutSig outp (RF ++ ht) := by
+      mOut sp outp RF ht R fs fp offB capJ' ptrJ' Rest) ⊢ OutSig outp b (RF ++ ht) := by
   simp only [OutSig]
   refine Entails.sepExists_right (BitVec.ofNat 64 (rnc1 RF.length ht.length RF.length))
-    (Entails.sepExists_right (newPtr1 (offB + 32 + fs.length)) (Entails.sepExists_right
-      (Xmss16.Saved b x19 x20 x21 x22 x23 x24 x25 x26 x27 x28 x29 x30 ∗
+    (Entails.sepExists_right (newPtr1 (offB + 32 + fs.length)) (Entails.sepExists_right x20 (Entails.sepExists_right
+      (((b - 96#64) ↦₆₄ x29) ∗ ((b - 88#64) ↦₆₄ x30) ∗ ((b - 80#64) ↦₆₄ x28) ∗
+        ((b - 72#64) ↦₆₄ x27) ∗ ((b - 64#64) ↦₆₄ x26) ∗ ((b - 56#64) ↦₆₄ x25) ∗
+        ((b - 48#64) ↦₆₄ x24) ∗ ((b - 40#64) ↦₆₄ x23) ∗ ((b - 32#64) ↦₆₄ x22) ∗
+        ((b - 24#64) ↦₆₄ x21) ∗ ((b - 8#64) ↦₆₄ x19) ∗
         ((sp + 656#64) ↦₆₄ BitVec.ofNat 64 (rnc1 RF.length ht.length RF.length)) ∗
         ((sp + 664#64) ↦₆₄ newPtr1 (offB + 32 + fs.length)) ∗
         memRegion (newPtr1 (offB + 32 + fs.length) + BitVec.ofNat 64 (RF.length + ht.length))
@@ -363,9 +340,14 @@ theorem mout_sig (b x19 x20 x21 x22 x23 x24 x25 x26 x27 x28 x29 x30 sp outp : Bi
         ((sp + 328#64) ↦₆₄ BitVec.ofNat 64 ht.length) ∗
         ((sp + 40#64) ↦₆₄ outp) ∗ stackFrameAt sp 112 ∗
         ((sp + 672#64) ↦₆₄ BitVec.ofNat 64 RF.length) ∗
-        (newPtr1 (offB + 16) ↦ₛ RF) ∗ (newPtr1 offB ↦ₛ R) ∗ Rest) ?_))
+        (newPtr1 (offB + 16) ↦ₛ RF) ∗ (newPtr1 offB ↦ₛ R) ∗ Rest) ?_)))
   rw [List.length_append]
-  exact Entails.of_eq (by simp only [mOut]; ac_rfl)
+  refine Entails.pure_right ⟨?_, hsize.1, hsize.2, ?_⟩ (Entails.of_eq ?_)
+  · have hcap := (rnc1_h RF.length ht.length).2
+    rw [BitVec.toNat_ofNat]
+    omega
+  · simp only [newPtr1, BitVec.toNat_add, BitVec.toNat_ofNat, Arm64.USER_VA_LIMIT]; omega
+  · simp only [mOut, Xmss16.Saved]; ac_rfl
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 400000000 in
@@ -443,7 +425,7 @@ theorem sign16_okC (hms : MemsetOk) (hmc : MemcpyOk)
      memRegion (s0.sp - 960#64 + 448#64) 208, memRegion (s0.sp - 960#64 + 656#64) 208,
      (s0.sp - 960#64 + 208#64) ↦₆₄ m208, (s0.sp - 960#64 + 216#64) ↦₆₄ m216,
      memRegion (s0.sp - 960#64 + 224#64) 24,
-     TabZ (s0.sp - 960#64) m80 m88 m96 m104 m112 m120 m128 m136, (P + 8#64) ↦₆₄ BitVec.ofNat 64 p.m,
+     TabZ (s0.sp - 960#64) m80 m88 m96 m104 m112 m120 m128 m136, (P + 8#64) ↦₆₄ᵣ BitVec.ofNat 64 p.m,
      0x1244682#64 ↦ₛ addrnd, 0x1244662#64 ↦ₛ [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13, e14, e15],
      0x1244672#64 ↦ₛ sk.drop 48, pm ↦ₛ msg, HMsg16.HeapAt off, rc, stackFrameAt (s0.sp - 960#64) 720,
      Thash16.Tables2]
@@ -461,8 +443,8 @@ theorem sign16_okC (hms : MemsetOk) (hmc : MemcpyOk)
   generalize hR : Spec.shake256 (prfOf (c1 ++ c0) (c3 ++ c2) (c5 ++ c4) (c7 ++ c6) (c9 ++ c8) (c11 ++ c10) (c13 ++ c12) (c15 ++ c14) ++ addrnd ++ msg) 16 = R
   generalize hD : Sponge.finishRef (HMsg16.result R [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13, e14, e15] (List.drop 48 sk) msg).1 (HMsg16.result R [e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13, e14, e15] (List.drop 48 sk) msg).2 p.m = D
   have hDl : D.length = p.m := by rw [← hD]; exact Xpk16.finishRef_length _ _ _
-  wp_reframe [(P + 16#64) ↦₃₂ BitVec.ofNat 32 p.h, (P + 24#64) ↦₃₂ BitVec.ofNat 32 p.hp,
-    (P + 28#64) ↦₃₂ BitVec.ofNat 32 p.a, (P + 32#64) ↦₃₂ BitVec.ofNat 32 p.k,
+  wp_reframe [(P + 16#64) ↦₃₂ᵣ BitVec.ofNat 32 p.h, (P + 24#64) ↦₃₂ᵣ BitVec.ofNat 32 p.hp,
+    (P + 28#64) ↦₃₂ᵣ BitVec.ofNat 32 p.a, (P + 32#64) ↦₃₂ᵣ BitVec.ofNat 32 p.k,
     (sf.sp + 232#64) ↦₆₄ (0x244638#64 + BitVec.ofNat 64 off), (sf.sp + 240#64) ↦₆₄ BitVec.ofNat 64 p.m,
     (sf.sp + 56#64) ↦₆₄ m56]
   simp only [sepConj_assoc]
@@ -592,15 +574,23 @@ theorem sign16_okC (hms : MemsetOk) (hmc : MemcpyOk)
       hk3.1 27#5 (by decide), d27, List.length_take, Nat.min_eq_left (by omega)])
     (by rw [hk6.1 28#5 (by decide), hk5.1 28#5 (by decide), hk4.1 28#5 (by decide),
       hk3.1 28#5 (by decide), d28]) ?_)
-  · simp only [Xmss16.Cells, At, Tables, Thash16.Tables2, TabG, Vfy16.Prm, Xmss16.Saved,
+  · simp only [Xmss16.Cells, At, Tables, Thash16.Tables2, TabG, Vfy16.PrmR, Xmss16.Saved,
       Harness.Alloc.HeapAt, BitVec.add_assoc, BitVec.reduceAdd, sepConj_assoc,
       Nat.sub_add_cancel hd1, Nat.sub_add_cancel ha1, Nat.sub_add_cancel hk1]
     ac_rfl
-  · intro fp capJ' ptrJ' offB Rest s' hpc' hrun' hsp' r19 r20 r21 r22 r23 r24 r25 r26 r27 r28 r29 hv'
+  · intro fp capJ' ptrJ' offB Rest s' hbo hpc' hrun' hsp' r19 r20 r21 r22 r23 r24 r25 r26 r27 r28 r29 hv'
     refine ⟨fun hmf => ?_, hsp', r19, r20, r21, r22, r23, r24, r25, r26, r27, r28, r29,
       hv'.trans (hk6.2.2.trans (hk5.2.2.trans (hk4.2.2.trans (hk3.2.2.trans (hk2.2.2.trans gv1)))))⟩
     refine Satisfies.mono (sepConj_mono_left (Entails.trans (mout_sig _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-      _ _ _ _ _ _ _ _ Rest) (Entails.of_eq ?_))) hmf
+      _ _ _ _ _ _ _ _ Rest hbo (by
+        rw [forsSigF_length, Nat.sub_add_cancel hk1, Nat.sub_add_cancel ha1]
+        exact Nat.lt_of_le_of_lt (Nat.mul_le_mul hk35 (by omega : 16 + 16 * p.a ≤ 240)) (by decide))
+      (by
+        simp only [List.length_append, hRl, forsSigF_length, mHT, htLen, List.length_nil,
+          Nat.sub_add_cancel hk1, Nat.sub_add_cancel ha1, Nat.sub_add_cancel hd1]
+        have hf := Nat.mul_le_mul hk35 (by omega : 16 + 16 * p.a ≤ 240)
+        have hh := Nat.mul_le_mul hd22 (by omega : 560 + 16 * p.hp ≤ 704)
+        omega)) (Entails.of_eq ?_))) hmf
     have hRB : Sig16.rB msg sk addrnd = R := by
       rw [← hR]
       simp only [Sig16.rB, hc, prfOf, Kg16.gather_hw, List.cons_append, List.nil_append]
@@ -608,7 +598,8 @@ theorem sign16_okC (hms : MemsetOk) (hmc : MemcpyOk)
       rw [← hD]
       simp only [Sig16.digB, hRB, he,
         List.take_of_length_le (show (sk.drop 48).length ≤ 16 by simp [hsk])]
-    show OutSig outp _ = OutSig outp (Sig16.signB p msg sk addrnd)
+    show OutSig outp (s6.sp + 960#64) _ = OutSig outp s0.sp (Sig16.signB p msg sk addrnd)
+    rw [hs0]
     simp only [Sig16.signB, Sig16.sigFB, Sig16.sigHB, Sig16.pkFB, Sig16.dsB, Sig16.tB, Sig16.lB,
       hRB, hdig, ha, he, hmd, htb, hlb, mHT, mPK, Fpk16.digits, Vfy16.treeB, Vfy16.leafB,
       Nat.sub_add_cancel hd1, Nat.sub_add_cancel ha1, Nat.sub_add_cancel hk1, List.range_eq_range',
@@ -627,22 +618,13 @@ theorem sign16_ok : subroutine_ok Harness.Text.textProg 0x22a0e8#64 sign16Spec :
     (Xmss16.xmss16_ok hms hmc)
     (Xpk16.xpk16_ok hgo (dr_ok hmc) h16 (ThashPair16.thashPair16_ok hms hmc) hmc)
 
-/-- sign16Spec at a fixed parameter set p, with FIPS 205's slh_sign_internal as the returned
-signature. -/
-def sign16SpecAt (p : _root_.Spec.Params) : Arm64.Spec (BitVec 64 × BitVec 64 × BitVec 64 ×
-    List (BitVec 8) × List (BitVec 8) × List (BitVec 8) × Nat) where
-  pre := fun (outp, P, pm, msg, sk, addrnd, off) s0 =>
-    sign16Spec.pre (p, outp, P, pm, msg, sk, addrnd, off) s0
-  post := fun (outp, _P, _pm, msg, sk, addrnd, _off) _s0 _sf =>
-    OutSig outp (_root_.Spec.slhSignInternal p msg sk addrnd)
-
 theorem sign16_ok_at (p : _root_.Spec.Params)
     (hsig : ∀ msg sk addrnd,
       _root_.Spec.slhSignInternal p msg sk addrnd = Sig16.signB p msg sk addrnd) :
     subroutine_ok Harness.Text.textProg 0x22a0e8#64 (sign16SpecAt p) :=
-  subroutine_ok_refine sign16_ok (fun ⟨outp, P, pm, msg, sk, addrnd, off⟩ R _s0 hp =>
+  subroutine_ok_refine sign16_ok (fun ⟨outp, P, pm, msg, sk, addrnd, off⟩ R s0 hp =>
     ⟨(p, outp, P, pm, msg, sk, addrnd, off), hp, fun sf hq => by
-      show sf.mem ⊨ OutSig outp (_root_.Spec.slhSignInternal p msg sk addrnd) ∗ R
+      show sf.mem ⊨ OutSig outp s0.sp (_root_.Spec.slhSignInternal p msg sk addrnd) ∗ R
       rw [hsig]; exact hq⟩)
 
 /-- SLH-DSA-SHAKE-128s: slh_sign_internal::<16> returns FIPS 205's signature. -/

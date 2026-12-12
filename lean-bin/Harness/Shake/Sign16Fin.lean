@@ -131,11 +131,11 @@ theorem sneon (s : State) (l0 l1 z0 z1 t0 t1 t2 t3 t4 t5 t6 t7 p m : BitVec 64)
       KeepRegs [19#5, 20#5, 21#5, 23#5, 24#5, 25#5, 26#5, 27#5, 28#5] s s' →
       SepWP Harness.Text.textProg target s'
         (((s.sp + 656#64) ↦₆₄ l0) ∗ ((s.sp + 664#64) ↦₆₄ l1) ∗ Tables2 ∗ TabG s.sp ∗
-         ((p + 8#64) ↦₆₄ m) ∗ ((s.sp + 208#64) ↦₆₄ c0) ∗ ((s.sp + 216#64) ↦₆₄ c1) ∗ F) post) :
+         ((p + 8#64) ↦₆₄ᵣ m) ∗ ((s.sp + 208#64) ↦₆₄ c0) ∗ ((s.sp + 216#64) ↦₆₄ c1) ∗ F) post) :
     SepWP Harness.Text.textProg target s
       (((s.sp + 656#64) ↦₆₄ l0) ∗ ((s.sp + 664#64) ↦₆₄ l1) ∗ Tables2 ∗
        TabZ s.sp t0 t1 t2 t3 t4 t5 t6 t7 ∗
-       ((p + 8#64) ↦₆₄ m) ∗ ((s.sp + 208#64) ↦₆₄ z0) ∗ ((s.sp + 216#64) ↦₆₄ z1) ∗ F) post := by
+       ((p + 8#64) ↦₆₄ᵣ m) ∗ ((s.sp + 208#64) ↦₆₄ z0) ∗ ((s.sp + 216#64) ↦₆₄ z1) ∗ F) post := by
   have hcode := sign16_hasCode
   simp only [TabG, TabZ, Tables2] at hnext ⊢
   wp_sym_steps 40

@@ -108,6 +108,7 @@ import Harness.Main.KeygenSha2_128s
 import Harness.Main.KeygenSha2_128f
 import Harness.Main.Verify128f
 import Harness.Main.Verify128s
+import Harness.Main.Sign
 import Harness.Main.Verify192f
 import Harness.Main.Verify192s
 import Harness.Main.Verify256f

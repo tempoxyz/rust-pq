@@ -123,10 +123,24 @@ in the production inventory. On x86 Linux, `--qemu` uses
 The freestanding harness reads an operation, parameter-set selector and
 payload from stdin. [Harness/Main](Harness/Main) contains whole-ELF
 `ElfCorrect` theorems (from entry to specified stdout and exit 0, under
-each theorem's loader, input and resource conditions): SHAKE keygen and
-verification for all six sets, and SHA2-128s/128f keygen. The
-[SHAKE-128s/128f signing results](Harness/Shake/Sign16Top.lean) are subroutine
-contracts, not whole-ELF signing theorems. The [headline list](Audit.lean)
+each theorem's loader, input and resource conditions). **16 of the 36
+operation/parameter-set pairs** have this guarantee:
+
+| FIPS 205 family | Keygen | Sign | Verify |
+| --- | --- | --- | --- |
+| SHAKE | All six | 128s, 128f | All six |
+| SHA-2 | 128s, 128f | — | — |
+
+[Signing](Harness/Main/Sign.lean) includes the public wrapper, not just
+the internal signing call. For every 64-byte private key, 16-byte additional
+randomness, context of at most 255 bytes and message such that the entire
+request is shorter than 1 MiB, the ELF returns exactly the bytes of
+`Spec.slhSign` (Algorithm 22). [SignApi](Harness/Main/SignApi.lean) follows
+the context allocation and tail call. [SignSteps](Harness/Main/SignSteps.lean)
+covers dispatch, the result niche check and stdout write. The signer's
+[contract](Harness/Shake/Sign16Contract.lean) uses the mapped read-only
+parameters, bounds the returned buffer and exposes the spill slot reused
+by `write_all`. The [headline list](Audit.lean)
 is the exact inventory. The linked musl contracts are discharged in
 [MemOpsProof.lean](Harness/MemOpsProof.lean).
 

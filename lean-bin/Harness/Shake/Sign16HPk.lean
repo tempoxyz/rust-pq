@@ -6,6 +6,7 @@ signature \`Vec<u8>\` at \`sp + 0x138\`, and \`d\` saved at \`sp + 0x30\`.
 import Harness.Shake.Sign16Code
 import Harness.Shake.Xpk16Load
 import Harness.Shake.Vfy16Pro
+import Harness.Shake.Params16
 open Arm64 ProofLib KeccakBin KeccakBin.Round
 
 namespace Harness.Shake.Sign16
@@ -27,16 +28,16 @@ theorem hpk (s : State) (P : BitVec 64) (n m h d hp a k : Nat) (z0 z1 z2 z3 z4 :
       SepWP Harness.Text.textProg target s'
         (((s.sp + 296#64) ↦ₛ pk) ∗ ((s.sp + 312#64) ↦₆₄ 0#64) ∗ ((s.sp + 320#64) ↦₆₄ 1#64) ∗
          ((s.sp + 328#64) ↦₆₄ 0#64) ∗ ((s.sp + 336#64) ↦ₛ pk) ∗ ((s.sp + 56#64) ↦₆₄ P) ∗
-         Vfy16.Prm P n m h d hp a k ∗ ((s.sp + 48#64) ↦₃₂ BitVec.ofNat 32 d) ∗ F) post) :
+         Vfy16.PrmR P n m h d hp a k ∗ ((s.sp + 48#64) ↦₃₂ BitVec.ofNat 32 d) ∗ F) post) :
     SepWP Harness.Text.textProg target s
       (((s.sp + 296#64) ↦ₛ pk) ∗
        ((s.sp + 312#64) ↦₆₄ z0) ∗ ((s.sp + 320#64) ↦₆₄ z1) ∗ ((s.sp + 328#64) ↦₆₄ z2) ∗
        ((s.sp + 336#64) ↦₆₄ z3) ∗ ((s.sp + 344#64) ↦₆₄ z4) ∗ ((s.sp + 56#64) ↦₆₄ P) ∗
-       Vfy16.Prm P n m h d hp a k ∗ ((s.sp + 48#64) ↦₃₂ o) ∗ F) post := by
+       Vfy16.PrmR P n m h d hp a k ∗ ((s.sp + 48#64) ↦₃₂ o) ∗ F) post := by
   have hcode := sign16_hasCode
   match pk, hpk with
   | [b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15], _ =>
-  simp only [Vfy16.Prm] at hnext ⊢
+  simp only [Vfy16.PrmR] at hnext ⊢
   simp only [pointsToBytes_cons, pointsToBytes_nil, sepConj_emp, BitVec.add_assoc,
     BitVec.reduceAdd] at hnext ⊢
   wp_sym_steps 44

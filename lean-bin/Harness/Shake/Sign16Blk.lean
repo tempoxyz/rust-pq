@@ -55,6 +55,7 @@ theorem ult_false (x y : Nat) (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) (h : y ≤ x) 
 /-- What the first block leaves alone. -/
 abbrev KdA : List (BitVec 5) := [19#5, 20#5, 21#5, 22#5, 23#5, 24#5]
 
+set_option proofLib.wpAutoFocusInSteps true in
 set_option maxHeartbeats 16000000 in
 /-- `0x22a380`: `md = ⌈ka/8⌉`, `tb = ⌈(h - h')/8⌉`, the check `md + tb ≤ m`, the spill of the
 parameter pointer, and the tree-index loop's setup. -/
@@ -80,13 +81,13 @@ theorem sdigA (s : State) (P dp z38 : BitVec 64) (m h hp a k : Nat)
       s'.readReg64 (.gpr 29#5) = BitVec.ofNat 64 hp →
       KeepRegsV KdA s s' →
       SepWP Harness.Text.textProg target s'
-        (((P + 16#64) ↦₃₂ BitVec.ofNat 32 h) ∗ ((P + 24#64) ↦₃₂ BitVec.ofNat 32 hp) ∗
-         ((P + 28#64) ↦₃₂ BitVec.ofNat 32 a) ∗ ((P + 32#64) ↦₃₂ BitVec.ofNat 32 k) ∗
+        (((P + 16#64) ↦₃₂ᵣ BitVec.ofNat 32 h) ∗ ((P + 24#64) ↦₃₂ᵣ BitVec.ofNat 32 hp) ∗
+         ((P + 28#64) ↦₃₂ᵣ BitVec.ofNat 32 a) ∗ ((P + 32#64) ↦₃₂ᵣ BitVec.ofNat 32 k) ∗
          ((s.sp + 232#64) ↦₆₄ dp) ∗ ((s.sp + 240#64) ↦₆₄ BitVec.ofNat 64 m) ∗
          ((s.sp + 56#64) ↦₆₄ P) ∗ F) post) :
     SepWP Harness.Text.textProg target s
-      (((P + 16#64) ↦₃₂ BitVec.ofNat 32 h) ∗ ((P + 24#64) ↦₃₂ BitVec.ofNat 32 hp) ∗
-       ((P + 28#64) ↦₃₂ BitVec.ofNat 32 a) ∗ ((P + 32#64) ↦₃₂ BitVec.ofNat 32 k) ∗
+      (((P + 16#64) ↦₃₂ᵣ BitVec.ofNat 32 h) ∗ ((P + 24#64) ↦₃₂ᵣ BitVec.ofNat 32 hp) ∗
+       ((P + 28#64) ↦₃₂ᵣ BitVec.ofNat 32 a) ∗ ((P + 32#64) ↦₃₂ᵣ BitVec.ofNat 32 k) ∗
        ((s.sp + 232#64) ↦₆₄ dp) ∗ ((s.sp + 240#64) ↦₆₄ BitVec.ofNat 64 m) ∗
        ((s.sp + 56#64) ↦₆₄ z38) ∗ F) post := by
   have hcode := sign16_hasCode

@@ -116,7 +116,7 @@ theorem sign16_4bc (hfpk : subroutine_ok Harness.Text.textProg 0x22b864#64 Fpk16
        Tables ∗ Thash16.Tables2 ∗ rc ∗ HeapAt off ∗ stackFrameAt s.sp 1968 ∗
        (((s.sp + 312#64) ↦₆₄ c0) ∗ ((s.sp + 320#64) ↦₆₄ c1) ∗
        ((s.sp + 328#64) ↦₆₄ c2) ∗ ((s.sp + 336#64) ↦₆₄ c3) ∗ ((s.sp + 344#64) ↦₆₄ c4) ∗
-       ((s.sp + 56#64) ↦₆₄ P) ∗ Vfy16.Prm P n m h (k + 1) hp a kf ∗ ((s.sp + 48#64) ↦₃₂ o) ∗
+       ((s.sp + 56#64) ↦₆₄ P) ∗ Vfy16.PrmR P n m h (k + 1) hp a kf ∗ ((s.sp + 48#64) ↦₃₂ o) ∗
        ((s.sp + 24#64) ↦₆₄ u0) ∗ ((s.sp + 32#64) ↦₆₄ u1) ∗
        ((s.sp + 64#64) ↦₆₄ z3) ∗ ((s.sp + 72#64) ↦₆₄ BitVec.ofNat 64 hp) ∗
        TabG s.sp ∗ ((s.sp + 152#64) ↦₆₄ BitVec.ofNat 64 t) ∗ ((s.sp + 160#64) ↦₆₄ z4) ∗
@@ -347,7 +347,7 @@ theorem sign16_6cc (hgo : subroutine_ok Harness.Text.textProg 0x216818#64 growOn
     (hx28 : s.readReg64 (.gpr 28#5) = md)
     (hfin : ∀ (fp : BitVec 64) (capJ' : Nat) (ptrJ' : BitVec 64) (offB : Nat) (Rest : SepProp)
       (s' : State),
-      s'.pc = x30 → s'.status = .Running → s'.sp = s.sp + 960#64 →
+      offB ≤ 0x1000000 → s'.pc = x30 → s'.status = .Running → s'.sp = s.sp + 960#64 →
       s'.readReg64 (.gpr 19#5) = x19 → s'.readReg64 (.gpr 20#5) = x20 →
       s'.readReg64 (.gpr 21#5) = x21 → s'.readReg64 (.gpr 22#5) = x22 →
       s'.readReg64 (.gpr 23#5) = x23 → s'.readReg64 (.gpr 24#5) = x24 →
@@ -378,7 +378,7 @@ theorem sign16_6cc (hgo : subroutine_ok Harness.Text.textProg 0x216818#64 growOn
        (memRegion (s.sp + 296#64) 16 ∗ (s.sp ↦₆₄ y0) ∗ At (s.sp + 248#64) layer tree typ kq w2 w3 ∗
         ((s.sp + 312#64) ↦₆₄ c0) ∗ ((s.sp + 320#64) ↦₆₄ c1) ∗ ((s.sp + 328#64) ↦₆₄ c2) ∗
         ((s.sp + 336#64) ↦₆₄ c3) ∗ ((s.sp + 344#64) ↦₆₄ c4) ∗
-        ((s.sp + 56#64) ↦₆₄ P) ∗ Vfy16.Prm P pn pm h (k + 1) hp (n + 1) (m + 1) ∗
+        ((s.sp + 56#64) ↦₆₄ P) ∗ Vfy16.PrmR P pn pm h (k + 1) hp (n + 1) (m + 1) ∗
         ((s.sp + 24#64) ↦₆₄ u24) ∗ TabG s.sp ∗ ((s.sp + 152#64) ↦₆₄ BitVec.ofNat 64 t) ∗
         memRegion (s.sp + 352#64) 24 ∗ ((s.sp + 392#64) ↦₆₄ z2) ∗ memRegion (s.sp + 400#64) 16 ∗
         ((s.sp + 440#64) ↦₃₂ j440) ∗ ((s.sp + 164#64) ↦₃₂ j164) ∗
@@ -428,7 +428,7 @@ theorem sign16_6cc (hgo : subroutine_ok Harness.Text.textProg 0x216818#64 growOn
       sfN_split (s.sp - BitVec.ofNat 64 1968) (N - 1968) 3648 (by omega) (by omega), sub2,
       show N - 1968 - 3648 = N - 5616 by omega]
     rw [e384]
-    simp only [vmo_cells, vr_def, Tables, Thash16.Tables2, TabG, Vfy16.Prm, At, Xmss16.Saved,
+    simp only [vmo_cells, vr_def, Tables, Thash16.Tables2, TabG, Vfy16.PrmR, At, Xmss16.Saved,
       Xmss16.Cells, BitVec.add_assoc, BitVec.reduceAdd, Nat.reduceSub]
     rw [pointsTo64_split32 (s.sp + 424#64), pointsTo64_split32 (s.sp + 432#64),
       pointsTo64_split32 (s.sp + 48#64), ← Xmss16.merge32 (s.sp + 160#64) kq j164,
@@ -440,9 +440,9 @@ theorem sign16_6cc (hgo : subroutine_ok Harness.Text.textProg 0x216818#64 growOn
         rfl (by rw [BitVec.add_assoc]; rfl) (by omega)]
     simp only [BitVec.add_assoc, BitVec.reduceAdd]
     ac_rfl
-  · intro capJ' ptrJ' offB Rest s' _ _ hpc' hrun' hsp' r19 r20 r21 r22 r23 r24 r25 r26 r27 r28 r29
+  · intro capJ' ptrJ' offB Rest s' _ hbo hpc' hrun' hsp' r19 r20 r21 r22 r23 r24 r25 r26 r27 r28 r29
       hv
-    have := hfin ptr1 capJ' ptrJ' offB Rest s' hpc' hrun' (by rw [hsp', hsp1]) r19 r20 r21 r22 r23
+    have := hfin ptr1 capJ' ptrJ' offB Rest s' (by omega) hpc' hrun' (by rw [hsp', hsp1]) r19 r20 r21 r22 r23
       r24 r25 r26 r27 r28 r29 (hv.trans hk1.2.2)
     rw [hsp1]; exact this
 

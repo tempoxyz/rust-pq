@@ -101,7 +101,7 @@ theorem shead (hms : MemsetOk) (hmc : MemcpyOk)
          ((0x244638#64 + BitVec.ofNat 64 off) ↦ₛ
            Sponge.finishRef (HMsg16.result (Spec.shake256 (prfOf h8 h9 h10 h11 h12 h13 h14 h15 ++ rnd ++ msg) 16) seed root msg).1
              (HMsg16.result (Spec.shake256 (prfOf h8 h9 h10 h11 h12 h13 h14 h15 ++ rnd ++ msg) 16) seed root msg).2 m) ∗
-         HMsg16.HeapAt (off + m) ∗ TabG S ∗ ((p + 8#64) ↦₆₄ BitVec.ofNat 64 m) ∗
+         HMsg16.HeapAt (off + m) ∗ TabG S ∗ ((p + 8#64) ↦₆₄ᵣ BitVec.ofNat 64 m) ∗
          (0x1244682#64 ↦ₛ rnd) ∗ (0x1244662#64 ↦ₛ seed) ∗ (0x1244672#64 ↦ₛ root) ∗
          (pm ↦ₛ msg) ∗ rc ∗ stackFrameAt S 720 ∗ Tables2 ∗ F) post) :
     SepWP Harness.Text.textProg target s
@@ -113,7 +113,7 @@ theorem shead (hms : MemsetOk) (hmc : MemcpyOk)
        ((s.sp - 760#64) ↦₆₄ v3) ∗ SK32 h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 ∗
        (memRegion (S + 448#64) 208 ∗ memRegion (S + 656#64) 208 ∗
         ((S + 208#64) ↦₆₄ z0) ∗ ((S + 216#64) ↦₆₄ z1) ∗ memRegion (S + 224#64) 24 ∗
-        TabZ S t0 t1 t2 t3 t4 t5 t6 t7 ∗ ((p + 8#64) ↦₆₄ BitVec.ofNat 64 m) ∗
+        TabZ S t0 t1 t2 t3 t4 t5 t6 t7 ∗ ((p + 8#64) ↦₆₄ᵣ BitVec.ofNat 64 m) ∗
         (0x1244682#64 ↦ₛ rnd) ∗ (0x1244662#64 ↦ₛ seed) ∗ (0x1244672#64 ↦ₛ root) ∗
         (pm ↦ₛ msg) ∗ HMsg16.HeapAt off ∗ rc ∗ stackFrameAt S 720 ∗ Tables2 ∗ F)) post := by
   have hcode := sign16_hasCode
@@ -133,7 +133,7 @@ theorem shead (hms : MemsetOk) (hmc : MemcpyOk)
   refine sepWP_of_pre_eq (P' := memRegion (S + 448#64) 208 ∗
       (memRegion (S + 656#64) 208 ∗ ((S + 192#64) ↦ₛ prfOf h8 h9 h10 h11 h12 h13 h14 h15) ∗ (0x1244682#64 ↦ₛ rnd) ∗
        (pm ↦ₛ msg) ∗ rc ∗ stackFrameAt S 176 ∗ Tables2 ∗ TabZ S t0 t1 t2 t3 t4 t5 t6 t7 ∗
-       ((p + 8#64) ↦₆₄ BitVec.ofNat 64 m) ∗ ((S + 208#64) ↦₆₄ z0) ∗ ((S + 216#64) ↦₆₄ z1) ∗
+       ((p + 8#64) ↦₆₄ᵣ BitVec.ofNat 64 m) ∗ ((S + 208#64) ↦₆₄ z0) ∗ ((S + 216#64) ↦₆₄ z1) ∗
        (Xmss16.Saved s.sp (s.readReg64 (.gpr 19#5)) (s.readReg64 (.gpr 20#5))
           (s.readReg64 (.gpr 21#5)) (s.readReg64 (.gpr 22#5)) (s.readReg64 (.gpr 23#5))
           (s.readReg64 (.gpr 24#5)) (s.readReg64 (.gpr 25#5)) (s.readReg64 (.gpr 26#5))
@@ -164,7 +164,7 @@ theorem shead (hms : MemsetOk) (hmc : MemcpyOk)
           (s.readReg64 (.gpr 30#5)) ∗ ((sf.sp + 176#64) ↦₆₄ lo4 h0 h1 h2 h3) ∗ ((sf.sp + 184#64) ↦₆₄ lo4 h4 h5 h6 h7) ∗
       SK32 h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 ∗ memRegion (sf.sp + 448#64) 208 ∗ memRegion (sf.sp + 656#64) 208 ∗
       ((sf.sp + 192#64) ↦ₛ prfOf h8 h9 h10 h11 h12 h13 h14 h15) ∗ (0x1244682#64 ↦ₛ rnd) ∗ Tables2 ∗ TabG sf.sp ∗
-      ((p + 8#64) ↦₆₄ BitVec.ofNat 64 m) ∗ F)) ?_
+      ((p + 8#64) ↦₆₄ᵣ BitVec.ofNat 64 m) ∗ F)) ?_
     (call_hmsg hHM _ sf.sp (sf.sp + 224#64) (sf.sp + 208#64) 0x1244662#64
     0x1244672#64 pm (Spec.shake256 (prfOf h8 h9 h10 h11 h12 h13 h14 h15 ++ rnd ++ msg) 16) seed root msg m off (Spec.shake256_length _ _) hseed hroot hmsg hm hoff
     _ 0x22a380#64 target post ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_)

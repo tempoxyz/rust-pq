@@ -31,7 +31,7 @@ abbrev stdinFd : FdEntry := { path := "", accMode := .rdonly, append := false, o
 set_option maxHeartbeats 16000000 in
 /-- The read loop (`0x212e20`): the first `read` returns all of stdin (`inp`, fewer than 1 MiB
 bytes), the second returns 0, and the loop exits to the dispatch at `0x212e48`. -/
-theorem read_wp (s : State) (inp bs0 : List (BitVec 8)) (hn0 : 0 < inp.length)
+theorem read_with_base_wp (s : State) (inp bs0 : List (BitVec 8)) (hn0 : 0 < inp.length)
     (hn : inp.length < 0x100000) (hb : bs0.length = 0x100000)
     (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop)
     (hpc : s.pc = 0x212e20#64) (hrun : s.status = .Running)
@@ -41,7 +41,8 @@ theorem read_wp (s : State) (inp bs0 : List (BitVec 8)) (hn0 : 0 < inp.length)
     (hx11 : s.readReg64 (.gpr 11#5) = 0x100000#64)
     (hfd : s.fs.fds 0#64 = some stdinFd) (hin : s.fs.stdin = inp)
     (hnext : ∀ s1 : State, s1.pc = 0x212e48#64 → s1.status = .Running → s1.sp = s.sp →
-      s1.readReg64 (.gpr 9#5) = BitVec.ofNat 64 inp.length → s1.trace = s.trace →
+      s1.readReg64 (.gpr 9#5) = BitVec.ofNat 64 inp.length →
+      s1.readReg64 (.gpr 10#5) = 0x1244640#64 → s1.trace = s.trace →
       SepWP Harness.Text.mainProg target s1
         ((0x1244640#64 ↦ₛ inp) ∗ ((0x1244640#64 + BitVec.ofNat 64 inp.length) ↦ₛ bs0.drop inp.length) ∗ F) post) :
     SepWP Harness.Text.mainProg target s ((0x1244640#64 ↦ₛ bs0) ∗ F) post := by
@@ -77,7 +78,7 @@ theorem read_wp (s : State) (inp bs0 : List (BitVec 8)) (hn0 : 0 < inp.length)
         List.length_nil, List.nil_append, List.drop_zero, Nat.zero_add, Nat.add_zero, Memory.writeBytes_nil]
       wp_sym_steps 2
       rw [sepConj_left_comm]
-      refine hnext _ ?_ ?_ ?_ ?_ ?_ <;> simp [wp_norm, arm64_norm, hrun]
+      refine hnext _ ?_ ?_ ?_ ?_ ?_ ?_ <;> simp [wp_norm, arm64_norm, hrun, hx10]
     · rw [Program.evalInst_svc0]
       show evalSvc Syscall.standard _ = _
       rw [evalSvc_standard]
@@ -86,6 +87,23 @@ theorem read_wp (s : State) (inp bs0 : List (BitVec 8)) (hn0 : 0 < inp.length)
     show evalSvc Syscall.standard _ = _
     rw [evalSvc_standard]
     exact execSyscall_read _ (by simpa using hx8)
+
+theorem read_wp (s : State) (inp bs0 : List (BitVec 8)) (hn0 : 0 < inp.length)
+    (hn : inp.length < 0x100000) (hb : bs0.length = 0x100000)
+    (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop)
+    (hpc : s.pc = 0x212e20#64) (hrun : s.status = .Running)
+    (hx0 : s.readReg64 (.gpr 0#5) = 0#64) (hx1 : s.readReg64 (.gpr 1#5) = 0x1244640#64)
+    (hx2 : s.readReg64 (.gpr 2#5) = 0x100000#64) (hx8 : s.readReg64 (.gpr 8#5) = 63#64)
+    (hx9 : s.readReg64 (.gpr 9#5) = 0#64) (hx10 : s.readReg64 (.gpr 10#5) = 0x1244640#64)
+    (hx11 : s.readReg64 (.gpr 11#5) = 0x100000#64)
+    (hfd : s.fs.fds 0#64 = some stdinFd) (hin : s.fs.stdin = inp)
+    (hnext : ∀ s1 : State, s1.pc = 0x212e48#64 → s1.status = .Running → s1.sp = s.sp →
+      s1.readReg64 (.gpr 9#5) = BitVec.ofNat 64 inp.length → s1.trace = s.trace →
+      SepWP Harness.Text.mainProg target s1
+        ((0x1244640#64 ↦ₛ inp) ∗ ((0x1244640#64 + BitVec.ofNat 64 inp.length) ↦ₛ bs0.drop inp.length) ∗ F) post) :
+    SepWP Harness.Text.mainProg target s ((0x1244640#64 ↦ₛ bs0) ∗ F) post :=
+  read_with_base_wp s inp bs0 hn0 hn hb F target post hpc hrun hx0 hx1 hx2 hx8 hx9 hx10 hx11 hfd hin
+    (fun s1 hpc1 hr1 hsp1 hl _ => hnext s1 hpc1 hr1 hsp1 hl)
 
 set_option maxHeartbeats 16000000 in
 /-- The dispatch from `0x212e48` (50 bytes read, op 0 = keygen, set 7 = SHAKE-128f) to the

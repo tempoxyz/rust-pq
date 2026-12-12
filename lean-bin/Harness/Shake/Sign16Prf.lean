@@ -53,16 +53,16 @@ theorem stail (hmc : MemcpyOk) (s : State) (A : Sponge.Lanes) (hA : A.length = 2
       SepWP Harness.Text.textProg target s'
         (memRegion (s.sp + 448#64) 208 ∗ memRegion (s.sp + 656#64) 208 ∗
          ((s.sp + 208#64) ↦ₛ Sponge.finishRef A k 16) ∗ rc ∗ stackFrameAt s.sp 176 ∗
-         Tables2 ∗ TabG s.sp ∗ ((p + 8#64) ↦₆₄ m) ∗ F) post) :
+         Tables2 ∗ TabG s.sp ∗ ((p + 8#64) ↦₆₄ᵣ m) ∗ F) post) :
     SepWP Harness.Text.textProg target s
       (((s.sp + 448#64) ↦₆₄* A) ∗ ((s.sp + 648#64) ↦₆₄ BitVec.ofNat 64 k) ∗
        memRegion (s.sp + 656#64) 208 ∗ rc ∗ stackFrameAt s.sp 176 ∗ Tables2 ∗
-       TabZ s.sp t0 t1 t2 t3 t4 t5 t6 t7 ∗ ((p + 8#64) ↦₆₄ m) ∗
+       TabZ s.sp t0 t1 t2 t3 t4 t5 t6 t7 ∗ ((p + 8#64) ↦₆₄ᵣ m) ∗
        ((s.sp + 208#64) ↦₆₄ z0) ∗ ((s.sp + 216#64) ↦₆₄ z1) ∗ F) post := by
   have e680 : s.sp + 448#64 + 200#64 = s.sp + 648#64 := by rw [BitVec.add_assoc]; rfl
   have hkpos : (BitVec.ofNat 64 k).toNat < 136 := by simp only [BitVec.toNat_ofNat]; omega
   refine sepWP_of_pre_eq ?_ (sfin hmc s A hA (BitVec.ofNat 64 k) hkpos
-    (Tables2 ∗ TabZ s.sp t0 t1 t2 t3 t4 t5 t6 t7 ∗ ((p + 8#64) ↦₆₄ m) ∗
+    (Tables2 ∗ TabZ s.sp t0 t1 t2 t3 t4 t5 t6 t7 ∗ ((p + 8#64) ↦₆₄ᵣ m) ∗
       ((s.sp + 208#64) ↦₆₄ z0) ∗ ((s.sp + 216#64) ↦₆₄ z1) ∗ F) target post hpc hrun hal ?_)
   · rw [← sponge_bytes _ A hA, e680]; ac_rfl
   intro s1 hpc1 hrun1 hal1 hsp1 hk1
@@ -102,7 +102,7 @@ theorem stail (hmc : MemcpyOk) (s : State) (A : Sponge.Lanes) (hA : A.length = 2
         ((s.sp + 856#64) ↦₆₄ BitVec.ofNat 64 k)) ∗
         ((s.sp + 448#64) ↦ₛ unpackL (A ++ [BitVec.ofNat 64 k])) ∗
         (((s.sp + 208#64) ↦₆₄ c0) ∗ ((s.sp + 216#64) ↦₆₄ c1) ∗ rc ∗ stackFrameAt s.sp 176 ∗
-          Tables2 ∗ TabG s.sp ∗ ((p + 8#64) ↦₆₄ m) ∗ F)))
+          Tables2 ∗ TabG s.sp ∗ ((p + 8#64) ↦₆₄ᵣ m) ∗ F)))
       (Entails.trans (sepConj_mono_left (area656 s.sp c0 c1 _ t ht))
         (Entails.trans (sepConj_mono_right (sepConj_mono_left
           (pointsToBytes_entails_memRegion_of_length hu))) (Entails.of_eq ?_)))
@@ -151,11 +151,11 @@ theorem smsg (hmc : MemcpyOk) (s : State) (msg : List (BitVec 8)) (hmsg : msg.le
         (memRegion (s.sp + 448#64) 208 ∗ memRegion (s.sp + 656#64) 208 ∗
          ((s.sp + 208#64) ↦ₛ Sponge.finishRef (Sponge.absorbL (A, k) msg).1
            (Sponge.absorbL (A, k) msg).2 16) ∗ (pm ↦ₛ msg) ∗ rc ∗ stackFrameAt s.sp 176 ∗
-         Tables2 ∗ TabG s.sp ∗ ((p + 8#64) ↦₆₄ m) ∗ F) post) :
+         Tables2 ∗ TabG s.sp ∗ ((p + 8#64) ↦₆₄ᵣ m) ∗ F) post) :
     SepWP Harness.Text.textProg target s
       (((s.sp + 448#64) ↦₆₄* A) ∗ ((s.sp + 648#64) ↦₆₄ BitVec.ofNat 64 k) ∗
        memRegion (s.sp + 656#64) 208 ∗ (pm ↦ₛ msg) ∗ rc ∗ stackFrameAt s.sp 176 ∗ Tables2 ∗
-       TabZ s.sp t0 t1 t2 t3 t4 t5 t6 t7 ∗ ((p + 8#64) ↦₆₄ m) ∗
+       TabZ s.sp t0 t1 t2 t3 t4 t5 t6 t7 ∗ ((p + 8#64) ↦₆₄ᵣ m) ∗
        ((s.sp + 208#64) ↦₆₄ z0) ∗ ((s.sp + 216#64) ↦₆₄ z1) ∗ F) post := by
   have hcode := sign16_hasCode
   by_cases h0 : msg.length = 0
@@ -185,7 +185,7 @@ theorem smsg (hmc : MemcpyOk) (s : State) (msg : List (BitVec 8)) (hmsg : msg.le
     wp_sym_steps 4
     refine sepWP_of_pre_eq ?_ (pm_loop msg hmsg (msg.length - 1) _ (s.sp + 448#64) pm A k 0
       (memRegion (s.sp + 656#64) 208 ∗ Tables2 ∗ TabZ s.sp t0 t1 t2 t3 t4 t5 t6 t7 ∗
-        ((p + 8#64) ↦₆₄ m) ∗ ((s.sp + 208#64) ↦₆₄ z0) ∗ ((s.sp + 216#64) ↦₆₄ z1) ∗ F)
+        ((p + 8#64) ↦₆₄ᵣ m) ∗ ((s.sp + 208#64) ↦₆₄ z0) ∗ ((s.sp + 216#64) ↦₆₄ z1) ∗ F)
       target post hA hk (by omega) ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_)
     · simp only [Inv_pm, wp_norm]; ac_rfl
     · simp [wp_norm]
@@ -242,12 +242,12 @@ theorem sprf (hmc : MemcpyOk) (s : State) (prf rnd msg : List (BitVec 8)) (hprf 
         (memRegion (s.sp + 448#64) 208 ∗ memRegion (s.sp + 656#64) 208 ∗
          ((s.sp + 208#64) ↦ₛ Spec.shake256 (prf ++ rnd ++ msg) 16) ∗
          ((s.sp + 192#64) ↦ₛ prf) ∗ (0x1244682#64 ↦ₛ rnd) ∗ (pm ↦ₛ msg) ∗ rc ∗
-         stackFrameAt s.sp 176 ∗ Tables2 ∗ TabG s.sp ∗ ((p + 8#64) ↦₆₄ m) ∗ F) post) :
+         stackFrameAt s.sp 176 ∗ Tables2 ∗ TabG s.sp ∗ ((p + 8#64) ↦₆₄ᵣ m) ∗ F) post) :
     SepWP Harness.Text.textProg target s
       (((s.sp + 448#64) ↦ₛ List.replicate 208 0#8) ∗ memRegion (s.sp + 656#64) 208 ∗
        ((s.sp + 192#64) ↦ₛ prf) ∗ (0x1244682#64 ↦ₛ rnd) ∗ (pm ↦ₛ msg) ∗ rc ∗
        stackFrameAt s.sp 176 ∗ Tables2 ∗ TabZ s.sp t0 t1 t2 t3 t4 t5 t6 t7 ∗
-       ((p + 8#64) ↦₆₄ m) ∗ ((s.sp + 208#64) ↦₆₄ z0) ∗ ((s.sp + 216#64) ↦₆₄ z1) ∗ F) post := by
+       ((p + 8#64) ↦₆₄ᵣ m) ∗ ((s.sp + 208#64) ↦₆₄ z0) ∗ ((s.sp + 216#64) ↦₆₄ z1) ∗ F) post := by
   have hcode := sign16_hasCode
   rw [zero_bytes, BitVec.add_assoc]
   simp only [BitVec.reduceAdd]
@@ -255,7 +255,7 @@ theorem sprf (hmc : MemcpyOk) (s : State) (prf rnd msg : List (BitVec 8)) (hprf 
   refine sepWP_of_pre_eq ?_ (pb_loop prf hprf 15 _ (s.sp + 448#64) (s.sp + 192#64)
     Sponge.zeroLanes 0 0
     (memRegion (s.sp + 656#64) 208 ∗ (0x1244682#64 ↦ₛ rnd) ∗ (pm ↦ₛ msg) ∗ Tables2 ∗
-      TabZ s.sp t0 t1 t2 t3 t4 t5 t6 t7 ∗ ((p + 8#64) ↦₆₄ m) ∗ ((s.sp + 208#64) ↦₆₄ z0) ∗
+      TabZ s.sp t0 t1 t2 t3 t4 t5 t6 t7 ∗ ((p + 8#64) ↦₆₄ᵣ m) ∗ ((s.sp + 208#64) ↦₆₄ z0) ∗
       ((s.sp + 216#64) ↦₆₄ z1) ∗ F)
     target post rfl (by decide) rfl ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_)
   · simp only [Inv_pb, wp_norm]; ac_rfl
@@ -276,7 +276,7 @@ theorem sprf (hmc : MemcpyOk) (s : State) (prf rnd msg : List (BitVec 8)) (hprf 
   wp_sym_steps 5
   refine sepWP_of_pre_eq ?_ (pr_loop rnd hrnd 15 _ (s1.sp + 448#64) 0x1244640#64 _ _ 0
     (memRegion (s1.sp + 656#64) 208 ∗ ((s1.sp + 192#64) ↦ₛ prf) ∗ (pm ↦ₛ msg) ∗ Tables2 ∗
-      TabZ s1.sp t0 t1 t2 t3 t4 t5 t6 t7 ∗ ((p + 8#64) ↦₆₄ m) ∗ ((s1.sp + 208#64) ↦₆₄ z0) ∗
+      TabZ s1.sp t0 t1 t2 t3 t4 t5 t6 t7 ∗ ((p + 8#64) ↦₆₄ᵣ m) ∗ ((s1.sp + 208#64) ↦₆₄ z0) ∗
       ((s1.sp + 216#64) ↦₆₄ z1) ∗ F)
     target post hA1 hp1 rfl ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_)
   · simp only [Inv_pb, Inv_pr, wp_norm]; rw [hsp1]; ac_rfl

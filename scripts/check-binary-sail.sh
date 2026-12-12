@@ -7,7 +7,7 @@ S=lean-bin/cross-check/sail
 B=$S/bridge
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
-if [[ ${REGEN:-0} == 1 ]]; then "$S/sail/gen.sh"; fi
+if [[ ${REGEN:-0} == 1 ]]; then "$S/sail/gen.sh" verify; fi
 sed 's/THE_MODULE_NAME/Armv9Bridge/g' "$S/sail/BridgeExtras.lean" |
   cmp - "$S/gen/lean/Armv9Bridge/Armv9Bridge/BridgeExtras.lean"
 python3 -I -B lean-bin/gen/portable.py --check

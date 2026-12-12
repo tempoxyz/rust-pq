@@ -1,12 +1,46 @@
 # gen: proof generators
 
+## Pinned SHA-256 and whole text
+
+Run these from `lean-bin/` on the pinned, symbol-stripped harness. The
+first step regenerates the entire fetch tree. The second checks the ELF
+pin before writing the success-path instruction arrays and bridge manifest.
+The last two use the hand decoder itself.
+
+```sh
+python3 -I -B gen/text_lean.py bin/slhdsa-harness.elf Harness/Text.lean
+python3 -I -B gen/portable.py --write
+(cd cross-check && lake build RpqBinary.Model)
+python3 -I -B ../scripts/binary-compress/gen.py cross-check/RpqBinary/Program.lean cross-check
+(
+  cd cross-check/sail/bridge
+  lake build Bridge.Words RpqBinary
+  dump=$(mktemp)
+  trap 'rm -f "$dump"' EXIT
+  lake env lean DumpDecode.lean > "$dump"
+  python3 -I -B ../sail/gen_proofs.py "$dump" Bridge
+)
+```
+
+[The checks](../README.md#reproduce-from-the-repository-root) regenerate into
+temporary files, so ordinary verification never rewrites the proof sources.
+A build change requires explicit review of the pinned digest, text layout,
+entry addresses, bounds branches, BL and K-table relocation. Never filter out
+words that fail to decode.
+
+## Earlier symbol-based generators
+
+Some of the development commands below need a symbol table. Use a matching
+unstripped link for discovery only, not as the pin. The final fetch and
+table equalities must still be checked against `bin/slhdsa-harness.elf`.
+
 `permute` proofs are generated, so a recompile that moves registers or stack slots costs a rerun,
 not a rewrite. The generated Lean is checked like any other proof; the scripts are not trusted.
 
 ```sh
 uv run --with unicorn --with capstone --with pyelftools python gen/discover.py \
-  bin/slhdsa-harness.elf shake2567permute > gen/permute.json
-python3 gen/permute_lean.py gen/permute.json bin/slhdsa-harness.elf Harness/Permute
+  "$UNSTRIPPED" shake2567permute > gen/permute.json
+python3 gen/permute_lean.py gen/permute.json "$UNSTRIPPED" Harness/Permute
 ```
 
 - `discover.py` emulates the function (Unicorn) on random lanes and records, at every loop-header

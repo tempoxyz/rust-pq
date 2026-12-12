@@ -101,3 +101,23 @@ The native suite prepopulates the entire RAM arena, rejects out-of-arena
 accesses and checks all sites, including repeated words. See the
 [primary README](../../README.md) for the runner calibration, negative
 controls and loader assumptions.
+
+### Reproduce the translation itself
+
+Use the exact [Sail source commit](https://github.com/rems-project/sail/commit/e9e7eb3180b84176272905fc5afa00f7efdd901d)
+with its Lean backend, bundled Sail library and Z3 on PATH. The version
+string `0.20.3` alone is insufficient: the prebuilt release uses a
+different commit and library. Check out [sail-arm](https://github.com/rems-project/sail-arm/commit/329d5009fe33afcf6fa2cda0e52c1c1ed3d8a1d8)
+at the pinned commit and run from the repository root:
+
+```sh
+SAIL_ARM=/path/to/sail-arm REGEN=1 scripts/check-binary-sail.sh
+```
+
+[gen.sh](sail/gen.sh) uses `sail` on PATH (or the `sail` opam switch)
+and runs the slice and Lean translation in a temporary directory.
+[compare_model.py](sail/compare_model.py) compares the complete generated
+file inventory and contents, rebasing only the two checkout-dependent
+prefixes in Sail include locations and assertion messages. It does not
+overwrite the model being checked. Sail uses Z3 when type-checking its
+source; the Lean proofs do not use an SMT solver or a bit-blasting tactic.

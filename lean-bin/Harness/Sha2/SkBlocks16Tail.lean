@@ -88,22 +88,22 @@ theorem call_chain1 (h : subroutine_ok Harness.Text.textProg 0x2185f0#64 Chain16
     (x := (stp, st, bp, bs, 35, 0x2002f0#64, zerosL, 0x200508#64, onesL))
     (F := F) hpc hrun hal hlr ?_ ?_ ?_ ?_
   · intro R hm
-    simp only [Chain16.chainSpec]
+    simp only [Chain16.chainSpec, Chain16.chainWith, Chain16.array, ↓reduceIte]
     rw [sepConj_assoc, satisfies_pure_sepConj]
     refine ⟨⟨hx0, hx1, hx2, hx3, by rw [hx4, zerosL_length], hx5,
       by rw [hx6, onesL_length], hst, by rw [hbs], by rw [zerosL_length]; omega,
       by rw [onesL_length]; omega, by omega, by rw [zerosL_length]; omega,
       by rw [onesL_length]; omega⟩, by simpa only [sepConj_assoc] using hm⟩
   · intro R' sf _ h
-    simp only [Chain16.chainSpec, satisfies_pure_sepConj] at h
+    simp only [Chain16.chainSpec, Chain16.chainWith, Chain16.array, ↓reduceIte, satisfies_pure_sepConj] at h
     exact h.1
   · intro R' code sf _ h
-    simp only [Chain16.chainSpec, satisfies_pure_sepConj] at h
+    simp only [Chain16.chainSpec, Chain16.chainWith, Chain16.array, ↓reduceIte, satisfies_pure_sepConj] at h
     exact h.1
   · intro sf hpc' hrun' hsp' hcs
     have hal' : sf.spAligned = true := by unfold State.spAligned at *; rw [hsp']; exact hal
     refine KeccakBin.Round.sepWP_of_pre_eq ?_ (hnext sf hpc' hrun' hal' hsp' hcs)
-    simp only [Chain16.chainSpec, sepConj_assoc]
+    simp only [Chain16.chainSpec, Chain16.chainWith, Chain16.array, ↓reduceIte, sepConj_assoc]
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 8000000 in

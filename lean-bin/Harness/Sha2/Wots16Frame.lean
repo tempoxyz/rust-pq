@@ -246,22 +246,22 @@ theorem call_chain (h : subroutine_ok Harness.Text.textProg 0x2185f0#64 Chain16.
     (x := (stp, st, bp, bs, 35, 0x2002f0#64, zerosL, 0x2003fc#64, fifteensL))
     (F := stackFrameAt (s.sp - BitVec.ofNat 64 816) 4496 ∗ F) hpc hrun hal hlr ?_ ?_ ?_ ?_
   · intro R hm
-    simp only [Chain16.chainSpec]
+    simp only [Chain16.chainSpec, Chain16.chainWith, Chain16.array, ↓reduceIte]
     rw [sepConj_assoc, satisfies_pure_sepConj]
     refine ⟨⟨hx0, hx1, hx2, hx3, by rw [hx4, zerosL_length], hx5,
       by rw [hx6, fifteensL_length], hst, by rw [hbs], by rw [zerosL_length]; omega,
       by rw [fifteensL_length]; omega, by omega, by rw [zerosL_length]; omega,
       by rw [fifteensL_length]; omega⟩, by simpa only [sepConj_assoc] using hm⟩
   · intro R' sf _ h
-    simp only [Chain16.chainSpec, satisfies_pure_sepConj] at h
+    simp only [Chain16.chainSpec, Chain16.chainWith, Chain16.array, ↓reduceIte, satisfies_pure_sepConj] at h
     exact h.1
   · intro R' code sf _ h
-    simp only [Chain16.chainSpec, satisfies_pure_sepConj] at h
+    simp only [Chain16.chainSpec, Chain16.chainWith, Chain16.array, ↓reduceIte, satisfies_pure_sepConj] at h
     exact h.1
   · intro sf hpc' hrun' hsp' hcs
     have hal' : sf.spAligned = true := by unfold State.spAligned at *; rw [hsp']; exact hal
     refine sepWP_of_pre_eq ?_ (hnext sf hpc' hrun' hal' hsp' hcs)
-    simp only [Chain16.chainSpec, skb_split816, sepConj_assoc]
+    simp only [Chain16.chainSpec, Chain16.chainWith, Chain16.array, ↓reduceIte, skb_split816, sepConj_assoc]
 
 theorem call_tv (h : subroutine_ok Harness.Text.textProg 0x2190c0#64 ThashVals16.thashValsSpec)
     (s : State) (out seed a bp : BitVec 64) (st : List (BitVec 32)) (layer : BitVec 32)

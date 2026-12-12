@@ -277,11 +277,11 @@ theorem close816 (sp : BitVec 64) (o08 o10 o18 o20 o28 o30 o60 o68 o70 o78 o90 o
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 64000000 in
-theorem chain_ok (hms : MemsetOk) (hmc : MemcpyOk) :
-    subroutine_ok Harness.Text.textProg 0x2185f0#64 chainSpec := by
+theorem chain_with (rs re : Bool) (hms : MemsetOk) (hmc : MemcpyOk) :
+    subroutine_ok Harness.Text.textProg 0x2185f0#64 (chainWith rs re) := by
   apply subroutine_ok_of_sepWP_init
   rintro ⟨stp, st, bp, bs, n, c3, sL, c5, eL⟩ R s0 hpc hrun hpre hal
-  simp only [chainSpec] at hpre
+  simp only [chainWith] at hpre
   rw [sepConj_assoc, satisfies_pure_sepConj] at hpre
   obtain ⟨⟨hx0, hx1, hx2, hx3, hx4, hx5, hx6, hst, hbs, hnS, hnE, hn, hlS, hlE⟩, hm⟩ := hpre
   obtain ⟨a0, a1, a2, a3, a4, a5, a6, a7, rfl⟩ := list8 st hst
@@ -423,11 +423,11 @@ theorem chain_ok (hms : MemsetOk) (hmc : MemcpyOk) :
       h1al h1sp ?_)
     intro s' h3pc h3run h3al h3sp r19 r20 r21 r22 r23 r24 r25 r26 r27 r28 r29 hv1 hv2
     refine SepWP.done h3pc h3run ⟨fun hmf => Satisfies.mono (sepConj_mono_left ?_) hmf, ?_, ?_⟩
-    · simp only [chainSpec]
+    · simp only [chainWith]
       rw [enc32_cells8, chainOut_zero]
       refine Entails.trans (Entails.of_eq ?_) (Entails.trans (close816 s0.sp o08 o10 o18 o20 o28 o30 o60 o68 o70 o78 o90 o98 oa0 oa8 ob0 ob8 (BitVec.truncate 64 (s0.readVReg128 8#5)) (s0.readReg64 (.gpr 29#5)) (s0.readReg64 (.gpr 30#5)) (s0.readReg64 (.gpr 28#5)) (s0.readReg64 (.gpr 27#5)) (s0.readReg64 (.gpr 26#5)) (s0.readReg64 (.gpr 25#5)) (s0.readReg64 (.gpr 24#5)) (s0.readReg64 (.gpr 23#5)) (s0.readReg64 (.gpr 22#5)) (s0.readReg64 (.gpr 21#5)) (s0.readReg64 (.gpr 20#5)) (s0.readReg64 (.gpr 19#5)) o3c o40 o44 o48 o4c o50 o54 o58 o5c o8c o2c8 o2cc (((stp ↦₃₂ a0) ∗ ((stp + 4#64) ↦₃₂ a1) ∗ ((stp + 8#64) ↦₃₂ a2) ∗ ((stp + 12#64) ↦₃₂ a3) ∗
           ((stp + 16#64) ↦₃₂ a4) ∗ ((stp + 20#64) ↦₃₂ a5) ∗ ((stp + 24#64) ↦₃₂ a6) ∗
-          ((stp + 28#64) ↦₃₂ a7)) ∗ (bp ↦ₛ ([] : List (BitVec 8))) ∗ (c3 ↦ᵣ enc32 sL) ∗ (c5 ↦ᵣ enc32 eL) ∗ KTab))
+          ((stp + 28#64) ↦₃₂ a7)) ∗ (bp ↦ₛ ([] : List (BitVec 8))) ∗ array rs c3 sL ∗ array re c5 eL ∗ KTab))
         (Entails.of_eq ?_))
       · sep_frame
       · sep_frame
@@ -436,7 +436,7 @@ theorem chain_ok (hms : MemsetOk) (hmc : MemcpyOk) :
       rw [hv1]; simp [calleeSavedVRegs, VRegFile.calleeSaved, State.readVReg128]
   · intro hn0 s1 h1pc h1run h1al h1sp h1x11 h1x1 h1x3 h1x5 h1x24 h1x20 h1x23 h1v
     refine Sched.pre_eq (Eq.symm (by unfold CMem; rw [chainOut_zero_app]; sep_frame))
-      (oloop hms hmc (s0.sp - 816#64) bp c3 c5 a0 a1 a2 a3 a4 a5 a6 a7 bs sL eL n hbs hnS hnE hn _ _ _ (n - 1) 0 s1
+      (oloop rs re hms hmc (s0.sp - 816#64) bp c3 c5 a0 a1 a2 a3 a4 a5 a6 a7 bs sL eL n hbs hnS hnE hn _ _ _ (n - 1) 0 s1
         o8c o5c o2c8 o2cc o20 o28 o60 o68 o70 o78 oa0 oa8 ob0 ob8 o90 o98 (by omega) h1pc h1run
         h1al h1sp h1x11 h1x1 h1x3 h1x5 h1x24 h1x20 h1x23 ?_)
     intro s2 k8c k5c k2c8 k2cc k20 k28 k60 k68 k70 k78 ka0 ka8 kb0 kb8 k90 k98 h2pc h2run h2al h2sp h2kr
@@ -444,11 +444,11 @@ theorem chain_ok (hms : MemsetOk) (hmc : MemcpyOk) :
       h2pc h2run h2al h2sp ?_)
     intro s' h3pc h3run h3al h3sp r19 r20 r21 r22 r23 r24 r25 r26 r27 r28 r29 hv1 hv2
     refine SepWP.done h3pc h3run ⟨fun hmf => Satisfies.mono (sepConj_mono_left ?_) hmf, ?_, ?_⟩
-    · simp only [chainSpec]
+    · simp only [chainWith]
       rw [enc32_cells8]
       refine Entails.trans (Entails.of_eq ?_) (Entails.trans (close816 s0.sp bp c3 c5 k20 k28 (BitVec.ofNat 64 n) k60 k68 k70 k78 k90 k98 ka0 ka8 kb0 kb8 (BitVec.truncate 64 (s0.readVReg128 8#5)) (s0.readReg64 (.gpr 29#5)) (s0.readReg64 (.gpr 30#5)) (s0.readReg64 (.gpr 28#5)) (s0.readReg64 (.gpr 27#5)) (s0.readReg64 (.gpr 26#5)) (s0.readReg64 (.gpr 25#5)) (s0.readReg64 (.gpr 24#5)) (s0.readReg64 (.gpr 23#5)) (s0.readReg64 (.gpr 22#5)) (s0.readReg64 (.gpr 21#5)) (s0.readReg64 (.gpr 20#5)) (s0.readReg64 (.gpr 19#5)) a1 a2 a3 a0 a7 a6 a5 a4 k5c k8c k2c8 k2cc (((stp ↦₃₂ a0) ∗ ((stp + 4#64) ↦₃₂ a1) ∗ ((stp + 8#64) ↦₃₂ a2) ∗ ((stp + 12#64) ↦₃₂ a3) ∗
           ((stp + 16#64) ↦₃₂ a4) ∗ ((stp + 20#64) ↦₃₂ a5) ∗ ((stp + 24#64) ↦₃₂ a6) ∗
-          ((stp + 28#64) ↦₃₂ a7)) ∗ (bp ↦ₛ chainOut [a0, a1, a2, a3, a4, a5, a6, a7] bs sL eL n) ∗ (c3 ↦ᵣ enc32 sL) ∗ (c5 ↦ᵣ enc32 eL) ∗ KTab))
+          ((stp + 28#64) ↦₃₂ a7)) ∗ (bp ↦ₛ chainOut [a0, a1, a2, a3, a4, a5, a6, a7] bs sL eL n) ∗ array rs c3 sL ∗ array re c5 eL ∗ KTab))
         (Entails.of_eq ?_))
       · sep_frame
       · sep_frame
@@ -457,6 +457,10 @@ theorem chain_ok (hms : MemsetOk) (hmc : MemcpyOk) :
       rw [hv1]; simp [calleeSavedVRegs, VRegFile.calleeSaved, State.readVReg128]
 
 /-- The statement the coordinator asked for. -/
+theorem chain_ok (hms : MemsetOk) (hmc : MemcpyOk) :
+    subroutine_ok Harness.Text.textProg 0x2185f0#64 chainSpec :=
+  chain_with true true hms hmc
+
 theorem chainOk : ChainOk := chain_ok
 
 end Harness.Sha2.Chain16

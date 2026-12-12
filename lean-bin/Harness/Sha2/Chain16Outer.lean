@@ -34,6 +34,31 @@ theorem carve (p : BitVec 64) (L : List (BitVec 32)) (i : Nat) (hi : i < L.lengt
   rw [enc32_one, shl_ofNat, sepConj_assoc]
   congr 3
 
+theorem oneRw (p : BitVec 64) (w : BitVec 32) : (p ↦ₛ enc32 [w]) = (p ↦₃₂ w) := by
+  rw [pointsTo32_eq_pointsToBytes]
+  simp [enc32]
+
+theorem carveRw (p : BitVec 64) (L : List (BitVec 32)) (i : Nat) (hi : i < L.length) :
+    (p ↦ₛ enc32 L) = ((p ↦ₛ enc32 (L.take i)) ∗ ((p + BitVec.ofNat 64 i <<< 2) ↦₃₂ L.getD i 0#32) ∗
+      ((p + BitVec.ofNat 64 (4 * (i + 1))) ↦ₛ enc32 (L.drop (i + 1)))) := by
+  have hL : L = L.take i ++ [L.getD i 0#32] ++ L.drop (i + 1) := by
+    have hg : L.getD i 0#32 = L[i] := by simp [hi]
+    rw [hg, List.append_assoc, List.singleton_append, ← List.drop_eq_getElem_cons hi,
+      List.take_append_drop]
+  conv => lhs; rw [hL]
+  have ht : (L.take i).length = i := List.length_take_of_le (by omega)
+  rw [enc32_append, enc32_append, pointsToBytes_append, pointsToBytes_append]
+  simp only [List.length_append, enc32_length, ht, List.length_singleton]
+  rw [oneRw, shl_ofNat, sepConj_assoc]
+  congr 3
+
+theorem splitCount (ro : Bool) (p : BitVec 64) (L : List (BitVec 32)) (i : Nat) (hi : i < L.length) :
+    array ro p L = (array ro p (L.take i) ∗ counter ro (p + BitVec.ofNat 64 i <<< 2) (L.getD i 0#32) ∗
+      array ro (p + BitVec.ofNat 64 (4 * (i + 1))) (L.drop (i + 1))) := by
+  cases ro
+  · exact carveRw _ _ _ hi
+  · exact carve _ _ _ hi
+
 theorem cstep_length (st : List (BitVec 32)) (B : List (BitVec 8)) (t : Nat) (hB : B.length = 64) :
     (cstep st B t).length = 64 := by
   have ht : ∀ B', (trunc16 (Spec.SHA256.compress st B')).length = 16 :=
@@ -120,7 +145,7 @@ theorem ofNat_add1 (i : Nat) : BitVec.ofNat 64 i + 1#64 = BitVec.ofNat 64 (i + 1
   apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_add, Nat.add_mod]
 
 set_option maxHeartbeats 16000000 in
-theorem oloop (hms : MemsetOk) (hmc : MemcpyOk) (sp0 bp c3 c5 : BitVec 64) (w0 w1 w2 w3 w4 w5 w6 w7 : BitVec 32)
+theorem oloop (rs re : Bool) (hms : MemsetOk) (hmc : MemcpyOk) (sp0 bp c3 c5 : BitVec 64) (w0 w1 w2 w3 w4 w5 w6 w7 : BitVec 32)
     (bs : List (BitVec 8)) (sL eL : List (BitVec 32)) (n : Nat) (hbs : bs.length = 64 * n)
     (hsl : n ≤ sL.length) (hel : n ≤ eL.length) (hn : n < 2 ^ 32) (F : SepProp)
     (target : BitVec 64) (post : State → SepProp → Prop) :
@@ -134,35 +159,35 @@ theorem oloop (hms : MemsetOk) (hmc : MemcpyOk) (sp0 bp c3 c5 : BitVec 64) (w0 w
         s'.pc = 0x218bec#64 → s'.status = .Running → s'.spAligned = true → s'.sp = sp0 →
         KeepRegs8 [20#5, 23#5, 24#5] s s' →
         SepWP Harness.Text.textProg target s'
-          (CMem sp0 bp c3 c5 (BitVec.ofNat 64 n) w0 w1 w2 w3 w4 w5 w6 w7 k8c k5c k2c8 k2cc k20 k28 k60 k68 k70 k78 ka0 ka8 kb0 kb8 k90 k98 ∗ (c3 ↦ᵣ enc32 sL) ∗
-           (c5 ↦ᵣ enc32 eL) ∗ (bp ↦ₛ chainOut [w0, w1, w2, w3, w4, w5, w6, w7] bs sL eL n) ∗ F) post) →
+          (CMem sp0 bp c3 c5 (BitVec.ofNat 64 n) w0 w1 w2 w3 w4 w5 w6 w7 k8c k5c k2c8 k2cc k20 k28 k60 k68 k70 k78 ka0 ka8 kb0 kb8 k90 k98 ∗ array rs c3 sL ∗
+           array re c5 eL ∗ (bp ↦ₛ chainOut [w0, w1, w2, w3, w4, w5, w6, w7] bs sL eL n) ∗ F) post) →
       SepWP Harness.Text.textProg target s
-        (CMem sp0 bp c3 c5 (BitVec.ofNat 64 n) w0 w1 w2 w3 w4 w5 w6 w7 j8c j5c j2c8 j2cc j20 j28 j60 j68 j70 j78 ja0 ja8 jb0 jb8 j90 j98 ∗ (c3 ↦ᵣ enc32 sL) ∗
-         (c5 ↦ᵣ enc32 eL) ∗ (bp ↦ₛ (chainOut [w0, w1, w2, w3, w4, w5, w6, w7] bs sL eL i ++ bs.drop (64 * i))) ∗ F) post := by
+        (CMem sp0 bp c3 c5 (BitVec.ofNat 64 n) w0 w1 w2 w3 w4 w5 w6 w7 j8c j5c j2c8 j2cc j20 j28 j60 j68 j70 j78 ja0 ja8 jb0 jb8 j90 j98 ∗ array rs c3 sL ∗
+         array re c5 eL ∗ (bp ↦ₛ (chainOut [w0, w1, w2, w3, w4, w5, w6, w7] bs sL eL i ++ bs.drop (64 * i))) ∗ F) post := by
   intro k
   induction k with
   | zero =>
     intro i s j8c j5c j2c8 j2cc j20 j28 j60 j68 j70 j78 ja0 ja8 jb0 jb8 j90 j98 hik hpc hrun hal hsp hx11 hx1 hx3 hx5 hx24 hx20 hx23 hk
     have hn1 : n = i + 1 := by omega
     subst hn1
-    rw [carve c3 sL i (by omega), carve c5 eL i (by omega), bsplit _ bp bs sL eL i (by omega)]
-    refine Sched.pre_eq (Eq.symm (by unfold BMem CMem; sep_frame)) (oblock hms hmc s sp0 bp
+    rw [splitCount rs c3 sL i (by omega), splitCount re c5 eL i (by omega), bsplit _ bp bs sL eL i (by omega)]
+    refine Sched.pre_eq (Eq.symm (by unfold BMem CMem; sep_frame)) (oblock rs re hms hmc s sp0 bp
       (BitVec.ofNat 64 i) c3 c5 (bp + BitVec.ofNat 64 i <<< 6) (BitVec.ofNat 64 (i + 1))
       (Spec.SHA256.blockAt bs i) (blockAt_length _ _ (by omega)) (sL.getD i 0#32) (eL.getD i 0#32)
       w0 w1 w2 w3 w4 w5 w6 w7 j8c j5c j2c8 j2cc j20 j28 j60 j68 j70 j78 ja0 ja8 jb0 jb8 j90 j98 _ target post hpc hrun hal hsp hx11 hx1 hx3 hx5 rfl
       hx24 hx20 hx23 ?_)
     intro s' k8c k5c k2c8 k2cc k20 k28 k60 k68 k70 k78 ka0 ka8 kb0 kb8 k90 k98 hpc' hrun' hal' hsp' hx1' hx3' hx5' hx11' hkr
-    rw [ofNat_add1, if_pos rfl] at hpc'
+    rw [ofNat_add1, ite_eq_left rfl] at hpc'
     have hdrop : bs.drop (64 * (i + 1)) = [] := List.drop_eq_nil_of_le (by omega)
     refine Sched.pre_eq ?_ (hk s' k8c k5c k2c8 k2cc k20 k28 k60 k68 k70 k78 ka0 ka8 kb0 kb8 k90 k98 hpc' hrun' hal' hsp' hkr)
-    rw [carve c3 sL i (by omega), carve c5 eL i (by omega), ← List.append_nil (chainOut _ bs sL eL (i + 1)),
+    rw [splitCount rs c3 sL i (by omega), splitCount re c5 eL i (by omega), ← List.append_nil (chainOut _ bs sL eL (i + 1)),
       ← hdrop, ← bmerge _ bp bs sL eL i (by omega)]
     unfold BMem CMem
     sep_frame
   | succ k ih =>
     intro i s j8c j5c j2c8 j2cc j20 j28 j60 j68 j70 j78 ja0 ja8 jb0 jb8 j90 j98 hik hpc hrun hal hsp hx11 hx1 hx3 hx5 hx24 hx20 hx23 hk
-    rw [carve c3 sL i (by omega), carve c5 eL i (by omega), bsplit _ bp bs sL eL i (by omega)]
-    refine Sched.pre_eq (Eq.symm (by unfold BMem CMem; sep_frame)) (oblock hms hmc s sp0 bp
+    rw [splitCount rs c3 sL i (by omega), splitCount re c5 eL i (by omega), bsplit _ bp bs sL eL i (by omega)]
+    refine Sched.pre_eq (Eq.symm (by unfold BMem CMem; sep_frame)) (oblock rs re hms hmc s sp0 bp
       (BitVec.ofNat 64 i) c3 c5 (bp + BitVec.ofNat 64 i <<< 6) (BitVec.ofNat 64 n)
       (Spec.SHA256.blockAt bs i) (blockAt_length _ _ (by omega)) (sL.getD i 0#32) (eL.getD i 0#32)
       w0 w1 w2 w3 w4 w5 w6 w7 j8c j5c j2c8 j2cc j20 j28 j60 j68 j70 j78 ja0 ja8 jb0 jb8 j90 j98 _ target post hpc hrun hal hsp hx11 hx1 hx3 hx5 rfl
@@ -173,14 +198,14 @@ theorem oloop (hms : MemsetOk) (hmc : MemcpyOk) (sp0 bp c3 c5 : BitVec 64) (w0 w
       have := congrArg BitVec.toNat h
       rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at this
       omega
-    rw [ofNat_add1, if_neg hne] at hpc'
+    rw [ofNat_add1, ite_eq_right hne] at hpc'
     rw [ofNat_add1] at hx1'
     refine Sched.pre_eq ?_ (ih (i + 1) s' k8c k5c k2c8 k2cc k20 k28 k60 k68 k70 k78 ka0 ka8 kb0 kb8 k90 k98 (by omega) hpc' hrun' hal' hsp' hx11' hx1' hx3' hx5'
       (by rw [hkr.1 24#5 (by simp), hx24]) (by rw [hkr.1 20#5 (by simp), hx20])
       (by rw [hkr.1 23#5 (by simp), hx23])
       (fun s'' k8c_ k5c_ k2c8_ k2cc_ k20_ k28_ k60_ k68_ k70_ k78_ ka0_ ka8_ kb0_ kb8_ k90_ k98_ h1 h2 h3 h4 h5 =>
         hk s'' k8c_ k5c_ k2c8_ k2cc_ k20_ k28_ k60_ k68_ k70_ k78_ ka0_ ka8_ kb0_ kb8_ k90_ k98_ h1 h2 h3 h4 (hkr.trans h5)))
-    rw [carve c3 sL i (by omega), carve c5 eL i (by omega), ← bmerge _ bp bs sL eL i (by omega)]
+    rw [splitCount rs c3 sL i (by omega), splitCount re c5 eL i (by omega), ← bmerge _ bp bs sL eL i (by omega)]
     unfold BMem CMem
     sep_frame
 

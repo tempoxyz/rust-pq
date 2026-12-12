@@ -183,10 +183,36 @@ impl Sponge {
         }
     }
 
+    /// Seeds, addresses, and chain values consist of whole lanes and
+    /// usually fit before the next permutation. An exact fill must still
+    /// permute, so the byte loop handles it along with unaligned fields.
+    #[cfg(not(feature = "simd"))]
+    #[inline]
+    fn can_absorb_lanes(&self, len: usize) -> bool {
+        self.pos.is_multiple_of(8) && len.is_multiple_of(8) && len < RATE - self.pos
+    }
+
     /// # Panics
     ///
     /// Panics if internal sponge indexing exceeds `data.len()` or rate bounds (unreachable).
+    #[cfg_attr(
+        not(feature = "simd"),
+        inline(always),
+        expect(clippy::inline_always, reason = "specialize fixed-size SLH-DSA fields to straight-line lane copies")
+    )]
     pub(crate) fn absorb(&mut self, data: &[u8]) {
+        #[cfg(not(feature = "simd"))]
+        if self.can_absorb_lanes(data.len()) {
+            let mut i = 0;
+            while i < data.len() {
+                let mut bytes = [0u8; 8];
+                bytes.copy_from_slice(data.get(i..i + 8).expect("whole input lanes"));
+                *self.lanes.get_mut(self.pos / 8).expect("pos < RATE") ^= u64::from_le_bytes(bytes);
+                self.pos += 8;
+                i += 8;
+            }
+            return;
+        }
         let mut i = 0;
         #[cfg(feature = "simd")]
         #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
@@ -242,14 +268,36 @@ impl Sponge {
         }
     }
 
+    /// A whole-lane digest from the first output block.
+    #[cfg(not(feature = "simd"))]
+    #[inline]
+    fn can_squeeze_lanes(len: usize) -> bool {
+        len <= RATE && len.is_multiple_of(8)
+    }
+
     /// # Panics
     ///
     /// Panics if internal sponge lane indexing exceeds rate bounds (unreachable).
+    #[cfg_attr(
+        not(feature = "simd"),
+        inline(always),
+        expect(clippy::inline_always, reason = "specialize fixed-size SLH-DSA fields to straight-line lane copies")
+    )]
     pub(crate) fn finish(mut self, out: &mut [u8]) {
         let pad = 0x1fu64 << ((self.pos % 8) * 8);
         *self.lanes.get_mut(self.pos / 8).expect("pos < RATE") ^= pad;
         self.lanes[RATE / 8 - 1] ^= 1u64 << 63;
         permute(&mut self.lanes);
+        #[cfg(not(feature = "simd"))]
+        if Self::can_squeeze_lanes(out.len()) {
+            let mut i = 0;
+            while i < out.len() {
+                let bytes = self.lanes.get(i / 8).expect("i < RATE").to_le_bytes();
+                out.get_mut(i..i + 8).expect("whole output lanes").copy_from_slice(&bytes);
+                i += 8;
+            }
+            return;
+        }
         let mut pos: usize = 0;
         let mut i: usize = 0;
         while i < out.len() {
@@ -304,6 +352,29 @@ mod tests {
                 let mut actual = [0u8; RATE + 1];
                 sponge.finish(&mut actual);
                 assert_eq!(actual, expected, "prefix {prefix}, tail {tail}");
+            }
+        }
+    }
+
+    #[test]
+    fn lane_absorption_after_permutation_matches_rustcrypto() {
+        // Start with nonzero lanes: the next input must XOR, not overwrite.
+        let message: [u8; 3 * RATE] = core::array::from_fn(|i| (i * 37 + 11) as u8);
+        for pos in (0..RATE).step_by(8) {
+            let start = RATE + pos;
+            let left = RATE - pos;
+            for len in [0, 7, 8, 9, 16, 24, 32, left - 8, left, left + 8] {
+                let end = start + len;
+                let mut expected = [0u8; RATE];
+                sha3::Shake256::default()
+                    .chain(&message[..end])
+                    .finalize_xof_into(&mut expected);
+                let mut sponge = Sponge::new();
+                sponge.absorb(&message[..start]);
+                sponge.absorb(&message[start..end]);
+                let mut actual = [0u8; RATE];
+                sponge.finish(&mut actual);
+                assert_eq!(actual, expected, "position {pos}, field length {len}");
             }
         }
     }

@@ -20,3 +20,12 @@ leanOptions.weak.linter.style.nameCheck = false
 name = "difftest"
 root = "Bridge.DiffMain"
 moreLeancArgs = ["-fbracket-depth=500"]
+
+[[lean_lib]]
+name = "Cosim"
+srcDir = "../../.."
+roots = ["Cosim.Trace"]
+
+[[lean_exe]]
+name = "bridge-step"
+root = "CosimCheck"

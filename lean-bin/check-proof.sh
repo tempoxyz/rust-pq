@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 case "${1:?usage: check-proof.sh primary|rpq|sail}" in
   primary)
     ws=lean-bin
-    roots=(.:KeccakBin .:Harness)
+    roots=(.:KeccakBin .:Harness .:Cosim)
     headlines=Audit.lean
     ;;
   rpq)

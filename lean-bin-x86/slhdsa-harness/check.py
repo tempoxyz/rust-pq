@@ -5,10 +5,8 @@
 
 1. builds the fixture twice (two target directories) and requires identical ELFs whose hashes
    (loaded image, every verified function, the round-constant table) match fixture.json;
-2. regenerates HarnessX86/Code.lean from the ELF and requires it to equal the checked-in file;
-3. requires each VERBATIM block of HarnessX86/Spec.lean to be a verbatim copy of the named
-   repository file: the lean/Spec/Shake256.lean block must equal that whole file after its
-   import line, the lean/Spec/Sha256.lean block must consist of lines of that file in order;
+2. regenerates Code.lean and Image.lean, including the complete linked text, from the ELF;
+3. requires direct imports of the repository's Lean specifications;
 4. executes the ELF live (stdin/stdout keygen, sign, verify against NIST ACVP vectors and a
    round trip with tampering);
 5. builds the Lean project (every HarnessX86/*.lean must be imported by HarnessX86.lean) and
@@ -33,6 +31,13 @@ HEADLINE = [
     'HarnessX86.sponge_finish_correct', 'HarnessX86.sponge_finish_shake256',
     'HarnessX86.sponge_finish_nonvacuous', 'HarnessX86.shake256_empty_kat',
     'HarnessX86.sponge_finish_kat',
+    'HarnessX86.Process.boot_valid', 'HarnessX86.Process.enter',
+    'HarnessX86.Process.empty_input', 'HarnessX86.Process.short_input',
+    'HarnessX86.Process.full_input', 'HarnessX86.Process.unknown_set',
+    'HarnessX86.Process.jumpWords', 'HarnessX86.Process.dispatch',
+    'HarnessX86.Process.Hash.Code.correct', 'HarnessX86.Process.RateCode.run',
+    'HarnessX86.Process.W.Step.run', 'HarnessX86.Process.W.step16',
+    'HarnessX86.Process.W.step24', 'HarnessX86.Process.W.step32',
 ]
 ALLOWED_AXIOMS = {'propext', 'Quot.sound', 'Classical.choice'}
 FORBIDDEN = re.compile(r'\b(sorry|admit|native_decide|bv_decide|implemented_by|extern)\b'
@@ -113,38 +118,24 @@ def check_code(elf):
     step('Code.lean regenerated from ELF is identical', same)
 
 
+    with tempfile.TemporaryDirectory() as d:
+        out = os.path.join(d, 'Image.lean')
+        r = run([sys.executable, '-I', '-B', 'gen/emit_image.py', elf, out])
+        same = r.returncode == 0 and open(out).read() == open(os.path.join(HERE, 'HarnessX86', 'Image.lean')).read()
+    step('ELF header, PT_LOADs and complete text regenerate Image.lean', same)
+
+
+SPEC_FILES = ['Keys', 'SlhDsa', 'Sha256', 'Sha512', 'Shake256']
+
+
 def check_spec():
-    spec = open(os.path.join(HERE, 'HarnessX86', 'Spec.lean')).read()
-    blocks = re.findall(r'^-- BEGIN VERBATIM (\S+)\n(.*?)^-- END VERBATIM$', spec, re.S | re.M)
-    names = [b[0] for b in blocks]
-    step('Spec.lean has VERBATIM blocks for Sha256 and Shake256',
-         names == ['lean/Spec/Sha256.lean', 'lean/Spec/Shake256.lean'], ','.join(names))
-    # Outside the blocks: only comments, blank lines and namespace/end Spec.
-    outside = re.sub(r'^-- BEGIN VERBATIM.*?^-- END VERBATIM$', '', spec, flags=re.S | re.M)
-    outside = re.sub(r'/-.*?-/', '', outside, flags=re.S)
-    extra = [l for l in outside.splitlines() if l.strip() and l.strip() not in ('namespace Spec', 'end Spec')
-             and not l.strip().startswith('--')]
-    step('Spec.lean has no definitions outside VERBATIM blocks', not extra, ' | '.join(extra[:3]))
-    for name, body in blocks:
-        src = open(os.path.join(REPO, name)).read()
-        if name.endswith('Shake256.lean'):
-            lines = src.splitlines()
-            assert lines[0].startswith('import ')
-            want = '\n'.join(lines[1:]).strip('\n')
-            step('Spec block %s equals the whole file after its import line' % name, body.strip('\n') == want)
-        else:
-            rl = src.splitlines()
-            ok, pos = True, 0
-            for line in body.splitlines():
-                if not line.strip():
-                    continue
-                try:
-                    pos = rl.index(line, pos) + 1
-                except ValueError:
-                    ok = False
-                    print('  not in %s (in order): %s' % (name, line))
-                    break
-            step('Spec block %s consists of lines of that file in order' % name, ok)
+    import tomllib
+    cfg = tomllib.load(open(os.path.join(HERE, 'lakefile.toml'), 'rb'))
+    specs = [lib for lib in cfg['lean_lib'] if lib['name'] == 'Spec']
+    step('Spec library is the shared FIPS source tree',
+         len(specs) == 1 and specs[0]['srcDir'] == '../../lean'
+         and sorted(specs[0]['roots']) == sorted('Spec.' + name for name in SPEC_FILES)
+         and open(os.path.join(HERE, 'HarnessX86', 'Spec.lean')).read().strip() == 'import Spec.Keys')
 
 
 def check_live(elf):
@@ -217,12 +208,18 @@ def check_negative(args):
         ('bcmp code byte 20 flipped', 'HarnessX86/Code.lean', lambda s: mutate_list(s, 'bcmpCode', 20)),
         ('finish padding byte 0x1f flipped', 'HarnessX86/Code.lean', lambda s: mutate_list(s, 'finishCode', 40)),
         ('rodata round-constant byte flipped', 'HarnessX86/Code.lean', lambda s: mutate_list(s, 'rodata', 8 * 5 + 1)),
-        ('spec rotation changed', 'HarnessX86/Spec.lean',
+        ('spec rotation changed', '../../lean/Spec/Shake256.lean',
          lambda s: s.replace('#[0,1,62,28,27,', '#[0,1,61,28,27,', 1)),
     ]
     for name, path, fn in controls:
-        d = tempfile.mkdtemp(prefix='slhdsa-x86-neg-')
+        tmp = tempfile.mkdtemp(prefix='slhdsa-x86-neg-')
         try:
+            d = os.path.join(tmp, 'lean-bin-x86', 'slhdsa-harness')
+            os.makedirs(d)
+            spec = os.path.join(tmp, 'lean', 'Spec')
+            os.makedirs(spec)
+            for file in SPEC_FILES:
+                shutil.copy(os.path.join(REPO, 'lean', 'Spec', file + '.lean'), spec)
             for x in ['HarnessX86', 'HarnessX86.lean', 'lakefile.toml', 'lake-manifest.json', 'lean-toolchain']:
                 (shutil.copytree if os.path.isdir(os.path.join(HERE, x)) else shutil.copy)(
                     os.path.join(HERE, x), os.path.join(d, x))
@@ -241,7 +238,7 @@ def check_negative(args):
                 l for l in r.stdout.splitlines(True) if 'error' in l.lower() or l.startswith('- ')))))
             step('negative control: ' + name, r.returncode != 0, 'build fails: %s' % ','.join(fail_mod[:6]))
         finally:
-            shutil.rmtree(d, ignore_errors=True)
+            shutil.rmtree(tmp, ignore_errors=True)
 
 
 def main():

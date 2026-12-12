@@ -100,6 +100,8 @@ import Harness.Sha2.Sha512CompressOk
 import Harness.Sha2.Sha512FromOk
 import Harness.Sha2.Mgf1Sha512Ok
 import Harness.Sha2.Kg16Top
+import Harness.Sha2.SeedCtx24Ok
+import Harness.Sha2.SeedCtx32Ok
 import Harness.Main.Keygen
 import Harness.Main.Keygen128s
 import Harness.Main.Keygen192f

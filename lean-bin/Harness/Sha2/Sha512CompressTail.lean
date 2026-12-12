@@ -55,9 +55,24 @@ theorem epi (s : State) (b out : BitVec 64) (a bb c d e f g h t0 t1 t2 t3 t4 t5 
     rcases hr with rfl | rfl | rfl | rfl <;> simp [wp_norm]
   · simp [wp_norm]
 
-set_option maxHeartbeats 32000000 in
+theorem st8 (p t0 t1 t2 t3 t4 t5 t6 t7 : BitVec 64) :
+    (p ↦ₛ enc64 [t0, t1, t2, t3, t4, t5, t6, t7]) =
+    ((p ↦₆₄ t0) ∗ ((p + 8#64) ↦₆₄ t1) ∗ ((p + 16#64) ↦₆₄ t2) ∗ ((p + 24#64) ↦₆₄ t3) ∗
+     ((p + 32#64) ↦₆₄ t4) ∗ ((p + 40#64) ↦₆₄ t5) ∗ ((p + 48#64) ↦₆₄ t6) ∗ ((p + 56#64) ↦₆₄ t7)) := by
+  have h := cells_enc64 p [t0, t1, t2, t3, t4, t5, t6, t7] 0
+  simp only [Nat.mul_zero, BitVec.add_zero] at h
+  rw [← h]
+  simp only [cells, List.map_cons, List.map_nil, Nat.reduceMul, Nat.reduceAdd, Nat.zero_add,
+    Nat.mul_zero, BitVec.add_zero, sepConj_emp]
+
+/-- The compressor also runs directly on the read-only SHA-512 IV in the ELF.
+No writable copy of the IV is assumed or made by the caller. -/
+def stateMem (ro : Bool) (p : BitVec 64) (st : List (BitVec 64)) : SepProp :=
+  if ro then p ↦₆₄ᵣ* st else p ↦ₛ enc64 st
+
+set_option maxHeartbeats 64000000 in
 /-- From the schedule loop's exit to the return. -/
-theorem tail (hmc : MemcpyOk) (s : State) (b out stp : BitVec 64) (wl : List (BitVec 64))
+theorem tail (ro : Bool) (hmc : MemcpyOk) (s : State) (b out stp : BitVec 64) (wl : List (BitVec 64))
     (hwl : wl.length = 80) (t0 t1 t2 t3 t4 t5 t6 t7
     o0 o1 o2 o3 o4 o5 o6 o7 v29 v30 v24 v23 v22 v21 v20 v19 : BitVec 64) (F : SepProp)
     (target : BitVec 64) (post : State → SepProp → Prop)
@@ -81,14 +96,10 @@ theorem tail (hmc : MemcpyOk) (s : State) (b out stp : BitVec 64) (wl : List (Bi
          ((b + 1336#64) ↦₆₄ v23) ∗ ((b + 1344#64) ↦₆₄ v22) ∗ ((b + 1352#64) ↦₆₄ v21) ∗
          ((b + 1360#64) ↦₆₄ v20) ∗ ((b + 1368#64) ↦₆₄ v19) ∗
          ((b + 32#64) ↦ₛ enc64 wl) ∗ ((b + 672#64) ↦ₛ enc64 wl) ∗
-         (stp ↦₆₄ t0) ∗ ((stp + 8#64) ↦₆₄ t1) ∗ ((stp + 16#64) ↦₆₄ t2) ∗ ((stp + 24#64) ↦₆₄ t3) ∗
-         ((stp + 32#64) ↦₆₄ t4) ∗ ((stp + 40#64) ↦₆₄ t5) ∗ ((stp + 48#64) ↦₆₄ t6) ∗
-         ((stp + 56#64) ↦₆₄ t7) ∗ (0x200808#64 ↦₆₄ᵣ* Spec.SHA512.K) ∗ F) post) :
+         stateMem ro stp [t0,t1,t2,t3,t4,t5,t6,t7] ∗ (0x200808#64 ↦₆₄ᵣ* Spec.SHA512.K) ∗ F) post) :
     SepWP Harness.Text.textProg target s
       (memRegion (b + 32#64) 640 ∗ ((b + 672#64) ↦ₛ enc64 wl) ∗
-       (stp ↦₆₄ t0) ∗ ((stp + 8#64) ↦₆₄ t1) ∗ ((stp + 16#64) ↦₆₄ t2) ∗ ((stp + 24#64) ↦₆₄ t3) ∗
-       ((stp + 32#64) ↦₆₄ t4) ∗ ((stp + 40#64) ↦₆₄ t5) ∗ ((stp + 48#64) ↦₆₄ t6) ∗
-       ((stp + 56#64) ↦₆₄ t7) ∗ (0x200808#64 ↦₆₄ᵣ* Spec.SHA512.K) ∗
+       stateMem ro stp [t0,t1,t2,t3,t4,t5,t6,t7] ∗ (0x200808#64 ↦₆₄ᵣ* Spec.SHA512.K) ∗
        (out ↦₆₄ o0) ∗ ((out + 8#64) ↦₆₄ o1) ∗ ((out + 16#64) ↦₆₄ o2) ∗
        ((out + 24#64) ↦₆₄ o3) ∗ ((out + 32#64) ↦₆₄ o4) ∗
        ((out + 40#64) ↦₆₄ o5) ∗ ((out + 48#64) ↦₆₄ o6) ∗ ((out + 56#64) ↦₆₄ o7) ∗
@@ -115,62 +126,62 @@ theorem tail (hmc : MemcpyOk) (s : State) (b out stp : BitVec 64) (wl : List (Bi
   simp only [wp_norm] at hsp1 c19 c20 c21
   rw [hx20] at c20
   rw [hx19] at c19
-  wp_sym_steps 15
-  have hc : ((s.sp + 32#64) ↦ₛ enc64 wl) = cells (s.sp + 32#64) 0 (wl.map some) := by
-    rw [cells_enc64]; simp only [Nat.mul_zero, BitVec.add_zero]
-  rw [hc]
-  refine pre_eq (by ac_rfl) (round_loop (s.sp + 32#64) wl hwl (t0, t1, t2, t3, t4, t5, t6, t7) 80 0 _
-    (((s.sp + 672#64) ↦ₛ enc64 wl) ∗
-       (stp ↦₆₄ t0) ∗ ((stp + 8#64) ↦₆₄ t1) ∗ ((stp + 16#64) ↦₆₄ t2) ∗ ((stp + 24#64) ↦₆₄ t3) ∗
-       ((stp + 32#64) ↦₆₄ t4) ∗ ((stp + 40#64) ↦₆₄ t5) ∗ ((stp + 48#64) ↦₆₄ t6) ∗
-       ((stp + 56#64) ↦₆₄ t7) ∗
-       (out ↦₆₄ o0) ∗ ((out + 8#64) ↦₆₄ o1) ∗ ((out + 16#64) ↦₆₄ o2) ∗
-       ((out + 24#64) ↦₆₄ o3) ∗ ((out + 32#64) ↦₆₄ o4) ∗
-       ((out + 40#64) ↦₆₄ o5) ∗ ((out + 48#64) ↦₆₄ o6) ∗ ((out + 56#64) ↦₆₄ o7) ∗
-       ((s.sp + 1312#64) ↦₆₄ v29) ∗ ((s.sp + 1320#64) ↦₆₄ v30) ∗ ((s.sp + 1328#64) ↦₆₄ v24) ∗
-       ((s.sp + 1336#64) ↦₆₄ v23) ∗ ((s.sp + 1344#64) ↦₆₄ v22) ∗ ((s.sp + 1352#64) ↦₆₄ v21) ∗
-       ((s.sp + 1360#64) ↦₆₄ v20) ∗ ((s.sp + 1368#64) ↦₆₄ v19) ∗ F)
-    target post rfl (by decide) (by simp [wp_norm]) (by simp [wp_norm, hrun1])
-    (by unfold State.spAligned at *; simpa [wp_norm] using hal1) (by simp [wp_norm])
-    (by simp [wp_norm, c21, hsp1]) (by simp [wp_norm]) ?_ ?_)
-  · refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> simp [wp_norm, rounds]
-  intro s3 hpc3 hrun3 hal3 hsp3 hr3 h43 h23 hk3
-  obtain ⟨r7, r5, r1, r0, r6, r20, r18, r17⟩ := hr3
-  have K3 : KeepRegs [25#5, 26#5, 27#5, 28#5] s s3 := by
-    obtain ⟨k1a, k1b, k1c⟩ := hk1
-    obtain ⟨k3a, k3b, k3c⟩ := hk3
-    refine ⟨fun r hr => ?_, ?_, ?_⟩
-    · have hr' := hr
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hr'
-      have a1 := k1a r hr
-      have a3 := k3a r (by rcases hr' with rfl | rfl | rfl | rfl <;> decide)
-      rcases hr' with rfl | rfl | rfl | rfl <;> simp [wp_norm] at a1 a3 ⊢ <;> rw [a3, a1]
-    · simp [wp_norm] at k1b k3b ⊢; rw [k3b, k1b]
-    · simp [wp_norm] at k1c k3c ⊢; rw [k3c, k1c]
-  have q : ∀ r ∈ [3#5, 8#5, 9#5, 10#5, 11#5, 12#5, 14#5, 15#5, 16#5, 19#5, 21#5, 25#5, 26#5, 27#5, 28#5],
-      s3.readReg64 (.gpr r) = _ := hk3.1
-  have e12 := q 12#5 (by decide)
-  have e14 := q 14#5 (by decide)
-  have e8 := q 8#5 (by decide)
-  have e9 := q 9#5 (by decide)
-  have e10 := q 10#5 (by decide)
-  have e11 := q 11#5 (by decide)
-  have e16 := q 16#5 (by decide)
-  have e15 := q 15#5 (by decide)
-  have e19 := q 19#5 (by decide)
-  simp only [wp_norm] at e12 e14 e8 e9 e10 e11 e16 e15 e19 hsp3
-  rw [c19] at e19
-  refine pre_eq (by ac_rfl) (epi s3 s.sp out _ _ _ _ _ _ _ _ t0 t1 t2 t3 t4 t5 t6 t7
-    o0 o1 o2 o3 o4 o5 o6 o7 v29 v30 v24 v23 v22 v21 v20 v19
-    ((0x200808#64 ↦₆₄ᵣ* Spec.SHA512.K) ∗ cells (s.sp + 32#64) 0 (List.map some wl) ∗
-      ((s.sp + 672#64) ↦ₛ enc64 wl) ∗
-      (stp ↦₆₄ t0) ∗ ((stp + 8#64) ↦₆₄ t1) ∗ ((stp + 16#64) ↦₆₄ t2) ∗ ((stp + 24#64) ↦₆₄ t3) ∗
-      ((stp + 32#64) ↦₆₄ t4) ∗ ((stp + 40#64) ↦₆₄ t5) ∗ ((stp + 48#64) ↦₆₄ t6) ∗
-      ((stp + 56#64) ↦₆₄ t7) ∗ F)
-    target post hpc3 hrun3 hal3 (hsp3.trans hsp1) e19 r7 h43 r1 r0 r6 h23 r18 r17
-    e12 e14 e8 e9 e10 e11 e16 e15 ?_)
-  intro s4 hpc4 hrun4 hsp4 g19 g20 g21 g22 g23 g24 gfp hk4
-  exact pre_eq (by rw [hc]; ac_rfl) (hnext s4 hpc4 hrun4 hsp4 g19 g20 g21 g22 g23 g24 gfp
-    (K3.toV.trans hk4))
+  cases hro : ro <;> (
+    simp only [stateMem, ite_false, ite_true, Bool.false_eq_true, st8, pointsToWords64RO_cons,
+      pointsToWords64RO_nil, sepConj_emp, BitVec.add_assoc, BitVec.reduceAdd, sepConj_assoc]
+    wp_sym_steps 15
+    have hc : ((s.sp + 32#64) ↦ₛ enc64 wl) = cells (s.sp + 32#64) 0 (wl.map some) := by
+      rw [cells_enc64]; simp only [Nat.mul_zero, BitVec.add_zero]
+    rw [hc]
+    refine pre_eq (by simp only [hro, stateMem, ite_false, ite_true, Bool.false_eq_true, st8,
+        pointsToWords64RO_cons, pointsToWords64RO_nil, sepConj_emp, BitVec.add_assoc, BitVec.reduceAdd]; ac_rfl) (round_loop (s.sp + 32#64) wl hwl (t0, t1, t2, t3, t4, t5, t6, t7) 80 0 _
+      (((s.sp + 672#64) ↦ₛ enc64 wl) ∗
+         stateMem ro stp [t0,t1,t2,t3,t4,t5,t6,t7] ∗
+         (out ↦₆₄ o0) ∗ ((out + 8#64) ↦₆₄ o1) ∗ ((out + 16#64) ↦₆₄ o2) ∗
+         ((out + 24#64) ↦₆₄ o3) ∗ ((out + 32#64) ↦₆₄ o4) ∗
+         ((out + 40#64) ↦₆₄ o5) ∗ ((out + 48#64) ↦₆₄ o6) ∗ ((out + 56#64) ↦₆₄ o7) ∗
+         ((s.sp + 1312#64) ↦₆₄ v29) ∗ ((s.sp + 1320#64) ↦₆₄ v30) ∗ ((s.sp + 1328#64) ↦₆₄ v24) ∗
+         ((s.sp + 1336#64) ↦₆₄ v23) ∗ ((s.sp + 1344#64) ↦₆₄ v22) ∗ ((s.sp + 1352#64) ↦₆₄ v21) ∗
+         ((s.sp + 1360#64) ↦₆₄ v20) ∗ ((s.sp + 1368#64) ↦₆₄ v19) ∗ F)
+      target post rfl (by decide) (by simp [wp_norm]) (by simp [wp_norm, hrun1])
+      (by unfold State.spAligned at *; simpa [wp_norm] using hal1) (by simp [wp_norm])
+      (by simp [wp_norm, c21, hsp1]) (by simp [wp_norm]) ?_ ?_)
+    · refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> simp [wp_norm, rounds]
+    intro s3 hpc3 hrun3 hal3 hsp3 hr3 h43 h23 hk3
+    obtain ⟨r7, r5, r1, r0, r6, r20, r18, r17⟩ := hr3
+    have K3 : KeepRegs [25#5, 26#5, 27#5, 28#5] s s3 := by
+      obtain ⟨k1a, k1b, k1c⟩ := hk1
+      obtain ⟨k3a, k3b, k3c⟩ := hk3
+      refine ⟨fun r hr => ?_, ?_, ?_⟩
+      · have hr' := hr
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hr'
+        have a1 := k1a r hr
+        have a3 := k3a r (by rcases hr' with rfl | rfl | rfl | rfl <;> decide)
+        rcases hr' with rfl | rfl | rfl | rfl <;> simp [wp_norm] at a1 a3 ⊢ <;> rw [a3, a1]
+      · simp [wp_norm] at k1b k3b ⊢; rw [k3b, k1b]
+      · simp [wp_norm] at k1c k3c ⊢; rw [k3c, k1c]
+    have q : ∀ r ∈ [3#5, 8#5, 9#5, 10#5, 11#5, 12#5, 14#5, 15#5, 16#5, 19#5, 21#5, 25#5, 26#5, 27#5, 28#5],
+        s3.readReg64 (.gpr r) = _ := hk3.1
+    have e12 := q 12#5 (by decide)
+    have e14 := q 14#5 (by decide)
+    have e8 := q 8#5 (by decide)
+    have e9 := q 9#5 (by decide)
+    have e10 := q 10#5 (by decide)
+    have e11 := q 11#5 (by decide)
+    have e16 := q 16#5 (by decide)
+    have e15 := q 15#5 (by decide)
+    have e19 := q 19#5 (by decide)
+    simp only [wp_norm] at e12 e14 e8 e9 e10 e11 e16 e15 e19 hsp3
+    rw [c19] at e19
+    refine pre_eq (by ac_rfl) (epi s3 s.sp out _ _ _ _ _ _ _ _ t0 t1 t2 t3 t4 t5 t6 t7
+      o0 o1 o2 o3 o4 o5 o6 o7 v29 v30 v24 v23 v22 v21 v20 v19
+      ((0x200808#64 ↦₆₄ᵣ* Spec.SHA512.K) ∗ cells (s.sp + 32#64) 0 (List.map some wl) ∗
+        ((s.sp + 672#64) ↦ₛ enc64 wl) ∗
+        stateMem ro stp [t0,t1,t2,t3,t4,t5,t6,t7] ∗ F)
+      target post hpc3 hrun3 hal3 (hsp3.trans hsp1) e19 r7 h43 r1 r0 r6 h23 r18 r17
+      e12 e14 e8 e9 e10 e11 e16 e15 ?_)
+    intro s4 hpc4 hrun4 hsp4 g19 g20 g21 g22 g23 g24 gfp hk4
+    exact pre_eq (by rw [hc]; ac_rfl) (hnext s4 hpc4 hrun4 hsp4 g19 g20 g21 g22 g23 g24 gfp
+      (K3.toV.trans hk4)))
 
 end Harness.Sha2.C512

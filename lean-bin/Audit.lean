@@ -39,7 +39,7 @@ import Harness
 #print axioms Harness.Shake.Sign32.sign32_ok_256s
 #print axioms Harness.Shake.Sign32.sign32_ok_256f
 
--- SHA-2 core primitives and SHA2-128s/128f keygen
+-- SHA-2 primitives and keygen at all three output widths
 #print axioms Harness.Sha2.Sched.sched_ok
 #print axioms Harness.Sha2.SF256.sha256_from_ok
 #print axioms Harness.Sha2.C512.c512_ok
@@ -47,6 +47,22 @@ import Harness
 #print axioms Harness.Sha2.Mgf.mgf1_ok
 #print axioms Harness.Sha2.Kg16Top.kg_ok
 #print axioms Harness.Sha2.Kg16Top.kg_out_eq_spec
+#print axioms Harness.Sha2.SeedCtx24.seed_ctx_ok
+#print axioms Harness.Sha2.Chain24.chain_with
+#print axioms Harness.Sha2.SkBlocks24.skb_ok
+#print axioms Harness.Sha2.ThashVals24.thash_vals_ok
+#print axioms Harness.Sha2.Wots24.wots_ok
+#print axioms Harness.Sha2.Xmss24.xmss_ok
+#print axioms Harness.Sha2.Kg24Top.kg_ok
+#print axioms Harness.Sha2.Kg24Top.kg_out_eq_spec
+#print axioms Harness.Sha2.SeedCtx32.seed_ctx_ok
+#print axioms Harness.Sha2.Chain32.chain_with
+#print axioms Harness.Sha2.SkBlocks32.skb_ok
+#print axioms Harness.Sha2.ThashVals32.thash_vals_ok
+#print axioms Harness.Sha2.Wots32.wots_ok
+#print axioms Harness.Sha2.Xmss32.xmss_ok
+#print axioms Harness.Sha2.Kg32Top.kg_ok
+#print axioms Harness.Sha2.Kg32Top.kg_out_eq_spec
 
 -- Whole-ELF ElfCorrect proofs (start -> harness_main -> exit 0, exact stdout)
 #print axioms Harness.Main.keygen_correct_spec
@@ -57,6 +73,10 @@ import Harness
 #print axioms Harness.Main.keygen_correct_spec_256s
 #print axioms Harness.Main.keygen_correct_spec_sha2_128s
 #print axioms Harness.Main.keygen_correct_spec_sha2_128f
+#print axioms Harness.Main.keygen_correct_spec_sha2_192s
+#print axioms Harness.Main.keygen_correct_spec_sha2_192f
+#print axioms Harness.Main.keygen_correct_spec_sha2_256s
+#print axioms Harness.Main.keygen_correct_spec_sha2_256f
 #print axioms Harness.Main.verify_correct_spec_128f
 #print axioms Harness.Main.verify_correct_spec_128s
 #print axioms Harness.Main.verify_correct_spec_192f

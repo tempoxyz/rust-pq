@@ -110,6 +110,10 @@ import Harness.Sha2.ThashVals24Ok
 import Harness.Sha2.ThashVals32Ok
 import Harness.Sha2.Wots24Ok
 import Harness.Sha2.Wots32Ok
+import Harness.Sha2.Xmss24Node
+import Harness.Sha2.Xmss32Node
+import Harness.Sha2.Kg24Top
+import Harness.Sha2.Kg32Top
 import Harness.Main.Keygen
 import Harness.Main.Keygen128s
 import Harness.Main.Keygen192f
@@ -118,6 +122,10 @@ import Harness.Main.Keygen256f
 import Harness.Main.Keygen256s
 import Harness.Main.KeygenSha2_128s
 import Harness.Main.KeygenSha2_128f
+import Harness.Main.KeygenSha2_192s
+import Harness.Main.KeygenSha2_192f
+import Harness.Main.KeygenSha2_256s
+import Harness.Main.KeygenSha2_256f
 import Harness.Main.Verify128f
 import Harness.Main.Verify128s
 import Harness.Main.Sign

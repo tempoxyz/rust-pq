@@ -1,5 +1,5 @@
 import Slhdsa.Proofs.Sha2Schedule
-import Slhdsa.Proofs.SafeOps
+import Slhdsa.Proofs.Sha256Lanes
 open Aeneas Aeneas.Std Result
 
 /-! The Rust SHA-256 computes `Spec.sha256`. -/
@@ -25,7 +25,7 @@ theorem be32_eq (a b c d : BitVec 8) :
 theorem load_be32_spec (data : Slice U8) (off : Usize) (h : off.val + 3 < data.length) :
     sha256.load_be32 data off ⦃ r => r.bv = word (bytes data.val) off.val ⦄ := by
   unfold sha256.load_be32
-  simp only [lift, bind_ok, Array.to_slice_mut]
+  simp only [step_simps, lift, bind_ok, Array.to_slice_mut]
   let* ⟨ i, i_post ⟩ ← Usize.add_spec
   rw [slice_get_range_some data off i (by rw [UScalar.le_equiv]; omega) (by omega)]
   simp only [bind_ok, core.option.Option.expect, Result.ofOption]
@@ -40,7 +40,7 @@ theorem load_be32_spec (data : Slice U8) (off : Usize) (h : off.val + 3 < data.l
   rw [bytes_getElem! _ _ (by scalar_tac), bytes_getElem! _ _ (by scalar_tac),
     bytes_getElem! _ _ (by scalar_tac), bytes_getElem! _ _ (by scalar_tac)]
   have hl : off.val + 4 ≤ data.val.length := by simp only [Slice.length] at h; omega
-  simp [List.slice, List.getElem!_eq_getElem?_getD, List.getElem?_take, List.getElem?_drop,
+  simp [List.slice, List.getElem!_eq_getElem?_getD, List.getElem?_drop,
     List.getElem?_eq_getElem (show off.val < data.val.length by omega),
     List.getElem?_eq_getElem (show off.val + 1 < data.val.length by omega),
     List.getElem?_eq_getElem (show off.val + 2 < data.val.length by omega),
@@ -80,109 +80,226 @@ def st8 (p : U32 × U32 × U32 × U32 × U32 × U32 × U32 × U32) : State :=
   (p.1.bv, p.2.1.bv, p.2.2.1.bv, p.2.2.2.1.bv, p.2.2.2.2.1.bv, p.2.2.2.2.2.1.bv,
     p.2.2.2.2.2.2.1.bv, p.2.2.2.2.2.2.2.bv)
 
-/-- The two loops share an invariant: the first i schedule words are
-available, and the working state already accounts for exactly those rounds. -/
+/-- Initial and final states use ordinary word order. -/
 private def registers (v : Array U32 8#usize) : State :=
   ((v.val[0]!).bv, (v.val[1]!).bv, (v.val[2]!).bv, (v.val[3]!).bv,
    (v.val[4]!).bv, (v.val[5]!).bv, (v.val[6]!).bv, (v.val[7]!).bv)
 
-private def doneRounds (B : Spec.Bytes) (init : State) (i : Nat)
-    (v : Array U32 8#usize) (w : Array U32 64#usize) : Prop :=
-  registers v = (List.range i).foldl (round (schedule B)) init ∧
-  ∀ j < i, (w.val[j]!).bv = (schedule B)[j]!
+open Sha256Lanes
 
-private theorem round_spec (B : Spec.Bytes) (init : State)
-    (v : Array U32 8#usize) (w : Array U32 64#usize) (i : Usize) (word : U32)
-    (hi : i.val < 64) (inv : doneRounds B init i.val v w)
-    (hw : word.bv = (schedule B)[i.val]!) :
-    sha256.round v w i word ⦃ r => doneRounds B init (i.val + 1) r.1 r.2 ⦄ := by
-  unfold sha256.round
-  step*
-  rw [slice_get_mut_usize_some s i (by simp [Slice.length, s_post]; omega)]
-  simp only [core.option.Option.expect_mut, bind_ok]
-  step*
-  constructor
-  · rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, ← inv.1]
-    have hk : K[i.val]! = (sha256.K.val[i.val]'(by scalar_tac)).bv := by
-      rw [← K_eq, wv_getElem!]
-    simp (disch := simp) [registers, round, bsig0, bsig1, Spec.SHA256.ch, Spec.SHA256.maj,
-      sha2_choose, sha2_majority, getElem!_pos, *]
-  · have hv : (to_slice_mut_back (s.set_opt i (some word))).val = w.val.set i.val word := by
-      rw [to_slice_mut_back_post, Array.from_slice_val _ _ (by simp [s_post]),
-        slice_set_opt_some_val, s_post]
-    intro j hj
-    simp only [hv]
-    by_cases eq : j = i.val
-    · subst j; simpa [List.getElem?_set, hi] using hw
-    · have keep : (w.val.set i.val word)[j]! = w.val[j]! := by
-        simp [List.getElem!_eq_getElem?_getD, List.getElem?_set_ne (Ne.symm eq)]
-      rw [keep]
-      exact inv.2 j (by omega)
+variable {L : Usize}
 
-private theorem schedule_round_spec (B : Spec.Bytes) (init : State)
-    (v : Array U32 8#usize) (w : Array U32 64#usize) (i : Usize)
-    (lo : 16 ≤ i.val) (hi : i.val < 64) (inv : doneRounds B init i.val v w) :
-    sha256.schedule_round v w i ⦃ r => doneRounds B init (i.val + 1) r.1 r.2 ⦄ := by
-  unfold sha256.schedule_round
+/-- Each column represents one independent FIPS 180-4 execution. -/
+private def column (v : Work L) (k : Nat) : State :=
+  ((cell v 0 k).bv, (cell v 1 k).bv, (cell v 2 k).bv, (cell v 3 k).bv,
+   (cell v 4 k).bv, (cell v 5 k).bv, (cell v 6 k).bv, (cell v 7 k).bv)
+
+private def input (blocks : Blocks L) (k : Nat) := bytes (blocks.val[k]!).val
+
+private def atRound (blocks : Blocks L) (init : State) (i k : Nat)
+    (v : Work L) (w : Words L) : Prop :=
+  column v k = (List.range i).foldl (round (schedule (input blocks k))) init ∧
+  ∀ j < i, (cell w j k).bv = (schedule (input blocks k))[j]!
+
+private def doneRounds (blocks : Blocks L) (init : State) (i : Nat)
+    (v : Work L) (w : Words L) : Prop :=
+  ∀ k < L.val, atRound blocks init i k v w
+
+/-- Inside round i, just the columns to the left of lane have advanced. -/
+private def progress (blocks : Blocks L) (init : State) (i lane : Nat)
+    (v : Work L) (w : Words L) : Prop :=
+  ∀ k < L.val, atRound blocks init (if k < lane then i + 1 else i) k v w
+
+private theorem read_column (v : Work L) (lane : Usize) (hl : lane.val < L.val) :
+    sha256.lanes.read v lane ⦃ out => registers out = column v lane.val ⦄ := by
+  let* ⟨out, h⟩ ← read_spec v lane hl
+  simp (disch := decide) only [registers, column, h]
+
+private theorem round_values_spec (a : Array U32 8#usize) (B : Spec.Bytes)
+    (i : Usize) (hi : i.val < 64) (word : U32) (hw : word.bv = (schedule B)[i.val]!) :
+    sha256.round_values a (sha256.K.val[i.val]!) word ⦃ out =>
+      registers out = round (schedule B) (registers a) i.val ⦄ := by
+  have hk : K[i.val]! = (sha256.K.val[i.val]!).bv := by
+    rw [← K_eq, wv_getElem!, getElem!_eq _ _ (by scalar_tac)]
+  unfold sha256.round_values
   step*
-  apply round_spec _ _ _ _ _ _ hi inv
-  have read : ∀ j (hj : j < i.val), (schedule B)[j]! = (w.val[j]'(by simp; omega)).bv := by
-    intro j hj
-    rw [← inv.2 _ hj, getElem!_eq _ _ (by simp; omega)]
-  rw [schedule_rec _ _ lo hi, read _ (by omega), read _ (by omega),
-    read _ (by omega), read _ (by omega)]
+  simp (disch := first | assumption | simp) [registers, round, bsig0, bsig1, Spec.SHA256.ch,
+    Spec.SHA256.maj, sha2_choose, sha2_majority, getElem!_pos, *]
+
+private theorem schedule_word_spec (x y first middle : U32) :
+    sha256.schedule_word x y first middle ⦃ word =>
+      word.bv = ssig1 y.bv + middle.bv + ssig0 x.bv + first.bv ⦄ := by
+  unfold sha256.schedule_word
+  step*
   simp [ssig0, ssig1, *]
   ac_rfl
 
-private theorem first_rounds_spec (block : Slice U8) (w : Array U32 64#usize)
-    (v : Array U32 8#usize) (size : block.length = 64) :
-    sha256.compress_portable_loop0 block w v 0#usize ⦃ r =>
-      r.2.2.val = 16 ∧ doneRounds (bytes block.val) (registers v) 16 r.2.1 r.1 ⦄ := by
-  unfold sha256.compress_portable_loop0
+private theorem advance (blocks : Blocks L) (init : State)
+    (v : Work L) (w : Words L) (i lane : Usize) (word : U32)
+    (hi : i.val < 64) (hl : lane.val < L.val)
+    (inv : progress blocks init i.val lane.val v w)
+    (hw : word.bv = (schedule (input blocks lane.val))[i.val]!) :
+    sha256.lanes.step v lane (sha256.K.val[i.val]!) word ⦃ v' =>
+      progress blocks init i.val (lane.val + 1) v'
+        (w.set i ((w.val[i.val]!).set lane word)) ⦄ := by
+  unfold sha256.lanes.step
+  let* ⟨a, ha⟩ ← read_column v lane hl
+  let* ⟨next, hn⟩ ← round_values_spec a _ i hi word hw
+  let* ⟨v', h⟩ ← write_spec v lane next hl
+  intro k hk
+  have prev := inv k hk
+  by_cases eq : k = lane.val
+  · subst k
+    simp only [lt_self_iff_false, ite_false] at prev
+    simp only [Nat.lt_succ_self, ite_true]
+    constructor
+    · rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil,
+        ← prev.1, ← ha, ← hn]
+      simp (disch := decide) only [column, registers, h, ite_true]
+    · intro j hj
+      rw [cell_set _ _ _ _ hi hl]
+      by_cases eq : j = i.val
+      · subst j; simpa using hw
+      · simp only [eq, false_and, ite_false]
+        exact prev.2 j (by omega)
+  · simp only [show k < lane.val + 1 ↔ k < lane.val by omega]
+    constructor
+    · rw [← prev.1]
+      simp (disch := decide) only [column, h, eq, ite_false]
+    · intro j hj
+      rw [cell_set _ _ _ _ hi hl]
+      simp only [eq, and_false, ite_false]
+      exact prev.2 j hj
+
+private theorem complete (blocks : Blocks L) (init : State) (i lane : Nat)
+    (v : Work L) (w : Words L) (h : L.val ≤ lane) (inv : progress blocks init i lane v w) :
+    doneRounds blocks init (i + 1) v w := by
+  intro k hk
+  simpa only [show k < lane by omega, ite_true] using inv k hk
+
+private theorem input_round_spec (blocks : Blocks L) (init : State)
+    (v : Work L) (w : Words L) (i : Usize) (hi : i.val < 16)
+    (inv : doneRounds blocks init i.val v w) :
+    sha256.lanes.input_round v w blocks i ⦃ r =>
+      doneRounds blocks init (i.val + 1) r.1 r.2 ⦄ := by
+  have lt : i.val < 64 := by omega
+  simp only [sha256.lanes.input_round, lift, bind_ok, get_array sha256.K i lt,
+    core.option.Option.expect, Result.ofOption, sha256.lanes.input_round_loop]
   apply loop.spec_decr_nat
-    (measure := fun (p : Array U32 64#usize × Array U32 8#usize × Usize) => 16 - p.2.2.val)
-    (inv := fun p => p.2.2.val ≤ 16 ∧
-      doneRounds (bytes block.val) (registers v) p.2.2.val p.2.1 p.1)
+    (measure := fun (p : Work L × Words L × Usize) => L.val - p.2.2.val)
+    (inv := fun p => progress blocks init i.val p.2.2.val p.1 p.2.1)
+  · rintro ⟨work, ws, lane⟩ prev
+    simp only at prev
+    simp only [sha256.lanes.input_round_loop.body]
+    split
+    · have hl : lane.val < L.val := by scalar_tac
+      simp only [step_simps, lift, bind_ok, get_array blocks lane hl, Array.to_slice_mut,
+        get_array_mut ws i lt, get_array_mut _ lane hl, core.option.Option.expect,
+        Result.ofOption, core_option_expect_mut_some, array_from_slice_set_opt]
+      step as ⟨offset, ho⟩
+      step as ⟨word, hw⟩
+      have read : word.bv = (schedule (input blocks lane.val))[i.val]! := by
+        rw [schedule_lt16 _ _ hi, hw, ho, Nat.mul_comm, Array.val_to_slice]
+        rfl
+      let* ⟨v', next⟩ ← advance blocks init work ws i lane word lt hl prev read
+      step as ⟨lane1, inc⟩
+      exact ⟨by rwa [inc], by omega⟩
+    · simp only [WP.spec_ok]
+      exact complete _ _ _ _ _ _ (by scalar_tac) prev
+  · simpa [progress, doneRounds] using inv
+
+/-- Schedule inputs are snapshots of earlier rows, never the row being updated. -/
+private theorem schedule_loop_spec (blocks : Blocks L) (init : State)
+    (v : Work L) (w : Words L) (i : Usize) (lo : 16 ≤ i.val) (hi : i.val < 64)
+    (inv : doneRounds blocks init i.val v w) :
+    sha256.lanes.schedule_round_loop v w i (sha256.K.val[i.val]!)
+        (w.val[i.val - 15]!) (w.val[i.val - 2]!) (w.val[i.val - 16]!) (w.val[i.val - 7]!)
+        0#usize ⦃ r => doneRounds blocks init (i.val + 1) r.1 r.2 ⦄ := by
+  unfold sha256.lanes.schedule_round_loop
+  apply loop.spec_decr_nat
+    (measure := fun (p : Work L × Words L × Usize) => L.val - p.2.2.val)
+    (inv := fun p => progress blocks init i.val p.2.2.val p.1 p.2.1)
+  · rintro ⟨work, ws, lane⟩ prev
+    simp only at prev
+    simp only [sha256.lanes.schedule_round_loop.body]
+    split
+    · have hl : lane.val < L.val := by scalar_tac
+      simp only [step_simps, lift, bind_ok, get_array _ lane hl, Array.to_slice_mut,
+        get_array_mut ws i hi, get_array_mut _ lane hl, core.option.Option.expect,
+        Result.ofOption, core_option_expect_mut_some, array_from_slice_set_opt]
+      let* ⟨word, hw⟩ ← schedule_word_spec _ _ _ _
+      have read : word.bv = (schedule (input blocks lane.val))[i.val]! := by
+        have words := (inv lane.val hl).2
+        rw [schedule_rec _ _ lo hi, ← words _ (by omega), ← words _ (by omega),
+          ← words _ (by omega), ← words _ (by omega)]
+        exact hw
+      let* ⟨v', next⟩ ← advance blocks init work ws i lane word hi hl prev read
+      step as ⟨lane1, inc⟩
+      exact ⟨by rwa [inc], by omega⟩
+    · simp only [WP.spec_ok]
+      exact complete _ _ _ _ _ _ (by scalar_tac) prev
+  · simpa [progress, doneRounds] using inv
+
+private theorem schedule_round_spec (blocks : Blocks L) (init : State)
+    (v : Work L) (w : Words L) (i : Usize) (lo : 16 ≤ i.val) (hi : i.val < 64)
+    (inv : doneRounds blocks init i.val v w) :
+    sha256.lanes.schedule_round v w i ⦃ r =>
+      doneRounds blocks init (i.val + 1) r.1 r.2 ⦄ := by
+  simp only [sha256.lanes.schedule_round, lift, bind_ok, get_array sha256.K i hi,
+    core.option.Option.expect, Result.ofOption]
+  step as ⟨a, ha⟩
+  simp only [get_array w a (by simp; omega), bind_ok]
+  step as ⟨b, hb⟩
+  simp only [get_array w b (by simp; omega), bind_ok]
+  step as ⟨c, hc⟩
+  simp only [get_array w c (by simp; omega), bind_ok]
+  step as ⟨d, hd⟩
+  simp only [get_array w d (by simp; omega), bind_ok,
+    ha, hb, hc, hd]
+  exact schedule_loop_spec blocks init v w i lo hi inv
+
+private theorem first_rounds_spec (blocks : Blocks L) (init : State)
+    (w : Words L) (v : Work L) (start : ∀ k < L.val, column v k = init) :
+    sha256.lanes.compress_loop0 blocks w v 0#usize ⦃ r =>
+      r.2.2.val = 16 ∧ doneRounds blocks init 16 r.2.1 r.1 ⦄ := by
+  unfold sha256.lanes.compress_loop0
+  apply loop.spec_decr_nat
+    (measure := fun (p : Words L × Work L × Usize) => 16 - p.2.2.val)
+    (inv := fun p => p.2.2.val ≤ 16 ∧ doneRounds blocks init p.2.2.val p.2.1 p.1)
   · rintro ⟨ws, work, i⟩ ⟨hi, inv⟩
     simp only at hi inv
-    simp only [sha256.compress_portable_loop0.body]
+    simp only [sha256.lanes.compress_loop0.body]
     split
-    · rename_i more
-      have lt : i.val < 16 := by scalar_tac
-      step as ⟨j, offset⟩
-      step as ⟨word, input⟩
-      have read : word.bv = (schedule (bytes block.val))[i.val]! := by
-        rw [schedule_lt16 _ _ lt, input, offset, Nat.mul_comm]
-      let* ⟨v1, w1, next⟩ ← round_spec _ _ work ws i word (by omega) inv read
+    · have lt : i.val < 16 := by scalar_tac
+      let* ⟨v1, w1, next⟩ ← input_round_spec blocks init work ws i lt inv
       step as ⟨i1, inc⟩
       exact ⟨by omega, by rwa [inc], by omega⟩
     · simp only [WP.spec_ok]
       have eq : i.val = 16 := by scalar_tac
       exact ⟨eq, by rwa [← eq]⟩
-  · simp [doneRounds]
+  · simpa [doneRounds, atRound] using start
 
-private theorem remaining_rounds_spec (B : Spec.Bytes) (init : State)
-    (w : Array U32 64#usize) (v : Array U32 8#usize) (i : Usize)
-    (start : i.val = 16) (inv : doneRounds B init 16 v w) :
-    sha256.compress_portable_loop1 w v i ⦃ r =>
-      registers r = (List.range 64).foldl (round (schedule B)) init ⦄ := by
-  unfold sha256.compress_portable_loop1
+private theorem remaining_rounds_spec (blocks : Blocks L) (init : State)
+    (w : Words L) (v : Work L) (i : Usize)
+    (start : i.val = 16) (inv : doneRounds blocks init 16 v w) :
+    sha256.lanes.compress_loop1 w v i ⦃ r => ∀ k < L.val,
+      column r k = (List.range 64).foldl (round (schedule (input blocks k))) init ⦄ := by
+  unfold sha256.lanes.compress_loop1
   apply loop.spec_decr_nat
-    (measure := fun (p : Array U32 64#usize × Array U32 8#usize × Usize) => 64 - p.2.2.val)
-    (inv := fun p => 16 ≤ p.2.2.val ∧ p.2.2.val ≤ 64 ∧ p.2.2.val % 8 = 0 ∧
-      doneRounds B init p.2.2.val p.2.1 p.1)
+    (measure := fun (p : Words L × Work L × Usize) => 64 - p.2.2.val)
+    (inv := fun p => 16 ≤ p.2.2.val ∧ p.2.2.val ≤ 64 ∧ p.2.2.val % 4 = 0 ∧
+      doneRounds blocks init p.2.2.val p.2.1 p.1)
   · rintro ⟨w, v, i⟩ ⟨lo, hi, aligned, inv⟩
     simp only at lo hi aligned inv
-    simp only [sha256.compress_portable_loop1.body]
+    simp only [sha256.lanes.compress_loop1.body]
     split
-    · rename_i more
-      have lt : i.val < 64 := by scalar_tac
-      have next (k : Nat) (hk : k < 8) (j : Usize) (hj : j.val = i.val + k)
-          (x : Array U32 8#usize) (ws : Array U32 64#usize)
-          (prev : doneRounds B init (i.val + k) x ws) :
-          sha256.schedule_round x ws j ⦃ r => doneRounds B init (i.val + (k + 1)) r.1 r.2 ⦄ := by
+    · have lt : i.val < 64 := by scalar_tac
+      have next (k : Nat) (hk : k < 4) (j : Usize) (hj : j.val = i.val + k)
+          (x : Work L) (ws : Words L) (prev : doneRounds blocks init (i.val + k) x ws) :
+          sha256.lanes.schedule_round x ws j ⦃ r =>
+            doneRounds blocks init (i.val + (k + 1)) r.1 r.2 ⦄ := by
         rw [← Nat.add_assoc, ← hj]
-        exact schedule_round_spec B init _ _ _ (by omega) (by omega) (by rwa [hj])
+        exact schedule_round_spec blocks init _ _ _ (by omega) (by omega) (by rwa [hj])
       let* ⟨v1, w1, h1⟩ ← next 0 (by decide) i rfl v w inv
       step as ⟨i1, e1⟩
       let* ⟨v2, w2, h2⟩ ← next 1 (by decide) i1 e1 v1 w1 h1
@@ -191,20 +308,66 @@ private theorem remaining_rounds_spec (B : Spec.Bytes) (init : State)
       step as ⟨i3, e3⟩
       let* ⟨v4, w4, h4⟩ ← next 3 (by decide) i3 e3 v3 w3 h3
       step as ⟨i4, e4⟩
-      let* ⟨v5, w5, h5⟩ ← next 4 (by decide) i4 e4 v4 w4 h4
-      step as ⟨i5, e5⟩
-      let* ⟨v6, w6, h6⟩ ← next 5 (by decide) i5 e5 v5 w5 h5
-      step as ⟨i6, e6⟩
-      let* ⟨v7, w7, h7⟩ ← next 6 (by decide) i6 e6 v6 w6 h6
-      step as ⟨i7, e7⟩
-      let* ⟨v8, w8, h8⟩ ← next 7 (by decide) i7 e7 v7 w7 h7
-      step as ⟨i8, e8⟩
-      exact ⟨by omega, by omega, by omega, by rwa [e8], by omega⟩
+      exact ⟨by omega, by omega, by omega, by rwa [e4], by omega⟩
     · simp only [WP.spec_ok]
       have eq : i.val = 64 := by scalar_tac
       rw [← eq]
-      exact inv.1
+      exact fun k hk => (inv k hk).1
   · simp [start, inv]
+
+private theorem finish_spec (state : Array U32 8#usize) (blocks : Blocks L)
+    (v : Work L) (out : Array (Array U32 8#usize) L)
+    (result : ∀ k < L.val, column v k =
+      (List.range 64).foldl (round (schedule (input blocks k))) (registers state)) :
+    sha256.lanes.compress_loop2 state v out 0#usize ⦃ r => ∀ k < L.val,
+      wv (r.val[k]!).val = compress (wv state.val) (input blocks k) ⦄ := by
+  unfold sha256.lanes.compress_loop2
+  apply loop.spec_decr_nat
+    (measure := fun (p : Array (Array U32 8#usize) L × Usize) => L.val - p.2.val)
+    (inv := fun p => ∀ k < p.2.val,
+      wv (p.1.val[k]!).val = compress (wv state.val) (input blocks k))
+  · rintro ⟨out, lane⟩ inv
+    simp only at inv
+    simp only [sha256.lanes.compress_loop2.body]
+    split
+    · have hl : lane.val < L.val := by scalar_tac
+      let* ⟨work, read⟩ ← read_column v lane hl
+      simp only [step_simps, lift, bind_ok, Array.to_slice_mut, get_array_mut out lane hl,
+        core_option_expect_mut_some, array_from_slice_set_opt]
+      step*
+      refine ⟨?_, by omega⟩
+      intro k hk
+      rw [get_set _ _ _ hl]
+      split
+      · subst k
+        have regs : registers state = ((wv state.val)[0]!, (wv state.val)[1]!,
+            (wv state.val)[2]!, (wv state.val)[3]!, (wv state.val)[4]!,
+            (wv state.val)[5]!, (wv state.val)[6]!, (wv state.val)[7]!) := by
+          simp (disch := simp) [registers, wv, getElem!_pos]
+        rw [Spec.SHA256.compress, ← regs, ← result _ hl, ← read]
+        simp (disch := simp) [wv, registers, getElem!_pos, *]
+      · exact inv k (by omega)
+    · simp only [WP.spec_ok]
+      exact fun k hk => inv k (by scalar_tac)
+  · simp
+
+/-- One SHA-256 compression per column. The proof covers any width, including
+the single-block entry point and the eight independent chains. -/
+theorem compress_lanes_spec (state : Array U32 8#usize) (blocks : Blocks L) :
+    sha256.lanes.compress state blocks ⦃ r => ∀ k < L.val,
+      wv (r.val[k]!).val = compress (wv state.val) (bytes (blocks.val[k]!).val) ⦄ := by
+  unfold sha256.lanes.compress
+  step*
+  let initial : Work L := Array.make 8#usize [
+    Array.repeat L i, Array.repeat L i1, Array.repeat L i2, Array.repeat L i3,
+    Array.repeat L i4, Array.repeat L i5, Array.repeat L i6, Array.repeat L i7]
+  have columns : ∀ k < L.val, column initial k = registers state := by
+    intro k hk
+    simp (disch := first | assumption | simp)
+      [column, cell, initial, registers, Array.repeat_val, getElem!_pos, *]
+  let* ⟨w, v, i, start, inv⟩ ← first_rounds_spec blocks (registers state) _ initial columns
+  let* ⟨v1, result⟩ ← remaining_rounds_spec blocks _ w v i start inv
+  exact finish_spec state blocks v1 _ result
 
 @[step]
 theorem compress_portable_spec (state : Array U32 8#usize) (data : Slice U8) (off : Usize)
@@ -220,16 +383,17 @@ theorem compress_portable_spec (state : Array U32 8#usize) (data : Slice U8) (of
     simp [block, Slice.length, List.slice, endAt]
     simp only [Slice.length] at hoff
     omega
-  let* ⟨w, v, i, start, inv⟩ ← first_rounds_spec block _ state len
-  let* ⟨out, result⟩ ← remaining_rounds_spec _ _ w v i start inv
-  step*
   have sliced : bytes block.val = ((bytes data.val).drop off.val).take 64 := by
     simp [block, List.slice, endAt]
-  simp only [Spec.SHA256.compress, ← sliced]
-  have regs : registers state = ((wv state.val)[0]!, (wv state.val)[1]!, (wv state.val)[2]!,
-      (wv state.val)[3]!, (wv state.val)[4]!, (wv state.val)[5]!, (wv state.val)[6]!, (wv state.val)[7]!) := by
-    simp (disch := simp) [registers, wv, getElem!_pos]
-  rw [← regs, ← result]
-  simp (disch := simp) [wv, registers, getElem!_pos, *]
+  step*
+  let* ⟨out, result⟩ ← compress_lanes_spec state (index_mut_back (to_slice_mut_back s1))
+  step as ⟨r, hr⟩
+  have one := result 0 (by simp)
+  have field : (to_slice_mut_back s1).val = block.val := by
+    rw [to_slice_mut_back_post, Array.from_slice_val _ _ (by rw [s1_post]; exact len),
+      s1_post]
+  rw [index_mut_back_post, get_set _ _ _ (by simp), ite_eq_left (show 0 = (0#usize).val by simp), field, sliced] at one
+  rw [hr, ← getElem!_eq out.val 0 (by simp)]
+  exact one
 
 end slhdsa

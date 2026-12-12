@@ -38,6 +38,7 @@ namespace slhdsa_leak
 #ct_resolves alloc.vec.Vec.push
 #ct_resolves core.array.equality.PartialEqArray.eq
 #ct_resolves core.num.Usize.is_multiple_of
+#ct_resolves core.iter.range.IteratorRange.next
 #ct_resolves core.clone.Clone
 #ct_resolves core.marker.Copy
 
@@ -52,6 +53,11 @@ example (x y : Std.Usize) : (x / y) = Ct.Leak.prim [.div x.val y.val] (UScalar.d
 example (x y : Std.U32) : (x % y) = Ct.Leak.prim [.rem x.val y.val] (UScalar.rem x y) := rfl
 example (x y : Std.Usize) : core.num.Usize.is_multiple_of x y =
     Ct.Leak.prim [.rem x.val y.val] (Aeneas.Std.core.num.Usize.is_multiple_of x y) := rfl
+
+example (it : Std.core.ops.range.Range Std.U32) :
+    core.iter.range.IteratorRange.next Std.core.iter.range.StepU32 it =
+      Ct.Leak.prim [.branch (decide (it.start.val < it.end.val))]
+        (Aeneas.Std.core.iter.range.IteratorRange.next Std.core.iter.range.StepU32 it) := rfl
 
 /-- A `match` on an `Option` in a `do` block elaborates to `Leak.matchOpt`, which emits the
 branch (`Ct/Do.lean`); no other `match` is accepted there. -/
@@ -87,6 +93,13 @@ def badMultiple (x y : Std.Usize) : Ct.Leak Bool := do
   Ct.Leak.pure b
 
 #ct_expect_reject badMultiple Aeneas.Std.core.num.Usize.is_multiple_of
+
+def badRange (it : Std.core.ops.range.Range Std.Usize) :
+    Ct.Leak (Option Std.Usize × Std.core.ops.range.Range Std.Usize) := do
+  let x ← Aeneas.Std.core.iter.range.IteratorRange.next Aeneas.Std.core.iter.range.StepUsize it
+  Ct.Leak.pure x
+
+#ct_expect_reject badRange Aeneas.Std.core.iter.range.IteratorRange.next
 
 def badCopy (s t : Aeneas.Std.Slice Std.U8) : Ct.Leak (Aeneas.Std.Slice Std.U8) := do
   let r ← Aeneas.Std.core.slice.Slice.copy_from_slice Aeneas.Std.core.marker.CopyU8 s t

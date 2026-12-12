@@ -1,4 +1,4 @@
-import Slhdsa.Proofs.Hash
+import Slhdsa.Proofs.ChainLanes
 open Aeneas Aeneas.Std Result
 
 /-! `hash::chain_blocks`, as built by default: the portable loops. This file

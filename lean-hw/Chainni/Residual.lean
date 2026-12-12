@@ -1,4 +1,5 @@
 import Chainni.Shared
+import Slhdsa.Proofs.ChainLanes
 open Aeneas Aeneas.Std Result
 namespace slhdsa.Intel.Chain
 

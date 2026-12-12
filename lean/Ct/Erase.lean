@@ -50,6 +50,12 @@ attribute [ct_erase] Aeneas.Std.lift
       Aeneas.Std.core.num.Usize.is_multiple_of x y :=
   Leak.erase_prim _ _
 
+@[ct_erase] theorem erase_range_next {ty : UScalarTy} (inst : core.iter.range.Step (UScalar ty))
+    (range : core.ops.range.Range (UScalar ty)) :
+    (slhdsa_leak.core.iter.range.IteratorRange.next inst range).erase =
+      core.iter.range.IteratorRange.next inst range :=
+  Leak.erase_prim _ _
+
 attribute [ct_erase] slhdsa_leak.core.clone.Clone.erase slhdsa_leak.core.marker.Copy.erase slhdsa_leak.core.ops.drop.Drop.erase
   slhdsa_leak.family.Family.erase slhdsa_leak.family.XmssNode.erase
   slhdsa_leak.family.XmssOps.erase slhdsa_leak.family.HtOps.erase

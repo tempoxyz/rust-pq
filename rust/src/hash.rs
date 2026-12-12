@@ -116,15 +116,18 @@ pub fn chain_blocks<const N: usize>(state: &[u32; 8], blocks: &mut [[u8; 64]], s
     chain_blocks_portable::<N>(state, blocks, start, end);
 }
 
-/// [`chain_blocks`] in portable code: one block after another, one step
-/// after another.
+/// [`chain_blocks`] in portable code. Process groups of eight when the step
+/// counts agree, or pack active WOTS+ chains by step. Fall back for small tails.
 ///
 /// # Panics
 ///
 /// If `start` or `end` is shorter than `blocks`.
 pub fn chain_blocks_portable<const N: usize>(state: &[u32; 8], blocks: &mut [[u8; 64]], start: &[u32], end: &[u32]) {
     assert!(start.len() >= blocks.len() && end.len() >= blocks.len(), "a step range is missing");
-    let mut i = 0;
+
+    let mut i = lanes::process_groups::<N>(state, blocks, start, end);
+
+    // SIMD backends can also hand us just their unprocessed tail.
     while i < blocks.len() {
         let mut blk = *blocks.get(i).expect("i < blocks.len()");
         let mut t = *start.get(i).expect("i < start.len()");
@@ -505,3 +508,5 @@ pub fn h_msg<const N: usize>(p: &Params, r: &[u8; N], pk_seed: &[u8; N], pk_root
 pub fn chain_blocks<const N: usize>(state: &[u32; 8], blocks: &mut [[u8; 64]], start: &[u32], end: &[u32]) {
     crate::backend::chain_blocks::<N>(state, blocks, start, end);
 }
+
+mod lanes;

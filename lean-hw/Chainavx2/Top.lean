@@ -1,4 +1,5 @@
 import Chainavx2.Reassemble
+import Slhdsa.Proofs.ChainLanes
 open Aeneas Aeneas.Std Result
 namespace slhdsa.Avx2.Chain
 open ChainAvx2Rust

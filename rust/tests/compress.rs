@@ -223,6 +223,84 @@ fn chain_blocks_matches_reference<const N: usize>() {
     }
 }
 
+/// All lanes take equally many steps, but start at different counters.
+/// Include the last representable end, boundaries between groups, and a
+/// disagreement in the very last range (which must select the scalar loop).
+#[test]
+fn portable_chain_group_boundaries() {
+    portable_groups::<16>();
+    portable_groups::<24>();
+    portable_groups::<32>();
+}
+
+fn portable_groups<const N: usize>() {
+    let mut rng = Rng(0x4c41_4e45_5300 + N as u64);
+    let state = core::array::from_fn(|_| rng.next() as u32);
+    for n in [0, 1, 7, 8, 9, 15, 16, 17, 35, 51, 67, 128] {
+        let mut input = vec![[0u8; 64]; n];
+        for block in &mut input {
+            rng.fill(block);
+        }
+        for steps in [1, 15] {
+            let tops = [u32::MAX, 0x1_0007, 0x100_0007, 0x107, 15];
+            let start: Vec<_> = (0..n).map(|i| tops[i % tops.len()] - steps).collect();
+            let mut end: Vec<_> = start.iter().map(|&lo| lo + steps).collect();
+            // A spare entry after the batch is not a chain.
+            end.push(0);
+            for last in [None, Some(0), Some(1), Some(2)] {
+                if let (Some(i), Some(delta)) = (n.checked_sub(1), last) {
+                    end[i] = start[i].saturating_sub(1) + delta;
+                }
+                let mut got = input.clone();
+                let mut want = input.clone();
+                chain_reference::<N>(&state, &mut want, &start, &end);
+                slhdsa::hash::chain_blocks_portable::<N>(&state, &mut got, &start, &end);
+                assert_eq!(got, want, "N={N}, n={n}, steps={steps}, last={last:?}");
+            }
+        }
+    }
+}
+
+/// Place complete and partial groups across holes. A batch can start or
+/// end with no live lanes, and a reversed range must never be written.
+#[test]
+fn portable_sparse_boundaries() {
+    sparse_cases::<16>();
+    sparse_cases::<24>();
+    sparse_cases::<32>();
+}
+
+fn sparse_cases<const N: usize>() {
+    let mut rng = Rng(0x0053_5041_5253_4500 + N as u64);
+    let state = core::array::from_fn(|_| rng.next() as u32);
+    for n in [31, 32, 33, 35, 51, 67] {
+        let mut blocks = vec![[0u8; 64]; n];
+        for block in &mut blocks {
+            rng.fill(block);
+        }
+        for active in [0, 1, 7, 8, 9, 15, 16, 17] {
+            let mut start = vec![u32::MAX; n];
+            let mut end = vec![0; n];
+            for j in 0..active {
+                let i = n - 1 - (j * 19 % n);
+                start[i] = (j % 4) as u32;
+                end[i] = 15 - (j % 3) as u32;
+            }
+            // The 16 case crosses the fast path's public bound. A spare
+            // out-of-range end after the last block is always immaterial.
+            end.push(u32::MAX);
+            for last in [15, 16] {
+                end[n - 1] = last;
+                let mut want = blocks.clone();
+                let mut got = blocks.clone();
+                chain_reference::<N>(&state, &mut want, &start, &end);
+                slhdsa::hash::chain_blocks_portable::<N>(&state, &mut got, &start, &end);
+                assert_eq!(got, want, "N={N}, count={n}, active={active}, last={last}");
+            }
+        }
+    }
+}
+
 /// Chains in one batch must not influence each other: the same block with
 /// the same steps gives the same result at any position, next to anything.
 #[test]

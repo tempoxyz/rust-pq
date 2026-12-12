@@ -28,37 +28,30 @@ fn load_be32(data: &[u8], off: usize) -> u32 {
     u32::from_be_bytes(b)
 }
 
-/// Store `W[i]` and use it immediately. The equivalent forms of Ch and Maj
+/// One round of SHA-256. The equivalent forms of Ch and Maj
 /// below select `f` or `g` with `e`, and select bits set in at least two inputs.
 #[inline]
 #[allow(clippy::many_single_char_names, reason = "the working variables a..h of FIPS 180-4")]
-fn round(
+fn round_values(
     [a, b, c, d, e, f, g, h]: [u32; 8],
-    w: &mut [u32; 64],
-    i: usize,
+    k: u32,
     word: u32,
 ) -> [u32; 8] {
-    *w.get_mut(i).expect("i < 64") = word;
     let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
     let ch = g ^ (e & (f ^ g));
     let t1 = h.wrapping_add(s1).wrapping_add(ch)
-        .wrapping_add(*K.get(i).expect("i < 64")).wrapping_add(word);
+        .wrapping_add(k).wrapping_add(word);
     let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
     let maj = (a & b) | ((a | b) & c);
     let t2 = s0.wrapping_add(maj);
     [t1.wrapping_add(t2), a, b, c, d.wrapping_add(t1), e, f, g]
 }
 
-/// From round 16 on, extend the schedule by one word before the round.
 #[inline]
-fn schedule_round(state: [u32; 8], w: &mut [u32; 64], i: usize) -> [u32; 8] {
-    let x = *w.get(i - 15).expect("16 <= i < 64");
-    let y = *w.get(i - 2).expect("16 <= i < 64");
+fn schedule_word(x: u32, y: u32, first: u32, middle: u32) -> u32 {
     let s0 = x.rotate_right(7) ^ x.rotate_right(18) ^ (x >> 3);
     let s1 = y.rotate_right(17) ^ y.rotate_right(19) ^ (y >> 10);
-    let word = (*w.get(i - 16).expect("16 <= i < 64")).wrapping_add(s0)
-        .wrapping_add(*w.get(i - 7).expect("16 <= i < 64")).wrapping_add(s1);
-    round(state, w, i, word)
+    first.wrapping_add(s0).wrapping_add(middle).wrapping_add(s1)
 }
 
 /// The SHA-256 compression function on the block at `data[off..off + 64]`.
@@ -86,36 +79,9 @@ pub fn compress(state: &[u32; 8], data: &[u8], off: usize) -> [u32; 8] {
 #[must_use]
 pub fn compress_portable(state: &[u32; 8], data: &[u8], off: usize) -> [u32; 8] {
     let block = data.get(off..off + 64).expect("the block runs past the end of the data");
-    let mut w = [0u32; 64];
-    let mut v = *state;
-    let mut i = 0;
-    while i < 16 {
-        v = round(v, &mut w, i, load_be32(block, i * 4));
-        i += 1;
-    }
-    // Eight rounds cycle the working variables back to their original
-    // positions and let the CPU overlap schedule and round arithmetic.
-    while i < 64 {
-        v = schedule_round(v, &mut w, i);
-        v = schedule_round(v, &mut w, i + 1);
-        v = schedule_round(v, &mut w, i + 2);
-        v = schedule_round(v, &mut w, i + 3);
-        v = schedule_round(v, &mut w, i + 4);
-        v = schedule_round(v, &mut w, i + 5);
-        v = schedule_round(v, &mut w, i + 6);
-        v = schedule_round(v, &mut w, i + 7);
-        i += 8;
-    }
-    [
-        state[0].wrapping_add(v[0]),
-        state[1].wrapping_add(v[1]),
-        state[2].wrapping_add(v[2]),
-        state[3].wrapping_add(v[3]),
-        state[4].wrapping_add(v[4]),
-        state[5].wrapping_add(v[5]),
-        state[6].wrapping_add(v[6]),
-        state[7].wrapping_add(v[7]),
-    ]
+    let mut input = [[0u8; 64]; 1];
+    input[0].copy_from_slice(block);
+    lanes::compress(state, &input)[0]
 }
 
 /// Append the SHA-256 padding to `msg`, for a message whose first `pre`
@@ -1089,3 +1055,5 @@ pub(crate) mod stream;
 #[allow(unsafe_code)]
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::pedantic, clippy::undocumented_unsafe_blocks, clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable, clippy::cast_lossless, reason = "opt-in backend not yet converted to the strict lint set (its unsafe blocks are covered by one SAFETY comment per kernel group); see rust/Cargo.toml [lints]")]
 pub(crate) mod arm_wide;
+
+pub(crate) mod lanes;

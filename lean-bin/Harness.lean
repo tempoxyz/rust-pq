@@ -114,6 +114,9 @@ import Harness.Sha2.Xmss24Node
 import Harness.Sha2.Xmss32Node
 import Harness.Sha2.Kg24Top
 import Harness.Sha2.Kg32Top
+import Harness.Sha2.Xpk16Ok
+import Harness.Sha2.Xpk24Ok
+import Harness.Sha2.Xpk32Ok
 import Harness.Main.Keygen
 import Harness.Main.Keygen128s
 import Harness.Main.Keygen192f

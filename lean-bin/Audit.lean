@@ -63,6 +63,12 @@ import Harness
 #print axioms Harness.Sha2.Xmss32.xmss_ok
 #print axioms Harness.Sha2.Kg32Top.kg_ok
 #print axioms Harness.Sha2.Kg32Top.kg_out_eq_spec
+#print axioms Harness.Sha2.Xpk16.xpk16_ok
+#print axioms Harness.Sha2.Xpk16.root_eq
+#print axioms Harness.Sha2.Xpk24.xpk24_ok
+#print axioms Harness.Sha2.Xpk24.root_eq
+#print axioms Harness.Sha2.Xpk32.xpk32_ok
+#print axioms Harness.Sha2.Xpk32.root_eq
 
 -- Whole-ELF ElfCorrect proofs (start -> harness_main -> exit 0, exact stdout)
 #print axioms Harness.Main.keygen_correct_spec

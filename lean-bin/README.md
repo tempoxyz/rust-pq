@@ -144,6 +144,17 @@ the strided array of WOTS+ endpoints and both recursive XMSS calls. Their
 [dispatch and constants](Harness/Main/StepsSha2Wide.lean) come from the same
 ELF. This path does not substitute the outlined compression entry above.
 
+**SHA-2 XMSS recovery (Algorithm 11)** is also proved as a subroutine for
+[128](Harness/Sha2/Xpk16Ok.lean), [192](Harness/Sha2/Xpk24Ok.lean) and
+[256](Harness/Sha2/Xpk32Ok.lean). For arbitrary signature bytes of sufficient
+length, these contracts reconstruct the WOTS+ public key using the actual
+digit buffer and fold in the authentication path. The accompanying
+`root_eq` theorems identify the result with `Spec.xmssPkFromSig`. The
+128-bit build calls the linked pair hash. The other two build each
+SHA-512 block inline and call the linked compression routine. These
+contracts do not by themselves cover the full signing or verification
+process, so they do not change the table.
+
 [Signing](Harness/Main/Sign.lean) covers all six SHAKE parameter sets. Given
 an arbitrary 4n-byte private key, n bytes of additional randomness, a context
 of at most 255 bytes and a message such that the entire request is shorter

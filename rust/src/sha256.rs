@@ -28,29 +28,37 @@ fn load_be32(data: &[u8], off: usize) -> u32 {
     u32::from_be_bytes(b)
 }
 
-/// The message schedule W[0..64] for the block at `data[off..off + 64]`.
-///
-/// # Panics
-///
-/// Panics if `off + 64 > data.len()`.
-fn schedule(data: &[u8], off: usize) -> [u32; 64] {
-    let mut w = [0u32; 64];
-    let mut i: usize = 0;
-    while i < 16 {
-        let word = load_be32(data, off + i * 4);
-        *w.get_mut(i).expect("i < 64") = word;
-        i += 1;
-    }
-    while i < 64 {
-        let x = *w.get(i - 15).expect("i < 64");
-        let y = *w.get(i - 2).expect("i < 64");
-        let s0 = x.rotate_right(7) ^ x.rotate_right(18) ^ (x >> 3);
-        let s1 = y.rotate_right(17) ^ y.rotate_right(19) ^ (y >> 10);
-        let word = (*w.get(i - 16).expect("i < 64")).wrapping_add(s0).wrapping_add(*w.get(i - 7).expect("i < 64")).wrapping_add(s1);
-        *w.get_mut(i).expect("i < 64") = word;
-        i += 1;
-    }
-    w
+/// Store `W[i]` and use it immediately. The equivalent forms of Ch and Maj
+/// below select `f` or `g` with `e`, and select bits set in at least two inputs.
+#[inline]
+#[allow(clippy::many_single_char_names, reason = "the working variables a..h of FIPS 180-4")]
+fn round(
+    [a, b, c, d, e, f, g, h]: [u32; 8],
+    w: &mut [u32; 64],
+    i: usize,
+    word: u32,
+) -> [u32; 8] {
+    *w.get_mut(i).expect("i < 64") = word;
+    let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
+    let ch = g ^ (e & (f ^ g));
+    let t1 = h.wrapping_add(s1).wrapping_add(ch)
+        .wrapping_add(*K.get(i).expect("i < 64")).wrapping_add(word);
+    let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
+    let maj = (a & b) | ((a | b) & c);
+    let t2 = s0.wrapping_add(maj);
+    [t1.wrapping_add(t2), a, b, c, d.wrapping_add(t1), e, f, g]
+}
+
+/// From round 16 on, extend the schedule by one word before the round.
+#[inline]
+fn schedule_round(state: [u32; 8], w: &mut [u32; 64], i: usize) -> [u32; 8] {
+    let x = *w.get(i - 15).expect("16 <= i < 64");
+    let y = *w.get(i - 2).expect("16 <= i < 64");
+    let s0 = x.rotate_right(7) ^ x.rotate_right(18) ^ (x >> 3);
+    let s1 = y.rotate_right(17) ^ y.rotate_right(19) ^ (y >> 10);
+    let word = (*w.get(i - 16).expect("16 <= i < 64")).wrapping_add(s0)
+        .wrapping_add(*w.get(i - 7).expect("16 <= i < 64")).wrapping_add(s1);
+    round(state, w, i, word)
 }
 
 /// The SHA-256 compression function on the block at `data[off..off + 64]`.
@@ -70,52 +78,43 @@ pub fn compress(state: &[u32; 8], data: &[u8], off: usize) -> [u32; 8] {
     compress_portable(state, data, off)
 }
 
-/// The compression function in portable code, as FIPS 180-4 writes it.
+/// Portable FIPS 180-4 compression, interleaving the schedule and rounds.
 ///
 /// # Panics
 ///
 /// If `data` has no 64-byte block at `off`.
-#[inline]
-#[allow(clippy::many_single_char_names, reason = "the working variables a..h of FIPS 180-4")]
 #[must_use]
 pub fn compress_portable(state: &[u32; 8], data: &[u8], off: usize) -> [u32; 8] {
-    assert!(off + 64 <= data.len(), "the block runs past the end of the data");
-    let w = schedule(data, off);
-    let mut a = state[0];
-    let mut b = state[1];
-    let mut c = state[2];
-    let mut d = state[3];
-    let mut e = state[4];
-    let mut f = state[5];
-    let mut g = state[6];
-    let mut h = state[7];
+    let block = data.get(off..off + 64).expect("the block runs past the end of the data");
+    let mut w = [0u32; 64];
+    let mut v = *state;
     let mut i = 0;
-    while i < 64 {
-        let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
-        let ch = (e & f) ^ (!e & g);
-        let t1 = h.wrapping_add(s1).wrapping_add(ch).wrapping_add(*K.get(i).expect("i < 64")).wrapping_add(*w.get(i).expect("i < 64"));
-        let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
-        let maj = (a & b) ^ (a & c) ^ (b & c);
-        let t2 = s0.wrapping_add(maj);
-        h = g;
-        g = f;
-        f = e;
-        e = d.wrapping_add(t1);
-        d = c;
-        c = b;
-        b = a;
-        a = t1.wrapping_add(t2);
+    while i < 16 {
+        v = round(v, &mut w, i, load_be32(block, i * 4));
         i += 1;
     }
+    // Eight rounds cycle the working variables back to their original
+    // positions and let the CPU overlap schedule and round arithmetic.
+    while i < 64 {
+        v = schedule_round(v, &mut w, i);
+        v = schedule_round(v, &mut w, i + 1);
+        v = schedule_round(v, &mut w, i + 2);
+        v = schedule_round(v, &mut w, i + 3);
+        v = schedule_round(v, &mut w, i + 4);
+        v = schedule_round(v, &mut w, i + 5);
+        v = schedule_round(v, &mut w, i + 6);
+        v = schedule_round(v, &mut w, i + 7);
+        i += 8;
+    }
     [
-        state[0].wrapping_add(a),
-        state[1].wrapping_add(b),
-        state[2].wrapping_add(c),
-        state[3].wrapping_add(d),
-        state[4].wrapping_add(e),
-        state[5].wrapping_add(f),
-        state[6].wrapping_add(g),
-        state[7].wrapping_add(h),
+        state[0].wrapping_add(v[0]),
+        state[1].wrapping_add(v[1]),
+        state[2].wrapping_add(v[2]),
+        state[3].wrapping_add(v[3]),
+        state[4].wrapping_add(v[4]),
+        state[5].wrapping_add(v[5]),
+        state[6].wrapping_add(v[6]),
+        state[7].wrapping_add(v[7]),
     ]
 }
 

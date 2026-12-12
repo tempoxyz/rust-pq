@@ -2,8 +2,8 @@
 # Axiom sweep: every declaration of the listed libraries of a Lean workspace may depend only on
 # propext, Classical.choice and Quot.sound. Imports every module of those libraries (so
 # declarations outside the headline files are covered too), collects the axioms of each
-# declaration with one shared cache, and fails on any other axiom. Run after the workspace
-# is built.
+# declaration with Lean's own transitive collector, and fails on any other axiom.
+# This uses the same dependency information as #print axioms, including shared dependencies.
 # usage: scripts/axiom-sweep.sh <workspace-dir> <srcDir:Lib> [<srcDir:Lib> ...]
 #   e.g. scripts/axiom-sweep.sh security .:Link .:Reduction ../lean:Spec ../lean:Slhdsa
 set -euo pipefail
@@ -22,31 +22,11 @@ roots=()
       sed -e "s|^$src/||" -e 's|\.lean$||' -e 's|/|.|g' | sort -u | sed 's/^/import /'
   done
 } > "$out/Sweep.lean"
-modules=$(grep -c '^import ' "$out/Sweep.lean")
+modules=$(grep '^import ' "$out/Sweep.lean" | grep -cvx 'import Lean')
 # shellcheck disable=SC2046
 lake build $(grep '^import ' "$out/Sweep.lean" | grep -vx 'import Lean' | sed 's/^import //') > "$out/build.log" 2>&1 ||
   { grep -E -A20 '^error' "$out/build.log" | head -100; exit 1; }
 cat >> "$out/Sweep.lean" <<EOL
-
-open Lean in
-partial def sweepAxioms (env : Environment) (c : Name) : StateM (NameMap NameSet) NameSet := do
-  if let some r := (← get).find? c then return r
-  modify (·.insert c {})
-  let ofExpr (e : Expr) : StateM (NameMap NameSet) NameSet :=
-    e.getUsedConstants.foldlM (init := {}) fun acc d => do
-      return acc ++ (← sweepAxioms env d)
-  let r ← match env.find? c with
-    | some (.axiomInfo v) => return (← ofExpr v.type).insert c
-    | some (.defnInfo v) => return (← ofExpr v.type) ++ (← ofExpr v.value)
-    | some (.thmInfo v) => return (← ofExpr v.type) ++ (← ofExpr v.value)
-    | some (.opaqueInfo v) => return (← ofExpr v.type) ++ (← ofExpr v.value)
-    | some (.inductInfo v) => v.ctors.foldlM (init := ← ofExpr v.type) fun acc k => do
-        return acc ++ (← sweepAxioms env k)
-    | some (.ctorInfo v) => ofExpr v.type
-    | some (.recInfo v) => ofExpr v.type
-    | _ => pure {}
-  modify (·.insert c r)
-  return r
 
 open Lean Elab Command in
 run_cmd liftCoreM do
@@ -58,9 +38,12 @@ run_cmd liftCoreM do
     | none => false
   let names := env.constants.map₁.fold (init := #[]) fun acc n _ => if ours n then acc.push n else acc
   let standard : List Name := [\`propext, \`Classical.choice, \`Quot.sound]
-  let bad := (names.foldlM (init := #[]) fun (bad : Array (Name × Array Name)) n => do
-      let extra := (← sweepAxioms env n).toList.toArray.filter (· ∉ standard)
-      return if extra.isEmpty then bad else bad.push (n, extra)).run' {} |>.run
+  if names.isEmpty then throwError "axiom sweep: no declarations"
+  -- Use the kernel environment through Lean’s standard per-module collector.
+  let mut bad : Array (Name × Array Name) := #[]
+  for n in names do
+    let extra := (← collectAxioms n).filter (· ∉ standard)
+    unless extra.isEmpty do bad := bad.push (n, extra)
   IO.println s!"axiom sweep: {names.size} declarations in $modules modules"
   unless bad.isEmpty do
     for (n, axs) in bad[:50] do IO.println s!"  {n}: {axs}"

@@ -2,56 +2,34 @@ name: lean-bin
 
 on:
   pull_request:
-    paths: ["lean-bin/**", "lean/Spec/**", "rust/**", ".github/workflows/lean-bin.yml"]
+    paths:
+      - "lean-bin/**"
+      - "lean/Spec/**"
+      - "rust/**"
+      - "scripts/binary-compress/**"
+      - "scripts/check-binary-*.sh"
+      - "scripts/axiom-sweep.sh"
+      - "scripts/kernel-bypass-ban.sh"
+      - ".github/workflows/lean-bin.yml"
   push:
-    branches: [main]
-    paths: ["lean-bin/**", "lean/Spec/**", "rust/**", ".github/workflows/lean-bin.yml"]
+    branches: [main, "binary/arm64-unified"]
+    paths:
+      - "lean-bin/**"
+      - "lean/Spec/**"
+      - "rust/**"
+      - "scripts/binary-compress/**"
+      - "scripts/check-binary-*.sh"
+      - "scripts/axiom-sweep.sh"
+      - "scripts/kernel-bypass-ban.sh"
+      - ".github/workflows/lean-bin.yml"
 
 permissions: {}
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  proofs:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    permissions:
-      id-token: write
-      contents: read
-    steps:
-      - name: Secure runner
-        uses: tempoxyz/gh-actions/actions/secure-runner@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Install elan
-        env:
-          ELAN_VERSION: v4.5.0
-          # elan publishes no checksums or attestations; the release tarball digest is pinned
-          # here and changes together with ELAN_VERSION.
-          ELAN_SHA256: 797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4
-        run: |
-          set -euo pipefail
-          curl -sSfL --retry 3 -o "$RUNNER_TEMP/elan.tar.gz" \
-            "https://github.com/leanprover/elan/releases/download/$ELAN_VERSION/elan-x86_64-unknown-linux-gnu.tar.gz"
-          echo "$ELAN_SHA256  $RUNNER_TEMP/elan.tar.gz" | sha256sum -c
-          tar -xzf "$RUNNER_TEMP/elan.tar.gz" -C "$RUNNER_TEMP"
-          "$RUNNER_TEMP/elan-init" -y --default-toolchain none --no-modify-path
-          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-
-      - name: Cache arm64-semantics build
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: lean-bin/.lake
-          key: lean-bin-${{ hashFiles('lean-bin/lean-toolchain', 'lean-bin/lake-manifest.json') }}
-
-      - name: Build, forbidden-token scan, axiom audit
-        run: lean-bin/check.sh
-
   binary:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -79,3 +57,99 @@ jobs:
 
       - name: Rebuild the harness and compare with the pinned hash
         run: lean-bin/build-harness.sh
+
+      - name: Check both pinned files and the shared instruction inventory
+        run: |
+          git diff --exit-code -- lean-bin/bin
+          python3 -I -B lean-bin/gen/portable.py --check
+
+  proofs:
+    runs-on: depot-ubuntu-latest-16
+    timeout-minutes: 180
+    env:
+      LEAN_NUM_THREADS: "4"
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Secure runner
+        uses: tempoxyz/gh-actions/actions/secure-runner@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pinned elan
+        run: lean-bin/install-elan.sh
+
+      - name: Whole harness and AAPCS64 contracts
+        run: lean-bin/check.sh
+
+  cross-check:
+    runs-on: depot-ubuntu-latest-16
+    timeout-minutes: 90
+    env:
+      LEAN_NUM_THREADS: "2"
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Secure runner
+        uses: tempoxyz/gh-actions/actions/secure-runner@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pinned elan
+        run: lean-bin/install-elan.sh
+
+      - name: Independent SHA-256 proof on the same ELF
+        run: scripts/check-binary-compress.sh
+
+  sail:
+    runs-on: depot-ubuntu-latest-16
+    timeout-minutes: 150
+    env:
+      LEAN_NUM_THREADS: "4"
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Secure runner
+        uses: tempoxyz/gh-actions/actions/secure-runner@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pinned elan
+        run: lean-bin/install-elan.sh
+
+      - name: Sail per-word proofs and differential tests
+        run: scripts/check-binary-sail.sh
+
+  cosim:
+    runs-on: depot-ubuntu-latest-arm-16
+    timeout-minutes: 90
+    env:
+      LEAN_NUM_THREADS: "4"
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Secure runner
+        uses: tempoxyz/gh-actions/actions/secure-runner@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pinned elan
+        run: lean-bin/install-elan.sh
+
+      - name: Native AArch64 vs hand model, Sail and arm64-semantics
+        run: |
+          test "$RUNNER_ARCH" = ARM64
+          test "$(uname -m)" = aarch64
+          python3 -I -B lean-bin/Cosim/run.py

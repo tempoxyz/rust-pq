@@ -1,10 +1,24 @@
 # x86-64 binary proofs: freestanding SLH-DSA harness
 
-A reproducibly built, freestanding static x86-64 ELF around the repository's `slhdsa` crate
-(no libc or std: `_start`, three syscalls, a bump allocator and byte-loop
-`memcpy`/`memset`/`memcmp`), tested live against NIST ACVP vectors, with Lean proofs over the
-Janus x86-64 semantics that its SHAKE256 core (the Keccak permutation and the sponge's
-pad/permute/squeeze `finish`) and its comparison routines compute their specifications.
+For **each of the six SHAKE parameter sets**, the pinned x86-64 program starting
+at the ELF entry returns exactly the FIPS 205 secret key followed by the public key,
+and exits successfully, for **every** correctly sized triple of seeds. This is a
+machine-code proof, not a check on a list of vectors.
+
+The six statements in [Keygen.lean](HarnessX86/Keygen.lean) instantiate
+`KeygenCorrect` with selectors 6–11. They conclude `Process.ElfCorrect`:
+for every valid initial register/stack state and input, there is a finite execution
+in the Janus + Linux model with that output and status. The observation includes
+both writes. No contract about the cryptographic callees is left as a hypothesis.
+
+| Whole process: successful requests | Keygen | Sign | Verify |
+| --- | --- | --- | --- |
+| SHAKE-128s/f, 192s/f, 256s/f | 6/6 | 0/6 | 0/6 |
+| SHA2-128s/f, 192s/f, 256s/f | 0/6 | 0/6 | 0/6 |
+
+Other successful operations are not claimed proved. Empty and one-byte inputs,
+full input buffers, and unknown selectors have separate rejection proofs. Primitive
+proofs and native tests do not increase the table counts.
 
 ## Fixture
 
@@ -21,15 +35,25 @@ pad/permute/squeeze `finish`) and its comparison routines compute their specific
 | `bcmp` | 0x205960 | 45 | 16 |
 | `memcmp` (tail jump to `bcmp`) | 0x226d98 | 5 | 1 |
 
-`memcpy` and `memset` are loaded into the Lean `program` (generated from the ELF) but have no
-proofs here.
+The `memcpy` proof covers the 208-byte copies used by the SHAKE path, not arbitrary
+lengths. The presence of a routine such as `memset` in the image does not by itself
+establish a contract for it.
 
 ## Lean development (`HarnessX86/`)
 
 - `Code.lean`: generated from the ELF by `gen/emit_lean.py` (code of every function above and
   `.rodata`'s round-constant table).
-- `Spec.lean`: verbatim copies of `lean/Spec/Shake256.lean` (Keccak-f[1600], `feed`,
-  `finalize`, `squeeze`, `Spec.shake256`) and the lines needed from `lean/Spec/Sha256.lean`.
+- `Spec.lean`: imports `Spec.Keys` from the existing `lean/Spec/` library through
+  Lake's `srcDir`. In particular, the statement uses the repository definition of
+  `Spec.slhKeygenInternal` (Algorithm 18) and its actual hash functions.
+- `Image.lean`, `Process.lean`, `Start.lean`, `Dispatch.lean`, `Tables.lean` and `Input.lean`:
+  the entry point, four validated PT_LOADs, complete linked text, Linux transitions,
+  read/EOF loop, indirect jump table, loader-derived memory, initial stack and constants.
+- `SeedProof.lean`, `HashProof.lean`, `RateProof.lean`, `Wots.lean` and `Xmss.lean`:
+  SHAKE address encoding and absorption, WOTS+ chains, including rate crossings,
+  plus induction on the subtree height for both recursive calls of Algorithm 9.
+- `KRoot.lean`, `KPack.lean`, `Keygen.lean`, `Write.lean` and `Stdout.lean`:
+  the set-specific wrappers, construction of both keys, linked write loop and exit.
 - `Expr.lean`, `Machine.lean`, `Segments.lean`, `Sound.lean`: a symbolic executor over a 64-bit
   expression language, kernel-checked segment by segment (`decide +kernel`), and its soundness
   against Janus `Program.run`.
@@ -64,8 +88,8 @@ Axioms of every headline theorem: `propext`, `Quot.sound`, `Classical.choice` (t
     python3 -I check.py [--skip-build] [--skip-negative]
 
 Fail-closed; exit 0 only if every step passes: builds the ELF twice in separate target
-directories and requires identical bytes matching `fixture.json`; regenerates `Code.lean` and
-requires it unchanged; checks the `Spec.lean` copies against the repository files; runs the ELF
+directories and requires identical bytes matching `fixture.json`; regenerates `Code.lean`
+and `Image.lean` and requires them unchanged; checks the shared spec import; runs the ELF
 live (`gen/live_test.py`: ACVP keyGen/sigGen/sigVer for SLH-DSA-SHAKE-128s/f and SHA2-128s/f, plus a
 keygen → sign → verify round trip with tampered signature/message/context rejected); builds the
 Lean project (every `HarnessX86/*.lean` imported) and audits the headline theorems' axioms; scans
@@ -74,8 +98,18 @@ bytes, a flipped `.rodata` byte and a changed spec rotation must each break the 
 
 ## Trust base
 
-Lean 4 v4.34.1 kernel; the Janus x86-64 instruction semantics and memory model (`.lake/packages/janus`);
-`gen/elfinfo.py`/`gen/emit_lean.py` extracting bytes from the ELF (cross-checked by hashes); the
-Lean specification in `lean/Spec/Shake256.lean` (cross-checked by the FIPS 202 known answer and the
-live ACVP run); and the modelling assumptions in the preconditions (mapped, disjoint regions; a
-return address below 2^47).
+The Lean 4 v4.34.1 kernel, pinned Janus instruction and memory semantics, and
+the repository specifications are trusted. The Python extraction (`gen/elfinfo.py`,
+`gen/emit_lean.py`, `gen/emit_image.py`) binds the formal program to the linked bytes.
+The loader checks the ELF header and program headers and supplies the memory mapping,
+including zero-fill, read-only GOT after RELRO, and a writable 256 KiB stack window.
+The section-directory offset is a parameter, not part of instruction dispatch.
+The initial stack pointer is 16-byte aligned, above the image and below 2^47;
+`boot_valid` provides a witness.
+
+`Runs` models a static, single-threaded process with the ABI direction flag clear.
+Ordinary intervals are Janus `Program.Steps`; only decoded syscalls may transfer to
+the Linux rules. They assume a finite blocking input stream, full available reads,
+successful full writes and exit, allowing arbitrary RCX/R11/flags clobbers on return.
+This is not a proof about short writes, asynchronous interference, the Linux kernel,
+compiler correctness, constant time, unforgeability, or other builds.

@@ -222,19 +222,6 @@ theorem chain_blocks_portable_loop0_body (N : Usize) (state state' : Array U32 8
   rintro ⟨b, i1⟩ ⟨b', i1'⟩ ⟨hb, (rfl : i1 = i1')⟩
   exact chain_blocks_portable_loop0_body N state state' start e b b' i1 hb
 
-/-- `chain_blocks_portable`: the state and the blocks are secret, except for the blocks'
-heads; the chain bounds are public. -/
-@[ct_rel] theorem chain_blocks_portable (N : Usize) (state state' : Array U32 8#usize)
-    (blocks blocks' : Slice (Array U8 64#usize)) (start e : Slice U32)
-    (h : HeadsEq blocks.val blocks'.val) :
-    Rel (hash.chain_blocks_portable N state blocks start e)
-      (hash.chain_blocks_portable N state' blocks' start e)
-      (fun p q => HeadsEq p.val q.val) := by
-  have hl := Heads.slice_length_eq h
-  unfold hash.chain_blocks_portable
-  simp only [(Ct.Facts.slice_len_congr hl).symm]
-  ct_steps
-
 @[ct_rel] theorem value (N : Usize) (b b' : Array U8 64#usize) :
     Rel (hash.value N b) (hash.value N b') (fun _ _ => True) := by
   unfold hash.value

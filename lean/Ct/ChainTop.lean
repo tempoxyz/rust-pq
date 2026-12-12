@@ -1,4 +1,4 @@
-import Ct.Hash
+import Ct.ChainLanes
 
 /-!
 # Constant time: `hash::chain_blocks`, portable build

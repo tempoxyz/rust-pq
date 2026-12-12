@@ -23,13 +23,9 @@ are rejected, because they are not on the whitelist.
 
 The whitelist is part of the trusted leakage model.
 
-This file is a copy of the single-set tree's `lean/Ct/Check.lean` (the checker itself is unchanged).
-The whitelist differs from the single-set tree's by six entries, marked `[six-set]` below (the last, `instDecidableNot` and `Bool.or`, added on 2026-11-22 for `adapter::randomizer`): the 64-bit
-counterparts of the 32-bit wrapping addition and rotation that the single-set tree already lists
-(SHA-512 works on 64-bit words exactly as SHA-256 does on 32-bit words), the constant
-`u64::MAX`, and the 128-bit literal and cast target that SHA-512's padding needs for its 128-bit
-length field. None of them branches, indexes or divides; each is a total pure function of its
-operands, like the 32-bit operations already accepted.
+The portable hash kernels use fixed-width word conversions and the unsigned
+range dictionaries. The conversions are pure data operations. Stepping a range
+is *not* whitelisted: it must go through the instrumented iterator in `Ct/Model.lean`.
 -/
 
 open Lean Meta Elab Command
@@ -67,7 +63,8 @@ def modelConsts : List Name := [
   ``slhdsa_leak.ctutils.choice.Choice.to_bool,
   ``slhdsa_leak.Array.Insts.ZeroizeZeroize.zeroize,
   ``slhdsa_leak.SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter,
-  ``slhdsa_leak.core.slice.iter.IteratorSliceIter.next
+  ``slhdsa_leak.core.slice.iter.IteratorSliceIter.next,
+  ``slhdsa_leak.core.iter.range.IteratorRange.next
 ] ++ Ct.Build.modelConsts   -- the build's own instrumented primitives (`Ct/ModelBuild.lean`)
 
 /-- Operations of Lean and Aeneas that the instrumented code may use without emitting events.
@@ -154,6 +151,11 @@ def nonLeaking : List Name := [
   -- builds before the branch (the `assert!` itself is the instrumented `massert`, a branch
   -- event). Pure, total, on values that the event records anyway.
   ``instDecidableNot, ``Bool.or,
+  -- Total widening of a Boolean to 0/1, like the byte widenings above.
+  -- The short-circuit test in sparse.live is instrumented separately.
+  ``Aeneas.Std.core.convert.num.FromUsizeBool.from,
+  -- Fixed dictionaries, consumed by the instrumented range iterator above.
+  ``Aeneas.Std.core.iter.range.StepUsize, ``Aeneas.Std.core.iter.range.StepU32,
   -- Literals.
   ``OfNat.ofNat, ``instOfNatNat, ``instOfNat, ``Aeneas.Std.U8.ofNat, ``Aeneas.Std.U32.ofNat,
   ``Aeneas.Std.U64.ofNat, ``Aeneas.Std.Usize.ofNat, ``Aeneas.Std.I32.ofInt,

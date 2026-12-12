@@ -955,20 +955,6 @@ theorem chain_blocks_loop0_spec (N : Usize) (hN : N.val ≤ 32) (state : Array U
       exact ⟨h2, fun j hj => h3 j (by omega)⟩
   · exact ⟨hi, hlen, hdone, hrest⟩
 
-/-- `chain_blocks_portable`: block `i` takes the steps `start[i]`, …, `end[i] − 1`. -/
-theorem chain_blocks_portable_spec (N : Usize) (hN : N.val ≤ 32) (state : Array U32 8#usize) (blocks : Slice (Array U8 64#usize))
-    (start «end» : Slice U32)
-    (hs : blocks.length ≤ start.length) (he : blocks.length ≤ «end».length) :
-    hash.chain_blocks_portable N state blocks start «end» ⦃ r =>
-      r.length = blocks.length ∧ ∀ i, i < blocks.length → bytes (r.val[i]!).val =
-        runBlock N.val (wv state.val) (bytes (blocks.val[i]!).val) (start.val[i]!).val («end».val[i]!).val ⦄ := by
-  unfold hash.chain_blocks_portable
-  have hc1 : Slice.len blocks ≤ Slice.len start := by scalar_tac
-  have hc2 : Slice.len blocks ≤ Slice.len «end» := by scalar_tac
-  simp only [massert, ge_iff_le, hc1, hc2, decide_true, ↓reduceIte, bind_ok]
-  exact chain_blocks_loop0_spec N hN state blocks start «end» hs he blocks 0#usize (by simp) rfl
-    (fun j hj => by simp at hj) (fun _ _ => rfl)
-
 /-! `T_len` on the values held in the chain blocks (`thash_values`). -/
 
 /-- The `n`-byte value held in a 64-byte block (bytes 22..22 + n). -/

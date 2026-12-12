@@ -1,4 +1,4 @@
-import Slhdsa.Proofs.Hash
+import Slhdsa.Proofs.ChainLanes
 import Slhdsa.Proofs.Hw.Chain
 import Slhdsa.Proofs.Hw.Guard
 open Aeneas Aeneas.Std Result

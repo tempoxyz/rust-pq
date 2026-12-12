@@ -36,6 +36,7 @@ arguments of the call:
 | `alloc.vec.Vec.extend_from_slice _ v s`| `extend v.length s.length`                     |
 | `alloc.vec.Vec.push v x`               | `extend v.length 1`                            |
 | `core.array.equality.PartialEqArray.eq _ a b` | `cmp (commonPrefix a b) n`  |
+| `IteratorRange.next` on `usize` or `u32` | `branch (start < end)`                          |
 | `x / y` on `UScalar`                   | `div x.val y.val`                              |
 | `x % y` on `UScalar`                   | `rem x.val y.val`                              |
 | `x.is_multiple_of(y)` on `Usize`        | `rem x.val y.val`                              |
@@ -302,5 +303,14 @@ abbrev core.slice.iter.IteratorSliceIter.next {T : Type _}
   Leak.prim
     (if it.i < it.slice.length then [.branch true, .index it.i it.slice.length] else [.branch false])
     (Aeneas.Std.core.slice.iter.IteratorSliceIter.next it)
+
+/-- The two unsigned range iterators advance exactly when the range is
+nonempty. In that branch, adding one cannot overflow. -/
+abbrev core.iter.range.IteratorRange.next {ty : UScalarTy}
+    (inst : Aeneas.Std.core.iter.range.Step (UScalar ty))
+    (range : Aeneas.Std.core.ops.range.Range (UScalar ty)) :
+    Ct.Leak (Option (UScalar ty) × Aeneas.Std.core.ops.range.Range (UScalar ty)) :=
+  Leak.prim [.branch (decide (range.start.val < range.end.val))]
+    (Aeneas.Std.core.iter.range.IteratorRange.next inst range)
 
 end slhdsa_leak

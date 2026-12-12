@@ -130,7 +130,7 @@ structure family.XmssOps (Self : Type _) (Self_Seed : Type _) (N : Std.Usize)
     Std.U8 N → Self_Seed → address.Adrs → Result (Array Std.U8 N)
 
 /-- [slhdsa::sha256::hw::Slot]
-    Source: 'src/sha256.rs', lines 468:4-494:5 -/
+    Source: 'src/sha256.rs', lines 434:4-460:5 -/
 structure sha256.hw.Slot where
   m0 : core.core_arch.arm_shared.neon.uint32x4_t
   c1 : core.core_arch.arm_shared.neon.uint32x4_t
@@ -146,7 +146,7 @@ structure sha256.hw.Slot where
   lane : Std.Usize
 
 /-- [slhdsa::sha256::hw::Lanes]
-    Source: 'src/sha256.rs', lines 506:4-515:5 -/
+    Source: 'src/sha256.rs', lines 472:4-481:5 -/
 structure sha256.hw.Lanes where
   x : Array core.core_arch.arm_shared.neon.uint32x4_t 4#usize
   xb : Array core.core_arch.arm_shared.neon.uint32x4_t 4#usize
@@ -155,7 +155,7 @@ structure sha256.hw.Lanes where
   m : Array (Array core.core_arch.arm_shared.neon.uint32x4_t 4#usize) 4#usize
 
 /-- [slhdsa::sha256::hw::First]
-    Source: 'src/sha256.rs', lines 498:4-503:5 -/
+    Source: 'src/sha256.rs', lines 464:4-469:5 -/
 structure sha256.hw.First where
   known : Bool
   head : Array Std.U8 16#usize

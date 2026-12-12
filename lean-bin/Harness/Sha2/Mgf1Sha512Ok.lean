@@ -273,7 +273,7 @@ theorem mgf1_eq (seed : List (BitVec 8)) (len : Nat) :
 
 set_option maxHeartbeats 16000000 in
 /-- The loop from its first iteration: `t` empty. -/
-theorem loop0 (hsf : subroutine_ok Harness.Text.textProg 0x221860#64 sha512FromSpec)
+theorem loop0 (ro : Bool) (hsf : subroutine_ok Harness.Text.textProg 0x221860#64 (sha512FromWith ro))
     (hdr : subroutine_ok Harness.Text.textProg 0x21687c#64 doReserve1Spec) (hmc : MemcpyOk)
     (s : State) (S seedp : BitVec 64) (seed : List (BitVec 8)) (len off : Nat)
     (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop)
@@ -294,15 +294,15 @@ theorem loop0 (hsf : subroutine_ok Harness.Text.textProg 0x221860#64 sha512FromS
       s'.readReg64 (.gpr 23#5) = tptr →
       KeepRegsV [19#5, 20#5, 21#5, 24#5, 26#5, 28#5] s s' →
       64 * ((len + 63) / 64) ≤ tcap → tcap ≤ 128 * ((len + 63) / 64) →
-      off' ≤ off + ((len + 63) / 64) * (3 * seed.length + 1048) + 2 * tcap →
+      off ≤ off' → off' ≤ off + ((len + 63) / 64) * (3 * seed.length + 1048) + 2 * tcap →
       SepWP Harness.Text.textProg target s'
-        (LP S tptr seedp seed ((len + 63) / 64) tcap off' F) post) :
-    SepWP Harness.Text.textProg target s (LP S 1#64 seedp seed 0 0 off F) post := by
+        (LP ro S tptr seedp seed ((len + 63) / 64) tcap off' F) post) :
+    SepWP Harness.Text.textProg target s (LP ro S 1#64 seedp seed 0 0 off F) post := by
   subst hsp
-  exact loop hsf hdr hmc s seedp seed len off F target post hx19 hx20 hx21 hx24 hx28 hsl hlen hbud
+  exact loop ro hsf hdr hmc s seedp seed len off F target post hx19 hx20 hx21 hx24 hx28 hsl hlen hbud
     hfin ((len + 63) / 64) 0 s 1#64 0 off (by omega) (by omega) hpc hrun hal rfl
     (by simpa using hx22) hx23 (by simpa using hx27) ⟨fun _ _ => rfl, trivial, rfl⟩
-    (by omega) (by omega) (by omega)
+    (by omega) (by omega) (Nat.le_refl _) (by omega)
 
 set_option maxHeartbeats 16000000 in
 /-- 0x222f60 (len = 0) to the return: the empty Vec returned. -/
@@ -335,7 +335,7 @@ theorem zcase (s : State) (S rv r0 r1 r2 d0 d1 v29 v30 v28 v27 v26 v25 v24 v23 v
 
 set_option maxHeartbeats 32000000 in
 /-- 0x222f9c (len > 0) to the return: the blocks of the stream, then the truncated copy returned. -/
-theorem gcase (hsf : subroutine_ok Harness.Text.textProg 0x221860#64 sha512FromSpec)
+theorem gcase (ro : Bool) (hsf : subroutine_ok Harness.Text.textProg 0x221860#64 (sha512FromWith ro))
     (hdr : subroutine_ok Harness.Text.textProg 0x21687c#64 doReserve1Spec) (hmc : MemcpyOk)
     (s : State) (S rv seedp : BitVec 64) (seed : List (BitVec 8)) (len off : Nat)
     (r0 r1 r2 d0 d1 d2 v29 v30 v28 v27 v26 v25 v24 v23 v22 v21 v20 v19 : BitVec 64)
@@ -354,20 +354,21 @@ theorem gcase (hsf : subroutine_ok Harness.Text.textProg 0x221860#64 sha512FromS
       s'.readReg64 (.gpr 25#5) = v25 → s'.readReg64 (.gpr 26#5) = v26 →
       s'.readReg64 (.gpr 27#5) = v27 → s'.readReg64 (.gpr 28#5) = v28 →
       s'.readReg64 (.gpr 29#5) = v29 → calleeSavedVRegs s' = calleeSavedVRegs s → len ≤ cap →
+      off ≤ off' → off' ≤ off + ((len + 63) / 64) * (3 * seed.length + 1432) + len + 8 →
       SepWP Harness.Text.textProg target s'
         ((rv ↦₆₄ BitVec.ofNat 64 cap) ∗ ((rv + 8#64) ↦₆₄ ptr) ∗ ((rv + 16#64) ↦₆₄ BitVec.ofNat 64 len) ∗
-         (ptr ↦ₛ (T seed ((len + 63) / 64)).take len) ∗ (seedp ↦ₛ seed) ∗ (0x2002b0#64 ↦ₛ enc64 Spec.SHA512.H0) ∗ (0x200808#64 ↦₆₄ᵣ* Spec.SHA512.K) ∗ HeapAt off' ∗
+         (ptr ↦ₛ (T seed ((len + 63) / 64)).take len) ∗ (seedp ↦ₛ seed) ∗ (stateMem ro 0x2002b0#64 Spec.SHA512.H0) ∗ (0x200808#64 ↦₆₄ᵣ* Spec.SHA512.K) ∗ HeapAt off' ∗
          memRegion S 24 ∗ memRegion (S + 24#64) 24 ∗ memRegion (S + 48#64) 64 ∗
          memRegion (S + 112#64) 96 ∗ stackFrameAt S 1648 ∗ anyHeap ∗ F) post) :
     SepWP Harness.Text.textProg target s
       ((S ↦₆₄ 0#64) ∗ ((S + 8#64) ↦₆₄ 1#64) ∗ ((S + 16#64) ↦₆₄ 0#64) ∗ memRegion (S + 24#64) 24 ∗
        ((S + 48#64) ↦₆₄ d0) ∗ ((S + 56#64) ↦₆₄ d1) ∗ ((S + 64#64) ↦₆₄ d2) ∗
-       memRegion (S + 72#64) 40 ∗ ((S + 112#64) ↦₆₄ v29) ∗ ((S + 120#64) ↦₆₄ v30) ∗ ((S + 128#64) ↦₆₄ v28) ∗ ((S + 136#64) ↦₆₄ v27) ∗ ((S + 144#64) ↦₆₄ v26) ∗ ((S + 152#64) ↦₆₄ v25) ∗ ((S + 160#64) ↦₆₄ v24) ∗ ((S + 168#64) ↦₆₄ v23) ∗ ((S + 176#64) ↦₆₄ v22) ∗ ((S + 184#64) ↦₆₄ v21) ∗ ((S + 192#64) ↦₆₄ v20) ∗ ((S + 200#64) ↦₆₄ v19) ∗ (rv ↦₆₄ r0) ∗ ((rv + 8#64) ↦₆₄ r1) ∗ ((rv + 16#64) ↦₆₄ r2) ∗ (seedp ↦ₛ seed) ∗ (0x2002b0#64 ↦ₛ enc64 Spec.SHA512.H0) ∗ (0x200808#64 ↦₆₄ᵣ* Spec.SHA512.K) ∗ HeapAt off ∗
+       memRegion (S + 72#64) 40 ∗ ((S + 112#64) ↦₆₄ v29) ∗ ((S + 120#64) ↦₆₄ v30) ∗ ((S + 128#64) ↦₆₄ v28) ∗ ((S + 136#64) ↦₆₄ v27) ∗ ((S + 144#64) ↦₆₄ v26) ∗ ((S + 152#64) ↦₆₄ v25) ∗ ((S + 160#64) ↦₆₄ v24) ∗ ((S + 168#64) ↦₆₄ v23) ∗ ((S + 176#64) ↦₆₄ v22) ∗ ((S + 184#64) ↦₆₄ v21) ∗ ((S + 192#64) ↦₆₄ v20) ∗ ((S + 200#64) ↦₆₄ v19) ∗ (rv ↦₆₄ r0) ∗ ((rv + 8#64) ↦₆₄ r1) ∗ ((rv + 16#64) ↦₆₄ r2) ∗ (seedp ↦ₛ seed) ∗ (stateMem ro 0x2002b0#64 Spec.SHA512.H0) ∗ (0x200808#64 ↦₆₄ᵣ* Spec.SHA512.K) ∗ HeapAt off ∗
        stackFrameAt S 1648 ∗ F) post := by
   have hcode := Mgf_hasCode
   subst hsp
   wp_sym_steps 9
-  refine SepWP.weaken_pre ?_ (loop0 hsf hdr hmc _ s.sp seedp seed len off
+  refine SepWP.weaken_pre ?_ (loop0 ro hsf hdr hmc _ s.sp seedp seed len off
     (((s.sp + 112#64) ↦₆₄ v29) ∗ ((s.sp + 120#64) ↦₆₄ v30) ∗ ((s.sp + 128#64) ↦₆₄ v28) ∗ ((s.sp + 136#64) ↦₆₄ v27) ∗ ((s.sp + 144#64) ↦₆₄ v26) ∗ ((s.sp + 152#64) ↦₆₄ v25) ∗ ((s.sp + 160#64) ↦₆₄ v24) ∗ ((s.sp + 168#64) ↦₆₄ v23) ∗ ((s.sp + 176#64) ↦₆₄ v22) ∗ ((s.sp + 184#64) ↦₆₄ v21) ∗ ((s.sp + 192#64) ↦₆₄ v20) ∗ ((s.sp + 200#64) ↦₆₄ v19) ∗ (rv ↦₆₄ r0) ∗ ((rv + 8#64) ↦₆₄ r1) ∗ ((rv + 16#64) ↦₆₄ r2) ∗ F) target post ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
     hsl hlen hpos hbud ?_)
   · simp only [LP, T, List.range_zero, List.flatMap_nil, pointsToBytes_nil, Nat.mul_zero,
@@ -388,7 +389,7 @@ theorem gcase (hsf : subroutine_ok Harness.Text.textProg 0x221860#64 sha512FromS
   · simp [wp_norm]
   · simp [wp_norm]
   · simp [wp_norm]
-  intro s' tptr tcap off' h1 h2 h3 h4 h5 hk hc1 hc2 ho
+  intro s' tptr tcap off' h1 h2 h3 h4 h5 hk hc1 hc2 hlo ho
   have hB : ((len + 63) / 64) * (3 * seed.length + 1432) = ((len + 63) / 64) * (3 * seed.length + 1048) + 384 * ((len + 63) / 64) := by
     rw [show 3 * seed.length + 1432 = (3 * seed.length + 1048) + 384 by omega, Nat.mul_add,
       Nat.mul_comm _ 384]
@@ -401,7 +402,7 @@ theorem gcase (hsf : subroutine_ok Harness.Text.textProg 0x221860#64 sha512FromS
     ((s.sp ↦₆₄ BitVec.ofNat 64 tcap) ∗ ((s.sp + 8#64) ↦₆₄ tptr) ∗
       ((s.sp + 16#64) ↦₆₄ BitVec.ofNat 64 (64 * ((len + 63) / 64))) ∗
       memRegion (tptr + BitVec.ofNat 64 (64 * ((len + 63) / 64))) (tcap - 64 * ((len + 63) / 64)) ∗
-      memRegion (s.sp + 24#64) 24 ∗ (seedp ↦ₛ seed) ∗ (0x2002b0#64 ↦ₛ enc64 Spec.SHA512.H0) ∗ (0x200808#64 ↦₆₄ᵣ* Spec.SHA512.K) ∗ stackFrameAt (s.sp - BitVec.ofNat 64 112) 1536 ∗
+      memRegion (s.sp + 24#64) 24 ∗ (seedp ↦ₛ seed) ∗ (stateMem ro 0x2002b0#64 Spec.SHA512.H0) ∗ (0x200808#64 ↦₆₄ᵣ* Spec.SHA512.K) ∗ stackFrameAt (s.sp - BitVec.ofNat 64 112) 1536 ∗
       anyHeap ∗ ((s.sp + 112#64) ↦₆₄ v29) ∗ ((s.sp + 120#64) ↦₆₄ v30) ∗ ((s.sp + 128#64) ↦₆₄ v28) ∗ ((s.sp + 136#64) ↦₆₄ v27) ∗ ((s.sp + 144#64) ↦₆₄ v26) ∗ ((s.sp + 152#64) ↦₆₄ v25) ∗ ((s.sp + 160#64) ↦₆₄ v24) ∗ ((s.sp + 168#64) ↦₆₄ v23) ∗ ((s.sp + 176#64) ↦₆₄ v22) ∗ ((s.sp + 184#64) ↦₆₄ v21) ∗ ((s.sp + 192#64) ↦₆₄ v20) ∗ ((s.sp + 200#64) ↦₆₄ v19) ∗ (rv ↦₆₄ r0) ∗ ((rv + 8#64) ↦₆₄ r1) ∗ ((rv + 16#64) ↦₆₄ r2) ∗ F) target post h1 h2 h3 h4
     (by rw [hk.1 19#5 (by decide)]; simp [wp_norm, hx19]) h5 (by omega) hlen (by omega) ?_)
   intro s3 g1 g2 g3 g4 g5 g6 g7 g8
@@ -412,13 +413,14 @@ theorem gcase (hsf : subroutine_ok Harness.Text.textProg 0x221860#64 sha512FromS
       anyHeap ∗ (s.sp ↦₆₄ BitVec.ofNat 64 tcap) ∗ ((s.sp + 8#64) ↦₆₄ tptr) ∗
       ((s.sp + 16#64) ↦₆₄ BitVec.ofNat 64 (64 * ((len + 63) / 64))) ∗
       memRegion (tptr + BitVec.ofNat 64 (64 * ((len + 63) / 64))) (tcap - 64 * ((len + 63) / 64)) ∗
-      memRegion (s.sp + 24#64) 24 ∗ (seedp ↦ₛ seed) ∗ (0x2002b0#64 ↦ₛ enc64 Spec.SHA512.H0) ∗ (0x200808#64 ↦₆₄ᵣ* Spec.SHA512.K) ∗ stackFrameAt (s.sp - BitVec.ofNat 64 112) 1536 ∗
+      memRegion (s.sp + 24#64) 24 ∗ (seedp ↦ₛ seed) ∗ (stateMem ro 0x2002b0#64 Spec.SHA512.H0) ∗ (0x200808#64 ↦₆₄ᵣ* Spec.SHA512.K) ∗ stackFrameAt (s.sp - BitVec.ofNat 64 112) 1536 ∗
       anyHeap ∗ F) target post g1 g2 g3 g4
     (by rw [g5, hk.1 26#5 (by decide)]; simp [wp_norm, hx0]) g6 g7 ?_)
   intro s4 q1 q2 q3 q4 q5 q6 q7 q8 q9 q10 q11 q12 q13 q14 qv
   refine SepWP.weaken_pre ?_ (hnext s4 (rnc1 0 len 0) (newPtr1 off') (off' + rnc1 0 len 0)
     q1 q2 q3 q4 q5 q6 q7 q8 q9 q10 q11 q12 q13 q14
-    (qv.trans (g8.2.2.trans (hk.2.2.trans (by simp [wp_norm])))) (rnc1_bounds len).1)
+    (qv.trans (g8.2.2.trans (hk.2.2.trans (by simp [wp_norm])))) (rnc1_bounds len).1
+    (by omega) (by have := (rnc1_bounds len).2; omega))
   refine ent1 (A := ((s.sp + 48#64) ↦₆₄ BitVec.ofNat 64 (rnc1 0 len 0)) ∗
     ((s.sp + 56#64) ↦₆₄ newPtr1 off') ∗ ((s.sp + 64#64) ↦₆₄ 0#64) ∗ memRegion (s.sp + 72#64) 40)
     (by sep_focus) (cells64S s.sp _ _ _) ?_
@@ -434,36 +436,37 @@ theorem gcase (hsf : subroutine_ok Harness.Text.textProg 0x221860#64 sha512FromS
   sep_entail
 
 /-- mgf1_sha512(seed, len) → Vec: the first len bytes of MGF1-SHA-512 of seed, in a fresh Vec. -/
-def mgf1Spec : Spec (BitVec 64 × BitVec 64 × List (BitVec 8) × Nat × Nat) where
+def mgf1With (ro : Bool) : Spec (BitVec 64 × BitVec 64 × List (BitVec 8) × Nat × Nat) where
   pre := fun (rv, seedp, seed, len, off) s0 =>
     ⌜s0.readReg64 (.gpr 0#5) = rv ∧ s0.readReg64 (.gpr 1#5) = seedp ∧
       s0.readReg64 (.gpr 2#5) = BitVec.ofNat 64 seed.length ∧
       s0.readReg64 (.gpr 3#5) = BitVec.ofNat 64 len ∧ seed.length < 2 ^ 24 ∧ len < 2 ^ 20 ∧
       off + ((len + 63) / 64) * (3 * seed.length + 1432) + len + 4096 ≤ 0x1000000⌝ ∗
-    memRegion rv 24 ∗ (seedp ↦ₛ seed) ∗ (0x2002b0#64 ↦ₛ enc64 Spec.SHA512.H0) ∗ (0x200808#64 ↦₆₄ᵣ* Spec.SHA512.K) ∗ HeapAt off ∗ stackFrameAt s0.sp 1856
-  post := fun (rv, seedp, seed, len, _off) s0 _ =>
-    ∃∗ cap : Nat, ∃∗ ptr : BitVec 64, ∃∗ off' : Nat, ⌜len ≤ cap⌝ ∗
+    memRegion rv 24 ∗ (seedp ↦ₛ seed) ∗ (stateMem ro 0x2002b0#64 Spec.SHA512.H0) ∗ (0x200808#64 ↦₆₄ᵣ* Spec.SHA512.K) ∗ HeapAt off ∗ stackFrameAt s0.sp 1856
+  post := fun (rv, seedp, seed, len, off) s0 _ =>
+    ∃∗ cap : Nat, ∃∗ ptr : BitVec 64, ∃∗ off' : Nat, ⌜len ≤ cap ∧ off ≤ off' ∧
+        off' ≤ off + ((len + 63) / 64) * (3 * seed.length + 1432) + len + 8⌝ ∗
       (rv ↦₆₄ BitVec.ofNat 64 cap) ∗ ((rv + 8#64) ↦₆₄ ptr) ∗ ((rv + 16#64) ↦₆₄ BitVec.ofNat 64 len) ∗
-      (ptr ↦ₛ Spec.mgf1 Spec.sha512 64 seed len) ∗ (seedp ↦ₛ seed) ∗ (0x2002b0#64 ↦ₛ enc64 Spec.SHA512.H0) ∗ (0x200808#64 ↦₆₄ᵣ* Spec.SHA512.K) ∗ HeapAt off' ∗
+      (ptr ↦ₛ Spec.mgf1 Spec.sha512 64 seed len) ∗ (seedp ↦ₛ seed) ∗ (stateMem ro 0x2002b0#64 Spec.SHA512.H0) ∗ (0x200808#64 ↦₆₄ᵣ* Spec.SHA512.K) ∗ HeapAt off' ∗
       stackFrameAt s0.sp 1856 ∗ anyHeap
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 64000000 in
-theorem mgf1_ok (hc : subroutine_ok Harness.Text.textProg 0x220dcc#64 compressSpec) (hmc : MemcpyOk)
+theorem mgf1_with (ro : Bool) (hc : subroutine_ok Harness.Text.textProg 0x220dcc#64 compressSpec) (hmc : MemcpyOk)
     (hg : subroutine_ok Harness.Text.textProg 0x2142b4#64 growOneU8Spec)
     (hdr : subroutine_ok Harness.Text.textProg 0x21687c#64 doReserve1Spec) :
-    subroutine_ok Harness.Text.textProg 0x222f30#64 mgf1Spec := by
-  have hsf := sf_ok hc hmc hg hdr
+    subroutine_ok Harness.Text.textProg 0x222f30#64 (mgf1With ro) := by
+  have hsf := sf_with ro hc hmc hg hdr
   apply subroutine_ok_of_sepWP_init
   rintro ⟨rv, seedp, seed, len, off⟩ R s0 hpc hrun hpre hal
-  simp only [mgf1Spec] at hpre
+  simp only [mgf1With] at hpre
   rw [sepConj_assoc, satisfies_pure_sepConj] at hpre
   obtain ⟨⟨hx0, hx1, hx2, hx3, hsl, hlen, hbud⟩, hm⟩ := hpre
   rw [frame1856, mr24 rv, mr24 (s0.sp - 208#64), mr64S, mr96S] at hm
   simp only [sepExists_sepConj_left, sepExists_sepConj_right, satisfies_sepExists] at hm
   obtain ⟨c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, d0, d1, d2, a0, a1, a2, r0, r1, r2, hm⟩ := hm
   have hm2 : s0.mem ⊨ (((s0.sp - 208#64) ↦₆₄ a0) ∗ (((s0.sp - 208#64) + 8#64) ↦₆₄ a1) ∗ (((s0.sp - 208#64) + 16#64) ↦₆₄ a2) ∗ (((s0.sp - 208#64) + 112#64) ↦₆₄ c0) ∗ (((s0.sp - 208#64) + 120#64) ↦₆₄ c1) ∗ (((s0.sp - 208#64) + 128#64) ↦₆₄ c2) ∗ (((s0.sp - 208#64) + 136#64) ↦₆₄ c3) ∗ (((s0.sp - 208#64) + 144#64) ↦₆₄ c4) ∗ (((s0.sp - 208#64) + 152#64) ↦₆₄ c5) ∗ (((s0.sp - 208#64) + 160#64) ↦₆₄ c6) ∗ (((s0.sp - 208#64) + 168#64) ↦₆₄ c7) ∗ (((s0.sp - 208#64) + 176#64) ↦₆₄ c8) ∗ (((s0.sp - 208#64) + 184#64) ↦₆₄ c9) ∗ (((s0.sp - 208#64) + 192#64) ↦₆₄ c10) ∗ (((s0.sp - 208#64) + 200#64) ↦₆₄ c11) ∗ (memRegion ((s0.sp - 208#64) + 24#64) 24 ∗ (((s0.sp - 208#64) + 48#64) ↦₆₄ d0) ∗ (((s0.sp - 208#64) + 56#64) ↦₆₄ d1) ∗
-      (((s0.sp - 208#64) + 64#64) ↦₆₄ d2) ∗ memRegion ((s0.sp - 208#64) + 72#64) 40 ∗ (rv ↦₆₄ r0) ∗ ((rv + 8#64) ↦₆₄ r1) ∗ ((rv + 16#64) ↦₆₄ r2) ∗ (seedp ↦ₛ seed) ∗ (0x2002b0#64 ↦ₛ enc64 Spec.SHA512.H0) ∗ (0x200808#64 ↦₆₄ᵣ* Spec.SHA512.K) ∗ HeapAt off ∗
+      (((s0.sp - 208#64) + 64#64) ↦₆₄ d2) ∗ memRegion ((s0.sp - 208#64) + 72#64) 40 ∗ (rv ↦₆₄ r0) ∗ ((rv + 8#64) ↦₆₄ r1) ∗ ((rv + 16#64) ↦₆₄ r2) ∗ (seedp ↦ₛ seed) ∗ (stateMem ro 0x2002b0#64 Spec.SHA512.H0) ∗ (0x200808#64 ↦₆₄ᵣ* Spec.SHA512.K) ∗ HeapAt off ∗
       stackFrameAt (s0.sp - 208#64) 1648)) ∗ R :=
     Satisfies.mono (Entails.of_eq (by ac_rfl)) hm
   refine ⟨_, hm2, ?_⟩
@@ -475,13 +478,13 @@ theorem mgf1_ok (hc : subroutine_ok Harness.Text.textProg 0x220dcc#64 compressSp
     simp only [↓reduceIte] at h1pc
     refine SF.pre_eq (by ac_rfl) (zcase s1 (s0.sp - 208#64) rv r0 r1 r2 d0 d1 (s0.readReg64 (.gpr 29#5)) (s0.readReg64 (.gpr 30#5)) (s0.readReg64 (.gpr 28#5)) (s0.readReg64 (.gpr 27#5)) (s0.readReg64 (.gpr 26#5)) (s0.readReg64 (.gpr 25#5)) (s0.readReg64 (.gpr 24#5)) (s0.readReg64 (.gpr 23#5)) (s0.readReg64 (.gpr 22#5)) (s0.readReg64 (.gpr 21#5)) (s0.readReg64 (.gpr 20#5)) (s0.readReg64 (.gpr 19#5))
       (((s0.sp - 208#64) ↦₆₄ 0#64) ∗ (((s0.sp - 208#64) + 8#64) ↦₆₄ 1#64) ∗ (((s0.sp - 208#64) + 16#64) ↦₆₄ 0#64) ∗
-      memRegion ((s0.sp - 208#64) + 24#64) 24 ∗ (((s0.sp - 208#64) + 64#64) ↦₆₄ d2) ∗ memRegion ((s0.sp - 208#64) + 72#64) 40 ∗ (seedp ↦ₛ seed) ∗ (0x2002b0#64 ↦ₛ enc64 Spec.SHA512.H0) ∗ (0x200808#64 ↦₆₄ᵣ* Spec.SHA512.K) ∗
+      memRegion ((s0.sp - 208#64) + 24#64) 24 ∗ (((s0.sp - 208#64) + 64#64) ↦₆₄ d2) ∗ memRegion ((s0.sp - 208#64) + 72#64) 40 ∗ (seedp ↦ₛ seed) ∗ (stateMem ro 0x2002b0#64 Spec.SHA512.H0) ∗ (0x200808#64 ↦₆₄ᵣ* Spec.SHA512.K) ∗
       HeapAt off ∗ stackFrameAt (s0.sp - 208#64) 1648) _ _ h1pc h1run h1al h1sp (by rw [hk1.1 0#5 (by decide), hx0]) h1x19 ?_)
     intro s' q1 q2 q3 q4 q5 q6 q7 q8 q9 q10 q11 q12 q13 q14 qv
     refine SepWP.done q1 q2 ⟨fun hmf => Satisfies.mono (sepConj_mono_left ?_) hmf, ?_, ?_⟩
-    · simp only [mgf1Spec]
+    · simp only [mgf1With]
       refine Entails.sepExists_right 0 (Entails.sepExists_right 1#64 (Entails.sepExists_right off ?_))
-      refine Entails.pure_right (Nat.le_refl 0) ?_
+      refine Entails.pure_right ⟨Nat.le_refl 0,Nat.le_refl _,by omega⟩ ?_
       rw [mgf1_eq, List.take_zero, pointsToBytes_nil, frame1856]
       refine ent1 (A := (((s0.sp - 208#64) + 48#64) ↦₆₄ 0#64) ∗ (((s0.sp - 208#64) + 56#64) ↦₆₄ 1#64) ∗
         (((s0.sp - 208#64) + 64#64) ↦₆₄ d2) ∗ memRegion ((s0.sp - 208#64) + 72#64) 40) (by sep_focus) (cells64S _ _ _ _) ?_
@@ -493,20 +496,34 @@ theorem mgf1_ok (hc : subroutine_ok Harness.Text.textProg 0x220dcc#64 compressSp
     · rw [q3]; exact BitVec.sub_add_cancel _ _
     · exact ⟨q4, q5, q6, q7, q8, q9, q10, q11, q12, q13, q14, qv.trans hk1.2.2⟩
   · simp only [h0, ↓reduceIte] at h1pc
-    refine SF.pre_eq (by simp only [sepConj_emp]; ac_rfl) (gcase hsf hdr hmc s1 (s0.sp - 208#64) rv seedp seed len off
+    refine SF.pre_eq (by simp only [sepConj_emp]; ac_rfl) (gcase ro hsf hdr hmc s1 (s0.sp - 208#64) rv seedp seed len off
       r0 r1 r2 d0 d1 d2 (s0.readReg64 (.gpr 29#5)) (s0.readReg64 (.gpr 30#5)) (s0.readReg64 (.gpr 28#5)) (s0.readReg64 (.gpr 27#5)) (s0.readReg64 (.gpr 26#5)) (s0.readReg64 (.gpr 25#5)) (s0.readReg64 (.gpr 24#5)) (s0.readReg64 (.gpr 23#5)) (s0.readReg64 (.gpr 22#5)) (s0.readReg64 (.gpr 21#5)) (s0.readReg64 (.gpr 20#5)) (s0.readReg64 (.gpr 19#5)) emp _ _ h1pc h1run h1al h1sp
       (by rw [hk1.1 0#5 (by decide), hx0]) (by rw [hk1.1 1#5 (by decide), hx1])
       (by rw [hk1.1 2#5 (by decide), hx2]) h1x19 (by omega) hsl hlen hbud ?_)
-    intro s' cap ptr off' q1 q2 q3 q4 q5 q6 q7 q8 q9 q10 q11 q12 q13 q14 qv hcap
+    intro s' cap ptr off' q1 q2 q3 q4 q5 q6 q7 q8 q9 q10 q11 q12 q13 q14 qv hcap hlo hhi
     refine SepWP.done q1 q2 ⟨fun hmf => Satisfies.mono (sepConj_mono_left ?_) hmf, ?_, ?_⟩
-    · simp only [mgf1Spec]
+    · simp only [mgf1With]
       refine Entails.sepExists_right cap (Entails.sepExists_right ptr
         (Entails.sepExists_right off' ?_))
-      refine Entails.pure_right hcap ?_
+      refine Entails.pure_right ⟨hcap,hlo,hhi⟩ ?_
       rw [mgf1_eq, frame1856]
       simp only [sepConj_emp]
       sep_entail
     · rw [q3]; exact BitVec.sub_add_cancel _ _
     · exact ⟨q4, q5, q6, q7, q8, q9, q10, q11, q12, q13, q14, qv.trans hk1.2.2⟩
+
+/-- The original writable-state interface, now with the final arena bound. -/
+def mgf1Spec := mgf1With false
+
+theorem mgf1_ok (hc : subroutine_ok Harness.Text.textProg 0x220dcc#64 compressSpec) (hmc : MemcpyOk)
+    (hg : subroutine_ok Harness.Text.textProg 0x2142b4#64 growOneU8Spec)
+    (hdr : subroutine_ok Harness.Text.textProg 0x21687c#64 doReserve1Spec) :
+    subroutine_ok Harness.Text.textProg 0x222f30#64 mgf1Spec :=
+  mgf1_with false hc hmc hg hdr
+
+/-- MGF1 as called from this image, reading the IV at 0x2002b0. -/
+theorem mgf1_iv (hms : MemsetOk) (hmc : MemcpyOk) :
+    subroutine_ok Harness.Text.textProg 0x222f30#64 (mgf1With true) :=
+  mgf1_with true (c512_ok hms hmc) hmc (goU8_ok hmc) (dr1_ok hmc)
 
 end Harness.Sha2.Mgf

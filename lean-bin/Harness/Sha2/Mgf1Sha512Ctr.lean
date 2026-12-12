@@ -108,7 +108,7 @@ theorem ctr_bytes (i : Nat) (hi : i < 2 ^ 32) :
    omega)
 
 set_option maxHeartbeats 16000000 in
-theorem ctr (hsf : subroutine_ok Harness.Text.textProg 0x221860#64 sha512FromSpec)
+theorem ctr (ro : Bool) (hsf : subroutine_ok Harness.Text.textProg 0x221860#64 (sha512FromWith ro))
     (s : State) (bp : BitVec 64) (seed : List (BitVec 8)) (i off : Nat) (F : SepProp)
     (target : BitVec 64) (post : State → SepProp → Prop)
     (hpc : s.pc = 0x22300c#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
@@ -122,11 +122,11 @@ theorem ctr (hsf : subroutine_ok Harness.Text.textProg 0x221860#64 sha512FromSpe
       off ≤ off' → off' ≤ off + 1024 →
       SepWP Harness.Text.textProg target s'
         (((s.sp + 48#64) ↦ₛ Spec.sha512 (seed ++ Spec.toByte i 4)) ∗
-          (0x2002b0#64 ↦ₛ enc64 Spec.SHA512.H0) ∗ (0x200808#64 ↦₆₄ᵣ* Spec.SHA512.K) ∗
+          (stateMem ro 0x2002b0#64 Spec.SHA512.H0) ∗ (0x200808#64 ↦₆₄ᵣ* Spec.SHA512.K) ∗
           HeapAt off' ∗ stackFrameAt s.sp 1648 ∗ anyHeap ∗ F) post) :
     SepWP Harness.Text.textProg target s
       ((bp ↦ₛ seed) ∗ memRegion (bp + BitVec.ofNat 64 seed.length) 4 ∗
-        memRegion (s.sp + 48#64) 64 ∗ (0x2002b0#64 ↦ₛ enc64 Spec.SHA512.H0) ∗
+        memRegion (s.sp + 48#64) 64 ∗ (stateMem ro 0x2002b0#64 Spec.SHA512.H0) ∗
         (0x200808#64 ↦₆₄ᵣ* Spec.SHA512.K) ∗ HeapAt off ∗ stackFrameAt s.sp 1648 ∗ F) post := by
   have hcode := Mgf_hasCode
   rw [mr4]
@@ -137,7 +137,7 @@ theorem ctr (hsf : subroutine_ok Harness.Text.textProg 0x221860#64 sha512FromSpe
   wp_sym_steps 15
   have hlen4 : (seed ++ Spec.toByte i 4).length = seed.length + 4 := by
     simp [Spec.toByte]
-  refine SF.pre_eq ?_ (call_sf hsf _ (s.sp + 48#64) 0x2002b0#64 Spec.SHA512.H0 0 bp
+  refine SF.pre_eq ?_ (call_sf_with ro hsf _ (s.sp + 48#64) 0x2002b0#64 Spec.SHA512.H0 0 bp
     (seed ++ Spec.toByte i 4) off (by decide) (by rw [hlen4]; omega) hoff F 0x223048#64 target post
     ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_)
   · rw [pointsToBytes_append, ← ctr_bytes i hi, ← bytes4]

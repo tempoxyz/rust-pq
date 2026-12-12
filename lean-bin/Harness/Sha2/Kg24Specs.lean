@@ -1,7 +1,7 @@
 /-
-Contracts of the SHA2 `n = 16` key-generation routines above the hash primitives:
-sk_blocks (0x217f2c), wots_pk_gen (0x219e98), xmss_node_with::<Sha2, 16> (0x218c14) and
-slh_keygen_internal_with::<Sha2, 16> (0x229e64), with the .rodata they read and the stack each
+Contracts of the SHA2 `n = 24` key-generation routines above the hash primitives:
+sk_blocks (0x21f2fc), wots_pk_gen (0x221564), xmss_node_with::<Sha2, 24> (0x2200cc) and
+slh_keygen_internal_with::<Sha2, 24> (0x229f3c), with the .rodata they read and the stack each
 uses below its entry sp.
 -/
 import Harness.Sha2.Kg24Ref

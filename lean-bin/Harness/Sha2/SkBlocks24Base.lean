@@ -1,5 +1,5 @@
 /-
-sk_blocks::<16> (0x21f2fc) shared pieces: the zeroed-buffer form the 66 memsets build, one
+sk_blocks::<24> (0x21f2fc) shared pieces: the zeroed-buffer form the 66 memsets build, one
 memset of a 64-byte block, the saved-register cells.
 -/
 import Harness.Sha2.SkBlocks24Code

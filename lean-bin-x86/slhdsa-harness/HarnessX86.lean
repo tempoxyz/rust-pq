@@ -88,3 +88,16 @@ import HarnessX86.XLeaf
 import HarnessX86.XMerge
 import HarnessX86.XRec
 import HarnessX86.Xmss
+import HarnessX86.Input
+import HarnessX86.KApi
+import HarnessX86.KBegin
+import HarnessX86.KBuffers
+import HarnessX86.KConfig
+import HarnessX86.KPack
+import HarnessX86.KParent
+import HarnessX86.KReturn
+import HarnessX86.KRoot
+import HarnessX86.KStores
+import HarnessX86.Keygen
+import HarnessX86.Stdout
+import HarnessX86.Write

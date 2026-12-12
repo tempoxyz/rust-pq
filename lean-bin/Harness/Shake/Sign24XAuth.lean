@@ -29,7 +29,7 @@ theorem sfN_split' (sp : BitVec 64) (N n : Nat) (hn : n ≤ N) (hN : N < 2 ^ 64)
   rw [sfN_split sp N n hn hN, sepConj_assoc]
 
 /-- What a step of the hypertree authentication path keeps. -/
-abbrev KXA : List (BitVec 5) := [19#5, 20#5, 21#5, 22#5, 23#5, 24#5, 25#5]
+abbrev KXA : List (BitVec 5) := [19#5, 20#5, 21#5, 22#5, 23#5, 24#5, 25#5, 29#5]
 
 theorem tr_sw_sw (X : BitVec 64) :
     BitVec.truncate 32 (BitVec.setWidth 64 (BitVec.setWidth 32 X)) = BitVec.setWidth 32 X := by
@@ -166,10 +166,10 @@ theorem xstep (hdr : subroutine_ok Harness.Text.textProg 0x21687c#64 doReserve1S
   · simp [wp_norm, eL, hL, tr32, s64 L hL]
   · refine ⟨fun q hq => ?_, trivial, ?_⟩
     · simp only [KXA, List.mem_cons, List.mem_nil_iff, or_false] at hq
-      rcases hq with h | h | h | h | h | h | h <;> subst h <;>
+      rcases hq with h | h | h | h | h | h | h | h <;> subst h <;>
         simp [wp_norm, hk.1 19#5 (by decide), hk.1 20#5 (by decide), hk.1 21#5 (by decide),
           hk.1 22#5 (by decide), hk.1 23#5 (by decide), hk.1 24#5 (by decide),
-          hk.1 25#5 (by decide), c19, c20, c21, c22, c23, c24, c25]
+          hk.1 25#5 (by decide), c19, c20, c21, c22, c23, c24, c25, hk.2.1, cfp]
     · simp [wp_norm, hk.2.2, cv]
 
 /-- The authentication path from height `j`, `r` siblings of leaf `leaf`. -/

@@ -9,7 +9,7 @@ export CARGO_BUILD_JOBS=1
     cargo build --release --locked
 )
 built=elf-harness/target/aarch64-unknown-none/release/slhdsa-harness
-expected=70a6f9e5268d1894321fe38dea1de734311c82de4ca63a92e731e42770cc2665
+expected=7a63c67234cd4781e44d2bc0aebc9d7823054b21e90abf4aa2091143b019810c
 actual=$(sha256sum "$built" | awk '{print $1}')
 if [ "$actual" != "$expected" ]; then
   echo "slhdsa-harness ELF hash mismatch: expected $expected, got $actual" >&2

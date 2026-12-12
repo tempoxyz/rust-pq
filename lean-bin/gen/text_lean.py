@@ -30,7 +30,16 @@ set_option maxRecDepth 400000 in
 def textWords : List (BitVec 32) := hex_words% (
   "{rows}")
 
-def textProg : Program := Program.ofWords 0x{addr:x}#64 textWords
+/-- The harness `.text` under the default (standard Linux) svc handler: the program the whole-ELF
+proofs (Harness.Main) run. -/
+def mainProg : Program := Program.ofWords 0x{addr:x}#64 textWords
+
+/-- The same code with every svc trapping (Arm64.noSyscalls): the program the subroutine proofs
+are stated over. A run of it that stays Running is a run of mainProg that leaves the trace alone
+(Harness.Main.Steps). -/
+def textProg : Program := Program.ofWords 0x{addr:x}#64 textWords (svc := Arm64.noSyscalls)
+
+theorem textProg_eq_withSvc : textProg = mainProg.withSvc Arm64.noSyscalls := rfl
 def textTextProg : Program := Program.ofWords 0#64 textWords
 
 set_option maxRecDepth 4000000 in

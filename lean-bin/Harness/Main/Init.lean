@@ -49,17 +49,45 @@ theorem holds_bss {inputs : ProcessInputs} {s0 : State}
   exact h
 
 theorem mainCode_eq_elf :
-    Harness.Text.mainProg.code = (Harness.elfBytes.drop 0x2de0).take 137304 :=
+    Harness.Text.mainProg.code = (Harness.elfBytes.drop 0x2de0).take 138312 :=
   Harness.Text.textCode_eq_elf
 
-theorem mainProg_code_len : Harness.Text.mainProg.code.length = 137304 := by
+theorem mainProg_code_len : Harness.Text.mainProg.code.length = 138312 := by
   rw [mainCode_eq_elf, List.length_take, List.length_drop, elfBytes_length]; decide
 
 theorem rxSeg_start : rxSeg.start = 0x212000#64 := rfl
 
+theorem rxSeg_perm : rxSeg.perm.rwx = .rx := rfl
+
 theorem rxSeg_bytes :
-    rxSeg.bytes = (Harness.elfBytes.drop 0x2000).take 141592 ++ List.replicate 1768 0#8 := by
+    rxSeg.bytes = (Harness.elfBytes.drop 0x2000).take 143360 := by
   unfold rxSeg; dsimp only
+
+set_option maxRecDepth 100000 in
+/-- A slice of the executable read-only segment (`.text` / `.rxdata`) is held read-execute in
+every loaded state. -/
+theorem holds_rx {inputs : ProcessInputs} {s0 : State}
+    (hload : harnessElf.loadState inputs = .ok s0) (off : Nat) (bs : List (BitVec 8))
+    (hoff : off + bs.length ≤ 143360)
+    (hbs : (Harness.elfBytes.drop (0x2000 + off)).take bs.length = bs) :
+    Obj.HoldsBytes s0.mem (0x212000#64 + BitVec.ofNat 64 off) bs (fun _ => .rx) := by
+  have hk : 1 < harnessElf.segments.length := by rw [harnessElf_segments]; exact (by decide)
+  have h := harnessElf.holdsBytes_of_segment_slice hload 1 hk
+    (by
+      simp only [harnessElf_segments, List.getElem_cons_succ, List.getElem_cons_zero, List.take,
+        List.all_cons, List.all_nil, Snapshot.Below, roSeg_len, Bool.and_true, rxSeg_start]
+      decide)
+    (by
+      simp only [harnessElf_segments, List.getElem_cons_succ, List.getElem_cons_zero, rxSeg_len,
+        rxSeg_start]
+      decide) off bs
+    (by
+      simp only [harnessElf_segments, List.getElem_cons_succ, List.getElem_cons_zero]
+      rw [rxSeg_bytes, List.drop_take, List.drop_drop, List.take_take,
+        Nat.min_eq_left (by omega), hbs])
+  simp only [harnessElf_segments, List.getElem_cons_succ, List.getElem_cons_zero, rxSeg_start,
+    rxSeg_perm] at h
+  exact h
 
 /-- The text program's code is loaded in every loaded state. -/
 theorem codeLoaded {inputs : ProcessInputs} {s0 : State}
@@ -78,12 +106,7 @@ theorem codeLoaded {inputs : ProcessInputs} {s0 : State}
     Harness.Text.mainProg.code
     (by
       simp only [harnessElf_segments, List.getElem_cons_succ, List.getElem_cons_zero]
-      rw [rxSeg_bytes, mainProg_code_len]
-      have hlen1 : ((Harness.elfBytes.drop 0x2000).take 141592).length = 141592 := by
-        rw [List.length_take, List.length_drop, elfBytes_length]; decide
-      rw [List.drop_append_of_le_length (by omega)]
-      rw [List.take_append_of_le_length (by rw [List.length_drop, hlen1]; omega)]
-      rw [List.drop_take, List.drop_drop, List.take_take,
+      rw [rxSeg_bytes, mainProg_code_len, List.drop_take, List.drop_drop, List.take_take,
         Nat.min_eq_left (by omega), mainCode_eq_elf])
   simp only [harnessElf_segments, List.getElem_cons_succ, List.getElem_cons_zero, rxSeg_start] at h
   have hbase : Harness.Text.mainProg.base = 0x212000#64 + BitVec.ofNat 64 0xde0 := rfl

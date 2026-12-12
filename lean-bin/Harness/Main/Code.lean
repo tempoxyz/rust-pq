@@ -13,10 +13,10 @@ theorem mainProg_fetch_addr {o : Nat} {a : BitVec 64} {inst : Instr}
     (haddr : textBase + BitVec.ofNat 64 o = a)
     (hb : Nat.ble o 0x100000 = true) :
     mainProg.fetch a = some inst :=
-  haddr ▸ fetch_of_wordTree (prog := mainProg) 34326 textProg_code_eq textProg_tree_size h
+  haddr ▸ fetch_of_wordTree (prog := mainProg) 34578 textProg_code_eq textProg_tree_size h
     (Nat.lt_of_le_of_lt (Nat.le_of_ble_eq_true hb) (by decide))
 
-theorem mainProg_hasWords (k m : Nat) (ws : List (BitVec 32)) (hk : Nat.ble (k + m) 34326 = true)
+theorem mainProg_hasWords (k m : Nat) (ws : List (BitVec 32)) (hk : Nat.ble (k + m) 34578 = true)
     (hw : (textWords.drop k).take m = ws) :
     mainProg.hasWords (textBase + BitVec.ofNat 64 (4 * k)) ws := by
   have hk' := Nat.le_of_ble_eq_true hk

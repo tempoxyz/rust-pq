@@ -18,10 +18,10 @@ noncomputable def roSeg : Snapshot.Region :=
   { start := 0x200000#64, perm := { r := true, w := false, x := false },
     bytes := (Harness.elfBytes.drop 0).take 12288, nonAnonLen := 12288 }
 
-/-- Segment 1: code (`.text`), file offset 0x2000, 35 pages (141592 file bytes + 1768 zero tail). -/
+/-- Segment 1: code and `.rxdata` (`.text` + `.rxdata`), file offset 0x2000, 35 pages (143360 file bytes). -/
 noncomputable def rxSeg : Snapshot.Region :=
   { start := 0x212000#64, perm := { r := true, w := false, x := true },
-    bytes := (Harness.elfBytes.drop 0x2000).take 141592 ++ List.replicate 1768 0#8,
+    bytes := (Harness.elfBytes.drop 0x2000).take 143360,
     nonAnonLen := 143360 }
 
 /-- Segment 2: `.bss` (heap arena and input buffer), zero-filled. -/
@@ -100,7 +100,7 @@ theorem fastParseC_elf (check : ElfImage → Bool) : fastParseC check Harness.el
   rfl_kernel
 
 set_option maxRecDepth 100000 in
-theorem elfBytes_length : Harness.elfBytes.length = 149784 := by
+theorem elfBytes_length : Harness.elfBytes.length = 153952 := by
   rw [← fastLen_eq_length]; decide +kernel
 
 theorem roSeg_len : roSeg.bytes.length = 12288 := by
@@ -109,8 +109,7 @@ theorem roSeg_len : roSeg.bytes.length = 12288 := by
 
 theorem rxSeg_len : rxSeg.bytes.length = 143360 := by
   unfold rxSeg; dsimp only
-  rw [List.length_append, List.length_take, List.length_drop, List.length_replicate, elfBytes_length]
-  decide
+  rw [List.length_take, List.length_drop, elfBytes_length]; decide
 
 theorem bssSeg_len : bssSeg.bytes.length = 17829888 := by
   show (List.replicate 17829888 (0#8)).length = 17829888

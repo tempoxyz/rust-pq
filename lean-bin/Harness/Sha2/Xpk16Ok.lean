@@ -1,0 +1,127 @@
+import Harness.Sha2.Xpk16Init
+import Harness.Sha2.Xpk16Reconstruct
+import Harness.Perm
+import Harness.Sha2.Xpk16Start
+import Harness.Sha2.Xpk16EnterOk
+import Harness.Sha2.Xpk16Epi
+import Harness.Sha2.Xpk16Derive
+open Arm64 ProofLib Harness.MemOps
+namespace Harness.Sha2.Xpk16
+open Harness.Sha2.Kg16 Harness.Adrs Harness.Sha2.Sched Harness.Sha2.SF256 Harness.Alloc
+arm64_proof_prelude
+
+open Harness.Shake.Xmss16 (Saved)
+
+/-- XMSS public-key recovery: the first 560 bytes supply 35 WOTS+
+elements. The next hp blocks form the authentication path. -/
+def xpk16Spec : Spec (BitVec 64 × BitVec 64 × BitVec 64 × BitVec 64 × List (BitVec 8) ×
+    List (BitVec 8) × List (BitVec 8) × BitVec 32 × BitVec 64 × BitVec 32 × Nat × Nat) where
+  pre := fun (out, sigp, msgp, seed, sig, msg, pk, layer, tree, kp, hp, off0) s0 =>
+    ⌜s0.readReg64 (.gpr 0#5) = out ∧
+       s0.readReg64 (.gpr 1#5) = BitVec.ofNat 64 hp ∧
+       (s0.readReg64 (.gpr 2#5)).truncate 32 = kp ∧
+       s0.readReg64 (.gpr 3#5) = sigp ∧
+       s0.readReg64 (.gpr 4#5) = BitVec.ofNat 64 sig.length ∧
+       s0.readReg64 (.gpr 5#5) = msgp ∧
+       s0.readReg64 (.gpr 6#5) = seed ∧
+       s0.readReg64 (.gpr 7#5) = tree ∧
+       pk.length = 16 ∧
+       msg.length = 16 ∧
+       560+16*hp ≤ sig.length ∧
+       sig.length < 2^32 ∧
+       0 < hp ∧
+       hp < 2^20 ∧
+       off0 + 1200 ≤ 0x1000000⌝ ∗
+       (sigp ↦ₛ sig) ∗
+       (msgp ↦ₛ msg) ∗
+       ((seed + 64#64) ↦ₛ enc32 (seedSt pk)) ∗
+       KTab ∗
+       Tables ∗
+       ThashVals16.Tab2 ∗
+       Fifteens ∗
+       (s0.sp ↦₃₂ layer) ∗
+       HeapAt off0 ∗
+       stackFrameAt s0.sp 9936 ∗
+       memRegion out 16 ∗
+       TreeTyp ∗ PairLen
+  post := fun (out, sigp, msgp, seed, sig, msg, pk, layer, tree, kp, hp, off0) s0 _ =>
+    (out ↦ₛ (root pk layer tree kp sig msg hp)) ∗
+       (sigp ↦ₛ sig) ∗
+       (msgp ↦ₛ msg) ∗
+       ((seed + 64#64) ↦ₛ enc32 (seedSt pk)) ∗
+       KTab ∗
+       Tables ∗
+       ThashVals16.Tab2 ∗
+       TreeTyp ∗ PairLen ∗
+       Fifteens ∗
+       (s0.sp ↦₃₂ layer) ∗
+       (∃∗ off : Nat, ⌜off0 ≤ off ∧ off ≤ 0x1000000 ∧ off ≤ off0 + 1200⌝ ∗
+         memRegion (0x244638#64 + BitVec.ofNat 64 off0) (off - off0) ∗ HeapAt off) ∗
+       stackFrameAt s0.sp 9936
+
+theorem allocation (off0 off : Nat) (a : off0 ≤ off) (b : off ≤ 0x1000000) (d : off ≤ off0 + 1200) :
+    memRegion (0x244638#64 + BitVec.ofNat 64 off0) (off - off0) ∗ HeapAt off ⊢ (∃∗ off : Nat, ⌜off0 ≤ off ∧ off ≤ 0x1000000 ∧ off ≤ off0 + 1200⌝ ∗
+         memRegion (0x244638#64 + BitVec.ofNat 64 off0) (off - off0) ∗ HeapAt off) := by
+  refine Entails.trans ?_ (Entails.sepExists_intro
+    (P := fun o : Nat => ⌜off0 ≤ o ∧ o ≤ 0x1000000 ∧ o ≤ off0 + 1200⌝ ∗
+       memRegion (0x244638#64 + BitVec.ofNat 64 off0) (o - off0) ∗ HeapAt o) off)
+  exact Entails.pure_right ⟨a,b,d⟩ (Entails.refl _)
+
+set_option maxRecDepth 30000 in
+set_option maxHeartbeats 5000000 in
+theorem xpk16_ok (hmc : MemcpyOk) (hms : MemsetOk) :
+    subroutine_ok Harness.Text.textProg 0x218d00#64 xpk16Spec := by
+  apply subroutine_ok_of_sepWP_init
+  rintro ⟨out, sigp, msgp, seed, sig, msg, pk, layer, tree, kp, hp, off0⟩ R s0 hpc hrun hpre hal
+  simp only [xpk16Spec] at hpre
+  rw [sepConj_assoc,satisfies_pure_sepConj] at hpre
+  obtain ⟨⟨x0, x1, x2, x3, x4, x5, x6, x7,_hpk,hm,hs,hL,hp0,hp20,hoff⟩,mem⟩ := hpre
+  refine ⟨_,mem,?_⟩
+  refine through_wots hmc hms s0 out seed msgp sigp hp off0 layer tree kp pk sig msg (by omega) hm hL hoff (memRegion out 16 ∗
+       TreeTyp ∗ PairLen) _ _ hpc hrun hal x0 x1 x2 x3 x4 x5 x6 x7 ?_
+  intro t off tp tr ta ts tv t21 t22 t27 h1 h2 h3
+  refine Harness.Sha2.Sched.pre_eq ?_ (derive hmc hms t out seed sigp layer tree kp pk sig msg hp hs hL hp0 hp20
+    ((msgp ↦ₛ msg) ∗
+       Fifteens ∗
+       memRegion (0x244638#64 + BitVec.ofNat 64 off0) (off - off0) ∗
+       HeapAt off ∗
+       (s0.sp ↦₃₂ layer) ∗
+       Saved s0.sp (s0.readReg64 (.gpr 19#5)) (s0.readReg64 (.gpr 20#5)) (s0.readReg64 (.gpr 21#5)) (s0.readReg64 (.gpr 22#5)) (s0.readReg64 (.gpr 23#5)) (s0.readReg64 (.gpr 24#5)) (s0.readReg64 (.gpr 25#5)) (s0.readReg64 (.gpr 26#5)) (s0.readReg64 (.gpr 27#5)) (s0.readReg64 (.gpr 28#5)) (s0.readReg64 (.gpr 29#5)) (s0.readReg64 (.gpr 30#5))) _ _ tp tr ta t21 t22 t27 ?_)
+  · rw [ts];frame_perm
+  intro u upc ur ua us uv
+  rw [ts] at us ⊢
+  refine Harness.Sha2.Sched.pre_eq ?_ (finish s0 u
+    (memRegion (s0.sp - 4624#64) 4528 ∗
+       (out ↦ₛ (root pk layer tree kp sig msg hp)) ∗
+       (sigp ↦ₛ sig) ∗
+       ((seed + 64#64) ↦ₛ enc32 (seedSt pk)) ∗
+       KTab ∗
+       Tables ∗
+       ThashVals16.Tab2 ∗
+       TreeTyp ∗ PairLen ∗
+       stackFrameAt (s0.sp - 4624#64) skbFrame ∗
+       (msgp ↦ₛ msg) ∗
+       Fifteens ∗
+       memRegion (0x244638#64 + BitVec.ofNat 64 off0) (off - off0) ∗
+       HeapAt off ∗
+       (s0.sp ↦₃₂ layer)) _ upc ur ua us (uv.trans tv) ?_)
+  · frame_perm
+  intro v _ _ vs cs
+  refine ⟨fun h => Satisfies.mono (sepConj_mono_left ?_) h, vs, cs⟩
+  simp only [xpk16Spec]
+  refine Entails.trans (sepConj_mono_left (Harness.Shake.Xmss16.saved_frame ..)) ?_
+  refine Entails.trans (Entails.of_eq ?_) (Entails.trans (sepConj_mono_left (Q := (out ↦ₛ (root pk layer tree kp sig msg hp)) ∗
+       (sigp ↦ₛ sig) ∗
+       (msgp ↦ₛ msg) ∗
+       ((seed + 64#64) ↦ₛ enc32 (seedSt pk)) ∗
+       KTab ∗
+       Tables ∗
+       ThashVals16.Tab2 ∗
+       TreeTyp ∗ PairLen ∗
+       Fifteens ∗
+       (s0.sp ↦₃₂ layer) ∗
+       stackFrameAt s0.sp 9936) (allocation off0 off h1 h2 h3)) ?_)
+  · rw [stack_layout];frame_perm
+  · exact Entails.of_eq (by frame_perm)
+
+end Harness.Sha2.Xpk16

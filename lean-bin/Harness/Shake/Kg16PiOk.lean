@@ -2,7 +2,7 @@
 Position-independent pilot: `slh_keygen_internal::<16>` for any program holding `kg16Words` at any
 `base`, with `xmss_node::<16>` at `base + xmssOff` and `memcpy` at `base + memcpyOff` (the `bl`
 immediates) and the globals at `q` / `q + 16`, `q` being what the `adrp`/`add` pair at `base + 0x10`
-computes. `kg16_ok'` re-derives `Kg16.kg16_ok` from it at `base = 0x224f80`.
+computes. `kg16_ok'` re-derives `Kg16.kg16_ok` from it at `base = 0x2320f0`.
 -/
 import Harness.Shake.Kg16PiFrame
 import Harness.Shake.Kg16Ok
@@ -82,7 +82,7 @@ theorem kg_main {prog : Program} {base : BitVec 64} (hcode : prog.hasCode base k
   rw [sepConj_assoc, satisfies_pure_sepConj] at hpre
   obtain ⟨⟨hx0, hx1, hx2, hx3, hx4, hss, hsp, hps, hhp⟩, hm⟩ := hpre
   obtain ⟨b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15, rfl⟩ :=
-    Fpk16.len16 pkSeed hps
+    Kg16.len16 pkSeed hps
   refine ⟨_, hm, ?_⟩
   have hN : frameN hp < 2 ^ 32 := by simp only [frameN]; omega
   rw [stackFrameAt_split s0.sp 80 _ (by omega), stackFrameAt_eq_memRegion s0.sp 80, m80a, seedG_eq q,
@@ -96,7 +96,7 @@ theorem kg_main {prog : Program} {base : BitVec 64} (hcode : prog.hasCode base k
   intro s1 hpc1 hrun1 hal1 hsp1 hlr1 y0 y1 y2 y3 y4 y5 y6 y19 y20 y21 y22 y23 hk1
   rw [pointsTo64_eq_pointsToBytes (s0.sp - 80#64), gather_hw, pointsTo64_eq_pointsToBytes (s0.sp - 72#64),
     gather_hw, show s0.sp - 72#64 = s0.sp - 80#64 + 8#64 from by bv_omega,
-    ← sepConj_assoc ((s0.sp - 80#64) ↦ₛ [b0, b1, b2, b3, b4, b5, b6, b7]), ← Fpk16.split16, ← seedG_eq q]
+    ← sepConj_assoc ((s0.sp - 80#64) ↦ₛ [b0, b1, b2, b3, b4, b5, b6, b7]), ← Kg16.split16, ← seedG_eq q]
   refine sepWP_of_pre_eq ?_ (call_xmss16G hp (hx hp) s1 (s0.sp - 64#64) skp (s0.sp - 80#64) skSeed
     [b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15] (d - 1#32) 0#64 0#32 rfl hss hhp
     (Saved6 s0.sp (s0.readReg64 (.gpr 19#5)) (s0.readReg64 (.gpr 20#5)) (s0.readReg64 (.gpr 21#5)) (s0.readReg64 (.gpr 22#5)) (s0.readReg64 (.gpr 23#5)) (s0.readReg64 (.gpr 30#5)) ∗ ((q + 16#64) ↦ₛ [b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15]) ∗ (q ↦ₛ skPrf) ∗ memRegion sko 16 ∗ memRegion (sko + 16#64) 16 ∗ memRegion (sko + 32#64) 16 ∗ memRegion (sko + 48#64) 16 ∗ memRegion pko 16 ∗ memRegion (pko + 16#64) 16)
@@ -212,11 +212,11 @@ theorem kg_main {prog : Program} {base : BitVec 64} (hcode : prog.hasCode base k
   exact Entails.of_eq (by ac_rfl)
 
 
-/-- At `q = 0x123001a` the generic spec is `Kg16.kg16Spec`. -/
-theorem kg16SpecG_eq : kg16SpecG 0x123001a#64 = kg16Spec := rfl
+/-- At `q = 0x1244652` the generic spec is `Kg16.kg16Spec`. -/
+theorem kg16SpecG_eq : kg16SpecG 0x1244652#64 = kg16Spec := rfl
 
-/-- `Kg16.kg16_ok`, as the instance of `kg_main` at `0x224f80`. -/
+/-- `Kg16.kg16_ok`, as the instance of `kg_main` at `0x2320f0`. -/
 theorem kg16_ok' : Kg16Ok := fun hms hmc =>
-  kg16SpecG_eq ▸ kg_main kg16_hasCode 0x123001a#64 (by decide) hmc (xmss16_ok hms hmc)
+  kg16SpecG_eq ▸ kg_main kg16_hasCode 0x1244652#64 (by decide) hmc (xmss16_ok hms hmc)
 
 end Harness.Shake.Kg16Pi

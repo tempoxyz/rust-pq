@@ -20,10 +20,10 @@ def adrpTarget (pc off : BitVec 64) : BitVec 64 := (pc &&& ~~~0xfff#64) + off
 `base + xmssOff`, `bl memcpy` `base + memcpyOff`; `adrp x23` at `base + 0x10` adds `pageOff` to its
 page and the `add` after it `globLo`. A relink that changes them changes `kg16Words` and these four
 constants (both generated), not the proofs. -/
-abbrev xmssOff : BitVec 64 := 0xfc#64
-abbrev memcpyOff : BitVec 64 := 0xa670#64
-abbrev pageOff : BitVec 64 := 0x100c000#64
-abbrev globLo : BitVec 64 := 0x1a#64
+abbrev xmssOff : BitVec 64 := 0xffffffffffffa0e8#64
+abbrev memcpyOff : BitVec 64 := 0x2280#64
+abbrev pageOff : BitVec 64 := 0x1012000#64
+abbrev globLo : BitVec 64 := 0x652#64
 
 /-- `PK.seed` at `q + 16`, as the prologue reads it: eight halfwords. -/
 def SeedG (q : BitVec 64) (h0 h1 h2 h3 h4 h5 h6 h7 : BitVec 16) : SepProp :=
@@ -102,7 +102,7 @@ theorem kpro (q : BitVec 64) (hq : adrpTarget (base + 0x10#64) pageOff + globLo 
   simp only [SeedG]
   simp only [adrpTarget, BitVec.reduceNot] at hq
   wp_sym_steps 34
-  refine sepWP_of_pre_eq ?_ (hnext _ (by simp [wp_norm]) (by simp [wp_norm, hrun])
+  refine sepWP_of_pre_eq ?_ (hnext _ (by simp [wp_norm, xmssOff]; bv_omega) (by simp [wp_norm, hrun])
     (by unfold State.spAligned at *; simp only [wp_norm]; exact spAligned_sub _ _ hal)
     (by simp [wp_norm]) (by simp [wp_norm]) (by simp [wp_norm]) (by simp [wp_norm])
     (by simp [wp_norm]) (by simp [wp_norm]) (by simp [wp_norm]) (by simp [wp_norm])

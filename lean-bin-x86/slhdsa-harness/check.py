@@ -42,6 +42,10 @@ HEADLINE = [
     'HarnessX86.Process.W.code16',
     'HarnessX86.Process.W.code24',
     'HarnessX86.Process.W.code32',
+    'HarnessX86.Process.X.Code.correct',
+    'HarnessX86.Process.X.code16',
+    'HarnessX86.Process.X.code24',
+    'HarnessX86.Process.X.code32',
 ]
 ALLOWED_AXIOMS = {'propext', 'Quot.sound', 'Classical.choice'}
 FORBIDDEN = re.compile(r'\b(sorry|admit|native_decide|bv_decide|implemented_by|extern)\b'

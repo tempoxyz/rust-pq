@@ -77,3 +77,14 @@ import HarnessX86.WStatic
 import HarnessX86.WStream
 import HarnessX86.WTurn
 import HarnessX86.Wots
+import HarnessX86.XBase
+import HarnessX86.XChildren
+import HarnessX86.XConfig
+import HarnessX86.XEnter
+import HarnessX86.XFrame
+import HarnessX86.XJoin
+import HarnessX86.XKids
+import HarnessX86.XLeaf
+import HarnessX86.XMerge
+import HarnessX86.XRec
+import HarnessX86.Xmss

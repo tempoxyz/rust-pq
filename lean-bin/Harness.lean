@@ -106,6 +106,8 @@ import Harness.Sha2.Chain24Ok
 import Harness.Sha2.Chain32Ok
 import Harness.Sha2.SkBlocks24Ok
 import Harness.Sha2.SkBlocks32Ok
+import Harness.Sha2.ThashVals24Ok
+import Harness.Sha2.ThashVals32Ok
 import Harness.Main.Keygen
 import Harness.Main.Keygen128s
 import Harness.Main.Keygen192f

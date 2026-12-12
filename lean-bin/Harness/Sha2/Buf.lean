@@ -76,6 +76,41 @@ theorem adjacent (a b c : Nat) (h : a + b + c ≤ 0x1000000) :
 
 open Harness.Sha2.Sched Harness.Sha2.SF256
 
+theorem call256_with (ro : Bool) (h : subroutine_ok Harness.Text.textProg 0x21a194#64 (sha256FromWith ro)) (s : State)
+    (out stp : BitVec 64) (st : List (BitVec 32)) (pre : Nat) (mp : BitVec 64)
+    (msg : List (BitVec 8)) (off : Nat)
+    (hst : st.length = 8) (hlen : msg.length + pre < 2 ^ 61) (hoff : off + 2048 ≤ 0x1000000)
+    (F : SepProp) (ret target : BitVec 64) (post : State → SepProp → Prop)
+    (hpc : s.pc = 0x21a194#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
+    (hlr : s.readReg64 .lr = ret) (hx0 : s.readReg64 (.gpr 0#5) = out)
+    (hx1 : s.readReg64 (.gpr 1#5) = stp) (hx2 : s.readReg64 (.gpr 2#5) = BitVec.ofNat 64 pre)
+    (hx3 : s.readReg64 (.gpr 3#5) = mp)
+    (hx4 : s.readReg64 (.gpr 4#5) = BitVec.ofNat 64 msg.length)
+    (hnext : ∀ sf : State, sf.pc = ret → sf.status = .Running → sf.spAligned = true →
+      sf.sp = s.sp → CalleeSavedPreserved s sf →
+      SepWP Harness.Text.textProg target sf
+        ((out ↦ₛ sha256From st pre msg) ∗ (stateMem ro stp st) ∗ (mp ↦ₛ msg) ∗
+          KTab ∗ HeapPost off ∗ stackFrameAt s.sp 720 ∗ F) post) :
+    SepWP Harness.Text.textProg target s
+      (memRegion out 32 ∗ (stateMem ro stp st) ∗ (mp ↦ₛ msg) ∗ KTab ∗
+        HeapAt off ∗ stackFrameAt s.sp 720 ∗ F) post := by
+  refine SepWP.call_subroutine_frame h (x := (out, stp, st, pre, mp, msg, off)) (F := F) hpc hrun
+    hal hlr ?_ ?_ ?_ ?_
+  · intro R hm
+    simp only [sha256FromWith]
+    rw [sepConj_assoc, satisfies_pure_sepConj]
+    exact ⟨⟨hx0, hx1, hx2, hx3, hx4, hst, hlen, hoff⟩, by simpa only [sepConj_assoc] using hm⟩
+  · intro R' sf _ h
+    simp only [sha256FromWith, satisfies_pure_sepConj] at h
+    exact h.1
+  · intro R' code sf _ h
+    simp only [sha256FromWith, satisfies_pure_sepConj] at h
+    exact h.1
+  · intro sf hpc' hrun' hsp' hcs
+    have hal' : sf.spAligned = true := by unfold State.spAligned at *; rw [hsp']; exact hal
+    refine Sched.pre_eq ?_ (hnext sf hpc' hrun' hal' hsp' hcs)
+    simp only [sha256FromWith, sepConj_assoc]
+
 theorem call256 (h : subroutine_ok Harness.Text.textProg 0x21a194#64 sha256FromSpec) (s : State)
     (out stp : BitVec 64) (st : List (BitVec 32)) (pre : Nat) (mp : BitVec 64)
     (msg : List (BitVec 8)) (off : Nat)
@@ -93,23 +128,9 @@ theorem call256 (h : subroutine_ok Harness.Text.textProg 0x21a194#64 sha256FromS
           KTab ∗ HeapPost off ∗ stackFrameAt s.sp 720 ∗ F) post) :
     SepWP Harness.Text.textProg target s
       (memRegion out 32 ∗ (stp ↦ₛ enc32 st) ∗ (mp ↦ₛ msg) ∗ KTab ∗
-        HeapAt off ∗ stackFrameAt s.sp 720 ∗ F) post := by
-  refine SepWP.call_subroutine_frame h (x := (out, stp, st, pre, mp, msg, off)) (F := F) hpc hrun
-    hal hlr ?_ ?_ ?_ ?_
-  · intro R hm
-    simp only [sha256FromSpec]
-    rw [sepConj_assoc, satisfies_pure_sepConj]
-    exact ⟨⟨hx0, hx1, hx2, hx3, hx4, hst, hlen, hoff⟩, by simpa only [sepConj_assoc] using hm⟩
-  · intro R' sf _ h
-    simp only [sha256FromSpec, satisfies_pure_sepConj] at h
-    exact h.1
-  · intro R' code sf _ h
-    simp only [sha256FromSpec, satisfies_pure_sepConj] at h
-    exact h.1
-  · intro sf hpc' hrun' hsp' hcs
-    have hal' : sf.spAligned = true := by unfold State.spAligned at *; rw [hsp']; exact hal
-    refine Sched.pre_eq ?_ (hnext sf hpc' hrun' hal' hsp' hcs)
-    simp only [sha256FromSpec, sepConj_assoc]
+        HeapAt off ∗ stackFrameAt s.sp 720 ∗ F) post :=
+  call256_with false h s out stp st pre mp msg off hst hlen hoff F ret target post hpc hrun hal
+    hlr hx0 hx1 hx2 hx3 hx4 hnext
 
 theorem from256 (hms : MemsetOk) (hmc : MemcpyOk) :
     subroutine_ok Harness.Text.textProg 0x21a194#64 sha256FromSpec :=
@@ -118,5 +139,13 @@ theorem from256 (hms : MemsetOk) (hmc : MemcpyOk) :
 theorem from512 (hms : MemsetOk) (hmc : MemcpyOk) :
     subroutine_ok Harness.Text.textProg 0x221860#64 SF.sha512FromSpec :=
   SF.sf_ok (C512.c512_ok hms hmc) hmc (goU8_ok hmc) (dr1_ok hmc)
+
+theorem iv256 (hms : MemsetOk) (hmc : MemcpyOk) :
+    subroutine_ok Harness.Text.textProg 0x21a194#64 (sha256FromWith true) :=
+  sha256_from_with true (Sched.sched_ok hms hmc) (goU8_ok hmc) (dr1_ok hmc) hmc
+
+theorem iv512 (hms : MemsetOk) (hmc : MemcpyOk) :
+    subroutine_ok Harness.Text.textProg 0x221860#64 (SF.sha512FromWith true) :=
+  SF.sf_with true (C512.c512_ok hms hmc) hmc (goU8_ok hmc) (dr1_ok hmc)
 
 end Harness.Sha2.Buf

@@ -10,6 +10,41 @@ open Harness.Sha2.SF Harness.Sha2.C512
 
 arm64_proof_prelude
 
+theorem call_sf_with (ro : Bool) (h : subroutine_ok Harness.Text.textProg 0x221860#64 (sha512FromWith ro)) (s : State)
+    (out stp : BitVec 64) (st : List (BitVec 64)) (pre : Nat) (mp : BitVec 64)
+    (msg : List (BitVec 8)) (off : Nat)
+    (hst : st.length = 8) (hlen : msg.length + pre < 2 ^ 60) (hoff : off + 2048 ≤ 0x1000000)
+    (F : SepProp) (ret target : BitVec 64) (post : State → SepProp → Prop)
+    (hpc : s.pc = 0x221860#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
+    (hlr : s.readReg64 .lr = ret) (hx0 : s.readReg64 (.gpr 0#5) = out)
+    (hx1 : s.readReg64 (.gpr 1#5) = stp) (hx2 : s.readReg64 (.gpr 2#5) = BitVec.ofNat 64 pre)
+    (hx3 : s.readReg64 (.gpr 3#5) = mp)
+    (hx4 : s.readReg64 (.gpr 4#5) = BitVec.ofNat 64 msg.length)
+    (hnext : ∀ sf : State, sf.pc = ret → sf.status = .Running → sf.spAligned = true →
+      sf.sp = s.sp → CalleeSavedPreserved s sf →
+      SepWP Harness.Text.textProg target sf
+        ((out ↦ₛ sha512From st pre msg) ∗ (stateMem ro stp st) ∗ (mp ↦ₛ msg) ∗
+          (0x200808#64 ↦₆₄ᵣ* Spec.SHA512.K) ∗ HeapPost off ∗ stackFrameAt s.sp 1648 ∗ F) post) :
+    SepWP Harness.Text.textProg target s
+      (memRegion out 64 ∗ (stateMem ro stp st) ∗ (mp ↦ₛ msg) ∗ (0x200808#64 ↦₆₄ᵣ* Spec.SHA512.K) ∗
+        HeapAt off ∗ stackFrameAt s.sp 1648 ∗ F) post := by
+  refine SepWP.call_subroutine_frame h (x := (out, stp, st, pre, mp, msg, off)) (F := F) hpc hrun
+    hal hlr ?_ ?_ ?_ ?_
+  · intro R hm
+    simp only [sha512FromWith]
+    rw [sepConj_assoc, satisfies_pure_sepConj]
+    exact ⟨⟨hx0, hx1, hx2, hx3, hx4, hst, hlen, hoff⟩, by simpa only [sepConj_assoc] using hm⟩
+  · intro R' sf _ h
+    simp only [sha512FromWith, satisfies_pure_sepConj] at h
+    exact h.1
+  · intro R' code sf _ h
+    simp only [sha512FromWith, satisfies_pure_sepConj] at h
+    exact h.1
+  · intro sf hpc' hrun' hsp' hcs
+    have hal' : sf.spAligned = true := by unfold State.spAligned at *; rw [hsp']; exact hal
+    refine SF.pre_eq ?_ (hnext sf hpc' hrun' hal' hsp' hcs)
+    simp only [sha512FromWith, sepConj_assoc]
+
 theorem call_sf (h : subroutine_ok Harness.Text.textProg 0x221860#64 sha512FromSpec) (s : State)
     (out stp : BitVec 64) (st : List (BitVec 64)) (pre : Nat) (mp : BitVec 64)
     (msg : List (BitVec 8)) (off : Nat)
@@ -27,23 +62,9 @@ theorem call_sf (h : subroutine_ok Harness.Text.textProg 0x221860#64 sha512FromS
           (0x200808#64 ↦₆₄ᵣ* Spec.SHA512.K) ∗ HeapPost off ∗ stackFrameAt s.sp 1648 ∗ F) post) :
     SepWP Harness.Text.textProg target s
       (memRegion out 64 ∗ (stp ↦ₛ enc64 st) ∗ (mp ↦ₛ msg) ∗ (0x200808#64 ↦₆₄ᵣ* Spec.SHA512.K) ∗
-        HeapAt off ∗ stackFrameAt s.sp 1648 ∗ F) post := by
-  refine SepWP.call_subroutine_frame h (x := (out, stp, st, pre, mp, msg, off)) (F := F) hpc hrun
-    hal hlr ?_ ?_ ?_ ?_
-  · intro R hm
-    simp only [sha512FromSpec]
-    rw [sepConj_assoc, satisfies_pure_sepConj]
-    exact ⟨⟨hx0, hx1, hx2, hx3, hx4, hst, hlen, hoff⟩, by simpa only [sepConj_assoc] using hm⟩
-  · intro R' sf _ h
-    simp only [sha512FromSpec, satisfies_pure_sepConj] at h
-    exact h.1
-  · intro R' code sf _ h
-    simp only [sha512FromSpec, satisfies_pure_sepConj] at h
-    exact h.1
-  · intro sf hpc' hrun' hsp' hcs
-    have hal' : sf.spAligned = true := by unfold State.spAligned at *; rw [hsp']; exact hal
-    refine SF.pre_eq ?_ (hnext sf hpc' hrun' hal' hsp' hcs)
-    simp only [sha512FromSpec, sepConj_assoc]
+        HeapAt off ∗ stackFrameAt s.sp 1648 ∗ F) post :=
+  call_sf_with false h s out stp st pre mp msg off hst hlen hoff F ret target post hpc hrun hal
+    hlr hx0 hx1 hx2 hx3 hx4 hnext
 
 theorem mr4 (p : BitVec 64) :
     memRegion p 4 = ∃∗ b3, ∃∗ b2, ∃∗ b1, ∃∗ b0,

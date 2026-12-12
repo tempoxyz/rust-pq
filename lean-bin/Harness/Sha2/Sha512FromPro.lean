@@ -2,6 +2,7 @@
 sha512_from's prologue: the frame opened, the registers saved, the state copied to sp+0x40.
 -/
 import Harness.Sha2.Sha512FromL1
+import Harness.Sha2.CopyIV
 open Arm64 ProofLib Harness.MemOps
 
 namespace Harness.Sha2.SF
@@ -22,9 +23,24 @@ theorem call_memcpy_n (hmc : MemcpyOk) (s : State) (dst src : BitVec 64) (bs : L
   subst hn
   exact call_memcpy hmc s dst src bs hn64 F ret target post hpc hrun hal hlr hx0 hx1 hx2 hnext
 
+theorem copyState (ro : Bool) (hmc : MemcpyOk) (s : State) (dst src : BitVec 64) (st : List (BitVec 64))
+    (hst : st.length = 8) (F : SepProp) (ret target : BitVec 64)
+    (post : State → SepProp → Prop)
+    (hpc : s.pc = 0x234370#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
+    (hlr : s.readReg64 .lr = ret) (hx0 : s.readReg64 .x0 = dst) (hx1 : s.readReg64 .x1 = src)
+    (hx2 : s.readReg64 .x2 = 64#64)
+    (hnext : ∀ sf : State, sf.pc = ret → sf.status = .Running → sf.spAligned = true →
+      sf.sp = s.sp → CalleeSavedPreserved s sf → sf.readReg64 .x0 = dst →
+      SepWP Harness.Text.textProg target sf ((dst ↦ₛ enc64 st) ∗ stateMem ro src st ∗ F) post) :
+    SepWP Harness.Text.textProg target s (memRegion dst 64 ∗ stateMem ro src st ∗ F) post := by
+  cases ro
+  · exact call_memcpy_n hmc s dst src (enc64 st) 64 (enc64_len8 st hst) (by decide)
+      F ret target post hpc hrun hal hlr hx0 hx1 hx2 hnext
+  · exact copyIV s dst src st hst F ret target post hpc hrun hal hlr hx0 hx1 hx2 hnext
+
 set_option maxHeartbeats 8000000 in
 /-- Entry to the return from memcpy. -/
-theorem pro (hmc : MemcpyOk) (s : State) (stp : BitVec 64) (st : List (BitVec 64)) (hst : st.length = 8)
+theorem pro (ro : Bool) (hmc : MemcpyOk) (s : State) (stp : BitVec 64) (st : List (BitVec 64)) (hst : st.length = 8)
     (c0 c1 c2 c3 c4 c5 c6 c7 c8 c9 : BitVec 64) (F : SepProp)
     (target : BitVec 64) (post : State → SepProp → Prop)
     (hpc : s.pc = 0x221860#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
@@ -37,7 +53,7 @@ theorem pro (hmc : MemcpyOk) (s : State) (stp : BitVec 64) (st : List (BitVec 64
       s1.readReg64 (.gpr 22#5) = s.readReg64 (.gpr 3#5) →
       KeepRegs [23#5, 24#5, 25#5, 26#5, 27#5, 28#5] s s1 →
       SepWP Harness.Text.textProg target s1
-        (((s.sp - 272#64 + 64#64) ↦ₛ enc64 st) ∗ (stp ↦ₛ enc64 st) ∗
+        (((s.sp - 272#64 + 64#64) ↦ₛ enc64 st) ∗ (stateMem ro stp st) ∗
          ((s.sp - 272#64 + 192#64) ↦₆₄ s.readReg64 (.gpr 29#5)) ∗
          ((s.sp - 272#64 + 200#64) ↦₆₄ s.readReg64 (.gpr 30#5)) ∗
          ((s.sp - 272#64 + 208#64) ↦₆₄ s.readReg64 (.gpr 26#5)) ∗
@@ -49,7 +65,7 @@ theorem pro (hmc : MemcpyOk) (s : State) (stp : BitVec 64) (st : List (BitVec 64
          ((s.sp - 272#64 + 256#64) ↦₆₄ s.readReg64 (.gpr 20#5)) ∗
          ((s.sp - 272#64 + 264#64) ↦₆₄ s.readReg64 (.gpr 19#5)) ∗ F) post) :
     SepWP Harness.Text.textProg target s
-      (memRegion (s.sp - 272#64 + 64#64) 64 ∗ (stp ↦ₛ enc64 st) ∗
+      (memRegion (s.sp - 272#64 + 64#64) 64 ∗ (stateMem ro stp st) ∗
        ((s.sp - 272#64 + 192#64) ↦₆₄ c0) ∗ ((s.sp - 272#64 + 200#64) ↦₆₄ c1) ∗
        ((s.sp - 272#64 + 208#64) ↦₆₄ c2) ∗ ((s.sp - 272#64 + 216#64) ↦₆₄ c3) ∗
        ((s.sp - 272#64 + 224#64) ↦₆₄ c4) ∗ ((s.sp - 272#64 + 232#64) ↦₆₄ c5) ∗
@@ -57,8 +73,8 @@ theorem pro (hmc : MemcpyOk) (s : State) (stp : BitVec 64) (st : List (BitVec 64
        ((s.sp - 272#64 + 256#64) ↦₆₄ c8) ∗ ((s.sp - 272#64 + 264#64) ↦₆₄ c9) ∗ F) post := by
   have hcode := sf_hasCode
   wp_sym_steps 13
-  refine call_memcpy_n hmc _ (s.sp - 272#64 + 64#64) stp (enc64 st) 64 (enc64_len8 st hst)
-    (by decide) _ 0x221894#64 target post ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
+  refine copyState ro hmc _ (s.sp - 272#64 + 64#64) stp st hst
+    _ 0x221894#64 target post ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
   · simp [wp_norm]
   · simp [wp_norm, hrun]
   · unfold State.spAligned at *; simp only [wp_norm]; exact spAligned_sub _ _ hal

@@ -21,6 +21,18 @@ theorem enc32_cells8 (p : BitVec 64) (a0 a1 a2 a3 a4 a5 a6 a7 : BitVec 32) :
   rw [show p + BitVec.ofNat 64 (4 * 0) = p by simp] at h
   rw [← h]
 
+def stateMem (ro : Bool) (p : BitVec 64) (st : List (BitVec 32)) : SepProp :=
+  if ro then pointsToArray 4 (· ↦₃₂ᵣ ·) p st else p ↦ₛ enc32 st
+
+theorem state_cells (ro : Bool) (p : BitVec 64) (a0 a1 a2 a3 a4 a5 a6 a7 : BitVec 32) :
+    (stateMem ro p [a0, a1, a2, a3, a4, a5, a6, a7]) =
+    ((stateWord ro p a0) ∗ (stateWord ro (p + 4#64) a1) ∗ (stateWord ro (p + 8#64) a2) ∗ (stateWord ro (p + 12#64) a3) ∗
+     (stateWord ro (p + 16#64) a4) ∗ (stateWord ro (p + 20#64) a5) ∗ (stateWord ro (p + 24#64) a6) ∗ (stateWord ro (p + 28#64) a7)) := by
+  cases ro <;>
+    simp only [stateWord, stateMem, Bool.false_eq_true, ite_true, ite_false,
+      pointsToArray_cons, pointsToArray_nil, sepConj_emp, enc32_cells8,
+      BitVec.add_assoc, BitVec.reduceAdd]
+
 theorem cut0 (S : BitVec 64) (m n n2 : Nat) (hn : n - m = n2) (hmn : m ≤ n) (hle : n ≤ 2 ^ 64) :
     memRegion S n = memRegion S m ∗ memRegion (S + BitVec.ofNat 64 m) n2 := by
   subst hn; exact memRegion_split_le S m n hmn hle
@@ -142,54 +154,54 @@ theorem core (hs : subroutine_ok Harness.Text.textProg 0x219a68#64 schedSpec)
 
 /-- The contract of sha256_from(out, state, pre, msg, len): the digest of msg hashed on from the
 eight state words, with pre bytes counted as already compressed into the length, written to out. -/
-def sha256FromSpec :
+def sha256FromWith (ro : Bool) :
     Spec (BitVec 64 × BitVec 64 × List (BitVec 32) × Nat × BitVec 64 × List (BitVec 8) × Nat) where
   pre := fun (out, stp, st, pre, mp, msg, off) s0 =>
     ⌜s0.readReg64 (.gpr 0#5) = out ∧ s0.readReg64 (.gpr 1#5) = stp ∧
       s0.readReg64 (.gpr 2#5) = BitVec.ofNat 64 pre ∧ s0.readReg64 (.gpr 3#5) = mp ∧
       s0.readReg64 (.gpr 4#5) = BitVec.ofNat 64 msg.length ∧ st.length = 8 ∧
       msg.length + pre < 2 ^ 61 ∧ off + 2048 ≤ 0x1000000⌝ ∗
-    memRegion out 32 ∗ (stp ↦ₛ enc32 st) ∗ (mp ↦ₛ msg) ∗ KTab ∗ HeapAt off ∗
+    memRegion out 32 ∗ (stateMem ro stp st) ∗ (mp ↦ₛ msg) ∗ KTab ∗ HeapAt off ∗
     stackFrameAt s0.sp 720
   post := fun (out, stp, st, pre, mp, msg, off) s0 _ =>
-    (out ↦ₛ sha256From st pre msg) ∗ (stp ↦ₛ enc32 st) ∗ (mp ↦ₛ msg) ∗ KTab ∗ HeapPost off ∗
+    (out ↦ₛ sha256From st pre msg) ∗ (stateMem ro stp st) ∗ (mp ↦ₛ msg) ∗ KTab ∗ HeapPost off ∗
     stackFrameAt s0.sp 720
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 64000000 in
-theorem sha256_from_ok (hs : subroutine_ok Harness.Text.textProg 0x219a68#64 schedSpec)
+theorem sha256_from_with (ro : Bool) (hs : subroutine_ok Harness.Text.textProg 0x219a68#64 schedSpec)
     (hg : subroutine_ok Harness.Text.textProg 0x2142b4#64 growOneU8Spec)
     (hdr : subroutine_ok Harness.Text.textProg 0x21687c#64 doReserve1Spec) (hmc : MemcpyOk) :
-    subroutine_ok Harness.Text.textProg 0x21a194#64 sha256FromSpec := by
+    subroutine_ok Harness.Text.textProg 0x21a194#64 (sha256FromWith ro) := by
   apply subroutine_ok_of_sepWP_init
   rintro ⟨out, stp, st, pre, mp, msg, off⟩ R s0 hpc hrun hpre hal
-  simp only [sha256FromSpec] at hpre
+  simp only [sha256FromWith] at hpre
   rw [sepConj_assoc, satisfies_pure_sepConj] at hpre
   obtain ⟨⟨hx0, hx1, hx2, hx3, hx4, hst, hlen, hoff⟩, hm⟩ := hpre
   obtain ⟨a0, a1, a2, a3, a4, a5, a6, a7, rfl⟩ := list8 st hst
   generalize hH : HeapAt off = H at hm
-  rw [frame720, enc32_cells8, memRegion_four (s0.sp - 416#64 + 36#64), memRegion_eight (s0.sp - 416#64 + 16#64), memRegion_eight (s0.sp - 416#64 + 24#64), memRegion_eight (s0.sp - 416#64 + 40#64), memRegion_eight (s0.sp - 416#64 + 48#64), memRegion_eight (s0.sp - 416#64 + 56#64), memRegion_eight (s0.sp - 416#64 + 320#64), memRegion_eight (s0.sp - 416#64 + 328#64), memRegion_eight (s0.sp - 416#64 + 336#64), memRegion_eight (s0.sp - 416#64 + 344#64), memRegion_eight (s0.sp - 416#64 + 352#64), memRegion_eight (s0.sp - 416#64 + 360#64), memRegion_eight (s0.sp - 416#64 + 368#64), memRegion_eight (s0.sp - 416#64 + 376#64), memRegion_eight (s0.sp - 416#64 + 384#64), memRegion_eight (s0.sp - 416#64 + 392#64), memRegion_eight (s0.sp - 416#64 + 400#64), memRegion_eight (s0.sp - 416#64 + 408#64)] at hm
+  rw [frame720, state_cells, memRegion_four (s0.sp - 416#64 + 36#64), memRegion_eight (s0.sp - 416#64 + 16#64), memRegion_eight (s0.sp - 416#64 + 24#64), memRegion_eight (s0.sp - 416#64 + 40#64), memRegion_eight (s0.sp - 416#64 + 48#64), memRegion_eight (s0.sp - 416#64 + 56#64), memRegion_eight (s0.sp - 416#64 + 320#64), memRegion_eight (s0.sp - 416#64 + 328#64), memRegion_eight (s0.sp - 416#64 + 336#64), memRegion_eight (s0.sp - 416#64 + 344#64), memRegion_eight (s0.sp - 416#64 + 352#64), memRegion_eight (s0.sp - 416#64 + 360#64), memRegion_eight (s0.sp - 416#64 + 368#64), memRegion_eight (s0.sp - 416#64 + 376#64), memRegion_eight (s0.sp - 416#64 + 384#64), memRegion_eight (s0.sp - 416#64 + 392#64), memRegion_eight (s0.sp - 416#64 + 400#64), memRegion_eight (s0.sp - 416#64 + 408#64)] at hm
   simp only [sepExists_sepConj_left, sepExists_sepConj_right, satisfies_sepExists] at hm
   obtain ⟨d11, d10, d9, d8, d7, d6, d5, d4, d3, d2, d1, d0, c56, c48, c40, c36, c24, c16, hm⟩ := hm
   have hm2 : s0.mem ⊨ (((s0.sp - 416#64 + 24#64) ↦₆₄ c24) ∗ ((s0.sp - 416#64 + 40#64) ↦₆₄ c40) ∗ ((s0.sp - 416#64 + 48#64) ↦₆₄ c48) ∗ ((s0.sp - 416#64 + 56#64) ↦₆₄ c56) ∗
        ((s0.sp - 416#64 + 320#64) ↦₆₄ d0) ∗ ((s0.sp - 416#64 + 328#64) ↦₆₄ d1) ∗ ((s0.sp - 416#64 + 336#64) ↦₆₄ d2) ∗ ((s0.sp - 416#64 + 344#64) ↦₆₄ d3) ∗ ((s0.sp - 416#64 + 352#64) ↦₆₄ d4) ∗ ((s0.sp - 416#64 + 360#64) ↦₆₄ d5) ∗ ((s0.sp - 416#64 + 368#64) ↦₆₄ d6) ∗ ((s0.sp - 416#64 + 376#64) ↦₆₄ d7) ∗ ((s0.sp - 416#64 + 384#64) ↦₆₄ d8) ∗ ((s0.sp - 416#64 + 392#64) ↦₆₄ d9) ∗ ((s0.sp - 416#64 + 400#64) ↦₆₄ d10) ∗ ((s0.sp - 416#64 + 408#64) ↦₆₄ d11) ∗
-       (stp ↦₃₂ a0) ∗ ((stp + 4#64) ↦₃₂ a1) ∗ ((stp + 8#64) ↦₃₂ a2) ∗ ((stp + 12#64) ↦₃₂ a3) ∗
-       ((stp + 16#64) ↦₃₂ a4) ∗ ((stp + 20#64) ↦₃₂ a5) ∗ ((stp + 24#64) ↦₃₂ a6) ∗
-       ((stp + 28#64) ↦₃₂ a7) ∗ (memRegion (s0.sp - 416#64) 16 ∗ ((s0.sp - 416#64 + 16#64) ↦₆₄ c16) ∗ memRegion (s0.sp - 416#64 + 32#64) 4 ∗ ((s0.sp - 416#64 + 36#64) ↦₃₂ c36) ∗
+       (stateWord ro stp a0) ∗ (stateWord ro (stp + 4#64) a1) ∗ (stateWord ro (stp + 8#64) a2) ∗ (stateWord ro (stp + 12#64) a3) ∗
+       (stateWord ro (stp + 16#64) a4) ∗ (stateWord ro (stp + 20#64) a5) ∗ (stateWord ro (stp + 24#64) a6) ∗
+       (stateWord ro (stp + 28#64) a7) ∗ (memRegion (s0.sp - 416#64) 16 ∗ ((s0.sp - 416#64 + 16#64) ↦₆₄ c16) ∗ memRegion (s0.sp - 416#64 + 32#64) 4 ∗ ((s0.sp - 416#64 + 36#64) ↦₃₂ c36) ∗
        memRegion (s0.sp - 416#64 + 64#64) 256 ∗ stackFrameAt (s0.sp - 416#64) 304 ∗ memRegion out 32 ∗ (mp ↦ₛ msg) ∗ KTab ∗ H)) ∗ R :=
     Satisfies.mono (Entails.of_eq (by ac_rfl)) hm
   subst hH
   refine ⟨_, hm2, ?_⟩
   clear hm hm2
-  refine pro s0 stp a0 a1 a2 a3 a4 a5 a6 a7 msg.length (by omega) c24 c40 c48 c56
+  refine pro ro s0 stp a0 a1 a2 a3 a4 a5 a6 a7 msg.length (by omega) c24 c40 c48 c56
     d0 d1 d2 d3 d4 d5 d6 d7 d8 d9 d10 d11 _ _ _ hpc hrun hal hx1 hx4 ?_
   intro s1 h1pc h1run h1al h1sp h1x2 h1big h1x20 h1x21 h1S h1v
   rw [hx0, hx2, hx3]
   refine pre_eq (by ac_rfl) (core hs hg hdr hmc s1 (s0.sp - 416#64) mp msg [a0, a1, a2, a3, a4, a5, a6, a7]
     pre off c16 c36 (memRegion (s0.sp - 416#64) 16 ∗ memRegion (s0.sp - 416#64 + 32#64) 4 ∗ memRegion out 32 ∗ ((s0.sp - 416#64 + 24#64) ↦₆₄ out) ∗
-       ((s0.sp - 416#64 + 320#64) ↦₆₄ s0.readReg64 (.gpr 29#5)) ∗ ((s0.sp - 416#64 + 328#64) ↦₆₄ s0.readReg64 (.gpr 30#5)) ∗ ((s0.sp - 416#64 + 336#64) ↦₆₄ s0.readReg64 (.gpr 28#5)) ∗ ((s0.sp - 416#64 + 344#64) ↦₆₄ s0.readReg64 (.gpr 27#5)) ∗ ((s0.sp - 416#64 + 352#64) ↦₆₄ s0.readReg64 (.gpr 26#5)) ∗ ((s0.sp - 416#64 + 360#64) ↦₆₄ s0.readReg64 (.gpr 25#5)) ∗ ((s0.sp - 416#64 + 368#64) ↦₆₄ s0.readReg64 (.gpr 24#5)) ∗ ((s0.sp - 416#64 + 376#64) ↦₆₄ s0.readReg64 (.gpr 23#5)) ∗ ((s0.sp - 416#64 + 384#64) ↦₆₄ s0.readReg64 (.gpr 22#5)) ∗ ((s0.sp - 416#64 + 392#64) ↦₆₄ s0.readReg64 (.gpr 21#5)) ∗ ((s0.sp - 416#64 + 400#64) ↦₆₄ s0.readReg64 (.gpr 20#5)) ∗ ((s0.sp - 416#64 + 408#64) ↦₆₄ s0.readReg64 (.gpr 19#5)) ∗ (stp ↦₃₂ a0) ∗ ((stp + 4#64) ↦₃₂ a1) ∗ ((stp + 8#64) ↦₃₂ a2) ∗ ((stp + 12#64) ↦₃₂ a3) ∗
-       ((stp + 16#64) ↦₃₂ a4) ∗ ((stp + 20#64) ↦₃₂ a5) ∗ ((stp + 24#64) ↦₃₂ a6) ∗
-       ((stp + 28#64) ↦₃₂ a7)) _ _ rfl h1pc h1run h1al h1sp h1x2 h1big h1x20 h1x21 h1S hlen hoff ?_)
+       ((s0.sp - 416#64 + 320#64) ↦₆₄ s0.readReg64 (.gpr 29#5)) ∗ ((s0.sp - 416#64 + 328#64) ↦₆₄ s0.readReg64 (.gpr 30#5)) ∗ ((s0.sp - 416#64 + 336#64) ↦₆₄ s0.readReg64 (.gpr 28#5)) ∗ ((s0.sp - 416#64 + 344#64) ↦₆₄ s0.readReg64 (.gpr 27#5)) ∗ ((s0.sp - 416#64 + 352#64) ↦₆₄ s0.readReg64 (.gpr 26#5)) ∗ ((s0.sp - 416#64 + 360#64) ↦₆₄ s0.readReg64 (.gpr 25#5)) ∗ ((s0.sp - 416#64 + 368#64) ↦₆₄ s0.readReg64 (.gpr 24#5)) ∗ ((s0.sp - 416#64 + 376#64) ↦₆₄ s0.readReg64 (.gpr 23#5)) ∗ ((s0.sp - 416#64 + 384#64) ↦₆₄ s0.readReg64 (.gpr 22#5)) ∗ ((s0.sp - 416#64 + 392#64) ↦₆₄ s0.readReg64 (.gpr 21#5)) ∗ ((s0.sp - 416#64 + 400#64) ↦₆₄ s0.readReg64 (.gpr 20#5)) ∗ ((s0.sp - 416#64 + 408#64) ↦₆₄ s0.readReg64 (.gpr 19#5)) ∗ (stateWord ro stp a0) ∗ (stateWord ro (stp + 4#64) a1) ∗ (stateWord ro (stp + 8#64) a2) ∗ (stateWord ro (stp + 12#64) a3) ∗
+       (stateWord ro (stp + 16#64) a4) ∗ (stateWord ro (stp + 20#64) a5) ∗ (stateWord ro (stp + 24#64) a6) ∗
+       (stateWord ro (stp + 28#64) a7)) _ _ rfl h1pc h1run h1al h1sp h1x2 h1big h1x20 h1x21 h1S hlen hoff ?_)
   intro s2 c16' c48' c56' c36' h2pc h2run h2al h2sp h2S h2v
   obtain ⟨T, hT⟩ : ∃ T, T = foldB (foldB [a0, a1, a2, a3, a4, a5, a6, a7] msg (msg.length / 64))
       (padTail pre msg) ((padTail pre msg).length / 64) := ⟨_, rfl⟩
@@ -199,20 +211,28 @@ theorem sha256_from_ok (hs : subroutine_ok Harness.Text.textProg 0x219a68#64 sch
   refine pre_eq (by ac_rfl) (fin s2 (s0.sp - 416#64) out t0 t1 t2 t3 t4 t5 t6 t7 (s0.readReg64 (.gpr 29#5)) (s0.readReg64 (.gpr 30#5)) (s0.readReg64 (.gpr 28#5)) (s0.readReg64 (.gpr 27#5)) (s0.readReg64 (.gpr 26#5)) (s0.readReg64 (.gpr 25#5)) (s0.readReg64 (.gpr 24#5)) (s0.readReg64 (.gpr 23#5)) (s0.readReg64 (.gpr 22#5)) (s0.readReg64 (.gpr 21#5)) (s0.readReg64 (.gpr 20#5)) (s0.readReg64 (.gpr 19#5))
     (memRegion (s0.sp - 416#64 + 64#64) 256 ∗ (mp ↦ₛ msg) ∗ ((s0.sp - 416#64 + 48#64) ↦₆₄ c48') ∗ ((s0.sp - 416#64 + 56#64) ↦₆₄ c56') ∗
        ((s0.sp - 416#64 + 16#64) ↦₆₄ c16') ∗ ((s0.sp - 416#64 + 36#64) ↦₃₂ c36') ∗ ((s0.sp - 416#64 + 40#64) ↦₆₄ BitVec.ofNat 64 pre) ∗ KTab ∗
-       stackFrameAt (s0.sp - 416#64) 304 ∗ HeapPost off ∗ memRegion (s0.sp - 416#64) 16 ∗ memRegion (s0.sp - 416#64 + 32#64) 4 ∗ (stp ↦₃₂ a0) ∗ ((stp + 4#64) ↦₃₂ a1) ∗ ((stp + 8#64) ↦₃₂ a2) ∗ ((stp + 12#64) ↦₃₂ a3) ∗
-       ((stp + 16#64) ↦₃₂ a4) ∗ ((stp + 20#64) ↦₃₂ a5) ∗ ((stp + 24#64) ↦₃₂ a6) ∗
-       ((stp + 28#64) ↦₃₂ a7)) _ _ h2pc h2run h2al h2sp h2S ?_)
+       stackFrameAt (s0.sp - 416#64) 304 ∗ HeapPost off ∗ memRegion (s0.sp - 416#64) 16 ∗ memRegion (s0.sp - 416#64 + 32#64) 4 ∗ (stateWord ro stp a0) ∗ (stateWord ro (stp + 4#64) a1) ∗ (stateWord ro (stp + 8#64) a2) ∗ (stateWord ro (stp + 12#64) a3) ∗
+       (stateWord ro (stp + 16#64) a4) ∗ (stateWord ro (stp + 20#64) a5) ∗ (stateWord ro (stp + 24#64) a6) ∗
+       (stateWord ro (stp + 28#64) a7)) _ _ h2pc h2run h2al h2sp h2S ?_)
   intro s3 h3pc h3run h3al h3sp r19 r20 r21 r22 r23 r24 r25 r26 r27 r28 r29 h3v
   refine SepWP.done h3pc h3run ⟨fun hmf => Satisfies.mono (sepConj_mono_left ?_) hmf, ?_, ?_⟩
-  · simp only [sha256FromSpec]
-    rw [← sha256From_split, ← hT, enc32_cells8]
+  · simp only [sha256FromWith]
+    rw [← sha256From_split, ← hT, state_cells]
     exact Entails.trans (Entails.of_eq (by ac_rfl)) (Entails.trans
       (close720 s0.sp c16' out (BitVec.ofNat 64 pre) c48' c56' c36' (s0.readReg64 (.gpr 29#5)) (s0.readReg64 (.gpr 30#5)) (s0.readReg64 (.gpr 28#5)) (s0.readReg64 (.gpr 27#5)) (s0.readReg64 (.gpr 26#5)) (s0.readReg64 (.gpr 25#5)) (s0.readReg64 (.gpr 24#5)) (s0.readReg64 (.gpr 23#5)) (s0.readReg64 (.gpr 22#5)) (s0.readReg64 (.gpr 21#5)) (s0.readReg64 (.gpr 20#5)) (s0.readReg64 (.gpr 19#5))
-        ((out ↦ₛ digest [t0, t1, t2, t3, t4, t5, t6, t7]) ∗ (stp ↦₃₂ a0) ∗ ((stp + 4#64) ↦₃₂ a1) ∗ ((stp + 8#64) ↦₃₂ a2) ∗ ((stp + 12#64) ↦₃₂ a3) ∗
-       ((stp + 16#64) ↦₃₂ a4) ∗ ((stp + 20#64) ↦₃₂ a5) ∗ ((stp + 24#64) ↦₃₂ a6) ∗
-       ((stp + 28#64) ↦₃₂ a7) ∗ (mp ↦ₛ msg) ∗ KTab ∗ HeapPost off))
+        ((out ↦ₛ digest [t0, t1, t2, t3, t4, t5, t6, t7]) ∗ (stateWord ro stp a0) ∗ (stateWord ro (stp + 4#64) a1) ∗ (stateWord ro (stp + 8#64) a2) ∗ (stateWord ro (stp + 12#64) a3) ∗
+       (stateWord ro (stp + 16#64) a4) ∗ (stateWord ro (stp + 20#64) a5) ∗ (stateWord ro (stp + 24#64) a6) ∗
+       (stateWord ro (stp + 28#64) a7) ∗ (mp ↦ₛ msg) ∗ KTab ∗ HeapPost off))
       (Entails.of_eq (by ac_rfl)))
   · rw [h3sp]; exact BitVec.sub_add_cancel _ _
   · exact ⟨r19, r20, r21, r22, r23, r24, r25, r26, r27, r28, r29, h3v.trans (h2v.trans h1v)⟩
+
+def sha256FromSpec := sha256FromWith false
+
+theorem sha256_from_ok (hs : subroutine_ok Harness.Text.textProg 0x219a68#64 schedSpec)
+    (hg : subroutine_ok Harness.Text.textProg 0x2142b4#64 growOneU8Spec)
+    (hdr : subroutine_ok Harness.Text.textProg 0x21687c#64 doReserve1Spec) (hmc : MemcpyOk) :
+    subroutine_ok Harness.Text.textProg 0x21a194#64 sha256FromSpec :=
+  sha256_from_with false hs hg hdr hmc
 
 end Harness.Sha2.SF256

@@ -1,8 +1,8 @@
 # AArch64 machine-code verification
 
 **The [whole-process proofs](#slh-dsa-and-keccak-coverage) cover key generation
-for all 12 SLH-DSA parameter sets, and signing and verification for all six SHAKE
-sets.** They start at the ELF entry point and end at the specified stdout and
+and verification for all 12 SLH-DSA parameter sets, and signing for all six
+SHAKE sets.** They start at the ELF entry point and end at the specified stdout and
 exit status. These results use the AArch64 model, not a side-by-side execution test.
 
 **One SHA-256 block, two independent proofs, one executable.** Given a valid
@@ -180,6 +180,18 @@ scratch is not asserted to be zero. The linked
 [256](Harness/Sha2/Thash32Ok.lean) tweakable hash contracts also cover
 `Spec.T` on the concatenated FORS roots. These are subroutines, not new
 entry-to-exit cases.
+
+**SHA-2 FORS subtree generation (Algorithm 15)** is proved for
+[128](Harness/Sha2/Fors16Ok.lean), [192](Harness/Sha2/Fors24Ok.lean) and
+[256](Harness/Sha2/Fors32Ok.lean). At heights zero through seven, the
+actual tail branch enters a batched implementation. It derives the secret
+values, computes the leaves, then reduces pairs in place. Higher nodes
+call the same routine recursively on the two children. The proof follows
+both calls and the final pair hash, including the linked SHA-512 code at
+the two larger widths. The contracts require the specified seed context,
+stack and FORS tree address at layer zero, height below 32 and a one-past
+leaf counter below 2^32. The `FBatch` reference lemmas identify the result
+with `Spec.forsNode`. This does not establish a complete signature.
 
 **SHA-2 FORS public-key recovery (Algorithm 17)** is proved for
 [128](Harness/Sha2/Fpk16Ok.lean), [192](Harness/Sha2/Fpk24Ok.lean) and

@@ -94,6 +94,15 @@ import Harness
 #print axioms Harness.Sha2.PrfMsg24.reference
 #print axioms Harness.Sha2.PrfMsg32.prfMsg32_ok
 #print axioms Harness.Sha2.PrfMsg32.reference
+#print axioms Harness.Sha2.FBatch16.fBatch16_ok
+#print axioms Harness.Sha2.FBatch16.reference
+#print axioms Harness.Sha2.Fors16.fors16_ok
+#print axioms Harness.Sha2.FBatch24.fBatch24_ok
+#print axioms Harness.Sha2.FBatch24.reference
+#print axioms Harness.Sha2.Fors24.fors24_ok
+#print axioms Harness.Sha2.FBatch32.fBatch32_ok
+#print axioms Harness.Sha2.FBatch32.reference
+#print axioms Harness.Sha2.Fors32.fors32_ok
 
 -- Whole-ELF ElfCorrect proofs (start -> harness_main -> exit 0, exact stdout)
 #print axioms Harness.Main.keygen_correct_spec

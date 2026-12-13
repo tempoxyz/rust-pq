@@ -144,6 +144,21 @@ the strided array of WOTS+ endpoints and both recursive XMSS calls. Their
 [dispatch and constants](Harness/Main/StepsSha2Wide.lean) come from the same
 ELF. This path does not substitute the outlined compression entry above.
 
+**SHA-2 message hashing** ([128](Harness/Sha2/HMsg16Ok.lean),
+[192](Harness/Sha2/HMsg24Ok.lean), [256](Harness/Sha2/HMsg32Ok.lean)) is proved
+against `Spec.Hmsg` for arbitrary n-byte R, public seed and root and nonempty
+encoded messages shorter than 4 GiB. This includes both sides of the
+first-block length check. The 128-bit routine runs its own SHA-256 schedule,
+rounds and MGF1 loop; 192 and 256 tail-call the linked SHA-512 MGF1. The
+contracts cover output lengths 8 through 64, require 10,000 arena bytes
+free, and bound the bump by 5,000 bytes. They preserve the inputs and
+return the digest in the actual capacity/pointer/length vector. Discarded
+scratch is not asserted to be zero. The linked
+[128](Harness/Sha2/Thash16Ok.lean), [192](Harness/Sha2/Thash24Ok.lean) and
+[256](Harness/Sha2/Thash32Ok.lean) tweakable hash contracts also cover
+`Spec.T` on the concatenated FORS roots. These are subroutines, not new
+entry-to-exit cases.
+
 **SHA-2 XMSS recovery (Algorithm 11)** is also proved as a subroutine for
 [128](Harness/Sha2/Xpk16Ok.lean), [192](Harness/Sha2/Xpk24Ok.lean) and
 [256](Harness/Sha2/Xpk32Ok.lean). For arbitrary signature bytes of sufficient

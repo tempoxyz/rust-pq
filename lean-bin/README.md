@@ -144,6 +144,16 @@ the strided array of WOTS+ endpoints and both recursive XMSS calls. Their
 [dispatch and constants](Harness/Main/StepsSha2Wide.lean) come from the same
 ELF. This path does not substitute the outlined compression entry above.
 
+**SHA-2 message randomization** ([128](Harness/Sha2/PrfMsg16Ok.lean),
+[192](Harness/Sha2/PrfMsg24Ok.lean), [256](Harness/Sha2/PrfMsg32Ok.lean))
+uses the linked `SK.prf` and additional randomness bytes, with the caller's
+nonempty encoded message. Each contract returns exactly `Spec.PRFmsg` for
+the corresponding family and width. The 128-bit path includes the SIMD
+shuffle and all three inlined schedules and round loops; the wider paths
+use HMAC-SHA-512. The caller provides the specified stack and at least
+the message length plus 2,304 free arena bytes. The increase is bounded
+by the message length plus 1,152. These are not whole signing proofs.
+
 Verification covers all twelve parameter sets, including both accepting and
 rejecting signatures. Given a 2n-byte public key, a signature of the selected
 length, at most 255 context bytes and any message for which the request is

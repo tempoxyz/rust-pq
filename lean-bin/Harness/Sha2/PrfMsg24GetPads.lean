@@ -55,7 +55,7 @@ theorem getPads (s : State) (hms : MemsetOk) (key : List (BitVec 8)) (hk : key.l
   · simp [wp_norm,ur]
   · unfold State.spAligned at *; simpa [wp_norm] using ua
   · simp [wp_norm]
-  · simp [wp_norm,us]
+  · simp [wp_norm]
   · simp [wp_norm]
   · simp [wp_norm]
   intro v vp vr va xvs cv _

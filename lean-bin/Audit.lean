@@ -88,6 +88,12 @@ import Harness
 #print axioms Harness.Sha2.HMsg24.reference
 #print axioms Harness.Sha2.HMsg32.hMsg32_ok
 #print axioms Harness.Sha2.HMsg32.reference
+#print axioms Harness.Sha2.PrfMsg16.prfMsg16_ok
+#print axioms Harness.Sha2.PrfMsg16.reference
+#print axioms Harness.Sha2.PrfMsg24.prfMsg24_ok
+#print axioms Harness.Sha2.PrfMsg24.reference
+#print axioms Harness.Sha2.PrfMsg32.prfMsg32_ok
+#print axioms Harness.Sha2.PrfMsg32.reference
 
 -- Whole-ELF ElfCorrect proofs (start -> harness_main -> exit 0, exact stdout)
 #print axioms Harness.Main.keygen_correct_spec

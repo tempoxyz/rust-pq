@@ -29,7 +29,7 @@ theorem zeroTail (s : State) :
        ((s.sp + 607#64) ↦₈ 0#8) := by
   rw [show List.replicate 63 0#8 = List.replicate 61 0#8 ++ [0#8,0#8] by rfl]
   simp only [pointsToBytes_append,pointsToBytes_cons,pointsToBytes_nil,sepConj_emp,
-    List.length_replicate,BitVec.add_assoc,BitVec.reduceAdd,sepConj_assoc]
+    List.length_replicate,BitVec.add_assoc,BitVec.reduceAdd]
 
 set_option maxHeartbeats 16000000 in
 theorem finalize (s : State) (hms : MemsetOk) (hmc : MemcpyOk) (key input : List (BitVec 8))
@@ -74,20 +74,20 @@ theorem finalize (s : State) (hms : MemsetOk) (hmc : MemcpyOk) (key input : List
   wp_sym_steps 9
   refine Harness.Sha2.Sched.pre_eq ?_ (PrfWide.block hms hmc false _ (s.sp + 608#64) (s.sp + 416#64) (s.sp + 480#64) (Spec.SHA512.compress Spec.SHA512.H0 (mask 0x5c#8 key)) (lastBlock (SF.sha512From (Spec.SHA512.compress Spec.SHA512.H0 (mask 0x36#8 key)) 128 input)) (SF.compress_length _ _) (last_len _ (inner_len _ _))
     F 0x224044#64 target post ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_)
-  · rw [finalBlock _ _ (inner_len _ _)];simp only [State.sp_setPC,State.sp_writeReg64,State.sp_setMem,State.sp_setPState,reduceCtorEq,ite_false, us, C512.stateMem, ↓reduceIte, BitVec.add_assoc, BitVec.reduceAdd];frame_perm
+  · rw [finalBlock _ _ (inner_len _ _)];simp only [State.sp_setPC,State.sp_writeReg64,State.sp_setMem,reduceCtorEq,us, C512.stateMem, ↓reduceIte];frame_perm
   · simp [wp_norm]
   · simp [wp_norm,ur]
   · unfold State.spAligned at *; simpa [wp_norm] using ua
   · simp [wp_norm]
-  · simp [wp_norm,us]
-  · simp [wp_norm,us]
-  · simp [wp_norm,us]
+  · simp [wp_norm]
+  · simp [wp_norm]
+  · simp [wp_norm]
   · simp [wp_norm]
   · simp [wp_norm]
   intro t tp tr ta xts ct
   have ts : t.sp = s.sp := by simp only [wp_norm,xts, us]
   refine Harness.Sha2.Sched.pre_eq ?_ (next t tp tr ta ts ?_)
-  · simp only [State.sp_setPC,State.sp_writeReg64,State.sp_setMem,State.sp_setPState,reduceCtorEq,ite_false, us, C512.stateMem, ↓reduceIte];frame_perm
+  · simp only [State.sp_setPC,State.sp_writeReg64,State.sp_setMem,reduceCtorEq,us, C512.stateMem, ↓reduceIte];frame_perm
   · refine ⟨fun r h => ?_, trivial, ?_⟩
     · simp only [List.mem_cons,List.not_mem_nil,or_false] at h
       rcases h with rfl | rfl | rfl | rfl | rfl | rfl

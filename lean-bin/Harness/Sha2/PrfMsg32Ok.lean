@@ -152,7 +152,6 @@ theorem prfMsg32_ok (hms : MemsetOk) (hmc : MemcpyOk) :
     simp only [show s0.sp - 64#64 + 56#64 = s0.sp - 8#64 by bv_omega,
     show s0.sp - 64#64 + 40#64 = s0.sp - 24#64 by bv_omega,
     show s0.sp - 64#64 + 24#64 = s0.sp - 40#64 by bv_omega,
-    show s0.sp - 736#64 + 56#64 = s0.sp - 680#64 by bv_omega,
     show s0.sp - 736#64 + 96#64 = s0.sp - 640#64 by bv_omega,
     show s0.sp - 64#64 + 32#64 = s0.sp - 32#64 by bv_omega,
     show s0.sp - 64#64 + 16#64 = s0.sp - 48#64 by bv_omega,

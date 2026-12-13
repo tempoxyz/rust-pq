@@ -126,6 +126,9 @@ import Harness.Sha2.Fpk32Ok
 import Harness.Sha2.HMsg16Ok
 import Harness.Sha2.HMsg24Ok
 import Harness.Sha2.HMsg32Ok
+import Harness.Sha2.PrfMsg16Ok
+import Harness.Sha2.PrfMsg24Ok
+import Harness.Sha2.PrfMsg32Ok
 import Harness.Main.Keygen
 import Harness.Main.Keygen128s
 import Harness.Main.Keygen192f

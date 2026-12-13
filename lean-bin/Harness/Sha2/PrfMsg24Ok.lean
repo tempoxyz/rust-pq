@@ -149,7 +149,7 @@ theorem prfMsg24_ok (hms : MemsetOk) (hmc : MemcpyOk) :
   refine Mgf.ent1 (by sep_focus) (pointsTo64_entails_memRegion ((s0.sp - 64#64) + 48#64) (s0.readReg64 (.gpr 20#5))) ?_
   refine Mgf.ent1 (by sep_focus) (pointsTo64_entails_memRegion ((s0.sp - 64#64) + 56#64) (s0.readReg64 (.gpr 19#5))) ?_
   exact Entails.of_eq (by
-    simp only [show s0.sp - 704#64 + 56#64 = s0.sp - 648#64 by bv_omega,
+    simp only [
     show s0.sp - 704#64 + 40#64 = s0.sp - 664#64 by bv_omega,
     show s0.sp - 64#64 + 56#64 = s0.sp - 8#64 by bv_omega,
     show s0.sp - 64#64 + 40#64 = s0.sp - 24#64 by bv_omega,

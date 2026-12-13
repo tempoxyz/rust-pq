@@ -72,13 +72,13 @@ theorem hashes (s : State) (hms : MemsetOk) (hmc : MemcpyOk) (key input : List (
        ((s.sp + 96#64) ↦ₛ (mask 0x36#8 key)) ∗
        ((s.sp + 224#64) ↦ₛ (mask 0x5c#8 key)) ∗
        C512.stateMem true 0x2002b0#64 Spec.SHA512.H0 ∗ F) 0x223ff8#64 target post ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_)
-  · simp only [State.sp_setPC,State.sp_writeReg64,State.sp_setMem,State.sp_setPState,reduceCtorEq,ite_false, C512.stateMem, ↓reduceIte, us];frame_perm
+  · simp only [State.sp_setPC,State.sp_writeReg64,reduceCtorEq,C512.stateMem, ↓reduceIte, us];frame_perm
   · simp [wp_norm]
   · simp [wp_norm,ur]
   · unfold State.spAligned at *; simpa [wp_norm] using ua
   · simp [wp_norm]
-  · simp [wp_norm,us]
-  · simp [wp_norm,us]
+  · simp [wp_norm]
+  · simp [wp_norm]
   · simp [wp_norm]
   · simp [wp_norm]
   · rw [hl,BitVec.ofNat_add];simp [wp_norm]
@@ -93,21 +93,21 @@ theorem hashes (s : State) (hms : MemsetOk) (hmc : MemcpyOk) (key input : List (
        (p ↦ₛ input) ∗
        ((s.sp + 96#64) ↦ₛ (mask 0x36#8 key)) ∗
        SF.HeapPost off ∗ F) 0x224010#64 target post ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_)
-  · simp only [State.sp_setPC,State.sp_writeReg64,State.sp_setMem,State.sp_setPState,reduceCtorEq,ite_false, us, vs, C512.stateMem, ↓reduceIte];frame_perm
+  · simp only [State.sp_setPC,State.sp_writeReg64,reduceCtorEq,us, vs, C512.stateMem, ↓reduceIte];frame_perm
   · simp [wp_norm]
   · simp [wp_norm,vr]
   · unfold State.spAligned at *; simpa [wp_norm] using va
   · simp [wp_norm]
-  · simp [wp_norm,vs]
   · simp [wp_norm]
-  · simp [wp_norm,vs]
+  · simp [wp_norm]
+  · simp [wp_norm]
   · simp [wp_norm]
   · simp [wp_norm]
   intro t tp tr ta xts ct
   have ts : t.sp = s.sp := by simp only [wp_norm,xts, vs]
   refine Harness.Sha2.Sched.pre_eq ?_ (next t tp tr ta ts ?_ ?_ ?_)
-  · simp only [State.sp_setPC,State.sp_writeReg64,State.sp_setMem,State.sp_setPState,reduceCtorEq,ite_false, vs];frame_perm
-  · simp only [wp_norm,ct.2.1, cv.2.1,us]
+  · simp only [State.sp_setPC,State.sp_writeReg64,reduceCtorEq,ite_false, vs];frame_perm
+  · simp only [wp_norm,ct.2.1, cv.2.1]
   · simp only [wp_norm,ct.2.2.2.2.1, cv.2.2.2.2.1, cu.2.2.2.2.1,x23]
   · refine ⟨fun r h => ?_, trivial, ?_⟩
     · simp only [List.mem_cons,List.not_mem_nil,or_false] at h

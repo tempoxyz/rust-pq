@@ -128,13 +128,13 @@ in the production inventory. On x86 Linux, `--qemu` uses
 The freestanding harness reads an operation, parameter-set selector and
 payload from stdin. [Harness/Main](Harness/Main) contains whole-ELF
 `ElfCorrect` theorems (from entry to specified stdout and exit 0, under
-each theorem's loader, input and resource conditions). **24 of the 36
+each theorem's loader, input and resource conditions). **30 of the 36
 operation/parameter-set pairs** have this guarantee:
 
 | FIPS 205 family | Keygen | Sign | Verify |
 | --- | --- | --- | --- |
 | SHAKE | All six | All six | All six |
-| SHA-2 | All six | — | — |
+| SHA-2 | All six | — | All six |
 
 Key generation accepts three arbitrary n-byte seeds. It writes the exact
 secret key followed by the public key from `Spec.slhKeygenInternal`. The
@@ -143,6 +143,18 @@ proofs use the actual dual SHA-256/SHA-512 seed context, the chain loops,
 the strided array of WOTS+ endpoints and both recursive XMSS calls. Their
 [dispatch and constants](Harness/Main/StepsSha2Wide.lean) come from the same
 ELF. This path does not substitute the outlined compression entry above.
+
+Verification covers all twelve parameter sets, including both accepting and
+rejecting signatures. Given a 2n-byte public key, a signature of the selected
+length, at most 255 context bytes and any message for which the request is
+shorter than 1 MiB, stdout is exactly one byte: 1 if `Spec.slhVerify` accepts,
+0 otherwise. No key-generation, signing or validity premise is needed.
+The SHA-2 paths check the [parameter dispatch](Harness/Main/VerifyStepsSha2.lean)
+and [read-only data](Harness/Main/VerifySha2Init.lean), encode the context, hash
+the message, recover the FORS key and every XMSS layer, and compare the
+resulting root. The [128](Harness/Sha2/Vfy16Ok.lean),
+[192](Harness/Sha2/Vfy24Ok.lean) and [256](Harness/Sha2/Vfy32Ok.lean) contracts
+return the register-save area that the final output call reuses.
 
 **SHA-2 message hashing** ([128](Harness/Sha2/HMsg16Ok.lean),
 [192](Harness/Sha2/HMsg24Ok.lean), [256](Harness/Sha2/HMsg32Ok.lean)) is proved
@@ -214,7 +226,7 @@ It is not a source of SHA-256 instructions.
 | [Permute](Harness/Permute), [Sponge](Harness/Sponge) | Keccak-f[1600], the link to the Keccak spec, and `finish_ok` using `permute_ok` at both calls. |
 | [MemOps](Harness/MemOps.lean), [MemOpsProof](Harness/MemOpsProof.lean), [Alloc](Harness/Alloc) | Call-site contracts for the linked musl memory operations and the bump allocator. |
 | [Shake](Harness/Shake) | `Adrs`, `Start`, `Thash`, `ThashPair`, `HMsg`, `WDig` and `Wots` feed the XMSS and FORS tree proofs. `Kg` is keygen, `Sign16/24/32` signing, and `Fpk`, `Xpk`, `Ht`, `Vfy` reconstruct and compare the signature root. Sizes 16, 24 and 32 refer to the hash output in bytes. |
-| [Sha2](Harness/Sha2) | The SHA-2 paths in SLH-DSA include SHA-256, SHA-512, MGF1 and all six SHA-2 keygens. [Portable](Harness/Sha2/Portable) is the separate callable SHA-256 interface inside this same image. |
+| [Sha2](Harness/Sha2) | The SHA-2 paths in SLH-DSA include SHA-256, SHA-512, MGF1, key generation and verification for all six SHA-2 sets. [Portable](Harness/Sha2/Portable) is the separate callable SHA-256 interface inside this same image. |
 | [Main](Harness/Main) | Program entry, mapped segments and process state, I/O and parameter-set-specific whole-program statements. |
 
 For an executable comparison of the SLH-DSA stdin/stdout protocol, build

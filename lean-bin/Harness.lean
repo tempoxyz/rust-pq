@@ -145,3 +145,9 @@ import Harness.Main.Verify192f
 import Harness.Main.Verify192s
 import Harness.Main.Verify256f
 import Harness.Main.Verify256s
+import Harness.Main.VerifySha2_128s
+import Harness.Main.VerifySha2_128f
+import Harness.Main.VerifySha2_192s
+import Harness.Main.VerifySha2_192f
+import Harness.Main.VerifySha2_256s
+import Harness.Main.VerifySha2_256f

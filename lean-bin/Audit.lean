@@ -108,6 +108,15 @@ import Harness
 #print axioms Harness.Main.verify_correct_spec_192s
 #print axioms Harness.Main.verify_correct_spec_256f
 #print axioms Harness.Main.verify_correct_spec_256s
+#print axioms Harness.Sha2.Vfy16.vfy16_ok
+#print axioms Harness.Sha2.Vfy24.vfy24_ok
+#print axioms Harness.Sha2.Vfy32.vfy32_ok
+#print axioms Harness.Main.verify_correct_spec_sha2_128s
+#print axioms Harness.Main.verify_correct_spec_sha2_128f
+#print axioms Harness.Main.verify_correct_spec_sha2_192s
+#print axioms Harness.Main.verify_correct_spec_sha2_192f
+#print axioms Harness.Main.verify_correct_spec_sha2_256s
+#print axioms Harness.Main.verify_correct_spec_sha2_256f
 #print axioms Harness.Main.sign_correct_spec_128s
 #print axioms Harness.Main.sign_correct_spec_128f
 #print axioms Harness.Main.sign_correct_spec_192s

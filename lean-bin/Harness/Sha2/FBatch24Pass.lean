@@ -70,7 +70,7 @@ theorem second (s : State) (d : Info) (hms : MemsetOk) (hmc : MemcpyOk)
     (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop)
     (hpc : s.pc = 0x2228dc#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
     (x19 : s.readReg64 (.gpr 19#5) = 3#64)
-    (x20 : s.readReg64 (.gpr 20#5) = (s.sp + 224#64))
+    (_x20 : s.readReg64 (.gpr 20#5) = (s.sp + 224#64))
     (x24 : s.readReg64 (.gpr 24#5) = d.seed)
     (x28 : s.readReg64 (.gpr 28#5) = BitVec.ofNat 64 m)
     (next : ∀ t : State, t.pc = 0x222904#64 → t.status = .Running → t.spAligned = true → t.sp = s.sp →

@@ -1,0 +1,75 @@
+import Harness.Sha2.FBatch16Code
+import Harness.Sha2.FTree
+import Harness.Sha2.Kg16Ref
+import Harness.Sha2.Chunks
+import Harness.Sha2.Mgf1Sha512Buf
+import Harness.Keep
+import Harness.Perm
+import Harness.Sha2.FBatch16Words
+import Harness.Shake.Fpk16Frame
+import Harness.Shake.Xmss16Node
+import Harness.Shake.Fpk24Body
+import Harness.Sha2.ThashVals16Vec2
+import Harness.Sha2.ThashVals16Neon
+import Harness.Shake.Fpk24Tree
+open Arm64 ProofLib Harness.MemOps
+namespace Harness.Sha2.FBatch16
+open KeccakBin KeccakBin.Round Harness.Sha2.FTree Harness.Sha2.Kg16 Harness.Adrs Harness.Sha2.Sched Harness.Sha2.SF256 Harness.Sha2.ThashVals16
+arm64_proof_prelude
+
+open Harness.Shake.Xmss16 (Saved)
+
+set_option maxHeartbeats 16000000 in
+theorem ready (s : State) (d : Info) (i z : Nat) (f : Fits i z) (hz : z ≤ 7)
+    (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop)
+    (hpc : s.pc = 0x21b088#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
+    (x19 : s.readReg64 (.gpr 19#5) = d.tree)
+    (x20 : s.readReg64 (.gpr 20#5) = BitVec.ofNat 64 z)
+    (x21 : s.readReg64 (.gpr 21#5) = BitVec.setWidth 64 d.kp)
+    (x22 : s.readReg64 (.gpr 22#5) = (s.sp + 8432#64))
+    (x23 : s.readReg64 (.gpr 23#5) = (s.sp + 8944#64))
+    (x24 : s.readReg64 (.gpr 24#5) = BitVec.ofNat 64 i)
+    (next : ∀ t : State, t.pc = 0x21b108#64 → t.status = .Running → t.spAligned = true → t.sp = s.sp →
+      Regs t d (i*2^z) (2^z) 0 → calleeSavedVRegs t = calleeSavedVRegs s →
+      SepWP Harness.Text.textProg target t
+      (((s.sp + 28#64) ↦₃₂ BitVec.ofNat 32 i) ∗
+       ((s.sp + 32#64) ↦₆₄ BitVec.ofNat 64 z) ∗
+       ((s.sp + 136#64) ↦₆₄ rev64 d.tree >>> 8) ∗
+       ((s.sp + 144#64) ↦₆₄ rev64 d.tree >>> 16) ∗
+       ((s.sp + 152#64) ↦₆₄ rev64 d.tree >>> 24) ∗
+       ((s.sp + 160#64) ↦₆₄ rev64 d.tree >>> 32) ∗
+       ((s.sp + 168#64) ↦₆₄ rev64 d.tree >>> 40) ∗
+       ((s.sp + 176#64) ↦₆₄ rev64 d.tree >>> 48) ∗
+       ((s.sp + 184#64) ↦₆₄ rev64 d.tree >>> 56) ∗
+       ((s.sp + 196#64) ↦₃₂ be32 d.kp >>> 8) ∗
+       ((s.sp + 200#64) ↦₃₂ be32 d.kp >>> 16) ∗
+       ((s.sp + 204#64) ↦₃₂ be32 d.kp >>> 24) ∗
+       ((s.sp + 208#64) ↦₆₄ rev64 d.tree) ∗
+       ((s.sp + 216#64) ↦₃₂ be32 d.kp) ∗
+       ((s.sp + 224#64) ↦₆₄ 0xfffffff800000000#64) ∗
+       ((s.sp + 232#64) ↦₆₄ 0xffffffe8fffffff0#64) ∗
+       Tables ∗ F) post) :
+    SepWP Harness.Text.textProg target s
+      (memRegion (s.sp + 28#64) 4 ∗
+       memRegion (s.sp + 32#64) 8 ∗
+       memRegion (s.sp + 136#64) 8 ∗
+       memRegion (s.sp + 144#64) 8 ∗
+       memRegion (s.sp + 152#64) 8 ∗
+       memRegion (s.sp + 160#64) 8 ∗
+       memRegion (s.sp + 168#64) 8 ∗
+       memRegion (s.sp + 176#64) 8 ∗
+       memRegion (s.sp + 184#64) 8 ∗
+       memRegion (s.sp + 196#64) 4 ∗
+       memRegion (s.sp + 200#64) 4 ∗
+       memRegion (s.sp + 204#64) 4 ∗
+       memRegion (s.sp + 208#64) 8 ∗
+       memRegion (s.sp + 216#64) 4 ∗
+       memRegion (s.sp + 224#64) 8 ∗
+       memRegion (s.sp + 232#64) 8 ∗
+       Tables ∗ F) post := by
+  refine loadWords s d i z f hz F target post hpc hrun hal x19 x20 x21 x22 x23 x24 ?_
+  intro t tp tr ta ts y19 y21 y22 y23 y24 y26 y27 y28 y29 ct
+  refine next t tp tr ta ts ?_ ct
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> (try simp only [ts,Nat.mul_zero]) <;> first | assumption | rfl
+
+end Harness.Sha2.FBatch16

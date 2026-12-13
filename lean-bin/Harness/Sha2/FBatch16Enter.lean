@@ -76,7 +76,7 @@ theorem enter (s : State) (d : Info) (out : BitVec 64) (i z : Nat)
   have eq3312 : (s.sp - 11600#64) + 3312#64 = s.sp - 8288#64 := by bv_omega
   have eq7408 : (s.sp - 11600#64) + 7408#64 = s.sp - 4192#64 := by bv_omega
   rw [eq3312, eq7408]
-  simp only [memRegion_eight, memRegion_four, sepExists_sepConj_left, sepExists_sepConj_right]
+  simp only [memRegion_eight, sepExists_sepConj_left, sepExists_sepConj_right]
   refine SepWP.exists_elim fun w7408 => ?_
   refine SepWP.exists_elim fun w3312 => ?_
   refine Harness.Sha2.Sched.pre_eq ?_ (probe s d out i z a11 a10 a9 a8 a7 a6 a5 a4 a3 a2 a0 a1 w3312 w7408

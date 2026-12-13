@@ -56,7 +56,7 @@ theorem gather (s : State) (d : Info) (a m : Nat) (hp : 0 < m) (hm : m ≤ 128) 
     (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop)
     (hpc : s.pc = 0x22292c#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
     (x19 : s.readReg64 (.gpr 19#5) = 3#64)
-    (x21 : s.readReg64 (.gpr 21#5) = (s.sp + 9440#64))
+    (_x21 : s.readReg64 (.gpr 21#5) = (s.sp + 9440#64))
     (x24 : s.readReg64 (.gpr 24#5) = d.seed)
     (x28 : s.readReg64 (.gpr 28#5) = BitVec.ofNat 64 m)
     (next : ∀ t : State, t.pc = 0x222970#64 → t.status = .Running → t.spAligned = true → t.sp = s.sp →

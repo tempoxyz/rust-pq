@@ -1,0 +1,112 @@
+import Harness.Sha2.Sign16Code
+import Harness.Keep
+import Harness.Perm
+import Harness.Sha2.Mgf1Sha512Buf
+import Harness.Sha2.FBatch16Math
+import Harness.Sha2.SchedOk
+import Harness.Sha2.Sha256FromL1
+import Harness.Shake.Sign16FPush
+import Harness.Sha2.ThashVals16Vec2
+open Arm64 ProofLib Harness.MemOps
+namespace Harness.Sha2.Sign16
+open KeccakBin KeccakBin.Round Harness.Alloc Harness.Adrs Harness.Sha2.Sched Harness.Sha2.SF256 Harness.Sha2.FTree Harness.Sha2.Kg16
+open Harness.Shake.Sign16 (VMo VIo vio_full vio_grow vmo_room vio_put vmo_grow vmo_put vmo_empty sub_ofNat' ule15_false)
+arm64_proof_prelude
+
+set_option maxRecDepth 16000 in
+set_option maxHeartbeats 24000000 in
+theorem reserve (hmc : MemcpyOk) (s : State) (ptr : BitVec 64) (off0 cap off : Nat) (data : List (BitVec 8)) (hv : VIo off0 cap data.length off ptr)
+    (hf : off0 + 4*(data.length+16) ≤ 0x1000000) (full : data.length = cap)
+    (F : SepProp) (lr target : BitVec 64) (post : State → SepProp → Prop)
+    (hpc : s.pc = 0x21687c#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
+    (hlr : s.readReg64 .lr = lr)
+    (x0 : s.readReg64 (.gpr 0#5) = (s.sp + 536#64))
+    (x1 : s.readReg64 (.gpr 1#5) = BitVec.ofNat 64 data.length)
+    (x2 : s.readReg64 (.gpr 2#5) = 16#64)
+    (x3 : s.readReg64 (.gpr 3#5) = 1#64)
+    (x4 : s.readReg64 (.gpr 4#5) = 1#64)
+    (next : ∀ (u : State) (cap1 : Nat) (ptr1 : BitVec 64) (off1 : Nat),
+      VIo off0 cap1 data.length off1 ptr1 → data.length+16 ≤ cap1 →
+      u.pc = lr → u.status = .Running → u.spAligned = true → u.sp = s.sp → CalleeSavedPreserved s u →
+      SepWP Harness.Text.textProg target u
+      (VMo (s.sp + 536#64) off0 cap1 ptr1 off1 data ∗
+       stackFrameAt s.sp 112 ∗ F) post) :
+    SepWP Harness.Text.textProg target s
+      (VMo (s.sp + 536#64) off0 cap ptr off data ∗
+       stackFrameAt s.sp 112 ∗ F) post := by
+  obtain ⟨ok,vi,room⟩ := vio_grow off0 cap off ptr (full ▸ hv) (by omega)
+  have big : cap < 2^28 := by omega
+  have offhi : off < 2^32 := by omega
+  rw [full] at x1
+  unfold VMo
+  rw [full,Nat.sub_self,memRegion_zero,emp_sepConj]
+  refine Harness.Sha2.Sched.pre_eq ?_ (call_dr1 (dr1_ok hmc) s (s.sp + 536#64) ptr cap cap 16 off data full
+    big (by omega) offhi ok (memRegion (newPtr1 off0) (off - off0 - cap) ∗ F)
+    lr target post hpc hrun hal hlr x0 x1 x2 x3 x4 ?_)
+  · frame_perm
+  intro u up ur ua us cu
+  refine SepWP.weaken_pre ?_ (next u _ _ _ (by rw [full];exact vi) (by rw [full];exact room) up ur ua us cu)
+  refine Entails.trans (Entails.of_eq ?_) (vmo_grow (s.sp + 536#64) ptr off0 cap off data full (full ▸ hv) _)
+  frame_perm
+
+theorem checkSecret (s : State) (cap len : Nat)
+    (hc : cap < 2^62) (hl : len ≤ cap)
+    (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop)
+    (hpc : s.pc = 0x2152fc#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
+    (next : ∀ t : State, t.pc = (if len+16 ≤ cap then 0x215310#64 else 0x215464#64) → t.status = .Running → t.spAligned = true →
+      t.sp = s.sp → KeepRegsV [19#5, 20#5, 21#5, 22#5, 23#5, 24#5, 25#5, 26#5, 27#5, 28#5, 29#5] s t →
+      SepWP Harness.Text.textProg target t
+      (((s.sp + 536#64) ↦₆₄ BitVec.ofNat 64 cap) ∗
+       ((s.sp + 80#64) ↦₆₄ BitVec.ofNat 64 len) ∗ F) post) :
+    SepWP Harness.Text.textProg target s
+      (((s.sp + 536#64) ↦₆₄ BitVec.ofNat 64 cap) ∗
+       ((s.sp + 80#64) ↦₆₄ BitVec.ofNat 64 len) ∗ F) post := by
+  have hcode := sign16_hasCode
+  have hsub := sub_ofNat' cap len hl (by omega)
+  wp_sym_steps 5
+  refine next _ ?_ ?_ ?_ ?_ ?_
+  · simp only [wp_norm]
+    by_cases room : len+16 ≤ cap
+    · rw [ite_eq_left room]
+      simp [ule15_false (cap-len) (by omega) (by omega)]
+    · have full : cap-len ≤ 15 := by omega
+      rw [ite_eq_right room]
+      simp [BitVec.ule,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega : cap-len < 2^64),full]
+  · simp [wp_norm,hrun]
+  · unfold State.spAligned at *;simpa [wp_norm] using hal
+  · simp [wp_norm]
+  · refine ⟨fun j hj => ?_, trivial, ?_⟩
+    · simp only [List.mem_cons,List.not_mem_nil,or_false] at hj
+      rcases hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [wp_norm]
+    · simp [wp_norm]
+
+theorem checkNode (s : State) (cap len : Nat)
+    (hc : cap < 2^62) (hl : len ≤ cap)
+    (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop)
+    (hpc : s.pc = 0x215404#64) (hrun : s.status = .Running) (hal : s.spAligned = true) (x20 : s.readReg64 (.gpr 20#5) = BitVec.ofNat 64 len)
+    (next : ∀ t : State, t.pc = (if len+16 ≤ cap then 0x215414#64 else 0x215444#64) → t.status = .Running → t.spAligned = true →
+      t.sp = s.sp → KeepRegsV [19#5, 20#5, 21#5, 22#5, 23#5, 24#5, 25#5, 26#5, 27#5, 28#5, 29#5] s t →
+      SepWP Harness.Text.textProg target t
+      (((s.sp + 536#64) ↦₆₄ BitVec.ofNat 64 cap) ∗ F) post) :
+    SepWP Harness.Text.textProg target s
+      (((s.sp + 536#64) ↦₆₄ BitVec.ofNat 64 cap) ∗ F) post := by
+  have hcode := sign16_hasCode
+  have hsub := sub_ofNat' cap len hl (by omega)
+  wp_sym_steps 4
+  refine next _ ?_ ?_ ?_ ?_ ?_
+  · simp only [wp_norm]
+    by_cases room : len+16 ≤ cap
+    · rw [ite_eq_left room]
+      simp [ule15_false (cap-len) (by omega) (by omega)]
+    · have full : cap-len ≤ 15 := by omega
+      rw [ite_eq_right room]
+      simp [BitVec.ule,BitVec.toNat_ofNat,Nat.mod_eq_of_lt (by omega : cap-len < 2^64),full]
+  · simp [wp_norm,hrun]
+  · unfold State.spAligned at *;simpa [wp_norm] using hal
+  · simp [wp_norm]
+  · refine ⟨fun j hj => ?_, trivial, ?_⟩
+    · simp only [List.mem_cons,List.not_mem_nil,or_false] at hj
+      rcases hj with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp [wp_norm]
+    · simp [wp_norm]
+
+end Harness.Sha2.Sign16

@@ -41,7 +41,7 @@ theorem push_room (s : State) (ptr w0 : BitVec 64) (ds : List Nat) (cap a bits T
         intro A B C E G; ac_rfl]))
     (mem4_cell _ _)) ?_
   refine SepWP.exists_elim fun w1 => ?_
-  refine store s ptr w0 w1 a bits ds.length T k ha hab hb8 (by omega) hk _ target post hpc hrun hal
+  refine storeDigit s ptr w0 w1 a bits ds.length T k ha hab hb8 (by omega) hk _ target post hpc hrun hal
     hx8 hx20 hx22 hx23 hx28 hx29 hxk ?_
   intro s' hpc' hrun' hal' hsp' h20 h22 hk'
   refine sepWP_of_pre_eq ?_ (hnext s' hpc' hrun' hal' hsp' h20 h22 hk')

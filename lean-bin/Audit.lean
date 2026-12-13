@@ -63,6 +63,12 @@ import Harness
 #print axioms Harness.Sha2.Xmss32.xmss_ok
 #print axioms Harness.Sha2.Kg32Top.kg_ok
 #print axioms Harness.Sha2.Kg32Top.kg_out_eq_spec
+#print axioms Harness.Sha2.Fpk16.fpk16_ok
+#print axioms Harness.Sha2.Fpk16.reference
+#print axioms Harness.Sha2.Fpk24.fpk24_ok
+#print axioms Harness.Sha2.Fpk24.reference
+#print axioms Harness.Sha2.Fpk32.fpk32_ok
+#print axioms Harness.Sha2.Fpk32.reference
 #print axioms Harness.Sha2.Xpk16.xpk16_ok
 #print axioms Harness.Sha2.Xpk16.root_eq
 #print axioms Harness.Sha2.Xpk24.xpk24_ok

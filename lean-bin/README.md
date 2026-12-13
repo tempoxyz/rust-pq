@@ -159,6 +159,18 @@ scratch is not asserted to be zero. The linked
 `Spec.T` on the concatenated FORS roots. These are subroutines, not new
 entry-to-exit cases.
 
+**SHA-2 FORS public-key recovery (Algorithm 17)** is proved for
+[128](Harness/Sha2/Fpk16Ok.lean), [192](Harness/Sha2/Fpk24Ok.lean) and
+[256](Harness/Sha2/Fpk32Ok.lean). The input signature need not be valid.
+The proofs cover digit decoding, all the leaf hashes, each authentication
+level and the final hash of the roots. At 128 bits the code processes up
+to 35 trees in a batch, gathering the parent hashes with an unrolled
+sequence of copies. The other widths use SHA-512 on each path. The
+`reference` lemmas identify the output with `Spec.forsPkFromSig`. The
+contracts require 9,500 bytes of arena headroom and bound the increase
+by 9,000 bytes. These are call-site guarantees, not additional rows of
+whole-program coverage.
+
 **SHA-2 XMSS recovery (Algorithm 11)** is also proved as a subroutine for
 [128](Harness/Sha2/Xpk16Ok.lean), [192](Harness/Sha2/Xpk24Ok.lean) and
 [256](Harness/Sha2/Xpk32Ok.lean). For arbitrary signature bytes of sufficient

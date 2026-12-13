@@ -15,8 +15,9 @@ set_option maxHeartbeats 16000000 in
 theorem spill (s : State) (d : Args)
     (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop)
     (hpc : s.pc = 0x225050#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
+    (x28 : s.readReg64 (.gpr 28#5) = BitVec.ofNat 64 d.k)
     (next : ∀ t : State, t.pc = 0x2250e8#64 → t.status = .Running → t.spAligned = true → t.sp = s.sp →
-      Height t 0 → calleeSavedVRegs t = calleeSavedVRegs s →
+      Height t d 0 → calleeSavedVRegs t = calleeSavedVRegs s →
       SepWP Harness.Text.textProg target t
       (((s.sp + 24#64) ↦₆₄ d.ctx) ∗
        ((s.sp + 32#64) ↦₆₄ d.ap) ∗
@@ -58,7 +59,7 @@ theorem spill (s : State) (d : Args)
   refine SepWP.exists_elim fun z72 => ?_
   refine SepWP.exists_elim fun z64 => ?_
   refine SepWP.exists_elim fun z48 => ?_
-  refine spillWords s d z48 z64 z72 z80 z88 z96 z112 z120 z128 z144 F target post hpc hrun hal ?_
+  refine spillWords s d z48 z64 z72 z80 z88 z96 z112 z120 z128 z144 F target post hpc hrun hal x28 ?_
   intro t tp tr ta ts rt ct v0 v1 h0 h1
   subst v0 v1
   exact next t tp tr ta ts rt ct
@@ -69,8 +70,9 @@ theorem gate (s : State) (d : Args)
     (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop)
     (hpc : s.pc = 0x224e8c#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
     (x25 : s.readReg64 (.gpr 25#5) = BitVec.ofNat 64 d.a)
+    (x28 : s.readReg64 (.gpr 28#5) = BitVec.ofNat 64 d.k)
     (next : ∀ t : State, t.pc = 0x225050#64 → t.status = .Running → t.spAligned = true → t.sp = s.sp →
-      calleeSavedVRegs t = calleeSavedVRegs s →
+      t.readReg64 (.gpr 28#5) = BitVec.ofNat 64 d.k → calleeSavedVRegs t = calleeSavedVRegs s →
       SepWP Harness.Text.textProg target t
       (((s.sp + 44#64) ↦₃₂ BitVec.ofNat 32 (d.k)) ∗ F) post) :
     SepWP Harness.Text.textProg target s
@@ -85,12 +87,13 @@ theorem gate (s : State) (d : Args)
   wp_sym_steps 1
   simp only [Shake.Fpk24.w32_of d.a (by omega)]
   wp_sym_steps 2
-  refine next _ ?_ ?_ ?_ ?_ ?_
+  refine next _ ?_ ?_ ?_ ?_ ?_ ?_
   · simp [wp_norm,Shake.Fpk24.w64_of32 d.k (by omega)]
     intro e;have := congrArg BitVec.toNat e;simp only [BitVec.toNat_ofNat] at this;omega
   · simp [wp_norm,hrun]
   · unfold State.spAligned at *;simpa [wp_norm] using hal
   · simp [wp_norm]
+  · simp [wp_norm,x28]
   · simp [wp_norm]
 
 set_option maxHeartbeats 24000000 in
@@ -99,8 +102,9 @@ theorem ascend (s : State) (d : Args) (hms : MemsetOk) (hmc : MemcpyOk)
     (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop)
     (hpc : s.pc = 0x224e8c#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
     (x25 : s.readReg64 (.gpr 25#5) = BitVec.ofNat 64 d.a)
+    (x28 : s.readReg64 (.gpr 28#5) = BitVec.ofNat 64 d.k)
     (next : ∀ t : State, t.pc = 0x224e90#64 → t.status = .Running → t.spAligned = true → t.sp = s.sp →
-      calleeSavedVRegs t = calleeSavedVRegs s →
+      t.readReg64 (.gpr 28#5) = BitVec.ofNat 64 d.k → calleeSavedVRegs t = calleeSavedVRegs s →
       SepWP Harness.Text.textProg target t
       (((s.sp + 24#64) ↦₆₄ d.ctx) ∗
        ((s.sp + 32#64) ↦₆₄ d.ap) ∗
@@ -202,9 +206,9 @@ theorem ascend (s : State) (d : Args) (hms : MemsetOk) (hmc : MemcpyOk)
        memRegion (s.sp + 184#64) 8 ∗
        row s.sp d 0 0 d.k ∗
        F)
-    target post hpc hrun hal x25 ?_)
+    target post hpc hrun hal x25 x28 ?_)
   · frame_perm
-  intro u up ur ua us cu
+  intro u up ur ua us u28 cu
   refine C512.pre_eq ?_ (spill u d (((s.sp + 44#64) ↦₃₂ BitVec.ofNat 32 (d.k)) ∗
        ((s.sp + 56#64) ↦₆₄ BitVec.ofNat 64 d.a) ∗
        ((s.sp + 152#64) ↦₆₄ BitVec.ofNat 64 d.k) ∗
@@ -225,7 +229,7 @@ theorem ascend (s : State) (d : Args) (hms : MemsetOk) (hmc : MemcpyOk)
        memRegion (s.sp + 184#64) 8 ∗
        row s.sp d 0 0 d.k ∗
        F)
-    target post up ur ua ?_)
+    target post up ur ua u28 ?_)
   · rw [us]; frame_perm
   intro v vp vr va vs rv cv
   refine C512.pre_eq ?_ (levels d hms hmc g d.a 0 v (((s.sp + 24#64) ↦₆₄ d.ctx) ∗
@@ -238,8 +242,8 @@ theorem ascend (s : State) (d : Args) (hms : MemsetOk) (hmc : MemcpyOk)
   · rw [vs,us,PathFixed,Spilled];frame_perm
   · rw [ite_eq_right (by have := g.ap;omega : 0 ≠ d.a)]
     exact vp
-  intro t tp tr ta ts ct
-  refine SepWP.weaken_pre ?_ (next t tp tr ta (ts.trans (vs.trans us)) (ct.trans (cv.trans cu)))
+  intro t tp tr ta ts t28 ct
+  refine SepWP.weaken_pre ?_ (next t tp tr ta (ts.trans (vs.trans us)) t28 (ct.trans (cv.trans cu)))
   rw [vs,us,PathFixed,Spilled]
   refine Mgf.ent1 (by sep_focus) (pointsTo64_entails_memRegion (s.sp + 48#64) (prefixWord d)) ?_
   refine Mgf.ent1 (by sep_focus) (pointsTo64_entails_memRegion (s.sp + 64#64) (firstWord d)) ?_

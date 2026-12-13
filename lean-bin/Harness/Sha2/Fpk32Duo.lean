@@ -56,7 +56,7 @@ theorem reorder (s : State) (d : Args) (hms : MemsetOk) (hmc : MemcpyOk) (out : 
     (hpc : s.pc = 0x225370#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
     (r : Duo s out ti a b)
     (next : ∀ t : State, t.pc = (if i+1 = d.k then 0x2256c0#64 else 0x22510c#64) → t.status = .Running → t.spAligned = true → t.sp = s.sp →
-      Rise t (i+1) j → calleeSavedVRegs t = calleeSavedVRegs s →
+      Rise t d (i+1) j → calleeSavedVRegs t = calleeSavedVRegs s →
       SepWP Harness.Text.textProg target t
       (Spilled s.sp d ∗
        ((s.sp + 152#64) ↦₆₄ BitVec.ofNat 64 d.k) ∗
@@ -131,7 +131,7 @@ theorem process (s : State) (d : Args) (hms : MemsetOk) (hmc : MemcpyOk) (out sr
     (hpc : s.pc = 0x225138#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
     (r : Access s i src)
     (next : ∀ t : State, t.pc = (if i+1 = d.k then 0x2256c0#64 else 0x22510c#64) → t.status = .Running → t.spAligned = true → t.sp = s.sp →
-      Rise t (i+1) j → calleeSavedVRegs t = calleeSavedVRegs s →
+      Rise t d (i+1) j → calleeSavedVRegs t = calleeSavedVRegs s →
       SepWP Harness.Text.textProg target t
       (Spilled s.sp d ∗
        ((s.sp + 152#64) ↦₆₄ BitVec.ofNat 64 d.k) ∗

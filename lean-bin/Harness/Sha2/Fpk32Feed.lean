@@ -19,7 +19,7 @@ theorem feedBack (s : State) (d : Args) (out : BitVec 64) (i j ti : Nat) (v : Sp
     (hpc : s.pc = 0x225584#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
     (r : Finish s d i out) (u : RoundState s v) (hb : s.readReg64 (.gpr 13#5) = v.2.1)
     (next : ∀ t : State, t.pc = (if i+1 = d.k then 0x2256c0#64 else 0x22510c#64) → t.status = .Running → t.spAligned = true → t.sp = s.sp →
-      Rise t (i+1) j → calleeSavedVRegs t = calleeSavedVRegs s →
+      Rise t d (i+1) j → calleeSavedVRegs t = calleeSavedVRegs s →
       SepWP Harness.Text.textProg target t
       ((out ↦ₛ feed d v) ∗
        ((s.sp + 184#64) ↦₆₄ BitVec.ofNat 64 (j+1)) ∗

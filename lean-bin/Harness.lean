@@ -120,6 +120,9 @@ import Harness.Sha2.Xpk32Ok
 import Harness.Sha2.Thash16Ok
 import Harness.Sha2.Thash24Ok
 import Harness.Sha2.Thash32Ok
+import Harness.Sha2.Fpk16Ok
+import Harness.Sha2.Fpk24Ok
+import Harness.Sha2.Fpk32Ok
 import Harness.Sha2.HMsg16Ok
 import Harness.Sha2.HMsg24Ok
 import Harness.Sha2.HMsg32Ok

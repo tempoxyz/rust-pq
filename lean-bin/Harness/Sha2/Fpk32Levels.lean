@@ -16,9 +16,9 @@ theorem pathLevel (s : State) (d : Args) (hms : MemsetOk) (hmc : MemcpyOk) (j : 
     (g : Good d 32) (hj : j < d.a)
     (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop)
     (hpc : s.pc = 0x2250e8#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
-    (r : Height s j)
+    (r : Height s d j)
     (next : ∀ t : State, t.pc = (if (j+1)=d.a then 0x2256cc#64 else 0x2250e8#64) → t.status = .Running → t.spAligned = true → t.sp = s.sp →
-      Height t (j+1) → calleeSavedVRegs t = calleeSavedVRegs s →
+      Height t d (j+1) → calleeSavedVRegs t = calleeSavedVRegs s →
       SepWP Harness.Text.textProg target t
       (PathFixed s.sp d ∗
        ((s.sp + 56#64) ↦₆₄ BitVec.ofNat 64 d.a) ∗
@@ -70,8 +70,8 @@ theorem pathLevel (s : State) (d : Args) (hms : MemsetOk) (hmc : MemcpyOk) (j : 
 
 theorem levels (d : Args) (hms : MemsetOk) (hmc : MemcpyOk) (g : Good d 32) (m : Nat) :
     ∀ (j : Nat) (s : State) (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop),
-    j+m = d.a → s.pc = (if j=d.a then 0x2256cc#64 else 0x2250e8#64) → s.status = .Running → s.spAligned = true → Height s j →
-    (∀ t : State, t.pc = 0x224e90#64 → t.status = .Running → t.spAligned = true → t.sp = s.sp → calleeSavedVRegs t = calleeSavedVRegs s →
+    j+m = d.a → s.pc = (if j=d.a then 0x2256cc#64 else 0x2250e8#64) → s.status = .Running → s.spAligned = true → Height s d j →
+    (∀ t : State, t.pc = 0x224e90#64 → t.status = .Running → t.spAligned = true → t.sp = s.sp → t.readReg64 (.gpr 28#5) = BitVec.ofNat 64 d.k → calleeSavedVRegs t = calleeSavedVRegs s →
       SepWP Harness.Text.textProg target t
       (PathFixed s.sp d ∗
        ((s.sp + 56#64) ↦₆₄ BitVec.ofNat 64 d.a) ∗
@@ -97,7 +97,7 @@ theorem levels (d : Args) (hms : MemsetOk) (hmc : MemcpyOk) (g : Good d 32) (m :
     have hcode := fpk32_hasCode
     wp_sym_steps 1
     exact next _ (by simp [wp_norm]) (by simp [wp_norm,hr])
-      (by unfold State.spAligned at *;simpa [wp_norm] using ha) (by simp [wp_norm]) (by simp [wp_norm])
+      (by unfold State.spAligned at *;simpa [wp_norm] using ha) (by simp [wp_norm]) (by simp only [wp_norm];exact r.2.2.2.2.2) (by simp [wp_norm])
   | succ m ih =>
     intro j s F target post h hp hr ha r next
     have hj : j < d.a := by omega
@@ -107,7 +107,7 @@ theorem levels (d : Args) (hms : MemsetOk) (hmc : MemcpyOk) (g : Good d 32) (m :
     refine C512.pre_eq ?_ (ih (j+1) u F target post (by omega) up ur ua ru ?_)
     · rw [us]
     · rw [us]
-      intro t tp tr ta ts ct
-      exact next t tp tr ta ts (ct.trans cu)
+      intro t tp tr ta ts t28 ct
+      exact next t tp tr ta ts t28 (ct.trans cu)
 
 end Harness.Sha2.Fpk32

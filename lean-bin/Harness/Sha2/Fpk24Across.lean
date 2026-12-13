@@ -38,9 +38,9 @@ theorem pathStep (s : State) (d : Args) (hms : MemsetOk) (hmc : MemcpyOk) (i j :
     (g : Good d 24) (hi : i < d.k) (hj : j < d.a)
     (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop)
     (hpc : s.pc = 0x21e350#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
-    (r : Rise s i j)
+    (r : Rise s d i j)
     (next : ∀ t : State, t.pc = (if i+1 = d.k then 0x21e814#64 else 0x21e350#64) → t.status = .Running → t.spAligned = true → t.sp = s.sp →
-      Rise t (i+1) j → calleeSavedVRegs t = calleeSavedVRegs s →
+      Rise t d (i+1) j → calleeSavedVRegs t = calleeSavedVRegs s →
       SepWP Harness.Text.textProg target t
       (Level s.sp d j ∗
        laneAt s.sp d (j+1) i ∗ F) post) :
@@ -96,8 +96,8 @@ theorem pathStep (s : State) (d : Args) (hms : MemsetOk) (hmc : MemcpyOk) (i j :
 theorem across (d : Args) (hms : MemsetOk) (hmc : MemcpyOk) (j : Nat) (g : Good d 24) (hj : j < d.a) (m : Nat) :
     ∀ (i : Nat) (s : State) (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop),
     i + m = d.k → s.pc = (if i = d.k then 0x21e814#64 else 0x21e350#64) → s.status = .Running → s.spAligned = true →
-    Rise s i j →
-    (∀ t : State, t.pc = 0x21e814#64 → t.status = .Running → t.spAligned = true → t.sp = s.sp → Rise t d.k j → calleeSavedVRegs t = calleeSavedVRegs s →
+    Rise s d i j →
+    (∀ t : State, t.pc = 0x21e814#64 → t.status = .Running → t.spAligned = true → t.sp = s.sp → Rise t d d.k j → calleeSavedVRegs t = calleeSavedVRegs s →
       SepWP Harness.Text.textProg target t
       (Level s.sp d j ∗
        row s.sp d (j+1) i m ∗ F) post) →

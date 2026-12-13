@@ -61,7 +61,7 @@ theorem deposit (s : State) (d : Args) (out : BitVec 64) (i j ti : Nat) (v : Spe
       b22 = (rev64 (v.2.2.1 + (iv d).2.2.1)).extractLsb' 48 8 →
       b23 = (rev64 (v.2.2.1 + (iv d).2.2.1)).extractLsb' 56 8 →
       t.pc = (if i+1 = d.k then 0x21e814#64 else 0x21e350#64) → t.status = .Running → t.spAligned = true → t.sp = s.sp →
-      Rise t (i+1) j → calleeSavedVRegs t = calleeSavedVRegs s →
+      Rise t d (i+1) j → calleeSavedVRegs t = calleeSavedVRegs s →
       SepWP Harness.Text.textProg target t
       ((out ↦₈ b0) ∗
        ((out + 1#64) ↦₈ b1) ∗
@@ -157,7 +157,7 @@ theorem deposit (s : State) (d : Args) (out : BitVec 64) (i j ti : Nat) (v : Spe
   · simp [wp_norm,hrun]
   · unfold State.spAligned at *;simpa [wp_norm] using hal
   · simp [wp_norm]
-  · refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> simp [wp_norm,Shake.Fpk24.add1,x24,x22,x26]
+  · refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> simp [wp_norm,Shake.Fpk24.add1,x24,x22,x26,x28]
   · simp [wp_norm]
 
 end Harness.Sha2.Fpk24

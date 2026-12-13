@@ -54,13 +54,14 @@ def Work (s : State) (out : BitVec 64) : Prop :=
   s.readReg64 (.gpr 26#5) = (s.sp + 4528#64) ∧
   s.readReg64 (.gpr 29#5) = out
 
-def Rise (s : State) (i j : Nat) : Prop :=
+def Rise (s : State) (d : Args) (i j : Nat) : Prop :=
   s.readReg64 (.gpr 20#5) = 0x200808#64 ∧
   s.readReg64 (.gpr 22#5) = (s.sp + 3888#64) ∧
   s.readReg64 (.gpr 26#5) = (s.sp + 4528#64) ∧
   s.readReg64 (.gpr 19#5) = BitVec.ofNat 64 i ∧
   s.readReg64 (.gpr 15#5) = BitVec.ofNat 64 (j+1) ∧
-  s.readReg64 (.gpr 6#5) = (s.sp + 2488#64)
+  s.readReg64 (.gpr 6#5) = (s.sp + 2488#64) ∧
+  s.readReg64 (.gpr 28#5) = BitVec.ofNat 64 d.k
 
 def Finish (s : State) (d : Args) (i : Nat) (out : BitVec 64) : Prop :=
   s.readReg64 (.gpr 20#5) = 0x200808#64 ∧

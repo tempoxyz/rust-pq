@@ -17,8 +17,9 @@ theorem paths (s : State) (d : Args) (hms : MemsetOk) (hmc : MemcpyOk)
     (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop)
     (hpc : s.pc = 0x224e8c#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
     (x25 : s.readReg64 (.gpr 25#5) = BitVec.ofNat 64 d.a)
+    (x28 : s.readReg64 (.gpr 28#5) = BitVec.ofNat 64 d.k)
     (next : ∀ t : State, t.pc = 0x224e90#64 → t.status = .Running → t.spAligned = true → t.sp = s.sp →
-      calleeSavedVRegs t = calleeSavedVRegs s →
+      t.readReg64 (.gpr 28#5) = BitVec.ofNat 64 d.k → calleeSavedVRegs t = calleeSavedVRegs s →
       SepWP Harness.Text.textProg target t
       (((s.sp + 24#64) ↦₆₄ d.ctx) ∗
        ((s.sp + 32#64) ↦₆₄ d.ap) ∗
@@ -89,10 +90,10 @@ theorem paths (s : State) (d : Args) (hms : MemsetOk) (hmc : MemcpyOk)
     (memRegion (s.sp + 104#64) 8 ∗
        memRegion (s.sp + 136#64) 8 ∗
        memRegion (s.sp + 244#64) 4 ∗
-       F) target post hpc hrun hal x25 ?_)
+       F) target post hpc hrun hal x25 x28 ?_)
   · frame_perm
-  intro t tp tr ta ts ct
-  refine SepWP.weaken_pre ?_ (next t tp tr ta ts ct)
+  intro t tp tr ta ts t28 ct
+  refine SepWP.weaken_pre ?_ (next t tp tr ta ts t28 ct)
   rw [memRegion_split' (b := (s.sp + 48#64)) (N := 200) (n := 8) (k := 192)
       (b' := (s.sp + 56#64)) rfl (by rw [BitVec.add_assoc]; rfl) (by decide),
     memRegion_split' (b := (s.sp + 56#64)) (N := 192) (n := 8) (k := 184)

@@ -207,7 +207,7 @@ abbrev K_s (s0 s : State) : Prop :=
 set_option maxHeartbeats 16000000 in
 /-- `0x224f58`: `bits -= a`, store the digit `(total >> bits) & mask` at `ptr[len]`, `len += 1`,
 and leave when `len = k`. -/
-theorem store (s : State) (ptr w0 : BitVec 64) (w1 : BitVec 32) (a bits len T k : Nat)
+theorem storeDigit (s : State) (ptr w0 : BitVec 64) (w1 : BitVec 32) (a bits len T k : Nat)
     (ha : a < 24) (hab : a ≤ bits) (hb8 : bits < a + 8) (hlen : len < 2 ^ 28) (hk : k < 2 ^ 28)
     (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop)
     (hpc : s.pc = 0x224f58#64) (hrun : s.status = .Running) (hal : s.spAligned = true)

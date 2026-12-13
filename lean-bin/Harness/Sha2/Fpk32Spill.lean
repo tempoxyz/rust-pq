@@ -21,8 +21,9 @@ set_option maxHeartbeats 36000000 in
 theorem spillWords (s : State) (d : Args) (z48 z64 z72 z80 z88 z96 z112 z120 z128 z144 : BitVec 64)
     (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop)
     (hpc : s.pc = 0x225050#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
+    (x28 : s.readReg64 (.gpr 28#5) = BitVec.ofNat 64 d.k)
     (next : ∀ t : State, t.pc = 0x2250e8#64 → t.status = .Running → t.spAligned = true → t.sp = s.sp →
-      Height t 0 → calleeSavedVRegs t = calleeSavedVRegs s →
+      Height t d 0 → calleeSavedVRegs t = calleeSavedVRegs s →
       ∀ v0 v1 : BitVec 64, v0 = firstWord d → v1 = prefixWord d →
       SepWP Harness.Text.textProg target t
       (((s.sp + 24#64) ↦₆₄ d.ctx) ∗
@@ -64,12 +65,12 @@ theorem spillWords (s : State) (d : Args) (z48 z64 z72 z80 z88 z96 z112 z120 z12
   · simp [wp_norm,hrun]
   · unfold State.spAligned at *;simpa [wp_norm] using hal
   · simp [wp_norm]
-  · refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> simp [wp_norm]
+  · refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> simp [wp_norm,x28]
   · simp [wp_norm]
-  · clear next hcode hpc hrun hal
+  · clear next hcode hpc hrun hal x28
     unfold firstWord rev64
     bv_slice
-  · clear next hcode hpc hrun hal
+  · clear next hcode hpc hrun hal x28
     simp only [Vec.rvbe]
     unfold prefixWord be32 rev64
     bv_slice

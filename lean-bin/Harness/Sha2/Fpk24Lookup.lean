@@ -24,7 +24,7 @@ theorem lookup (s : State) (d : Args) (i j : Nat) (z : BitVec 64)
     (g : Good d 24) (hi : i < d.k) (hj : j < d.a)
     (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop)
     (hpc : s.pc = 0x21e350#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
-    (r : Rise s i j)
+    (r : Rise s d i j)
     (next : ∀ t : State, t.pc = 0x21e384#64 → t.status = .Running → t.spAligned = true → t.sp = s.sp →
       Access t i (d.sigp + BitVec.ofNat 64 (d.start 24 i + 24 + 24*j)) → calleeSavedVRegs t = calleeSavedVRegs s →
       SepWP Harness.Text.textProg target t
@@ -38,7 +38,7 @@ theorem lookup (s : State) (d : Args) (i j : Nat) (z : BitVec 64)
        ((s.sp + 208#64) ↦₆₄ BitVec.ofNat 64 d.sig.length) ∗
        ((s.sp + 224#64) ↦₆₄ z) ∗ F) post := by
   have hcode := fpk24_hasCode
-  obtain ⟨x24, x22, x26, x7, x15, x5⟩ := r
+  obtain ⟨x24, x22, x26, x7, x15, x5, x28⟩ := r
   have hl := g.sl
   have stop := g.range hi
   have hi0 : (d.start 24 i + 24 + 24*j) + 24 ≤ d.sig.length := by omega

@@ -1,0 +1,84 @@
+import Harness.Sha2.Fpk32Code
+import Harness.Sha2.Fpk32Capacity
+import Harness.Sha2.Forest
+import Harness.Sha2.Kg32Ref
+import Harness.Perm
+import Harness.Keep
+import Harness.Sha2.Mgf1Sha512Buf
+import Harness.Sha2.RootVec
+import Harness.Sha2.SkBlocks32Body
+open Arm64 ProofLib Harness.MemOps
+namespace Harness.Sha2.Fpk32
+open KeccakBin KeccakBin.Round Harness.Alloc Harness.Sha2.Forest Harness.Sha2.Kg32 Harness.Adrs Harness.Sha2.Sched Harness.Sha2.SF256 Harness.Sha2.RootVec Harness.Sha2.SkBlocks32
+arm64_proof_prelude
+
+set_option maxHeartbeats 25000000 in
+theorem makeSpace (s : State) (d : Args) (hmc : MemcpyOk) (start i : Nat) (z : Block)
+    (_g : Good d 32) (hi : i < d.k) (full : z.cap < 32*i+32) (ok : RootVec.Ok start 32 (32*i) z) (budget : start + 4*(32*d.k) ≤ 0x1000000)
+    (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop)
+    (hpc : s.pc = 0x224ef4#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
+    (r : Writing s d i z)
+    (next : ∀ t : State, t.pc = 0x224ecc#64 → t.status = .Running → t.spAligned = true → t.sp = s.sp →
+      ∀ b : Block, RootVec.Ok start 32 (32*i+32) b → Writing t d i b → calleeSavedVRegs t = calleeSavedVRegs s →
+      SepWP Harness.Text.textProg target t
+      (Packed s.sp d start i b ∗ F) post) :
+    SepWP Harness.Text.textProg target s
+      (Packed s.sp d start i z ∗ F) post := by
+  refine Harness.Sha2.Sched.pre_eq ?_ (growArgs s d i z (Packed s.sp d start i z) F
+    target post hpc hrun hal r ?_)
+  · rfl
+  intro u up ur ua us ul u0 u1 u2 u3 u4 ru cu
+  refine Harness.Sha2.Sched.pre_eq ?_ (RootVec.reserve hmc u (s.sp + 3888#64) (roots d i)
+    start (32*i) 32 z ok (by decide) (roots_len ..) full (by omega)
+    (((s.sp + 3904#64) ↦₆₄ BitVec.ofNat 64 (32*i)) ∗ F) 0x224f0c#64 target post up ur ua ul u0 u1 u2 u3 u4 ?_)
+  · rw [Packed,us];ac_rfl
+  intro v b ob vp vr va vs cv
+  have rv : Moving v d i := by
+    obtain ⟨u19, u24, u28, u21⟩ := ru
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · rw [cv.1];exact u19
+    · rw [cv.2.2.2.2.2.1,vs];exact u24
+    · rw [cv.2.2.2.2.2.2.2.2.2.1];exact u28
+    · rw [cv.2.2.1];exact u21
+  refine Harness.Sha2.Sched.pre_eq ?_ (reloaded v d i b
+    (area start (32*i) b (roots d i) ∗ HeapAt b.top ∗ stackFrameAt u.sp 112 ∗ F) target post vp vr va rv ?_)
+  · simp only [vs,us,live,header,BitVec.add_assoc,BitVec.reduceAdd];ac_rfl
+  intro t tp tr ta ts rt ct
+  refine Harness.Sha2.Sched.pre_eq ?_ (next t tp tr ta (ts.trans (vs.trans us)) b ob rt
+    (ct.trans ((KeepRegsV.of_calleeSaved (rs := []) (by simp) cv).2.2.trans cu)))
+  simp only [vs,us,Packed,live,header,BitVec.add_assoc,BitVec.reduceAdd];ac_rfl
+
+set_option maxHeartbeats 16000000 in
+theorem ensure (s : State) (d : Args) (hmc : MemcpyOk) (start i : Nat) (z : Block)
+    (g : Good d 32) (hi : i < d.k) (ok : RootVec.Ok start 32 (32*i) z) (budget : start + 4*(32*d.k) ≤ 0x1000000)
+    (F : SepProp) (target : BitVec 64) (post : State → SepProp → Prop)
+    (hpc : s.pc = 0x224ebc#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
+    (r : Writing s d i z)
+    (next : ∀ t : State, t.pc = 0x224ecc#64 → t.status = .Running → t.spAligned = true → t.sp = s.sp →
+      ∀ b : Block, RootVec.Ok start 32 (32*i+32) b → Writing t d i b → calleeSavedVRegs t = calleeSavedVRegs s →
+      SepWP Harness.Text.textProg target t
+      (Packed s.sp d start i b ∗ F) post) :
+    SepWP Harness.Text.textProg target s
+      (Packed s.sp d start i z ∗ F) post := by
+  refine Harness.Sha2.Sched.pre_eq ?_ (capacity s d start i z g hi ok
+    (((s.sp + 3896#64) ↦₆₄ z.ptr) ∗
+       area start (32*i) z (roots d i) ∗
+       HeapAt z.top ∗
+       ((s.sp + 3904#64) ↦₆₄ BitVec.ofNat 64 (32*i)) ∗
+       stackFrameAt s.sp 112 ∗
+       F)
+    target post hpc hrun hal r ?_)
+  · simp only [Packed,live,header,BitVec.add_assoc,BitVec.reduceAdd];ac_rfl
+  intro u up ur ua us ru cu
+  split at up
+  · rename_i full
+    refine Harness.Sha2.Sched.pre_eq ?_ (makeSpace u d hmc start i z g hi full ok budget
+      F target post up ur ua ru ?_)
+    · rw [us];simp only [Packed,live,header,BitVec.add_assoc,BitVec.reduceAdd];ac_rfl
+    · rw [us]
+      intro t tp tr ta ts b ob rt ct
+      exact next t tp tr ta ts b ob rt (ct.trans cu)
+  · refine Harness.Sha2.Sched.pre_eq ?_ (next u up ur ua us z (ok.noGrow (by omega)) ru cu)
+    simp only [Packed,live,header,BitVec.add_assoc,BitVec.reduceAdd];ac_rfl
+
+end Harness.Sha2.Fpk32

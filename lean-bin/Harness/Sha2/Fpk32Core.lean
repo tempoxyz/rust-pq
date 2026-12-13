@@ -99,7 +99,7 @@ theorem runBlock (s : State) (d : Args) (hmc : MemcpyOk) (out : BitVec 64) (i : 
     (hpc : s.pc = 0x225470#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
     (x8 : s.readReg64 (.gpr 8#5) = 0#64) (r : Work s out)
     (next : ∀ t : State, t.pc = (if i+1 = d.k then 0x2256c0#64 else 0x22510c#64) → t.status = .Running → t.spAligned = true → t.sp = s.sp →
-      Rise t (i+1) j → calleeSavedVRegs t = calleeSavedVRegs s →
+      Rise t d (i+1) j → calleeSavedVRegs t = calleeSavedVRegs s →
       SepWP Harness.Text.textProg target t
       ((out ↦ₛ truncH (Spec.SHA512.compress (seedSt512 d.pk) blk)) ∗
        ((s.sp + 184#64) ↦₆₄ BitVec.ofNat 64 (j+1)) ∗

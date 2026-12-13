@@ -57,7 +57,7 @@ theorem hashLane (s : State) (d : Args) (hms : MemsetOk) (hmc : MemcpyOk) (out :
     (hpc : s.pc = 0x21e564#64) (hrun : s.status = .Running) (hal : s.spAligned = true)
     (rs : Pair s out ti l r)
     (next : ∀ t : State, t.pc = (if i+1 = d.k then 0x21e814#64 else 0x21e350#64) → t.status = .Running → t.spAligned = true → t.sp = s.sp →
-      Rise t (i+1) j → calleeSavedVRegs t = calleeSavedVRegs s →
+      Rise t d (i+1) j → calleeSavedVRegs t = calleeSavedVRegs s →
       SepWP Harness.Text.textProg target t
       (Spilled s.sp d ∗
        ((s.sp + 160#64) ↦₆₄ BitVec.ofNat 64 d.k) ∗

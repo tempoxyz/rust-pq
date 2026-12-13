@@ -133,7 +133,7 @@ theorem signForest (hms : MemsetOk) (hmc : MemcpyOk) (s : State)
       t.readReg64 (.gpr 26#5) = BitVec.ofNat 64 a →
       t.readReg64 (.gpr 27#5) = BitVec.ofNat 64 k →
       t.readReg64 (.gpr 28#5) = md →
-      t.readReg64 (.gpr 29#5) = BitVec.ofNat 64 bytes.length → (∀ r ∈ [21#5, 28#5], t.readReg64 (.gpr r) = s.readReg64 (.gpr r)) ∧ (calleeSavedVRegs t).2 = (calleeSavedVRegs s).2 →
+      t.readReg64 (.gpr 29#5) = BitVec.ofNat 64 bytes.length → (∀ r ∈ [21#5, 28#5], t.readReg64 (.gpr r) = s.readReg64 (.gpr r)) ∧ calleeSavedVRegs t = calleeSavedVRegs s →
       SepWP Harness.Text.textProg target t
       (VMo (s.sp + 664#64) off0 cap ptr off (signedForest d bytes a k) ∗
        ((s.sp + 680#64) ↦₆₄ BitVec.ofNat 64 ((signedForest d bytes a k).length)) ∗
@@ -275,7 +275,7 @@ theorem signForest (hms : MemsetOk) (hmc : MemcpyOk) (s : State)
   refine SepWP.weaken_pre ?_ (next t off0 cap ptr off bound.1 bound.2 hv tp tr ta (ts.trans us)
     t20 t23 t26 t27 (((kt.1 28#5 (by decide)).trans (ku.1 28#5 (by decide))).trans x28) t29
     ⟨fun r h => (kt.1 r h).trans (ku.1 r (by simp only [List.mem_cons,List.not_mem_nil,or_false] at h ⊢;rcases h with rfl|rfl <;> simp)),
-      kt.2.trans (congrArg Prod.snd ku.2.2)⟩)
+      kt.2.trans ku.2.2⟩)
   rw [us]
   exact consume s d dp md ptr bytes a k lo off0 cap off mask F
 

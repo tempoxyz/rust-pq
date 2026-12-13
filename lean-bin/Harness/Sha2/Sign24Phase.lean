@@ -42,7 +42,7 @@ theorem forsPhase (hms : MemsetOk) (hmc : MemcpyOk) (s : State)
       t.readReg64 (.gpr 28#5) = md →
       t.readReg64 (.gpr 29#5) = BitVec.ofNat 64 bytes.length →
       t.readReg64 (.gpr 20#5) = height →
-      t.readReg64 (.gpr 23#5) = mask → (∀ r ∈ [21#5], t.readReg64 (.gpr r) = s.readReg64 (.gpr r)) ∧ (calleeSavedVRegs t).2 = (calleeSavedVRegs s).2 →
+      t.readReg64 (.gpr 23#5) = mask → (∀ r ∈ [21#5], t.readReg64 (.gpr r) = s.readReg64 (.gpr r)) ∧ calleeSavedVRegs t = calleeSavedVRegs s →
       SepWP Harness.Text.textProg target t
       ((s.sp ↦₆₄ (s.sp + 464#64)) ∗
        ((s.sp + 24#64) ↦₆₄ mask) ∗
@@ -212,7 +212,7 @@ theorem forsPhase (hms : MemsetOk) (hmc : MemcpyOk) (s : State)
   refine Harness.Sha2.Sched.pre_eq ?_ (next t off0 cap ptr off last (Nat.le_trans lim oh.2)
     low high v tp tr ta (ts.trans us) t25 t24 t26 t27 t28 t29 t20 t23
     ⟨fun r h => (kt.1 r h).trans (ku.1 r (by simp only [List.mem_cons,List.not_mem_nil,or_false] at h ⊢;first | exact h | simp [h])),
-      (congrArg Prod.snd kt.2.2).trans ku.2⟩)
+      kt.2.2.trans ku.2⟩)
   rw [us]
   simp only [Env,Vfy24.XEnv];frame_perm
 

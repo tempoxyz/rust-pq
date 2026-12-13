@@ -36,7 +36,7 @@ theorem ready (s : State) (d : Info) (dp : BitVec 64) (a k : Nat) (aux : BitVec 
       t.readReg64 (.gpr 25#5) = BitVec.ofNat 64 0 →
       t.readReg64 (.gpr 26#5) = BitVec.ofNat 64 a →
       t.readReg64 (.gpr 23#5) = BitVec.ofNat 64 0 →
-      t.readReg64 (.gpr 20#5) = 1#64 → (∀ r ∈ [21#5, 28#5], t.readReg64 (.gpr r) = s.readReg64 (.gpr r)) ∧ (calleeSavedVRegs t).2 = (calleeSavedVRegs s).2 →
+      t.readReg64 (.gpr 20#5) = 1#64 → (∀ r ∈ [21#5, 28#5], t.readReg64 (.gpr r) = s.readReg64 (.gpr r)) ∧ calleeSavedVRegs t = calleeSavedVRegs s →
       True →
       SepWP Harness.Text.textProg target t
       (Cached s.sp d dp a k aux ∗

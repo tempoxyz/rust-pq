@@ -28,7 +28,7 @@ theorem cache (s : State) (d : Info) (dp : BitVec 64) (a k : Nat) (aux : BitVec 
       t.readReg64 (.gpr 26#5) = BitVec.ofNat 64 a →
       t.readReg64 (.gpr 23#5) = BitVec.ofNat 64 0 →
       t.readReg64 (.gpr 20#5) = 1#64 →
-      (∀ r ∈ [21#5, 28#5], t.readReg64 (.gpr r) = s.readReg64 (.gpr r)) ∧ (calleeSavedVRegs t).2 = (calleeSavedVRegs s).2 →
+      (∀ r ∈ [21#5, 28#5], t.readReg64 (.gpr r) = s.readReg64 (.gpr r)) ∧ calleeSavedVRegs t = calleeSavedVRegs s →
       True →
       y60 = ((d.sk.getD 22 0#8) ++ (d.sk.getD 23 0#8) ++ 128#8 ++ 0#8) →
       y64 = (0x0#32 ++ 0x0#32) →

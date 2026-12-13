@@ -40,7 +40,7 @@ theorem plant (hms : MemsetOk) (hmc : MemcpyOk) (s : State) (d : Info) (dp : Bit
       t.readReg64 (.gpr 26#5) = BitVec.ofNat 64 a →
       t.readReg64 (.gpr 27#5) = BitVec.ofNat 64 k →
       t.readReg64 (.gpr 29#5) = aux →
-      t.readReg64 (.gpr 20#5) = ptr1 → (∀ r ∈ [21#5, 28#5], t.readReg64 (.gpr r) = s.readReg64 (.gpr r)) ∧ (calleeSavedVRegs t).2 = (calleeSavedVRegs s).2 →
+      t.readReg64 (.gpr 20#5) = ptr1 → (∀ r ∈ [21#5, 28#5], t.readReg64 (.gpr r) = s.readReg64 (.gpr r)) ∧ calleeSavedVRegs t = calleeSavedVRegs s →
       SepWP Harness.Text.textProg target t
       (VMo (s.sp + 664#64) off0 cap1 ptr1 off1 (forest d ds a k) ∗
        ((s.sp + 680#64) ↦₆₄ BitVec.ofNat 64 ((forest d ds a k).length)) ∗
@@ -129,7 +129,7 @@ theorem plant (hms : MemsetOk) (hmc : MemcpyOk) (s : State) (d : Info) (dp : Bit
     frame_perm
   intro t cap1 ptr1 off1 hv tp tr ta ts t25 t23 t26 t27 t29 t18 t20 kt
   refine SepWP.weaken_pre ?_ (next t cap1 ptr1 off1 hv tp tr ta (ts.trans us)
-    t23 t26 t27 t29 t20 ⟨fun r h => (kt.1 r h).trans (ku.1 r h),(congrArg Prod.snd kt.2.2).trans ku.2⟩)
+    t23 t26 t27 t29 t20 ⟨fun r h => (kt.1 r h).trans (ku.1 r h),kt.2.2.trans ku.2⟩)
   refine Mgf.ent1 (by sep_focus) (Signing.recycle lo c gap off0 dp ds
     (by rw [hd];exact v) (by omega)) ?_
   refine Entails.of_eq ?_

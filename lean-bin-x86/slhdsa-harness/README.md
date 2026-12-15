@@ -69,6 +69,11 @@ stop indices. It covers skipped chains as well as iterated hashing, the
 in-place updates and the [return to the caller](HarnessX86/PCall.lean).
 Each step uses the supplied chaining state, not a hash oracle.
 
+[WOTS+ secret derivation](HarnessX86/QSk.lean) proves the per-chain
+`Spec.PRF` outputs, retagging and copy out of each linked `sk_blocks`
+routine. The [FIPS bridge](HarnessX86/QAction.lean) identifies the batched
+iterations with `Spec.chain`, including when the starting digit is 15.
+
 The [memcpy proof](HarnessX86/Memcpy.lean) covers arbitrary disjoint
 mapped slices, including zero and the unrolled loop's one- to three-byte
 tails. The [allocator](HarnessX86/ArenaRun.lean) and [vector](HarnessX86/VectorRun.lean)

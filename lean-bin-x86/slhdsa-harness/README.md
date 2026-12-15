@@ -57,6 +57,12 @@ entry through return, including the slice checks, unrolled byte swaps,
 indirect memory operations, output stores and stack restoration. These are
 component proofs, not SHA-2 process results.
 
+[Seed-context construction](HarnessX86/EProof.lean) covers the two linked
+SHA2-192/256 routines and the three [inlined SHA2-128 sites](HarnessX86/EInline.lean).
+The resulting cached states are exactly the initial SHA-256 compression of
+the zero-extended public seed, and (for 192/256) the corresponding SHA-512
+compression. The proof checks the two different field orders in the binary.
+
 The [memcpy proof](HarnessX86/Memcpy.lean) covers arbitrary disjoint
 mapped slices, including zero and the unrolled loop's one- to three-byte
 tails. The [allocator](HarnessX86/ArenaRun.lean) and [vector](HarnessX86/VectorRun.lean)

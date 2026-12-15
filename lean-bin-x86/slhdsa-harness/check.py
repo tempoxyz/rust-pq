@@ -179,6 +179,17 @@ HEADLINE = [
     'HarnessX86.Process.Sha.Thash.thash_values',
     'HarnessX86.Process.Sha.Plus.wots_pk_gen',
     'HarnessX86.Process.Sha.Plus.call',
+    'HarnessX86.Process.Sha.SmallPair.correct',
+    'HarnessX86.Process.Sha.Tree.xmss_node_with',
+    'HarnessX86.Process.Sha.Tree.call',
+    'HarnessX86.Process.Sha.Gen.Code.run',
+    'HarnessX86.Process.Sha.Gen.Code.elf',
+    'HarnessX86.Process.keygen_sha2_128s',
+    'HarnessX86.Process.keygen_sha2_128f',
+    'HarnessX86.Process.keygen_sha2_192s',
+    'HarnessX86.Process.keygen_sha2_192f',
+    'HarnessX86.Process.keygen_sha2_256s',
+    'HarnessX86.Process.keygen_sha2_256f',
 ]
 ALLOWED_AXIOMS = {'propext', 'Quot.sound', 'Classical.choice'}
 FORBIDDEN = re.compile(r'\b(sorry|admit|native_decide|bv_decide|implemented_by|extern)\b'

@@ -1,9 +1,9 @@
 # x86-64 binary proofs: freestanding SLH-DSA harness
 
-For **each of the six SHAKE parameter sets**, all three operations of the pinned
-x86-64 program are proved from the ELF entry through exit 0:
+**All 12 keygens, all six SHAKE signers and all six SHAKE verifiers** are
+proved from the x86-64 ELF entry through exit 0:
 
-- [Key generation](HarnessX86/Keygen.lean) writes exactly the FIPS 205
+- Key generation ([SHAKE](HarnessX86/Keygen.lean), [SHA-2](HarnessX86/GKeygen.lean)) writes exactly the FIPS 205
   secret key followed by the public key for every correctly sized seed triple.
 - [Signing](HarnessX86/Sign.lean) writes exactly the signature returned by
   `Spec.slhSign`, for every correctly sized secret key and additional-randomness
@@ -15,7 +15,7 @@ x86-64 program are proved from the ELF entry through exit 0:
   and messages fitting the input bound. No assumption says a signature
   is valid or was produced by this implementation.
 
-The eighteen statements instantiate `KeygenCorrect`,
+The 24 statements instantiate `KeygenCorrect` (selectors 0–11),
 [`SignCorrect`](HarnessX86/SigElf.lean) and
 [`VerifyCorrect`](HarnessX86/VElf.lean) with selectors 6–11. They conclude
 `Process.ElfCorrect`: for every valid initial register/stack state and input,
@@ -26,9 +26,9 @@ hypothesis. A request, including framing, must be strictly under 1 MiB.
 | Whole process: successful requests | Keygen | Sign | Verify |
 | --- | --- | --- | --- |
 | SHAKE-128s/f, 192s/f, 256s/f | 6/6 | 6/6 | 6/6 |
-| SHA2-128s/f, 192s/f, 256s/f | 0/6 | 0/6 | 0/6 |
+| SHA2-128s/f, 192s/f, 256s/f | 6/6 | 0/6 | 0/6 |
 
-Other successful operations are not claimed proved. Empty and one-byte inputs,
+SHA-2 signing and verification are not yet proved. Empty and one-byte inputs,
 full input buffers, and unknown selectors have separate rejection proofs. Primitive
 proofs and native tests do not increase the table counts.
 
@@ -54,8 +54,8 @@ read the schedule from memory and prove both outcomes of each back edge.
 The [shared SHA-256 schedule](HarnessX86/DScheduleProof.lean) and
 [SHA-512 compression](HarnessX86/DCompress.lean) are also proved from
 entry through return, including the slice checks, unrolled byte swaps,
-indirect memory operations, output stores and stack restoration. These are
-component proofs, not SHA-2 process results.
+indirect memory operations, output stores and stack restoration. The SHA-2
+keygen proofs compose these components with the actual callers.
 
 [Seed-context construction](HarnessX86/EProof.lean) covers the two linked
 SHA2-192/256 routines and the three [inlined SHA2-128 sites](HarnessX86/EInline.lean).
@@ -79,6 +79,12 @@ refine Algorithm 6, including the [hash over all endpoints](HarnessX86/UThash.le
 The latter covers the unrolled 35-value gather and 10 SHA-256 blocks at
 128 bits, and the 51- and 67-value gathers with respectively 10 and 18
 SHA-512 blocks at 192 and 256 bits.
+
+[SHA-2 XMSS](HarnessX86/YXmss.lean) proves Algorithm 9 by induction on
+height. The linked SHA2-128 variant calls a [two-input hash](HarnessX86/IPair.lean)
+using the stack red zone. The wider variants instead build their SHA-512
+blocks in the caller's frame. [Key generation](HarnessX86/GRoot.lean)
+constructs the cache and root, including the inlined SHA2-128 initializer.
 
 The [memcpy proof](HarnessX86/Memcpy.lean) covers arbitrary disjoint
 mapped slices, including zero and the unrolled loop's one- to three-byte
@@ -167,7 +173,7 @@ the signature through the linked output loop.
   SHAKE address encoding and absorption, WOTS+ chains, including rate crossings,
   plus induction on the subtree height for both recursive calls of Algorithm 9.
 - `KRoot.lean`, `KPack.lean`, `Keygen.lean`, `Write.lean` and `Stdout.lean`:
-  the set-specific wrappers, construction of both keys, linked write loop and exit.
+  the SHAKE keygen wrappers, construction of both keys, linked write loop and exit.
 - `Expr.lean`, `Machine.lean`, `Segments.lean`, `Sound.lean`: a symbolic executor over a 64-bit
   expression language, kernel-checked segment by segment (`decide +kernel`), and its soundness
   against Janus `Program.run`.

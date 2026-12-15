@@ -190,6 +190,11 @@ HEADLINE = [
     'HarnessX86.Process.keygen_sha2_192f',
     'HarnessX86.Process.keygen_sha2_256s',
     'HarnessX86.Process.keygen_sha2_256f',
+    'HarnessX86.Process.Sha.Recover.correct',
+    'HarnessX86.Process.Sha.Recover.wots',
+    'HarnessX86.Process.Sha.Recover.climb',
+    'HarnessX86.Process.Sha.Recover.step16',
+    'HarnessX86.Process.Sha.Recover.Wide.step',
 ]
 ALLOWED_AXIOMS = {'propext', 'Quot.sound', 'Classical.choice'}
 FORBIDDEN = re.compile(r'\b(sorry|admit|native_decide|bv_decide|implemented_by|extern)\b'

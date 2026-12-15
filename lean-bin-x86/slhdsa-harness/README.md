@@ -118,6 +118,13 @@ with exactly `Spec.xmssPkFromSig` in the destination. The [three instances](Harn
 include the allocator calls and the instructions that store the result.
 This theorem does not assume a valid signature or a successful comparison.
 
+The [SHA-2 recovery proof](HarnessX86/LProof.lean) establishes the same
+Algorithm 11 result at 16, 24 and 32 bytes. It follows the linked batch
+starting at the message digits, reads the end counts from the ELF and
+checks every sibling order, including the inlined SHA-512 block construction
+in the two larger variants. This is a subroutine result; it does not yet
+establish the SHA-2 sign or verify processes.
+
 The [base conversion proof](HarnessX86/BLoop.lean) covers the twelve
 [inline instances](HarnessX86/BaseB.lean) of Algorithm 4 used to extract
 FORS indices in both hash families, for signing and recovery. It proves

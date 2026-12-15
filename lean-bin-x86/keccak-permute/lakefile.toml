@@ -1,0 +1,11 @@
+name = "keccak_x86"
+version = "0.1.0"
+defaultTargets = ["KeccakX86"]
+
+[[require]]
+name = "janus"
+git = "https://github.com/Giulio2002/Janus.git"
+rev = "119fcccaf1e89c5599a0507948c2ff8a45bd4e47"
+
+[[lean_lib]]
+name = "KeccakX86"

@@ -55,6 +55,14 @@ HEADLINE = [
     'HarnessX86.Process.Arena.Code.run',
     'HarnessX86.Process.Arena.Method.run',
     'HarnessX86.Process.Arena.grow',
+    'HarnessX86.Process.memset_zero',
+    'HarnessX86.Process.AtSet.shared',
+    'HarnessX86.Process.Context.correct',
+    'HarnessX86.Process.Stream.Code.run',
+    'HarnessX86.Process.HMsg.Code.correct',
+    'HarnessX86.Process.HMsg.code16',
+    'HarnessX86.Process.HMsg.code24',
+    'HarnessX86.Process.HMsg.code32',
 ]
 ALLOWED_AXIOMS = {'propext', 'Quot.sound', 'Classical.choice'}
 FORBIDDEN = re.compile(r'\b(sorry|admit|native_decide|bv_decide|implemented_by|extern)\b'

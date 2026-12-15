@@ -44,6 +44,15 @@ and the new capacity and pointer. They require the old allocation to fit
 and sufficient space for the new one. They do not assume anything about
 the new buffer's prior contents.
 
+[Context.correct](HarnessX86/WithContext.lean) proves the common context
+wrapper's two prefix bytes and both concatenations. Either slice can be
+empty. The proof follows the capacity tests, reallocation and final header
+move, and bounds the consumed arena space. The [H_msg proof](HarnessX86/HMsg.lean)
+covers SHAKE-128, -192 and -256 with any nonempty, mapped message and space
+for a positive-length output. It follows every rate crossing, the indirect
+[zero fill](HarnessX86/Memset.lean) and copy, and the call to the linked
+squeeze routine. The context wrapper always produces at least two bytes.
+
 ## Lean development (`HarnessX86/`)
 
 - `Code.lean`: generated from the ELF by `gen/emit_lean.py` (code of every function above and

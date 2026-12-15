@@ -53,6 +53,12 @@ for a positive-length output. It follows every rate crossing, the indirect
 [zero fill](HarnessX86/Memset.lean) and copy, and the call to the linked
 squeeze routine. The context wrapper always produces at least two bytes.
 
+The [WOTS+ digit proof](HarnessX86/Digits.lean) covers each of the three
+linked routines shared by the SHA-2 and SHAKE families. The returned vector
+contains exactly the FIPS 205 message digits and three checksum digits. This
+includes 32-bit word-vector growth, the paired checksum loop, and both
+branches of the final reservation.
+
 ## Lean development (`HarnessX86/`)
 
 - `Code.lean`: generated from the ELF by `gen/emit_lean.py` (code of every function above and

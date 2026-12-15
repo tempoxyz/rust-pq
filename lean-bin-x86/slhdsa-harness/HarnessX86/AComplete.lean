@@ -50,7 +50,7 @@ theorem codeXmss32 : Code xmss32 :=
 
 /-- The exact capacity check, possible grow/copy, register reload, SIMD
 store and length commit, with a single budget bound for both branches. -/
-theorem Code.run (c : Code q) (pc : s.rip = BitVec.ofNat 64 q.pc)
+theorem Code.runCached (c : Code q) (pc : s.rip = BitVec.ofNat 64 q.pc)
     (h4 : s.regs 4 = BitVec.ofNat 64 sp) (args : inputs q s sp ptr xs.length)
     (lo : bssEnd+120 ≤ sp) (hi : sp+640 ≤ 2^47) (al : sp%16=0)
     (wr : s.mem.accessible (sp-120) 760 true)
@@ -59,7 +59,8 @@ theorem Code.run (c : Code q) (pc : s.rip = BitVec.ofNat 64 q.pc)
     ReachesRet image (BitVec.ofNat 64 q.done) s fun t =>
       MemFrame s.mem t.mem (area q sp origin) ∧
       ∃ pt ct last, Held t.mem (sp+q.d) origin credit pt ct last (xs ++ outBytes s.mem (sp+q.src) q.n) ∧
-        live q s t sp pt (xs.length+q.n) := by
+        live q s t sp pt (xs.length+q.n) ∧
+        (q.mode=2 → t.mem.readLE (sp+q.cache) 8=pt) := by
   have g := c.layout
   obtain ⟨_,_,edge,_⟩ := consts
   have sz := g.width
@@ -76,10 +77,26 @@ theorem Code.run (c : Code q) (pc : s.rip = BitVec.ofNat 64 q.pc)
   obtain ⟨ready,fu⟩ := commit h (by omega) (by omega) mu
   rw [bytes_frame ft _ _ (by simp [area];omega)] at ready
   refine ⟨ft.trans fu (by simp [changes,area];intros;omega),p,b,o,ready,
-    u4,hp,hl,k.trans ku,?_⟩
-  intro r i ri
-  have := g.reads r i ri
-  rw [loads r i ri,ft.readLE _ _ (by simp [area];omega)]
+    ⟨u4,hp,hl,k.trans ku,?_⟩,?_⟩
+  · intro r i ri
+    have := g.reads r i ri
+    rw [loads r i ri,ft.readLE _ _ (by simp [area];omega)]
+  · intro eq
+    have := g.skip eq
+    exact (fu.readLE _ _ (by simp [changes];omega)).trans (r.2.2 eq)
+
+theorem Code.run (c : Code q) (pc : s.rip = BitVec.ofNat 64 q.pc)
+    (h4 : s.regs 4 = BitVec.ofNat 64 sp) (args : inputs q s sp ptr xs.length)
+    (lo : bssEnd+120 ≤ sp) (hi : sp+640 ≤ 2^47) (al : sp%16=0)
+    (wr : s.mem.accessible (sp-120) 760 true)
+    (v : Held s.mem (sp+q.d) origin credit ptr cap off xs)
+    (budget : origin+credit+4*(xs.length+q.n) ≤ limit) :
+    ReachesRet image (BitVec.ofNat 64 q.done) s fun t =>
+      MemFrame s.mem t.mem (area q sp origin) ∧
+      ∃ pt ct last, Held t.mem (sp+q.d) origin credit pt ct last (xs ++ outBytes s.mem (sp+q.src) q.n) ∧
+        live q s t sp pt (xs.length+q.n) := by
+  exact (c.runCached pc h4 args lo hi al wr v budget).mono fun _ ⟨f,p,b,o,h,regs,_⟩ =>
+    ⟨f,p,b,o,h,regs⟩
 
 end Append
 end HarnessX86.Process

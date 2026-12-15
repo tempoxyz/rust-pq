@@ -106,6 +106,15 @@ HEADLINE = [
     'HarnessX86.Process.SignF.code16',
     'HarnessX86.Process.SignF.code24',
     'HarnessX86.Process.SignF.code32',
+    'HarnessX86.Process.Append.Code.runCached',
+    'HarnessX86.Process.SignChain.Signer.correct',
+    'HarnessX86.Process.SignChain.signer16',
+    'HarnessX86.Process.SignChain.signer24',
+    'HarnessX86.Process.SignChain.signer32',
+    'HarnessX86.Process.SignTree.Signer.correct',
+    'HarnessX86.Process.SignTree.signer16',
+    'HarnessX86.Process.SignTree.signer24',
+    'HarnessX86.Process.SignTree.signer32',
 ]
 ALLOWED_AXIOMS = {'propext', 'Quot.sound', 'Classical.choice'}
 FORBIDDEN = re.compile(r'\b(sorry|admit|native_decide|bv_decide|implemented_by|extern)\b'

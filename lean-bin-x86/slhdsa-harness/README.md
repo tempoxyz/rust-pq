@@ -96,6 +96,13 @@ bytes to a [growable buffer](HarnessX86/AComplete.lean). It then proves
 Algorithm 17 runs on that same buffer, leaving both the signature bytes
 and the recovered key available to the hypertree signer.
 
+The [WOTS+ signer](HarnessX86/SignWots.lean) follows the digit computation
+and all variable-length chains, including the zero-step branch. The
+[XMSS signer](HarnessX86/SignXmss.lean) proves Algorithm 10 by transferring
+that vector header, computing the sibling at each height, and appending
+the nodes in order. Its frame preserves the inputs the next layer needs.
+These inlined blocks are not counted as process-level signing proofs.
+
 ## Lean development (`HarnessX86/`)
 
 - `Code.lean`: generated from the ELF by `gen/emit_lean.py` (code of every function above and

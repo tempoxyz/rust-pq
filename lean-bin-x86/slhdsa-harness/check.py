@@ -7,13 +7,12 @@
    (loaded image, every verified function, the round-constant table) match fixture.json;
 2. regenerates Code.lean and Image.lean, including the complete linked text, from the ELF;
 3. requires direct imports of the repository's Lean specifications;
-4. executes the ELF live (stdin/stdout keygen, sign, verify against NIST ACVP vectors and a
-   round trip with tampering);
-5. builds the Lean project (every HarnessX86/*.lean must be imported by HarnessX86.lean) and
-   audits the axioms of the headline theorems;
-6. rejects sorry / admit / native_decide / bv_decide / axiom declarations in the sources;
-7. negative controls: mutated code bytes (permute, bcmp, finish's 0x1f padding), a mutated .rodata byte and a mutated
-   specification rotation must each make the Lean build fail.
+4. executes the ELF against ACVP and framing tests on all twelve parameter sets;
+5. checks every executable segment and instruction boundary using the Lean image and Janus;
+6. builds the complete Lean project, checks the named results and sweeps every declaration;
+7. rejects forbidden constructs in the sources;
+8. starts each negative control with a successful unmodified build on the same target, then
+   requires a proof failure in the expected module after exactly one mutation.
 Exit status 0 iff every step passes.
 """
 import hashlib, json, os, re, shutil, subprocess, sys, tempfile
@@ -52,6 +51,10 @@ HEADLINE = [
     'HarnessX86.Process.keygen_shake_192f',
     'HarnessX86.Process.keygen_shake_256s',
     'HarnessX86.Process.keygen_shake_256f',
+    'HarnessX86.Process.memcpy',
+    'HarnessX86.Process.Arena.Code.run',
+    'HarnessX86.Process.Arena.Method.run',
+    'HarnessX86.Process.Arena.grow',
 ]
 ALLOWED_AXIOMS = {'propext', 'Quot.sound', 'Classical.choice'}
 FORBIDDEN = re.compile(r'\b(sorry|admit|native_decide|bv_decide|implemented_by|extern)\b'
@@ -108,9 +111,9 @@ def check_hashes(fx, elf):
         w = want.get(f['lean'])
         good = (w is not None and int(w['addr'], 16) == f['addr'] and w['bytes'] == f['size']
                 and w['sha256'] == f['sha256'] and w['symbol'] == f['symbol'])
-        od = run(['objdump', '-d', '--start-address=%#x' % f['addr'],
+        od = run(['objdump', '-d', '--no-show-raw-insn', '--start-address=%#x' % f['addr'],
                   '--stop-address=%#x' % (f['addr'] + f['size']), elf])
-        n = len(re.findall(r'^\s+[0-9a-f]+:\t', od.stdout, re.M)) if od.returncode == 0 else -1
+        n = len(re.findall(r'^\s+[0-9a-f]+:\s+\S+', od.stdout, re.M)) if od.returncode == 0 else -1
         good = good and n == w['instructions']
         step('function %s: addr/size/sha256/instructions' % f['lean'], good,
              '%#x, %d bytes, %d insns' % (f['addr'], f['size'], n))
@@ -179,14 +182,29 @@ def check_lean():
         r = run(['lake', 'env', 'lean', aux], timeout=1800)
     finally:
         os.unlink(aux)
-    found = {}
-    for t in names:
-        mm = re.search(r"'%s' depends on axioms: \[(.*?)\]" % re.escape(t), r.stdout, re.S)
-        nm = re.search(r"'%s' does not depend on any axioms" % re.escape(t), r.stdout)
-        found[t] = set(a.strip() for a in mm.group(1).split(',')) if mm else (set() if nm else None)
-    ok = r.returncode == 0 and all(v is not None and v <= ALLOWED_AXIOMS for v in found.values())
+    lines = r.stdout.splitlines()
+    ok = (r.returncode == 0 and bool(names) and len(names) == len(set(names)) == len(lines))
+    for name, line in zip(names, lines):
+        m = re.fullmatch(r"'(.+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)", line)
+        if not m or m[1] != name or (m[2] and not set(m[2].split(', ')) <= ALLOWED_AXIOMS):
+            ok = False
     step('axiom audit (%d theorems)' % len(names), ok,
-         '; '.join('%s: %s' % (k.split('.')[-1], sorted(v) if v is not None else '?') for k, v in found.items()))
+         'standard axioms only' if ok else (r.stderr + r.stdout)[-2400:])
+
+
+def check_image(elf):
+    r = run(['lake', 'env', 'lean', '--run', 'gen/check_image.lean', elf], timeout=600)
+    step('Lean image matches ELF and all RX instructions decode', r.returncode == 0,
+         (r.stdout + r.stderr).strip()[-1200:])
+
+
+def check_all():
+    r = run(['../../scripts/kernel-bypass-ban.sh', 'HarnessX86', 'HarnessX86.lean',
+             'gen/check_image.lean', *['../../lean/Spec/%s.lean' % f for f in SPEC_FILES]], timeout=120)
+    step('source checks', r.returncode == 0, (r.stdout + r.stderr).strip()[-1200:])
+    r = run(['../../scripts/axiom-sweep.sh', 'lean-bin-x86/slhdsa-harness', '.:HarnessX86'], timeout=7200)
+    step('every harness declaration', r.returncode == 0 and 'axiom sweep: ok' in r.stdout,
+         (r.stdout + r.stderr).strip()[-1200:])
 
 
 def check_forbidden():
@@ -218,14 +236,14 @@ def check_negative(args):
         step('negative controls', False, 'skipped (--skip-negative): not a full check')
         return
     controls = [
-        ('permute code byte 700 flipped', 'HarnessX86/Code.lean', lambda s: mutate_list(s, 'code', 700)),
-        ('bcmp code byte 20 flipped', 'HarnessX86/Code.lean', lambda s: mutate_list(s, 'bcmpCode', 20)),
-        ('finish padding byte 0x1f flipped', 'HarnessX86/Code.lean', lambda s: mutate_list(s, 'finishCode', 40)),
-        ('rodata round-constant byte flipped', 'HarnessX86/Code.lean', lambda s: mutate_list(s, 'rodata', 8 * 5 + 1)),
-        ('spec rotation changed', '../../lean/Spec/Shake256.lean',
+        ('Segments', 'permute code byte 700 flipped', 'HarnessX86/Code.lean', lambda s: mutate_list(s, 'code', 700)),
+        ('Memcmp', 'bcmp code byte 20 flipped', 'HarnessX86/Code.lean', lambda s: mutate_list(s, 'bcmpCode', 20)),
+        ('FinishProof', 'finish padding byte 0x1f flipped', 'HarnessX86/Code.lean', lambda s: mutate_list(s, 'finishCode', 40)),
+        ('Main', 'rodata round-constant byte flipped', 'HarnessX86/Code.lean', lambda s: mutate_list(s, 'rodata', 8 * 5 + 1)),
+        ('Segments', 'spec rotation changed', '../../lean/Spec/Shake256.lean',
          lambda s: s.replace('#[0,1,62,28,27,', '#[0,1,61,28,27,', 1)),
     ]
-    for name, path, fn in controls:
+    for module, name, path, fn in controls:
         tmp = tempfile.mkdtemp(prefix='slhdsa-x86-neg-')
         try:
             d = os.path.join(tmp, 'lean-bin-x86', 'slhdsa-harness')
@@ -246,11 +264,23 @@ def check_negative(args):
             if s2 == s:
                 step('negative control: ' + name, False, 'mutation did not apply')
                 continue
+            # A broken scratch tree or a failure in a dependency is not evidence.
+            cmd = ['lake', 'build', 'HarnessX86.' + module]
+            clean = run(cmd, cwd=d, timeout=7200)
+            if clean.returncode != 0:
+                step('negative control: ' + name, False, 'unmodified target failed: ' +
+                     (clean.stdout + clean.stderr)[-1200:])
+                continue
             open(p, 'w').write(s2)
-            r = run(['lake', 'build'], cwd=d, timeout=7200)
-            fail_mod = sorted(set(re.findall(r'(HarnessX86\.\w+)', ''.join(
-                l for l in r.stdout.splitlines(True) if 'error' in l.lower() or l.startswith('- ')))))
-            step('negative control: ' + name, r.returncode != 0, 'build fails: %s' % ','.join(fail_mod[:6]))
+            r = run(cmd, cwd=d, timeout=7200)
+            output = r.stdout + '\n' + r.stderr
+            errors = re.findall(r'^error: ([^\n]+\.lean):\d+:\d+: (.*)$', output, re.M)
+            expected = 'HarnessX86/' + module + '.lean'
+            ok = (r.returncode != 0 and errors and all(src.endswith(expected) for src, _ in errors)
+                  and not re.search(r'out of memory|stack overflow|timed out|timeout|interrupted|'
+                                    r'permission denied|failed to open|cannot allocate memory|'
+                                    r'exited with code|unknown module prefix', output, re.I))
+            step('negative control: ' + name, bool(ok), 'expected failure in ' + module if ok else output[-1600:])
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
@@ -266,6 +296,8 @@ def main():
         check_spec()
         check_live(elf)
         check_lean()
+        check_image(elf)
+        check_all()
         check_forbidden()
         check_negative(args)
     except Exception as e:  # fail closed

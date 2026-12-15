@@ -498,7 +498,7 @@ theorem sponge_finish_correct : Summary program finishBase FinPre (fun s s' =>
     simp
   · refine after_call s hpre _ _ _ ?_ rfl (by simp [setRegF]) (by simp [setRegF]) (by simp [setRegF])
       (by simp [setRegF]) (by simp [setRegF]) (by simp [setRegF]) (by simp [setRegF]) (by simp [setRegF]) rfl rfl
-    exact shift_eq _
+    rw [← shift_eq]
 
 /-- End to end: if the sponge state at RDI is SHAKE256 having absorbed msg, then the n bytes
 written at RSI are exactly SHAKE256(msg, n). -/

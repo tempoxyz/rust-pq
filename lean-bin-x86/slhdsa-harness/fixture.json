@@ -24,7 +24,7 @@
       "addr": "0x205960",
       "bytes": 45,
       "sha256": "646eb1d702193202946033d255387f72756c690b3c47e20bb1373672a92dca1b",
-      "instructions": 16
+      "instructions": 15
     },
     {
       "lean": "memcmp",

@@ -20,11 +20,11 @@ theorem mem_ext {m m' : Memory} (hr : m.regions = m'.regions)
 theorem copy4 (s : State) (pc : s.rip = 0x2059b0#64) (d a n i : Nat)
     (h0 : s.regs 0 = BitVec.ofNat 64 d) (h6 : s.regs 6 = BitVec.ofNat 64 a)
     (h7 : s.regs 7 = BitVec.ofNat 64 i) (h2 : s.regs 2 = BitVec.ofNat 64 n)
-    (h1 : s.regs 1 = 0) (hi : i + 4 ≤ n)
+    (hi : i + 4 ≤ n)
     (hd : d + n ≤ 2^47) (ha : a + n ≤ 2^47) (hne : d+n ≤ a ∨ a+n ≤ d)
     (hw : s.mem.accessible d n true) (hr : s.mem.accessible a n false) :
     ReachesRet image (0x2059e1#64) s fun t =>
-      t.regs 0 = s.regs 0 ∧ t.regs 1 = 0 ∧ t.regs 2 = s.regs 2 ∧
+      t.regs 0 = s.regs 0 ∧ t.regs 1 = s.regs 1 ∧ t.regs 2 = s.regs 2 ∧
       t.regs 6 = s.regs 6 ∧ t.regs 7 = BitVec.ofNat 64 (i+4) ∧
       t.regs 4 = s.regs 4 ∧ saved s t ∧
       t.flags.zf = some (decide (i + 4 = n)) ∧
@@ -108,23 +108,23 @@ theorem copyLoop (d a n : Nat) (hd : d + n ≤ 2^47) (ha : a + n ≤ 2^47)
   induction k with
   | zero =>
     intro s i hi hp h0 h6 h7 h2 h1 hw hr
-    refine chain (copy4 s hp d a n i h0 h6 h7 h2 h1 (by omega) hd ha hne hw hr) ?_
+    refine chain (copy4 s hp d a n i h0 h6 h7 h2 (by omega) hd ha hne hw hr) ?_
     rintro t pt ⟨r0,r1,r2,r6,r7,r4,rs,zf,hm⟩
     have z : t.flags.zf = some true := by rw [zf, decide_eq_true (by omega)]
-    refine chain (cdone t pt z r1) ?_
+    refine chain (cdone t pt z (r1.trans h1)) ?_
     rintro u pu ⟨ru,mu⟩
     refine ReachesRet.done pu ⟨by rw [ru,r0], by rw [ru,r4], ?_, mu.trans hm⟩
     simpa only [saved, ru] using rs
   | succ k ih =>
     intro s i hi hp h0 h6 h7 h2 h1 hw hr
-    refine chain (copy4 s hp d a n i h0 h6 h7 h2 h1 (by omega) hd ha hne hw hr) ?_
+    refine chain (copy4 s hp d a n i h0 h6 h7 h2 (by omega) hd ha hne hw hr) ?_
     rintro t pt ⟨r0,r1,r2,r6,r7,r4,rs,zf,hm⟩
     have z : t.flags.zf = some false := by rw [zf, decide_eq_false (by omega)]
     refine chain (cagain t pt z) ?_
     rintro u pu ⟨ru,mu⟩
     have su : saved s u := by unfold saved; rw [ru]; exact rs
     refine chain (ih u (i+4) (by omega) pu (by rw [ru,r0,h0]) (by rw [ru,r6,h6])
-      (by rw [ru,r7]) (by rw [ru,r2,h2]) (by rw [ru,r1]) (by rw [mu,hm]; exact hw)
+      (by rw [ru,r7]) (by rw [ru,r2,h2]) (by rw [ru,r1,h1]) (by rw [mu,hm]; exact hw)
       (by rw [mu,hm]; exact hr)) ?_
     rintro v pv ⟨v0,v4,vs,vm⟩
     refine ReachesRet.done pv ⟨by rw [v0,ru,r0], by rw [v4,ru,r4], su.trans vs, ?_⟩

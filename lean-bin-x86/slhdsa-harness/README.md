@@ -32,12 +32,17 @@ proofs and native tests do not increase the table counts.
 |---|---|---|---|
 | `slhdsa::shake256::permute` | 0x21a3c0 | 1382 | 348 |
 | `slhdsa::shake256::Sponge::finish` | 0x21a930 | 162 | 50 |
-| `bcmp` | 0x205960 | 45 | 16 |
+| `bcmp` | 0x205960 | 45 | 15 |
 | `memcmp` (tail jump to `bcmp`) | 0x226d98 | 5 | 1 |
 
-The `memcpy` proof covers the 208-byte copies used by the SHAKE path, not arbitrary
-lengths. The presence of a routine such as `memset` in the image does not by itself
-establish a contract for it.
+The [memcpy proof](HarnessX86/Memcpy.lean) covers arbitrary disjoint
+mapped slices, including zero and the unrolled loop's one- to three-byte
+tails. The [allocator](HarnessX86/ArenaRun.lean) and [vector](HarnessX86/VectorRun.lean)
+proofs cover initial allocation and relocation inside the 16 MiB arena,
+including four-byte alignment, the actual indirect copy through the GOT,
+and the new capacity and pointer. They require the old allocation to fit
+and sufficient space for the new one. They do not assume anything about
+the new buffer's prior contents.
 
 ## Lean development (`HarnessX86/`)
 
@@ -89,12 +94,23 @@ Axioms of every headline theorem: `propext`, `Quot.sound`, `Classical.choice` (t
 
 Fail-closed; exit 0 only if every step passes: builds the ELF twice in separate target
 directories and requires identical bytes matching `fixture.json`; regenerates `Code.lean`
-and `Image.lean` and requires them unchanged; checks the shared spec import; runs the ELF
-live (`gen/live_test.py`: ACVP keyGen/sigGen/sigVer for SLH-DSA-SHAKE-128s/f and SHA2-128s/f, plus a
-keygen → sign → verify round trip with tampered signature/message/context rejected); builds the
-Lean project (every `HarnessX86/*.lean` imported) and audits the headline theorems' axioms; scans
-for forbidden constructs; and runs negative controls (flipped `permute`, `bcmp` and `finish` code
-bytes, a flipped `.rodata` byte and a changed spec rotation must each break the build).
+and `Image.lean` and requires them unchanged; and checks the shared spec import.
+[The image test](gen/check_image.lean) compares the load bytes and uses Janus
+to decode the complete 141,485-byte RX partition (29,713 instructions). This
+is a regression check on the representation, not a proof of every path.
+
+[The live test](gen/live_test.py) exercises all twelve sets. It runs every
+keyGen vector and every encodable pure external sigGen and sigVer vector,
+then checks round trips, tampering and framing errors. The fixed-width wire
+format cannot express a signature with a different length while preserving
+the following context and message. Those vectors are reported separately;
+a parser error never counts as a signature rejection.
+
+The Lean check imports every module, reports the named results, sweeps all
+harness declarations and scans for forbidden constructs. Each negative
+control first builds its unchanged target in the same scratch directory,
+then requires a diagnostic in the intended proof module after a changed
+`permute`, `bcmp` or `finish` byte, round constant or spec rotation.
 
 ## Trust base
 

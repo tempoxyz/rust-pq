@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
 """Live stdin/stdout test of the freestanding x86-64 SLH-DSA harness ELF.
 
-Runs the ELF (one process per operation) on NIST ACVP vectors from ../../vectors for
-SLH-DSA-SHAKE-128s/f and SLH-DSA-SHA2-128s/f: keyGen (all cases), sigGen (external, pure
-interface; the first cases of each group), sigVer (external interface, all cases, both
-accepted and rejected ones), plus a keygen -> sign -> verify round trip with tampered
-signature / message / context rejection. Usage:
+Exercise all twelve sets. Every pure external ACVP vector fitting the
+fixed-width protocol must give exactly the expected stdout and exit 0.
+A signature with the wrong byte count has no unambiguous wire encoding:
+the context length immediately follows the fixed-size signature. Report
+these inputs separately and test actual framing errors independently.
     python3 -I gen/live_test.py <elf> <vectors-dir> [--quick]
 Exit status 0 iff every case passes.
 """
 import json, os, subprocess, sys
 
-SETS = [('shake-128s', 6, 16), ('shake-128f', 7, 16), ('sha2-128s', 0, 16), ('sha2-128f', 1, 16)]
-
+FORMS = [('128s', 16, 7856), ('128f', 16, 17088), ('192s', 24, 16224),
+         ('192f', 24, 35664), ('256s', 32, 29792), ('256f', 32, 49856)]
+SETS = [(family + '-' + form, base + i, n, size)
+        for family, base in [('sha2', 0), ('shake', 6)]
+        for i, (form, n, size) in enumerate(FORMS)]
 
 def run(elf, op, idx, payload):
     r = subprocess.run([elf], input=bytes([op, idx]) + payload, capture_output=True, timeout=600)
@@ -22,7 +25,7 @@ def run(elf, op, idx, payload):
 def main():
     elf, vdir = sys.argv[1], sys.argv[2]
     quick = '--quick' in sys.argv[3:]
-    fails, total = [], 0
+    fails, total, unencodable = [], 0, 0
 
     def check(name, ok):
         nonlocal total
@@ -30,7 +33,7 @@ def main():
         if not ok:
             fails.append(name)
 
-    for setname, idx, n in SETS:
+    for setname, idx, n, size in SETS:
         v = json.load(open(os.path.join(vdir, 'slh-dsa-%s.json' % setname)))
         counts = [0, 0, 0]
         for g in v['keyGen']:
@@ -44,7 +47,7 @@ def main():
             if g['signatureInterface'] != 'external' or g['preHash'] != 'pure':
                 continue
             det = g['deterministic'] in (True, 'True')
-            for t in g['tests'][: (1 if quick else 2)]:
+            for t in g['tests'][:1] if quick else g['tests']:
                 sk = bytes.fromhex(t['sk'])
                 rnd = sk[2 * n:3 * n] if det else bytes.fromhex(t['additionalRandomness'])
                 ctx = bytes.fromhex(t['context'])
@@ -59,21 +62,29 @@ def main():
             for t in g['tests']:
                 ctx = bytes.fromhex(t['context'])
                 sig = bytes.fromhex(t['signature'])
+                if len(sig) != size:
+                    if t['testPassed'] not in (False, 'False'):
+                        raise ValueError(f"positive case of wrong size: {setname} {t['tcId']}")
+                    unencodable += 1
+                    continue
                 payload = bytes.fromhex(t['pk']) + sig + bytes([len(ctx)]) + ctx + bytes.fromhex(t['message'])
                 rc, out = run(elf, 2, idx, payload)
                 want = bytes([1 if t['testPassed'] in (True, 'True') else 0])
-                # A signature of the wrong length is malformed input (exit 2) for the harness.
-                ok = (rc == 0 and out == want) or (want == b'\x00' and rc == 2 and out == b'')
+                ok = (rc, out) == (0, want)
                 check('%s sigVer tcId %s' % (setname, t['tcId']), ok)
                 counts[2] += 1
-        # round trip
+        if not all(counts):
+            raise ValueError(f"empty ACVP group: {setname} {counts}")
+        # Round trip and independent, unambiguous framing failures.
         seeds = bytes(range(1, 3 * n + 1))
         rc, kp = run(elf, 0, idx, seeds)
         check('%s roundtrip keygen' % setname, rc == 0 and len(kp) == 6 * n)
         sk, pk = kp[:4 * n], kp[4 * n:]
         msg, ctx = b'hash-based signatures', b'ctx'
         rc, sig = run(elf, 1, idx, sk + bytes([4]) * n + bytes([len(ctx)]) + ctx + msg)
-        check('%s roundtrip sign' % setname, rc == 0 and len(sig) > 0)
+        check('%s roundtrip sign' % setname, rc == 0 and len(sig) == size)
+        if len(sig) != size:
+            continue
 
         def ver(s, c, m):
             r, o = run(elf, 2, idx, pk + s + bytes([len(c)]) + c + m)
@@ -85,8 +96,13 @@ def main():
             bad = bytearray(sig)
             bad[pos] ^= 1
             check('%s reject flipped sig byte %d' % (setname, pos), ver(bytes(bad), ctx, msg) == (0, b'\x00'))
-        check('%s malformed input exit 2' % setname, run(elf, 2, idx, pk)[0] == 2)
-        print('%s: keyGen %d, sigGen %d, sigVer %d, round trip + 8 rejections' % (setname, *counts))
+        for label, wire in [('missing signature', pk), ('short signature', pk + sig[:-1]),
+                            ('missing length', pk + sig), ('short context', pk + sig + b'\x02a')]:
+            check(f'{setname} {label}', run(elf, 2, idx, wire) == (2, b''))
+        check(f'{setname} extra seed byte', run(elf, 0, idx, seeds + b'!') == (2, b''))
+        check(f'{setname} sign without context length', run(elf, 1, idx, sk + bytes(n)) == (2, b''))
+        print('%s: keyGen %d, sigGen %d, sigVer %d, round trip + 13 rejections' % (setname, *counts))
+    print(f'{unencodable} wrong-width ACVP signatures not representable (not counted)')
     print('%d/%d cases pass' % (total - len(fails), total))
     for f in fails:
         print('FAIL', f)

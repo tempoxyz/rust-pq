@@ -74,6 +74,12 @@ Each step uses the supplied chaining state, not a hash oracle.
 routine. The [FIPS bridge](HarnessX86/QAction.lean) identifies the batched
 iterations with `Spec.chain`, including when the starting digit is 15.
 
+The three [SHA-2 WOTS+ public-key routines](HarnessX86/UWots.lean)
+refine Algorithm 6, including the [hash over all endpoints](HarnessX86/UThash.lean).
+The latter covers the unrolled 35-value gather and 10 SHA-256 blocks at
+128 bits, and the 51- and 67-value gathers with respectively 10 and 18
+SHA-512 blocks at 192 and 256 bits.
+
 The [memcpy proof](HarnessX86/Memcpy.lean) covers arbitrary disjoint
 mapped slices, including zero and the unrolled loop's one- to three-byte
 tails. The [allocator](HarnessX86/ArenaRun.lean) and [vector](HarnessX86/VectorRun.lean)

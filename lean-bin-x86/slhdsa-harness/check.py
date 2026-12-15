@@ -174,6 +174,11 @@ HEADLINE = [
     'HarnessX86.Process.Sha.Keys.runConst',
     'HarnessX86.Process.Sha.Keys.sk_blocks',
     'HarnessX86.Process.Sha.Keys.sk_call',
+    'HarnessX86.Process.Sha.Thash.runSmall',
+    'HarnessX86.Process.Sha.Thash.runBig',
+    'HarnessX86.Process.Sha.Thash.thash_values',
+    'HarnessX86.Process.Sha.Plus.wots_pk_gen',
+    'HarnessX86.Process.Sha.Plus.call',
 ]
 ALLOWED_AXIOMS = {'propext', 'Quot.sound', 'Classical.choice'}
 FORBIDDEN = re.compile(r'\b(sorry|admit|native_decide|bv_decide|implemented_by|extern)\b'

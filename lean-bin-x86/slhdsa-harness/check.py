@@ -162,6 +162,14 @@ HEADLINE = [
     'HarnessX86.Process.Sha.Seed.inline218c20',
     'HarnessX86.Process.Sha.Seed.inline206030',
     'HarnessX86.Process.Sha.Seed.inline225922',
+    'HarnessX86.Process.Sha.Portable.compressor16',
+    'HarnessX86.Process.Sha.Portable.compressor24',
+    'HarnessX86.Process.Sha.Portable.compressor32',
+    'HarnessX86.Process.Sha.Portable.inner',
+    'HarnessX86.Process.Sha.Portable.block',
+    'HarnessX86.Process.Sha.Portable.loop',
+    'HarnessX86.Process.Sha.Portable.correct',
+    'HarnessX86.Process.Sha.Portable.call',
 ]
 ALLOWED_AXIOMS = {'propext', 'Quot.sound', 'Classical.choice'}
 FORBIDDEN = re.compile(r'\b(sorry|admit|native_decide|bv_decide|implemented_by|extern)\b'

@@ -63,6 +63,12 @@ The resulting cached states are exactly the initial SHA-256 compression of
 the zero-extended public seed, and (for 192/256) the corresponding SHA-512
 compression. The proof checks the two different field orders in the binary.
 
+The [portable chain proof](HarnessX86/PChain.lean) covers all three SHA-2
+batch routines, for 1–128 blocks and arbitrary unsigned 32-bit start and
+stop indices. It covers skipped chains as well as iterated hashing, the
+in-place updates and the [return to the caller](HarnessX86/PCall.lean).
+Each step uses the supplied chaining state, not a hash oracle.
+
 The [memcpy proof](HarnessX86/Memcpy.lean) covers arbitrary disjoint
 mapped slices, including zero and the unrolled loop's one- to three-byte
 tails. The [allocator](HarnessX86/ArenaRun.lean) and [vector](HarnessX86/VectorRun.lean)

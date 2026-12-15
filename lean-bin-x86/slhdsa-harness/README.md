@@ -101,7 +101,15 @@ and all variable-length chains, including the zero-step branch. The
 [XMSS signer](HarnessX86/SignXmss.lean) proves Algorithm 10 by transferring
 that vector header, computing the sibling at each height, and appending
 the nodes in order. Its frame preserves the inputs the next layer needs.
-These inlined blocks are not counted as process-level signing proofs.
+
+The [hypertree loop](HarnessX86/SignHt.lean) proves Algorithm 12,
+including each change of tree and leaf and the last layer, which does
+not reconstruct a new root. The [signature assembly](HarnessX86/Serialize.lean)
+covers all six linked copies of the code that concatenates the randomizer,
+FORS and hypertree signatures, including reallocations. The [SHAKE signer
+body](HarnessX86/SignBody.lean) composes the steps from the digest's
+FORS indices through the return of the signature vector. This alone does
+not establish signing from process entry.
 
 ## Lean development (`HarnessX86/`)
 

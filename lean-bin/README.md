@@ -1,9 +1,10 @@
 # AArch64 machine-code verification
 
-**The [whole-process proofs](#slh-dsa-and-keccak-coverage) cover key generation
-and verification for all 12 SLH-DSA parameter sets, and signing for all six
-SHAKE sets.** They start at the ELF entry point and end at the specified stdout and
-exit status. These results use the AArch64 model, not a side-by-side execution test.
+**[One theorem](Harness/Main/All.lean) covers all 36 SLH-DSA operations:**
+key generation, signing and verification for each of the twelve FIPS 205
+parameter sets. It starts at the ELF loader and ends at exact stdout and
+normal exit 0. This is a proof for the pinned AArch64 binary and the
+[specified inputs](#slh-dsa-and-keccak-coverage), not a comparison on test vectors.
 
 **One SHA-256 block, two independent proofs, one executable.** Given a valid
 entry state, the outlined compression routine in [slhdsa-harness.elf](bin/slhdsa-harness.elf)
@@ -54,7 +55,7 @@ the K reference as ADRP/ADD. The object and its read-only data are appended
 without moving the previous 34,326 words or the BSS. There is no second
 SHA-256 target ELF. The existing SLH-DSA dispatch **does not call this new
 entry**. The claim is about these machine-code slices, not every inline copy,
-rustc correctness, other builds or all SHA-2 parameter sets. The two panic
+rustc correctness or other builds. The two panic
 tails are outside the traces: the proofs establish that the bounds branches
 are not taken under the contract's length hypothesis.
 
@@ -128,13 +129,25 @@ in the production inventory. On x86 Linux, `--qemu` uses
 The freestanding harness reads an operation, parameter-set selector and
 payload from stdin. [Harness/Main](Harness/Main) contains whole-ELF
 `ElfCorrect` theorems (from entry to specified stdout and exit 0, under
-each theorem's loader, input and resource conditions). **30 of the 36
-operation/parameter-set pairs** have this guarantee:
+the model's loader, input and resource conditions). The
+[combined theorem](Harness/Main/All.lean), `Harness.Main.slh_dsa_correct`,
+quantifies over both hash families, six forms and every well-sized request.
+It relates the actual input bytes to a single output computed by the
+reference algorithm. No internal routine, valid signature or prior
+key generation is a hypothesis. The 36 cases are exhaustive:
 
 | FIPS 205 family | Keygen | Sign | Verify |
 | --- | --- | --- | --- |
 | SHAKE | All six | All six | All six |
-| SHA-2 | All six | — | All six |
+| SHA-2 | All six | All six | All six |
+
+The precondition is a valid modeled Linux process with at least 1 GiB of
+available initial physical memory (the `ElfCorrect` default) and stdin equal
+to the encoded request. The first two bytes are the operation (0, 1, 2)
+and set selector (0–5 SHA-2, 6–11 SHAKE). Each family uses the order 128s,
+128f, 192s, 192f, 256s, 256f. These are functional correctness and
+termination results. They do not assert constant-time execution, correctness
+of other builds or a universal result for malformed inputs.
 
 Key generation accepts three arbitrary n-byte seeds. It writes the exact
 secret key followed by the public key from `Spec.slhKeygenInternal`. The
@@ -152,7 +165,7 @@ the corresponding family and width. The 128-bit path includes the SIMD
 shuffle and all three inlined schedules and round loops; the wider paths
 use HMAC-SHA-512. The caller provides the specified stack and at least
 the message length plus 2,304 free arena bytes. The increase is bounded
-by the message length plus 1,152. These are not whole signing proofs.
+by the message length plus 1,152. The signer discharges these bounds after encoding the context.
 
 Verification covers all twelve parameter sets, including both accepting and
 rejecting signatures. Given a 2n-byte public key, a signature of the selected
@@ -178,8 +191,7 @@ return the digest in the actual capacity/pointer/length vector. Discarded
 scratch is not asserted to be zero. The linked
 [128](Harness/Sha2/Thash16Ok.lean), [192](Harness/Sha2/Thash24Ok.lean) and
 [256](Harness/Sha2/Thash32Ok.lean) tweakable hash contracts also cover
-`Spec.T` on the concatenated FORS roots. These are subroutines, not new
-entry-to-exit cases.
+`Spec.T` on the concatenated FORS roots. Both signing and verification use these results.
 
 **SHA-2 FORS subtree generation (Algorithm 15)** is proved for
 [128](Harness/Sha2/Fors16Ok.lean), [192](Harness/Sha2/Fors24Ok.lean) and
@@ -191,7 +203,7 @@ both calls and the final pair hash, including the linked SHA-512 code at
 the two larger widths. The contracts require the specified seed context,
 stack and FORS tree address at layer zero, height below 32 and a one-past
 leaf counter below 2^32. The `FBatch` reference lemmas identify the result
-with `Spec.forsNode`. This does not establish a complete signature.
+with `Spec.forsNode`. The signing proof uses these results for the authentication paths.
 
 **SHA-2 FORS public-key recovery (Algorithm 17)** is proved for
 [128](Harness/Sha2/Fpk16Ok.lean), [192](Harness/Sha2/Fpk24Ok.lean) and
@@ -202,8 +214,7 @@ to 35 trees in a batch, gathering the parent hashes with an unrolled
 sequence of copies. The other widths use SHA-512 on each path. The
 `reference` lemmas identify the output with `Spec.forsPkFromSig`. The
 contracts require 9,500 bytes of arena headroom and bound the increase
-by 9,000 bytes. These are call-site guarantees, not additional rows of
-whole-program coverage.
+by 9,000 bytes. Both signing and verification connect this result to their hypertree computations.
 
 **SHA-2 XMSS recovery (Algorithm 11)** is also proved as a subroutine for
 [128](Harness/Sha2/Xpk16Ok.lean), [192](Harness/Sha2/Xpk24Ok.lean) and
@@ -212,28 +223,28 @@ length, these contracts reconstruct the WOTS+ public key using the actual
 digit buffer and fold in the authentication path. The accompanying
 `root_eq` theorems identify the result with `Spec.xmssPkFromSig`. The
 128-bit build calls the linked pair hash. The other two build each
-SHA-512 block inline and call the linked compression routine. These
-contracts do not by themselves cover the full signing or verification
-process, so they do not change the table.
+SHA-512 block inline and call the linked compression routine. These contracts apply to arbitrary signature bytes, not just signatures produced by this executable.
 
-[Signing](Harness/Main/Sign.lean) covers all six SHAKE parameter sets. Given
-an arbitrary 4n-byte private key, n bytes of additional randomness, a context
-of at most 255 bytes and a message such that the entire request is shorter
-than 1 MiB, the ELF writes exactly the signature from `Spec.slhSign`
-(Algorithm 22). Here n is 16, 24 or 32. The proof follows the public wrapper
-through context allocation, randomized hashing, digest decoding, FORS and
-hypertree signing, then follows the vector return through `write_all` and exit.
-The [shared dispatcher](Harness/Main/SignSteps.lean) and [context builder
-call](Harness/Main/SignApi.lean) cover both families. They do **not** by
-themselves prove SHA-2 signing.
+**Signing** covers [SHAKE](Harness/Main/Sign.lean) and
+[SHA-2](Harness/Main/SignSha2.lean). Given any 4n-byte private key, n bytes
+of additional randomness, a context of at most 255 bytes and a message such
+that the entire request is shorter than 1 MiB, stdout is exactly the
+signature from `Spec.slhSign` (Algorithm 22). Here n is 16, 24 or 32. The
+[shared process proof](Harness/Main/SignProcess.lean) follows the request
+through [dispatch](Harness/Main/SignSteps.lean), the public call, the
+returned vector, `write_all` and exit. The [context builder](Harness/Main/SignApi.lean)
+prefixes the message even when it or the context is empty.
 
-The [caller](Harness/Main/SignShake.lean) instantiates the
-[128](Harness/Shake/Sign16Contract.lean), [192](Harness/Shake/Sign24Contract.lean)
-and [256](Harness/Shake/Sign32Contract.lean) contracts. These use the mapped
-read-only parameters, bound the output buffer and expose the spill slot
-reused by `write_all`. The [headline list](Audit.lean)
-is the exact inventory. The linked musl contracts are discharged in
-[MemOpsProof.lean](Harness/MemOpsProof.lean).
+The [SHAKE caller](Harness/Main/SignShake.lean) and
+[SHA-2 caller](Harness/Main/SignSha2.lean) establish their own parameter,
+table and frame requirements. For SHA-2 the
+[128](Harness/Sha2/Sign16Ok.lean), [192](Harness/Sha2/Sign24Ok.lean) and
+[256](Harness/Sha2/Sign32Ok.lean) proofs follow stack probes, key loading,
+randomization, digest decoding, FORS signing and recovery, all hypertree
+layers and assembly of the final signature. They return the spill slot
+reused by the output routine. The [named checks](Audit.lean) include the
+combined theorem and all 36 individual results. Linked musl contracts are
+discharged in [MemOpsProof.lean](Harness/MemOpsProof.lean).
 
 The separate [Keccak driver](driver) remains a stand-alone proof target
 for the 244-instruction permutation (`rustc 1.97.1`, release, musl,
@@ -248,14 +259,14 @@ It is not a source of SHA-256 instructions.
 | [Permute](Harness/Permute), [Sponge](Harness/Sponge) | Keccak-f[1600], the link to the Keccak spec, and `finish_ok` using `permute_ok` at both calls. |
 | [MemOps](Harness/MemOps.lean), [MemOpsProof](Harness/MemOpsProof.lean), [Alloc](Harness/Alloc) | Call-site contracts for the linked musl memory operations and the bump allocator. |
 | [Shake](Harness/Shake) | `Adrs`, `Start`, `Thash`, `ThashPair`, `HMsg`, `WDig` and `Wots` feed the XMSS and FORS tree proofs. `Kg` is keygen, `Sign16/24/32` signing, and `Fpk`, `Xpk`, `Ht`, `Vfy` reconstruct and compare the signature root. Sizes 16, 24 and 32 refer to the hash output in bytes. |
-| [Sha2](Harness/Sha2) | The SHA-2 paths in SLH-DSA include SHA-256, SHA-512, MGF1, key generation and verification for all six SHA-2 sets. [Portable](Harness/Sha2/Portable) is the separate callable SHA-256 interface inside this same image. |
+| [Sha2](Harness/Sha2) | The SHA-2 paths in SLH-DSA include SHA-256, SHA-512, MGF1, key generation, signing and verification for all six SHA-2 sets. [Portable](Harness/Sha2/Portable) is the separate callable SHA-256 interface inside this same image. |
 | [Main](Harness/Main) | Program entry, mapped segments and process state, I/O and parameter-set-specific whole-program statements. |
 
 For an executable comparison of the SLH-DSA stdin/stdout protocol, build
 `harness-oracle/` with `cargo build --release --locked` and run
 `python3 test-harness.py` from this directory with arm64 Linux Docker support.
-The test covers all 12 parameter sets and malformed requests. It is not an
-`ElfCorrect` proof for the remaining cases.
+The test covers all 12 parameter sets and malformed requests. The malformed-request tests are not
+`ElfCorrect` proofs.
 
 ## Keccak driver proof
 

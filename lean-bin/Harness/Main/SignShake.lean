@@ -2,7 +2,7 @@
 Composition at all SHAKE signing call sites. Sign.lean discharges each
 internal call with a proof over the same pinned executable.
 -/
-import Harness.Main.SignApi
+import Harness.Main.SignProcess
 import Harness.Main.Verify128s
 import Harness.Main.Verify128f
 import Harness.Main.Verify192s
@@ -160,8 +160,7 @@ theorem run (f : Form) (core : Core f) (s : State) (msg ctx sk rnd : List (BitVe
   refine SepWP.done pc2 run2 ⟨run2, pc2, r0', r8', ?_⟩
   rw [tr2, trf, tr1]
 
-abbrev request (f : Form) (sk rnd ctx msg : List (BitVec 8)) : List (BitVec 8) :=
-  [1#8, setId .shake f] ++ sk ++ rnd ++ [BitVec.ofNat 8 ctx.length] ++ ctx ++ msg
+abbrev request := ProcessProof.request .shake
 
 theorem splitInput (f : Form) (sk rnd ctx msg : List (BitVec 8))
     (hsk : sk.length = 4 * nbytes f) (hrnd : rnd.length = nbytes f) :
@@ -169,25 +168,14 @@ theorem splitInput (f : Form) (sk rnd ctx msg : List (BitVec 8))
       (0x1244640#64 ↦₈ 1#8) ∗ (0x1244641#64 ↦₈ setId .shake f) ∗
       (0x1244642#64 ↦ₛ sk) ∗ (rndAddr f ↦ₛ rnd) ∗
       (clAddr f ↦₈ BitVec.ofNat 8 ctx.length) ∗ (ctxAddr f ↦ₛ ctx) ∗
-      ((ctxAddr f + BitVec.ofNat 64 ctx.length) ↦ₛ msg) := by
-  cases f <;> simp only [request, List.append_assoc, List.cons_append, List.nil_append, pointsToBytes_cons,
-    pointsToBytes_append, hsk, hrnd, nbytes, ctxAddr, clAddr, rndAddr, Nat.reduceMul, BitVec.reduceAdd]
+      ((ctxAddr f + BitVec.ofNat 64 ctx.length) ↦ₛ msg) :=
+  ProcessProof.splitInput .shake f sk rnd ctx msg hsk hrnd
 
 theorem stackSplit (f : Form) (S : BitVec 64) :
     memRegion (S - BitVec.ofNat 64 (depth f + 208)) (depth f + 208) =
       stackFrameAt (S - 0xd0#64) (depth f) ∗ memRegion (S - 0xd0#64) 24 ∗
-      memRegion (S - 0xb8#64) 168 ∗ memRegion (S - 0x10#64) 8 ∗ memRegion (S - 0x8#64) 8 := by
-  have hd : depth f ≤ 262000 := by cases f <;> decide
-  rw [stackFrameAt_eq_memRegion (S - 0xd0#64) (depth f) (by omega),
-    show S - 0xd0#64 - BitVec.ofNat 64 (depth f) = S - BitVec.ofNat 64 (depth f + 208) by bv_omega]
-  rw [memRegion_split' (b := S - BitVec.ofNat 64 (depth f + 208)) (N := (depth f + 208)) (n := (depth f)) (k := 208)
-      (b' := S - 0xd0#64) rfl (by bv_omega) (by omega),
-    memRegion_split' (b := S - 0xd0#64) (N := 208) (n := 24) (k := 184)
-      (b' := S - 0xb8#64) rfl (by bv_omega) (by decide),
-    memRegion_split' (b := S - 0xb8#64) (N := 184) (n := 168) (k := 16)
-      (b' := S - 0x10#64) rfl (by bv_omega) (by decide),
-    memRegion_split' (b := S - 0x10#64) (N := 16) (n := 8) (k := 8)
-      (b' := S - 8#64) rfl (by bv_omega) (by decide)]
+      memRegion (S - 0xb8#64) 168 ∗ memRegion (S - 0x10#64) 8 ∗ memRegion (S - 0x8#64) 8 :=
+  ProcessProof.stackSplit (depth f) (by cases f <;> decide) S
 
 abbrev initial (f : Form) (S : BitVec 64) : SepProp :=
   ROSet (table .shake f) (jump .shake f) ∗ (prm f ∗ (TypS ∗
@@ -213,7 +201,21 @@ theorem init (f : Form) {inputs : ProcessInputs} {s0 : State}
   · exact roSet_intro hload 0x2001bc#64 0x84#32 (by decide) (by decide) (by rfl_kernel)
       (prmR_256f_intro hload h)
 
-set_option maxHeartbeats 16000000 in
+private abbrev tables (f : Form) :=
+  prm f ∗ Tables ∗ Thash16.Tables2 ∗ Xmss16.TreeTyp ∗ TypS ∗ rc
+
+private theorem publicCall (f : Form) (core : Core f) :
+    ProcessProof.Run .shake f (params f) (depth f) (tables f) := by
+  intro s msg ctx sk rnd hsk hrnd hctx hm F pc run0 al x0 x1 x2 x3 lr
+  refine sepWP_of_pre_eq ?_ (run f core s msg ctx sk rnd hsk hrnd hctx hm F pc run0 al x0 x1 x2 x3 lr)
+  unfold keyMem ProcessProof.keyMem tables
+  ac_rfl
+
+private theorem startMem (f : Form) (sp : BitVec 64) :
+    initial f sp = ProcessProof.initial .shake f (depth f) (tables f) sp := by
+  unfold initial ROSet ProcessProof.initial tables
+  ac_rfl
+
 theorem fromEntry (f : Form) (core : Core f) (s : State) (sk rnd ctx msg : List (BitVec 8))
     (hsk : sk.length = 4 * nbytes f) (hrnd : rnd.length = nbytes f) (hctx : ctx.length < 256)
     (hlen : prefixLen f + ctx.length + msg.length < 0x100000)
@@ -221,58 +223,9 @@ theorem fromEntry (f : Form) (core : Core f) (s : State) (sk rnd ctx msg : List 
     (hfd : s.fs.fds 0#64 = some stdinFd) (hin : s.fs.stdin = request f sk rnd ctx msg) :
     SepWP Harness.Text.mainProg 0x213318#64 s (initial f s.sp)
       (finalPost s (result f msg ctx sk rnd)) := by
-  have halS : s.spAligned = true := by
-    have h := aligned_of s.sp 0#64 hal rfl
-    rwa [BitVec.sub_zero] at h
-  simp only [initial, ROSet]
-  rw [stackSplit f s.sp]
-  generalize hK : (Tables ∗ Thash16.Tables2 ∗ Xmss16.TreeTyp ∗ rc ∗ prm f ∗ TypS ∗ HeapAt 0 ∗
-    stackFrameAt (s.sp - 0xd0#64) (depth f) ∗ memRegion (s.sp - 0xd0#64) 24 ∗
-    memRegion (s.sp - 0xb8#64) 168 ∗ memRegion (s.sp - 8#64) 8) = K
-  refine sepWP_of_pre_eq (P' := memRegion (s.sp - 0x10#64) 8 ∗
-    ((0x1244640#64 ↦ₛ List.replicate 0x100000 0#8) ∗ (table .shake f ↦₃₂ᵣ jump .shake f) ∗ K))
-    (by rw [← hK]; ac_rfl) ?_
-  refine start_wp s _ _ _ hpc hrun halS ?_
-  intro s1 hpc1 hrun1 hsp1 h0 h1 h2 h8 h9 h10 h11 hfs1 htr1
-  refine sepWP_of_pre_eq (P' := (0x1244640#64 ↦ₛ List.replicate 0x100000 0#8) ∗
-      (((s.sp - 0x10#64) ↦₆₄ 0x212dec#64) ∗ (table .shake f ↦₃₂ᵣ jump .shake f) ∗ K)) (by ac_rfl) ?_
-  have hinlen : (request f sk rnd ctx msg).length = prefixLen f + ctx.length + msg.length := by
-    simp [request, hsk, hrnd]
-    cases f <;> simp [nbytes, prefixLen] <;> omega
-  have hpos : 0 < prefixLen f := by cases f <;> decide
-  refine read_with_base_wp s1 (request f sk rnd ctx msg) _ (by omega) (by omega)
-    List.length_replicate _ _ _ hpc1 hrun1 h0 h1 h2 h8 h9 h10 h11 (by rw [hfs1]; exact hfd)
-    (by rw [hfs1]; exact hin) ?_
-  intro s2 hpc2 hrun2 hsp2 h9' h10' htr2
-  rw [splitInput f sk rnd ctx msg hsk hrnd]
-  generalize hD : ((0x1244640#64 + BitVec.ofNat 64 (request f sk rnd ctx msg).length) ↦ₛ
-    List.drop (request f sk rnd ctx msg).length (List.replicate 0x100000 0#8)) = D
-  refine sepWP_of_pre_eq (P' := Header .shake f (BitVec.ofNat 8 ctx.length) ∗
-    ((0x1244642#64 ↦ₛ sk) ∗ (rndAddr f ↦ₛ rnd) ∗ (ctxAddr f ↦ₛ ctx) ∗
-      ((ctxAddr f + BitVec.ofNat 64 ctx.length) ↦ₛ msg) ∗ D ∗
-      ((s.sp - 0x10#64) ↦₆₄ 0x212dec#64) ∗ K)) (by unfold Header; ac_rfl) ?_
-  have hcl : (BitVec.ofNat 8 ctx.length).toNat = ctx.length := by rw [BitVec.toNat_ofNat]; omega
-  have hLn : (BitVec.ofNat 64 (request f sk rnd ctx msg).length).toNat =
-      prefixLen f + ctx.length + msg.length := by rw [BitVec.toNat_ofNat, hinlen]; omega
-  refine dispatch .shake f s2 (BitVec.ofNat 8 ctx.length) _ _ _ _ hpc2 hrun2 h9' h10'
-    (by rw [hcl, hLn]; omega) (by rw [hLn]; omega) ?_
-  intro s3 pc3 run3 sp3 r0 r1 r2 r3 r30 tr3
-  rw [ze_ofNat8 _ hctx] at r1 r2 r3
-  have r2' : s3.readReg64 (.gpr 2#5) = BitVec.ofNat 64 msg.length := by
-    rw [r2]; apply BitVec.eq_of_toNat_eq; rw [BitVec.toNat_sub, BitVec.toNat_sub, hLn]
-    cases f <;> simp only [prefixLen, BitVec.toNat_ofNat] at hlen ⊢ <;> omega
-  have hS3 : s3.sp = s.sp - 0xd0#64 := by rw [sp3, hsp2, hsp1]
-  have hal3 : s3.sp.toNat % 16 = 0 := by rw [hS3]; bv_omega
-  have hpost : finalPost s (result f msg ctx sk rnd) = finalPost s3 (result f msg ctx sk rnd) := by
-    funext sf P; unfold finalPost; rw [tr3, htr2, htr1]
-  rw [hpost]
-  refine sepWP_of_pre_eq ?_ (run f core s3 msg ctx sk rnd hsk hrnd hctx (by omega)
-    (Header .shake f (BitVec.ofNat 8 ctx.length) ∗ D ∗ ((s.sp - 0x10#64) ↦₆₄ 0x212dec#64) ∗
-      memRegion (s.sp - 0xb8#64) 168 ∗ memRegion (s.sp - 8#64) 8)
-    pc3 run3 hal3 (by rw [r0, sp3]) r1 r2' r3 r30)
-  rw [← hK, hS3]
-  unfold keyMem
-  ac_rfl
+  rw [startMem]
+  exact ProcessProof.fromEntry .shake f (params f) (depth f) (tables f) (by cases f <;> decide)
+    (publicCall f core) s sk rnd ctx msg hsk hrnd hctx hlen hpc hrun hal hfd hin
 
 /-- Canonical harness request, with arbitrary 4n-byte private key, n-byte
 additional randomness, context and message fitting the input buffer. -/
@@ -291,50 +244,14 @@ theorem request_inj {f : Form} {sk rnd ctx msg sk' rnd' ctx' msg' : List (BitVec
     (hsk : sk.length = sk'.length) (hrnd : rnd.length = rnd'.length) (hc : ctx.length < 256)
     (hc' : ctx'.length < 256)
     (h : request f sk rnd ctx msg = request f sk' rnd' ctx' msg') :
-    sk = sk' ∧ rnd = rnd' ∧ ctx = ctx' ∧ msg = msg' := by
-  simp only [request, List.append_assoc, List.cons_append, List.nil_append, List.cons.injEq,
-    true_and] at h
-  obtain ⟨h1, h⟩ := List.append_inj h hsk
-  obtain ⟨h2, h⟩ := List.append_inj h hrnd
-  simp only [List.cons.injEq] at h
-  obtain ⟨hb, h⟩ := h
-  have hl : ctx.length = ctx'.length := by
-    have := congrArg BitVec.toNat hb
-    simp only [BitVec.toNat_ofNat] at this
-    omega
-  obtain ⟨h3, h4⟩ := List.append_inj h hl
-  exact ⟨h1, h2, h3, h4⟩
+    sk = sk' ∧ rnd = rnd' ∧ ctx = ctx' ∧ msg = msg' :=
+  ProcessProof.request_inj (g := .shake) (f := f) hsk hrnd hc hc' h
 
-set_option maxHeartbeats 4000000 in
 theorem correct (f : Form) (core : Core f) : ElfCorrect Harness.elfBytes (Pre f) (Post f) := by
-  refine ElfCorrect.intro harness_parse ?_
-  rintro inputs - ⟨hvalid, sk, rnd, ctx, msg, hsk, hrnd, hctx, hlen, hstdin⟩
-  obtain ⟨s0, hload, hinfo⟩ :=
-    loadState_ok_initialStackInfo harnessElf harnessElf_wf hvalid (by unfold STACK_BASE_MIN; decide)
-  have hm := init f hload hinfo
-  have hal : s0.sp.toNat % 16 = 0 := by rw [hinfo.s0_sp]; exact hinfo.sp0_align16
-  have hwp := fromEntry f core s0 sk rnd ctx msg hsk hrnd hctx hlen (by rw [hinfo.s0_pc]; rfl)
-    hinfo.s0_status hal (by rw [hinfo.s0_fs]; exact stdinFd_init inputs)
-    (by rw [hinfo.s0_fs]; exact hstdin)
-  refine ElfImageCorrect.of_noHooks_exits_with (Program.NoHooks.of_eq_none rfl rfl) hload
-    (codeLoaded hload) ?_
-  refine exits_with_of_reaches_pc (SepWP.to_reaches_pc hwp (R := emp) (by rw [sepConj_emp]; exact hm))
-    (fun sm hpcm hrunm hmid => ?_)
-  obtain ⟨_, _, _, _, hx0, hx8, htr⟩ := hmid
-  refine exits_with_step hrunm
-    (by rw [hpcm]; exact Program.fetch_of_hasCode_decodeAt 4 swrite_hasCode (by rfl) (by rfl)) ?_
-  rw [show BitVec.extractLsb' 5 16 3556769793#32 = 0#16 from by decide, Program.evalInst_svc0,
-    show Harness.Text.mainProg.svc = Syscall.standard from rfl,
-    evalSvc_standard, ← show execSyscall = Syscall.standard from rfl,
-    execSyscall_exit_group sm (by simpa using hx8)]
-  refine exits_with_refl (by simp [hx0]) ?_
-  intro sk' rnd' ctx' msg' hsk' hrnd' hctx' hstdin'
-  obtain ⟨rfl, rfl, rfl, rfl⟩ := request_inj (by rw [hsk, hsk']) (by rw [hrnd, hrnd']) hctx hctx'
-    (hstdin ▸ hstdin')
-  simp only [ProcessOutcome.ofState]
-  rw [show (sm.setStatus (.Exited (sm.readReg64 .x0))).trace = sm.trace from rfl, htr,
-    hinfo.s0_trace, stdout_ofBytes1]
-  simp only [_root_.Spec.slhSign, show ¬ctx.length > 255 by omega, ite_false,
-    ProcessOutcome.traceStreamBytes, List.filterMap_nil, List.nil_append, result, Vfy16.wcBytes_eq_spec]
+  refine ProcessProof.correct .shake f (params f) (depth f) (tables f) (by cases f <;> decide)
+    ?_ (publicCall f core)
+  intro inputs s0 hload hinfo
+  rw [← startMem]
+  exact init f hload hinfo
 
 end Harness.Main.Sign

@@ -157,3 +157,5 @@ import Harness.Main.VerifySha2_192s
 import Harness.Main.VerifySha2_192f
 import Harness.Main.VerifySha2_256s
 import Harness.Main.VerifySha2_256f
+import Harness.Main.SignSha2
+import Harness.Main.All

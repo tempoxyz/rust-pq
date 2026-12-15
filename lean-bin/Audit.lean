@@ -139,6 +139,18 @@ import Harness
 #print axioms Harness.Main.sign_correct_spec_256s
 #print axioms Harness.Main.sign_correct_spec_256f
 
+-- SHA-2 signing and the joint entry-to-exit statement for both families
+#print axioms Harness.Sha2.Sign16.sign16_ok
+#print axioms Harness.Sha2.Sign24.sign24_ok
+#print axioms Harness.Sha2.Sign32.sign32_ok
+#print axioms Harness.Main.sign_correct_spec_sha2_128s
+#print axioms Harness.Main.sign_correct_spec_sha2_128f
+#print axioms Harness.Main.sign_correct_spec_sha2_192s
+#print axioms Harness.Main.sign_correct_spec_sha2_192f
+#print axioms Harness.Main.sign_correct_spec_sha2_256s
+#print axioms Harness.Main.sign_correct_spec_sha2_256f
+#print axioms Harness.Main.slh_dsa_correct
+
 -- Portable SHA-256: caller, callee, linked data and the independent inventories
 #print axioms Harness.Sha2.Portable.schedule_ok
 #print axioms Harness.Sha2.Portable.compress_portable_ok

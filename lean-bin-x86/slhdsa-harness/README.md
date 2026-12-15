@@ -59,6 +59,14 @@ contains exactly the FIPS 205 message digits and three checksum digits. This
 includes 32-bit word-vector growth, the paired checksum loop, and both
 branches of the final reservation.
 
+The [XMSS recovery proof](HarnessX86/RProof.lean) covers the three linked
+SHAKE implementations of Algorithm 11. It starts at the function entry with
+an arbitrary signature of the right length, proves the inline WOTS+ recovery
+and both branches of every authentication-path step, and ends after return
+with exactly `Spec.xmssPkFromSig` in the destination. The [three instances](HarnessX86/RLatch.lean)
+include the allocator calls and the instructions that store the result.
+This theorem does not assume a valid signature or a successful comparison.
+
 ## Lean development (`HarnessX86/`)
 
 - `Code.lean`: generated from the ELF by `gen/emit_lean.py` (code of every function above and

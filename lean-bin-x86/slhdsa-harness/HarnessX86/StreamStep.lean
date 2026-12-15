@@ -30,7 +30,7 @@ theorem Code.cross (c : Code l buf ret dyn) (s : State) (sp a i : Nat)
   have gt := g.frame ft rt (by simp [rateAreas];omega)
   have ra : t.mem.readLE (sp-8) 8 = ret := by
     rw [mt,readLE_writeLE_self,Nat.mod_eq_of_lt (by have := c.safe.2;omega)]
-  refine chain (perm_call t sp (sp+l.dst) ret pt t4 t7 ra c.safe.2 (Or.inr c.safe.1)
+  refine chain (perm_call t sp (sp+l.dst) ret pt t4 t7 ra c.safe.2 c.safe.1
     (by omega) (by omega) (by omega)
     (by rw [ft.accessible];exact accessible_mono _ hw (by omega) (by omega))
     (by rw [ft.accessible];exact accessible_mono _ hw (by omega) (by omega)) gt.data) ?_

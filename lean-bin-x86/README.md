@@ -5,7 +5,7 @@ checked in Lean 4 (`v4.34.1`) against the pinned **Janus** x86-64 ISA semantics
 ([`Giulio2002/Janus`](https://github.com/Giulio2002/Janus) @ `119fcccaf1e89c5599a0507948c2ff8a45bd4e47`, MIT).
 
 Only [the linked harness](slhdsa-harness/README.md) proves process-level results:
-**12/36 successful operation/parameter-set pairs** (all SHAKE keygens and verifications). The three
+**18/36 successful operation/parameter-set pairs** (all SHAKE operations). The three
 standalone kernel suites do not imply any additional process cases.
 
 Each directory has a fail-closed `check.py`:
@@ -23,5 +23,5 @@ Each directory has a fail-closed `check.py`:
 |---|---|---|---|
 | `keccak-permute/` | `slhdsa::shake256::permute` (1,382 B, 348 insns) | x86-64 scalar | `KeccakX86.{permute_correct, permute_nonvacuous}` |
 | `sha256-shani/` | `rust_pq_sha256_compress` (835 B, 184 insns) | x86-64 + SHA-NI/SSE4.1 | `Sha256X86.{compress_correct, compress_nonvacuous}` |
-| `slhdsa-harness/` | Freestanding SLH-DSA ELF, all 12 sets linked | x86-64 | `HarnessX86.Process.{keygen,verify}_shake_{128,192,256}{s,f}`: exact Algorithm 18 and 24 outputs and exit 0, including rejected signatures |
+| `slhdsa-harness/` | Freestanding SLH-DSA ELF, all 12 sets linked | x86-64 | `HarnessX86.Process.{keygen,sign,verify}_shake_{128,192,256}{s,f}`: exact outputs of Algorithms 18, 22 and 24 and exit 0, including rejected signatures |
 | `keccak-avx512/` | `slhdsa::shake256::stream_x86::absorb` (1,172 B, 180 EVEX insns; 1,005 live cases) | x86-64 + AVX-512F | `KeccakAvx.{absorb_correct, absorb_nonvacuous, runA_sound, aexec_sound, checkB_ok, eval_roundE25, E.norm_eval, prefix_steps, code_length, fetch_at}` |

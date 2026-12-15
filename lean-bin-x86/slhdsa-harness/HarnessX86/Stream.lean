@@ -72,7 +72,7 @@ structure Code (l : ByteLoop) (buf ret : Nat) (dyn : Bool) : Prop where
   src : l.src ∈ live ∧ l.src ≠ l.idx
   aux : buf ∈ live ∧ buf ≠ l.idx
   count : dyn = true → 3 ≠ l.idx
-  safe : 0x21a3c0+1382 ≤ ret ∧ ret < 2^47
+  safe : (ret < 0x21a3c0 ∨ 0x21a3c0+1382 ≤ ret) ∧ ret < 2^47
   body : Body l
   step : Step l dyn
   last : Full l buf ret

@@ -125,6 +125,15 @@ checks every sibling order, including the inlined SHA-512 block construction
 in the two larger variants. This is a subroutine result; it does not yet
 establish the SHA-2 sign or verify processes.
 
+The [SHA-256](HarnessX86/OStream32.lean) and
+[SHA-512](HarnessX86/OStream64.lean) byte-stream proofs cover the linked
+routines through return, starting with arbitrary chaining words and a
+block-aligned processed length. They cover zero bytes, full blocks,
+[padding into one or two blocks](HarnessX86/OTail.lean), allocation,
+the big-endian bit count and output stores. Under the stated memory
+and length bounds, [a call with the ELF IV](HarnessX86/OHash.lean) returns
+exactly `Spec.sha256` or `Spec.sha512` of the input bytes.
+
 The [base conversion proof](HarnessX86/BLoop.lean) covers the twelve
 [inline instances](HarnessX86/BaseB.lean) of Algorithm 4 used to extract
 FORS indices in both hash families, for signing and recovery. It proves

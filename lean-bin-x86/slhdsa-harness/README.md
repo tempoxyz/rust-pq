@@ -88,6 +88,14 @@ and both compiled root comparisons. The [process proof](HarnessX86/VElf.lean)
 connects those results to the actual jump table, parameter records, input
 slices, one-byte write and exit.
 
+The [FORS signer](HarnessX86/SignForest.lean) proves the inlined
+Algorithm 16 for all three SHAKE widths, starting at the digit conversion.
+For each index it derives the selected secret, computes every sibling with
+the [recursive node routine](HarnessX86/Nodes.lean), and appends the exact
+bytes to a [growable buffer](HarnessX86/AComplete.lean). It then proves
+Algorithm 17 runs on that same buffer, leaving both the signature bytes
+and the recovered key available to the hypertree signer.
+
 ## Lean development (`HarnessX86/`)
 
 - `Code.lean`: generated from the ELF by `gen/emit_lean.py` (code of every function above and

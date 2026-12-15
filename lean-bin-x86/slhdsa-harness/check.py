@@ -144,6 +144,18 @@ HEADLINE = [
     'HarnessX86.Process.sign_shake_192f',
     'HarnessX86.Process.sign_shake_256s',
     'HarnessX86.Process.sign_shake_256f',
+    'HarnessX86.Process.Sha.table32',
+    'HarnessX86.Process.Sha.table64',
+    'HarnessX86.Process.Sha.allLoops',
+    'HarnessX86.Process.Sha.W32.Step.correct',
+    'HarnessX86.Process.Sha.W64.Step.correct',
+    'HarnessX86.Process.Sha.W32.Body.correct',
+    'HarnessX86.Process.Sha.W64.Body.correct',
+    'HarnessX86.Process.Sha.schedule32',
+    'HarnessX86.Process.Sha.W64.correct',
+    'HarnessX86.Process.Sha.call32',
+    'HarnessX86.Process.Sha.call64',
+    'HarnessX86.Process.Sha.constantsAt',
 ]
 ALLOWED_AXIOMS = {'propext', 'Quot.sound', 'Classical.choice'}
 FORBIDDEN = re.compile(r'\b(sorry|admit|native_decide|bv_decide|implemented_by|extern)\b'

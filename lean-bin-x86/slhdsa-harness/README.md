@@ -47,6 +47,16 @@ proofs and native tests do not increase the table counts.
 | `bcmp` | 0x205960 | 45 | 15 |
 | `memcmp` (tail jump to `bcmp`) | 0x226d98 | 5 | 1 |
 
+The [SHA-2 loop proofs](HarnessX86/DLoops.lean) cover 22 schedule
+loops and 24 compression-round loops, including inlined copies with
+different register assignments. They use the [actual linked K tables](HarnessX86/DConstant.lean),
+read the schedule from memory and prove both outcomes of each back edge.
+The [shared SHA-256 schedule](HarnessX86/DScheduleProof.lean) and
+[SHA-512 compression](HarnessX86/DCompress.lean) are also proved from
+entry through return, including the slice checks, unrolled byte swaps,
+indirect memory operations, output stores and stack restoration. These are
+component proofs, not SHA-2 process results.
+
 The [memcpy proof](HarnessX86/Memcpy.lean) covers arbitrary disjoint
 mapped slices, including zero and the unrolled loop's one- to three-byte
 tails. The [allocator](HarnessX86/ArenaRun.lean) and [vector](HarnessX86/VectorRun.lean)

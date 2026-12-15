@@ -67,6 +67,16 @@ with exactly `Spec.xmssPkFromSig` in the destination. The [three instances](Harn
 include the allocator calls and the instructions that store the result.
 This theorem does not assume a valid signature or a successful comparison.
 
+The [base conversion proof](HarnessX86/BLoop.lean) covers the twelve
+[inline instances](HarnessX86/BaseB.lean) of Algorithm 4 used to extract
+FORS indices in both hash families, for signing and recovery. It proves
+the exact digits and accounts for vector growth. The [FORS recovery
+proof](HarnessX86/FRecover.lean) covers the three SHAKE implementations
+of Algorithm 17 through return: it hashes each revealed secret, follows
+the index bits to order siblings, and streams the roots into the final
+hash. The digest and signature bytes are arbitrary within the size bounds.
+These are subroutine results, not yet a whole verification request.
+
 ## Lean development (`HarnessX86/`)
 
 - `Code.lean`: generated from the ELF by `gen/emit_lean.py` (code of every function above and

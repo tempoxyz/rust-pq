@@ -72,6 +72,23 @@ HEADLINE = [
     'HarnessX86.Process.Recovery.code16',
     'HarnessX86.Process.Recovery.code24',
     'HarnessX86.Process.Recovery.code32',
+    'HarnessX86.Process.BaseB.Code.correct',
+    'HarnessX86.Process.BaseB.codeShaSign16',
+    'HarnessX86.Process.BaseB.codeShaSign24',
+    'HarnessX86.Process.BaseB.codeShaSign32',
+    'HarnessX86.Process.BaseB.codeShaRec16',
+    'HarnessX86.Process.BaseB.codeShaRec24',
+    'HarnessX86.Process.BaseB.codeShaRec32',
+    'HarnessX86.Process.BaseB.codeSign16',
+    'HarnessX86.Process.BaseB.codeSign24',
+    'HarnessX86.Process.BaseB.codeSign32',
+    'HarnessX86.Process.BaseB.codeRec16',
+    'HarnessX86.Process.BaseB.codeRec24',
+    'HarnessX86.Process.BaseB.codeRec32',
+    'HarnessX86.Process.Forest.Code.correct',
+    'HarnessX86.Process.Forest.code16',
+    'HarnessX86.Process.Forest.code24',
+    'HarnessX86.Process.Forest.code32',
 ]
 ALLOWED_AXIOMS = {'propext', 'Quot.sound', 'Classical.choice'}
 FORBIDDEN = re.compile(r'\b(sorry|admit|native_decide|bv_decide|implemented_by|extern)\b'

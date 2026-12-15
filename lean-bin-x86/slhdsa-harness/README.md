@@ -134,6 +134,14 @@ the big-endian bit count and output stores. Under the stated memory
 and length bounds, [a call with the ELF IV](HarnessX86/OHash.lean) returns
 exactly `Spec.sha256` or `Spec.sha512` of the input bytes.
 
+[SHA-2 H_msg](HarnessX86/MHProof.lean) covers each linked implementation
+on the caller's nonempty domain-separated message, including both sides
+of the 16-, 56- and 32-byte first-block cutoffs. The short path builds a
+vector; the long path compresses the first block and hashes the suffix.
+[MGF1](HarnessX86/MGProof.lean) hashes the seed with the big-endian
+counter, including the second SHA-256 block of output for the 34-byte
+digest, then copies the requested prefix into the result vector.
+
 The [base conversion proof](HarnessX86/BLoop.lean) covers the twelve
 [inline instances](HarnessX86/BaseB.lean) of Algorithm 4 used to extract
 FORS indices in both hash families, for signing and recovery. It proves

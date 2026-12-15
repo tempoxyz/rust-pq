@@ -201,6 +201,12 @@ HEADLINE = [
     'HarnessX86.Process.Sha.Stream.S32.call',
     'HarnessX86.Process.Sha.Stream.S64.call',
     'HarnessX86.Process.Sha.Stream.call',
+    'HarnessX86.Process.Sha.Mgf.inline32',
+    'HarnessX86.Process.Sha.Mgf.shared64',
+    'HarnessX86.Process.Sha.Message.small_path',
+    'HarnessX86.Process.Sha.Message.narrow_path',
+    'HarnessX86.Process.Sha.Message.wide_path',
+    'HarnessX86.Process.Sha.Message.correct',
 ]
 ALLOWED_AXIOMS = {'propext', 'Quot.sound', 'Classical.choice'}
 FORBIDDEN = re.compile(r'\b(sorry|admit|native_decide|bv_decide|implemented_by|extern)\b'

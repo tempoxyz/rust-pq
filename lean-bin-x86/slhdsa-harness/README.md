@@ -1,19 +1,26 @@
 # x86-64 binary proofs: freestanding SLH-DSA harness
 
-For **each of the six SHAKE parameter sets**, the pinned x86-64 program starting
-at the ELF entry returns exactly the FIPS 205 secret key followed by the public key,
-and exits successfully, for **every** correctly sized triple of seeds. This is a
-machine-code proof, not a check on a list of vectors.
+For **each of the six SHAKE parameter sets**, two operations of the pinned
+x86-64 program are proved from the ELF entry through exit 0:
 
-The six statements in [Keygen.lean](HarnessX86/Keygen.lean) instantiate
-`KeygenCorrect` with selectors 6–11. They conclude `Process.ElfCorrect`:
-for every valid initial register/stack state and input, there is a finite execution
-in the Janus + Linux model with that output and status. The observation includes
-both writes. No contract about the cryptographic callees is left as a hypothesis.
+- [Key generation](HarnessX86/Keygen.lean) writes exactly the FIPS 205
+  secret key followed by the public key for every correctly sized seed triple.
+- [Verification](HarnessX86/Verify.lean) writes exactly one byte: 1 if
+  `Spec.slhVerify` accepts, 0 otherwise. This holds for arbitrary public
+  keys and signatures of the specified lengths, contexts of 0–255 bytes
+  and messages fitting the input bound. No assumption says a signature
+  is valid or was produced by this implementation.
+
+The twelve statements instantiate `KeygenCorrect` and
+[`VerifyCorrect`](HarnessX86/VElf.lean) with selectors 6–11. They conclude
+`Process.ElfCorrect`: for every valid initial register/stack state and input,
+there is a finite execution in the Janus + Linux model with that entire
+output and status. No contract about a cryptographic callee is left as a
+hypothesis. A request, including framing, must be strictly under 1 MiB.
 
 | Whole process: successful requests | Keygen | Sign | Verify |
 | --- | --- | --- | --- |
-| SHAKE-128s/f, 192s/f, 256s/f | 6/6 | 0/6 | 0/6 |
+| SHAKE-128s/f, 192s/f, 256s/f | 6/6 | 0/6 | 6/6 |
 | SHA2-128s/f, 192s/f, 256s/f | 0/6 | 0/6 | 0/6 |
 
 Other successful operations are not claimed proved. Empty and one-byte inputs,
@@ -75,7 +82,11 @@ proof](HarnessX86/FRecover.lean) covers the three SHAKE implementations
 of Algorithm 17 through return: it hashes each revealed secret, follows
 the index bits to order siblings, and streams the roots into the final
 hash. The digest and signature bytes are arbitrary within the size bounds.
-These are subroutine results, not yet a whole verification request.
+The [verifier](HarnessX86/VProof.lean) composes these with context
+framing, digest extraction, the [hypertree loop](HarnessX86/VHypertree.lean)
+and both compiled root comparisons. The [process proof](HarnessX86/VElf.lean)
+connects those results to the actual jump table, parameter records, input
+slices, one-byte write and exit.
 
 ## Lean development (`HarnessX86/`)
 

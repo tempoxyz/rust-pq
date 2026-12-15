@@ -89,6 +89,14 @@ HEADLINE = [
     'HarnessX86.Process.Forest.code16',
     'HarnessX86.Process.Forest.code24',
     'HarnessX86.Process.Forest.code32',
+    'HarnessX86.Process.Verify.Engine.correct',
+    'HarnessX86.Process.Verify.ProgramOK.elf',
+    'HarnessX86.Process.verify_shake_128s',
+    'HarnessX86.Process.verify_shake_128f',
+    'HarnessX86.Process.verify_shake_192s',
+    'HarnessX86.Process.verify_shake_192f',
+    'HarnessX86.Process.verify_shake_256s',
+    'HarnessX86.Process.verify_shake_256f',
 ]
 ALLOWED_AXIOMS = {'propext', 'Quot.sound', 'Classical.choice'}
 FORBIDDEN = re.compile(r'\b(sorry|admit|native_decide|bv_decide|implemented_by|extern)\b'

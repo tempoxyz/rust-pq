@@ -1,0 +1,11 @@
+[package]
+name = "pool-genmc"
+version = "0.0.0"
+edition = "2021"
+publish = false
+build = "build.rs"
+
+[workspace]
+
+[profile.dev]
+panic = "unwind"

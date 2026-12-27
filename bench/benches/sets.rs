@@ -50,7 +50,7 @@ macro_rules! set {
 }
 
 fn benches(c: &mut Criterion) {
-    let only = std::env::var("BENCH_SETS").ok();
+    let only = std::env::var("BENCH_SETS").ok().filter(|v| !v.is_empty());
     let want = |s: &str| only.as_deref().map_or(true, |o| o.split(',').any(|x| x == s));
     if want("128s") { set!(c, "128s", sha2_128s, Sha2_128s) }
     if want("128f") { set!(c, "128f", sha2_128f, Sha2_128f) }

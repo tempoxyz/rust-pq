@@ -1,0 +1,35 @@
+import HarnessX86.VParse
+namespace HarnessX86.Process
+open Janus.Amd64 Janus.Amd64.Tactic
+open Janus (MemFrame Outside)
+open Janus.Arm64.Memory
+set_option maxHeartbeats 5000000
+set_option maxRecDepth 16000
+
+namespace Verify
+open Arena
+variable {v : V} {s t u : State} {m m1 m2 : Memory} {sp i j a n k T L off x y ptr d ret : Nat}
+  {p : Spec.Params} {md pk sig msg ctx dg : Bytes} {rs : List (Nat × Nat)}
+
+theorem treeRead16f : TreeField v16 6 33 66 3 34 25 8 := by
+  rintro s sp ptr par w fs pc h4 ⟨hp,hw,hf,ha⟩ lo hi wr up rd th p8 p4 kt src len cap ok
+  simp only [V.frame,Nat.add_assoc,Nat.reduceAdd] at hp hw ha hi wr p8 p4 kt src len
+  have r0 : sp-16+32=sp+16 := by omega
+  have r1 : sp-16+40=sp+24 := by omega
+  have r2 : sp-16+184=sp+168 := by omega
+  have r3 : sp-16+192=sp+176 := by omega
+  have r4 : sp-16+24=sp+8 := by omega
+  janus64_run [r0,r1,r2,r3,r4] until [0x224434,0x224694]
+  all_goals
+    simp only [ofNat_readLE_one]
+    simp only [unbyteShift]
+    simp [middle,latch,V.nbReg,cutMem,V.dp,setRegF,hw,hf,ha]
+    repeat' apply And.intro
+    · bv_omega
+    rw [nextByte _ _ 7,nextByte _ _ 6,nextByte _ _ 5,nextByte _ _ 4,nextByte _ _ 3,nextByte _ _ 2,nextByte _ _ 1,nextByte _ _ 0]
+    simp only [firstByte,byte,BitVec.shiftLeft_or_distrib,← BitVec.shiftLeft_add,Nat.reduceAdd]
+    simp [Nat.add_left_comm,Nat.add_comm]
+    all_goals ac_rfl
+
+end Verify
+end HarnessX86.Process

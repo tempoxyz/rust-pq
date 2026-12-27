@@ -1,4 +1,4 @@
-import Slhdsa.Proofs.Keccak
+import Slhdsa.Proofs.ShakeWords
 open Aeneas Aeneas.Std Result
 namespace slhdsa.Keccak
 
@@ -24,17 +24,17 @@ private theorem words_eq_set {n : Usize} (a b : Array U64 n) (i : Usize) (v : U6
 
 private theorem absorb_loop_spec (data : Slice U8) (s : shake256.Sponge) (i : Usize)
     (hi : i.val ≤ data.length) (hs : s.pos.val < 136) :
-    shake256.Sponge.absorb_loop s data i ⦃ out =>
+    shake256.Sponge.absorb_loop1 s data i ⦃ out =>
       view out = ((bytes data.val).drop i.val).foldl Spec.Keccak.feed (view s) ∧ out.pos.val < 136 ⦄ := by
   let target := ((bytes data.val).drop i.val).foldl Spec.Keccak.feed (view s)
-  unfold shake256.Sponge.absorb_loop
+  unfold shake256.Sponge.absorb_loop1
   apply loop.spec_decr_nat
     (measure := fun (p : shake256.Sponge × Usize) => data.length - p.2.val)
     (inv := fun p => p.2.val ≤ data.length ∧ p.1.pos.val < 136 ∧
       ((bytes data.val).drop p.2.val).foldl Spec.Keccak.feed (view p.1) = target)
   · rintro ⟨state,k⟩ ⟨hk,hpos,acc⟩
     simp only at hk hpos acc
-    simp only [shake256.Sponge.absorb_loop.body, step_simps]
+    simp only [shake256.Sponge.absorb_loop1.body, step_simps]
     spec_split
     · have hkd : k.val < data.val.length := by scalar_tac
       rw [← List.getElem_cons_drop (show k.val < (bytes data.val).length by simpa),
@@ -82,11 +82,94 @@ private theorem absorb_loop_spec (data : Slice U8) (s : shake256.Sponge) (i : Us
       simpa only [stop, List.foldl_nil, target] using And.intro acc hpos
   · exact ⟨hi, hs, rfl⟩
 
+private theorem can_absorb_lanes_spec (s : shake256.Sponge) (len : Usize) (hs : s.pos.val < 136) :
+    shake256.Sponge.can_absorb_lanes s len ⦃ b => b = true →
+      s.pos.val % 8 = 0 ∧ len.val % 8 = 0 ∧ s.pos.val + len.val < 136 ⦄ := by
+  unfold shake256.Sponge.can_absorb_lanes
+  simp only [shake256.RATE]
+  step*
+
+/-- Every full input lane is the same as eight byte feeds. Since the
+field ends strictly before the rate, none of those feeds permutes. -/
+private theorem absorb_lanes_spec (s : shake256.Sponge) (data : Slice U8)
+    (aligned : s.pos.val % 8 = 0) (whole : data.length % 8 = 0)
+    (fits : s.pos.val + data.length < 136) :
+    shake256.Sponge.absorb_loop0 s data 0#usize ⦃ out =>
+      view out = (bytes data.val).foldl Spec.Keccak.feed (view s) ∧ out.pos.val < 136 ⦄ := by
+  let target := (bytes data.val).foldl Spec.Keccak.feed (view s)
+  unfold shake256.Sponge.absorb_loop0
+  apply loop.spec_decr_nat
+    (measure := fun (p : shake256.Sponge × Usize) => data.length - p.2.val)
+    (inv := fun p => p.2.val ≤ data.length ∧ p.2.val % 8 = 0 ∧
+      p.1.pos.val = s.pos.val + p.2.val ∧
+      ((bytes data.val).drop p.2.val).foldl Spec.Keccak.feed (view p.1) = target)
+  · rintro ⟨state,k⟩ ⟨hk,align,pos,prior⟩
+    simp only at hk align pos prior
+    simp only [shake256.Sponge.absorb_loop0.body, step_simps]
+    spec_split
+    · have more : k.val < data.length := by scalar_tac
+      have room : k.val + 8 ≤ data.length := by omega
+      step as ⟨buf, restore, hbuf, hrestore⟩
+      step as ⟨next, inc⟩
+      rw [slice_get_range_some data k next (by scalar_tac) (by omega)]
+      simp only [core.option.Option.expect, Result.ofOption, bind_ok]
+      let chunk := data.val.slice k.val next.val
+      have eight : chunk.length = 8 := by
+        simp [chunk, List.slice, inc]
+        simp only [Slice.length] at room
+        omega
+      have len : buf.length = (Slice.from chunk (by scalar_tac) : Slice U8).length := by
+        simp [Slice.length, hbuf, Array.repeat_val, eight]
+      let* ⟨written, hw⟩ ← core.slice.Slice.copy_from_slice.step_spec
+      have input : (restore written).val = chunk := by
+        rw [hrestore, Array.from_slice_val _ _ (by rw [hw]; simpa [chunk] using eight),
+          hw, Slice.from_val]
+      step as ⟨word, hword⟩
+      change word.bv = (core.num.U64.from_le_bytes (restore written)).bv at hword
+      rw [loaded, input] at hword
+      step as ⟨lanes, back, hlanes, hback⟩
+      step as ⟨idx, hidx⟩
+      have bound : idx.val < 16 := by omega
+      rw [slice_get_mut_usize_some lanes idx (by simp [Slice.length, hlanes]; omega)]
+      simp only [core.option.Option.expect_mut, bind_ok]
+      step as ⟨value, _, hval⟩
+      step as ⟨p, hp⟩
+      refine ⟨by omega, by omega, by omega, ?_, by omega⟩
+      have update : words (back (lanes.set_opt idx (some value))) =
+          (words state.lanes).setIfInBounds idx.val
+            ((words state.lanes)[idx.val]! ^^^ Spec.Keccak.laneBytes 0 (bytes chunk)) := by
+        rw [words_eq_set state.lanes _ idx value
+          (set_back state.lanes lanes back idx value hlanes hback)]
+        simp only [hval, hword, hlanes, words_get state.lanes idx.val (by scalar_tac)]
+      have feed := Spec.Keccak.feedWord (words state.lanes) idx.val (bytes chunk)
+        (by simpa using eight) (by simp [words]; omega) (by omega)
+      have start : 8 * idx.val = state.pos.val := by omega
+      simp only [show ¬idx.val = 16 by omega, ↓reduceIte, start, ← update, ← hp] at feed
+      have parts : (bytes data.val).drop k.val =
+          bytes chunk ++ (bytes data.val).drop next.val := by
+        unfold chunk
+        rw [List.slice, bytes_take, bytes_drop, inc,
+          Nat.add_sub_cancel_left, ← List.drop_drop]
+        exact (List.take_append_drop _ _).symm
+      rw [parts, List.foldl_append, view, feed] at prior
+      exact prior
+    · simp only [step_simps]
+      have stop : k.val = data.length := by scalar_tac
+      have empty : (bytes data.val).drop k.val = [] := List.drop_eq_nil_of_le (by simp [stop])
+      simp only [empty, List.foldl_nil] at prior
+      exact ⟨prior, by omega⟩
+  · simp [target]
+
 @[step] theorem absorb_spec (s : shake256.Sponge) (data : Slice U8) (hs : s.pos.val < 136) :
     shake256.Sponge.absorb s data ⦃ out =>
       view out = (bytes data.val).foldl Spec.Keccak.feed (view s) ∧ out.pos.val < 136 ⦄ := by
   unfold shake256.Sponge.absorb
-  simpa using absorb_loop_spec data s 0#usize (by simp) hs
+  let* ⟨b, guard⟩ ← can_absorb_lanes_spec _ _ hs
+  split
+  · rename_i yes
+    obtain ⟨pos, len, fits⟩ := guard yes
+    exact absorb_lanes_spec _ _ pos (by simpa using len) (by simpa using fits)
+  · simpa using absorb_loop_spec data s 0#usize (by simp) hs
 
 private theorem put_prefix (out : Slice U8) (i : Usize) (x : U8) (hi : i.val < out.length) :
     bytes ((out.set i x).val.take (i.val+1)) =
@@ -110,17 +193,17 @@ private theorem emit_step (block a : Array U64 25#usize) (buf : Slice U8) (pos a
   simp [byteEq, Slice.length]
 
 private theorem squeeze_loop_spec (initial : Array U64 25#usize) (out : Slice U8) :
-    shake256.Sponge.finish_loop initial out 0#usize 0#usize ⦃ r =>
+    shake256.Sponge.finish_loop1 initial out 0#usize 0#usize ⦃ r =>
       bytes r.val = Spec.Keccak.squeeze (words initial) 0 out.length ⦄ := by
   let target := Spec.Keccak.squeeze (words initial) 0 out.length
-  unfold shake256.Sponge.finish_loop
+  unfold shake256.Sponge.finish_loop1
   apply loop.spec_decr_nat
     (measure := fun (p : Array U64 25#usize × Slice U8 × Usize × Usize) => out.length - p.2.2.2.val)
     (inv := fun p => p.2.1.length = out.length ∧ p.2.2.2.val ≤ out.length ∧
       p.2.2.1.val ≤ 136 ∧ emits p.1 p.2.1 p.2.2.1.val p.2.2.2.val = target)
   · rintro ⟨a,buf,pos,idx⟩ ⟨len, bound, rate, acc⟩
     simp only at len bound rate acc
-    simp only [shake256.Sponge.finish_loop.body, step_simps]
+    simp only [shake256.Sponge.finish_loop1.body, step_simps]
     spec_split
     · have valid : idx.val < buf.length := by scalar_tac
       have run : (if pos = shake256.RATE then do
@@ -156,6 +239,72 @@ private theorem squeeze_loop_spec (initial : Array U64 25#usize) (out : Slice U8
       simpa [emits, doneAt, Spec.Keccak.squeeze, Slice.length, target] using acc
   · simp [emits, target]
 
+private theorem can_squeeze_lanes_spec (len : Usize) :
+    shake256.Sponge.can_squeeze_lanes len ⦃ b => b = true →
+      len.val ≤ 136 ∧ len.val % 8 = 0 ⦄ := by
+  unfold shake256.Sponge.can_squeeze_lanes
+  simp only [shake256.RATE]
+  step*
+
+private theorem squeeze_lanes_spec (a : Array U64 25#usize) (out : Slice U8)
+    (fit : out.length ≤ 136) (whole : out.length % 8 = 0) :
+    shake256.Sponge.finish_loop0 a out 0#usize ⦃ r =>
+      bytes r.val = Spec.Keccak.squeeze (words a) 0 out.length ⦄ := by
+  unfold shake256.Sponge.finish_loop0
+  apply loop.spec_decr_nat
+    (measure := fun (p : Slice U8 × Usize) => out.length - p.2.val)
+    (inv := fun p => p.1.length = out.length ∧ p.2.val ≤ out.length ∧ p.2.val % 8 = 0 ∧
+      bytes (p.1.val.take p.2.val) = Spec.Keccak.squeeze (words a) 0 p.2.val)
+  · rintro ⟨buf, i⟩ ⟨len,hi,align,emitted⟩
+    simp only at len hi align emitted
+    simp only [shake256.Sponge.finish_loop0.body, step_simps]
+    spec_split
+    · have more : i.val < buf.length := by scalar_tac
+      have room : i.val + 8 ≤ buf.length := by omega
+      step as ⟨lanes, hlanes⟩
+      step as ⟨idx, hidx⟩
+      step as ⟨o, ho⟩
+      step as ⟨word, hword⟩
+      step as ⟨arr, harr⟩
+      step as ⟨next, inc⟩
+      step with slice_get_mut_range_spec buf i next (by scalar_tac) (by omega)
+        as ⟨window, back, hwindow, hback⟩
+      subst hwindow
+      simp only [core.option.Option.expect_mut, bind_ok]
+      step as ⟨src, hsrc⟩
+      have copy : (Slice.from (buf.val.slice i.val next.val) (by scalar_tac)).length = src.length := by
+        simp [Slice.length, List.slice, hsrc, inc]
+        simp only [Slice.length] at room
+        omega
+      step with core.slice.Slice.copy_from_slice.step_spec as ⟨dest, hdest⟩
+      have store := hback dest (by rw [hdest]; simp [Slice.length, hsrc, inc])
+      rw [store]
+      refine ⟨by simp [Slice.length, len], by omega, by omega, ?_, by omega⟩
+      have eight : dest.val.length = 8 := by simp [hdest, hsrc]
+      have endAt : next.val = i.val + dest.val.length := by omega
+      have hread : word = a.val[i.val / 8]! := by
+        rw [hword, lane_of a lanes idx _ hlanes hidx]
+      rw [Slice.from_val, endAt, take_setSlice! _ _ _ (by scalar_tac),
+        bytes_append, emitted, eight, squeeze_lane a _ align (by omega)]
+      simp only [hdest, hsrc, Array.val_to_slice, harr, hread, core.num.U64.to_le_bytes, Array.from_val]
+    · simp only [step_simps]
+      have stop : i.val = out.length := by scalar_tac
+      rw [stop, ← len, List.take_of_length_le (by simp [Slice.length])] at emitted
+      exact emitted.trans (by rw [len])
+  · simp [Spec.Keccak.squeeze]
+
+private theorem squeeze_dispatch (a : Array U64 25#usize) (out : Slice U8) :
+    (do
+      let b ← shake256.Sponge.can_squeeze_lanes (Slice.len out)
+      if b then shake256.Sponge.finish_loop0 a out 0#usize
+      else shake256.Sponge.finish_loop1 a out 0#usize 0#usize) ⦃ r =>
+        bytes r.val = Spec.Keccak.squeeze (words a) 0 out.length ⦄ := by
+  let* ⟨b, guard⟩ ← can_squeeze_lanes_spec
+  split
+  · rename_i yes
+    exact squeeze_lanes_spec _ _ (by simpa using (guard yes).1) (by simpa using (guard yes).2)
+  · exact squeeze_loop_spec _ _
+
 /-- Padding and squeezing for an arbitrary output length, including the
 shared suffix/end-bit byte at rate position 135. -/
 @[step] theorem finish_spec (sp : shake256.Sponge) (out : Slice U8) (hs : sp.pos.val < 136) :
@@ -167,7 +316,7 @@ shared suffix/end-bit byte at rate position 135. -/
   rw [slice_get_mut_usize_some s i2 (by simp [Slice.length, s_post]; scalar_tac)]
   simp only [core.option.Option.expect_mut, bind_ok]
   step*
-  apply WP.spec_mono (squeeze_loop_spec _ out)
+  apply WP.spec_mono (squeeze_dispatch _ out)
   intro r hr
   rw [hr, a2_post, Spec.Keccak.finalize]
   congr 2

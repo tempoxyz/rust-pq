@@ -88,4 +88,16 @@ theorem ext25 (x y : State) (hx : x.size = 25) (hy : y.size = 25)
   intro i hi hj
   simpa only [getElem!_pos x i hi, getElem!_pos y i hj] using cell i (hx ▸ hi)
 
+/-- Read the requested prefix of one rate block in FIPS 202 order. -/
+theorem squeeze_short (a : State) (p n : Nat) (fit : p+n ≤ 136) :
+    squeeze a p n = (List.range n).map (fun i => extractByte a (p+i)) := by
+  induction n generalizing p with
+  | zero => simp [squeeze]
+  | succ n ih =>
+    have before : p ≠ 136 := by omega
+    rw [squeeze,if_neg before]
+    change extractByte a p :: squeeze a (p+1) n = _
+    rw [ih (p+1) (by omega),List.range_succ_eq_map]
+    simp [List.map_map,Function.comp_def,Nat.add_assoc,Nat.add_comm,Nat.add_left_comm]
+
 end Spec.Keccak

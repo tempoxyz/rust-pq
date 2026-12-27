@@ -11,9 +11,11 @@
 set -e
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.cargo/bin:$PATH"
+# Without an explicit target Charon translates the host's cfg branches.
+# On x86 that would omit the Arm wrappers this workspace proves.
 (cd rust && ../.tools/aeneas/charon/bin/charon cargo --preset=aeneas \
    --opaque 'slhdsa::sha256::hw::arm' --opaque 'slhdsa::sha512::hw::arm' \
-   --dest hw-sha2 -- --features hw-sha2,hazmat)
+   --dest hw-sha2 -- --features hw-sha2,hazmat --target aarch64-unknown-linux-gnu)
 .tools/aeneas/bin/aeneas -backend lean -dest lean-hw/Slhdsa -split-files rust/hw-sha2/slhdsa.llbc
 cd lean-hw/Slhdsa
 missing=0

@@ -38,6 +38,7 @@ arguments of the call:
 | `core.array.equality.PartialEqArray.eq _ a b` | `cmp (commonPrefix a b) n`  |
 | `x / y` on `UScalar`                   | `div x.val y.val`                              |
 | `x % y` on `UScalar`                   | `rem x.val y.val`                              |
+| `x.is_multiple_of(y)` on `Usize`        | `rem x.val y.val`                              |
 
 Non-leaking plumbing: `Result` is `Ct.Leak`, `ok` is `Ct.Leak.pure`, `lift` is `Ct.Leak.pure`,
 `loop` is `Ct.Leak.loop`; other `Result`-valued operations (checked `+ - *`, shifts) are lifted
@@ -222,6 +223,11 @@ abbrev UScalar.div_leak {ty : UScalarTy} (x y : UScalar ty) : Ct.Leak (UScalar t
 
 abbrev UScalar.rem_leak {ty : UScalarTy} (x y : UScalar ty) : Ct.Leak (UScalar ty) :=
   Leak.prim [.rem x.val y.val] (Aeneas.Std.UScalar.rem x y)
+
+/-- Charge the same operand event as a remainder, even when the divisor is a
+constant power of two and the compiler can use a mask. -/
+abbrev core.num.Usize.is_multiple_of (x y : Usize) : Ct.Leak Bool :=
+  Leak.prim [.rem x.val y.val] (Aeneas.Std.core.num.Usize.is_multiple_of x y)
 
 scoped instance (priority := high) instHDivUScalarLeak {ty : UScalarTy} :
     HDiv (UScalar ty) (UScalar ty) (Ct.Leak (UScalar ty)) where

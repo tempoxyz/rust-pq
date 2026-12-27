@@ -58,6 +58,7 @@ def modelConsts : List Name := [
   ``slhdsa_leak.core.slice.Slice.copy_from_slice, ``slhdsa_leak.alloc.vec.Vec.extend_from_slice, ``slhdsa_leak.alloc.vec.from_elem,
   ``slhdsa_leak.alloc.vec.Vec.push,
   ``slhdsa_leak.instHDivUScalarLeak, ``slhdsa_leak.instHModUScalarLeak,
+  ``slhdsa_leak.core.num.Usize.is_multiple_of,
   ``slhdsa_leak.core.array.equality.PartialEqArray.eq,
   ``slhdsa_leak.core.clone.Clone, ``slhdsa_leak.core.clone.Clone.mk,
   ``slhdsa_leak.core.marker.Copy, ``slhdsa_leak.core.marker.Copy.mk,
@@ -122,12 +123,13 @@ def nonLeaking : List Name := [
   ``Aeneas.Std.core.result.Result.unwrap_or,
   ``Aeneas.Std.core.num.U32.MAX, ``Aeneas.Std.core.num.U8.MAX,
   -- [api-hardening] Byte conversions between words and fixed-size arrays (SHA-2 loads and
-  -- stores, the SHAKE lane output, the 16- and 128-bit length fields of the padding): total,
+  -- stores, the SHAKE lane input and output, the 16- and 128-bit length fields of the padding): total,
   -- pure, a fixed permutation of bits with no indexing by value. Wrapping multiplication of the
   -- 64- and 128-bit bit lengths (`len * 8`, a public length) and saturating subtraction on
   -- indices: total and pure, as for the entries above.
   ``Aeneas.Std.core.num.U32.from_be_bytes, ``Aeneas.Std.core.num.U64.from_be_bytes,
-  ``Aeneas.Std.core.num.U64.to_le_bytes, ``Aeneas.Std.core.num.U16.to_be_bytes,
+  ``Aeneas.Std.core.num.U64.from_le_bytes, ``Aeneas.Std.core.num.U64.to_le_bytes,
+  ``Aeneas.Std.core.num.U16.to_be_bytes,
   ``Aeneas.Std.core.num.U128.to_be_bytes,
   -- [api-hardening] `u16::try_from(len)` before `expect` in `hash::bit_len`: a comparison with
   -- `u16::MAX` producing a `Result` value, pure and total; the branch on it is the instrumented

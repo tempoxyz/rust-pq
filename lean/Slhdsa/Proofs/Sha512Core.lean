@@ -78,47 +78,6 @@ theorem load_be64_spec (data : Slice U8) (off : Usize) (h : off.val + 7 < data.l
     List.getElem?_eq_getElem (show off.val + 6 < data.val.length by omega),
     List.getElem?_eq_getElem (show off.val + 7 < data.val.length by omega)]
 
-theorem schedule_loop0_spec (data : Slice U8) (off : Usize) (w : Array U64 80#usize) (i : Usize)
-    (hoff : off.val + 128 ≤ data.length) (hi : i.val ≤ 16)
-    (hinv : ∀ j < i.val, (w.val[j]!).bv = word (bytes data.val) (off.val + 8 * j)) :
-    sha512.schedule_loop0 data off w i ⦃ r =>
-      r.2.val = 16 ∧ ∀ j < 16, (r.1.val[j]!).bv = word (bytes data.val) (off.val + 8 * j) ⦄ := by
-  unfold sha512.schedule_loop0
-  apply loop.spec_decr_nat (measure := fun (p : Array U64 80#usize × Usize) => 16 - p.2.val)
-    (inv := fun p => p.2.val ≤ 16 ∧
-      ∀ j < p.2.val, (p.1.val[j]!).bv = word (bytes data.val) (off.val + 8 * j))
-  · rintro ⟨w, i⟩ ⟨hi, hinv⟩
-    simp only [sha512.schedule_loop0.body]
-    simp only at hi hinv
-    split
-    · rename_i hlt
-      have hi16 : i.val < 16 := by scalar_tac
-      have hil : i.val < w.val.length := by simp; omega
-      step*
-      rw [slice_get_mut_usize_some s i (by simp [Slice.length, s_post]; omega)]
-      simp only [core.option.Option.expect_mut, bind_ok]
-      step*
-      have hv : (to_slice_mut_back (s.set_opt i (some word))).val = w.val.set i.val word := by
-        rw [to_slice_mut_back_post, Array.from_slice_val _ _ (by simp [s_post]), slice_set_opt_some_val, s_post]
-      refine ⟨by omega, ?_, by omega⟩
-      intro j hj
-      rw [hv]
-      by_cases hji : j = i.val
-      · subst hji
-        have h80 : i.val < 80 := by omega
-        have hset : (w.val.set i.val word)[i.val]! = word := by simp [List.getElem?_set, h80]
-        rw [hset, word_post, i2_post, i1_post]
-        simp [Nat.mul_comm]
-      · have hj' : j < i.val := by omega
-        have hset : (w.val.set i.val word)[j]! = w.val[j]! := by
-          simp [List.getElem!_eq_getElem?_getD, List.getElem?_set, show i.val ≠ j by omega]
-        rw [hset]
-        exact hinv j hj'
-    · simp only [WP.spec_ok]
-      have : i.val = 16 := by scalar_tac
-      exact ⟨this, by rw [← this]; exact hinv⟩
-  · exact ⟨hi, hinv⟩
-
 /-- The spec-level view of a list of machine words. -/
 def wv (l : List U64) : List Word := l.map (·.bv)
 
@@ -130,76 +89,6 @@ theorem wv_getElem! (l : List U64) (i : Nat) (h : i < l.length) :
 
 @[simp] theorem rotr_bv (x : U64) (s : U32) :
     (core.num.U64.rotate_right x s).bv = x.bv.rotateRight s.val := rfl
-
-theorem schedule_loop1_spec (B : List Word) (w : Array U64 80#usize) (i : Usize)
-    (hi : 16 ≤ i.val ∧ i.val ≤ 80)
-    (hinv : wv (w.val.take i.val) = Nat.repeat scheduleStep (i.val - 16) B) :
-    sha512.schedule_loop1 w i ⦃ r => wv r.val = Nat.repeat scheduleStep 64 B ⦄ := by
-  unfold sha512.schedule_loop1
-  apply loop.spec_decr_nat (measure := fun (p : Array U64 80#usize × Usize) => 80 - p.2.val)
-    (inv := fun p => (16 ≤ p.2.val ∧ p.2.val ≤ 80) ∧
-      wv (p.1.val.take p.2.val) = Nat.repeat scheduleStep (p.2.val - 16) B)
-  · rintro ⟨w, i⟩ ⟨hi, hinv⟩
-    simp only [sha512.schedule_loop1.body]
-    simp only at hi hinv
-    split
-    · rename_i hlt
-      have hil : i.val < 80 := by scalar_tac
-      step*
-      rw [slice_get_mut_usize_some s4 i (by simp [Slice.length, s4_post]; omega)]
-      simp only [core.option.Option.expect_mut, bind_ok]
-      step as ⟨i_next, i_next_post⟩
-      refine ⟨by scalar_tac, by scalar_tac, ?_, by scalar_tac⟩
-      have hv : (to_slice_mut_back (s4.set_opt i (some word))).val = w.val.set i.val word := by
-        rw [to_slice_mut_back_post, Array.from_slice_val _ _ (by simp [s4_post]),
-          slice_set_opt_some_val, s4_post]
-      have e : i_next.val - 16 = (i.val - 16) + 1 := by omega
-      rw [e, repeat_succ, ← hinv, hv, i_next_post]
-      rw [take_set_succ _ _ _ (by simp; omega)]
-      simp only [scheduleStep, wv_length, List.length_take]
-      have hl : min i.val w.val.length = i.val := by scalar_tac
-      rw [hl]
-      rw [wv_getElem! _ _ (by simp; scalar_tac), wv_getElem! _ _ (by simp; scalar_tac),
-        wv_getElem! _ _ (by simp; scalar_tac), wv_getElem! _ _ (by simp; scalar_tac)]
-      simp only [wv, List.map_append, List.map_cons, List.map_nil, List.getElem_take]
-      congr 2
-      simp [*, ssig0, ssig1]
-      ac_rfl
-    · simp only [WP.spec_ok]
-      have h1 : i.val = 80 := by scalar_tac
-      have h2 : w.val.length = 80 := by scalar_tac
-      rw [h1, List.take_of_length_le (by omega)] at hinv
-      simpa [h1] using hinv
-  · exact ⟨hi, hinv⟩
-
-theorem word_block (l : Spec.Bytes) (off i : Nat) (hi : i + 7 < 128) :
-    word ((l.drop off).take 128) i = word l (off + i) := by
-  simp only [word]
-  rw [getElem!_take_drop _ _ _ _ (by omega), getElem!_take_drop _ _ _ _ (by omega),
-    getElem!_take_drop _ _ _ _ (by omega), getElem!_take_drop _ _ _ _ (by omega),
-    getElem!_take_drop _ _ _ _ (by omega), getElem!_take_drop _ _ _ _ (by omega),
-    getElem!_take_drop _ _ _ _ (by omega), getElem!_take_drop _ _ _ _ (by omega)]
-  simp [Nat.add_assoc]
-
-@[step]
-theorem schedule_spec (data : Slice U8) (off : Usize) (hoff : off.val + 128 ≤ data.length) :
-    sha512.schedule data off ⦃ r =>
-      wv r.val = schedule (((bytes data.val).drop off.val).take 128) ⦄ := by
-  unfold sha512.schedule
-  step with schedule_loop0_spec as ⟨w1, i, hi, hw⟩
-  simp only [schedule]
-  apply schedule_loop1_spec
-  · scalar_tac
-  · simp only [hi, Nat.sub_self]
-    show wv (List.take 16 w1.val) = blockWords _
-    apply List.ext_getElem
-    · simp [blockWords]
-    · intro j h1 h2
-      have hj : j < 16 := by simp at h1; omega
-      have := hw j hj
-      rw [getElem!_eq _ _ (by scalar_tac)] at this
-      simp only [wv, blockWords, List.getElem_map, List.getElem_take, List.getElem_range]
-      rw [this, word_block _ _ _ (by omega)]
 
 theorem K_eq : wv sha512.K.val = K := by
   unfold sha512.K
@@ -214,30 +103,131 @@ def st8 (p : U64 × U64 × U64 × U64 × U64 × U64 × U64 × U64) : State :=
   (p.1.bv, p.2.1.bv, p.2.2.1.bv, p.2.2.2.1.bv, p.2.2.2.2.1.bv, p.2.2.2.2.2.1.bv,
     p.2.2.2.2.2.2.1.bv, p.2.2.2.2.2.2.2.bv)
 
-theorem compress_loop_spec (W : List Word) (init : State) (w : Array U64 80#usize)
-    (a b c d e f g h : U64) (i : Usize) (hW : wv w.val = W) (hi : i.val ≤ 80)
-    (hinv : st8 (a, b, c, d, e, f, g, h) = (List.range i.val).foldl (round W) init) :
-    sha512.compress_portable_loop w a b c d e f g h i ⦃ r =>
-      st8 r = (List.range 80).foldl (round W) init ⦄ := by
-  unfold sha512.compress_portable_loop
+/-- The two loops share an invariant: the first i schedule words are
+available, and the working state already accounts for exactly those rounds. -/
+private def registers (v : Array U64 8#usize) : State :=
+  ((v.val[0]!).bv, (v.val[1]!).bv, (v.val[2]!).bv, (v.val[3]!).bv,
+   (v.val[4]!).bv, (v.val[5]!).bv, (v.val[6]!).bv, (v.val[7]!).bv)
+
+private def doneRounds (B : Spec.Bytes) (init : State) (i : Nat)
+    (v : Array U64 8#usize) (w : Array U64 80#usize) : Prop :=
+  registers v = (List.range i).foldl (round (schedule B)) init ∧
+  ∀ j < i, (w.val[j]!).bv = (schedule B)[j]!
+
+private theorem round_spec (B : Spec.Bytes) (init : State)
+    (v : Array U64 8#usize) (w : Array U64 80#usize) (i : Usize) (word : U64)
+    (hi : i.val < 80) (inv : doneRounds B init i.val v w)
+    (hw : word.bv = (schedule B)[i.val]!) :
+    sha512.round v w i word ⦃ r => doneRounds B init (i.val + 1) r.1 r.2 ⦄ := by
+  unfold sha512.round
+  step*
+  rw [slice_get_mut_usize_some s i (by simp [Slice.length, s_post]; omega)]
+  simp only [core.option.Option.expect_mut, bind_ok]
+  step*
+  constructor
+  · rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, ← inv.1]
+    have hk : K[i.val]! = (sha512.K.val[i.val]'(by scalar_tac)).bv := by
+      rw [← K_eq, wv_getElem!]
+    simp (disch := simp) [registers, round, bsig0, bsig1, Spec.SHA512.ch, Spec.SHA512.maj,
+      sha2_choose, sha2_majority, getElem!_pos, *]
+  · have hv : (to_slice_mut_back (s.set_opt i (some word))).val = w.val.set i.val word := by
+      rw [to_slice_mut_back_post, Array.from_slice_val _ _ (by simp [s_post]),
+        slice_set_opt_some_val, s_post]
+    intro j hj
+    simp only [hv]
+    by_cases eq : j = i.val
+    · subst j; simpa [List.getElem?_set, hi] using hw
+    · have keep : (w.val.set i.val word)[j]! = w.val[j]! := by
+        simp [List.getElem!_eq_getElem?_getD, List.getElem?_set_ne (Ne.symm eq)]
+      rw [keep]
+      exact inv.2 j (by omega)
+
+private theorem schedule_round_spec (B : Spec.Bytes) (init : State)
+    (v : Array U64 8#usize) (w : Array U64 80#usize) (i : Usize)
+    (lo : 16 ≤ i.val) (hi : i.val < 80) (inv : doneRounds B init i.val v w) :
+    sha512.schedule_round v w i ⦃ r => doneRounds B init (i.val + 1) r.1 r.2 ⦄ := by
+  unfold sha512.schedule_round
+  step*
+  apply round_spec _ _ _ _ _ _ hi inv
+  have read : ∀ j (hj : j < i.val), (schedule B)[j]! = (w.val[j]'(by simp; omega)).bv := by
+    intro j hj
+    rw [← inv.2 _ hj, getElem!_eq _ _ (by simp; omega)]
+  rw [H512.schedule_rec _ _ lo hi, read _ (by omega), read _ (by omega),
+    read _ (by omega), read _ (by omega)]
+  simp [ssig0, ssig1, *]
+  ac_rfl
+
+private theorem first_rounds_spec (block : Slice U8) (w : Array U64 80#usize)
+    (v : Array U64 8#usize) (size : block.length = 128) :
+    sha512.compress_portable_loop0 block w v 0#usize ⦃ r =>
+      r.2.2.val = 16 ∧ doneRounds (bytes block.val) (registers v) 16 r.2.1 r.1 ⦄ := by
+  unfold sha512.compress_portable_loop0
   apply loop.spec_decr_nat
-    (measure := fun (p : U64 × U64 × U64 × U64 × U64 × U64 × U64 × U64 × Usize) =>
-      80 - p.2.2.2.2.2.2.2.2.val)
-    (inv := fun p => p.2.2.2.2.2.2.2.2.val ≤ 80 ∧
-      st8 (p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2.1, p.2.2.2.2.2.2.1,
-        p.2.2.2.2.2.2.2.1) = (List.range p.2.2.2.2.2.2.2.2.val).foldl (round W) init)
-  · rintro ⟨a, b, c, d, e, f, g, h, i⟩ ⟨hi, hinv⟩
-    simp only [sha512.compress_portable_loop.body]
-    simp only at hi hinv
-    step*
-    · refine ⟨by scalar_tac, ?_, by scalar_tac⟩
-      rw [i21_post, List.range_succ, List.foldl_append, ← hinv]
-      have hk : K[i.val]! = (sha512.K.val[i.val]'(by scalar_tac)).bv := by
-        rw [← K_eq, wv_getElem!]
-      have hw : W[i.val]! = (w.val[i.val]'(by scalar_tac)).bv := by
-        rw [← hW, wv_getElem!]
-      simp [st8, round, bsig0, bsig1, Spec.SHA512.ch, Spec.SHA512.maj, *]
-  · exact ⟨hi, hinv⟩
+    (measure := fun (p : Array U64 80#usize × Array U64 8#usize × Usize) => 16 - p.2.2.val)
+    (inv := fun p => p.2.2.val ≤ 16 ∧
+      doneRounds (bytes block.val) (registers v) p.2.2.val p.2.1 p.1)
+  · rintro ⟨ws, work, i⟩ ⟨hi, inv⟩
+    simp only at hi inv
+    simp only [sha512.compress_portable_loop0.body]
+    split
+    · rename_i more
+      have lt : i.val < 16 := by scalar_tac
+      step as ⟨j, offset⟩
+      step as ⟨word, input⟩
+      have read : word.bv = (schedule (bytes block.val))[i.val]! := by
+        rw [H512.schedule_lt16 _ _ lt, input, offset, Nat.mul_comm]
+      let* ⟨v1, w1, next⟩ ← round_spec _ _ work ws i word (by omega) inv read
+      step as ⟨i1, inc⟩
+      exact ⟨by omega, by rwa [inc], by omega⟩
+    · simp only [WP.spec_ok]
+      have eq : i.val = 16 := by scalar_tac
+      exact ⟨eq, by rwa [← eq]⟩
+  · simp [doneRounds]
+
+private theorem remaining_rounds_spec (B : Spec.Bytes) (init : State)
+    (w : Array U64 80#usize) (v : Array U64 8#usize) (i : Usize)
+    (start : i.val = 16) (inv : doneRounds B init 16 v w) :
+    sha512.compress_portable_loop1 w v i ⦃ r =>
+      registers r = (List.range 80).foldl (round (schedule B)) init ⦄ := by
+  unfold sha512.compress_portable_loop1
+  apply loop.spec_decr_nat
+    (measure := fun (p : Array U64 80#usize × Array U64 8#usize × Usize) => 80 - p.2.2.val)
+    (inv := fun p => 16 ≤ p.2.2.val ∧ p.2.2.val ≤ 80 ∧ p.2.2.val % 8 = 0 ∧
+      doneRounds B init p.2.2.val p.2.1 p.1)
+  · rintro ⟨w, v, i⟩ ⟨lo, hi, aligned, inv⟩
+    simp only at lo hi aligned inv
+    simp only [sha512.compress_portable_loop1.body]
+    split
+    · rename_i more
+      have lt : i.val < 80 := by scalar_tac
+      have next (k : Nat) (hk : k < 8) (j : Usize) (hj : j.val = i.val + k)
+          (x : Array U64 8#usize) (ws : Array U64 80#usize)
+          (prev : doneRounds B init (i.val + k) x ws) :
+          sha512.schedule_round x ws j ⦃ r => doneRounds B init (i.val + (k + 1)) r.1 r.2 ⦄ := by
+        rw [← Nat.add_assoc, ← hj]
+        exact schedule_round_spec B init _ _ _ (by omega) (by omega) (by rwa [hj])
+      let* ⟨v1, w1, h1⟩ ← next 0 (by decide) i rfl v w inv
+      step as ⟨i1, e1⟩
+      let* ⟨v2, w2, h2⟩ ← next 1 (by decide) i1 e1 v1 w1 h1
+      step as ⟨i2, e2⟩
+      let* ⟨v3, w3, h3⟩ ← next 2 (by decide) i2 e2 v2 w2 h2
+      step as ⟨i3, e3⟩
+      let* ⟨v4, w4, h4⟩ ← next 3 (by decide) i3 e3 v3 w3 h3
+      step as ⟨i4, e4⟩
+      let* ⟨v5, w5, h5⟩ ← next 4 (by decide) i4 e4 v4 w4 h4
+      step as ⟨i5, e5⟩
+      let* ⟨v6, w6, h6⟩ ← next 5 (by decide) i5 e5 v5 w5 h5
+      step as ⟨i6, e6⟩
+      let* ⟨v7, w7, h7⟩ ← next 6 (by decide) i6 e6 v6 w6 h6
+      step as ⟨i7, e7⟩
+      let* ⟨v8, w8, h8⟩ ← next 7 (by decide) i7 e7 v7 w7 h7
+      step as ⟨i8, e8⟩
+      exact ⟨by omega, by omega, by omega, by rwa [e8], by omega⟩
+    · simp only [WP.spec_ok]
+      have eq : i.val = 80 := by scalar_tac
+      rw [← eq]
+      exact inv.1
+  · simp [start, inv]
 
 @[step]
 theorem compress_portable_spec (state : Array U64 8#usize) (data : Slice U8) (off : Usize)
@@ -245,20 +235,25 @@ theorem compress_portable_spec (state : Array U64 8#usize) (data : Slice U8) (of
     sha512.compress_portable state data off ⦃ r =>
       wv r.val = compress (wv state.val) (((bytes data.val).drop off.val).take 128) ⦄ := by
   unfold sha512.compress_portable
+  step as ⟨stop, endAt⟩
+  rw [slice_get_range_some data off stop (by scalar_tac) (by omega)]
+  simp only [core.option.Option.expect, Result.ofOption, bind_ok]
+  let block := Slice.from (data.val.slice off.val stop.val) (by scalar_tac)
+  have len : block.length = 128 := by
+    simp [block, Slice.length, List.slice, endAt]
+    simp only [Slice.length] at hoff
+    omega
+  let* ⟨w, v, i, start, inv⟩ ← first_rounds_spec block _ state len
+  let* ⟨out, result⟩ ← remaining_rounds_spec _ _ w v i start inv
   step*
-  step with compress_loop_spec (wv w.val) (st8 (a, b, c, d, e, f, g, h))
-    as ⟨a1, b1, c1, d1, e1, f1, g1, h1, hr⟩
-  · simp
-  step*
-  simp only [Spec.SHA512.compress, ← w_post]
-  have hs : ∀ j (hj : j < 8), (wv state.val)[j]! = (state.val[j]'(by scalar_tac)).bv :=
-    fun j hj => wv_getElem! _ _ _
-  rw [hs 0 (by omega), hs 1 (by omega), hs 2 (by omega), hs 3 (by omega), hs 4 (by omega),
-    hs 5 (by omega), hs 6 (by omega), hs 7 (by omega)]
-  simp only [st8] at hr
-  simp only [a_post, b_post, c_post, d_post, e_post, f_post, g_post, h_post] at hr
-  rw [← hr]
-  simp [wv, *]
+  have sliced : bytes block.val = ((bytes data.val).drop off.val).take 128 := by
+    simp [block, List.slice, endAt]
+  simp only [Spec.SHA512.compress, ← sliced]
+  have regs : registers state = ((wv state.val)[0]!, (wv state.val)[1]!, (wv state.val)[2]!,
+      (wv state.val)[3]!, (wv state.val)[4]!, (wv state.val)[5]!, (wv state.val)[6]!, (wv state.val)[7]!) := by
+    simp (disch := simp) [registers, wv, getElem!_pos]
+  rw [← regs, ← result]
+  simp (disch := simp) [wv, registers, getElem!_pos, *]
 
 theorem pad_loop_spec (p0 : alloc.vec.Vec U8) (hlen : p0.length + 128 ≤ Usize.max) :
     sha512.pad_loop p0 ⦃ r =>

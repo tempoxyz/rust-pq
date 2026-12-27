@@ -37,6 +37,7 @@ namespace slhdsa_leak
 #ct_resolves alloc.vec.Vec.extend_from_slice
 #ct_resolves alloc.vec.Vec.push
 #ct_resolves core.array.equality.PartialEqArray.eq
+#ct_resolves core.num.Usize.is_multiple_of
 #ct_resolves core.clone.Clone
 #ct_resolves core.marker.Copy
 
@@ -49,6 +50,8 @@ end sha256
 /-- `/` and `%` on machine integers elaborate to the leaking operations. -/
 example (x y : Std.Usize) : (x / y) = Ct.Leak.prim [.div x.val y.val] (UScalar.div x y) := rfl
 example (x y : Std.U32) : (x % y) = Ct.Leak.prim [.rem x.val y.val] (UScalar.rem x y) := rfl
+example (x y : Std.Usize) : core.num.Usize.is_multiple_of x y =
+    Ct.Leak.prim [.rem x.val y.val] (Aeneas.Std.core.num.Usize.is_multiple_of x y) := rfl
 
 /-- A `match` on an `Option` in a `do` block elaborates to `Leak.matchOpt`, which emits the
 branch (`Ct/Do.lean`); no other `match` is accepted there. -/
@@ -78,6 +81,12 @@ def badDiv (x y : Std.U32) : Ct.Leak Std.U32 := do
   Ct.Leak.pure z
 
 #ct_expect_reject badDiv Aeneas.Std.UScalar.div
+
+def badMultiple (x y : Std.Usize) : Ct.Leak Bool := do
+  let b ← Aeneas.Std.core.num.Usize.is_multiple_of x y
+  Ct.Leak.pure b
+
+#ct_expect_reject badMultiple Aeneas.Std.core.num.Usize.is_multiple_of
 
 def badCopy (s t : Aeneas.Std.Slice Std.U8) : Ct.Leak (Aeneas.Std.Slice Std.U8) := do
   let r ← Aeneas.Std.core.slice.Slice.copy_from_slice Aeneas.Std.core.marker.CopyU8 s t

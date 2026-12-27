@@ -14,9 +14,9 @@ use sha3::Shake256;
 
 #[test]
 fn shake256_matches_rustcrypto_across_rate_boundaries() {
-    for length in [0, 1, 8, 135, 136, 137, 271, 272, 273, 512] {
+    for length in [0, 1, 7, 8, 9, 128, 135, 136, 137, 271, 272, 273, 512] {
         let message: Vec<_> = (0..length).map(|i| (i * 37 + 13) as u8).collect();
-        for output_length in [0, 16, 24, 32, 49, 135, 136, 137, 273] {
+        for output_length in [0, 7, 8, 9, 16, 24, 32, 49, 128, 135, 136, 137, 144, 273] {
             let mut expected = vec![0; output_length];
             Shake256::default()
                 .chain(&message)

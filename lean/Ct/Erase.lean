@@ -44,6 +44,12 @@ attribute [ct_erase] Aeneas.Std.lift
     (@HMod.hMod _ _ _ slhdsa_leak.instHModUScalarLeak x y).erase =
       @HMod.hMod _ _ _ Aeneas.Std.instHModUScalarResult x y :=
   Leak.erase_prim _ _
+
+@[ct_erase] theorem erase_is_multiple_of (x y : Usize) :
+    (slhdsa_leak.core.num.Usize.is_multiple_of x y).erase =
+      Aeneas.Std.core.num.Usize.is_multiple_of x y :=
+  Leak.erase_prim _ _
+
 attribute [ct_erase] slhdsa_leak.core.clone.Clone.erase slhdsa_leak.core.marker.Copy.erase slhdsa_leak.core.ops.drop.Drop.erase
   slhdsa_leak.family.Family.erase slhdsa_leak.family.XmssNode.erase
   slhdsa_leak.family.XmssOps.erase slhdsa_leak.family.HtOps.erase

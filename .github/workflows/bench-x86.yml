@@ -1,0 +1,137 @@
+name: bench-x86
+
+on:
+  pull_request:
+    paths:
+      - 'rust/**'
+      - 'scripts/ci-bench-x86.py'
+      - '.github/workflows/bench-x86.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'rust/**'
+      - 'scripts/ci-bench-x86.py'
+      - '.github/workflows/bench-x86.yml'
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: 'Benchmark profile (fast: 6 representative sets; full: all 12 sets)'
+        type: choice
+        options:
+          - fast
+          - full
+        default: full
+      family:
+        description: 'Hash family filter'
+        type: choice
+        options:
+          - all
+          - sha2
+          - shake
+        default: all
+      rounds:
+        description: 'Measured rounds (1-100; >=6 for 95% CI; default 7 fast / 9 full)'
+        type: string
+        default: ''
+      compare_ref:
+        description: 'Optional git ref/SHA to run paired comparison against (e.g. main)'
+        type: string
+        default: ''
+      include_native:
+        description: 'Also benchmark platform-sha2 with -C target-cpu=native'
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  bench-x86:
+    name: x86_64 benchmarks (${{ inputs.profile || 'fast' }})
+    runs-on: depot-ubuntu-latest-16
+    timeout-minutes: 30
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Secure runner
+        uses: tempoxyz/gh-actions/actions/secure-runner@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Install Rust toolchain
+        uses: tempoxyz/gh-actions/vendor/dtolnay/rust-toolchain@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+        with:
+          toolchain: stable
+
+      - name: Restore Cargo cache
+        id: cargo-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            rust/target
+          key: cargo-bench-x86-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: |
+            cargo-bench-x86-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Run paired x86_64 benchmarks
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          INPUT_PROFILE: ${{ inputs.profile }}
+          INPUT_FAMILY: ${{ inputs.family }}
+          INPUT_ROUNDS: ${{ inputs.rounds }}
+          INPUT_COMPARE_REF: ${{ inputs.compare_ref }}
+          INPUT_INCLUDE_NATIVE: ${{ inputs.include_native }}
+        run: |
+          set -euo pipefail
+          profile="${INPUT_PROFILE:-fast}"
+          family="${INPUT_FAMILY:-all}"
+          args=(
+            --profile "$profile"
+            --family "$family"
+            --time-budget-secs 1500
+            --out-dir "$RUNNER_TEMP/bench-x86"
+            --summary-out "$GITHUB_STEP_SUMMARY"
+          )
+          if [ -n "$INPUT_ROUNDS" ]; then
+            args+=(--rounds "$INPUT_ROUNDS")
+          fi
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$PR_BASE_SHA" ]; then
+            args+=(--base-ref "$PR_BASE_SHA")
+          elif [ -n "$INPUT_COMPARE_REF" ]; then
+            args+=(--base-ref "$INPUT_COMPARE_REF")
+          fi
+          if [ "$INPUT_INCLUDE_NATIVE" = "true" ]; then
+            args+=(--include-native)
+          fi
+          python3 scripts/ci-bench-x86.py "${args[@]}"
+
+      - name: Upload benchmark results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-x86-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/bench-x86
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Save Cargo cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.cargo-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            rust/target
+          key: cargo-bench-x86-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust/Cargo.lock') }}

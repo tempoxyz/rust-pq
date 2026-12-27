@@ -75,7 +75,7 @@ use slhdsa::sha2_128s as slhdsa_128s;
 /// The verified crate, ../rust (its SLH-DSA-SHA2-128s functions). With this crate's `hw`
 /// feature it is built with its opt-in `hw-sha2` backend and named accordingly.
 pub fn verified() -> Impl {
-    slhdsa_like!(if cfg!(feature = "hw") { "verified+hw-sha2" } else { "verified" }, slhdsa_128s)
+    slhdsa_like!(if cfg!(feature = "platform") { "verified+platform-sha2" } else if cfg!(feature = "hw") { "verified+hw-sha2" } else { "verified" }, slhdsa_128s)
 }
 /// The interface programs are meant to use (../compat): RustCrypto's types and traits
 /// around the verified crate. The same functions as `verified`, reached through the key
@@ -84,7 +84,7 @@ pub fn verified_api() -> Impl {
     use slhdsa_api::signature::{Keypair, Signer as _, Verifier as _};
     use slhdsa_api::{Sha2_128s, Signature, SigningKey, VerifyingKey};
     Impl {
-        name: if cfg!(feature = "hw") { "verified-api+hw-sha2" } else { "verified-api" },
+        name: if cfg!(feature = "platform") { "verified-api+platform-sha2" } else if cfg!(feature = "hw") { "verified-api+hw-sha2" } else { "verified-api" },
         fips205: true,
         seeded_keygen: true,
         deterministic: true,

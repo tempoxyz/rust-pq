@@ -694,6 +694,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sha3-asm"
+version = "0.1.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "471668161349031e3d415412f996b030c477488eec267cc3cadae3d06c0a367f"
+dependencies = [
+ "cc",
+ "cfg-if",
+]
+
+[[package]]
 name = "shlex"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -731,7 +741,9 @@ dependencies = [
 name = "slhdsa"
 version = "0.2.0"
 dependencies = [
+ "cpufeatures 0.3.1",
  "ctutils",
+ "sha2 0.11.1",
  "zeroize",
 ]
 
@@ -749,6 +761,8 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "sha2 0.11.1",
+ "sha3 0.10.9",
+ "sha3-asm",
  "slh-dsa",
  "slhdsa",
  "slhdsa-compat",

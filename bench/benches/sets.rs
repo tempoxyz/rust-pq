@@ -16,7 +16,7 @@ macro_rules! set {
         const N: usize = v::params::N;
         let (a, b, c) = ([0x11u8; N], [0x22u8; N], [0x33u8; N]);
         let m = slhdsa_bench::message(32);
-        let ours = if cfg!(feature = "hw") { "verified+hw-sha2" } else { "verified" };
+        let ours = if cfg!(feature = "platform") { "verified+platform-sha2" } else if cfg!(feature = "hw") { "verified+hw-sha2" } else { "verified" };
         let (sk, pk) = v::slh_keygen_internal(&a, &b, &c);
         let rsk = SigningKey::<slh_dsa::$theirs>::slh_keygen_internal(&a, &b, &c);
         let rvk = VerifyingKey::<slh_dsa::$theirs>::try_from(&pk[..]).unwrap();

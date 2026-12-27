@@ -30,14 +30,14 @@ jobs:
       contents: read
     steps:
       - name: Secure runner
-        uses: tempoxyz/gh-actions/actions/secure-runner@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+        uses: tempoxyz/gh-actions/actions/secure-runner@950044104088d130ec45d773d3fab41f9f0240b5 # 2026-12-24T10-00-34Z-95004410
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Install Rust toolchain
-        uses: tempoxyz/gh-actions/vendor/dtolnay/rust-toolchain@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+        uses: tempoxyz/gh-actions/vendor/dtolnay/rust-toolchain@950044104088d130ec45d773d3fab41f9f0240b5 # 2026-12-24T10-00-34Z-95004410
         with:
           toolchain: stable
 
@@ -75,14 +75,14 @@ jobs:
       contents: read
     steps:
       - name: Secure runner
-        uses: tempoxyz/gh-actions/actions/secure-runner@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+        uses: tempoxyz/gh-actions/actions/secure-runner@950044104088d130ec45d773d3fab41f9f0240b5 # 2026-12-24T10-00-34Z-95004410
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Install Rust toolchain
-        uses: tempoxyz/gh-actions/vendor/dtolnay/rust-toolchain@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+        uses: tempoxyz/gh-actions/vendor/dtolnay/rust-toolchain@950044104088d130ec45d773d3fab41f9f0240b5 # 2026-12-24T10-00-34Z-95004410
         with:
           toolchain: stable
 
@@ -116,14 +116,14 @@ jobs:
       contents: read
     steps:
       - name: Secure runner
-        uses: tempoxyz/gh-actions/actions/secure-runner@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+        uses: tempoxyz/gh-actions/actions/secure-runner@950044104088d130ec45d773d3fab41f9f0240b5 # 2026-12-24T10-00-34Z-95004410
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Install Rust toolchain
-        uses: tempoxyz/gh-actions/vendor/dtolnay/rust-toolchain@0bc385d1bd6112f7373c419b234dd1ff862948a1 # 2026-12-03T20-09-56Z-0bc385d1
+        uses: tempoxyz/gh-actions/vendor/dtolnay/rust-toolchain@950044104088d130ec45d773d3fab41f9f0240b5 # 2026-12-24T10-00-34Z-95004410
         with:
           toolchain: stable
 

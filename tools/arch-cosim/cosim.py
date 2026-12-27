@@ -169,7 +169,16 @@ def gen_x86_vectors(rng: SplitMix64, per_op: int) -> list[str]:
             vecs.append(f"_mm_slli_epi64 {imm} {rng.hex_bytes(16)}")
             vecs.append(f"_mm_srli_epi64 {imm} {rng.hex_bytes(16)}")
 
-    # SHA-NI (3)
+    # SHA-NI (3): exhaustive corner-pattern products (all-zero, all-one, sign-bit,
+    # max-signed, ramp, alternating) to stress carries and rotate boundaries,
+    # then random vectors.
+    sha_corners = corner_hex(16)
+    for a in sha_corners:
+        for b in sha_corners:
+            vecs.append(f"_mm_sha256msg1_epu32 {a} {b}")
+            vecs.append(f"_mm_sha256msg2_epu32 {a} {b}")
+            for k in sha_corners:
+                vecs.append(f"_mm_sha256rnds2_epu32 {a} {b} {k}")
     for _ in range(per_op * 2):
         vecs.append(f"_mm_sha256rnds2_epu32 {rng.hex_bytes(16)} {rng.hex_bytes(16)} {rng.hex_bytes(16)}")
         vecs.append(f"_mm_sha256msg1_epu32 {rng.hex_bytes(16)} {rng.hex_bytes(16)}")
